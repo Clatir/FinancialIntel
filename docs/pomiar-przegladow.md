@@ -12,7 +12,7 @@ zapisana” – dawny wpis podaje tylko liczbę uwag; „brak zapisu” – wpis
 
 | PR | Wersja / grupa | Rundy (poziom, zakres: uwagi – wagi; poprawione / na później) |
 | --- | --- | --- |
-| PR gałęzi `claude/tender-brahmagupta-0xxxvl` (numer – przy archiwum) | Oszczędzanie tokenów 2 (D107, bez wersji) | R1 medium, całość `main...HEAD`: 3 – nit 3; poprawione 1 (z mutacją), 1 przy scalaniu, na później 1 |
+| #76 | Oszczędzanie tokenów 2 (D107, bez wersji) | R1 medium, całość `main...HEAD`: 3 – nit 3; poprawione 2 (`KNOWN_TWICE` z mutacją, ten wiersz), na później 1 (hook na Windows – `.claude/rules/wydanie.md`) |
 
 ## Wstecz – odtworzone z archiwum (30.11.2026)
 

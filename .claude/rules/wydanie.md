@@ -38,3 +38,7 @@ paths:
 - CI rusza tylko dla PR, gałęzi domyślnej i ręcznie (T531) – push na gałąź roboczą nie uruchamia nic; PR grupy
   otwierany na końcu, po wersji i CHANGELOG (jedna runda: Linux, Windows, iPhone).
 - Zmiana `.github/workflows/*` wymaga tokena z uprawnieniem `workflow` przy pushu.
+- **Do sprawdzenia na Windows (T563):** hook `read-guard` startuje przez `node "$CLAUDE_PROJECT_DIR/…"` – działa tylko,
+  gdy Claude Code uruchamia hooki w bashu (Git Bash). W cmd / PowerShell zmienna się nie rozwinie, node kończy się
+  błędem i hook po cichu przepuszcza każdy Read (fail-open). Raz sprawdź: Read całego `CHANGELOG.md` musi być odrzucony;
+  jeśli nie – polecenie względem katalogu projektu (`node .claude/hooks/read-guard.mjs`) i wpis tutaj.
