@@ -1,9 +1,13 @@
 ---
 name: etap
-description: Rytm etapu i grupy w Financial Intel – tabela prac i komunikat „Przed etapem N”, zamknięcie etapu (testy, /code-review, commit, wpis w docs/postep.md), PR, scalanie (D71), wydanie, przeglądy i czekanie na CI. Użyj przed rozpoczęciem i po zakończeniu każdego etapu albo grupy, a także przed wydaniem.
+description: Rytm etapu i grupy w Financial Intel – tabela prac i komunikat „Przed etapem N”, zamknięcie etapu (testy, /code-review, commit, wpis w docs/postep.md), PR, scalanie (D71), wydanie, przeglądy i czekanie na CI. Wywołaj raz na sesję – przed pierwszym etapem albo grupą (po streszczeniu kontekstu znowu); treść zostaje w kontekście na kolejne etapy i wydanie.
 ---
 
 # Etap / grupa – Financial Intel
+
+Raz na sesję (D107): ta treść zostaje w kontekście – nie wywołuj skillu ponownie przed kolejnym etapem ani po nim;
+znowu tylko po streszczeniu kontekstu (limit, `/compact`), gdy jej tu nie ma. Zależności: `npm ci --no-audit --no-fund
+--loglevel=error` (w drzewie wykonawcy – nigdy, niżej).
 
 ## Przed etapem – tabela prac (D96, zmienia D90)
 Przy pojedynczym zadaniu poza etapem wystarczy jedna linia z modelem i thinking. Przed etapem: krok, co obejmuje, model i thinking – najtańszy, który wystarczy, z górką (o stopień wyżej) – oraz szacowany czas pracy
@@ -44,8 +48,13 @@ modelu, a stan przenosi `docs/postep.md`.
    użytkownika bez pytania.
 3. Commit + push (gałąź `claude/<wersja>-<krótki-opis>`).
 4. Wpis w `docs/postep.md` (cały plik ≤ 20 KB – D103): zakres, decyzje (D… / T…), testy, czas faktyczny, rzeczy otwarte,
-   „Uwagi na później”. `CHANGELOG.md` przy dopisywaniu wersji – Read z `limit` (początek pliku), nigdy całość. Nowa reguła albo pułapka
-   modułu → `.claude/rules/<moduł>.md`; zmiany dla użytkownika → `CHANGELOG.md`. Do CLAUDE.md nie dopisuj map kodu.
+   „Uwagi na później”. **Wiersz „Przegląd” (pomiar jakości, D107, T565)** – każda runda osobno:
+   `R1 high (całość main...HEAD): 3 uwagi – high 1 · medium 1 · low 1; poprawione 2, na później 1`, `R2 high (poprawki):
+   0 uwag` (wagi w nazwach `/code-review`: critical / high / medium / low / nit albo important / pre_existing / nit);
+   po wydaniu wiersz PR do tabeli `docs/pomiar-przegladow.md`. Rund i poziomów to nie zmienia (pkt 2).
+   `CHANGELOG.md` przy dopisywaniu wersji – Read z `limit` (początek pliku), nigdy całość (hook `read-guard` odrzuca
+   Read bez `limit` plików > 100 KB w `docs/` i `CHANGELOG.md` – T563). Nowa reguła albo pułapka modułu →
+   `.claude/rules/<moduł>.md`; zmiany dla użytkownika → `CHANGELOG.md`. Do CLAUDE.md nie dopisuj map kodu.
 5. Zaktualizowana tabela postępu (etap / grupa, model i thinking z górką, szacowany czas, stan).
 6. Pauza – użytkownik zmienia model / thinking. Bez komendy nie zaczynaj kolejnego etapu ani grupy (D67). W grupie
    (ciągu) pauza dopiero na jej końcu albo przy pytaniu o zachowanie widoczne dla użytkownika (D104).

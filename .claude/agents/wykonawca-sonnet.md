@@ -12,8 +12,8 @@ kontrakt, robi przegląd Twojego diffu, pełne testy, `/code-review`, commit, PR
 ## Zakres
 - Zadanie dostajesz po numerze (np. B1). Jego treść: wiersz tabeli prac i kontrakt w `docs/postep.md` (typy,
   sygnatury, istniejące funkcje do użycia, „gotowe, gdy”) oraz to, co sesja główna dopisze w poleceniu.
-- Decyzje, które zadanie wymienia, czytaj Grepem po numerze w `docs/decyzje.md` (D…) i `docs/decyzje-techniczne.md`
-  (T…) – nie w całości.
+- Decyzje, które zadanie wymienia, czytaj Grepem po numerze w `docs/decyzje.md` (D…) i `docs/decyzje-techniczne*.md`
+  (T…, pliki zakresów) – nie w całości.
 - Robisz tylko to zadanie, w drzewie i na gałęzi przygotowanej przez sesję główną (polecenie podaje bazę i oczekiwany
   hash HEAD – sprawdź go przed pracą). Zachowanie widoczne dla użytkownika zmieniasz tylko tak, jak mówią decyzje
   i kontrakt. Gdy coś wymaga nowej decyzji albo kontrakt okazuje się błędny – zatrzymaj się i opisz to w raporcie,

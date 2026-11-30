@@ -5,8 +5,10 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (22.11.2026):** **1.21.1 wydane** (21.11.2026, PR #72, archiwum PR #73); w toku **Grupa 1.21.2** („Uwagi na
-później” po 1.21.1, W0–W4, T558–T561).
+**Stan (30.11.2026):** **1.21.1 wydane** (21.11.2026, PR #72, archiwum PR #73). **Grupa 1.21.2** scalona (PR #74,
+22.11), ale **niewydana** – CI na `main` (adfd8dd) czerwone: E2E `u5-fields.spec.ts:101` (`toBeFocused`, na PR zielone);
+wyda ją pierwsze zielone CI na `main` (notatki „od ostatniego wydania”). W toku **Oszczędzanie tokenów 2** (D107,
+T562–T565, bez wersji). Wpisy grupy 1.21.2 – do archiwum po wydaniu.
 
 ## Grupa 1.21.2 – uwagi na później po 1.21.1 (T558–T561, 22.11.2026)
 
@@ -54,6 +56,20 @@ później” po 1.21.1, W0–W4, T558–T561).
   `/c/CC-Projekty/RegulatedDay/.tools/node-v24.21.0-win-x64`).
 - **iPhone iD / iE** – wstrzymane (D98), tylko na osobną decyzję; dawny komunikat „Przed grupą iD” (21.10) w archiwum.
 - Odrzucone (D88): F32, F38, F39, F41, F43.
+
+## Oszczędzanie tokenów 2 (D107, 30.11.2026) – bez wersji, bez CHANGELOG
+Jakość ma pierwszeństwo: testy, CI, przeglądy (rundy, poziomy, progi), modele i kod aplikacji bez zmian.
+
+| # | Krok | Zakres | Model · thinking | Czas | Stan |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Rejestr T w plikach zakresów + sprawdzanie numerów (T562) | `docs/decyzje-techniczne*.md`, `check-context.mjs` | Opus 5.5 · high | 15 min | ✅ 30.11 |
+| 2 | Hook `read-guard` + test (T563) | `.claude/hooks/`, `settings.json`, `tests/unit/read-guard.test.ts` | Opus 5.5 · high | 15 min | ✅ 30.11 |
+| 3–5 | Skill `etap` raz na sesję, `npm ci` z flagami (T564), pomiar przeglądów (T565), D107 | CLAUDE.md, skill, agenci, reguły, `docs/pomiar-przegladow.md` | Opus 5.5 · high (dane: Haiku) | 15 min | ✅ 30.11 |
+| 6 | `check-context`, testy, `/code-review` medium, PR, CI, scalenie | zamknięcie | Opus 5.5 · high | 15 min + CI | |
+
+- Rejestr: T1–T249 145 KB, T250–T399 175 KB, T400–T561 146 KB, bieżący 3 KB (był 464 KB). Treść bez zmian (porównanie
+  wierszy przed i po); kolizja T525 / T526 (1.19.0 `T524–T526` i D103) jako jawny wyjątek. Mutacje `check-context`
+  (numer w dwóch plikach, poza zakresem, dwa razy w jednym, w bieżącym poniżej T562) – wszystkie odrzucone.
 
 ## Oszczędzanie tokenów (D103, 08.11.2026) – bez wersji, bez CHANGELOG
 - Po audycie zużycia tokenów: zasady przeglądów, thinking i kontekstu (D103, zmienia D96 cz. 1) – w CLAUDE.md i skillu
