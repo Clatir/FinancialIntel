@@ -47,6 +47,7 @@ const ENTRY = /^- \*\*T(\d+)(?:[–-]T(\d+))?\*\*/
 const KNOWN_TWICE = new Set([525, 526])
 const lastRangeEnd = ranges.length ? ranges[ranges.length - 1].to : 0
 const owner = new Map()
+const times = new Map()
 const problems = []
 for (const { file, from, to } of [...ranges, { file: 'docs/decyzje-techniczne.md', from: lastRangeEnd + 1, to: Infinity }]) {
   const text = readFileSync(new URL(file, root), 'utf8')
@@ -57,7 +58,9 @@ for (const { file, from, to } of [...ranges, { file: 'docs/decyzje-techniczne.md
     const b = m[2] ? Number(m[2]) : a
     for (let n = a; n <= b; n++) {
       if (n < from || n > to) problems.push(`T${n} w ${file} – poza zakresem pliku`)
-      const twiceAllowed = KNOWN_TWICE.has(n) && owner.get(n) === file
+      const seen = (times.get(n) ?? 0) + 1
+      times.set(n, seen)
+      const twiceAllowed = KNOWN_TWICE.has(n) && owner.get(n) === file && seen === 2
       if (owner.has(n) && !twiceAllowed) problems.push(`T${n} w ${file} – już jest w ${owner.get(n)}`)
       else owner.set(n, file)
     }
