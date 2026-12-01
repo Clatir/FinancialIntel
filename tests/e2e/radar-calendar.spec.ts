@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { calendarMonths } from '../../src/shared/calc/calendar'
-import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
+import { addDays, addMonths, lastDayOf, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { seedFolder, zl } from './seed'
 
@@ -67,8 +67,15 @@ test('Radar – kalendarz miesiąca: energia dnia jak na Mostku, opłata w swoim
     await expect(cell(due).getByTestId('radar-calendar-out')).toHaveText('−•••')
     await expect(day.locator('[data-testid="radar-calendar-item"][data-kind="fixed"]')).toContainText('−••• zł')
     await expect(day.locator('[data-testid="radar-calendar-item"][data-kind="fixed"]')).not.toContainText('60,00')
-    await expect(page.locator('[data-testid="radar-calendar-cell"][data-state="ahead"] [data-testid="radar-calendar-energy"]').first()).toHaveText('≈•••')
+    // The days' energy hidden too. It is only in this month (its plan): in the last 3 days the fee is in the next one,
+    // and on the last day no day is ahead – a fixed check of the next month's days failed at every month's end.
+    if (due.slice(0, 7) !== month) await page.getByTestId('radar-calendar-prev').click()
+    await expect(calendar).toHaveAttribute('data-month', month)
+    await expect(cell(today).getByTestId('radar-calendar-energy')).toHaveText('•••')
+    if (today < lastDayOf(month)) await expect(page.locator('[data-testid="radar-calendar-cell"][data-state="ahead"] [data-testid="radar-calendar-energy"]').first()).toHaveText('≈•••')
     await page.keyboard.press('Control+Shift+Digit4')
+    await expect(cell(today).getByTestId('radar-calendar-energy')).toHaveText(allowance)
+    if (due.slice(0, 7) !== month) await page.getByTestId('radar-calendar-next').click()
     await expect(cell(due).getByTestId('radar-calendar-out')).toHaveText('−60,00')
 
     // The months of the window: from this one to the one the 90 days end in – no further either way.

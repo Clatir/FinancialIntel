@@ -39,6 +39,9 @@ paths:
   miesiąc, więc po jego końcu wierszy nie widać (`recover.spec.ts`, `repayments.spec.ts` padają od 1.11.2026). Daty
   w testach licz względem `warsawNow()` (`addDays`, `addMonths`). Skrypty laboratorium `tests/audyt/` są w zasięgu
   `tsconfig.node.json`, ale poza typecheck CI – ich typy sprawdza `npm run typecheck:audyt`.
+- **Pułapka (01.12.2026):** daty względne też bywają bombą – przy końcu i początku miesiąca. `addDays(today, 3)` bywa
+  w następnym miesiącu (energia „ahead” jest tylko w bieżącym – `radar-calendar.spec.ts`), a „1. poprzedniego miesiąca”
+  to czasem tylko 28–30 dni temu (meldunek salda > 30 dni – `phone-ib.spec.ts`). Przy progach dni licz datę od progu.
 - **Pułapka (04.11.2026):** w ciszy nocnej (23:00–05:00) szybki wpis wymaga notatki (`quick-log-note`) i potwierdzenia
   (`quick-night-ok`) – pomocnik E2E zapisujący szybki wpis musi to obsłużyć i poczekać na pytanie (`quickExpense`
   w `tests/e2e-mobile/phone.spec.ts`), inaczej CI w nocy pada.
