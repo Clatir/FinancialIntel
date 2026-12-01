@@ -21,7 +21,8 @@ test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
   ;({ date: today, month } = warsawNow())
   // The opening balance is unconfirmed for over 30 days (a report in Meldunki): the first of the last month, unless
-  // that is 30 days ago or less (the 1st after a 30-day month, the 1st–3rd after February) – then a month earlier.
+  // that is 30 days ago or less (the 1st after a 30-day month, after February the 1st–3rd, in a leap year the 1st–2nd)
+  // – then a month earlier.
   // The grocery stays on the first of the last month (Operacje's month before).
   const lastMonth = `${addMonths(month, -1)}-01`
   const start = daysBetween(lastMonth, today) > 30 ? lastMonth : `${addMonths(month, -2)}-01`
