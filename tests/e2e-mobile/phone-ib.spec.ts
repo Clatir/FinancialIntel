@@ -2,7 +2,7 @@
 // OneDrive; Meldunki – without a category to Operacje, a balance confirmed in its report, the counter in the menu;
 // Plan miesiąca and Radar on the phone.
 import { expect, test, type Page } from '@playwright/test'
-import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
+import { addDays, addMonths, daysBetween, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 import { pickCategory } from '../e2e/forms'
 
@@ -20,7 +20,11 @@ let month: string
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
   ;({ date: today, month } = warsawNow())
-  const start = `${addMonths(month, -1)}-01`
+  // The opening balance is unconfirmed for over 30 days (a report in Meldunki): the first of the last month, unless
+  // that is 30 days ago or less (the 1st after a 30-day month, the 1st–3rd after February) – then a month earlier.
+  // The grocery stays on the first of the last month (Operacje's month before).
+  const lastMonth = `${addMonths(month, -1)}-01`
+  const start = daysBetween(lastMonth, today) > 30 ? lastMonth : `${addMonths(month, -2)}-01`
   const due = addDays(today, 3)
   seedDrive(srv.drive, FOLDER, {
     settings: (s) => ({ ...s, shipName: 'Sokół', budget: { ...s.budget, start } }),
@@ -31,7 +35,7 @@ test.beforeEach(async ({ page }) => {
       months: [{ month: addMonths(month, -1), salary: zl(4000), envelopes: { [FOOD]: zl(1500), [AUTO]: zl(300) }, loot: { decidedAt: new Date().toISOString() } }],
       containers: [{ name: 'OC auta', amount: zl(1240), cycleMonths: 12, dueMonth: due.slice(0, 7), dueDay: Number(due.slice(8, 10)), categoryId: AUTO }],
       transactions: [
-        { date: start, accountId: ACC, amount: -zl(42.5), categoryId: GROCERIES, counterparty: 'Biedronka' },
+        { date: lastMonth, accountId: ACC, amount: -zl(42.5), categoryId: GROCERIES, counterparty: 'Biedronka' },
         { date: today, accountId: ACC, amount: -zl(18), counterparty: 'Kiosk Ruch', note: 'gazeta' },
         { date: today, accountId: ACC, amount: zl(4000), kind: 'income', counterparty: 'Pracodawca SA', title: 'Wynagrodzenie' }
       ]
