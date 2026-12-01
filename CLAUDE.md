@@ -21,7 +21,8 @@ terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja
   test i kod pisze wykonawca z `.claude/agents/` według kolumny „Wykonawca · przegląd”; pytania grupy z góry; CI tylko
   na PR i na `main` – jedna runda na grupę.
 - Przed etapem komunikat „Przed etapem N”; po etapie: testy → `/code-review` → commit + push → wpis w `docs/postep.md` →
-  tabela postępu → pauza. Szablon, scalanie PR (D71) i wydanie: skill `etap` – wywołaj go przed etapem i po nim.
+  tabela postępu → pauza. Szablon, scalanie PR (D71) i wydanie: skill `etap` – wywołaj go **raz na sesję** (przed
+  pierwszym etapem; po streszczeniu kontekstu – znowu, D107).
 - **`/clear` po każdym scalonym PR:** powiedz wprost, że można (wszystko wypchnięte, `docs/postep.md` mówi, co dalej).
 - Po wznowieniu (limit, nowa sesja, streszczenie) najpierw przeczytaj `docs/postep.md` i kontynuuj od zapisanego miejsca.
 - Gdy specyfikacja milczy: sprawę techniczną rozstrzygnij sam (T-decyzja); zachowanie widoczne dla użytkownika – zapytaj
@@ -29,11 +30,14 @@ terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja
 
 ## Dokumenty i kontekst
 - `docs/specyfikacja.md` (co budujemy), `docs/plan.md` (etapy, „gotowe, gdy”), `docs/postep.md` (stan i kolejka,
-  ≤ 20 KB), `docs/decyzje.md` (decyzje użytkownika D – nie zmieniaj bez pytania), `docs/decyzje-techniczne.md` (T; od
-  08.11.2026 osobno – odwołania „`docs/decyzje.md` T…” w starszych plikach prowadzą tam), `docs/format-folderu.md`,
+  ≤ 20 KB), `docs/decyzje.md` (decyzje użytkownika D – nie zmieniaj bez pytania), `docs/decyzje-techniczne*.md` (T; od
+  08.11.2026 osobno – odwołania „`docs/decyzje.md` T…” w starszych plikach prowadzą tam; od 30.11.2026 pliki zakresów
+  `-T<od>-T<do>.md`, spis i nowe T w `docs/decyzje-techniczne.md` – szukaj Grepem po `docs/decyzje-techniczne*.md`),
+  `docs/pomiar-przegladow.md` (uwagi `/code-review` według rundy i wagi – D107), `docs/format-folderu.md`,
   `docs/iphone.md`, `docs/audyt/` (odbiór w toku: `maszyna.md`, `ty.md`, `punkty/`; wyrocznia), `CHANGELOG.md` (notatki
   wydań w aplikacji – czytaj tylko początek, Read z `limit`).
-- **Duże dokumenty czytaj Grepem po identyfikatorze** (`D84`, `T17`, `B12`, `AP-17`, wersja), nie w całości.
+- **Duże dokumenty czytaj Grepem po identyfikatorze** (`D84`, `T17`, `B12`, `AP-17`, wersja), nie w całości – Read bez
+  `limit` pliku `docs/**/*.md` albo `CHANGELOG.md` > 100 KB odrzuca hook `.claude/hooks/read-guard.mjs` (T563).
 - Wiedza o modułach jest w `.claude/rules/` i ładuje się sama przy pracy na plikach modułu: `silnik.md`, `import.md`,
   `dane.md` (układ folderu i konwencje rekordów), `folder-danych.md`, `ictj.md`, `telefon.md`, `ui.md` (także wygląd),
   `testy.md`, `wydanie.md` (build, CI, aktualizacje, Node).
@@ -44,8 +48,8 @@ terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja
   w dokumentach sprzed 25.10.2026 – do `docs/archiwum/claude-md-do-1.15.4.md`.
 - Szerokie przeszukiwanie kodu – agent `Explore` z `model: haiku`; wynik sprawdź w kodzie.
 - **Gdzie co zapisywać:** stan i wpisy etapów → `docs/postep.md` (po wydaniu do archiwum); zmiany dla użytkownika →
-  `CHANGELOG.md`; decyzje → `docs/decyzje.md` / `docs/decyzje-techniczne.md` (nowe T zwięźle); nowa reguła albo pułapka
-  modułu → `.claude/rules/<moduł>.md`. Do CLAUDE.md nie dopisuj map kodu ani historii wersji. Limity (CLAUDE.md, postęp,
+  `CHANGELOG.md`; decyzje → `docs/decyzje.md` / `docs/decyzje-techniczne.md` (nowe T zwięźle, tylko w bieżącym pliku);
+  nowa reguła albo pułapka modułu → `.claude/rules/<moduł>.md`. Do CLAUDE.md nie dopisuj map kodu ani historii wersji. Limity (CLAUDE.md, postęp,
   rejestry decyzji, pliki reguł) sprawdza CI (`scripts/check-context.mjs`).
 
 ## ICTTJ – wzorce i granica
@@ -79,7 +83,7 @@ terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja
 
 ## Komendy
 ```
-npm ci
+npm ci --no-audit --no-fund --loglevel=error
 npm run dev          # tryb deweloperski
 npm test             # unit + fs
 npx vitest run tests/unit/<plik>.test.ts --reporter=dot   # w trakcie zmiany – tylko powiązany plik

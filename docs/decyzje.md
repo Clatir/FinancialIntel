@@ -504,3 +504,12 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   (10) menu boczne: dolne pozycje (Meldunki, Synchronizacja, Ustawienia) ze skrótem tylko w dymku; (11) do ciągu
   dochodzą: zbiorcze dodawanie propozycji Ładowni, „szybki start” kreatora (sam otwiera się w pustym folderze, tryb
   trzech pól: salda, pensja, koperty codzienne) i ekran rozliczeń z domownikami.
+- **D107** (30.11.2026) Oszczędzanie tokenów 2 – **jakość ma pierwszeństwo**: oszczędza się tylko na czytaniu kontekstu,
+  nigdy na jakości. Bez zmian: testy, CI (`ci.yml`), przeglądy (rundy, poziomy, progi poprawiania – D103), modele
+  i kod aplikacji. (1) Rejestr T w plikach zakresów jak w RegulatedDay (`docs/decyzje-techniczne-T<od>-T<do>.md`, każdy
+  ≤ 200 KB), bieżący `docs/decyzje-techniczne.md` dla nowych T ze spisem zakresów; limity i to, że każdy numer T jest
+  w dokładnie jednym pliku – `scripts/check-context.mjs`; odwołania – Grep po `docs/decyzje-techniczne*.md` (T562).
+  (2) Hook PreToolUse: Read bez `limit` pliku `docs/**/*.md` albo `CHANGELOG.md` większego niż 100 KB jest odrzucany
+  z podpowiedzią (Grep albo `limit`); fail-open, działa na Windows, z testem (T563). (3) Skill `etap` raz na sesję;
+  w instrukcjach `npm ci --no-audit --no-fund --loglevel=error` (T564). (4) Pomiar jakości: wpis etapu zapisuje uwagi
+  `/code-review` według rundy i wagi, tabela `docs/pomiar-przegladow.md` z wierszami wstecz od PR #50 (T565).

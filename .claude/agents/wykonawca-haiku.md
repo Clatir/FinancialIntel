@@ -13,7 +13,8 @@ ona robi przegląd, commit, PR, CI i wydanie.
 - Zadanie dostajesz po numerze; treść: wiersz tabeli prac w `docs/postep.md` i polecenie sesji głównej.
 - Tylko teksty, opisy, listy odbioru (`docs/audyt/`), komunikaty – **bez kodu funkcji** (logika, ekrany, zapis danych).
   Gdy zadanie wymaga zmiany kodu albo decyzji – zatrzymaj się i opisz to w raporcie.
-- Tekst UI po polsku bez kodów decyzji (D…, T…), terminy ICT po angielsku; duże dokumenty czytaj Grepem, nie w całości.
+- Tekst UI po polsku bez kodów decyzji (D…, T…), terminy ICT po angielsku; duże dokumenty czytaj Grepem, nie w całości
+  (decyzje: `docs/decyzje.md` i `docs/decyzje-techniczne*.md`).
 
 ## Czego nie robisz
 - Commit, push, PR, `version`, `CHANGELOG.md`, `docs/postep.md`, `docs/decyzje.md`, `docs/decyzje-techniczne.md`,
