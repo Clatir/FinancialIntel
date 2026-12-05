@@ -5,45 +5,22 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (30.11.2026):** **1.21.1 wydane** (21.11.2026, PR #72, archiwum PR #73). **Grupa 1.21.2** scalona (PR #74,
-22.11), ale **niewydana** – CI na `main` (adfd8dd) czerwone: E2E `u5-fields.spec.ts:101` (`toBeFocused`, na PR zielone);
-wyda ją pierwsze zielone CI na `main` (notatki „od ostatniego wydania”). W toku **Oszczędzanie tokenów 2** (D107,
-T562–T565, bez wersji). Wpisy grupy 1.21.2 – do archiwum po wydaniu.
+**Stan (05.12.2026):** **1.21.2 wydane** (01.12.2026, PR #74 – grupa „Uwagi na później” po 1.21.1, W0–W4, T558–T561;
+wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczędzanie tokenów 2 (D107) scalone (PR #76).
+**Od 05.12.2026 praca autonomiczna (D108):** iPhone iD / iE wznowione, przed nimi lekcje i CI z RegulatedDay – kolejka niżej.
 
-## Grupa 1.21.2 – uwagi na później po 1.21.1 (T558–T561, 22.11.2026)
+## CI i zasady z RegulatedDay (D108–D111, T566–T569, 05.12.2026) – bez wersji
 
-Źródło: „Uwagi na później” wpisu 1.21.1 w `docs/archiwum/postep-od-1.15.4.md` oraz otwarte punkty w postępie.
-
-| # | Krok | Zakres | Model · thinking | Czas | Stan |
-| --- | --- | --- | --- | --- | --- |
-| W0 | Kontrakt grupy 1.21.2, tabela, numery T (T558–T561) | `docs/postep.md` | Gemini 4 Argon · High | 10 min | ✅ 22.11 (2 min) |
-| W1 | Reguła tytułu, F12 i `categorizeRest` (T558) | `titleRules.ts`, `import/counts.ts`, `ImportPage.tsx` | Gemini 4 Argon · High (xhigh) | 25–35 min | ✅ 22.11 (6 min) |
-| W2 | Menu PPM, edytor (`MemberPickers`) i podpowiedź oprocentowania (T559) | `OperationsMenu.tsx`, `MemberPickers.tsx`, pożyczki | Gemini 4 Argon · Medium/High | 20–30 min | ✅ 22.11 (8 min) |
-| W3 | Szybki wpis (IPC `show()`), ogrodzenie 9 E2E `quickWindow`, pierwszy render Mostku, import `store/ui` (T560) | `main/quick.ts`, `tests/e2e/*`, `inboxCount.ts`, `store/ui.ts` | Gemini 4 Argon · Medium/High | 20–30 min | ✅ 22.11 (6 min) |
-| W4 | Pełne testy + E2E, `/code-review`, CHANGELOG `## 1.21.2`, wersja, PR, CI, wydanie (T561) | zamknięcie grupy | Gemini 4 Argon · High | 25–35 min + CI | ✅ 22.11 |
-
-### Kontrakt kroków
-- **W1 (T558):**
-  1. `confirmTitleRule` (`operations/titleRules.ts:253–268`): `undoRule` sprawdza `const { kept } = undoRules(before, after)`
-     i wywołuje `editBack?.()` tylko wtedy, gdy `!kept` (jak w `applyTitleRule` – gdy reguła zmieniła się od tego czasu
-     i zostaje, edycja otwartego szkicu też zostaje).
-  2. `editorEdit` (`operations/titleRules.ts:159–193`): czy szkic został zapisany przez edycję reguły
-     (`wasDraft && !useData.getState().drafts[id]`), sprawdzaj w chwili uruchamiania „Cofnij” (wewnątrz zwracanej funkcji),
-     a nie synchronicznie przed odpowiedzią na pytanie F12 („Zmień mimo to”).
-  3. Zastąpione pytanie F12 innej, wcześniejszej edycji tej samej operacji (`store/guard.ts`, `titleRules.ts:163–173`):
-     gdy dla operacji `id` czekało już pytanie F12 (`prevAsk`), a edycja reguły tytułu zastąpiła je własnym pytaniem
-     (`question`), to „Cofnij” reguły (gdy `question` wciąż czeka) przywraca `prevAsk` zamiast zostawiać operację bez
-     wcześniejszego pytania.
-  4. `categorizeRest` (`import/counts.ts:61–70`, `ImportPage.tsx:1265–1270`): przyjmuje listę `listOf(operationsMap)`
-     (`useRecordList('transactions')`) oraz `drafts` (pomija szkice `!drafts[t.id]`, jak lista Operacji i `InboxPage`),
-     bez budowania tablicy `Object.values(byId)` przy każdym wywołaniu.
-  Testy unit w `tests/unit/title-rules.test.ts` i `tests/unit/u4-nav.test.ts`.
-- **W2 (T559):** menu PPM (`OperationsMenu.tsx` – otwarcie klawiszem pod nieruchomym kursorem, `MenuBox` bez rodzica,
-  memoizacja drzewa przy szukaniu), `MemberPickers.tsx` (wariant zwrotu „prezent dla: X (zwrot do osłon)”), podpowiedź
-  oprocentowania.
-- **W3 (T560):** `main/quick.ts` `show()` bez drugiego `quickData` przy istniejącym oknie; ogrodzenie IPC w E2E
-  `quickWindow`; pierwszy render Mostku z licznikiem Meldunków; rozcięcie bezpośredniego importu `features/settings`
-  w `store/ui.ts`.
+- Zakres: `ci.yml` przebudowany (T566–T568), `scripts/ci-verdict.mjs`, `flaky.mjs`, `check-code.mjs` (z RD @ eb54cd3),
+  testy `ci-shape`, `ci-verdict`, `flaky`, `check-code`; reguły telefonu podzielone (+ pułapki i checklista UX z RD),
+  `testy.md`, `wydanie.md`, skill `etap`. Wykonawca Opus 5.5 · xhigh (23 min). Ścieżka krytyczna PR ok. 30 → 12–16 min
+  (do sprawdzenia na pierwszym biegu).
+- Testy: `npm test` 236 plików / 2360; 26 mutacji `ci.yml` i skryptów – wszystkie wychwycone.
+- **Przegląd:** R1 high (całość): 6 uwag – important 1 · nit 5; poprawione 4 (limit kroku testu aktualizacji z ponowieniem,
+  limit joba `ios`, `workflow_run` null w `same-tree`, publikowane pliki sprawdzane także dla sprawdzonego drzewa –
+  `windows-smoke` i `ios-sim` biegną zawsze), na później 2. R2 – poprawki sprawdzone testem `ci-shape`.
+- **Uwagi na później:** `check-code` – `(a+b)/c/v` w kodzie zminifikowanym brane za regex z flagą `v`; `//` w napisie
+  ucina resztę linii w sprawdzaniu źródeł.
 
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
@@ -54,7 +31,7 @@ T562–T565, bez wersji). Wpisy grupy 1.21.2 – do archiwum po wydaniu.
 - **Node lokalnie:** systemowy 20.12 jest za stary (`check-node.mjs`) – na początek `PATH` folder
   `.tools\node-v24.21.0-win-x64` (łącze do `RegulatedDay\.tools`; Bash w piaskownicy przez łącze nie czyta – wtedy
   `/c/CC-Projekty/RegulatedDay/.tools/node-v24.21.0-win-x64`).
-- **iPhone iD / iE** – wstrzymane (D98), tylko na osobną decyzję; dawny komunikat „Przed grupą iD” (21.10) w archiwum.
+- **iPhone iD / iE** – wznowione (D108, D109); dawny komunikat „Przed grupą iD” (21.10) w archiwum.
 - Odrzucone (D88): F32, F38, F39, F41, F43.
 
 ## Oszczędzanie tokenów 2 (D107, 30.11.2026) – bez wersji, bez CHANGELOG
@@ -103,5 +80,7 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 
 | Grupa | Etapy | Model | Thinking | Czas Claude'a | Wydanie | Co potrzebne przed startem | Stan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **iD** | iPhone: Ładownia i gwiazdy – dokowanie z ICTTJ, Ładownia, Mapa gwiezdna (IP15–IP17) | Opus 5.5 | **max** (z IP15; bez niego xhigh) | 1,25–1,75 h z IP15, 0,5–0,75 h bez (z górką 2 h; plan był 4–4,5 h – grupy iA–iC trwały 0,15–0,3 planu) | później | odpowiedź: czy folder danych ICTTJ jest na OneDrive (bez tego IP15 odpada); limit tygodniowy po iC; komenda | ⏸ wstrzymane (D98) |
-| **iE** | iPhone: Dowództwo – Dowództwo, Wywiad, kreator, Ustawienia, zapisy w tle (IP18, IP19, IP21, IP22, IP24) | Opus 5.5 | **xhigh** (D96; max tylko w krokach silnika pieniędzy albo granicy ICTTJ) | 5,5–7,5 h (z górką 8 h) | później | decyzje: IP21 (kreator – propozycja: bez), IP24 (zapisy w tle z telefonu) | ⏸ wstrzymane (D98) |
+| **1.21.3-ci** | CI i zasady z RegulatedDay (D111, T566–T569) – bez wersji | Opus 5.5 | xhigh | 0,5 h | – | – | 🔄 PR |
+| **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 1 h | 1.22.0 | – | 🔄 kod gotowy |
+| **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1 h | 1.23.0 | – | 🔄 kod gotowy |
+| **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ⏳ |

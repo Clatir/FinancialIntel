@@ -513,3 +513,17 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   z podpowiedzią (Grep albo `limit`); fail-open, działa na Windows, z testem (T563). (3) Skill `etap` raz na sesję;
   w instrukcjach `npm ci --no-audit --no-fund --loglevel=error` (T564). (4) Pomiar jakości: wpis etapu zapisuje uwagi
   `/code-review` według rundy i wagi, tabela `docs/pomiar-przegladow.md` z wierszami wstecz od PR #50 (T565).
+- **D108** (05.12.2026) Praca autonomiczna: „Pracuj w pełni autonomicznie, powołuj tyle podwykonawców, ile chcesz. Nie
+  pytaj mnie o nic. Pracuj zgodnie z rekomendacjami.” Co ok. 5 h jeden raport (artefakt, kolejne wersje): podjęte decyzje
+  tekstem, zmiany UI graficznie (zrzuty). Zastosować doświadczenia, zasady pracy, poprawki i optymalizację czasu CI
+  z `Clatir/RegulatedDay`. Znosi D98 (iD i iE wznowione) i D67 na czas tej pracy (grupy idą jedna po drugiej bez
+  komendy; zachowanie widoczne – według rekomendacji, zapisane w raporcie).
+- **D109** (05.12.2026, według rekomendacji – D108) Pytania przed iD / iE: IP15 – folder danych ICTTJ jest na OneDrive
+  (założenie, do potwierdzenia w raporcie): telefon wykrywa go sam (`journal.json`) i tylko czyta `payouts/**`
+  i `forecasts/*.json`; bez folderu dokowanie zostaje na komputerze. IP21 – bez kreatora startu na telefonie (start
+  budżetu na komputerze). IP24 – zapisy w tle z telefonu tak (z tą samą kontrolą konfliktu co komputer).
+- **D110** (05.12.2026) Lekcje z przeglądu telefonu RegulatedDay (RD przeniósł `src/mobile` z FI): przed nowymi ekranami
+  grupa odporności telefonu 1.22.0 (IndexedDB, kopie konfliktu, id OneDrive, limity czasu, wylogowanie z niewysłanymi
+  zmianami, klawiatura, rozmiar tekstu, token w pęku kluczy). Przed wydaniem iE – przegląd całości telefonu wzorem RD.
+- **D111** (05.12.2026) Czas CI wzorem RD: Linux, Windows i iPhone ruszają razem, E2E w częściach, werdykt jednym jobem,
+  drzewo sprawdzone w PR nie jest testowane drugi raz na `main` (T566–T569).

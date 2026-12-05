@@ -69,7 +69,9 @@ modelu, a stan przenosi `docs/postep.md`.
   max w sesji głównej; `wykonawca-sonnet` (high) – ekrany na gotowej logice, interakcje, testy według kontraktu;
   `wykonawca-haiku` (high) – tylko teksty, opisy, listy odbioru, bez kodu funkcji.
 - Kroki niezależne – równolegle (najwyżej 4–5 naraz), każdy we własnym drzewie (`isolation: "worktree"`); zależne – po
-  scaleniu poprzednich do gałęzi grupy. Numery T przydzielaj z góry. Poprawki po przeglądzie wracają do tego samego
+  scaleniu poprzednich do gałęzi grupy. Numery T przydzielaj z góry. **Równoległe gałęzie i sesje (RD):** zakresy T
+  i numery wersji każdej z nich z góry w `docs/postep.md` (inaczej dwa PR-y biorą te same T i tę samą wersję); przed
+  PR scal `main` do gałęzi grupy. Poprawki po przeglądzie wracają do tego samego
   wykonawcy (SendMessage – jego kontekst zostaje). Pytania wykonawcy o zachowanie widoczne dla użytkownika – do
   użytkownika; techniczne rozstrzyga sesja główna (T-decyzja).
 - **Grupa = ciąg (D67, D104):** komunikat „Przed etapem” i pytania o wygląd całej grupy z góry; kroki bez pauzy; pauza
@@ -83,7 +85,9 @@ modelu, a stan przenosi `docs/postep.md`.
   - drzewo wykonawcy nie startuje od gałęzi grupy – w poleceniu `git fetch origin && git merge --ff-only
     origin/<gałąź grupy>` i oczekiwany hash HEAD (gałąź grupy wypchnięta przed startem wykonawcy);
   - drzewo nie ma `node_modules` – łącze przez PowerShell: `New-Item -ItemType Junction -Path node_modules -Target
-    <repo>\node_modules` (`mklink` z bash nie działa); nigdy `npm ci` w drzewie;
+    <repo>\node_modules` (`mklink` z bash nie działa); w chmurze / na Linuksie łącze symboliczne `ln -s
+    <repo>/node_modules <drzewo>/node_modules` (`.gitignore` ma `node_modules` bez ukośnika – łącze to plik, nie
+    folder); nigdy `npm ci` w drzewie;
   - Node z `.tools\node-v<.node-version>-win-x64` na początku `PATH` (systemowy 20.12 za stary);
   - integracja przez `git -C <drzewo>` i `git push origin HEAD:<gałąź grupy>` – bez `cd` do drzewa wykonawcy; nigdy
     goły `git stash` (stos wspólny dla drzew);
@@ -96,9 +100,11 @@ modelu, a stan przenosi `docs/postep.md`.
 ## PR, scalanie (D71), wydanie
 - Nowa wersja: `package.json` + sekcja w `CHANGELOG.md` (CI sprawdza `scripts/release-notes.mjs`); jedna wersja i jedna
   sekcja na grupę, PR otwierany po nich (T531).
-- PR grupy scalam sam, gdy CI (Linux i Windows) jest zielone, nie ma konfliktu ani otwartych uwag i nic nie czeka na
-  decyzję użytkownika. Po scaleniu sprawdź, czy CI na `main` wydało wersję (wydanie publikuje job Windows; czerwone E2E
-  na `main` = brak wydania – tak przepadło 0.3.0).
+- PR grupy scalam sam, gdy CI jest zielone (job „Wynik CI i wydanie” – werdykt wszystkich jobów: Linux, Windows,
+  iPhone), nie ma konfliktu ani otwartych uwag i nic nie czeka na decyzję użytkownika. Po scaleniu sprawdź, czy CI na
+  `main` wydało wersję (publikuje ten sam job; czerwony dowolny job na `main` = brak wydania – tak przepadło 0.3.0).
+  Scalenie, gdy `main` nie ruszył się od ostatniego CI PR, daje na `main` to samo drzewo: testy pominięte (`same-tree`,
+  T567), bieg ok. 6 min; po ruchu `main` – pełne testy (ok. 12 min).
 - Na CI czekaj jednym poleceniem w tle (`gh run watch <id> --exit-status`), nie wielokrotnym sprawdzaniem; w sesji
   w chmurze bez `gh` – subskrypcja zdarzeń PR (`subscribe_pr_activity`), nie odpytywanie.
 - **Po scaleniu PR** (i sprawdzeniu wydania) powiedz wprost, że `/clear` jest teraz bezpieczny – wszystko wypchnięte,
@@ -110,5 +116,11 @@ modelu, a stan przenosi `docs/postep.md`.
 - Diff etapu → `/code-review` według D103 (wyżej, „Po etapie” pkt 2); poprawki po przeglądzie → druga runda tylko na nich.
 - Przegląd wieloagentowy (workflow) tylko na komendę użytkownika i tylko dla nowego obszaru albo pierwszego pełnego
   przeglądu. Gdy poprzedni przegląd obszaru dał już tylko uwagi minor / nit – kolejny to `/code-review` na diffie.
+- **Przegląd całości telefonu przed wydaniem dużej grupy (wzór RD `docs/przeglad-telefonu.md`) – raz po iD–iE:**
+  obszary (synchronizacja, lustro, host, logowanie, strona komputera, UI, UX, build, testy, decyzje), recenzent na obszar,
+  weryfikator sceptyczny dla critical / high / medium; raport `P-n | plik:linia | scenariusz | test | wykonawca | sesja`
+  z sekcjami „Sporne”, „Obalone”, „Do sprawdzenia na prawdziwej usłudze”, „Pytania” (etykieta [pytanie] – hurtem do
+  użytkownika), „Uwagi na później”; naprawy w 2–3 równoległych drzewach z listą miejsc styku. Przed nim krótki przegląd
+  synchronizacji i pamięci telefonu (`.claude/rules/telefon-sync.md`, pułapki 1–4).
 - Weryfikacja sceptyczna tylko dla znalezisk critical / high / medium; druga opinia (Fable 5.1) tylko dla critical
   (D103); niskie ocenia wykonawca przy poprawce. Recenzenci na poziomie przeglądu według ryzyka (D103).

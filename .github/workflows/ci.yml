@@ -1,4 +1,4 @@
-# adapted from ICTTJ .github/workflows/ci.yml @ 84a8339
+# adapted from ICTTJ .github/workflows/ci.yml @ 84a8339; shape after RegulatedDay .github/workflows/ci.yml @ eb54cd3 (T566–T569)
 name: CI
 
 on:
@@ -9,14 +9,60 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A pull request's newer push cancels its run under way. A push to the default branch never does (T566, RegulatedDay
+# T4364): its run publishes the release and then attaches the .ipa – cut between the two, the release would stay without
+# its .ipa. Its newer run waits (only the latest one waiting is kept).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Linux, Windows and the iPhone start together (T566). Windows builds once (`windows-build`) – its unit tests and the next
+# version for the update test beside it, the packaged app's E2E (four parts) and the update test on its build; the iPhone
+# builds the .ipa (`ios`) beside its start in the simulator (`ios-sim`). `verdict` gathers every result and publishes (T567).
+# A push to the default branch whose tree passed every test in its pull request skips the tests and only builds and
+# publishes (`same-tree`, T567). A red job does not cancel the others: one round shows every failure (T531).
 jobs:
+  # The tree of a push to the default branch, looked up among the trees that passed in a pull request (the `tested-tree`
+  # job there). Pull requests and runs by hand never skip a test.
+  same-tree:
+    name: Stan sprawdzony w PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'push'
+      - name: Artifact tested-tree-<tree> of a pull request
+        id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          tested=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            tree=$(git rev-parse 'HEAD^{tree}')
+            # A fork's run could name any tree: only a run of this repository's own branch vouches for one. No answer = not tested.
+            if found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$tree" \
+                -q '[.artifacts[] | select(.expired == false and .workflow_run != null and .workflow_run.repository_id != null and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length'); then
+              if [ "${found:-0}" -gt 0 ] 2>/dev/null; then tested=true; fi
+            else
+              echo "::warning::Nie udało się sprawdzić artefaktu tested-tree-$tree – biegną wszystkie testy."
+            fi
+            echo "Drzewo $tree sprawdzone w PR: $tested"
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
   test:
     name: Testy (Linux, Node ${{ matrix.node }})
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +77,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # Code the phone runs too: no regular expression WebKit of iOS 16.0 cannot read (T569); the checks catch their cases first.
+      - name: Code checks
+        run: |
+          node scripts/check-code.mjs --self-test
+          node scripts/check-code.mjs
       - run: npm test
       - run: npm run build
       # Release notes of the current version (shown in the app after updating) must exist.
@@ -40,9 +91,17 @@ jobs:
       - name: Claude Code context files within limits
         run: node scripts/check-context.mjs
 
+  # The computer's E2E in two halves on two machines (T566): Playwright splits the files by their number of tests.
   e2e:
-    name: E2E (Linux, Xvfb)
+    name: E2E komputera (Linux, Xvfb, ${{ matrix.shard }}/2)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -52,21 +111,51 @@ jobs:
       - run: npm ci
       - run: npx playwright install-deps chromium
       - run: npm run build
-      - run: xvfb-run -a npx playwright test
-      # The phone (T307): its web app in a browser the size of an iPhone, against a fake OneDrive.
-      - run: npx playwright install chromium
-      - run: npm run test:e2e:mobile
+      - name: E2E (Playwright)
+        timeout-minutes: 20
+        run: xvfb-run -a npx playwright test --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         continue-on-error: true
         with:
-          name: e2e-zrzuty-linux
+          name: e2e-zrzuty-linux-${{ matrix.shard }}
           path: test-results/
+          overwrite: true
+          retention-days: 3
+
+  # The phone (T307): its web app in a browser the size of an iPhone, against a fake OneDrive (Chromium here, WebKit in `ios`).
+  e2e-mobile:
+    name: E2E telefonu (Linux, Chromium)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: E2E telefonu
+        timeout-minutes: 10
+        run: npm run test:e2e:mobile
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: e2e-zrzuty-telefon-linux
+          path: test-results/
+          overwrite: true
           retention-days: 3
 
   node-gate:
     name: Blokada zbyt starego Node (22.11)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -79,15 +168,13 @@ jobs:
           if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "npm ci should fail on Node 22.11"; exit 1; fi
           grep -q "jest za stary" npm-ci.log
 
-  # The Windows build runs for pull requests, the default branch (releases) and by hand (a push to a working branch
-  # runs no CI at all – T531).
-  windows:
-    name: Build exe + smoke test (Windows)
-    needs: [test, e2e, node-gate]
+  # Windows: pull requests, the default branch (releases) and by hand (a push to a working branch runs no CI at all – T531).
+  # One build with the one-click script, its tests in parallel jobs (T566); the build waits for nothing.
+  windows-build:
+    name: Windows – build-windows.cmd (instalator i portable)
     if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
     runs-on: windows-latest
-    permissions:
-      contents: write
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       # An outdated system Node.js (like on the user's PC): build-windows.cmd must not depend on it.
@@ -95,29 +182,72 @@ jobs:
         with:
           node-version: '20.12.0'
           cache: npm
-      # The one-click build users run: pinned Node.js from .node-version downloaded into .tools\,
-      # npm ci, unit + filesystem tests on real NTFS, portable + installer.
+      # The one-click build users run: pinned Node.js from .node-version downloaded into .tools\, npm ci, portable +
+      # installer. Its unit tests on real NTFS run beside it, in `windows-tests` (-SkipTests).
       - name: build-windows.cmd
         shell: cmd
-        run: build-windows.cmd
+        timeout-minutes: 20
+        run: build-windows.cmd -SkipTests
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # What the tests' jobs and the release take. A re-run of all jobs replaces the first attempt's.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: |
+            release/Financial-Intel-portable.exe
+            release/Financial-Intel-Setup.exe
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-win-unpacked
+          path: release/win-unpacked/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  # The unit tests on real NTFS – what build-windows.cmd runs without -SkipTests – beside the build.
+  windows-tests:
+    name: Windows – testy jednostkowe (NTFS)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true' && (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
-      # Fast signal first: the portable swap helper started like the app starts it (no build needed).
-      - name: Update helper test (PowerShell swap)
-        run: npx playwright test -c playwright.update.config.ts tests/update/helper.spec.ts
-      - name: Smoke test of the packaged app
-        shell: pwsh
-        run: |
-          $env:FI_E2E_EXECUTABLE = (Resolve-Path 'release\win-unpacked\Financial Intel.exe').Path
-          npx playwright test
-      # Update test: the next patch version is built like a future release (release-next\); the
-      # portable and the installed build of this version must find it on a local stand-in for GitHub
-      # Releases, download it in the background, replace themselves and start the new version.
+          cache: npm
+      - run: npm ci
+      - name: npm test
+        timeout-minutes: 15
+        run: npm test
+
+  # The next patch version built like a future release (release-next\) for the update test – beside the build, from the
+  # same sources (out\ of this version, package.json of the next one).
+  windows-next:
+    name: Windows – następna wersja do testu aktualizacji
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true' && (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Build the next version for the update test
+        id: next
         shell: pwsh
+        timeout-minutes: 15
         run: |
           $next = node scripts/next-version.mjs
           # Quoted: PowerShell would split -c.directories... at the dot into two arguments.
@@ -125,18 +255,318 @@ jobs:
           $code = $LASTEXITCODE
           git checkout -- package.json
           if ($code -ne 0) { exit $code }
-          "FI_UPDATE_TO_VERSION=$next" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$next" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: Update test (portable + installer)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-next
+          path: |
+            release-next/Financial-Intel-portable.exe
+            release-next/Financial-Intel-Setup.exe
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  # The packaged app's E2E in four parts on four machines (T566 – by the number of tests; three parts were 4.9, 3.1 and 2.8 min
+  # in the times of run 46569197996, four at most 3.7), one retry each and the log of flaky tests (T568).
+  windows-smoke:
+    name: Windows – E2E spakowanej aplikacji ${{ matrix.shard }}/4
+    needs: [same-tree, windows-build]
+    if: ${{ !cancelled() && needs.windows-build.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-win-unpacked
+          path: release/win-unpacked
+      - name: E2E spakowanej aplikacji
+        timeout-minutes: 25
+        shell: pwsh
+        run: |
+          $exe = 'release\win-unpacked\Financial Intel.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { Write-Output "::error::Brak $exe z windows-build"; exit 1 }
+          $env:FI_E2E_EXECUTABLE = (Resolve-Path -LiteralPath $exe).Path
+          npx playwright test --shard=${{ matrix.shard }}/4
+      - name: Dziennik niestabilnych testów
+        if: always()
+        run: node scripts/flaky.mjs test-results/e2e-report.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: e2e-zrzuty-windows-${{ matrix.shard }}
+          path: test-results/
+          overwrite: true
+          retention-days: 3
+
+  # The portable swap helper started like the app starts it, then the update: the current build (release\) finds the next
+  # version (release-next\) on a local stand-in for GitHub Releases, downloads it in the background, replaces itself (the
+  # portable and the installed build) and starts the new version.
+  windows-update:
+    name: Windows – pomocnik i test aktualizacji
+    needs: [same-tree, windows-build, windows-next]
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-next
+          path: release-next
+      # The update tests skip themselves without the next version (test.skip): a job that lost it would pass green.
+      - name: Pliki z windows-build i windows-next
+        shell: pwsh
+        env:
+          FI_UPDATE_TO_VERSION: ${{ needs.windows-next.outputs.version }}
+        run: |
+          $missing = @('release\Financial-Intel-portable.exe', 'release\Financial-Intel-Setup.exe', 'release-next\Financial-Intel-portable.exe', 'release-next\Financial-Intel-Setup.exe') | Where-Object { -not (Test-Path -LiteralPath $_) }
+          if ($missing -or -not $env:FI_UPDATE_TO_VERSION) { Write-Output "::error::Brak z windows-build / windows-next: $($missing -join ', ') wersja '$env:FI_UPDATE_TO_VERSION'"; exit 1 }
+      - name: Update test (helper, portable, installer)
+        timeout-minutes: 65
         run: npx playwright test -c playwright.update.config.ts
         env:
           FI_UPDATE_FROM: ${{ github.workspace }}\release
           FI_UPDATE_TO: ${{ github.workspace }}\release-next
+          FI_UPDATE_TO_VERSION: ${{ needs.windows-next.outputs.version }}
+      - name: Dziennik niestabilnych testów
+        if: always()
+        run: node scripts/flaky.mjs test-results/update-report.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: e2e-zrzuty-windows-aktualizacja
+          path: test-results/
+          overwrite: true
+          retention-days: 3
+
+  # The iPhone's app (D92, T309): the same web app in Capacitor, an unsigned .ipa (AltStore signs it with the user's Apple
+  # ID); the phone's E2E in WebKit (the iPhone's engine). Like Windows: pull requests, the default branch and by hand; it
+  # does not wait for Linux (T566). A tree tested in its pull request builds the .ipa only (T567).
+  ios:
+    name: iPhone – plik .ipa i E2E w WebKit
+    needs: same-tree
+    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # No Electron on the Mac: the phone's build needs only the web tools.
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      # Capacitor 8 ships prebuilt frameworks: the newest Xcode of the runner.
+      - name: Newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
+      - name: Phone's E2E in WebKit
+        if: needs.same-tree.outputs.tested != 'true'
+        timeout-minutes: 15
+        run: |
+          npx playwright install webkit
+          npm run build:mobile:e2e
+          FI_PHONE_BROWSER=webkit npx playwright test -c playwright.mobile.config.ts
+      - name: Web app for the phone
+        run: npm run build:mobile
+        env:
+          # The app registration's client id built in (optional – the user can type it): a variable of the repository.
+          VITE_FI_CLIENT_ID: ${{ vars.FI_CLIENT_ID }}
+      # WebKit of iOS 16.0 cannot read a lookbehind or the flag `v`: the whole module throws, the app is a white screen (T569).
+      - name: The phone's web app readable by iOS 16
+        run: node scripts/check-code.mjs --mobile
+      - run: npx cap sync ios
+      - name: Build the .ipa (unsigned – AltStore signs it)
+        # `shell: bash` = bash -eo pipefail: a failed xcodebuild is not hidden by `| tail` (T568, RegulatedDay T4460).
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          version=$(node -p "require('./package.json').version")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${{ github.run_number }}" build | tail -n 40
+          # The executable, not only the folder: a failed compile or link still leaves App.app with Info.plist and resources.
+          test -x build/ios/Build/Products/Release-iphoneos/App.app/App
+          mkdir -p dist/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/App.app dist/Payload/
+          (cd dist && zip -qry Financial-Intel.ipa Payload && rm -rf Payload && ls -l)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Financial-Intel-ipa-${{ github.sha }}
+          path: dist/Financial-Intel.ipa
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: e2e-zrzuty-webkit
+          path: test-results/
+          overwrite: true
+          retention-days: 3
+
+  # The iPhone's app started in the simulator (its web app boots) – beside `ios` (T566): the simulator's cold start is the
+  # longest part of the iPhone's CI (3–14 min).
+  ios-sim:
+    name: iPhone – start w symulatorze
+    needs: same-tree
+    if: (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
+      - name: Web app for the phone
+        run: npm run build:mobile
+        env:
+          VITE_FI_CLIENT_ID: ${{ vars.FI_CLIENT_ID }}
+      - run: npx cap sync ios
+      - name: Smoke test in the simulator (the app starts, its web app boots)
+        # As the .ipa: a failed xcodebuild is not hidden by `| tail` (T568).
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          device=$(xcrun simctl list devices available -j | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const all=Object.entries(JSON.parse(s).devices).filter(([r])=>r.includes('iOS')).flatMap(([,d])=>d).filter(d=>/^iPhone/.test(d.name));process.stdout.write(all.at(-1)?.udid??'')})")
+          test -n "$device"
+          # Start booting the simulator in parallel with the simulator xcodebuild so cold Data Migration overlaps compilation.
+          (xcrun simctl boot "$device" || true) &
+          boot_pid=$!
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -n 20
+          test -x build/sim/Build/Products/Debug-iphonesimulator/App.app/App
+          wait "$boot_pid" || true
+          xcrun simctl bootstatus "$device" -b || xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/sim/Build/Products/Debug-iphonesimulator/App.app
+          # A debug build prints the web app's console (Capacitor): the boot line of src/mobile/app/PhoneApp.tsx.
+          xcrun simctl launch --console-pty "$device" app.financialintel.ios > sim-console.log 2>&1 &
+          launcher=$!
+          for i in $(seq 1 180); do
+            if grep -q FI_PHONE_BOOT_OK sim-console.log; then echo "booted after ${i}s"; break; fi
+            if [ "$i" -eq 60 ] && ! [ -s sim-console.log ]; then
+              xcrun simctl launch "$device" app.financialintel.ios || true
+            fi
+            sleep 1
+          done
+          sleep 2
+          xcrun simctl io "$device" screenshot sim-start.png || true
+          xcrun simctl terminate "$device" app.financialintel.ios || true
+          kill "$launcher" 2>/dev/null || true
+          tail -n 40 sim-console.log
+          grep -q FI_PHONE_BOOT_OK sim-console.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: ios-symulator-${{ github.sha }}
+          path: |
+            sim-start.png
+            sim-console.log
+          overwrite: true
+          retention-days: 3
+
+  # A pull request whose every test and build passed leaves the hash of its tree (of the merge commit GitHub tests): the push
+  # of the same tree to the default branch then skips the tests (`same-tree`, T567). A tree that main reaches another way –
+  # it moved on before the merge – has no such artifact and is tested in full. success(): never after a failed, skipped or
+  # cancelled job, nor in a cancelled run.
+  tested-tree:
+    name: Stan sprawdzony – znacznik dla main
+    needs: [test, e2e, e2e-mobile, node-gate, windows-build, windows-tests, windows-next, windows-smoke, windows-update, ios, ios-sim]
+    if: ${{ success() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tree of this run
+        id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "$GITHUB_SHA $tree" > tested-tree.txt
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-tree-${{ steps.tree.outputs.tree }}
+          path: tested-tree.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  # The result of every job and the release (T567, RegulatedDay T4835, T4838, T4839). It runs also after a failed job and in
+  # a cancelled run – skipped, it would pass as green; its verdict fails then (scripts/ci-verdict.mjs). The release and the
+  # build to try out follow only a passing verdict of every job (the iPhone's too), never in a cancelled run
+  # (`success() && !cancelled()`). On Linux: it gathers, checks and publishes; its sums read „<hex>  <name>” – parseChecksums
+  # reads that and Windows' „<hex> *<name>”.
+  verdict:
+    name: Wynik CI i wydanie
+    needs: [same-tree, test, e2e, e2e-mobile, node-gate, windows-build, windows-tests, windows-next, windows-smoke, windows-update, ios, ios-sim]
+    if: ${{ always() && (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # The verdict only needs the script and the runner's own Node.js.
+      - uses: actions/checkout@v5
+        if: always()
+      - name: Every job passed (tests skipped only for a tree tested in its pull request)
+        if: always()
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci-verdict.mjs same-tree windows-build ios
+      - uses: actions/setup-node@v5
+        if: ${{ success() && !cancelled() }}
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        if: ${{ success() && !cancelled() }}
+        with:
+          name: windows-exe
+          path: release
       # Every new version on the default branch becomes a GitHub release – the app updates itself from it
       # (src/shared/update.ts). Bump "version" in package.json and add a CHANGELOG.md section to release.
       - name: Publish v<version> (once per version)
-        if: github.event_name == 'push'
+        if: ${{ success() && !cancelled() && github.event_name == 'push' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,6 +588,7 @@ jobs:
             dist/*.exe dist/SHA256SUMS.txt
       # A build of a pull request to try out before merging.
       - uses: actions/upload-artifact@v4
+        if: ${{ success() && !cancelled() }}
         continue-on-error: true
         with:
           name: Financial-Intel-windows-${{ github.sha }}
@@ -165,111 +596,17 @@ jobs:
             release/Financial-Intel-portable.exe
             release/Financial-Intel-Setup.exe
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        continue-on-error: true
-        with:
-          name: e2e-zrzuty-windows
-          path: test-results/
-          retention-days: 3
 
-  # The iPhone's app (D92, T309): the same web app in Capacitor, an unsigned .ipa (AltStore signs it with the user's
-  # Apple ID), started in the simulator; the phone's E2E in WebKit (the iPhone's engine). Like the Windows build: pull
-  # requests, the default branch and by hand.
-  ios:
-    name: Aplikacja na iPhone'a (.ipa, symulator, WebKit)
-    needs: [test, e2e, node-gate]
-    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .node-version
-          cache: npm
-      # No Electron on the Mac: the phone's build needs only the web tools.
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      # Capacitor 8 ships prebuilt frameworks: the newest Xcode of the runner.
-      - name: Newest Xcode
-        run: |
-          xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
-          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
-          xcodebuild -version
-      - name: Phone's E2E in WebKit
-        run: |
-          npx playwright install webkit
-          npm run build:mobile:e2e
-          FI_PHONE_BROWSER=webkit npx playwright test -c playwright.mobile.config.ts
-      - name: Web app for the phone
-        run: npm run build:mobile
-        env:
-          # The app registration's client id built in (optional – the user can type it): a variable of the repository.
-          VITE_FI_CLIENT_ID: ${{ vars.FI_CLIENT_ID }}
-      - run: npx cap sync ios
-      - name: Build the .ipa (unsigned – AltStore signs it)
-        run: |
-          version=$(node -p "require('./package.json').version")
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${{ github.run_number }}" build | tail -n 40
-          test -d build/ios/Build/Products/Release-iphoneos/App.app
-          mkdir -p dist/Payload
-          cp -R build/ios/Build/Products/Release-iphoneos/App.app dist/Payload/
-          (cd dist && zip -qry Financial-Intel.ipa Payload && rm -rf Payload && ls -l)
-      - name: Smoke test in the simulator (the app starts, its web app boots)
-        run: |
-          device=$(xcrun simctl list devices available -j | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const all=Object.entries(JSON.parse(s).devices).filter(([r])=>r.includes('iOS')).flatMap(([,d])=>d).filter(d=>/^iPhone/.test(d.name));process.stdout.write(all.at(-1)?.udid??'')})")
-          test -n "$device"
-          # Start booting the simulator in parallel with the simulator xcodebuild so cold Data Migration overlaps compilation.
-          (xcrun simctl boot "$device" || true) &
-          boot_pid=$!
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -n 20
-          wait "$boot_pid" || true
-          xcrun simctl bootstatus "$device" -b || xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" build/sim/Build/Products/Debug-iphonesimulator/App.app
-          # A debug build prints the web app's console (Capacitor): the boot line of src/mobile/app/PhoneApp.tsx.
-          xcrun simctl launch --console-pty "$device" app.financialintel.ios > sim-console.log 2>&1 &
-          launcher=$!
-          for i in $(seq 1 180); do
-            if grep -q FI_PHONE_BOOT_OK sim-console.log; then echo "booted after ${i}s"; break; fi
-            if [ "$i" -eq 60 ] && ! [ -s sim-console.log ]; then
-              xcrun simctl launch "$device" app.financialintel.ios || true
-            fi
-            sleep 1
-          done
-          sleep 2
-          xcrun simctl io "$device" screenshot sim-start.png || true
-          xcrun simctl terminate "$device" app.financialintel.ios || true
-          kill "$launcher" 2>/dev/null || true
-          tail -n 40 sim-console.log
-          grep -q FI_PHONE_BOOT_OK sim-console.log
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Financial-Intel-ipa-${{ github.sha }}
-          path: dist/Financial-Intel.ipa
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: always()
-        continue-on-error: true
-        with:
-          name: ios-symulator-${{ github.sha }}
-          path: |
-            sim-start.png
-            sim-console.log
-            test-results/
-          retention-days: 3
-
-  # The .ipa and the AltStore source go to the release the Windows job published (once per version).
+  # The .ipa and the AltStore source go to the release the verdict published (once per version). Its condition names both
+  # jobs: a test job skipped for a tested tree (T567) would skip it through `verdict` otherwise.
   ios-release:
     name: Wydanie – plik .ipa i źródło AltStore
-    needs: [windows, ios]
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: [verdict, ios]
+    if: ${{ !cancelled() && needs.verdict.result == 'success' && needs.ios.result == 'success' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

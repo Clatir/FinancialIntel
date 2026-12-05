@@ -11,27 +11,42 @@ paths:
   - "scripts/mobile-aliases.mjs"
   - "scripts/altstore-source.mjs"
   - "scripts/make-ios-assets.py"
+  - "scripts/check-code.mjs"
   - "src/shared/notifyPlan.ts"
   - "tests/unit/notify-plan.test.ts"
 ---
 
-# iPhone (D92, od 1.13.0)
+# iPhone (D92, od 1.13.0) – ogólne
+
+Szczegóły: `telefon-sync.md` (lustro, synchronizacja, logowanie) i `telefon-ekrany.md` (ekrany, dotyk, checklista UX).
+Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.12.2026: 46 potwierdzonych błędów, w tym
+1 critical) – RD przeniósł `src/mobile` z FI @ adfd8dd, więc są w FI prawdopodobnie do dziś. Przed pracą w module sprawdź
+je w kodzie; poprawka zawsze z testem (lista do wdrożenia: `docs/postep.md`, kolejka).
 
 - Zasada: renderer komputera bez zmian – telefon dostarcza `window.fi` (`host/host.ts` `PhoneHost` implementuje `FiApi`)
   i ekrany telefonu (`app/`); ekrany komputera dostosowują się przez `CompactContext` (`components/compact.ts`).
-- Lustro folderu (`vfs/vfs.ts` – pliki w pamięci z numerem zmiany do wysłania i metadanymi OneDrive, nagrobki usunięć;
-  `vfs/idb.ts` – IndexedDB `fi-phone`). Moduły Node telefonu (`node/` – `fs`, `path`, `crypto`) przez aliasy
-  `scripts/mobile-aliases.mjs` (build i projekt Vitest `mobile`); magazyn komputera bez zmian nad `MIRROR` (`/fi`).
-- Synchronizacja (`sync/`): Microsoft Graph (`graph.ts` – delta, upload z `ifMatch`), `engine.ts` (pull po id folderów,
-  pełna lista po 410, push z kopią konfliktu `-telefon-<czas>`), `scheduler.ts` (30 s, 1,5 s po zmianie), `auth.ts`
-  (PKCE; 429 / 5xx nie wylogowuje). Lustro obejmuje tylko `.json`, bez `backups/`, `.history/` i ukrytych folderów
-  poza `.presence/` (`mirrored` w `sync/engine.ts`).
+- Moduły Node telefonu (`node/` – `fs`, `path`, `crypto`) przez aliasy `scripts/mobile-aliases.mjs` (build i projekt
+  Vitest `mobile`); magazyn komputera bez zmian nad `MIRROR` (`/fi`).
 - Folder ICTTJ na telefonie (IP15, jeśli będzie): tylko pobieranie `payouts/` i `forecasts/`, nigdy zapis – granica
-  z CLAUDE.md obowiązuje także tu.
+  z CLAUDE.md obowiązuje także tu. Test, że `push` plików ICTTJ nie obejmuje. RD P-17 / P-18: kod bez `.history` brał
+  brak historii za pustą (przywracał celowo usunięte), sprzątanie załączników zostawiało sieroty.
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
+- **Kod dla iOS 16 (T569):** telefon bundluje `src/renderer`, `src/shared` i część `src/main` z `target: 'safari16'`;
+  esbuild nie przepisze wyrażenia regularnego z lookbehind (`(?<=`, `(?<!` – iOS 16.4) ani z flagą `v` (iOS 17) – cały
+  moduł rzuca SyntaxError, telefon pokazuje biały ekran. Pilnuje `scripts/check-code.mjs` (źródła `src/` w jobie `test`,
+  zbudowane `out/mobile` z bibliotekami w `ios`); tekst podobny do `/x/v` rozdziel (`'/x/' + 'v'`).
 - Testy: `tests/mobile/*` (udawany OneDrive `fakeGraph.ts` – `FakeDrive`), E2E `tests/e2e-mobile/*` (serwer `server.ts`
   z aplikacją i `FakeDrive`, `seedDrive`); `FI_PHONE_BROWSER` (webkit), w przeglądarce testów `window.__FI_PHONE_TEST__`.
-- Instalacja i wydanie: `docs/iphone.md`, CI `ios` / `ios-release` (`.ipa`, `altstore.json`); plan grup iA–iE i
-  pozycje IP… w `docs/plan.md`.
+  **Atrapa jest zbyt grzeczna (RD T4373):** pierwsza instalacja na prawdziwym OneDrive padła mimo zielonych testów –
+  przed wydaniem nowych ekranów raz skrypt kontrolny na prawdziwym koncie (wzór RD
+  `docs/przeglad-telefonu-testy/graph-sprawdz.mjs`: kod urządzenia, odczyty + 2 foldery testowe), wyniki do `docs/iphone.md`.
+- Instalacja i wydanie: `docs/iphone.md`; CI `ios` (`.ipa`, E2E w WebKit), `ios-sim` (start w symulatorze, linia
+  `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj), `ios-release` (`.ipa`, `altstore.json`); kroki z
+  `xcodebuild … | tail` tylko z `shell: bash` (pipefail – inaczej błąd budowy znika w potoku, RD P-43). Plan grup iA–iE
+  i pozycje IP… w `docs/plan.md`.
+- **AltStore i wersje (RD D861, D810, P-44):** „Podpis ważny do …” i powiadomienie dzień przed wygaśnięciem; ostrzeżenie
+  „na komputerze nowsza wersja” (RD `PHONE_SUPPORT_FROM`); instrukcja bez „Sideload .ipa” (brak odnowień). Własna
+  aktualizacja ekranów bez AltStore (RD D833) – później, ale zaplanuj `minNative`.
+- Przed wydaniem dużej grupy telefonu – przegląd całości (skill `etap`).
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (sekcje „iA”–„iC”) i rejestry decyzji (D92, D93 w `docs/decyzje.md`, T305–T311 w `docs/decyzje-techniczne*.md`).

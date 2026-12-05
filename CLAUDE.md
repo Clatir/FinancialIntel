@@ -3,7 +3,7 @@
 Osobista aplikacja budżetowa na Windows (Electron). Użytkownik jest kapitanem okrętu, a jego finanse to systemy
 okrętu (osłony, kadłub, energia, ładownia); analizy mówią językiem ICT. Działa offline, na kilku komputerach (nigdy
 jednocześnie), dane w folderze na OneDrive. Od D92 także iPhone (Capacitor, ten sam folder na OneDrive przez Microsoft
-Graph, AltStore; iD–iE wstrzymane – D98). Trading (konto maklerskie XTB) jest wyłącznie w ICTTJ. Interfejs po polsku,
+Graph, AltStore; iD–iE wznowione – D108). Trading (konto maklerskie XTB) jest wyłącznie w ICTTJ. Interfejs po polsku,
 terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja: ICT Trade Journal (ICTTJ,
 `Clatir/TradingJournal`) – ten sam autor, stos i wygląd.
 
@@ -39,7 +39,7 @@ terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja
 - **Duże dokumenty czytaj Grepem po identyfikatorze** (`D84`, `T17`, `B12`, `AP-17`, wersja), nie w całości – Read bez
   `limit` pliku `docs/**/*.md` albo `CHANGELOG.md` > 100 KB odrzuca hook `.claude/hooks/read-guard.mjs` (T563).
 - Wiedza o modułach jest w `.claude/rules/` i ładuje się sama przy pracy na plikach modułu: `silnik.md`, `import.md`,
-  `dane.md` (układ folderu i konwencje rekordów), `folder-danych.md`, `ictj.md`, `telefon.md`, `ui.md` (także wygląd),
+  `dane.md` (układ folderu i konwencje rekordów), `folder-danych.md`, `ictj.md`, `telefon.md` (+ `telefon-sync.md`, `telefon-ekrany.md`), `ui.md` (także wygląd),
   `testy.md`, `wydanie.md` (build, CI, aktualizacje, Node).
 - `docs/archiwum/` – zamknięte zapisy (nieaktualizowane – prawdą jest kod; Grepem, gdy potrzebny powód): dawny CLAUDE.md
   z mapą kodu 0.1.0–1.15.4, dawne dzienniki postępu, przegląd po 1.4.1 (`archiwum/przeglad/`, B…, W…, N…, F…) i audyt
@@ -103,6 +103,6 @@ node scripts/check-context.mjs   # limity CLAUDE.md, postępu, rejestrów decyzj
   1.15.1–1.15.4, audyt 1.15.4 (D97, D99), ciągi N1–R2 (1.15.5–1.17.0, D101) i G0–GD (1.17.1–1.18.1), 1.19.0 (D102),
   1.19.1. Lista z zakresem: archiwa (sekcje „Etapy”, „Kolejka prac”).
 - Otwarte: odbiór zbiorczy 1.15.5–1.19.1 (maszyna wirtualna, sesje „Ty”) – stan w `docs/postep.md`. iPhone iD i iE
-  wstrzymane (D98).
+  wznowione (D108, praca autonomiczna) – kolejka w `docs/postep.md`.
 - Odrzucone (D88): F32 flota rezerwowa, F38 paragony i gwarancje, F39 ulgi PIT-37 / PIT-36, F41 wpisy z telefonu,
   F43 archiwizacja starych lat.

@@ -52,8 +52,26 @@ paths:
   i na Linuksie nie; E2E sprawdza kwotę dokładnie, a nazwę wzorcem. Wzorzec `toHaveText(/…/)` nie normalizuje spacji jak
   tekst – twarda spacja w kwocie („1 050,00”) wymaga `\s`.
   Równoległe drzewa robocze: `node_modules` i `.tools` jako junction do głównego repozytorium; przed
-  `git worktree remove` usuń same łącza (`[System.IO.Directory]::Delete(<łącze>, $false)` w PowerShell).
+  `git worktree remove` usuń same łącza (`[System.IO.Directory]::Delete(<łącze>, $false)` w PowerShell). Linux / chmura:
+  łącze symboliczne (`ln -s <repo>/node_modules node_modules`) – `.gitignore` ma `node_modules` bez ukośnika, inaczej
+  łącze (plik, nie folder) wpadłoby do `git add`.
 - **Wyrocznia (AP-32, T367):** po każdej grupie silnika pieniędzy `npm run test:wyrocznia` (lokalnie, migawki audytu
   z `C:\FI-audyt`, ok. 2 min); szybka część `tests/unit/wyrocznia-ap32.test.ts` jest w `npm test`. Wyrocznia jest ślepa –
   poprawiaj ją tylko z tekstu wymagań i kopii schematów `tests/audyt/wyrocznia/lib/schemat.mjs` (nowe pole czytane przez
   nią – tam), nigdy z kodu `src/`; rozbieżność to błąd aplikacji (lista `KNOWN` z grupą naprawy) albo luka wyroczni.
+- **Ponowienia i niestabilne testy (T568, wzór RegulatedDay):** tylko na Windows CI – E2E spakowanej aplikacji
+  i test aktualizacji mają `retries: 1` i raport JSON (`playwright.config.ts`: `windowsCi`, `playwright.update.config.ts`:
+  `CI`); `scripts/flaky.mjs` wypisuje testy zielone dopiero za drugim razem jako ostrzeżenie w podsumowaniu joba. Linux
+  i telefon bez ponowień. Test z tej listy to błąd do naprawy (zwykle czekanie na zdarzenie albo zegar – niżej).
+- **Czekaj na stan, nie na zdarzenie (RD T4830, E2E 8/20 padało):** `pointerover` pod stojącym kursorem nie przychodzi
+  (kod reaguje na `pointermove`); w teście `expect(…).toHaveX` / `expect.poll` na stanie widoku albo pliku, nigdy
+  `waitForTimeout` ani jednorazowy odczyt tuż po akcji.
+- **Ustalony zegar w E2E (RD T4831 – test padał w piątek po 04:00):** test zależny od godziny albo dnia tygodnia ustawia
+  zegar (`page.clock.install({ time })` / `setFixedTime`, w telefonie wzór RD `przegladPhone.ts` z `hour`), nie liczy
+  „jutra” z kalendarza; daty względne – pułapki wyżej.
+- **Bramka na delcie w testach harmonogramu synchronizacji (RD T4832, T4850):** pierwszy przebieg harmonogramu ściga
+  się z testem – atrapa OneDrive trzyma odpowiedź delty (`hold()`), test liczy zapytania przed jej puszczeniem i woła
+  `syncNow()` dwa razy przed odebraniem logowania. Kod bez zmian, poprawka w teście (`tests/mobile/host.test.ts`,
+  `sync.test.ts`).
+- **Kształt CI w testach (T566–T569):** `tests/unit/ci-shape.test.ts` (joby, limity, werdykt, `same-tree`, krok `.ipa`
+  na atrapie `xcodebuild`), `ci-verdict.test.ts`, `flaky.test.ts`, `check-code.test.ts` – zmiana `ci.yml` zaczyna się od nich.

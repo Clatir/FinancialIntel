@@ -36,3 +36,18 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   zakres, liczba uwag według wagi: critical / high / medium / low / nit albo important / pre_existing / nit, ile
   poprawionych, ile na później); po wydaniu wiersz trafia do tabeli `docs/pomiar-przegladow.md` (wstecz od PR #50).
   Rundy, poziomy i progi poprawiania – bez zmian (D103).
+- **T566** (05.12.2026, D111) Kształt CI: Linux, Windows i iPhone ruszają razem; Windows: `windows-build`
+  (`build-windows.cmd -SkipTests`) → artefakty → `windows-smoke` (`--shard` N/4) i `windows-update`; obok `windows-tests`
+  (NTFS) i `windows-next`; E2E Linux `--shard` 1/2, 2/2 i osobny `e2e-mobile`; symulator w `ios-sim`. Czerwony job nie
+  przerywa reszty (inaczej niż RD T4834) – jedna runda pokazuje wszystkie błędy (T531). `cancel-in-progress` tylko dla PR.
+- **T567** (05.12.2026) Werdykt i `same-tree` (RD T4835–T4839): wydanie publikuje job `verdict` (Linux) po
+  `scripts/ci-verdict.mjs`; nigdy pominięte: `same-tree`, `windows-build`, `ios`. Push na `main` z drzewem sprawdzonym
+  w PR tylko buduje i publikuje. Wydanie Windows czeka też na iPhone'a.
+- **T568** (05.12.2026) `retries: 1`, raport JSON i `scripts/flaky.mjs` tylko na Windows (niestabilny test =
+  ostrzeżenie); `shell: bash` (pipefail) i `test -x …/App.app/App` w `ios` i `ios-sim`.
+- **T569** (05.12.2026) `scripts/check-code.mjs`: regexy, których iOS 16.0 nie wczyta (lookbehind, flaga `v`) w `src`
+  i w `out/mobile`; `tests/unit/ci-shape.test.ts` pilnuje kształtu `ci.yml`; reguły telefonu podzielone
+  (`telefon.md`, `telefon-sync.md`, `telefon-ekrany.md`).
+- **T588** (05.12.2026) Menu PPM: najechanie wyznaczane z pozycji wskaźnika (`elementFromPoint` w `mousemove` na `window`,
+  `data-menu-depth`), bez `mouseenter` / `mousemove` pozycji – na Linuksie `mousemove` trafiał w poprzednią pozycję przed
+  `mouseover` nowej i najechanie przepadało (niestabilne `u5-fields.spec.ts:101`; jak RD T4830).
