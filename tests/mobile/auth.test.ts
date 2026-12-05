@@ -178,3 +178,20 @@ describe('przegląd R1 (1.24.0) pkt 2: wylogowanie w trakcie odnawiania tokenu',
     expect(store.saved?.refreshToken).toBe('r2')
   })
 })
+
+describe('przegląd całości telefonu (1.24.0): ponowne logowanie w trakcie odnawiania tokenu', () => {
+  it('odnowienie starym tokenem odświeżania kończy się po zalogowaniu – nie nadpisuje nowego logowania (token ani magazyn)', async () => {
+    const store = memoryStore({ clientId: 'client-1', refreshToken: 'r0', account: 'Kapitan' })
+    let answer: ((r: HttpResponse) => void) | null = null
+    const http: Http = () => new Promise<HttpResponse>((resolve) => (answer = resolve))
+    const src = new TokenSource(http, TOKEN_URL, store)
+    const renewing = src.renew()
+    await vi.waitFor(() => expect(answer).not.toBeNull())
+    // Signed in again (a new code exchanged) while the old renewal waits for Microsoft.
+    await src.adopt('client-1', { accessToken: 'a-new', refreshToken: 'r-new', expiresAt: Date.now() + 3_600_000 }, 'Kapitan', 'user-1')
+    answer!(ok('a-old', 'r-old'))
+    await renewing
+    expect(await src.token()).toBe('a-new')
+    expect(store.saved).toMatchObject({ refreshToken: 'r-new', accountId: 'user-1' })
+  })
+})

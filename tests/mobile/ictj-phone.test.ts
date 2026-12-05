@@ -403,3 +403,61 @@ describe('przegląd R1 (1.24.0): telefon, folder ICTTJ i zapisy w tle', () => {
     expect(snap().entries.map((e) => e.id)).toContain(W1)
   })
 })
+
+describe('przegląd całości telefonu (1.24.0) pkt 3: folder ICTTJ wpisany ręcznie a wylogowanie', () => {
+  /** A `PhoneIctj` of its own over the fake OneDrive; requests matching `gate` wait for its opening (`open`). */
+  async function own(gate: RegExp) {
+    const { PhoneIctj, ICTJ_CHOICE_KEY } = await import('../../src/mobile/ictj/phoneIctj')
+    const { GraphClient } = await import('../../src/mobile/sync/graph')
+    const { MemorySyncPersistence } = await import('../../src/mobile/sync/state')
+    let open!: () => void
+    const opened = new Promise<void>((r) => (open = r))
+    const held = { n: 0 }
+    const http = async (req: HttpRequest): Promise<HttpResponse> => {
+      if (gate.test(req.url)) {
+        held.n++
+        await opened
+      }
+      return drive.http(req)
+    }
+    const graph = new GraphClient({ http, token: async () => 'token-1', renew: async () => false, base: drive.base, sleep: async () => undefined })
+    const values = { get: async (k: string) => kv.get(k) ?? null, set: async (k: string, v: string) => void kv.set(k, v), remove: async (k: string) => void kv.delete(k) }
+    const published: IctjSnapshot[] = []
+    const p = new PhoneIctj({ kv: values, state: new MemorySyncPersistence(), drive: graph, publish: (s) => published.push(s) })
+    await p.load()
+    return { p, open, held, published, key: ICTJ_CHOICE_KEY }
+  }
+
+  it('wylogowanie, gdy sprawdzanie wpisanego folderu czeka na OneDrive – kończy się przed usunięciem wyboru; wybór nie wraca, nic więcej nie pytane', async () => {
+    seedIctj(drive)
+    const { p, open, held, key } = await own(/root:\//)
+    const choosing = p.choose(ICTJ_FOLDER)
+    await vi.waitFor(() => expect(held.n).toBe(1))
+    let forgot = false
+    const forgetting = p.forget().then(() => (forgot = true))
+    await new Promise((r) => setTimeout(r, 20))
+    // Signing out waits for the choice under way.
+    expect(forgot).toBe(false)
+    const asked = drive.log.length
+    open()
+    await forgetting
+    expect(await choosing).toBe(false)
+    expect(kv.has(key)).toBe(false)
+    // Only the folder's own request (held) reached OneDrive: no check of journal.json, no read.
+    expect(drive.log.length).toBe(asked + 1)
+  })
+
+  it('po zatrzymaniu wybór z listy, wpisany ani „Nie używaj” nic nie zapisują ani nie publikują', async () => {
+    seedIctj(drive)
+    const { p, open, published, key } = await own(/$^/)
+    open()
+    await p.stop()
+    const shown = published.length
+    expect(await p.choose(ICTJ_FOLDER)).toBe(false)
+    await p.use({ id: drive.find(ICTJ_FOLDER)!.id.toLowerCase(), path: ICTJ_FOLDER })
+    await p.turnOff()
+    expect(kv.has(key)).toBe(false)
+    expect(published.length).toBe(shown)
+    expect(drive.log).toEqual([])
+  })
+})

@@ -19,6 +19,9 @@
  * downloaded (OneDrive refused none), every folder listed; else its snapshot is shown as a computer's partial read, its time
  * not taken. A read stops before its next request once no longer wanted (`live` – signing out, another folder chosen:
  * `IctjStopped`) and keeps nothing then; a read of an unchanged folder writes nothing to the phone's storage.
+ *
+ * The review of the whole phone (1.24.0): the files' tags compared as the sync compares them (`sameTag` – OneDrive Personal gives the id
+ * inside a tag in either case, T573): a file not changed is never downloaded again for the case of its tag.
  */
 import {
   ICTJ_FORECAST_FILE,
@@ -37,6 +40,7 @@ import {
 import { plainError } from '@shared/plainError'
 import { AuthError, GraphError, idOf, isItemError, isThrottled, type DriveItem } from '../sync/graph'
 import { NetworkError, type Http } from '../sync/http'
+import { sameTag } from '../sync/engine'
 import type { SyncPersistence } from '../sync/state'
 
 /** What the copy asks OneDrive – reading only (`GraphClient` gives it, over `getOnly`). */
@@ -119,7 +123,7 @@ export interface IctjRead {
 function sameCopy(a: KeptCopy, b: KeptCopy): boolean {
   if (idOf(a.folderId) !== idOf(b.folderId)) return false
   const ka = Object.keys(a.files)
-  if (ka.length !== Object.keys(b.files).length || ka.some((id) => b.files[id]?.tag !== a.files[id]!.tag)) return false
+  if (ka.length !== Object.keys(b.files).length || ka.some((id) => !sameTag(b.files[id]?.tag, a.files[id]!.tag))) return false
   return JSON.stringify({ ...a.snap, readAt: null }) === JSON.stringify({ ...b.snap, readAt: null })
 }
 
@@ -252,7 +256,7 @@ export class IctjCopy {
         if ((it.size ?? 0) > ICTJ_MAX_FILE_BYTES) return null
         const tag = it.cTag ?? it.eTag ?? null
         const old = before[it.id]
-        if (tag && old && old.tag === tag) {
+        if (tag && old && sameTag(old.tag, tag)) {
           files.set(it.id, old)
           return old.text
         }

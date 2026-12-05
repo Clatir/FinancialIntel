@@ -52,6 +52,11 @@ paths:
   błąd – ostatnia dobra migawka z powodem (także folder usunięty). Bez odczytu: „Dokowanie na komputerze” (Mostek,
   okno tylko do odczytu, meldunek „na komputerze”, link do „Telefon”). Testy granicy: `tests/mobile/ictj-*.test.ts`
   (`FakeDrive.guard` / `writesInto`), E2E `phone-dok.spec.ts`.
+- **Telefon – przegląd całości (T618):** trafienie wyszukiwania tylko z czytelnym folderem (błąd inny niż sieć, logowanie,
+  limit – pominięte, `asked`) i z `journal.json` wciąż w nim (`itemUnder` – indeks opóźniony; `FakeDrive.searchStale`).
+  Folder wpisany ręcznie (`choose`) w `inflight` – `stop()` na niego czeka, `live` przed każdym zapytaniem; po `stop()`
+  `save` nic nie zapisuje ani nie pokazuje (także `use`, `turnOff`). Znaczniki plików kopii porównywane `sameTag` silnika
+  (Personal podaje id w znaczniku w dwóch wielkościach liter, T573).
 - Testy: `FI_ICTJ_DIR`, `FI_ICTJ_APPDATA`, `FI_ICTJ_LAUNCH=dry`; przykładowy folder ICTTJ tylko zanonimizowany.
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i `docs/decyzje-techniczne*.md` (T).

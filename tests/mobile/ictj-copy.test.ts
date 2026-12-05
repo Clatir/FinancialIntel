@@ -11,10 +11,10 @@ import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction }
 import { readIctjFolder } from '../../src/main/ictj/reader'
 import { useVfs } from '../../src/mobile/node/fs'
 import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
-import { GraphClient } from '../../src/mobile/sync/graph'
+import { GraphClient, type DriveItem } from '../../src/mobile/sync/graph'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import type { HttpRequest } from '../../src/mobile/sync/http'
-import { getOnly, ICTJ_COPY_KEY, ICTJ_MISSING_TEXT, IctjCopy, IctjStopped, type IctjFolder } from '../../src/mobile/ictj/copy'
+import { getOnly, ICTJ_COPY_KEY, ICTJ_MISSING_TEXT, IctjCopy, IctjStopped, type IctjDrive, type IctjFolder } from '../../src/mobile/ictj/copy'
 import { FakeDrive } from './fakeGraph'
 import { BROKEN, F1, ICTJ_FOLDER, R1, W1, W2, ictjFiles, payoutJson, seedIctj } from './ictjFixture'
 
@@ -340,5 +340,40 @@ describe('przegląd R1 (1.24.0): odczyt kopii', () => {
     await c.refresh(folderOf(), NOW)
     expect(sets).toHaveLength(3)
     expect((await copy().load(folderOf()))?.entries.find((e) => e.id === W1)?.amount).toBe(150000)
+  })
+})
+
+describe('przegląd całości telefonu (1.24.0) pkt 4: znaczniki wersji OneDrive Personal', () => {
+  it('ten sam plik ze znacznikiem raz z id wielkimi, raz małymi literami (T573) – nie jest pobierany ponownie', async () => {
+    seedIctj(drive)
+    let upper = true
+    const g = graph()
+    // OneDrive Personal's tags: `a` + base64 of `<id>.<version>` (the cTag with `t:` before) – the id in one case or the other.
+    const personal = (it: DriveItem): DriveItem => {
+      const m = /\{ITEM-(\d+)\},(\d+)/.exec(it.cTag ?? '')
+      if (!m) return it
+      const id = `${upper ? 'D4648F06C91D9D3D' : 'd4648f06c91d9d3d'}!${Number(m[1])}`
+      return { ...it, cTag: `a${btoa(`t:${id}.${m[2]}`)}`, eTag: `a${btoa(`${id}.${m[2]}`)}` }
+    }
+    const asPersonal: IctjDrive = {
+      children: async (id, select) => (await g.children(id, select)).map(personal),
+      read: async (it) => {
+        const got = await g.read(it)
+        return { ...got, item: personal(got.item) }
+      }
+    }
+    const c = new IctjCopy({ drive: asPersonal, state })
+    expect((await c.refresh(folderOf(), NOW)).snap.status).toBe('ok')
+    expect(downloads()).toBeGreaterThan(0)
+    drive.log.length = 0
+    upper = false
+    const again = await c.refresh(folderOf(), NOW)
+    expect(again.snap.entries.length).toBe(3)
+    expect(downloads()).toBe(0)
+    // A file changed: only it.
+    drive.put(`${ICTJ_FOLDER}/payouts/2026/2026-10-16_${W1}.json`, payoutJson(W1, 'withdrawal', '2026-10-16', 1500, 'goals'))
+    upper = true
+    expect((await c.refresh(folderOf(), NOW)).snap.entries.find((e) => e.id === W1)?.amount).toBe(150000)
+    expect(drive.log.filter((l) => /^GET \/__download\//.test(l))).toHaveLength(1)
   })
 })

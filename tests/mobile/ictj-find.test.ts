@@ -103,3 +103,45 @@ describe('przegląd R1 (1.24.0): przegląd folderów', () => {
     expect(drive.log.filter((l) => l.includes('/children'))).toHaveLength(1)
   })
 })
+
+describe('przegląd całości telefonu (1.24.0) pkt 2: trafienia wyszukiwania', () => {
+  it('folder jednego trafienia nieczytelny (403, 423) – pomijany, reszta znaleziona; szukanie nie pada', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    drive.put('ICT Trade Journal/journal.json', '{}')
+    drive.put('Zablokowany/journal.json', '{}')
+    drive.put('Dokumenty/Cudzy/journal.json', '{}')
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${drive.find('Zablokowany')!.id}$`), 423)
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${drive.find('Dokumenty/Cudzy')!.id}$`), 403)
+    expect(await paths()).toEqual(['ICT Trade Journal'])
+  })
+
+  it('indeks wyszukiwania opóźniony po usunięciu – folder, w którym journal.json już nie ma, nie jest kandydatem', async () => {
+    drive.put('ICT Trade Journal/journal.json', '{}')
+    drive.put('Stary dziennik/journal.json', '{}')
+    drive.remove('Stary dziennik/journal.json')
+    drive.searchStale = true
+    expect(await paths()).toEqual(['ICT Trade Journal'])
+  })
+
+  it('kontrola: brak sieci albo ograniczenie OneDrive przy trafieniu – szukanie pada (ponowione później), nie „nic nie ma”', async () => {
+    drive.put('ICT Trade Journal/journal.json', '{}')
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${drive.find('ICT Trade Journal')!.id}$`), 429, 10)
+    await expect(findIctjFolders(graph())).rejects.toThrow()
+  })
+})
+
+describe('przegląd całości telefonu (1.24.0) pkt 3: folder wpisany ręcznie, wylogowanie w trakcie', () => {
+  it('sprawdzanie zatrzymane (`live`) – żadnego zapytania więcej', async () => {
+    drive.put('Dokumenty/ICT Trade Journal/journal.json', '{}')
+    let live = true
+    const g = graph()
+    const byPath = g.itemByPath.bind(g)
+    g.itemByPath = async (p) => {
+      const out = await byPath(p)
+      live = false
+      return out
+    }
+    await expect(ictjFolderAt(g, 'Dokumenty/ICT Trade Journal', () => live)).rejects.toBeInstanceOf(IctjStopped)
+    expect(drive.log.filter((l) => l.includes('journal.json'))).toEqual([])
+  })
+})

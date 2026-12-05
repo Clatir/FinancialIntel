@@ -12,7 +12,7 @@ import { toast } from '@renderer/store/ui'
 import { Panel, Segmented, cx } from '@renderer/components/ui'
 import { countLabel } from '@renderer/lib/format'
 import type { NotifyPrefs } from '@shared/machine'
-import { changeFolder, phoneIctj, phoneVersion, syncNow, usePhone } from '../phone'
+import { changeFolder, phoneIctj, phoneVersion, syncNow, syncNowText, usePhone } from '../phone'
 import { usePhoneIctj } from '../ictj/phoneIctj'
 import { phoneHost } from '../hostRef'
 import { SignOutButton } from './SignOut'
@@ -47,6 +47,12 @@ function syncText(state: string, pending: number): string {
   if (state === 'auth') return 'zaloguj się ponownie'
   if (state === 'error') return 'błąd'
   return pending ? 'czeka na wysłanie' : 'aktualna'
+}
+
+/** „Synchronizuj teraz” ended: what its run came to (`syncNowText`). */
+function sayDone(): void {
+  const { text, kind } = syncNowText(usePhone.getState().sync)
+  toast(text, kind)
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
@@ -220,7 +226,8 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
             Konflikty w folderze: {conflicts} – rozstrzygnij je w Synchronizacji na komputerze.
           </p>
         )}
-        <button className="btn mt-2 h-[40px] w-full text-[13px]" onClick={() => void syncNow().then(() => toast('Synchronizacja zakończona.', 'success'))} data-testid="phone-sync-now">
+        {/* Done only when its run went through – else its reason (review of the whole phone, 1.24.0). */}
+        <button className="btn mt-2 h-[40px] w-full text-[13px]" onClick={() => void syncNow().then(() => sayDone())} data-testid="phone-sync-now">
           Synchronizuj teraz
         </button>
       </Panel>

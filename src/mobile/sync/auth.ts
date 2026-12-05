@@ -121,7 +121,7 @@ const MARGIN_MS = 5 * 60_000
 export class TokenSource {
   private tokens: Tokens | null = null
   private renewing: Promise<boolean> | null = null
-  /** Bumped by `forget`: a renewal of an earlier one changes nothing. */
+  /** Bumped by `forget` and `adopt`: a renewal of an earlier one changes nothing. */
   private generation = 0
   /** The store's write of a renewed refresh token under way (`forget` waits for it). */
   private writing: Promise<void> | null = null
@@ -133,8 +133,14 @@ export class TokenSource {
     private readonly now: () => number = Date.now
   ) {}
 
-  /** Signed in now (a code exchanged): kept. */
+  /**
+   * Signed in now (a code exchanged): kept. A renewal begun before (with the sign-in that expired) changes nothing of it – neither the
+   * token nor the store; a write of the store it began is waited for, so this one comes after it (review of the whole phone, 1.24.0).
+   */
   async adopt(clientId: string, tokens: Tokens, account: string | null, accountId: string | null = null): Promise<void> {
+    this.generation++
+    this.renewing = null
+    await this.writing?.catch(() => undefined)
     this.tokens = tokens
     await this.store.set({ clientId, refreshToken: tokens.refreshToken, account, accountId })
   }

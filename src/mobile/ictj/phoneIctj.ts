@@ -11,6 +11,10 @@
  * The review R1 of 1.24.0: stopping (signing out) cuts short the waits OneDrive asked for (`sleeper`) and the read and the search
  * ask nothing more (`IctjStopped`); a read or a search of a choice since replaced stops too and keeps nothing; a sign-out that
  * failed lets the reading go on (`resume`); only a whole read moves `okAt` (`IctjRead.fresh`).
+ *
+ * The review of the whole phone (1.24.0): a folder typed by hand is checked as a read is – stopping waits for it and it asks nothing
+ * more once stopped; after stopping no choice is kept or shown any more (`save` – a choice made just before signing out never comes back
+ * after its removal).
  */
 import { create } from 'zustand'
 import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
@@ -96,7 +100,10 @@ export class PhoneIctj {
   /** A read wanted with the next sync's run whatever the time (the start, a return to the front). */
   private stale = true
   private reading: Promise<void> | null = null
-  /** Every read still running (one of a choice since replaced too): signing out waits for them – none writes the copy after. */
+  /**
+   * Every read still running (one of a choice since replaced too), a folder typed by hand being checked, a choice being written: signing
+   * out waits for them – none writes the copy or the choice after.
+   */
   private readonly inflight = new Set<Promise<void>>()
   private searching: Promise<void> | null = null
   /** Looked for in this run of the app (several found – the user picks; none – „Szukaj ponownie”). */
@@ -209,7 +216,8 @@ export class PhoneIctj {
       const c = this.choice
       if (found.length === 1) {
         if (c?.kind === 'folder' && idOf(c.id) === idOf(found[0]!.id)) return set({ candidates: [], problem: null })
-        return this.use(found[0]!, true)
+        await this.use(found[0]!, true)
+        return
       }
       set({ candidates: found, problem: null })
       if (!found.length && c?.kind !== 'folder') await this.save({ kind: 'none' })
@@ -221,38 +229,48 @@ export class PhoneIctj {
     return run
   }
 
-  /** A folder typed by hand: checked (there, holding `journal.json`), then read; false – refused with the reason (`message`). */
-  async choose(typed: string): Promise<boolean> {
+  /**
+   * A folder typed by hand: checked (there, holding `journal.json`), then read; false – refused with the reason (`message`), or stopped
+   * meanwhile (signing out – nothing asked or kept after: review of the whole phone). The user's choice: a search under way gives way to it.
+   */
+  choose(typed: string): Promise<boolean> {
+    return this.track(this.checkAndUse(typed))
+  }
+
+  private async checkAndUse(typed: string): Promise<boolean> {
+    const live = () => !this.stopped
+    if (!live()) return false
     set({ message: null })
     let r: IctjFolder | { error: string }
     try {
-      r = await ictjFolderAt(this.d.drive, typed)
+      r = await ictjFolderAt(this.d.drive, typed, live)
     } catch (e) {
-      set({ message: messageOf(e) })
+      if (!(e instanceof IctjStopped) && live()) set({ message: messageOf(e) })
       return false
     }
+    if (!live()) return false
     if ('error' in r) {
       set({ message: r.error })
       return false
     }
-    await this.use(r, false)
-    return true
+    return this.use(r, false)
   }
 
-  /** This folder read from now (found, picked from the list, typed). */
-  async use(folder: IctjFolder, auto = false): Promise<void> {
+  /** This folder read from now (found, picked from the list, typed); false – stopped (nothing chosen). */
+  async use(folder: IctjFolder, auto = false): Promise<boolean> {
     const c = this.choice
     const same = c?.kind === 'folder' && idOf(c.id) === idOf(folder.id)
-    await this.save({ kind: 'folder', id: folder.id, path: folder.path, auto })
+    if (!(await this.save({ kind: 'folder', id: folder.id, path: folder.path, auto }))) return false
     set({ candidates: [], message: null, ...(same ? {} : { problem: null, okAt: null }) })
     // Another folder: nothing of the former one shown meanwhile.
     if (!same) this.publish(EMPTY_ICTJ)
     await this.refreshNow()
+    return true
   }
 
   /** „Nie używaj”: no folder read on this phone (the docking stays on a computer). */
   async turnOff(): Promise<void> {
-    await this.save({ kind: 'off' })
+    if (!(await this.save({ kind: 'off' }))) return
     set({ candidates: [], problem: null, message: null, okAt: null })
     this.publish(EMPTY_ICTJ)
   }
@@ -277,18 +295,32 @@ export class PhoneIctj {
     this.d.publish(snap)
   }
 
-  private async save(c: Choice): Promise<void> {
+  /** Work signing out waits for (`stop`): none of it writes after the choice is forgotten. */
+  private track<T>(work: Promise<T>): Promise<T> {
+    const done = work.then(
+      () => undefined,
+      () => undefined
+    )
+    this.inflight.add(done)
+    void done.then(() => this.inflight.delete(done))
+    return work
+  }
+
+  /** The choice kept; false – stopped (signing out): nothing chosen, shown or written (review of the whole phone). */
+  private async save(c: Choice): Promise<boolean> {
+    if (this.stopped) return false
     this.generation++
     // A read of the former choice still running publishes nothing; the new one reads at once.
     this.reading = null
     this.choice = c
     this.show()
     try {
-      await this.d.kv.set(ICTJ_CHOICE_KEY, JSON.stringify(c))
+      await this.track(this.d.kv.set(ICTJ_CHOICE_KEY, JSON.stringify(c)))
     } catch (e) {
       // Kept for this run of the app; the next start looks again.
       console.warn('wybór folderu ICTTJ nie zapisał się na telefonie', e)
     }
+    return true
   }
 
   /**

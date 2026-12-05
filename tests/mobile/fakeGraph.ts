@@ -51,6 +51,8 @@ export class FakeDrive {
   userId = 'user-1'
   /** The search's index lags (a folder made a moment ago is not found – OneDrive indexes new files later). */
   searchLag = false
+  /** The search's index lags behind removals too: an item removed a moment ago is still found (review of the whole phone, 1.24.0). */
+  searchStale = false
   /** The folders guarded (lower-case paths from the drive's root): no request may write into them (`writesInto`). */
   private readonly guarded: string[] = []
   /** Every request other than GET aimed into a guarded folder (`<method> <place>`) – a test of the ICTTJ boundary reads it. */
@@ -351,7 +353,7 @@ export class FakeDrive {
   /** The drive's search: the items whose name holds the words asked for (without their places – as OneDrive's search gives them). */
   private search(q: string): HttpResponse {
     const words = q.toLowerCase().split(/[\s.]+/).filter(Boolean)
-    const hits = this.searchLag ? [] : [...this.items.values()].filter((it) => !it.deleted && it.id !== this.rootId && words.every((w) => it.name.toLowerCase().includes(w)))
+    const hits = this.searchLag ? [] : [...this.items.values()].filter((it) => (!it.deleted || this.searchStale) && it.id !== this.rootId && words.every((w) => it.name.toLowerCase().includes(w)))
     return this.ok(200, { value: hits.map((it) => this.json(it)) })
   }
 

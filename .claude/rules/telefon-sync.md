@@ -108,3 +108,17 @@ paths:
   telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).
 - `FakeDrive` (T608): `search` (z `searchLag`), `$select` w `children`, `guard(ścieżka)` + `writesInto` – każde zapytanie
   inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.
+
+## Przegląd całości telefonu (1.24.0, T615–T619)
+
+- `pulledAt` znaczy „kopia z teraz” tylko do pierwszej porażki: przebieg `offline` / `error` / `auth` (i nieudany odczyt stanu
+  w `startSync`) oraz `stopSync` go czyszczą – zapisy w tle czekają na następny udany przebieg, nie na sam „syncing” ani
+  `resume()` po zalogowaniu. Zastąpiony harmonogram nie pisze stanu (`onStatus`: `c.scheduler === scheduler`).
+- Pierwsza kopia zawsze przez `runFirstSync` (także z `chooseFolder`) – jedna naraz; ma własny `Sleeper`, a porzucenie
+  (`endFirstRun`: wylogowanie, inny folder) przerywa `Retry-After`. Silnik pierwszej kopii z `apply: host.applyExternal` –
+  ten sam folder wybrany ponownie przy otwartym oknie podaje oknu zmiany z komputera.
+- Inny folder: najpierw wysłanie zmian jak przed wylogowaniem (`sendFirst` – `syncWithin` / `sendOnce`, najwyżej
+  `SIGN_OUT_WAIT_MS`); co zostało – odmowa z liczbą (`unsentText`), folder i kopia bez zmian.
+- Start: baza otwarta, ale `Vfs.load` odmówił – lustro w pamięci (`memoryOnly`, pasek), baza nietknięta (nic nie porzucone).
+- `TokenSource.adopt` podbija generację jak `forget` – odnowienie sprzed ponownego logowania nie nadpisuje nowego tokenu ani
+  magazynu. „Synchronizuj teraz” – `syncNowText`: „Synchronizacja zakończona.” tylko przy `idle`, inaczej powód stanu.

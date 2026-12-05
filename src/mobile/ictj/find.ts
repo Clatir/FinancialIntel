@@ -8,6 +8,10 @@
  * The review R1 of 1.24.0: a folder of the look that cannot be listed or checked (403, 404 – OneDrive's other trouble too) is
  * passed over as empty – only no connection, the sign-in and OneDrive's limits stop the search; a search stopped (`live` – signing
  * out) asks nothing more (`IctjStopped`).
+ *
+ * The review of the whole phone (1.24.0): a hit of the search whose folder cannot be read (403, 423, OneDrive's 5xx) is passed over the
+ * same way, and a hit counts only with `journal.json` still in its folder (the search's index lags behind removals too); a folder typed
+ * by hand asks nothing more once stopped (`live`).
  */
 import { AuthError, GraphError, isThrottled, type DriveItem } from '../sync/graph'
 import { NetworkError } from '../sync/http'
@@ -48,7 +52,25 @@ const isIctjFile = (it: DriveItem): boolean => !!it.file && !it.deleted && it.na
 /** A failure the finder never passes over: no connection, the sign-in, OneDrive's limits – said, tried again later. */
 const stops = (e: unknown): boolean => e instanceof NetworkError || e instanceof AuthError || isThrottled(e)
 
-/** Every folder of `journal.json` OneDrive's search finds, in its place (null – the search failed: look at the folders). */
+/**
+ * One request of the search: its failure other than `stops` (403, 404, 423, OneDrive's 5xx) passes the folder over – `none` (review R1
+ * of 1.24.0; the search's hits too – review of the whole phone). `live` false – `IctjStopped` before it.
+ */
+async function asked<T>(live: () => boolean, what: () => Promise<T>, none: T): Promise<T> {
+  checkLive(live)
+  try {
+    return await what()
+  } catch (e) {
+    if (stops(e) || !(e instanceof GraphError)) throw e
+    console.warn('folder OneDrive nieczytelny – pominięty przy szukaniu ICTTJ', e)
+    return none
+  }
+}
+
+/**
+ * Every folder of `journal.json` OneDrive's search finds, in its place (null – the search failed: look at the folders). A hit's folder
+ * not readable – none; `journal.json` no longer there (the index lags) – none (review of the whole phone).
+ */
 async function bySearch(drive: IctjFinderDrive, live: () => boolean): Promise<IctjFolder[] | null> {
   let hits: DriveItem[]
   checkLive(live)
@@ -61,10 +83,11 @@ async function bySearch(drive: IctjFinderDrive, live: () => boolean): Promise<Ic
   }
   const out: IctjFolder[] = []
   for (const parentId of new Set(hits.map((it) => it.parentReference!.id!))) {
-    checkLive(live)
-    const folder = await drive.item(parentId)
+    const folder = await asked(live, () => drive.item(parentId), null)
     const path = folder?.folder && !folder.deleted ? placeOf(folder) : null
-    if (path && depthOf(path) <= ICTJ_MAX_DEPTH) out.push({ id: folder!.id, path })
+    if (!folder || !path || depthOf(path) > ICTJ_MAX_DEPTH) continue
+    const file = await asked(live, () => drive.itemUnder(folder.id, ICTJ_FILE), null)
+    if (file && isIctjFile(file)) out.push({ id: folder.id, path })
   }
   return out
 }
@@ -74,25 +97,15 @@ async function bySearch(drive: IctjFinderDrive, live: () => boolean): Promise<Ic
  * cannot be listed or checked is none of them (review R1 of 1.24.0); no connection, the sign-in, OneDrive's limits – the search fails.
  */
 async function byLooking(drive: IctjFinderDrive, live: () => boolean): Promise<IctjFolder[]> {
-  const asked = async <T>(what: () => Promise<T>, none: T): Promise<T> => {
-    checkLive(live)
-    try {
-      return await what()
-    } catch (e) {
-      if (stops(e) || !(e instanceof GraphError)) throw e
-      console.warn('folder OneDrive nieczytelny – pominięty przy szukaniu ICTTJ', e)
-      return none
-    }
-  }
   checkLive(live)
   const root = await drive.itemByPath('')
   if (!root) return []
   const out: IctjFolder[] = []
-  const top = (await asked(() => drive.children(root.id, SELECT), [])).filter((it) => it.folder).sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? -1 : 1))
+  const top = (await asked(live, () => drive.children(root.id, SELECT), [])).filter((it) => it.folder).sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? -1 : 1))
   for (const f of top) {
-    const inside = await asked(() => drive.children(f.id, SELECT), [])
+    const inside = await asked(live, () => drive.children(f.id, SELECT), [])
     if (inside.some(isIctjFile)) out.push({ id: f.id, path: f.name! })
-    for (const sub of inside.filter((it) => it.folder && LIKELY.test(it.name ?? ''))) if (await asked(() => drive.itemUnder(sub.id, ICTJ_FILE), null)) out.push({ id: sub.id, path: `${f.name}/${sub.name}` })
+    for (const sub of inside.filter((it) => it.folder && LIKELY.test(it.name ?? ''))) if (await asked(live, () => drive.itemUnder(sub.id, ICTJ_FILE), null)) out.push({ id: sub.id, path: `${f.name}/${sub.name}` })
   }
   return out
 }
@@ -103,13 +116,18 @@ export async function findIctjFolders(drive: IctjFinderDrive, live: () => boolea
   return (found.length ? found : await byLooking(drive, live)).sort(byPlace)
 }
 
-/** A folder typed by hand: there and holding `journal.json` – its place as OneDrive names it; else the reason. */
-export async function ictjFolderAt(drive: IctjFinderDrive, typed: string): Promise<IctjFolder | { error: string }> {
+/**
+ * A folder typed by hand: there and holding `journal.json` – its place as OneDrive names it; else the reason. `live` false – `IctjStopped`
+ * before the next request (signing out – review of the whole phone).
+ */
+export async function ictjFolderAt(drive: IctjFinderDrive, typed: string, live: () => boolean = always): Promise<IctjFolder | { error: string }> {
   const clean = typed.trim().replace(/^\/+|\/+$/g, '')
   if (!clean) return { error: 'Wpisz nazwę folderu ICT Trade Journal na OneDrive.' }
+  checkLive(live)
   const item = await drive.itemByPath(clean)
   if (!item?.folder) return { error: `Na OneDrive nie ma folderu „${clean}”. Sprawdź nazwę (wielkość liter bez znaczenia).` }
   const path = placeOf(item) ?? clean
+  checkLive(live)
   if (!(await drive.itemUnder(item.id, ICTJ_FILE))) return { error: `W folderze „${path}” nie ma pliku journal.json – to nie są dane ICT Trade Journal.` }
   return { id: item.id, path }
 }
