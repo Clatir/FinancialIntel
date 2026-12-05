@@ -26,6 +26,7 @@ import { plural } from '@shared/format'
 import { signIn, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
 import { PhoneBridge } from './PhoneBridge'
+import { MemoryOnlyBanner } from './Connect'
 import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
 import { PhoneInbox, PhoneInboxWatcher, usePhoneInbox } from './PhoneInbox'
@@ -283,6 +284,7 @@ export function Shell() {
         {phase === 'ready' && <PhoneInboxWatcher />}
         <TopBar />
         <ReloginBanner />
+        <MemoryOnlyBanner className="shrink-0 border-b border-down/40 bg-panel px-3 py-2 text-[12px] leading-snug text-down" />
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" key={tab === 'main' ? route.page : tab}>
           {screen}
         </main>

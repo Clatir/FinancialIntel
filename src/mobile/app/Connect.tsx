@@ -3,7 +3,7 @@
  * of the data and its first copy.
  */
 import { useState, type ReactNode } from 'react'
-import { DEFAULT_FOLDER, changeFolder, chooseFolder, retryFirstSync, signIn, usePhone } from '../phone'
+import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, changeFolder, chooseFolder, retryFirstSync, signIn, usePhone } from '../phone'
 import { SignOutButton } from './SignOut'
 
 function Frame({ step, title, children }: { step?: string; title: string; children: ReactNode }) {
@@ -13,6 +13,7 @@ function Frame({ step, title, children }: { step?: string; title: string; childr
         <div className="text-[18px] font-semibold tracking-wide text-fg-strong">Financial Intel</div>
         <div className="text-[13px] text-muted">na telefonie · ten sam okręt co na komputerze</div>
       </div>
+      <MemoryOnlyBanner className="mb-3 border border-down/40 p-3 text-[13px] leading-snug text-down" />
       <div className="border border-line bg-panel p-4">
         {step && <div className="label mb-1">{step}</div>}
         <h1 className="mb-3 text-[15px] font-medium text-fg-strong">{title}</h1>
@@ -20,6 +21,19 @@ function Frame({ step, title, children }: { step?: string; title: string; childr
       </div>
     </div>
   )
+}
+
+/**
+ * The copy in memory only (the phone's database did not open – review R1, adapted from RegulatedDay src/mobile/app/Connect.tsx
+ * @ eb54cd3): said on every screen – the connecting ones and the window's – for as long as the app runs.
+ */
+export function MemoryOnlyBanner({ className }: { className: string }) {
+  const on = usePhone((s) => s.memoryOnly)
+  return on ? (
+    <p className={className} role="alert" data-testid="phone-memory-only">
+      {MEMORY_ONLY_TEXT}
+    </p>
+  ) : null
 }
 
 function Message() {

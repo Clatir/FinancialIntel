@@ -82,6 +82,48 @@ export class AuthError extends Error {
   }
 }
 
+/** A wait cut short (`Sleeper.halt` – the sync stopped). */
+export class SleepCut extends Error {
+  constructor() {
+    super('Czekanie przerwane – synchronizacja zatrzymana.')
+    this.name = 'SleepCut'
+  }
+}
+
+/**
+ * The waits of one sync's requests (`Retry-After` up to 120 s, a server's hiccup – review R1): `halt()` ends each one under way
+ * at once and every new one while halted (`SleepCut` – the request answers as it was refused), `resume()` allows them again. A
+ * stopped sync (the background, another folder, signing out) never waits minutes for its run.
+ */
+export class Sleeper {
+  private halted = false
+  private readonly cuts = new Set<() => void>()
+
+  readonly sleep = (ms: number): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+      if (this.halted) return reject(new SleepCut())
+      const cut = (): void => {
+        clearTimeout(timer)
+        this.cuts.delete(cut)
+        reject(new SleepCut())
+      }
+      const timer = setTimeout(() => {
+        this.cuts.delete(cut)
+        resolve()
+      }, ms)
+      this.cuts.add(cut)
+    })
+
+  halt(): void {
+    this.halted = true
+    for (const cut of [...this.cuts]) cut()
+  }
+
+  resume(): void {
+    this.halted = false
+  }
+}
+
 export interface GraphOptions {
   http: Http
   /** A valid access token (renewed by the caller when needed). */
@@ -119,6 +161,11 @@ export class GraphClient {
     this.retries = o.retries ?? 4
   }
 
+  /** The same client whose waits go through `sleep` (one sync's own – `Sleeper`). */
+  withSleep(sleep: (ms: number) => Promise<void>): GraphClient {
+    return new GraphClient({ ...this.o, sleep })
+  }
+
   private url(pathOrUrl: string): string {
     return /^https?:\/\//.test(pathOrUrl) ? pathOrUrl : `${this.base}${pathOrUrl}`
   }
@@ -139,7 +186,13 @@ export class GraphClient {
       const retryable = res.status === 429 || res.status === 503 || res.status === 502 || res.status === 504 || res.status === 500
       if (retryable && attempt < this.retries) {
         const after = Number(res.headers['retry-after'])
-        await this.sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 120) * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
+        try {
+          await this.sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 120) * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
+        } catch (e) {
+          // The sync stopped while it waited: the answer as it came (the run fails with it – throttled, the server's trouble).
+          if (e instanceof SleepCut) return res
+          throw e
+        }
         continue
       }
       return res

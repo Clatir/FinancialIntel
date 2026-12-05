@@ -35,8 +35,12 @@ export interface StoredEntry {
    * records and the settings keep it, `sync/engine.ts`). OneDrive's version with it is no other device's change (T572).
    */
   base?: string | null
-  /** The SHA-1 of the content whose upload went out last, unconfirmed (its answer may be lost – T572). */
-  sent?: string | null
+  /**
+   * The SHA-1s of the contents whose uploads went out unconfirmed, the oldest first (each answer may be lost – T572): every one
+   * may have landed – a version there with any of them is this phone's own. Cleared once an upload or OneDrive's version is
+   * confirmed (`markSynced`, `rebase`, `applyRemote`).
+   */
+  sent?: readonly string[] | null
 }
 
 /** How many times a path whose write failed goes again with the next writes by itself (then only when asked – `flushed()`). */
@@ -278,10 +282,10 @@ export class Vfs {
   }
 
   /**
-   * An upload about to go (the hash of its content, T572): kept before it goes – its answer may never come; refused by
-   * OneDrive (it never landed) – the hash of the earlier one back.
+   * The uploads not confirmed (T572): an upload about to go adds its hash before it goes – its answer may never come; refused
+   * by OneDrive (it never landed) – its hash taken out again.
    */
-  setSent(path: string, sent: string | null): Promise<void> {
+  setSent(path: string, sent: readonly string[] | null): Promise<void> {
     const p = normalizeAbs(path)
     const e = this.entries.get(p)
     if (!e) return Promise.resolve()
@@ -427,7 +431,7 @@ export class Vfs {
     const prev = this.entries.get(p)
     if (!prev) return Promise.resolve()
     const track = this.synced(p) && !isTempPath(p)
-    if (track && (prev.meta || prev.sent != null)) {
+    if (track && (prev.meta || prev.sent?.length)) {
       this.entries.set(p, { ...prev, data: null, mtimeMs: this.tick(), dirty: ++this.seq })
       this.tell({ path: p, removed: true })
     } else this.entries.delete(p)

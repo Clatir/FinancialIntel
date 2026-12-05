@@ -7,8 +7,12 @@
  * its limit of time – T574); going to the background sends first (T575); a pull that failed still sends the changes made here
  * (`If-Match` keeps OneDrive's newer versions) – not without a connection or a sign-in, into a folder gone, nor while OneDrive
  * limits the requests; the files a pull could not fetch are told in the status (T573).
+ *
+ * The review R1 of 1.22.0: each run waits for the engine's state first (`beforeRun` – read once, again after a failure); the
+ * phone's storage failing there still sends (`sendsUnready`), nothing else is sent on an engine never read; the files a push could
+ * not send are told too; `stop()` cuts short the waits OneDrive asked for (`Sleeper` – up to minutes of `Retry-After`).
  */
-import { AuthError, GraphError, isThrottled } from './graph'
+import { AuthError, GraphError, isThrottled, type Sleeper } from './graph'
 import { NetworkError } from './http'
 import { SignInError } from './auth'
 import { RootGoneError, type FailedFile, type SyncEngine } from './engine'
@@ -34,19 +38,33 @@ export interface SchedulerOptions {
   /** Waits after failures (offline, a server's error), the longest last. */
   backoffMs?: number[]
   onStatus?: (s: SyncStatus) => void
-  /** Before each run: the data store's saves in flight finish first (their files go up in this run). */
+  /**
+   * Before each run: the data store's saves in flight finish first (their files go up in this run), the engine's state read
+   * (review R1). Its failure fails the run – nothing pulled, nothing sent on it, unless `sendsUnready` says otherwise.
+   */
   beforeRun?: () => Promise<void>
+  /** `beforeRun` failed with this – the changes made here go up all the same (the phone's storage – T570); nothing is pulled. */
+  sendsUnready?: (e: unknown) => boolean
+  /** The waits of the engine's requests (`Retry-After`, a server's hiccup): cut short by `stop()`, allowed again by `start()`. */
+  sleeper?: Sleeper
 }
 
 /** A failure after which the changes made here still go up (the pull failed, the push could go on). */
 const sendsAnyway = (e: unknown): boolean => !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || isThrottled(e))
 
-/** The files a pull could not fetch, in one line of the status (they are asked for again in the next run). */
-export function failedText(failed: readonly FailedFile[]): string | null {
+/** The files a pull could not fetch (or a push could not send), in one line of the status (tried again in the next run). */
+export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wysłać' = 'pobrać'): string | null {
   if (!failed.length) return null
   const first = failed[0]!
   const more = failed.length > 1 ? ` (i ${failed.length - 1} więcej)` : ''
-  return `Nie udało się pobrać ${failed.length} ${failed.length === 1 ? 'pliku' : 'plików'}: ${first.rel} – ${first.message}${more}`
+  return `Nie udało się ${verb} ${failed.length} ${failed.length === 1 ? 'pliku' : 'plików'}: ${first.rel} – ${first.message}${more}`
+}
+
+/** A file refused again in the same run (the push before the pull and after it): once, its latest refusal. */
+function note(list: FailedFile[], f: FailedFile): void {
+  const i = list.findIndex((x) => x.rel === f.rel)
+  if (i >= 0) list.splice(i, 1)
+  list.push(f)
 }
 
 export class SyncScheduler {
@@ -80,6 +98,7 @@ export class SyncScheduler {
   /** Asking OneDrive regularly (the app in front). */
   start(): void {
     this.stopped = false
+    this.o.sleeper?.resume()
     if (!this.interval) this.interval = setInterval(() => void this.syncNow(), this.intervalMs)
     void this.syncNow()
   }
@@ -92,6 +111,8 @@ export class SyncScheduler {
     this.stopped = true
     this.again = false
     this.againPushFirst = false
+    // A run waiting minutes for OneDrive (`Retry-After`) ends now – the request answers as it was refused (review R1).
+    this.o.sleeper?.halt()
     if (this.interval) clearInterval(this.interval)
     this.interval = null
     if (this.timer) clearTimeout(this.timer)
@@ -139,24 +160,33 @@ export class SyncScheduler {
     this.set({ state: 'syncing', message: null })
     const copies: string[] = []
     let failed: FailedFile[] = []
+    const unsent: FailedFile[] = []
     const push = async (): Promise<void> => {
-      for (const c of (await this.engine.push()).copies) if (!copies.includes(c)) copies.push(c)
+      const pushed = await this.engine.push()
+      for (const c of pushed.copies) if (!copies.includes(c)) copies.push(c)
+      for (const f of pushed.failed) note(unsent, f)
     }
     try {
-      await this.o.beforeRun?.()
-      let pushedFirst = false
+      // Nothing more may be sent in this run: the engine's state never read (`beforeRun`), or the push before the pull failed.
+      let early = false
       try {
-        if (pushFirst) {
-          await push()
-          pushedFirst = true
-        }
+        await this.o.beforeRun?.().catch((e: unknown) => {
+          if (!this.o.sendsUnready?.(e)) early = true
+          throw e
+        })
+        if (pushFirst)
+          await push().catch((e: unknown) => {
+            early = true
+            throw e
+          })
         const pulled = await this.engine.pull((done, total) => this.set({ progress: total > 20 ? { done, total } : null }))
         for (const c of pulled.copies) if (!copies.includes(c)) copies.push(c)
         failed = pulled.failed
       } catch (e) {
-        // The pull failed (OneDrive keeps answering 5xx, the phone's storage refuses – T570): the changes made here go up
-        // anyway; the run still fails with the pull's error – or the push's, when that one found no connection or sign-in.
-        if ((!pushFirst || pushedFirst) && sendsAnyway(e))
+        // The pull failed (OneDrive keeps answering 5xx, the phone's storage refuses – T570) or the engine's state was not read
+        // for the storage: the changes made here go up anyway; the run still fails with that error – or the push's, when that one
+        // found no connection or sign-in.
+        if (!early && sendsAnyway(e))
           await push().catch((pe: unknown) => {
             if (!sendsAnyway(pe)) throw pe
           })
@@ -164,7 +194,8 @@ export class SyncScheduler {
       }
       await push()
       this.failures = 0
-      this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message: failedText(failed) })
+      const message = [failedText(failed), failedText(unsent, 'wysłać')].filter(Boolean).join(' · ') || null
+      this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message })
     } catch (e) {
       this.failures++
       const wait = this.backoff[Math.min(this.failures - 1, this.backoff.length - 1)]!

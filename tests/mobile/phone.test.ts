@@ -39,18 +39,30 @@ let hold: Promise<void> | null
 let holdMatch: RegExp
 /** Downloads refused as no connection (the network gone mid-way of the first copy). */
 let downloadsOffline: boolean
+/** Requests to OneDrive matching it (`<method> <url>`) refused as no connection. */
+let offlineMatch: RegExp | null
+/** The phone's values refuse to remove this key (Preferences failing). */
+let removeFails: string | null
 
 function platform(): Platform {
   return {
     native: false,
     version: '1.22.0',
-    kv: { get: async (k) => kv.get(k) ?? null, set: async (k, v) => void kv.set(k, v), remove: async (k) => void kv.delete(k) },
+    kv: {
+      get: async (k) => kv.get(k) ?? null,
+      set: async (k, v) => void kv.set(k, v),
+      remove: async (k) => {
+        if (k === removeFails) throw new Error('Preferences: odmowa')
+        kv.delete(k)
+      }
+    },
     notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
     graphHttp: async (req: HttpRequest) => {
       if (hold && holdMatch.test(`${req.method} ${req.url}`)) await hold
       if (downloadsOffline && /__download/.test(req.url)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
+      if (offlineMatch?.test(`${req.method} ${req.url}`)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
       return drive.http(req)
     },
     tokenHttp: drive.http,
@@ -85,14 +97,18 @@ const local = async (rel: string) => {
   }
 }
 
-/** The app (again – the modules anew, the same IndexedDB and keys: a restart). */
-async function launch(): Promise<void> {
+/**
+ * The app (again – the modules anew, the same IndexedDB and keys: a restart). `before` – after the modules are loaded, before
+ * the start (a module's spy, fake timers).
+ */
+async function launch(before?: () => unknown): Promise<void> {
   vi.resetModules()
   phone = await import('../../src/mobile/phone')
   fs = await import('../../src/mobile/node/fs')
   const { PhoneHost } = await import('../../src/mobile/host/host')
   const p = platform()
   host = new PhoneHost({ version: '1.22.0', kv: p.kv, notifications: p.notifications, openUrl: p.openUrl })
+  await before?.()
   await phone.startPhone(host, p)
 }
 
@@ -128,6 +144,8 @@ beforeEach(() => {
   hold = null
   holdMatch = /$^/
   downloadsOffline = false
+  offlineMatch = null
+  removeFails = null
   drive = new FakeDrive()
   drive.put(`${FOLDER}/fi.json`, FI)
   drive.put(`${FOLDER}/${REC}`, record('a'))
@@ -296,7 +314,148 @@ describe('T573: folder zapisany przed 1.22.0 (id wielkimi literami)', () => {
     drive.offline = false
     phone.changeFolder()
     expect(await phone.chooseFolder(FOLDER)).toBe(true)
+    // Sent by the folder's sync once its state is read (its first run – not before the screen says „ready”).
+    await vi.waitFor(() => expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon')))
+  })
+})
+
+describe('przegląd R1 (1.22.0): start, synchronizacja i wylogowanie telefonu', () => {
+  it('pkt 2: wylogowanie, zanim stan synchronizacji się wczytał – zatrzymany harmonogram nie wstaje (nic nie pobiera do wyczyszczonej kopii)', async () => {
+    await connect()
+    // The sync of the app before the restart asks no more (its interval – the only faked timer).
+    vi.clearAllTimers()
+    await launch()
+    expect(state().phase).toBe('ready')
+    expect(await phone.signOut()).toBeNull()
+    // A run of the stopped sync would pull the folder into the cleared copy; its interval would ask again.
+    await new Promise((r) => setTimeout(r, 100))
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(fs.promises.readdir(MIRROR)).rejects.toBeTruthy()
+  })
+
+  it('pkt 3: przebieg poproszony zaraz po starcie czeka na stan synchronizacji – zmiana z komputera w podfolderze przychodzi', async () => {
+    await connect()
+    vi.clearAllTimers()
+    drive.put(`${FOLDER}/${REC}`, record('komputer'))
+    await launch()
+    // „Synchronizuj teraz” at once (or going to the background – the same run).
+    await phone.syncNow()
+    await phone.syncNow()
+    await settled()
+    expect(await local(REC)).toBe(record('komputer'))
+  })
+
+  it('pkt 7: stan synchronizacji się nie wczytał – stan „błąd” z powodem; następny przebieg próbuje ponownie', async () => {
+    await connect()
+    vi.clearAllTimers()
+    await launch(async () => {
+      const { SyncEngine } = await import('../../src/mobile/sync/engine')
+      const real = SyncEngine.prototype.init
+      let fails = 2
+      vi.spyOn(SyncEngine.prototype, 'init').mockImplementation(async function (this: InstanceType<typeof SyncEngine>) {
+        if (fails-- > 0) throw new Error('IndexedDB: brak odpowiedzi')
+        return real.call(this)
+      })
+    })
+    await vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'error', message: 'Stan synchronizacji nie wczytał się: IndexedDB: brak odpowiedzi' }))
+    drive.put(`${FOLDER}/${REC}`, record('komputer'))
+    await phone.syncNow()
+    await settled()
+    expect(await local(REC)).toBe(record('komputer'))
+    // The retry the failed run planned (a real timer) goes with the sync's stop.
+    front(false)
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(0))
+  })
+
+  it('pkt 6: bez działającej synchronizacji (pierwsza kopia tego folderu przerwana) zmiany są liczone, a wylogowanie najpierw je wysyła', async () => {
+    await connect()
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    drive.offline = false
+    // The same folder chosen again: its pull finds no connection – no sync runs over the copy.
+    offlineMatch = /\/delta/
+    phone.changeFolder()
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state()).toMatchObject({ phase: 'first-sync', sync: { state: 'offline' } })
+    expect(phone.pendingChanges()).toBe(1)
+    offlineMatch = null
+    expect(await phone.signOut({ lose: 1 })).toBeNull()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('pkt 12: plik obecności telefonu nie jest „zmianą, która przepadnie”', async () => {
+    await connect()
+    drive.offline = true
+    await fs.promises.mkdir(`${MIRROR}/.presence`, { recursive: true })
+    await fs.promises.writeFile(`${MIRROR}/.presence/IPHONE.json`, '{"machine":"IPHONE"}')
+    expect(phone.pendingChanges()).toBe(0)
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    expect(phone.pendingChanges()).toBe(1)
+  })
+
+  it('pkt 5: wartości telefonu odmawiają usunięcia logowania – nic nie wylogowane: kopia, zmiana i synchronizacja zostają', async () => {
+    await connect()
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    removeFails = 'fi.phone.auth'
+    await expect(phone.signOut({ lose: 1 })).rejects.toThrow('Preferences: odmowa')
+    expect(reload).not.toHaveBeenCalled()
+    expect(kv.has('fi.phone.folder')).toBe(true)
+    expect(kv.has('fi.phone.auth')).toBe(true)
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(state().phase).toBe('ready')
+    removeFails = null
+    drive.offline = false
+    await phone.syncNow()
     await settled()
     expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+  })
+
+  it('pkt 5: pamięć telefonu nie czyści kopii przy wylogowaniu – pełny restart, a stara kopia znika przed pierwszą kopią następnego folderu', async () => {
+    await connect()
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/goals/g9.json`, record('tylko tu', 'g9'))
+    const { IdbVfsPersistence } = await import('../../src/mobile/vfs/idb')
+    const clear = vi.spyOn(IdbVfsPersistence.prototype, 'clear').mockRejectedValue(new Error('UnknownError'))
+    expect(await phone.signOut({ lose: 1 })).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(kv.has('fi.phone.folder')).toBe(false)
+    expect(kv.has('fi.phone.auth')).toBe(false)
+    clear.mockRestore()
+    drive.offline = false
+    vi.clearAllTimers()
+    await launch()
+    expect(state().phase).toBe('signin')
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    expect(state().phase).toBe('folder')
+    expect(await phone.chooseFolder(FOLDER)).toBe(true)
+    expect(await local('goals/g9.json')).toBeNull()
+    await phone.syncNow()
+    await settled()
+    expect(drive.read(`${FOLDER}/goals/g9.json`)).toBeNull()
+  })
+
+  it('pkt 9: baza telefonu nie odpowiada przy starcie – start nie wisi: kopia w pamięci, powiedziane na ekranie', async () => {
+    idb.hangOpenFrom = 0
+    let faked = false
+    let done = false
+    const started = launch(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+      faked = true
+    }).then(() => (done = true))
+    for (let i = 0; i < 2000 && !done; i++) {
+      await new Promise((r) => setImmediate(r))
+      if (faked) await vi.advanceTimersByTimeAsync(100)
+    }
+    expect(done).toBe(true)
+    await started
+    expect(state().phase).toBe('signin')
+    expect(state().memoryOnly).toBe(true)
+  })
+
+  it('pkt 9 kontrola: baza odpowiada – bez komunikatu o pamięci', async () => {
+    await launch()
+    expect(state().memoryOnly).toBe(false)
   })
 })

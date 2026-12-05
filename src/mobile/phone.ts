@@ -6,15 +6,19 @@
  * killed is opened again – T570); going to the background sends first, then the sync stops once its run ended (T575); the
  * first copy is done only once a pull went through (`lastPull`) – one broken off goes on by itself (T576); signing out asks
  * about the changes that would be lost and sends what it can first (T576).
+ *
+ * The review R1 of 1.22.0: a sync runs only once its state was read (each run waits for it, a failed read is said and read again);
+ * a sync stopped before that never starts; the database not answering at the start – the copy in memory, said on every screen;
+ * signing out removes the sign-in first (refused – nothing signed out), then the rest – whatever of it fails, a restart.
  */
 import { create } from 'zustand'
 import { useVfs } from './node/fs'
 import { MemoryPersistence, Vfs } from './vfs/vfs'
-import { IdbSyncPersistence, IdbVfsPersistence, PhoneDb } from './vfs/idb'
+import { IdbSyncPersistence, IdbVfsPersistence, PhoneDb, StorageError } from './vfs/idb'
 import { MemorySyncPersistence, type SyncPersistence } from './sync/state'
-import { GraphClient, GraphError, AuthError, idOf } from './sync/graph'
+import { GraphClient, GraphError, AuthError, Sleeper, idOf } from './sync/graph'
 import { NetworkError } from './sync/http'
-import { MIRROR, SyncEngine } from './sync/engine'
+import { MIRROR, SyncEngine, pendingIn } from './sync/engine'
 import { SyncScheduler, type SyncStatus } from './sync/scheduler'
 import { SignInError, TokenSource, authorizeUrl, codeFromRedirect, exchangeCode, pkce, randomString } from './sync/auth'
 import { authStore as keptAuth, settleSecret, type PhoneAuthStore } from './authStore'
@@ -38,6 +42,8 @@ export interface PhoneState {
   /** The last problem of the connecting screens. */
   message: string | null
   busy: boolean
+  /** The phone's database did not open (no answer in time, a private window): the copy is in memory only (review R1). */
+  memoryOnly: boolean
 }
 
 const FOLDER_KEY = 'fi.phone.folder'
@@ -46,7 +52,10 @@ export const DEFAULT_FOLDER = 'FinancialIntel'
 
 const IDLE: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [] }
 
-export const usePhone = create<PhoneState>(() => ({ phase: 'starting', account: null, clientId: '', folder: null, sync: IDLE, message: null, busy: false }))
+/** Said on every screen while the copy is in memory only (adapted from RegulatedDay src/mobile/phone.ts @ eb54cd3, its T4739). */
+export const MEMORY_ONLY_TEXT = 'Pamięć aplikacji jest niedostępna – kopia folderu jest tymczasowa: zmiany niewysłane na OneDrive przepadną po zamknięciu aplikacji.'
+
+export const usePhone = create<PhoneState>(() => ({ phase: 'starting', account: null, clientId: '', folder: null, sync: IDLE, message: null, busy: false, memoryOnly: false }))
 
 interface Ctx {
   host: PhoneHost
@@ -59,6 +68,8 @@ interface Ctx {
   graph: GraphClient
   engine: SyncEngine | null
   scheduler: SyncScheduler | null
+  /** The first reading of the sync's state (`startSync`) – never rejected; stopping the sync waits for it. */
+  ready: Promise<void> | null
   /** The first copy under way (one at a time). */
   firstRun: Promise<boolean> | null
   /** The app's moves to the front and back counted: a background's end never stops the sync of a later return. */
@@ -79,8 +90,9 @@ const authStore = (platform: Platform): PhoneAuthStore => keptAuth(platform.kv, 
 
 /**
  * The mirror's own storage: IndexedDB over `PhoneDb` (a connection iOS killed is opened again – T570), or memory when the
- * browser refuses it (a private window). A write it refuses stays in memory and goes to OneDrive all the same – the sync's
- * line says why (`StorageError`).
+ * browser refuses it (a private window) or does not answer in `REOPEN_MS` (review R1 – the start never hangs) – said on every
+ * screen (`memoryOnly`). A write it refuses stays in memory and goes to OneDrive all the same – the sync's line says why
+ * (`StorageError`).
  */
 async function storage(): Promise<{ db: PhoneDb | null; files: Vfs; state: SyncPersistence }> {
   const synced = (p: string) => p.startsWith(`${MIRROR}/`)
@@ -91,6 +103,7 @@ async function storage(): Promise<{ db: PhoneDb | null; files: Vfs; state: SyncP
     return { db, files: new Vfs(new IdbVfsPersistence(db), { synced, onPersistError }), state: new IdbSyncPersistence(db) }
   } catch (e) {
     console.warn('IndexedDB niedostępne – lustro tylko w pamięci', e)
+    set({ memoryOnly: true })
     return { db: null, files: new Vfs(new MemoryPersistence(), { synced }), state: new MemorySyncPersistence() }
   }
 }
@@ -130,7 +143,7 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   const auths = authStore(platform)
   const tokens = new TokenSource(platform.tokenHttp, `${platform.authority}/token`, auths)
   const graph = new GraphClient({ http: platform.graphHttp, token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase })
-  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, firstRun: null, turn: 0 }
+  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, turn: 0 }
   // A change made here goes up after a moment (the scheduler of the folder open now).
   files.onLocalChange(() => ctx?.scheduler?.kick())
   const saved = await auths.get()
@@ -187,33 +200,70 @@ async function readFolder(platform: Platform): Promise<PhoneFolder | null> {
   }
 }
 
-/** The sync of the folder open now stopped – its run in progress ended first (one engine at a time over the mirror). */
+/**
+ * The sync of the folder open now stopped – the reading of its state and its run in progress ended first (one engine at a time
+ * over the mirror; nothing of it lands in a mirror cleared after this).
+ */
 async function stopSync(): Promise<void> {
   const c = need()
   const s = c.scheduler
+  const ready = c.ready
   c.scheduler = null
   c.engine = null
+  c.ready = null
+  await ready
   await s?.stop()
 }
 
+/**
+ * The sync of the folder: its state read first – every run waits for that (the start, the return to the front, „Synchronizuj
+ * teraz”, the background's run – review R1); a failed read is said („błąd” with its cause) and read again by the next run, the
+ * phone's storage failing there still sends the changes made here (`sendsUnready`). Stopped before the reading ended (another
+ * folder, signed out) – it never starts.
+ */
 function startSync(folder: PhoneFolder): void {
   const c = need()
   void c.scheduler?.stop()
-  const engine = new SyncEngine({ vfs: c.vfs, graph: c.graph, state: c.state, rootId: folder.id, apply: c.host.applyExternal })
-  c.engine = engine
+  // Its own waits for OneDrive (`Retry-After`): cut short when it stops (review R1).
+  const sleeper = new Sleeper()
+  const engine = new SyncEngine({ vfs: c.vfs, graph: c.graph.withSleep(sleeper.sleep), state: c.state, rootId: folder.id, apply: c.host.applyExternal })
+  let reading: Promise<void> | null = null
+  const init = (): Promise<void> =>
+    (reading ??= engine.init().catch((e: unknown) => {
+      reading = null
+      // The phone's storage in its own (Polish) words.
+      if (e instanceof StorageError) throw e
+      throw new Error(`Stan synchronizacji nie wczytał się: ${messageOf(e)}`)
+    }))
   const scheduler = new SyncScheduler(engine, {
     onStatus: (sync) => set({ sync }),
-    // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run.
+    // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run. The
+    // sync's state read (once – again after a failure).
     beforeRun: async () => {
       c.db?.retry()
       await c.host.store?.idle()
-    }
+      await init()
+    },
+    sendsUnready: (e) => e instanceof StorageError,
+    sleeper
   })
+  c.engine = engine
   c.scheduler = scheduler
-  void engine.init().then(() => {
-    set({ sync: { ...scheduler.status, pending: engine.pending() } })
-    if (c.host.foreground) scheduler.start()
-  })
+  c.ready = init().then(
+    () => {
+      // Replaced meanwhile (another folder, signed out): this one never starts.
+      if (c.scheduler !== scheduler) return
+      set({ sync: { ...scheduler.status, pending: engine.pending() } })
+      if (c.host.foreground) scheduler.start()
+    },
+    (e: unknown) => {
+      if (c.scheduler !== scheduler) return
+      console.error('stan synchronizacji nie wczytał się', e)
+      // Said, never „zsynchronizowano”; the first run reads it again – its failure is tried again after a pause.
+      set({ sync: { ...scheduler.status, state: 'error', progress: null, pending: engine.pending(), message: e instanceof Error ? e.message : String(e) } })
+      if (c.host.foreground) scheduler.start()
+    }
+  )
 }
 
 function messageOf(e: unknown): string {
@@ -297,8 +347,9 @@ export async function chooseFolder(path: string): Promise<boolean> {
       return false
     }
     const prev = usePhone.getState().folder
-    // Ids in either case (T573: kept as they came before 1.22.0).
-    if (prev && idOf(prev.id) !== idOf(item.id)) await forgetMirror()
+    // Another folder (ids in either case – T573: kept as they came before 1.22.0), or none chosen while a copy is there (a
+    // sign-out whose clearing failed – review R1): the copy goes first, never mixed with this folder's.
+    if (prev ? idOf(prev.id) !== idOf(item.id) : await leftOver(c)) await forgetMirror()
     const folder = { path: clean, id: item.id }
     await c.platform.kv.set(FOLDER_KEY, JSON.stringify(folder))
     set({ folder, busy: false })
@@ -384,28 +435,70 @@ async function forgetMirror(): Promise<void> {
   await c.state.clear()
 }
 
-/** Changes not on OneDrive yet (signing out would lose them). */
+/** A copy with no folder chosen (a sign-out whose clearing failed): files in the mirror, or a pull's state. */
+async function leftOver(c: Ctx): Promise<boolean> {
+  if (c.vfs.entriesUnder(MIRROR).length) return true
+  return (await c.state.get<string>('lastPull').catch(() => null)) != null
+}
+
+/**
+ * Changes not on OneDrive yet (signing out would lose them): the data files changed in the copy – also with no sync running (a
+ * first copy broken off, the sign-in's screens); the phone's presence is none (review R1).
+ */
 export function pendingChanges(): number {
-  return need().engine?.pending() ?? 0
+  return pendingIn(need().vfs)
+}
+
+/**
+ * The changes made here sent once with no sync running (a first copy broken off, the sign-in's screens – review R1): what it can;
+ * its failure is told in the console only – the question counts what is left.
+ */
+async function sendOnce(c: Ctx): Promise<void> {
+  const folder = usePhone.getState().folder
+  if (!folder || !pendingIn(c.vfs)) return
+  const engine = new SyncEngine({ vfs: c.vfs, graph: c.graph, state: c.state, rootId: folder.id, apply: c.host.applyExternal })
+  try {
+    await engine.init()
+    await engine.push()
+  } catch (e) {
+    console.warn('wysłanie zmian przed wylogowaniem nie udało się', e)
+  }
 }
 
 /**
  * Signed out: the account, the folder and the copy gone from the phone; the app starts afresh. `lose` – the changes the
- * question said would be lost (T576): a run goes first (what it can, it sends); more left after it than said – nothing signed
- * out, their number back to ask again.
+ * question said would be lost (T576): a run goes first (what it can, it sends – with no sync running, one push); more left
+ * after it than said – nothing signed out, their number back to ask again.
+ *
+ * Review R1: the sync stops first (no renewal of the token lands after the sign-in goes), then the sign-in goes – refused (the
+ * keychain, the phone's values) – nothing signed out: the copy, the folder and the sync as they were, the error to the screen.
+ * Then the folder and the copy – whatever of them fails, the app starts afresh all the same (a copy left without its folder goes
+ * before the next folder's first copy – `chooseFolder`).
  */
 export async function signOut(opts: { lose?: number } = {}): Promise<number | null> {
   const c = need()
-  if (opts.lose != null && c.scheduler) {
+  if (opts.lose != null) {
     await c.vfs.flushed().catch(() => undefined)
-    await c.scheduler.syncNow()
+    // A first copy under way ends first (one engine at a time over the mirror).
+    await c.firstRun?.catch(() => undefined)
+    if (c.scheduler) await c.scheduler.syncNow()
+    else await sendOnce(c)
     const pending = pendingChanges()
     if (pending > opts.lose) return pending
   }
-  await forgetMirror()
+  const folder = usePhone.getState().folder
+  const running = c.scheduler != null
+  await stopSync()
+  await c.firstRun?.catch(() => undefined)
+  try {
+    await authStore(c.platform).set(null)
+  } catch (e) {
+    if (folder && running) startSync(folder)
+    throw e
+  }
   c.tokens.forget()
-  await authStore(c.platform).set(null)
-  await c.platform.kv.remove(FOLDER_KEY)
+  const steps: Array<() => Promise<void>> = [() => c.platform.kv.remove(FOLDER_KEY), () => c.host.close(), () => c.vfs.reset(), () => c.state.clear()]
+  for (const step of steps) await step().catch((e: unknown) => console.error('wylogowanie: folder albo kopia nie zniknęły – start od nowa', e))
   location.reload()
   return null
 }

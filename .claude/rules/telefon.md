@@ -29,14 +29,23 @@ paths:
 - Odporność (1.22.0, z RegulatedDay @ eb54cd3): `PhoneDb` (`vfs/idb.ts`) – połączenie zabite przez iOS otwierane raz
   na nowo; trwała utrata – `StorageError` z polskim tekstem w stanie synchronizacji, zmiany i tak idą na OneDrive. `Vfs`:
   zapis odrzucony przez IndexedDB wraca do kolejki (3 próby), `flushed()` odrzuca, gdy coś nie zapisane; silnik zapisuje
-  link delty i foldery dopiero po udanym zapisie plików. Pliki danych mają `base` (SHA-1 wersji z OneDrive) i `sent`
-  (SHA-1 wysłanej) – utracona odpowiedź na PUT nie robi fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
+  link delty i foldery dopiero po udanym zapisie plików (nieudany pull zapomina w pamięci foldery, których nie zapisał).
+  Pliki danych mają `base` (SHA-1 wersji z OneDrive) i `sent` (lista SHA-1 niepotwierdzonych wysłań, najwyżej `MAX_SENT`;
+  odmowa 412/409/404/4xx usuwa skrót tego wysłania) – utracone odpowiedzi na PUT nie robią fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
   `idOf` (małe litery – Personal podaje je w dwóch wielkościach; stary stan normalizowany w `init()`, link delty kasowany).
   Plik bez treści (`/content` też odmówił) to błąd pliku (`failed`, `retryDownloads`), nigdy „usunięty”; pełna lista co
-  dobę (`lastFull`). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB, `TimeoutError`), `scheduler.stop()` czeka
-  na przebieg. Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła (poza brakiem
-  sieci, logowania, folderu i 429/503). Pierwsza kopia gotowa dopiero z `lastPull`; przerwana wznawia się sama.
-  „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”); wygasłe logowanie – pasek
+  dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB,
+  `TimeoutError`), `scheduler.stop()` czeka na przebieg, a czekanie na `Retry-After` przerywa (`Sleeper` w `graph.ts`,
+  `GraphClient.withSleep`). Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła
+  (poza brakiem sieci, logowania, folderu i 429/503). Push: błąd jednego pliku (4xx – `isItemError`) to `failed` w
+  wyniku i linia „Nie udało się wysłać…”, reszta idzie. Każdy przebieg czeka na `engine.init()` (`beforeRun` w
+  `startSync`; nieudany – stan „error” z powodem, ponowienie; `StorageError` i tak wysyła – `sendsUnready`); harmonogram
+  zatrzymany przed końcem `init()` nie startuje. Zmiany czekające (`pendingIn`) to tylko pliki danych – bez
+  `.presence/`, także bez działającej synchronizacji. IndexedDB bez odpowiedzi przy starcie (`REOPEN_MS`) – lustro
+  w pamięci i pasek `MemoryOnlyBanner`. Pierwsza kopia gotowa dopiero z `lastPull`; przerwana wznawia się sama.
+  „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”; bez synchronizacji – jeden
+  push tymczasowym silnikiem); kolejność: stop synchronizacji → logowanie (odmowa = nic nie wylogowane) → folder i kopia
+  (porażka = i tak restart; kopia bez folderu znika przed następną pierwszą kopią). Wygasłe logowanie – pasek
   `ReloginBanner` nad ekranem (`app/Shell.tsx`).
 - Folder ICTTJ na telefonie (IP15, jeśli będzie): tylko pobieranie `payouts/` i `forecasts/`, nigdy zapis – granica
   z CLAUDE.md obowiązuje także tu.

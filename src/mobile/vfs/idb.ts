@@ -113,8 +113,13 @@ export class PhoneDb {
     this.gone = null
   }
 
-  static async open(name = PHONE_DB, factory: IDBFactory = indexedDB): Promise<PhoneDb> {
-    return new PhoneDb(await openPhoneDb(name, factory), () => openPhoneDb(name, factory))
+  /**
+   * The phone's database opened at the start – `ms` at most (review R1: WebKit's open may never answer, the start hung on
+   * „Uruchamianie…”): no answer in time – `StorageError` (`lost`), the caller keeps the mirror in memory; one that opens later
+   * is closed.
+   */
+  static async open(name = PHONE_DB, factory: IDBFactory = indexedDB, ms = REOPEN_MS): Promise<PhoneDb> {
+    return new PhoneDb(await openWithin(() => openPhoneDb(name, factory), ms), () => openPhoneDb(name, factory))
   }
 
   private watch(db: IDBDatabase): void {
@@ -161,22 +166,13 @@ export class PhoneDb {
 
   private async openNew(): Promise<IDBDatabase> {
     if (!this.reopen) throw new StorageError(null, true)
-    const opening = this.reopen()
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('IndexedDB: brak odpowiedzi')), this.reopenMs)
-    })
     let db: IDBDatabase
     try {
-      db = await Promise.race([opening, late])
+      db = await openWithin(this.reopen, this.reopenMs)
     } catch (e) {
-      // One that opens after the time is up is never used.
-      opening.then((d) => d.close(), () => undefined).catch(() => undefined)
-      const error = new StorageError(e, true)
+      const error = e instanceof StorageError ? e : new StorageError(e, true)
       this.gone = { at: Date.now(), error }
       throw error
-    } finally {
-      if (timer) clearTimeout(timer)
     }
     const old = this.db
     this.db = db
@@ -188,6 +184,23 @@ export class PhoneDb {
       /* the old connection is gone anyway */
     }
     return db
+  }
+}
+
+/** A connection opened, `ms` at most – else `StorageError` (`lost`); one that opens after the time is up is closed, never used. */
+async function openWithin(open: () => Promise<IDBDatabase>, ms: number): Promise<IDBDatabase> {
+  const opening = open()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('IndexedDB: brak odpowiedzi')), ms)
+  })
+  try {
+    return await Promise.race([opening, late])
+  } catch (e) {
+    opening.then((d) => d.close(), () => undefined).catch(() => undefined)
+    throw new StorageError(e, true)
+  } finally {
+    if (timer) clearTimeout(timer)
   }
 }
 
