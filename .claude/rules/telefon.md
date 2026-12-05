@@ -38,14 +38,20 @@ paths:
   `TimeoutError`), `scheduler.stop()` czeka na przebieg, a czekanie na `Retry-After` przerywa (`Sleeper` w `graph.ts`,
   `GraphClient.withSleep`). Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła
   (poza brakiem sieci, logowania, folderu i 429/503). Push: błąd jednego pliku (4xx – `isItemError`) to `failed` w
-  wyniku i linia „Nie udało się wysłać…”, reszta idzie. Każdy przebieg czeka na `engine.init()` (`beforeRun` w
+  wyniku i linia „Nie udało się wysłać…”, reszta idzie – ale po odrzuconym wysłaniu żadne usunięcie w tym pushu
+  (stara ścieżka przeniesionego rekordu czeka); 404 wysłania przy zniknięciu samego folderu danych (`graph.item`
+  korzenia) przerywa push `RootGoneError`. Każdy przebieg czeka na `engine.init()` (`beforeRun` w
   `startSync`; nieudany – stan „error” z powodem, ponowienie; `StorageError` i tak wysyła – `sendsUnready`); harmonogram
   zatrzymany przed końcem `init()` nie startuje. Zmiany czekające (`pendingIn`) to tylko pliki danych – bez
   `.presence/`, także bez działającej synchronizacji. IndexedDB bez odpowiedzi przy starcie (`REOPEN_MS`) – lustro
   w pamięci i pasek `MemoryOnlyBanner`. Pierwsza kopia gotowa dopiero z `lastPull`; przerwana wznawia się sama.
+  Porzucona kopia – znacznik `fi.phone.dropCopy` (wylogowanie; inny folder wybrany przy lustrze w pamięci): baza
+  czyszczona przy następnym starcie przed odczytem (porażka – lustro w pamięci, znacznik zostaje). Kopia bez folderu
+  z niewysłanymi zmianami bez znacznika nigdy nie znika po cichu (wybór folderu odmówiony z liczbą – `leftOverText`).
   „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”; bez synchronizacji – jeden
-  push tymczasowym silnikiem); kolejność: stop synchronizacji → logowanie (odmowa = nic nie wylogowane) → folder i kopia
-  (porażka = i tak restart; kopia bez folderu znika przed następną pierwszą kopią). Wygasłe logowanie – pasek
+  push tymczasowym silnikiem; czekanie na OneDrive najwyżej `SIGN_OUT_WAIT_MS` – `syncWithin`); kolejność: stop
+  synchronizacji → logowanie (odmowa = nic nie wylogowane, chyba że `get()` już go nie ma) → znacznik porzucenia →
+  folder i kopia (porażka = i tak restart; bez znacznika folder zostaje, dopóki kopia nie zniknie). Wygasłe logowanie – pasek
   `ReloginBanner` nad ekranem (`app/Shell.tsx`).
 - Folder ICTTJ na telefonie (IP15, jeśli będzie): tylko pobieranie `payouts/` i `forecasts/`, nigdy zapis – granica
   z CLAUDE.md obowiązuje także tu.

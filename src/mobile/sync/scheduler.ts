@@ -11,6 +11,8 @@
  * The review R1 of 1.22.0: each run waits for the engine's state first (`beforeRun` – read once, again after a failure); the
  * phone's storage failing there still sends (`sendsUnready`), nothing else is sent on an engine never read; the files a push could
  * not send are told too; `stop()` cuts short the waits OneDrive asked for (`Sleeper` – up to minutes of `Retry-After`).
+ *
+ * The review R2 of 1.22.0: the run before signing out waits for OneDrive a limited time (`syncWithin`).
  */
 import { AuthError, GraphError, isThrottled, type Sleeper } from './graph'
 import { NetworkError } from './http'
@@ -153,6 +155,22 @@ export class SyncScheduler {
       if (!this.stopped) void this.syncNow(first)
     })
     return this.running
+  }
+
+  /**
+   * One run now (`syncNow`) whose waits for OneDrive (`Retry-After` – up to 120 s for each try of each request) end after `ms`:
+   * the requests then answer as refused and the run ends (signing out – review R2). The waits are allowed again after it, unless the
+   * scheduler stopped meanwhile (`start()` allows them).
+   */
+  async syncWithin(ms: number): Promise<void> {
+    const sleeper = this.o.sleeper
+    const timer = sleeper ? setTimeout(() => sleeper.halt(), ms) : null
+    try {
+      await this.syncNow()
+    } finally {
+      if (timer) clearTimeout(timer)
+      if (!this.stopped) sleeper?.resume()
+    }
   }
 
   private async run(pushFirst: boolean): Promise<void> {

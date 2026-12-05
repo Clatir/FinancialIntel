@@ -13,6 +13,9 @@
  * The review R1 of 1.22.0: every upload not confirmed is known (`sent` – a list, T572); a file OneDrive refuses in a push is
  * that file's failure, the other changes still go (`failed`); the folders a failed pull learned are learned again by the next
  * one; the time of the whole listing is kept in memory too; only the data files count as changes waiting (`pendingIn`).
+ *
+ * The review R2 of 1.22.0: no removal goes after an upload refused in the same push (a record moved here keeps its old path there);
+ * an upload's 404 with the data folder itself gone stops the push (`RootGoneError`).
  */
 import { isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
@@ -620,24 +623,29 @@ export class SyncEngine {
 
   /**
    * The changes made here sent to OneDrive, the oldest first. A change OneDrive refuses (locked, no access, its version there not
-   * given – 4xx) is that file's failure (`failed`): it stays to be sent, the next ones still go (review R1). No connection, the
-   * sign-in, throttling and the server's trouble stop the push.
+   * given – 4xx) is that file's failure (`failed`): it stays to be sent, the next ones still go (review R1) – but no removal after
+   * an upload refused in this push: it may be the old path of a record moved here whose new path was just refused (removed there,
+   * the record would be gone from OneDrive) – it waits for the next run (review R2). No connection, the sign-in, throttling, the
+   * server's trouble and the data folder gone from OneDrive (`RootGoneError` – review R2) stop the push.
    */
   async push(): Promise<PushResult> {
     let sent = 0
     const copies: string[] = []
     const failed: FailedFile[] = []
+    let uploadRefused = false
     for (const listed of this.d.vfs.dirtyEntries()) {
       const rel = relOf(listed.path)
       if (rel == null) continue
       const e = this.d.vfs.get(listed.path)
       if (!e || e.dirty === 0) continue
+      if (e.data == null && uploadRefused) continue
       try {
         if (e.data == null) await this.pushRemoval(rel, e, copies)
         else await this.pushFile(rel, e, copies, false)
         sent++
       } catch (err) {
         if (!isItemError(err)) throw err
+        if (e.data != null) uploadRefused = true
         failed.push({ rel, message: fileErrorText(err) })
       }
     }
@@ -675,13 +683,16 @@ export class SyncEngine {
     try {
       res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
       if (!res.ok && res.status === 404) {
+        // The data folder itself gone there: every other change would meet the same – the push stops here, never three requests
+        // for each file (review R2).
+        if (!(await this.d.graph.item(this.rootId))) throw new RootGoneError()
         // A folder of the path missing there (a new year of operations): made, then the upload again.
         const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
         if (dir) await this.d.graph.ensureFolders(this.rootId, dir)
         res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
       }
     } catch (err) {
-      if (isItemError(err)) refused()
+      if (isItemError(err) || err instanceof RootGoneError) refused()
       throw err
     }
     if (res.ok) {

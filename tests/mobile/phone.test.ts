@@ -43,8 +43,18 @@ let downloadsOffline: boolean
 let offlineMatch: RegExp | null
 /** The phone's values refuse to remove this key (Preferences failing). */
 let removeFails: string | null
+/** The iOS keychain (`Platform.secret`); null – none (the browser). */
+let secret: Map<string, string> | null
+/** The app's starts counted: a restart ends the app before it – its requests to OneDrive find no connection (review R2). */
+let generation = 0
+
+/** The requests of an app a restart ended (`launch`) never reach OneDrive: they would write into the phone's database still. */
+async function alive(gen: number): Promise<void> {
+  if (gen !== generation) throw new (await import('../../src/mobile/sync/http')).NetworkError('aplikacja zamknięta')
+}
 
 function platform(): Platform {
+  const gen = generation
   return {
     native: false,
     version: '1.22.0',
@@ -56,16 +66,29 @@ function platform(): Platform {
         kv.delete(k)
       }
     },
+    ...(secret
+      ? {
+          secret: {
+            get: async (k: string) => secret!.get(k) ?? null,
+            set: async (k: string, v: string) => void secret!.set(k, v),
+            remove: async (k: string) => void secret!.delete(k)
+          }
+        }
+      : {}),
     notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
     graphHttp: async (req: HttpRequest) => {
+      await alive(gen)
       if (hold && holdMatch.test(`${req.method} ${req.url}`)) await hold
       if (downloadsOffline && /__download/.test(req.url)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
       if (offlineMatch?.test(`${req.method} ${req.url}`)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
       return drive.http(req)
     },
-    tokenHttp: drive.http,
+    tokenHttp: async (req: HttpRequest) => {
+      await alive(gen)
+      return drive.http(req)
+    },
     graphBase: drive.base,
     authority: drive.base,
     signIn: async (url) => `${REDIRECT_URI}?code=code-1&state=${encodeURIComponent(new URL(url).searchParams.get('state') ?? '')}`,
@@ -106,6 +129,7 @@ async function launch(before?: () => unknown): Promise<void> {
   phone = await import('../../src/mobile/phone')
   fs = await import('../../src/mobile/node/fs')
   const { PhoneHost } = await import('../../src/mobile/host/host')
+  generation++
   const p = platform()
   host = new PhoneHost({ version: '1.22.0', kv: p.kv, notifications: p.notifications, openUrl: p.openUrl })
   await before?.()
@@ -146,6 +170,7 @@ beforeEach(() => {
   downloadsOffline = false
   offlineMatch = null
   removeFails = null
+  secret = null
   drive = new FakeDrive()
   drive.put(`${FOLDER}/fi.json`, FI)
   drive.put(`${FOLDER}/${REC}`, record('a'))
@@ -206,15 +231,20 @@ describe('T575: przejście w tło', () => {
 })
 
 describe('T576: pierwsza kopia przerwana', () => {
-  /** Signed in, a part of the copy in the mirror (fi.json – the fake lists it first), the network gone for the rest. */
+  /**
+   * Signed in, the folder chosen, a part of the copy in the mirror (fi.json – the fake lists it first), the network gone for the rest.
+   * The part written once the folder is chosen (review R2: a copy with no folder chosen and a change in it is never cleared unseen).
+   */
   async function brokenOff(): Promise<void> {
     await launch()
     expect(await phone.signIn(CLIENT)).toBe(true)
-    await fs.promises.mkdir(MIRROR, { recursive: true })
-    await fs.promises.writeFile(`${MIRROR}/fi.json`, FI)
     downloadsOffline = true
     expect(await phone.chooseFolder(FOLDER)).toBe(false)
     expect(state()).toMatchObject({ phase: 'first-sync', sync: { state: 'offline' } })
+    await fs.promises.mkdir(MIRROR, { recursive: true })
+    await fs.promises.writeFile(`${MIRROR}/fi.json`, FI)
+    // Its IndexedDB write done before the restart (the fake's own timers).
+    await new Promise((r) => setTimeout(r, 50))
   }
 
   it('przerwana po pobraniu fi.json i ponowny start bez sieci: ekran pobierania, nie folder „gotowy” bez reszty plików', async () => {
@@ -457,5 +487,178 @@ describe('przegląd R1 (1.22.0): start, synchronizacja i wylogowanie telefonu', 
   it('pkt 9 kontrola: baza odpowiada – bez komunikatu o pamięci', async () => {
     await launch()
     expect(state().memoryOnly).toBe(false)
+  })
+})
+
+/**
+ * Fake time – `setTimeout` too (the waits OneDrive asks for, IndexedDB's fake) – moved on in steps up to `max` ms while `p` is not
+ * settled: whether it settled in that time, and its value.
+ */
+async function inFakeTime<T>(p: Promise<T>, max: number, step = 500): Promise<{ done: boolean; value?: T; error?: unknown }> {
+  const out: { done: boolean; value?: T; error?: unknown } = { done: false }
+  p.then(
+    (value) => Object.assign(out, { done: true, value }),
+    (error: unknown) => Object.assign(out, { done: true, error })
+  )
+  for (let t = 0; t < max && !out.done; t += step) await vi.advanceTimersByTimeAsync(step)
+  return out
+}
+
+describe('przegląd R2 (1.22.0): kopia w pamięci, porzucona kopia, wylogowanie', () => {
+  const OTHER = 'Inny'
+  /** A second data folder on OneDrive. */
+  const otherFolder = () => {
+    drive.put(`${OTHER}/fi.json`, FI)
+    drive.put(`${OTHER}/goals/g8.json`, record('inny', 'g8'))
+  }
+  /** A change of the folder open now that never went up (no connection), kept in the phone's database. */
+  async function unsentChange(): Promise<void> {
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    expect(phone.pendingChanges()).toBe(1)
+    // Its IndexedDB write done (the fake's own timers).
+    await new Promise((r) => setTimeout(r, 50))
+    drive.offline = false
+  }
+  /** The app started again with the phone's database not opening: the copy in memory only. */
+  async function launchMemoryOnly(): Promise<void> {
+    vi.clearAllTimers()
+    idb.failOpen = true
+    await launch()
+    idb.failOpen = false
+    expect(state().memoryOnly).toBe(true)
+  }
+
+  it('pkt 1: kopia tylko w pamięci, zmiana folderu – po starcie z działającą bazą stara kopia nie jest brana za nowy folder', async () => {
+    otherFolder()
+    await connect()
+    await unsentChange()
+    await launchMemoryOnly()
+    // The folder chosen before copied anew into memory.
+    expect(state().phase).toBe('ready')
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+    vi.clearAllTimers()
+    await launch()
+    expect(state().memoryOnly).toBe(false)
+    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+    await settled()
+    // The first folder's copy never read as the other's: its files gone, its change never sent there.
+    expect(await local(REC)).toBeNull()
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+    expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+  })
+
+  it('pkt 1 kontrola: kopia tylko w pamięci, ten sam folder – po starcie z bazą kopia w bazie zostaje, czekająca zmiana idzie', async () => {
+    await connect()
+    await unsentChange()
+    await launchMemoryOnly()
+    expect(state().phase).toBe('ready')
+    vi.clearAllTimers()
+    await launch()
+    expect(state().phase).toBe('ready')
+    expect(await local(REC)).toBe(record('telefon'))
+    await phone.syncNow()
+    await settled()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+  })
+
+  it('pkt 1: wylogowanie przy kopii tylko w pamięci – kopia w bazie porzucona: znika przy następnym starcie, wybór folderu bez pytania', async () => {
+    otherFolder()
+    await connect()
+    await unsentChange()
+    await launchMemoryOnly()
+    expect(await phone.signOut({ lose: 0 })).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ phase: 'signin', memoryOnly: false })
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    await settled()
+    expect(await local(REC)).toBeNull()
+    expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+  })
+
+  it('pkt 3: kopia bez wybranego folderu z niewysłaną zmianą (nie porzucona wylogowaniem) – nie znika po cichu: wybór folderu odmówiony z liczbą', async () => {
+    await connect()
+    await unsentChange()
+    // The folder's key lost (not a sign-out of this app – nothing gave the copy up).
+    kv.delete('fi.phone.folder')
+    vi.clearAllTimers()
+    await launch()
+    expect(state().phase).toBe('folder')
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state().message).toBe('Na telefonie została kopia folderu z 1 niewysłaną zmianą, a żaden folder nie jest wybrany. Wyloguj się, aby ją usunąć (1 zmiana przepadnie) – potem wybierz folder.')
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(kv.has('fi.phone.folder')).toBe(false)
+    // Signing out asks with the number, then the copy goes.
+    expect(await phone.signOut({ lose: 0 })).toBe(1)
+    expect(await phone.signOut({ lose: 1 })).toBeNull()
+    vi.clearAllTimers()
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    expect(await phone.chooseFolder(FOLDER)).toBe(true)
+    expect(await local(REC)).toBe(record('a'))
+  })
+
+  it('pkt 3 kontrola: kopia bez wybranego folderu bez niewysłanych zmian – zastąpiona pierwszą kopią bez pytania', async () => {
+    otherFolder()
+    await connect()
+    kv.delete('fi.phone.folder')
+    vi.clearAllTimers()
+    await launch()
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    expect(await local(REC)).toBeNull()
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+  })
+
+  it('pkt 4: usunięcie logowania zgłosiło błąd, ale logowania już nie ma – wylogowanie dokończone', async () => {
+    secret = new Map()
+    await connect()
+    expect(secret.has('fi.phone.auth')).toBe(true)
+    // The keychain's token removed, whose it was not (the phone's values refuse) – the sign-in is gone all the same.
+    removeFails = 'fi.phone.account'
+    expect(await phone.signOut()).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(secret.has('fi.phone.auth')).toBe(false)
+    expect(kv.has('fi.phone.folder')).toBe(false)
+    await expect(fs.promises.readdir(MIRROR)).rejects.toBeTruthy()
+  })
+
+  it('pkt 5: wylogowanie, OneDrive ogranicza (Retry-After 120 s): przebieg przed wylogowaniem trwa najwyżej termin, potem liczba zmian wraca; czekanie synchronizacji działa dalej', async () => {
+    await connect()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    expect((await inFakeTime(fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon')), 2_000)).done).toBe(true)
+    drive.throttleNext(1000, 120)
+    const out = await inFakeTime(phone.signOut({ lose: 0 }), phone.SIGN_OUT_WAIT_MS + 5_000)
+    expect(out).toMatchObject({ done: true, value: 1 })
+    expect(reload).not.toHaveBeenCalled()
+    // OneDrive answers again: the runs under way end, the change goes.
+    drive.throttleNext(0)
+    expect((await inFakeTime(phone.syncNow(), 10_000)).done).toBe(true)
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    // The sync's own waits for OneDrive are allowed again: a short Retry-After is waited for, the next change goes.
+    expect((await inFakeTime(fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon 2')), 2_000)).done).toBe(true)
+    drive.throttleNext(1, 1)
+    expect((await inFakeTime(phone.syncNow(), 10_000)).done).toBe(true)
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon 2'))
+  })
+
+  it('pkt 5: wylogowanie bez działającej synchronizacji (pierwsza kopia przerwana), OneDrive ogranicza: najwyżej termin, potem liczba zmian', async () => {
+    await connect()
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    drive.offline = false
+    offlineMatch = /\/delta/
+    phone.changeFolder()
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    offlineMatch = null
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    drive.throttleNext(1000, 120)
+    const out = await inFakeTime(phone.signOut({ lose: 0 }), phone.SIGN_OUT_WAIT_MS + 5_000)
+    expect(out).toMatchObject({ done: true, value: 1 })
+    expect(reload).not.toHaveBeenCalled()
   })
 })

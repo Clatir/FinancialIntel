@@ -7,7 +7,7 @@ import { MemoryPersistence, Vfs, type StoredEntry } from '../../src/mobile/vfs/v
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient, Sleeper } from '../../src/mobile/sync/graph'
 import { NetworkError, type Http } from '../../src/mobile/sync/http'
-import { FULL_EVERY_MS, MAX_SENT, MIRROR, SyncEngine, absOf, pendingIn } from '../../src/mobile/sync/engine'
+import { FULL_EVERY_MS, MAX_SENT, MIRROR, RootGoneError, SyncEngine, absOf, pendingIn } from '../../src/mobile/sync/engine'
 import { SyncScheduler, failedText } from '../../src/mobile/sync/scheduler'
 import { PHONE_DB, PhoneDb, StorageError } from '../../src/mobile/vfs/idb'
 import { FakeDrive } from './fakeGraph'
@@ -445,5 +445,96 @@ describe('przegląd R1, pkt 9: pierwsze otwarcie bazy telefonu z limitem czasu',
   it('kontrola: odpowiada – otwarta jak zwykle', async () => {
     const db = await PhoneDb.open(PHONE_DB, new FakeIdb() as unknown as IDBFactory, 50)
     expect(db).toBeInstanceOf(PhoneDb)
+  })
+})
+
+// The review R2 of 1.22.0 – the push's isolation of a file's failure (the phone's start and sign-out: `phone.test.ts`, „przegląd R2”).
+describe('przegląd R2, pkt 2: przeniesiony rekord – nowa ścieżka odrzucona, stara zostaje na OneDrive', () => {
+  it('wysłanie nowej ścieżki odrzucone (403): usunięcie starej czeka do następnego przebiegu – rekord nie znika z OneDrive', async () => {
+    const engine = await engineFor()
+    await engine.pull()
+    // A record moved here (a date change moves its file: the new path written first, the old one removed after it).
+    await vfs.rename(absOf(REC), absOf('goals/g7.json'))
+    // A change made after it still goes.
+    await vfs.writeFile(absOf(REC2), record('drugi', 'g2'))
+    drive.failWhen(/^PUT .*g7\.json/, 403, 1)
+    const res = await engine.push()
+    expect(res.failed).toEqual([{ rel: 'goals/g7.json', message: 'OneDrive odmówił dostępu' }])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('a'))
+    expect(drive.read(`${FOLDER}/${REC2}`)).toBe(record('drugi', 'g2'))
+    expect(engine.pending()).toBe(2)
+    // The next run: the new path, then the old one's removal.
+    const again = await engine.push()
+    expect(again.failed).toEqual([])
+    expect(drive.read(`${FOLDER}/goals/g7.json`)).toBe(record('a'))
+    expect(drive.read(`${FOLDER}/${REC}`)).toBeNull()
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('kontrola: bez odrzuconego wysłania przeniesienie idzie w jednym przebiegu', async () => {
+    const engine = await engineFor()
+    await engine.pull()
+    await vfs.rename(absOf(REC), absOf('goals/g7.json'))
+    const res = await engine.push()
+    expect(res).toMatchObject({ sent: 2, failed: [] })
+    expect(drive.read(`${FOLDER}/goals/g7.json`)).toBe(record('a'))
+    expect(drive.read(`${FOLDER}/${REC}`)).toBeNull()
+  })
+})
+
+describe('przegląd R2, pkt 6: folder danych zniknął z OneDrive – wysyłanie przerwane od razu', () => {
+  const dirtyThree = async (engine: SyncEngine): Promise<void> => {
+    await engine.pull()
+    await vfs.writeFile(absOf(REC), record('t1'))
+    await vfs.writeFile(absOf(REC2), record('t2', 'g2'))
+    await vfs.writeFile(absOf('fi.json'), '{"settings":{"x":1}}')
+  }
+
+  it('trzy zmiany (w podfolderze i w głównym): push kończy się błędem folderu danych po pierwszym pliku, bez zapytań o resztę', async () => {
+    const engine = await engineFor()
+    await dirtyThree(engine)
+    drive.remove(FOLDER)
+    drive.log.length = 0
+    await expect(engine.push()).rejects.toBeInstanceOf(RootGoneError)
+    expect(drive.log.filter((l) => l.startsWith('PUT '))).toHaveLength(1)
+    expect(drive.log.length).toBeLessThanOrEqual(2)
+    expect(engine.pending()).toBe(3)
+  })
+
+  it('harmonogram, tło (wysyłanie przed pobraniem): jedno wysłanie na przebieg, stan „błąd” z powodem', async () => {
+    const engine = await engineFor()
+    await dirtyThree(engine)
+    const sched = new SyncScheduler(engine, { backoffMs: [3_600_000] })
+    drive.remove(FOLDER)
+    drive.log.length = 0
+    await sched.syncNow(true)
+    expect(drive.log.filter((l) => l.startsWith('PUT '))).toHaveLength(1)
+    expect(sched.status).toMatchObject({ state: 'error', pending: 3, message: new RootGoneError().message })
+    // The pull first (an ordinary run): the same.
+    drive.log.length = 0
+    await sched.syncNow()
+    expect(drive.log.filter((l) => l.startsWith('PUT '))).toHaveLength(1)
+    expect(sched.status).toMatchObject({ state: 'error', pending: 3 })
+  })
+
+  it('kontrola: 404 jednego pliku przy istniejącym folderze danych – błąd tego pliku, reszta idzie', async () => {
+    const engine = await engineFor()
+    await dirtyThree(engine)
+    drive.failWhen(/^PUT .*g1\.json/, 404, 2)
+    const res = await engine.push()
+    expect(res.failed).toEqual([{ rel: REC, message: 'brak folderu albo pliku na OneDrive' }])
+    expect(drive.read(`${FOLDER}/${REC2}`)).toBe(record('t2', 'g2'))
+    expect(drive.read(`${FOLDER}/fi.json`)).toBe('{"settings":{"x":1}}')
+  })
+
+  it('kontrola: brak podfolderu na OneDrive (nowy rok) – folder zrobiony, plik wysłany', async () => {
+    const engine = await engineFor()
+    await engine.pull()
+    drive.autoFolders = false
+    await vfs.mkdir(absOf('goals/archiwum'), { recursive: true })
+    await vfs.writeFile(absOf('goals/archiwum/g5.json'), record('nowy', 'g5'))
+    const res = await engine.push()
+    expect(res.failed).toEqual([])
+    expect(drive.read(`${FOLDER}/goals/archiwum/g5.json`)).toBe(record('nowy', 'g5'))
   })
 })
