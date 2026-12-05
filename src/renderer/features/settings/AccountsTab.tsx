@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { lastConfirmation, openingOf } from '@shared/calc/balances'
 import { warsawNow } from '@shared/calc/dates'
 import { newId } from '@shared/ids'
@@ -8,11 +8,12 @@ import { useFleet } from '../../store/fleet'
 import { useDraft } from '../../store/drafts'
 import { AmountField, DateField, plnText } from '../../components/fields'
 import { IconPlus } from '../../components/icons'
-import { NameInput, Panel, Toggle, cx } from '../../components/ui'
+import { CompactContext, NameInput, Panel, Toggle, cx } from '../../components/ui'
 import { setOpening } from '../balances/actions'
 import { ConfirmTodayAsk, useConfirmToday } from '../balances/ConfirmToday'
 import { toast } from '../../store/ui'
 import { plDate } from '../../lib/format'
+import { useTapOnce } from '../../lib/tapGuard'
 import { useAccounts } from '../operations/pickers'
 import { HistoryButton } from '../history/HistoryDialog'
 
@@ -31,6 +32,7 @@ export function AccountsTab() {
   const balances = useMemo(() => Object.values(balancesMap).map((e) => e.record), [balancesMap])
   const fleet = useFleet()
   const names = new Set(accounts.map((a) => a.name.toLowerCase()))
+  const tap = useTapOnce()
   return (
     <>
       <Panel
@@ -38,11 +40,13 @@ export function AccountsTab() {
         actions={
           <button
             className="btn h-[22px]"
-            onClick={() => {
-              let name = 'Nowe konto'
-              for (let i = 2; names.has(name.toLowerCase()); i++) name = `Nowe konto ${i}`
-              updateSettings((f) => ({ ...f, settings: { ...f.settings, accounts: [...f.settings.accounts, { id: newId(), name, kind: 'other', importFormat: null, archived: false }] } }))
-            }}
+            onClick={() =>
+              tap('account-add', () => {
+                let name = 'Nowe konto'
+                for (let i = 2; names.has(name.toLowerCase()); i++) name = `Nowe konto ${i}`
+                updateSettings((f) => ({ ...f, settings: { ...f.settings, accounts: [...f.settings.accounts, { id: newId(), name, kind: 'other', importFormat: null, archived: false }] } }))
+              })
+            }
             data-testid="account-add"
           >
             <IconPlus size={12} /> Konto
@@ -70,11 +74,12 @@ export function AccountsTab() {
  */
 function ImportFormatSelect({ account: a }: { account: Account }) {
   const known = a.importFormat == null || a.importFormat === 'mbank' || a.importFormat === 'csv'
+  const compact = useContext(CompactContext)
   return (
-    <label className="flex items-center gap-1.5 text-[11.5px] text-muted" title="Skąd import historii z pliku (ekran Import)">
+    <label className={cx('flex items-center gap-1.5 text-[11.5px] text-muted', compact && 'w-full flex-wrap')} title="Skąd import historii z pliku (ekran Import)">
       import
       <select
-        className="input w-[150px]"
+        className={cx('input', compact ? 'min-w-0 flex-1' : 'w-[150px]')}
         value={a.importFormat ?? ''}
         onChange={(e) => patchAccount(a.id, { importFormat: e.currentTarget.value || null })}
         aria-label="Import z pliku"
@@ -101,11 +106,13 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
   const today = warsawNow().date
   // A difference asks whether today's operations are written first (B83).
   const check = useConfirmToday(a.id, a.name, clearBank)
+  const compact = useContext(CompactContext)
+  const tap = useTapOnce()
   return (
     <div className={cx('flex flex-col gap-1.5 border-b border-line/70 py-2 last:border-b-0', a.archived && 'opacity-60')} data-testid="account-row" data-name={a.name}>
       <div className="flex flex-wrap items-center gap-2">
         <NameInput
-          className="w-[180px]"
+          className={compact ? 'min-w-0 flex-1' : 'w-[180px]'}
           value={a.name}
           maxLength={40}
           emptyMessage="Konto musi mieć nazwę."
@@ -114,7 +121,7 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
           aria-label="Nazwa konta"
           data-testid="account-name"
         />
-        <select className="input w-[140px]" value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.currentTarget.value as AccountKind })} aria-label="Rodzaj konta">
+        <select className={cx('input', compact ? 'min-w-0 flex-1' : 'w-[140px]')} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.currentTarget.value as AccountKind })} aria-label="Rodzaj konta">
           {ACCOUNT_KINDS.map((k) => (
             <option key={k} value={k}>
               {KIND_LABEL[k]}
@@ -123,14 +130,14 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
           {!(ACCOUNT_KINDS as readonly string[]).includes(a.kind) && <option value={a.kind}>{a.kind} (nowsza wersja)</option>}
         </select>
         <ImportFormatSelect account={a} />
-        <span className="flex-1" />
-        <span className="text-[11.5px] text-muted">
+        <span className={compact ? 'hidden' : 'flex-1'} />
+        <span className={cx('text-[11.5px] text-muted', compact && 'basis-full')}>
           saldo teraz{' '}
           <span className={cx('num text-[13px]', balance < 0 ? 'text-down' : 'text-fg-strong')} data-testid="account-balance">
             {plnText(balance)} zł
           </span>
         </span>
-        <Toggle checked={a.archived} onChange={(archived) => patchAccount(a.id, { archived })} label={<span className="text-[11.5px] text-muted">archiwum</span>} />
+        <Toggle checked={a.archived} onChange={(archived) => tap(`account-archive:${a.id}`, () => patchAccount(a.id, { archived }))} label={<span className="text-[11.5px] text-muted">archiwum</span>} />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
         <span>Saldo otwarcia</span>
@@ -146,7 +153,7 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
         />
         <span>zł na początek dnia</span>
         <DateField
-          className="w-[100px]"
+          className={compact ? 'w-[140px]' : 'w-[100px]'}
           value={opening?.date ?? today}
           onChange={(date) => {
             if (date > today) return toast('Saldo otwarcia nie może być z przyszłości.', 'error')
@@ -155,7 +162,7 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
           aria-label="Data salda otwarcia"
           data-testid="account-opening-date"
         />
-        <span className="text-dim">– operacje od tego dnia są doliczane</span>
+        <span className={cx('text-dim', compact && 'basis-full')}>– operacje od tego dnia są doliczane</span>
         {opening && <HistoryButton kind="balances" id={opening.id} current={opening} variant="link" />}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
@@ -178,7 +185,7 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
           type="button"
           className="btn h-[22px]"
           disabled={bank == null}
-          onClick={() => bank != null && check.confirm(bank)}
+          onClick={() => bank != null && tap(`account-confirm:${a.id}`, () => check.confirm(bank))}
           data-testid="account-confirm"
           title={opening ? 'Porównaj z operacjami: różnica = korekta do wyjaśnienia' : 'Brak salda otwarcia: zostanie wyliczone z tego salda i operacji'}
         >

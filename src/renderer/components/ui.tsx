@@ -1,7 +1,8 @@
 // adapted from ICTTJ src/renderer/components/ui.tsx @ 84a8339
-import { forwardRef, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { forwardRef, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { parseNumberInput } from '../lib/format'
 import { toast } from '../store/ui'
+import { CompactContext } from './compact'
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ')
@@ -26,6 +27,15 @@ export function Field({
   /** A long label wraps (top-aligned) instead of being cut with "…". */
   wrapLabel?: boolean
 }) {
+  // The phone: the label over its control, whole (no label column to cut it).
+  if (useContext(CompactContext))
+    return (
+      <div className={cx('flex min-w-0 flex-col gap-1', className)}>
+        <span className="text-[12px] leading-snug text-muted">{label}</span>
+        <div className="min-w-0">{children}</div>
+        {hint && <div className="text-[11.5px] leading-snug text-muted">{hint}</div>}
+      </div>
+    )
   return (
     <div className={cx('grid items-center gap-x-2 gap-y-0.5', className)} style={{ gridTemplateColumns: `${labelWidth}px minmax(0,1fr)` }}>
       <span className={cx('text-[11.5px] text-muted', wrapLabel ? 'self-start pt-1 leading-snug break-words' : 'truncate')}>{label}</span>

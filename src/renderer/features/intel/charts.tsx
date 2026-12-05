@@ -3,12 +3,12 @@
  * The intelligence's charts (E8): the wealth week by week with BOS / CHoCH marks and the drawdown pane
  * (lightweight-charts), the killzones of spending (weekday × hour, SVG).
  */
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type Time } from 'lightweight-charts'
 import type { KillzoneCell, StructureMark, WealthPoint } from '@shared/calc/intel'
-import { amountsHidden, plnText } from '../../components/fields'
-import { usePanelFill } from '../../components/ui'
-import { cx } from '../../components/ui'
+import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
+import { CompactContext, cx, usePanelFill } from '../../components/ui'
+import { plDate } from '../../lib/format'
 
 const zl = (g: number) => `${plnText(g)} zł`
 
@@ -35,11 +35,16 @@ export function WealthChart({
   const chartRef = useRef<IChartApi | null>(null)
   const fill = usePanelFill()
   const hidden = amountsHidden()
+  // The phone: no hover – a finger on the chart (a long press, a drag along it) moves the crosshair and the readout under
+  // the chart says its week; a vertical drag scrolls the screen, never the chart.
+  const compact = useContext(CompactContext)
+  const [at, setAt] = useState<string | null>(null)
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const chart = createChart(el, {
       autoSize: true,
+      ...(compact ? { handleScroll: { vertTouchDrag: false, mouseWheel: false }, handleScale: { mouseWheel: false, axisPressedMouseMove: false } } : {}),
       layout: {
         background: { type: ColorType.Solid, color: '#111418' },
         textColor: '#7a838e',
@@ -76,14 +81,29 @@ export function WealthChart({
     dd.setData(points.map((p) => ({ time: p.date as Time, value: p.drawdown / 100 })))
     chart.panes()[1]?.setHeight(Math.round((fill ? Math.max(el.clientHeight, height) : height) * 0.24))
     chart.timeScale().fitContent()
+    if (compact) {
+      const onMove = (p: { time?: Time }) => setAt(typeof p.time === 'string' ? p.time : null)
+      chart.subscribeCrosshairMove(onMove)
+    }
     return () => {
       chart.remove()
       chartRef.current = null
     }
-  }, [points, marks, net, height, fill, hidden])
+  }, [points, marks, net, height, fill, hidden, compact])
+  const shown = compact ? (points.find((p) => p.date === at) ?? points.at(-1)) : undefined
+  const shownNet = compact && shown ? net?.find((p) => p.date === shown.date) : undefined
   return (
     <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
       <div ref={ref} style={fill ? { minHeight: 200 } : { height }} className={cx(fill ? 'w-full flex-1' : 'w-full')} data-testid={testId} data-points={points.length} data-marks={marks.length} data-second={net?.length ?? 0} />
+      {shown && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-1 text-[11.5px]" data-testid="intel-wealth-readout" data-date={shown.date}>
+          <span className="num text-dim">tydzień do {plDate(shown.date)}</span>
+          <span className="num text-fg-strong">{hidden ? AMOUNT_MASK : zl(shown.value)}</span>
+          {shownNet && <span className="num text-muted">druga linia {hidden ? AMOUNT_MASK : zl(shownNet.value)}</span>}
+          <span className="num text-down">drawdown {hidden ? AMOUNT_MASK : zl(shown.drawdown)}</span>
+          <span className="text-dim">Dotknij wykresu i przesuń palcem, by wybrać tydzień.</span>
+        </div>
+      )}
       {legend && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-1 text-[11px] text-muted" data-testid="intel-wealth-legend">
           <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke="#e8edf2" strokeWidth="2" />} label={`${legend.main} (ciągła)`} />
@@ -110,8 +130,6 @@ function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
 }
 
 const DAYS = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']
-const CELL_W = 26
-const CELL_H = 20
 const LEFT = 30
 const TOP = 16
 
@@ -127,6 +145,10 @@ export function KillzoneMap({
   /** A cell with purchases opened (UX-74): its operations are listed beside the map. */
   onCell?: (weekday: number, hour: number) => void
 }) {
+  // The phone: the whole map in the screen's width, its cells tall enough for a finger's tap.
+  const compact = useContext(CompactContext)
+  const CELL_W = compact ? 19 : 26
+  const CELL_H = compact ? 32 : 20
   const list = [...cells.values()]
   const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
   const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22

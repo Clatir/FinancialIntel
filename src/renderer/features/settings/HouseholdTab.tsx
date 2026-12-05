@@ -8,6 +8,7 @@ import { AmountField, DateField, plnText } from '../../components/fields'
 import { IconPlus } from '../../components/icons'
 import { NameInput, Panel, Segmented, Toggle, cx } from '../../components/ui'
 import { plDate } from '../../lib/format'
+import { useTapOnce } from '../../lib/tapGuard'
 import { addBankName, addMember, patchMember, removeBankName, setAssignFrom, setHouseholdSince, useMembers } from '../household/actions'
 import { useFocusRecord } from '../../components/focus'
 
@@ -26,6 +27,7 @@ export function HouseholdTab() {
   const readOnly = useFolderLocked()
   // Opened from the palette (F19): the member marked.
   useFocusRecord('member')
+  const tap = useTapOnce()
   const names = new Set(members.map((m) => m.name.toLowerCase()))
   return (
     <Panel
@@ -34,11 +36,13 @@ export function HouseholdTab() {
         <button
           className="btn h-[22px]"
           disabled={readOnly}
-          onClick={() => {
-            let name = 'Domownik'
-            for (let i = 2; names.has(name.toLowerCase()); i++) name = `Domownik ${i}`
-            addMember(name)
-          }}
+          onClick={() =>
+            tap('member-add', () => {
+              let name = 'Domownik'
+              for (let i = 2; names.has(name.toLowerCase()); i++) name = `Domownik ${i}`
+              addMember(name)
+            })
+          }
           data-testid="member-add"
         >
           <IconPlus size={12} /> Domownik
@@ -177,6 +181,7 @@ function OpeningField({ m }: { m: HouseholdMember }) {
 function MemberRow({ m, taken, others }: { m: HouseholdMember; taken: Set<string>; others: readonly HouseholdMember[] }) {
   const ledger = useHousehold()
   const [bankName, setBankName] = useState('')
+  const tap = useTapOnce()
   const b = ledger ? balanceOf(ledger, m.id) : null
   const add = () => {
     if (addBankName(m.id, bankName)) setBankName('')
@@ -208,7 +213,7 @@ function MemberRow({ m, taken, others }: { m: HouseholdMember; taken: Set<string
             do przypisania {plnText(b.unassigned.reduce((a, u) => a + u.amount, 0))} zł
           </span>
         )}
-        <Toggle checked={m.archived} onChange={(archived) => patchMember(m.id, { archived })} label="archiwum" data-testid="member-archived" />
+        <Toggle checked={m.archived} onChange={(archived) => tap(`member-archive:${m.id}`, () => patchMember(m.id, { archived }))} label="archiwum" data-testid="member-archived" />
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
         <span className="text-muted">Nazwy w banku:</span>
