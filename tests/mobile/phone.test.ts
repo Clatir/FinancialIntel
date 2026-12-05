@@ -1,0 +1,302 @@
+// adapted from RegulatedDay tests/mobile/phone.test.ts, phone-background.test.ts, phone-first-copy.test.ts,
+// phone-signout-folder.test.ts @ eb54cd3
+// The phone's start over the fake OneDrive and the fake IndexedDB (1.22.0): going to the background sends first and stops
+// the sync once its run ended (T575); the first copy is done only once a pull went through – one broken off is not opened
+// as ready and goes on by itself (T576); the sign-in expired during the first copy – „Zaloguj ponownie” goes on with it;
+// signing out sends what it can first and asks again when more is left (T576); the folder kept with its id in the old
+// case is the same folder (T573); the storage asked to be kept (T570).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDefaultSettings } from '@shared/defaults'
+import { serializeRecord } from '@shared/records'
+import type * as PhoneModule from '../../src/mobile/phone'
+import type * as FsModule from '../../src/mobile/node/fs'
+import type { PhoneHost } from '../../src/mobile/host/host'
+import type { Platform } from '../../src/mobile/platform'
+import type { HttpRequest } from '../../src/mobile/sync/http'
+import { REDIRECT_URI } from '../../src/mobile/sync/auth'
+import { MIRROR } from '../../src/mobile/sync/engine'
+import { FakeDrive } from './fakeGraph'
+import { FakeIdb } from './fakeIdb'
+
+const FOLDER = 'FinancialIntel'
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+const REC = 'goals/g1.json'
+const FI = serializeRecord('fi', createDefaultSettings('2026-01-01T00:00:00.000Z'))
+const record = (note: string, id = 'g1') => `${JSON.stringify({ id, name: note })}\n`
+
+let drive: FakeDrive
+let kv: Map<string, string>
+let idb: FakeIdb
+let phone: typeof PhoneModule
+let fs: typeof FsModule
+let host: PhoneHost
+let front: (f: boolean) => void
+let online: (() => void) | null
+let reload: ReturnType<typeof vi.fn>
+let persist: ReturnType<typeof vi.fn>
+/** Requests to OneDrive matching `holdMatch` (`<method> <url>`) wait for `hold`. */
+let hold: Promise<void> | null
+let holdMatch: RegExp
+/** Downloads refused as no connection (the network gone mid-way of the first copy). */
+let downloadsOffline: boolean
+
+function platform(): Platform {
+  return {
+    native: false,
+    version: '1.22.0',
+    kv: { get: async (k) => kv.get(k) ?? null, set: async (k, v) => void kv.set(k, v), remove: async (k) => void kv.delete(k) },
+    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
+    openUrl: async () => undefined,
+    shareFile: async () => true,
+    graphHttp: async (req: HttpRequest) => {
+      if (hold && holdMatch.test(`${req.method} ${req.url}`)) await hold
+      if (downloadsOffline && /__download/.test(req.url)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
+      return drive.http(req)
+    },
+    tokenHttp: drive.http,
+    graphBase: drive.base,
+    authority: drive.base,
+    signIn: async (url) => `${REDIRECT_URI}?code=code-1&state=${encodeURIComponent(new URL(url).searchParams.get('state') ?? '')}`,
+    onForeground: (cb) => {
+      front = cb
+    },
+    builtInClientId: CLIENT
+  }
+}
+
+/** A gate for the requests matching `match`; its opening. */
+function holdRequests(match: RegExp): () => void {
+  let open!: () => void
+  hold = new Promise<void>((r) => (open = r))
+  holdMatch = match
+  return () => {
+    hold = null
+    open()
+  }
+}
+
+const state = () => phone.usePhone.getState()
+const settled = () => vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'idle', progress: null }), { timeout: 10_000 })
+const local = async (rel: string) => {
+  try {
+    return String(await fs.promises.readFile(`${MIRROR}/${rel}`, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** The app (again – the modules anew, the same IndexedDB and keys: a restart). */
+async function launch(): Promise<void> {
+  vi.resetModules()
+  phone = await import('../../src/mobile/phone')
+  fs = await import('../../src/mobile/node/fs')
+  const { PhoneHost } = await import('../../src/mobile/host/host')
+  const p = platform()
+  host = new PhoneHost({ version: '1.22.0', kv: p.kv, notifications: p.notifications, openUrl: p.openUrl })
+  await phone.startPhone(host, p)
+}
+
+/** Signed in, the folder chosen, its first copy through. */
+async function connect(): Promise<void> {
+  await launch()
+  expect(state().phase).toBe('signin')
+  expect(await phone.signIn(CLIENT)).toBe(true)
+  expect(state().phase).toBe('folder')
+  expect(await phone.chooseFolder(FOLDER)).toBe(true)
+  expect(state().phase).toBe('ready')
+  // The sync of the folder asks regularly (its interval – the only one faked) once its engine is ready.
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+  await settled()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  reload = vi.fn()
+  persist = vi.fn(async () => true)
+  online = null
+  ;(globalThis as { document?: unknown }).document = { addEventListener: () => undefined, visibilityState: 'visible' }
+  ;(globalThis as { location?: unknown }).location = { reload }
+  ;(globalThis as { indexedDB?: unknown }).indexedDB = idb = new FakeIdb()
+  vi.stubGlobal('navigator', { storage: { persist } })
+  vi.stubGlobal('addEventListener', (type: string, fn: () => void) => {
+    if (type === 'online') online = fn
+  })
+  kv = new Map()
+  hold = null
+  holdMatch = /$^/
+  downloadsOffline = false
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, FI)
+  drive.put(`${FOLDER}/${REC}`, record('a'))
+  for (let i = 2; i <= 6; i++) drive.put(`${FOLDER}/goals/g${i}.json`, record('a', `g${i}`))
+})
+
+afterEach(async () => {
+  hold = null
+  try {
+    await host?.close()
+  } catch {
+    /* no host */
+  }
+  delete (globalThis as { indexedDB?: unknown }).indexedDB
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('T570: pamięć telefonu', () => {
+  it('przy starcie aplikacja prosi o trwałą pamięć (iOS nie czyści jej pod presją miejsca)', async () => {
+    await launch()
+    expect(persist).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('T575: przejście w tło', () => {
+  it('najpierw wysyłanie zmiany z telefonu, potem pobieranie; synchronizacja staje po przebiegu', async () => {
+    await connect()
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    drive.log.length = 0
+    front(false)
+    await vi.waitFor(() => expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon')))
+    await settled()
+    const put = drive.log.findIndex((l) => l.startsWith('PUT '))
+    const delta = drive.log.findIndex((l) => /\/delta$/.test(l))
+    expect(put).toBeGreaterThanOrEqual(0)
+    expect(put).toBeLessThan(delta)
+    // Stopped: the interval asks no more.
+    drive.log.length = 0
+    await vi.advanceTimersByTimeAsync(120_000)
+    // A run the interval would start goes over IndexedDB's own (real) timers: given the time to reach OneDrive.
+    await new Promise((r) => setTimeout(r, 100))
+    expect(drive.log.filter((l) => /\/delta$/.test(l))).toEqual([])
+  })
+
+  it('szybki powrót do przodu w trakcie przebiegu tła: synchronizacja pyta dalej', async () => {
+    await connect()
+    const release = holdRequests(/\/delta/)
+    front(false)
+    front(true)
+    release()
+    await settled()
+    drive.log.length = 0
+    await vi.advanceTimersByTimeAsync(31_000)
+    await vi.waitFor(() => expect(drive.log.filter((l) => /\/delta$/.test(l)).length).toBeGreaterThan(0))
+  })
+})
+
+describe('T576: pierwsza kopia przerwana', () => {
+  /** Signed in, a part of the copy in the mirror (fi.json – the fake lists it first), the network gone for the rest. */
+  async function brokenOff(): Promise<void> {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    await fs.promises.mkdir(MIRROR, { recursive: true })
+    await fs.promises.writeFile(`${MIRROR}/fi.json`, FI)
+    downloadsOffline = true
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state()).toMatchObject({ phase: 'first-sync', sync: { state: 'offline' } })
+  }
+
+  it('przerwana po pobraniu fi.json i ponowny start bez sieci: ekran pobierania, nie folder „gotowy” bez reszty plików', async () => {
+    await brokenOff()
+    // The restart: fi.json is in the mirror, but no pull went through.
+    await launch()
+    expect(state().phase).toBe('first-sync')
+    expect(state().sync.state).toBe('offline')
+    expect(await local(REC)).toBeNull()
+  })
+
+  it('ponowny start z siecią: kopia dokończona, potem folder otwarty', async () => {
+    await brokenOff()
+    downloadsOffline = false
+    await launch()
+    expect(state().phase).toBe('ready')
+    expect(await local(REC)).toBe(record('a'))
+    expect(await local('goals/g6.json')).toBe(record('a', 'g6'))
+  })
+
+  it('wznawia się sama po powrocie sieci (zdarzenie „online”)', async () => {
+    await brokenOff()
+    downloadsOffline = false
+    expect(online).toBeTypeOf('function')
+    online!()
+    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+    expect(await local(REC)).toBe(record('a'))
+  })
+
+  it('wznawia się sama po powrocie aplikacji do przodu', async () => {
+    await brokenOff()
+    downloadsOffline = false
+    front(false)
+    front(true)
+    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+    expect(await local(REC)).toBe(record('a'))
+  })
+
+  it('logowanie wygasło w trakcie pierwszej kopii: stan „auth” z „Zaloguj ponownie”; po zalogowaniu kopia dochodzi do końca', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    // The folder's listing held; meanwhile Microsoft revokes the sign-in (a new password) – the token is refused, its renewal too.
+    const release = holdRequests(/\/delta/)
+    const choosing = phone.chooseFolder(FOLDER)
+    await vi.waitFor(() => expect(state().phase).toBe('first-sync'))
+    drive.token = 'token-2'
+    drive.refresh.clear()
+    release()
+    expect(await choosing).toBe(false)
+    expect(state().phase).toBe('first-sync')
+    expect(state().sync.state).toBe('auth')
+    expect(state().message).toBe(phone.SIGN_IN_AGAIN_TEXT)
+    drive.refresh.set('refresh-1', 'token-2')
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+    expect(await local(REC)).toBe(record('a'))
+  })
+})
+
+describe('T576: wylogowanie', () => {
+  it('z czekającą zmianą: przebieg wysyła ją najpierw, potem wylogowuje (przeładowanie)', async () => {
+    await connect()
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    expect(phone.pendingChanges()).toBe(1)
+    expect(await phone.signOut({ lose: 1 })).toBeNull()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(kv.has('fi.phone.folder')).toBe(false)
+  })
+
+  it('więcej zmian po przebiegu niż w pytaniu (bez sieci przybyła druga): nic nie wylogowane, liczba wraca do ponownego pytania', async () => {
+    await connect()
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    const asked = phone.pendingChanges()
+    expect(asked).toBe(1)
+    await fs.promises.writeFile(`${MIRROR}/goals/g2.json`, record('telefon', 'g2'))
+    expect(await phone.signOut({ lose: asked })).toBe(2)
+    expect(reload).not.toHaveBeenCalled()
+    expect(kv.has('fi.phone.folder')).toBe(true)
+    expect(await local(REC)).toBe(record('telefon'))
+    // Asked again with the number: signed out.
+    expect(await phone.signOut({ lose: 2 })).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('T573: folder zapisany przed 1.22.0 (id wielkimi literami)', () => {
+  it('ten sam folder wybrany ponownie: kopia i czekająca zmiana zostają (nie „inny folder”)', async () => {
+    await connect()
+    const saved = JSON.parse(kv.get('fi.phone.folder')!) as { path: string; id: string }
+    kv.set('fi.phone.folder', JSON.stringify({ ...saved, id: saved.id.toUpperCase() }))
+    await launch()
+    expect(state().phase).toBe('ready')
+    drive.offline = true
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    drive.offline = false
+    phone.changeFolder()
+    expect(await phone.chooseFolder(FOLDER)).toBe(true)
+    await settled()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+  })
+})

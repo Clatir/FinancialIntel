@@ -3,7 +3,7 @@
  * content, an upload with the version it replaces (If-Match), a removal. Throttling (429 / 503) waits as long as Graph
  * says, a server's hiccup is tried again, an expired token is renewed once.
  */
-import { NetworkError, type Http, type HttpResponse } from './http'
+import { NetworkError, TimeoutError, type Http, type HttpResponse } from './http'
 
 export const GRAPH_BASE = 'https://graph.microsoft.com/v1.0'
 
@@ -28,6 +28,31 @@ export interface DeltaPage {
   '@odata.deltaLink'?: string
 }
 
+/**
+ * An item's id as the sync keeps, compares and sends it (T573, adapted from RegulatedDay src/mobile/sync/graph.ts @ eb54cd3,
+ * its T4373): OneDrive Personal gives the same item's id in upper case in one answer and in lower case in another (since
+ * 2025 – the delta's `parentReference.id` against the item's own `id`) – compared as they came, the files of the data folder
+ * never found their folder and the first copy came without `fi.json`. Lower case: a form Graph itself gives (its delta), so
+ * one it takes in a request.
+ */
+export const idOf = (id: string): string => id.toLowerCase()
+
+/** An item with its ids (its own, its parent's, the drive's) in one case – every item the client gives (T573). */
+export function normalItem<T extends DriveItem>(it: T): T {
+  if (!it || typeof it !== 'object') return it
+  const out = { ...it }
+  if (typeof out.id === 'string') out.id = idOf(out.id)
+  if (out.parentReference) {
+    const p = { ...out.parentReference }
+    if (typeof p.id === 'string') p.id = idOf(p.id)
+    if (typeof p.driveId === 'string') p.driveId = idOf(p.driveId)
+    out.parentReference = p
+  }
+  return out
+}
+
+const normalItemOrNull = (it: DriveItem | null | undefined): DriveItem | null => (it ? normalItem(it) : null)
+
 /** Graph's answer to a request that is not a success. */
 export class GraphError extends Error {
   constructor(
@@ -39,6 +64,15 @@ export class GraphError extends Error {
     this.name = 'GraphError'
   }
 }
+
+/**
+ * A failure of one file only (refused, locked, gone, its content not given – 4xx): the pull goes on with the rest and asks for
+ * it again next time (T573). Throttling (429), a timeout (408) and the token (401) stop the run – it is tried again later.
+ */
+export const isItemError = (e: unknown): e is GraphError => e instanceof GraphError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 408 && e.status !== 429
+
+/** OneDrive limiting the requests (the retries spent): the run waits, nothing more is sent in it. */
+export const isThrottled = (e: unknown): boolean => e instanceof GraphError && (e.status === 429 || e.status === 503)
 
 /** The account must sign in again (the refresh token revoked or expired). */
 export class AuthError extends Error {
@@ -129,7 +163,7 @@ export class GraphClient {
     const res = await this.request('GET', clean ? `/me/drive/root:/${clean}` : '/me/drive/root')
     if (res.status === 404) return null
     if (res.status < 200 || res.status >= 300) throw errorOf(res)
-    return res.json as DriveItem
+    return normalItemOrNull(res.json as DriveItem)
   }
 
   /** An item by its path under a folder (null = none there). */
@@ -137,7 +171,15 @@ export class GraphClient {
     const res = await this.request('GET', `/me/drive/items/${folderId}:/${encodePath(rel)}`)
     if (res.status === 404) return null
     if (res.status < 200 || res.status >= 300) throw errorOf(res)
-    return res.json as DriveItem
+    return normalItemOrNull(res.json as DriveItem)
+  }
+
+  /** An item by its id (null = gone). */
+  async item(id: string): Promise<DriveItem | null> {
+    const res = await this.request('GET', `/me/drive/items/${encodeURIComponent(id)}`)
+    if (res.status === 404) return null
+    if (res.status < 200 || res.status >= 300) throw errorOf(res)
+    return normalItemOrNull(res.json as DriveItem)
   }
 
   /** The folder's direct children (the folder picker). */
@@ -146,28 +188,42 @@ export class GraphClient {
     let next: string | undefined = `/me/drive/items/${folderId}/children?$top=200`
     while (next) {
       const page: { value: DriveItem[]; '@odata.nextLink'?: string } = await this.json('GET', next)
-      out.push(...page.value)
+      out.push(...page.value.map((it) => normalItem(it)))
       next = page['@odata.nextLink']
     }
     return out
   }
 
   /** One page of the folder's changes: from the start (no link) or since the last delta link. */
-  delta(folderId: string, link?: string | null): Promise<DeltaPage> {
-    return this.json('GET', link ?? `/me/drive/items/${folderId}/delta`)
+  async delta(folderId: string, link?: string | null): Promise<DeltaPage> {
+    const page = await this.json<DeltaPage>('GET', link ?? `/me/drive/items/${folderId}/delta`)
+    // An answer without its list is never „nothing there” (a full listing would take every file for removed).
+    if (!page || !Array.isArray(page.value)) throw new GraphError(502, 'badDelta', 'OneDrive odpowiedział niepełną listą zmian.')
+    return { ...page, value: page.value.map((it) => normalItem(it)) }
   }
 
-  /** A file's content: through its pre-authenticated link when known (no token, CORS of the browser allowed). */
+  /** A file's content (`read`). */
   async download(item: DriveItem): Promise<Uint8Array> {
+    return (await this.read(item)).bytes
+  }
+
+  /**
+   * A file's content with the item it was read by (T572): the one given, or the one read again for its link – a version
+   * written there since the given one was listed comes with its own tags. Through its pre-authenticated link when known (no
+   * token, CORS of the browser allowed); the delta of OneDrive Personal may come without the link, and `$select` of it gives
+   * none (T573): the item read whole for it, and without a link from that either – its `/content` with the token.
+   */
+  async read(item: DriveItem): Promise<{ bytes: Uint8Array; item: DriveItem }> {
     let link = item['@microsoft.graph.downloadUrl']
+    let current = item
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!link) {
-        const fresh = await this.json<DriveItem>('GET', `/me/drive/items/${item.id}?$select=id,@microsoft.graph.downloadUrl`)
-        link = fresh['@microsoft.graph.downloadUrl']
-        if (!link) throw new GraphError(404, 'noDownloadUrl', 'OneDrive nie podał adresu pliku.')
+        current = normalItem(await this.json<DriveItem>('GET', `/me/drive/items/${item.id}`))
+        link = current['@microsoft.graph.downloadUrl']
+        if (!link) return { bytes: await this.content(item.id), item: current }
       }
       const res = await this.request('GET', link, { bytes: true, auth: false })
-      if (res.status >= 200 && res.status < 300 && res.bytes) return res.bytes
+      if (res.status >= 200 && res.status < 300 && res.bytes) return { bytes: res.bytes, item: current }
       // The link expired (it lives about an hour): a fresh one once.
       if ((res.status === 401 || res.status === 403 || res.status === 404 || res.status === 410) && attempt === 0) {
         link = undefined
@@ -176,6 +232,23 @@ export class GraphClient {
       throw errorOf(res)
     }
     throw new GraphError(410, 'gone', 'Plik zniknął z OneDrive.')
+  }
+
+  /**
+   * A file's content through Graph (`/content` – a redirect to the file followed), with the token (T573). The redirect may be
+   * refused to the WebView (CORS): the file's error then (`424 noDownloadUrl` – asked again in the next pull), never „gone”
+   * nor „no connection” – the item was just read. No answer in time (`TimeoutError`) is the connection's, as any request's.
+   */
+  private async content(id: string): Promise<Uint8Array> {
+    let res: HttpResponse
+    try {
+      res = await this.request('GET', `/me/drive/items/${id}/content`, { bytes: true })
+    } catch (e) {
+      if (e instanceof NetworkError && !(e instanceof TimeoutError)) throw new GraphError(424, 'noDownloadUrl', 'OneDrive nie podał treści pliku.')
+      throw e
+    }
+    if (res.status >= 200 && res.status < 300 && res.bytes) return res.bytes
+    throw errorOf(res)
   }
 
   /**
@@ -189,7 +262,7 @@ export class GraphClient {
     const res = await this.request('PUT', `/me/drive/items/${folderId}:/${encodePath(rel)}:/content?@microsoft.graph.conflictBehavior=${behavior}`, { body: data, headers })
     if (res.status === 412 || res.status === 409 || res.status === 404) return { ok: false, status: res.status }
     if (res.status < 200 || res.status >= 300) throw errorOf(res)
-    return { ok: true, item: res.json as DriveItem }
+    return { ok: true, item: normalItem(res.json as DriveItem) }
   }
 
   /** The folders of `rel` (a directory under the folder) made where missing; the last one's item. */
@@ -208,7 +281,7 @@ export class GraphClient {
         // Made meanwhile by someone else: take theirs.
         if (res.status === 409) item = await this.itemUnder(folderId, sub)
         else if (res.status < 200 || res.status >= 300) throw errorOf(res)
-        else item = res.json as DriveItem
+        else item = normalItem(res.json as DriveItem)
       }
       if (!item) throw new GraphError(404, 'itemNotFound', `Nie udało się utworzyć folderu ${sub} na OneDrive.`)
       parent = item.id

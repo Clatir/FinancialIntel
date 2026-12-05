@@ -26,6 +26,18 @@ paths:
   pełna lista po 410, push z kopią konfliktu `-telefon-<czas>`), `scheduler.ts` (30 s, 1,5 s po zmianie), `auth.ts`
   (PKCE; 429 / 5xx nie wylogowuje). Lustro obejmuje tylko `.json`, bez `backups/`, `.history/` i ukrytych folderów
   poza `.presence/` (`mirrored` w `sync/engine.ts`).
+- Odporność (1.22.0, z RegulatedDay @ eb54cd3): `PhoneDb` (`vfs/idb.ts`) – połączenie zabite przez iOS otwierane raz
+  na nowo; trwała utrata – `StorageError` z polskim tekstem w stanie synchronizacji, zmiany i tak idą na OneDrive. `Vfs`:
+  zapis odrzucony przez IndexedDB wraca do kolejki (3 próby), `flushed()` odrzuca, gdy coś nie zapisane; silnik zapisuje
+  link delty i foldery dopiero po udanym zapisie plików. Pliki danych mają `base` (SHA-1 wersji z OneDrive) i `sent`
+  (SHA-1 wysłanej) – utracona odpowiedź na PUT nie robi fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
+  `idOf` (małe litery – Personal podaje je w dwóch wielkościach; stary stan normalizowany w `init()`, link delty kasowany).
+  Plik bez treści (`/content` też odmówił) to błąd pliku (`failed`, `retryDownloads`), nigdy „usunięty”; pełna lista co
+  dobę (`lastFull`). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB, `TimeoutError`), `scheduler.stop()` czeka
+  na przebieg. Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła (poza brakiem
+  sieci, logowania, folderu i 429/503). Pierwsza kopia gotowa dopiero z `lastPull`; przerwana wznawia się sama.
+  „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”); wygasłe logowanie – pasek
+  `ReloginBanner` nad ekranem (`app/Shell.tsx`).
 - Folder ICTTJ na telefonie (IP15, jeśli będzie): tylko pobieranie `payouts/` i `forecasts/`, nigdy zapis – granica
   z CLAUDE.md obowiązuje także tu.
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).

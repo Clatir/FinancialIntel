@@ -1,7 +1,8 @@
 // A fake OneDrive behind Microsoft Graph for the phone's tests (T306): a drive in memory with the endpoints the sync
-// uses – items by path, children, delta with pages and links, downloads through links, uploads with If-Match and
-// conflict behaviour, removals, folders; throttling, failures and expired links on demand. The tests write the
-// computer's side straight into the drive (`put`, `remove`, `rename`).
+// uses – items by path and id, children, delta with pages and links, downloads through links and `/content`, uploads with
+// If-Match and conflict behaviour, removals, folders; throttling, failures and expired links on demand. The tests write the
+// computer's side straight into the drive (`put`, `remove`, `rename`). `personal` – OneDrive Personal as it answers since
+// 2025 (T573, adapted from RegulatedDay tests/mobile/fakeGraph.ts @ eb54cd3).
 import type { Http, HttpRequest, HttpResponse } from '../../src/mobile/sync/http'
 
 interface FakeItem {
@@ -14,6 +15,8 @@ interface FakeItem {
   content: number
   deleted: boolean
   changed: number
+  /** The folder it was moved out of last (a rename to another place) – what the delta of that folder says of it. */
+  movedFrom?: string | null
 }
 
 const enc = new TextEncoder()
@@ -47,6 +50,12 @@ export class FakeDrive {
   readonly refresh = new Map<string, string>([['refresh-1', 'token-1']])
   /** Downloads through a link of an older version are refused (an expired link). */
   strictLinks = true
+  /**
+   * OneDrive Personal as it answers since 2025 (T573): the delta gives the ids (its items', their parents') in lower case –
+   * the item and its children in upper case; the delta gives no download link; a folder comes twice in an incremental delta;
+   * a file moved out of the folder is not reported at all (RD P-46). Ids in requests are taken in either case.
+   */
+  personal = false
 
   constructor(base = 'https://graph.fake/v1.0') {
     this.base = base
@@ -138,6 +147,7 @@ export class FakeDrive {
     const it = this.find(path)
     if (!it) throw new Error(`no ${path}`)
     const dir = newPath.includes('/') ? newPath.slice(0, newPath.lastIndexOf('/')) : ''
+    it.movedFrom = it.parentId
     it.parentId = this.mkdirp(dir).id
     it.name = newPath.slice(newPath.lastIndexOf('/') + 1)
     this.touch(it, false)
@@ -214,7 +224,7 @@ export class FakeDrive {
   readonly http: Http = async (req: HttpRequest) => {
     if (this.offline) throw new (await import('../../src/mobile/sync/http')).NetworkError()
     const url = new URL(req.url)
-    const path = decodeURIComponent(url.pathname.replace(/^\/v1\.0/, ''))
+    const path = decodeURIComponent(url.pathname.replace(/^\/v1\.0/, '')).replace(/^(\/me\/drive\/items\/|\/__download\/)([^/:?]+)/, (_, pre: string, id: string) => `${pre}${this.canon(id)}`)
     this.log.push(`${req.method} ${path}`)
     if (path === '/__token' || path === '/token') return this.tokenEndpoint(req)
     for (const f of this.fail)
@@ -258,6 +268,11 @@ export class FakeDrive {
       return this.ok(200, { value: [...this.items.values()].filter((c) => !c.deleted && c.parentId === parent.id).map((c) => this.json(c)) })
     }
     if ((m = /^\/me\/drive\/items\/([^/:]+)\/delta$/.exec(path))) return this.delta(m[1]!, url)
+    if ((m = /^\/me\/drive\/items\/([^/:]+)\/content$/.exec(path)) && req.method === 'GET') {
+      const it = this.items.get(m[1]!)
+      if (!it || it.deleted || !it.data) return this.error(404, 'itemNotFound')
+      return { status: 200, headers: { 'content-type': 'application/octet-stream' }, bytes: new Uint8Array(it.data) }
+    }
     if ((m = /^\/me\/drive\/items\/([^/:]+)$/.exec(path))) {
       const it = this.items.get(m[1]!)
       if (!it || it.deleted) return this.error(404, 'itemNotFound')
@@ -267,7 +282,9 @@ export class FakeDrive {
         this.removeItem(it)
         return { status: 204, headers: {} }
       }
-      return this.ok(200, this.json(it))
+      const out = this.json(it)
+      if (this.personal && url.searchParams.has('$select')) delete out['@microsoft.graph.downloadUrl']
+      return this.ok(200, out)
     }
     return this.error(400, `unknown ${req.method} ${path}`)
   }
@@ -315,18 +332,41 @@ export class FakeDrive {
     } else {
       const since = Number(token)
       if (since < this.expireBefore) return this.error(410, 'resyncRequired')
+      // Moved out of the folder: reported as removed – not at all on Personal (RD P-46).
+      const movedOut = (it: FakeItem) => !this.personal && !it.deleted && !this.under(it, folderId) && it.movedFrom != null && this.under(this.items.get(it.movedFrom)!, folderId)
       list = [...this.items.values()]
-        .filter((it) => it.changed > since && (this.under(it, folderId) || (it.deleted && this.wasUnder(it, folderId))))
+        .filter((it) => it.changed > since && (this.under(it, folderId) || (it.deleted && this.wasUnder(it, folderId)) || movedOut(it)))
         // A removed folder's children are not reported (as OneDrive does).
         .filter((it) => !(it.deleted && it.parentId && this.items.get(it.parentId)?.deleted && this.items.get(it.parentId)!.changed === it.changed))
         .sort((a, b) => a.changed - b.changed)
       if (this.reverseDelta) list.reverse()
+      // Personal gives a folder of the changes more than once (identical).
+      if (this.personal) list = list.flatMap((it) => (it.folder && !it.deleted ? [it, it] : [it]))
     }
     const page = list.slice(skip, skip + this.pageSize)
-    const value = page.map((it) => (it.deleted ? { id: it.id, deleted: { state: 'deleted' }, parentReference: { id: it.parentId } } : this.json(it)))
+    const value = page
+      .map((it) => (it.deleted || !this.under(it, folderId) ? { id: it.id, deleted: { state: 'deleted' }, parentReference: { id: it.deleted ? it.parentId : it.movedFrom } } : this.json(it)))
+      .map((v) => (this.personal ? this.personalDelta(v) : v))
     const more = skip + this.pageSize < list.length
     const own = `${this.base}/me/drive/items/${folderId}/delta`
     return this.ok(200, more ? { value, '@odata.nextLink': `${own}?token=${token ?? 'latest-full'}&skip=${skip + this.pageSize}` } : { value, '@odata.deltaLink': `${own}?token=${this.seq}` })
+  }
+
+  /** An item of the delta as OneDrive Personal gives it: ids in lower case, no download link. */
+  private personalDelta(v: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = { ...v, id: String(v.id).toLowerCase() }
+    const p = v.parentReference as { id?: string } | undefined
+    if (p?.id) out.parentReference = { ...p, id: p.id.toLowerCase() }
+    delete out['@microsoft.graph.downloadUrl']
+    return out
+  }
+
+  /** An item's id as the fake keeps it – a request may give it in either case (OneDrive takes both). */
+  private canon(id: string): string {
+    if (this.items.has(id)) return id
+    const low = id.toLowerCase()
+    for (const k of this.items.keys()) if (k.toLowerCase() === low) return k
+    return id
   }
 
   private wasUnder(it: FakeItem, folderId: string): boolean {
