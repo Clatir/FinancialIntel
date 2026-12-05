@@ -15,7 +15,8 @@ Instaluje się bez App Store, przez AltStore.
   – widoczna lista do udostępniania (Pliki, AirDrop, poczta).
 - **Meldunki** (od 1.14.0) – wydatki bez kategorii, łupy, możliwe duplikaty (scalanie z „Cofnij”), pary przelewów do
   połączenia, nieznane sygnały, zwroty w drodze i salda do potwierdzenia (saldo z aplikacji banku wpisujesz w
-  meldunku); licznik w dolnym menu. Dokowanie i ładownia – na razie na komputerze, konflikty folderu – na komputerze.
+  meldunku), zaległe opłaty i meldunki Ładowni (prowadzą do niej); licznik w dolnym menu. Dokowanie – w następnej wersji
+  (IP15), konflikty folderu – na komputerze.
 - **Plan miesiąca i Radar** (menu „Więcej”, od 1.15.0 do edycji) – pensja, koperty, łupy, „pokryj z koperty…”, plan
   kampanii (przewijany w bok); pożyczki i spłaty, boje, salda kont naprzód z „Zaplanuj przelew własny”.
 - **Powiadomienia** – odprawa poranna, raport wachty wieczorem i dni z radaru (opłaty, raty, boje, PIT-38) na najbliższy
@@ -29,9 +30,10 @@ Instaluje się bez App Store, przez AltStore.
 - **Ustawienia telefonu** (Więcej → Telefon) – synchronizacja, konto i folder, nazwa telefonu, ukrywanie kwot,
   powiadomienia.
 
-Reszta ekranów jest na razie tylko na komputerze. Telefon to mówi i proponuje powrót na Mostek. Dokowanie,
-dowództwo i wywiad dochodzą w kolejnych wersjach (`docs/plan.md`, grupy iD–iE). Import z mBanku,
-raporty, kopie zapasowe i pełna Synchronizacja zostają na komputerze.
+Ładownia, Mapa gwiezdna, Dowództwo, Wywiad i Ustawienia budżetu (konta, kategorie, domownicy) są na telefonie
+(„Więcej”). Reszta ekranów jest na razie tylko na komputerze – telefon to mówi i proponuje powrót na Mostek: dokowanie
+dochodzi w następnej wersji (IP15), start budżetu zostaje na komputerze (IP21). Import z mBanku, raporty, kopie
+zapasowe i pełna Synchronizacja także zostają na komputerze.
 
 ## Raz: rejestracja aplikacji w Microsoft Entra
 

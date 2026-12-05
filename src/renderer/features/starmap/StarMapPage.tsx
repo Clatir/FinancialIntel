@@ -25,7 +25,7 @@ import { Columns } from '../../components/layout'
 import { Badge, Empty, NameInput, Panel, Toggle, cx } from '../../components/ui'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
-import { useTapGuard } from '../../lib/useTapGuard'
+import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { countLabel, monthGenLabel, monthLabel } from '../../lib/format'
 import { addGoal, archiveGoal, moveGoal, moveGoalMoney, patchGoal, setGoalRate, type GoalMoneyTarget } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
@@ -36,6 +36,7 @@ const zl = (g: number) => `${plnText(g)} zł`
 export function StarMapPage() {
   // The phone (iD): cards without dragging (the order by ↑ ↓), the new goal and the money's move in sheets.
   const compact = useContext(CompactContext)
+  const tap = useTapOnce()
   const fleet = useFleet()
   const goalsAll = useRecordList('goals')
   const readOnly = useFolderLocked()
@@ -182,7 +183,7 @@ export function StarMapPage() {
                         </button>
                       )}
                       {g.source === 'own' && !readOnly && !goalEntries[g.id]?.readOnly && (
-                        <button className="text-[11.5px] text-accent hover:underline" onClick={() => archiveGoal(g, false)}>
+                        <button className="text-[11.5px] text-accent hover:underline" onClick={() => tap(`goal-restore:${g.id}`, () => archiveGoal(g, false))}>
                           przywróć
                         </button>
                       )}
@@ -283,8 +284,9 @@ function GoalMoneyDialog({
   const over = dest && chosenAmount > 0 ? overTarget({ amount: destHas, target: dest.target }, chosenAmount) : null
   const confirm = () =>
     once(() => {
-      if (to === 'goal' && !goalTo) return toast('Wybierz cel.', 'error')
-      if (to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount)) return toast(`Podaj kwotę od 0,01 zł do ${zl(amount)}.`, 'error')
+      // A refused form is not an echo to swallow the next tap: `false` leaves the guard unused.
+      if (to === 'goal' && !goalTo) return refuse('Wybierz cel.')
+      if (to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount)) return refuse(`Podaj kwotę od 0,01 zł do ${zl(amount)}.`)
       if (archive) archiveGoal(goal, true, target ? { to: target, amount: chosenAmount } : null)
       else if (target) moveGoalMoney(goal, target, chosenAmount)
       onClose()
@@ -574,6 +576,7 @@ function DeadlineField({ value, onChange }: { value: string | null; onChange: (m
  * hull are full at the month's turn (D13: they first).
  */
 function GoalCourse({ goal: g, amount, pace, month, readOnly }: { goal: Goal; amount: number; pace: number | null; month: string; readOnly: boolean }) {
+  const tap = useTapOnce()
   const next = addMonths(month, 1)
   const deadline = g.deadline!
   const need = g.target - amount
@@ -597,13 +600,19 @@ function GoalCourse({ goal: g, amount, pace, month, readOnly }: { goal: Goal; am
         <Toggle
           checked={rated}
           disabled={readOnly}
-          onChange={(on) => setGoalRate(g.id, on)}
+          onChange={(on) => tap(`goal-rate:${g.id}`, () => setGoalRate(g.id, on))}
           label={<span title="Rata z każdej pensji po zbiornikach – tylko gdy osłony i kadłub są pełne na przełomie miesiąca">rata z pensji</span>}
           data-testid="starmap-rate"
         />
       )}
     </div>
   )
+}
+
+/** A refused form: the error toast, and `false` so a tap guard is not used up by it. */
+const refuse = (text: string): false => {
+  toast(text, 'error')
+  return false
 }
 
 /** The arrows: one place up or down the list. */
@@ -639,8 +648,8 @@ function NewGoal({ readOnly, onDone }: { readOnly: boolean; onDone: () => void }
   const setDeadline = (v: string) => setG((x) => ({ ...x, deadline: v }))
   const add = () =>
     once(() => {
-      if (!name.trim()) return toast('Podaj nazwę celu.', 'error')
-      if (!target || target <= 0) return toast('Podaj kwotę celu.', 'error')
+      if (!name.trim()) return refuse('Podaj nazwę celu.')
+      if (!target || target <= 0) return refuse('Podaj kwotę celu.')
       addGoal({ name, target, deadline: deadline || null })
       toast(`Nowy cel „${name.trim()}” na końcu listy.`, 'success')
       clearG()

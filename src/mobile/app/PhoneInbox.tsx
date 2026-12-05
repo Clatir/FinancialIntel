@@ -25,7 +25,7 @@ import { ConfirmTodayAsk, useConfirmToday } from '@renderer/features/balances/Co
 const zl = (g: number) => `${plnText(g)} zł`
 
 /** What the phone decides – the operation's editor, the list's filter or the report itself – in the inbox's order. */
-const PHONE_KINDS: ReadonlySet<InboxKind> = new Set(['loot', 'uncategorized', 'duplicates', 'transfers', 'corrections', 'anomalies', 'repayments', 'refunds', 'returns', 'cargo', 'balances'])
+const PHONE_KINDS: ReadonlySet<InboxKind> = new Set(['loot', 'fees', 'uncategorized', 'duplicates', 'transfers', 'corrections', 'anomalies', 'repayments', 'refunds', 'returns', 'cargo', 'balances'])
 export const PHONE_INBOX_KINDS: readonly InboxKind[] = INBOX_KINDS.filter((k) => PHONE_KINDS.has(k))
 
 /** The button's words where the computer's words name a screen the phone has not (the duplicates have their own one). */

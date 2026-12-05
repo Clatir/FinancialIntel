@@ -66,6 +66,7 @@ html[data-kb] [data-testid='phone-connect'] {
 [data-testid='phone-quick-sheet'] .flex:has(> [data-testid='quick-foreign-open'], > [data-testid='quick-yesterday']) {
   flex-wrap: wrap;
   row-gap: 4px;
+}
 
 /*
  * What a finger takes (iD, iE; T580, T585): ONE set of rules for the whole phone window, set by `html[data-phone]`

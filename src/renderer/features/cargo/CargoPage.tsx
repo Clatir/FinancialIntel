@@ -18,7 +18,7 @@ import { AmountField, DateField, MonthField, plnText } from '../../components/fi
 import { Meter } from '../../components/meters'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
-import { useTapGuard } from '../../lib/useTapGuard'
+import { useArmEcho, useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { Columns } from '../../components/layout'
 import { Empty, Field, NameInput, NumberField, Panel, Segmented, TextArea, TextField, Toggle, cx } from '../../components/ui'
 import { toast } from '../../store/ui'
@@ -100,6 +100,8 @@ export function CargoPage() {
   // The phone (iD): cards instead of the table, the form and the editor in sheets, a payment or an add written once.
   const compact = useContext(CompactContext)
   const once = useTapGuard()
+  // The „mimo przekroczenia…” question takes the button's place: a double tap's second tap is not its answer.
+  const { arm, echo } = useArmEcho()
   const fleet = useFleet()
   const containers = useRecordList('containers')
   const transactions = useRecordList('transactions')
@@ -113,7 +115,8 @@ export function CargoPage() {
   const draftKey = form.key
   const setDraft = (d: ContainerDraft | null) => (d ? setForm((f) => ({ ...f, draft: d })) : clearForm())
   // The phone: the sheet of the form closed with „×” keeps the draft (a hint on the list brings it back); „Anuluj” drops it.
-  const [formShown, setFormShown] = useState(true)
+  // A draft that outlived the screen (it was hidden with „×”) comes back hidden, not open by itself.
+  const [formShown, setFormShown] = useState(() => !draft)
   const openDraft = (d: ContainerDraft) => {
     setFormShown(true)
     setForm((f) => ({ draft: d, key: f.key + 1 }))
@@ -378,19 +381,24 @@ export function CargoPage() {
                   )}
                   {pickedList.length > 0 &&
                     (pickedOver && overOk !== pickedKey ? (
-                      <button className="btn btn-accent mt-1.5 h-[24px] self-start" disabled={readOnly} onClick={() => setOverOk(pickedKey)} data-testid="cargo-proposals-add-over">
+                      <button className="btn btn-accent mt-1.5 h-[24px] self-start" disabled={readOnly} onClick={() => {
+                          arm()
+                          setOverOk(pickedKey)
+                        }}
+                        data-testid="cargo-proposals-add-over">
                         Dodaj zaznaczone mimo przekroczenia ({pickedList.length})…
                       </button>
                     ) : (
                       <button
                         className="btn btn-accent mt-1.5 h-[24px] self-start"
                         disabled={readOnly}
-                        onClick={() =>
+                        onClick={() => {
+                          if (pickedOver && echo()) return
                           once(() => {
                             addProposals(pickedList)
                             clearPicked()
                           })
-                        }
+                        }}
                         data-testid="cargo-proposals-add-picked"
                       >
                         {pickedOver ? `Tak, dodaj ponad linię (${pickedList.length})` : `Dodaj zaznaczone (${pickedList.length})`}
@@ -604,14 +612,15 @@ function NewContainer({
 }) {
   const [confirmOver, setConfirmOver] = useState(false)
   const once = useTapGuard()
+  const { arm, echo } = useArmEcho()
   const over = draft.amount > 0 && sim.after.over
   const add = () =>
     once(() => {
       const id = addContainer({ ...draft, name: draft.name.trim() })
-      if (id) {
-        setDraft(null)
-        onAdded(id)
-      }
+      // Nothing written (read-only folder): not a tap to swallow the next one.
+      if (!id) return false
+      setDraft(null)
+      onAdded(id)
     })
   const off = !draft.name.trim() || draft.amount <= 0
   return (
@@ -622,11 +631,22 @@ function NewContainer({
       footer={
         <>
           {over && !confirmOver ? (
-            <button className="btn btn-accent h-[24px]" disabled={off} onClick={() => setConfirmOver(true)} data-testid="cargo-new-save">
+            <button className="btn btn-accent h-[24px]" disabled={off} onClick={() => {
+                arm()
+                setConfirmOver(true)
+              }}
+              data-testid="cargo-new-save"
+            >
               Dodaj mimo przekroczenia…
             </button>
           ) : (
-            <button className="btn btn-accent h-[24px]" disabled={off} onClick={add} data-testid={over ? 'cargo-new-confirm' : 'cargo-new-save'}>
+            <button className="btn btn-accent h-[24px]" disabled={off}
+              onClick={() => {
+                if (over && echo()) return
+                add()
+              }}
+              data-testid={over ? 'cargo-new-confirm' : 'cargo-new-save'}
+            >
               {over ? 'Tak, dodaj ponad linię' : 'Dodaj do ładowni'}
             </button>
           )}
@@ -684,6 +704,8 @@ function ContainerEditor({
   priceSim?: CargoSimulation
   dead?: DeadContainer
 }) {
+  // A switch tapped twice (a phone's finger) would switch itself back: one tap in a time.
+  const tap = useTapOnce()
   const fleet = useFleet()
   const tank = fleet?.tanks.find((t) => t.containerId === c.id)
   const month = fleet?.month ?? warsawNow().month
@@ -731,7 +753,7 @@ function ContainerEditor({
         <ContainerFields c={c} set={(p) => patchContainer(c.id, p)} saved catchUp={catchUpOf(c, month, tank, taken)} due={due} />
         <AmountHistory c={c} />
         {c.counterparty.trim() && <LinkPayments c={c} />}
-        <Toggle checked={c.archived} onChange={(archived) => archiveContainer(c, archived)} label="Zarchiwizowany (zrzucony z ładowni)" data-testid="container-archived" />
+        <Toggle checked={c.archived} onChange={(archived) => tap(`container-archive:${c.id}`, () => archiveContainer(c, archived))} label="Zarchiwizowany (zrzucony z ładowni)" data-testid="container-archived" />
         {!c.archived && (
           <div className="border-l-2 border-line-strong pl-2">
             <span className="label">Symulacja zrzutu</span>
@@ -921,7 +943,8 @@ function StateBadge({ s, late, compact }: { s: CargoStatus | undefined; late?: r
  * itself), one written today when it pays this one (`payToday`), or settled outside the budget.
  */
 function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
-  const once = useTapGuard()
+  // On the phone, a guard per due (a tap on another due is not an echo); used up only by a written payment.
+  const tap = useTapOnce()
   if (!late.length) return null
   return (
     <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="container-late">
@@ -939,14 +962,14 @@ function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {s.payToday && (
-              <button type="button" className="btn h-[22px]" onClick={() => once(() => payContainer(c, s.amount))} data-testid="container-late-paid">
+              <button type="button" className="btn h-[22px]" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount) !== null)} data-testid="container-late-paid">
                 Zapłacone ({zl(s.amount)}, dziś)
               </button>
             )}
             <button
               type="button"
               className="btn btn-ghost h-[22px] text-[11px]"
-              onClick={() => once(() => settleDue(c, s.due))}
+              onClick={() => tap(`late-settle:${c.id}:${s.due}`, () => settleDue(c, s.due))}
               title="Zapłacone gotówką albo z konta poza budżetem – bez operacji tutaj; zaległość (i starsze) znika"
               data-testid="container-late-settle"
             >
@@ -1002,7 +1025,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
         // Paid today counts for this due only from its window on – earlier it is the previous due's; before this due's
         // day the oldest one still unpaid takes it first (T375, T393). One written ahead pays it already (T398).
         (s.payToday ? (
-          <button type="button" className="btn h-[22px] self-start" onClick={() => once(() => payContainer(c, s.amount))} data-testid="container-paid">
+          <button type="button" className="btn h-[22px] self-start" onClick={() => once(() => payContainer(c, s.amount) !== null)} data-testid="container-paid">
             Zapłacone ({zl(s.amount)}, dziś)
           </button>
         ) : (
@@ -1018,6 +1041,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
 
 /** Payments of the counterparty typed by hand or imported before the container: link them in one click. */
 function LinkPayments({ c }: { c: Container }) {
+  const tap = useTapOnce()
   // Counted when the operations, the payee or the budget's start change – never at every render (W6).
   const transactions = useRecordList('transactions')
   const start = useData((s) => s.fi?.settings.budget.start ?? null)
@@ -1028,7 +1052,7 @@ function LinkPayments({ c }: { c: Container }) {
   const n = useMemo(() => paymentsToLink(c.counterparty, transactions, start, new Set(ids.split('\u0001'))), [c.counterparty, transactions, start, ids])
   if (!n) return null
   return (
-    <button type="button" className="self-start text-[11.5px] text-accent hover:underline" onClick={() => linkPayments(c.id, c.counterparty)} data-testid="container-link">
+    <button type="button" className="self-start text-[11.5px] text-accent hover:underline" onClick={() => tap(`container-link:${c.id}`, () => linkPayments(c.id, c.counterparty))} data-testid="container-link">
       Połącz płatności „{c.counterparty}” z tym kontenerem ({n})
     </button>
   )
@@ -1058,6 +1082,7 @@ function LoadLine({ fleet }: { fleet: FleetState }) {
 }
 
 function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: Container[]; lateOf: ReadonlyMap<string, readonly CargoStatus[]> }) {
+  const tap = useTapOnce()
   const readOnly = useFolderLocked()
   const compact = useContext(CompactContext)
   const initialTanks = useData((s) => s.fi?.settings.budget.initial?.tanks)
@@ -1112,7 +1137,7 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
                       <button
                         type="button"
                         className="text-accent hover:underline"
-                        onClick={() => setInitialTank(t.containerId, t.name, preStart)}
+                        onClick={() => tap(`tank-fill:${t.containerId}`, () => setInitialTank(t.containerId, t.name, preStart))}
                         title="Przeznacz część obecnych osłon na stan początkowy tego zbiornika (za miesiące cyklu przed startem budżetu)"
                         data-testid="cargo-tank-fill"
                       >

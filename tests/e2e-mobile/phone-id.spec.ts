@@ -168,7 +168,7 @@ test('Meldunki: „Ładownia” rozpatrywana na telefonie – nowa cena i konten
   await expect(items).toHaveCount(2)
   await expect(page.getByTestId('inbox-cargo')).toBeVisible()
   // Not sent to a computer any more.
-  await expect(page.getByTestId('inbox-elsewhere')).not.toContainText('ładownia')
+  await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)
   expect(await smallTargets(page, '[data-testid="inbox-cargo"]')).toEqual([])
   // The price: its button leads to the container's sheet; „Zaktualizuj” settles the report.
   await items.filter({ hasText: 'Netflix' }).getByTestId('inbox-open').click()
@@ -246,4 +246,69 @@ test('Mapa gwiezdna: kolejność przyciskami ↑ ↓, nowy cel w arkuszu, archiw
   expect((record('goals', TRIP)?.transfers as Array<{ to: string; amount: number }>).map((t) => [t.to, t.amount])).toEqual([[LAPTOP, zl(2500)]])
   await expect(page.getByTestId('starmap-archived-row')).toHaveCount(1)
   await expect(goal('Laptop').getByTestId('starmap-amount')).toHaveText('2 500,00 zł')
+})
+
+test('Meldunki: zaległe opłaty rozpatrywane na telefonie – prowadzą do Ładowni', async ({ page }) => {
+  await connect(page)
+  await page.getByTestId('phone-nav-inbox').click()
+  const items = page.locator('[data-testid="inbox-item"][data-kind="fees"]')
+  await expect(items.first()).toBeVisible()
+  await expect(page.getByTestId('inbox-fees')).toBeVisible()
+  // Not sent to a computer any more.
+  await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)
+  expect(await smallTargets(page, '[data-testid="inbox-fees"]')).toEqual([])
+  await items.filter({ hasText: 'Czynsz' }).getByTestId('inbox-open').click()
+  await expect(page.getByTestId('page-cargo')).toBeVisible()
+  await expect(page.getByTestId('cargo-editor')).toContainText('Czynsz')
+})
+
+test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie – kosz i „Dodaj mimo przekroczenia…”', async ({ page }) => {
+  await connect(page)
+  await openMore(page, 'cargo')
+  // The bin: the question takes its place; the second tap of a double tap is not „Usuń na pewno”.
+  await page.locator('[data-testid="cargo-row"][data-name="Czynsz"]').click()
+  const editor = page.getByTestId('cargo-editor')
+  await editor.getByTestId('container-delete').click()
+  await editor.getByTestId('container-delete-confirm').click()
+  await expect(editor.getByTestId('container-delete-ask')).toBeVisible()
+  await page.waitForTimeout(1500)
+  expect(record('containers', RENT)).toBeTruthy()
+  await expect(editor).toBeVisible()
+  // A tap after the time answers.
+  await editor.getByTestId('container-delete-confirm').click()
+  await expect.poll(() => record('containers', RENT), { timeout: 20_000 }).toBeFalsy()
+  await expect(editor).toHaveCount(0)
+
+  // A container over the load line: the second tap of the double tap is not „Tak, dodaj ponad linię”.
+  await page.getByTestId('cargo-add').click()
+  const sheet = page.getByTestId('cargo-new')
+  await sheet.getByTestId('container-name').fill('Kredyt')
+  await sheet.getByTestId('container-amount').click()
+  await sheet.getByTestId('container-amount').fill('5000')
+  await sheet.getByTestId('container-amount').press('Enter')
+  await sheet.getByTestId('cargo-new-save').click()
+  await sheet.getByTestId('cargo-new-confirm').click()
+  await expect(sheet.getByTestId('cargo-new-confirm')).toBeVisible()
+  await page.waitForTimeout(1500)
+  expect(driveRecords('containers').filter((c) => c.name === 'Kredyt')).toHaveLength(0)
+  await sheet.getByTestId('cargo-new-confirm').click()
+  await expect(sheet).toHaveCount(0)
+  await expect.poll(() => driveRecords('containers').filter((c) => c.name === 'Kredyt').length, { timeout: 20_000 }).toBe(1)
+})
+
+test('Ładownia: szkic ukryty „×” nie otwiera się sam po powrocie na ekran', async ({ page }) => {
+  await connect(page)
+  await openMore(page, 'cargo')
+  await page.getByTestId('cargo-add').click()
+  const sheet = page.getByTestId('cargo-new')
+  await sheet.getByTestId('container-name').fill('Szkic')
+  await page.getByTestId('cargo-new-close').click()
+  await expect(sheet).toHaveCount(0)
+  await page.getByTestId('phone-nav-bridge').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+  await openMore(page, 'cargo')
+  await expect(sheet).toHaveCount(0)
+  // The hint brings it back with what was typed.
+  await page.getByTestId('cargo-add').click()
+  await expect(sheet.getByTestId('container-name')).toHaveValue('Szkic')
 })

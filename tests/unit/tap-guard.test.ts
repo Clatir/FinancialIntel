@@ -1,7 +1,7 @@
 // The phone's double tap (iD + iE): one module, two ways of use. `createTapGuard` – a guard per button (a money action
 // once however the finger taps); `tapOnce` – keyed by control (a list of buttons sharing a hook). One time (900 ms).
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTapGuard, resetTapGuard, tapOnce, TAP_GUARD_MS } from '@renderer/lib/tapGuard'
+import { createTapGuard, isArmEcho, resetTapGuard, tapOnce, TAP_GUARD_MS } from '@renderer/lib/tapGuard'
 
 beforeEach(resetTapGuard)
 
@@ -59,5 +59,44 @@ describe('tapOnce – keyed by control (iE)', () => {
     tapOnce('category-add', () => ran.push('a'), TAP_GUARD_MS, 0)
     tapOnce('member-add', () => ran.push('b'), TAP_GUARD_MS, 10)
     expect(ran).toEqual(['a', 'b'])
+  })
+})
+
+describe('a refused action does not use the guard up (1.23.0 review)', () => {
+  it('createTapGuard: a run returning false is not a tap to swallow the next one', () => {
+    let clock = 0
+    const once = createTapGuard(900, () => clock)
+    let saved = 0
+    expect(once(() => false)).toBe(false)
+    clock += 10
+    expect(once(() => saved++)).toBe(true)
+    clock += 10
+    expect(once(() => saved++)).toBe(false)
+    expect(saved).toBe(1)
+  })
+
+  it('tapOnce: false leaves the key free, a written action holds it', () => {
+    expect(tapOnce('late-paid:a:2026-01-05', () => false, TAP_GUARD_MS, 0)).toBe(false)
+    expect(tapOnce('late-paid:a:2026-01-05', () => undefined, TAP_GUARD_MS, 10)).toBe(true)
+    expect(tapOnce('late-paid:a:2026-01-05', () => undefined, TAP_GUARD_MS, 20)).toBe(false)
+  })
+
+  it('tapOnce: each due its own key – a tap on another due within the time is not an echo', () => {
+    const ran: string[] = []
+    tapOnce('late-paid:a:2026-01-05', () => ran.push('jan'), TAP_GUARD_MS, 0)
+    tapOnce('late-paid:a:2026-02-05', () => ran.push('feb'), TAP_GUARD_MS, 100)
+    expect(ran).toEqual(['jan', 'feb'])
+  })
+})
+
+describe('isArmEcho – the confirmation that took the tapped button\'s place', () => {
+  it('a tap within the time of its appearing is the double tap\'s second one', () => {
+    expect(isArmEcho(1000, 1000 + 50)).toBe(true)
+    expect(isArmEcho(1000, 1000 + TAP_GUARD_MS - 1)).toBe(true)
+  })
+
+  it('a tap after the time answers; never armed – nothing to ignore', () => {
+    expect(isArmEcho(1000, 1000 + TAP_GUARD_MS)).toBe(false)
+    expect(isArmEcho(null, 5)).toBe(false)
   })
 })

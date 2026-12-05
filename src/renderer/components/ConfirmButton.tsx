@@ -7,6 +7,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconClose } from './icons'
 import { cx } from './ui'
 import { CompactContext } from './compact'
+import { useArmEcho } from '../lib/useTapGuard'
 
 /** How long the question stays armed without an answer (UX-22). */
 export const ARMED_MS = 10000
@@ -35,6 +36,8 @@ export function ConfirmButton({
   // iOS Safari does not focus a tapped button: the blur of the confirming one would withdraw the question before its tap.
   const compact = useContext(CompactContext)
   const confirmRef = useRef<HTMLButtonElement>(null)
+  // The phone's double tap on the button: its second tap lands on the confirmation that took the place – not an answer.
+  const { arm, echo } = useArmEcho()
   useEffect(() => {
     if (!armed) return
     confirmRef.current?.focus()
@@ -54,7 +57,17 @@ export function ConfirmButton({
   }, [armed])
   if (!armed)
     return (
-      <button type="button" className={className} title={title} disabled={disabled} onClick={() => setArmed(true)} data-testid={testId}>
+      <button
+        type="button"
+        className={className}
+        title={title}
+        disabled={disabled}
+        onClick={() => {
+          arm()
+          setArmed(true)
+        }}
+        data-testid={testId}
+      >
         {children}
       </button>
     )
@@ -73,6 +86,7 @@ export function ConfirmButton({
         type="button"
         className="btn h-[22px] border-down/60 text-down"
         onClick={() => {
+          if (echo()) return
           setArmed(false)
           onConfirm()
         }}
