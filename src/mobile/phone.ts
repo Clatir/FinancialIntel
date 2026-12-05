@@ -16,7 +16,8 @@ import { GraphClient, GraphError, AuthError, idOf } from './sync/graph'
 import { NetworkError } from './sync/http'
 import { MIRROR, SyncEngine } from './sync/engine'
 import { SyncScheduler, type SyncStatus } from './sync/scheduler'
-import { SignInError, TokenSource, authorizeUrl, codeFromRedirect, exchangeCode, pkce, randomString, type AuthStore, type SavedAuth } from './sync/auth'
+import { SignInError, TokenSource, authorizeUrl, codeFromRedirect, exchangeCode, pkce, randomString } from './sync/auth'
+import { authStore as keptAuth, settleSecret, type PhoneAuthStore } from './authStore'
 import type { PhoneHost } from './host/host'
 import type { Platform } from './platform'
 
@@ -39,7 +40,6 @@ export interface PhoneState {
   busy: boolean
 }
 
-const AUTH_KEY = 'fi.phone.auth'
 const FOLDER_KEY = 'fi.phone.folder'
 /** The data folder proposed (D62: `OneDrive\FinancialIntel`). */
 export const DEFAULT_FOLDER = 'FinancialIntel'
@@ -74,22 +74,8 @@ function need(): Ctx {
 
 const set = (patch: Partial<PhoneState>) => usePhone.setState(patch)
 
-function authStore(platform: Platform): AuthStore {
-  return {
-    get: async () => {
-      const raw = await platform.kv.get(AUTH_KEY)
-      try {
-        return raw ? (JSON.parse(raw) as SavedAuth) : null
-      } catch {
-        return null
-      }
-    },
-    set: async (a) => {
-      if (a) await platform.kv.set(AUTH_KEY, JSON.stringify(a))
-      else await platform.kv.remove(AUTH_KEY)
-    }
-  }
-}
+/** The sign-in's token in the iOS keychain, whose it is in the phone's values; the browser – the values (T579, `authStore.ts`). */
+const authStore = (platform: Platform): PhoneAuthStore => keptAuth(platform.kv, platform.secret)
 
 /**
  * The mirror's own storage: IndexedDB over `PhoneDb` (a connection iOS killed is opened again – T570), or memory when the
@@ -139,6 +125,8 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   await files.load()
   useVfs(files)
   await host.load()
+  // The token kept by a version before 1.22.0 moves from Preferences to the keychain (no sign-in again); a removed install's is forgotten.
+  await settleSecret(platform.kv, platform.secret)
   const auths = authStore(platform)
   const tokens = new TokenSource(platform.tokenHttp, `${platform.authority}/token`, auths)
   const graph = new GraphClient({ http: platform.graphHttp, token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase })
@@ -259,7 +247,8 @@ export async function signIn(clientId: string): Promise<boolean> {
       /* the name is for the screen; the account is checked when Graph answers */
     }
     const account = me?.userPrincipalName ?? me?.mail ?? me?.displayName ?? null
-    const before = await authStore(c.platform).get()
+    // Whose the folder kept is – also when its token is gone (a backup restored on another iPhone: the keychain's item stays behind).
+    const before = await authStore(c.platform).account()
     const kept = usePhone.getState().folder
     // Signed in again with another account: the folder (its OneDrive id) and the changes waiting on the phone are the
     // first account's – kept, nothing sent to the other OneDrive.

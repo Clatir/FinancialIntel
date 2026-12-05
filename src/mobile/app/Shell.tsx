@@ -208,12 +208,15 @@ function NotOnPhone({ page }: { page: string }) {
   )
 }
 
-/** The quick entry: the computers' window as a sheet over everything (one window – `host.ts`). */
+/**
+ * The quick entry: the computers' window as a sheet over everything (one window – `host.ts`). It ends on the keyboard's top edge
+ * (`--kb-inset`, T577): the amount and „Zapisz” stay above the keyboard, the form scrolls between them.
+ */
 function QuickSheet() {
   const [open, setOpen] = useState(false)
   useEffect(() => phoneHost().quickSheet.on(setOpen), [])
   return (
-    <div className={cx('phone-sheet fixed inset-0 z-50 bg-bg', !open && 'hidden')} data-testid="phone-quick-sheet" data-open={open ? '1' : undefined}>
+    <div className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')} data-testid="phone-quick-sheet" data-open={open ? '1' : undefined}>
       <QuickApp />
     </div>
   )
