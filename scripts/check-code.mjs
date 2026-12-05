@@ -35,6 +35,10 @@ function files(dir, ext) {
 const FLAG_V =
   /(?:^|[=(,:!&|?{;[)+<]|=>|\b(?:return|typeof|case))\s*\/(?![*/>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[dgimsuy]*v[dgimsuy]*(?![\w$>])|RegExp\([^;\n]*,\s*(['"`])[dgimsuy]*v[dgimsuy]*\1\s*\)/m
 
+/** In minified code `)` before `/` is a division (`(e-t)/n/v,`), never a regex – T569 without `)`. */
+const FLAG_V_BUNDLE =
+  /(?:^|[=(,:!&|?{;[+<]|=>|\b(?:return|typeof|case))\s*\/(?![*/>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[dgimsuy]*v[dgimsuy]*(?![\w$>])|RegExp\([^;\n]*,\s*(['"`])[dgimsuy]*v[dgimsuy]*\1\s*\)/m
+
 /** A lookbehind – in a literal or in the text given to RegExp (comments too: the simplest rule). */
 const LOOKBEHIND = /\(\?<[=!]/
 
@@ -56,7 +60,7 @@ export function checkPhoneSyntax(text) {
 export function checkPhoneBundle(text) {
   const problems = []
   if (LOOKBEHIND.test(text)) problems.push(`${LOOKBEHIND_TEXT} – w zbudowanym kodzie (także biblioteki)`)
-  if (FLAG_V.test(text)) problems.push(`${FLAG_V_TEXT} – w zbudowanym kodzie (także biblioteki)`)
+  if (FLAG_V_BUNDLE.test(text)) problems.push(`${FLAG_V_TEXT} – w zbudowanym kodzie (także biblioteki)`)
   return problems
 }
 

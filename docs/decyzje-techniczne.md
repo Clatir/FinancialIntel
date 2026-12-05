@@ -81,3 +81,5 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   folderu z niewysłanymi zmianami nie znika po cichu (odmowa z liczbą).
 - **T596** (05.12.2026) Przebieg przed wylogowaniem czeka na OneDrive najwyżej `SIGN_OUT_WAIT_MS` = 15 s (`syncWithin`).
 - **T597** (05.12.2026) `fi.phone.copyOf` – czyja jest kopia w bazie; przy lustrze w pamięci nic z bazy nie jest porzucane.
+- **T599** (05.12.2026) `check-code` w zbudowanym kodzie (`FLAG_V_BUNDLE`) nie bierze `)` za początek wyrażenia – w kodzie
+  zminifikowanym to dzielenie (`(e-t)*v)/v,`, fałszywy alarm na wykresach w paczce telefonu); źródła – jak w T569.
