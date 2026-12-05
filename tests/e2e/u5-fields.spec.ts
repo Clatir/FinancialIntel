@@ -130,3 +130,48 @@ test('menu pod prawym przyciskiem: najechana kategoria + Enter zapisuje najechan
     await app.close()
   }
 })
+
+// U5 / T570: on Linux (Xvfb, a loaded machine) the `mousemove` of a jump to another item can reach the item the mouse has just
+// left, before the `mouseover` of the new one. The hover must not depend on that order: it follows the pointer's position.
+test('menu pod prawym przyciskiem: najechanie działa, gdy mousemove trafia w poprzednią pozycję przed mouseover nowej', async () => {
+  const { date: today, month } = warsawNow()
+  const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-u5-order-')), 'FinancialIntel')
+  seedFolder(dataDir, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start: `${month}-01` } }),
+    records: {
+      balances: [{ date: `${month}-01`, accountId: MBANK, kind: 'opening', amount: zl(20000) }],
+      transactions: [{ date: addDays(today, -1), accountId: MBANK, amount: -zl(10), categoryId: GROCERIES, counterparty: 'Sklep Alfa' }]
+    }
+  })
+  const { app, page, dataDir: dir, errors } = await launch({ dataDir })
+  try {
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    await page.keyboard.press('Control+2')
+    await expect(page.getByTestId('page-operations')).toBeVisible()
+    await page.getByTestId('operations-period-menu').click()
+    await page.getByTestId('operations-period-all').click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Sklep Alfa' }).click({ button: 'right' })
+    await page.getByTestId('operations-menu-category').click()
+    await expect(page.getByTestId('operations-menu-category-search')).toBeFocused()
+    const leaf = await page.getByTestId(`operations-menu-category-${MEDS}`).boundingBox()
+    const x = leaf!.x + 20
+    const y = leaf!.y + leaf!.height / 2
+    // The order seen on the CI: `mousemove` (still aimed at "Kategoria") first, then the enter of the item under the pointer.
+    await page.evaluate(`(() => {
+      const from = document.querySelector('[data-testid="operations-menu-category"]')
+      const to = document.querySelector('[data-testid="operations-menu-category-${MEDS}"]')
+      const init = { bubbles: true, cancelable: true, clientX: ${x}, clientY: ${y}, view: window }
+      from.dispatchEvent(new MouseEvent('mousemove', init))
+      from.dispatchEvent(new MouseEvent('mouseout', { ...init, relatedTarget: to }))
+      to.dispatchEvent(new MouseEvent('mouseover', { ...init, relatedTarget: from }))
+      to.dispatchEvent(new MouseEvent('mousemove', init))
+    })()`)
+    await expect(page.getByTestId(`operations-menu-category-${MEDS}`)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('operations-menu')).toHaveCount(0)
+    await expect.poll(async () => (await records(dir, 'transactions'))[0]?.categoryId).toBe(MEDS)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})

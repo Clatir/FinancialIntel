@@ -1,0 +1,45 @@
+---
+paths:
+  - "src/mobile/app/**"
+  - "src/mobile/main.tsx"
+  - "src/mobile/phone.css"
+  - "src/mobile/styles.css"
+  - "src/mobile/index.html"
+  - "src/renderer/components/compact.ts"
+  - "tests/e2e-mobile/**"
+---
+
+# iPhone – ekrany i dotyk
+
+- Ekrany telefonu: `app/` (`PhoneApp`, `Shell`, `Connect`, `PhoneBridge`, `PhoneOperations`, `PhoneInbox`,
+  `PhoneDuplicates`, `PhoneSettings`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
+  (`components/compact.ts`) – renderer komputera bez zmian.
+
+## Checklista UX każdego ekranu (RD X-1…X-21, D862–D883) – wpisz ją do kontraktu kroku
+- Cel dotyku ≥ 44 × 44 pt (także „×”, ‹ ›, ikony; mniejszy przycisk – pole dotyku przez `::after`).
+- Każdy arkusz, okno i baner do zamknięcia ma „×” (`aria-label="Zamknij"`); szkic – także „Anuluj”.
+- Bez słów klawiatury i myszy w tekstach ekranu: Ctrl, Esc, Enter, „Kliknij”, „najedź” (na telefonie „Dotknij”) – test
+  jak RD `phone-no-keys.test.ts`.
+- Tekst ≥ 11 pt; zamiast blokady powiększenia (`maximum-scale=1` w `index.html` FI) rozmiar tekstu 100 / 115 / 130 %.
+- `min-w-0` na liniach statusu i dzieciach `flex` z tekstem (RD P-23 – bez niego wypychają ekran w bok).
+- Kwoty bez łamania: `whitespace-nowrap` / `[overflow-wrap:normal]` (RD T4814) – „1 050,00 zł” w jednej linii.
+- Akcje pieniężne (zaksięguj, dokuj, zwrot, „Cofnij”) odporne na dwuklik – niżej.
+
+## Dwuklik akcji pieniężnych (RD D946–D949, T5200–T5227 – dwa wydania poprawek)
+- Na dotyku drugie dotknięcie przychodzi, zanim widok przeczyta zmianę: druga akcja na tym samym rekordzie daje
+  „… już nie ma” albo podwójny zapis.
+- Wzorzec RD `src/renderer/lib/busy.ts`: `useBusy` – jedna akcja naraz, przycisk `disabled` w trakcie; `useHeldBusy(seen)`
+  – blokada trwa po akcji, aż przyjdzie nowy odczyt widoku (`seen` – nowy obiekt danych) albo minie limit (≤ 5 s, nigdy
+  na stałe). Odmowy z kodem pokazywane cicho, czerwony dymek zawsze z wpisem w logu. Test: „drugie wywołanie to cisza”
+  (jeden zapis, bez błędu).
+
+## Klawiatura (RD `telefon-klawiatura.md`, T5240–T5250) – przed ekranami z polami kwot (Ładownia, Dowództwo)
+- `@capacitor/keyboard` z `resize: none`, jeden hak `useKeyboardInset` (zmienna `--kb-inset`), `visualViewport` jako
+  zapas; wtyczka przez `ios/App/CapApp-SPM/Package.swift` + `npx cap sync ios`.
+
+## Testy ekranów
+- E2E `tests/e2e-mobile/*`: Chromium na Linuksie (job `e2e-mobile`), WebKit w jobie `ios`; bez ponowień – niestabilny
+  test telefonu to błąd do naprawy, nie do powtórzenia.
+- Ustalony zegar (godzina, dzień tygodnia), nie „jutro” z kalendarza; w ciszy nocnej szybki wpis pyta (`testy.md`).
+- Wzorce RD przy nowych ekranach: `phone-screens.test.ts` (jsdom), `touch.ts` (`touchHeight`), `przegladPhone.ts`
+  (bogate dane, `viewport`, `insets`, `hour`), zrzuty 390×844 i 375×667.

@@ -1,0 +1,106 @@
+// Code the phone runs, readable by WebKit of iOS 16.0 (T569, after RegulatedDay T5213): `scripts/check-code.mjs` finds a regular
+// expression with a lookbehind (iOS 16.4) or the flag `v` (iOS 17) – in the sources and in the built web app of the phone
+// (`out/mobile`, the libraries too). One such literal makes the whole module a SyntaxError: the phone's app is a white screen.
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { checkPhoneBundle, checkPhoneSyntax, checkTree } from '../../scripts/check-code.mjs'
+
+const SCRIPT = join(process.cwd(), 'scripts', 'check-code.mjs')
+let root = ''
+let n = 0
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), 'fi-check-code-'))
+})
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+/** A tree of files (path → text) under a new folder. */
+function tree(files: Record<string, string>): string {
+  const dir = join(root, `t${n++}`)
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+  return dir
+}
+
+describe('checkPhoneSyntax (sources)', () => {
+  it('a lookbehind – in a literal and in the text of RegExp', () => {
+    expect(checkPhoneSyntax('const PATH = /(?<![a-z])C:/u')).toHaveLength(1)
+    expect(checkPhoneSyntax("const x = new RegExp('(?<=a)b')")).toHaveLength(1)
+  })
+
+  it('the flag v – alone, with other flags, after what may start an expression, in RegExp', () => {
+    expect(checkPhoneSyntax('const SET = /[\\p{L}--[a-z]]/v')).toHaveLength(1)
+    expect(checkPhoneSyntax('if (/[a-z]/gv.test(s)) x()')).toHaveLength(1)
+    expect(checkPhoneSyntax('const f = (s) => /[a-z]/v.test(s)')).toHaveLength(1)
+    expect(checkPhoneSyntax('const t = typeof /[a-z]/v')).toHaveLength(1)
+    expect(checkPhoneSyntax("new RegExp(src, 'gv')")).toHaveLength(1)
+    expect(checkPhoneSyntax("const u = 'https://x.pl'; const re = /[a-z]/v")).toHaveLength(1)
+  })
+
+  it('no false alarm: a named group, a division, a slash in a text, a closing tag of JSX, comments', () => {
+    expect(checkPhoneSyntax("const A = /(?<name>x)\\k<name>/u; const B = /a\\/v/g; const n = a / b / v; const u = 'x/y/v'")).toEqual([])
+    expect(checkPhoneSyntax('{x ? <A onClick={() => f()} /> : <div className="p">Czytam</div>}')).toEqual([])
+    expect(checkPhoneSyntax('// see: /usr/v\n/* a: /b/v */ const x = 1')).toEqual([])
+  })
+})
+
+describe('checkPhoneBundle (the built web app, minified)', () => {
+  it('a lookbehind or the flag v of a library', () => {
+    expect(checkPhoneBundle('var a=1,b=/(?<=\\d)x/g;')).toHaveLength(1)
+    expect(checkPhoneBundle('function q(e){return/[\\p{L}--[a-z]]/v.test(e)}')).toHaveLength(1)
+    expect(checkPhoneBundle('const r=e=>/[a-z]/v.test(e);')).toHaveLength(1)
+  })
+
+  it('comments are not cut away: a text with "//" or "/*" in minified code hides nothing after it', () => {
+    expect(checkPhoneBundle('var u="a//b",r=/[a-z]/v;')).toHaveLength(1)
+    expect(checkPhoneBundle('var g="**/*.json",r=/[a-z]/v;var c="*/";')).toHaveLength(1)
+  })
+
+  it('no false alarm in ordinary minified code', () => {
+    expect(checkPhoneBundle('var a=(b+c)/d/e,f=/(?<n>x)/u,g=/a/gimsuy;')).toEqual([])
+  })
+})
+
+describe('checkTree', () => {
+  it('names the file of the sources and of the built web app', () => {
+    const dir = tree({
+      'src/shared/a.ts': 'export const A = /(?<=x)y/',
+      'src/renderer/b.tsx': 'export const B = 1',
+      'out/mobile/assets/index-1.js': 'var r=/[a-z]/v;'
+    })
+    const { problems } = checkTree(dir)
+    expect(problems).toHaveLength(2)
+    expect(problems[0]).toMatch(/^src\/shared\/a\.ts: .*lookbehind/)
+    expect(problems[1]).toMatch(/^out\/mobile\/assets\/index-1\.js: .*flag(ą|a) v/)
+  })
+
+  it('a clean tree passes; without the built web app only `--mobile` (CI after the build) fails', () => {
+    const dir = tree({ 'src/mobile/c.ts': 'export const C = /a/g' })
+    expect(checkTree(dir).problems).toEqual([])
+    expect(checkTree(dir, { requireMobile: true }).problems).toEqual([expect.stringContaining('out/mobile')])
+  })
+})
+
+describe('scripts/check-code.mjs', () => {
+  it('--self-test: each check catches its case', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, '--self-test'], { encoding: 'utf8' })
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0)
+    expect(r.stdout).toContain('check-code --self-test: ok')
+  })
+
+  it('the sources of this repository pass', () => {
+    const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' })
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0)
+  })
+
+  it('a tree with a lookbehind fails with the file named (--root)', () => {
+    const dir = tree({ 'src/mobile/d.ts': "export const D = new RegExp('(?<!a)b')" })
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', dir], { encoding: 'utf8' })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('src/mobile/d.ts')
+  })
+})

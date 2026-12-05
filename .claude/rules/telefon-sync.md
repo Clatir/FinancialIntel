@@ -1,0 +1,85 @@
+---
+paths:
+  - "src/mobile/sync/**"
+  - "src/mobile/vfs/**"
+  - "src/mobile/host/**"
+  - "src/mobile/phone.ts"
+  - "src/mobile/hostRef.ts"
+  - "src/mobile/platform.ts"
+  - "tests/mobile/**"
+---
+
+# iPhone – lustro folderu, synchronizacja, logowanie
+
+- Lustro folderu (`vfs/vfs.ts` – pliki w pamięci z numerem zmiany do wysłania i metadanymi OneDrive, nagrobki usunięć;
+  `vfs/idb.ts` – IndexedDB `fi-phone`).
+- Synchronizacja (`sync/`): Microsoft Graph (`graph.ts` – delta, upload z `ifMatch`), `engine.ts` (pull po id folderów,
+  pełna lista po 410, push z kopią konfliktu `-telefon-<czas>`), `scheduler.ts` (30 s, 1,5 s po zmianie), `auth.ts`
+  (PKCE; 429 / 5xx nie wylogowuje). Lustro obejmuje tylko `.json`, bez `backups/`, `.history/` i ukrytych folderów
+  poza `.presence/` (`mirrored` w `sync/engine.ts`).
+- Testy harmonogramu i pierwszej kopii: bramka na delcie, nie czekanie na czas (`testy.md`).
+
+## Pułapki z RegulatedDay – w FI prawdopodobnie do dziś (sprawdź w kodzie, poprawka z testem)
+1. **Martwe połączenie IndexedDB (RD P-1 critical, T4403, T4421):** iOS zabija w tle proces sieciowy WebKit, uchwyt
+   `IDBDatabase` umiera, zapisy znikają, a szybki wpis mówi „zapisano”. FI `vfs/idb.ts`: jedno `openPhoneDb`, bez
+   `onclose`. Wzorzec: wymienialny uchwyt, `onclose` / `UnknownError` → jedno ponowne otwarcie, `onPersistError`,
+   polski `StorageError`, `retry()` po powrocie. Test: atrapa z `dead = true` (RD `tests/mobile/fakeIdb.ts`,
+   `idb-reopen.test.ts`).
+2. **Nieudana paczka zapisu IDB (RD P-3, T4400, T4401, T4419):** odrzucone ścieżki wracają do `pending`; `deltaLink`
+   i foldery zapisywane dopiero po `flushed()`; `navigator.storage.persist()` i komunikat „kopia zniknęła” (RD D851).
+3. **Fałszywe kopie `-telefon-…` (RD P-2, T4406, T4407, T4422):** po zgubionej odpowiedzi PUT następny przebieg widzi
+   „cudzą” wersję własnego pliku. Wzorzec: skróty `base` / `sent` (SHA-1, `sent` utrwalony przed PUT) – wersja równa
+   jednemu z nich to nie konflikt. Test: PUT z utraconą odpowiedzią.
+4. **Prawdziwy OneDrive ≠ atrapa (RD T4373–T4375, P-45, P-46):** id raz wielkimi, raz małymi literami – normalizuj id
+   i `parentReference` w `graph.ts`; w delcie bywa brak `downloadUrl` → `GET /items/{id}/content` (przekierowanie);
+   błąd pobrania to błąd pliku, nigdy „usunięty”; foldery powtórzone w deltach; przeniesienie poza folder bez wpisu;
+   500 w `search`. `FakeDrive` w trybie Personal (wzór RD `tests/mobile/fakeGraph.ts`) to odtwarza.
+5. **`fetch` bez limitu czasu (RD P-14, T4433)** wiesza przebieg i `stop()`: `sync/http.ts` – `AbortController`,
+   `TimeoutError`; test w stylu RD `http-timeout`.
+6. **Zejście w tło (RD P-13, P-4, T4416):** push przed pull, `log.flush()` przed obecnością; `noteIdle` przed planem
+   powiadomień czyni je cichymi – sprawdź `notifyPlan` (odprawa, raport wachty).
+7. **Wylogowanie kasuje niewysłane zmiany bez pytania (RD P-5, D850, D867, T4824):** jeden przycisk wylogowania
+   z „N zmian przepadnie” i „Anuluj” (`pendingChanges = engine.pending() + host.unsentHere()`); przy wygasłym logowaniu
+   baner „Zaloguj ponownie” na każdym ekranie, nigdy „Połącz – N zmian przepadnie”.
+8. **Przerwana pierwsza kopia (RD P-11, P-21, D855)** otwierana jak gotowa: znacznik `copied`, wznowienie po powrocie
+   i po powrocie sieci, ponowienie 5xx w `search`, „Szukaj ponownie” zamiast ślepej uliczki.
+9. **Token na 90 dni jawnym tekstem w `Preferences` (RD P-37, T4660–T4742):** do pęku kluczy
+   (`AfterFirstUnlockThisDeviceOnly`, wzór RD `RdNative.swift`) – przed nowymi ekranami, bo zmienia część natywną
+   (Swift kompiluje tylko CI `ios`).
+
+## Odporność (1.22.0, T570–T589, T596–T597)
+
+- Odporność (1.22.0, z RegulatedDay @ eb54cd3): `PhoneDb` (`vfs/idb.ts`) – połączenie zabite przez iOS otwierane raz
+  na nowo; trwała utrata – `StorageError` z polskim tekstem w stanie synchronizacji, zmiany i tak idą na OneDrive. `Vfs`:
+  zapis odrzucony przez IndexedDB wraca do kolejki (3 próby), `flushed()` odrzuca, gdy coś nie zapisane; silnik zapisuje
+  link delty i foldery dopiero po udanym zapisie plików (nieudany pull zapomina w pamięci foldery, których nie zapisał).
+  Pliki danych mają `base` (SHA-1 wersji z OneDrive) i `sent` (lista SHA-1 niepotwierdzonych wysłań, najwyżej `MAX_SENT`;
+  odmowa 412/409/404/4xx usuwa skrót tego wysłania) – utracone odpowiedzi na PUT nie robią fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
+  `idOf` (małe litery – Personal podaje je w dwóch wielkościach; stary stan normalizowany w `init()`, link delty kasowany).
+  Plik bez treści (`/content` też odmówił) to błąd pliku (`failed`, `retryDownloads`), nigdy „usunięty”; pełna lista co
+  dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB,
+  `TimeoutError`), `scheduler.stop()` czeka na przebieg, a czekanie na `Retry-After` przerywa (`Sleeper` w `graph.ts`,
+  `GraphClient.withSleep`). Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła
+  (poza brakiem sieci, logowania, folderu i 429/503). Push: najpierw zmiany plików, potem usunięcia (nagrobek starej
+  ścieżki przeniesionego i ponownie zmienionego rekordu bywa starszy); błąd jednego pliku (4xx – `isItemError`) to
+  `failed` w wyniku i linia „Nie udało się wysłać…”, reszta idzie – ale po odrzuconym wysłaniu pliku danych
+  (`isDataFile`; obecność się nie liczy) żadne usunięcie pliku danych w tym pushu: `held` w wyniku i „N usunięć czeka”
+  w linii (`heldText`). 404 wysłania od razu usuwa jego skrót z `sent` (drugie wysłanie po `ensureFolders` dopisuje
+  go na nowo); przy zniknięciu samego folderu danych (`graph.item` korzenia) przerywa push `RootGoneError`.
+  `syncWithin(ms)` wraca najpóźniej po `ms` (bez `sleeper` harmonogram ma własny). Każdy przebieg czeka na `engine.init()` (`beforeRun` w
+  `startSync`; nieudany – stan „error” z powodem, ponowienie; `StorageError` i tak wysyła – `sendsUnready`); harmonogram
+  zatrzymany przed końcem `init()` nie startuje. Zmiany czekające (`pendingIn`) to tylko pliki danych – bez
+  `.presence/`, także bez działającej synchronizacji. IndexedDB bez odpowiedzi przy starcie (`REOPEN_MS`) – lustro
+  w pamięci i pasek `MemoryOnlyBanner`. Pierwsza kopia gotowa dopiero z `lastPull`; przerwana wznawia się sama.
+  Porzucona kopia – znacznik `fi.phone.dropCopy` (wylogowanie przy działającej bazie): baza czyszczona przy następnym
+  starcie przed odczytem (porażka albo nieczytelny znacznik – lustro w pamięci, znacznik zostaje). Przy lustrze tylko
+  w pamięci nic z bazy nie jest porzucane (jej zmian nikt nie policzył): czyja jest kopia w bazie – `fi.phone.copyOf`
+  (id folderu, zapisywane przy wyborze folderu nad bazą po usunięciu starej kopii; brak = wybrany folder); inny niż
+  zapisany folder przy starcie z bazą – żaden folder nie jest wybrany. Kopia bez folderu z niewysłanymi zmianami bez
+  znacznika nigdy nie znika po cichu (wybór folderu odmówiony z liczbą – `leftOverText`).
+  „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”; bez synchronizacji – jeden
+  push tymczasowym silnikiem; czekanie na OneDrive najwyżej `SIGN_OUT_WAIT_MS` – `syncWithin`); kolejność: stop
+  synchronizacji → logowanie (odmowa = nic nie wylogowane, chyba że `signedIn()` mówi, że go nie ma – nieczytelny pęk
+  kluczy = wciąż zalogowany) → znacznik porzucenia (nie przy lustrze w pamięci) → folder i kopia (porażka = i tak
+  restart; bez znacznika folder zostaje, dopóki kopia nie zniknie). Ekran folderu zawsze ma „Wyloguj” (także bez nazwy
+  konta). Wygasłe logowanie – pasek `ReloginBanner` nad ekranem (`app/Shell.tsx`).

@@ -12,6 +12,12 @@ paths:
   - "build-windows.cmd"
   - "scripts/build-win.ps1"
   - "scripts/check-node.mjs"
+  - "scripts/ci-verdict.mjs"
+  - "scripts/flaky.mjs"
+  - "scripts/check-code.mjs"
+  - "tests/unit/ci-shape.test.ts"
+  - "playwright.config.ts"
+  - "playwright.update.config.ts"
   - ".node-version"
 ---
 
@@ -21,9 +27,22 @@ paths:
   `Financial-Intel-portable.exe`; `appId` `app.financialintel.desktop`, `productName` „Financial Intel”. iPhone: Capacitor 8
   (`ios/`, `capacitor.config.json`, `app.financialintel.ios`), web app telefonu `vite.mobile.config.mts` → `out/mobile`;
   `.ipa` bez podpisu (AltStore), źródło AltStore `altstore.json` w wydaniu.
-- CI (`.github/workflows/ci.yml`, wzór ICTTJ): Linux (testy, build, E2E pod Xvfb, E2E telefonu w Chromium), Windows
-  (build, smoke, test aktualizacji) i macOS (`ios`: E2E telefonu w WebKit, `.ipa`, symulator) – dla PR, gałęzi domyślnej
-  i ręcznie (T531).
+- CI (`.github/workflows/ci.yml`, wzór ICTTJ, kształt RegulatedDay – T566–T569) dla PR, gałęzi domyślnej i ręcznie
+  (T531). Linux, Windows i iPhone ruszają razem (nikt nie czeka na Linuksa): Linux `test` (Node 22.12.0 / 24 / 26,
+  `check-code`, `release-notes`, `check-context`), `e2e` (komputer, `--shard` 1/2 i 2/2), `e2e-mobile`, `node-gate`;
+  Windows `windows-build` (`build-windows.cmd -SkipTests` na systemowym Node 20.12 → artefakty `windows-exe`,
+  `windows-win-unpacked`), obok `windows-tests` (`npm test` na NTFS) i `windows-next` (następna wersja), po budowie
+  `windows-smoke` (E2E spakowanej aplikacji, `--shard` N/4) i `windows-update` (pomocnik, portable, instalator);
+  iPhone `ios` (E2E w WebKit, `out/mobile` przez `check-code.mjs --mobile`, `.ipa`) i `ios-sim` (symulator). Każdy job
+  ma `timeout-minutes` (długie kroki też); `concurrency` przerywa tylko starszy bieg PR, nigdy `main`. Czerwony job nie
+  przerywa reszty – jedna runda pokazuje wszystkie błędy (T531). Przewidywana ścieżka krytyczna ok. 11–12 min (była ok. 30) – po pierwszym biegu sprawdź czasy i podział `--shard`.
+- **Werdykt i wydanie (T567):** job `verdict` („Wynik CI i wydanie”, Linux) potrzebuje wszystkich jobów, biegnie
+  z `always()` i `scripts/ci-verdict.mjs` (każdy sukces; `skipped` tylko przy stanie sprawdzonym w PR, nigdy
+  `same-tree`, `windows-build`, `ios`); publikacja i kompilacja PR do wypróbowania tylko po zielonym werdykcie
+  (`success() && !cancelled()`). Nowy job dopisz do `needs` werdyktu i `tested-tree` – pilnuje `ci-shape.test.ts`.
+- **`same-tree` (T567, RD T4836):** PR z kompletem zielonych jobów zostawia artefakt `tested-tree-<drzewo>` (14 dni);
+  push na `main` z tym samym drzewem (scalenie bez ruchu `main` po ostatnim CI PR) pomija testy – biegną tylko
+  `windows-build`, `.ipa`, werdykt i wydanie (ok. 6 min). PR i bieg ręczny nigdy nie pomijają.
 - Aktualizacje: wzór ICTTJ (GitHub Releases, SHA-256, portable i instalator); repozytorium publiczne (D61), token GitHub
   per komputer w `safeStorage` tylko na wypadek prywatnego.
 - Node do budowania ≥ 22.12, przypięty w `.node-version` (jak ICTTJ, `scripts/check-node.mjs`); `build-windows.cmd` bez
@@ -31,10 +50,11 @@ paths:
 
 - Nowa wersja = `version` w `package.json` + sekcja `## X.Y.Z` w `CHANGELOG.md` (notatki pokazywane w aplikacji; CI
   sprawdza `scripts/release-notes.mjs`). CHANGELOG czytaj tylko od góry (Read z `limit: 35`), nigdy całości (D103).
-- Wydanie publikuje job Windows na `main` dla nowej wersji (z `SHA256SUMS.txt`), potem `ios-release` dołącza `.ipa`
-  i `altstore.json`. Czerwone E2E na `main` = brak wydania (tak przepadło 0.3.0) – po scaleniu sprawdź CI `main`.
-- PR grupy scalam sam (D71), gdy CI (Linux i Windows) jest zielone, nie ma konfliktu ani otwartych uwag i nic nie czeka
-  na decyzję użytkownika. Pełna procedura: skill `etap`.
+- Wydanie publikuje `verdict` na `main` dla nowej wersji (z `SHA256SUMS.txt` w formacie Linuksa „<hex>  <nazwa>” –
+  `parseChecksums` czyta też windowsowe „<hex> *<nazwa>”), potem `ios-release` dołącza `.ipa` i `altstore.json`.
+  Czerwony dowolny job na `main` (także iPhone) = brak wydania – po scaleniu sprawdź CI `main`.
+- PR grupy scalam sam (D71), gdy CI jest zielone (job „Wynik CI i wydanie”), nie ma konfliktu ani otwartych uwag i nic
+  nie czeka na decyzję użytkownika. Pełna procedura: skill `etap`.
 - CI rusza tylko dla PR, gałęzi domyślnej i ręcznie (T531) – push na gałąź roboczą nie uruchamia nic; PR grupy
   otwierany na końcu, po wersji i CHANGELOG (jedna runda: Linux, Windows, iPhone).
 - Zmiana `.github/workflows/*` wymaga tokena z uprawnieniem `workflow` przy pushu.
