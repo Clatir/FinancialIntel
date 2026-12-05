@@ -1,5 +1,20 @@
 # Financial Intel – zmiany
 
+## 1.22.0
+
+iPhone – odporniejszy telefon (lekcje z przeglądu telefonu RegulatedDay):
+
+- **Nic nie ginie w tle:** gdy iOS uśpi aplikację i zerwie jej pamięć, telefon otwiera ją na nowo; zapis, który się nie udał, wraca do kolejki i i tak trafia na OneDrive. Gdy pamięć aplikacji w ogóle się nie otworzy, pasek mówi o tym wprost.
+- **Mniej fałszywych kopii „-telefon-…”:** zgubiona odpowiedź OneDrive przy wysyłce nie tworzy już kopii konfliktu; OneDrive Personal z identyfikatorami pisanymi raz wielkimi, raz małymi literami działa poprawnie.
+- **Wylogowanie:** „Wyloguj” najpierw próbuje wysłać zmiany (najwyżej ok. 15 s), potem pyta „Wyloguj – N zmian przepadnie” albo „Wyloguj – kopia folderu zniknie z telefonu”, z „Anuluj”.
+- **Wygasłe logowanie:** pasek nad każdym ekranem „Logowanie do OneDrive wygasło – N zmian czeka na wysłanie.” z przyciskiem „Zaloguj ponownie”.
+- **Pierwsza kopia folderu:** przerwana nie otwiera się jak gotowa – wznawia się sama po powrocie sieci.
+- **Stan synchronizacji:** linia „Nie udało się pobrać / wysłać N plików…”, „N usunięć czeka”; zapytania mają limit czasu, więc synchronizacja nie wisi.
+- **Rozmiar tekstu:** w „Telefon” wybór 100 / 115 / 130 %.
+- **Klawiatura** nie zasłania pól – szybki wpis i okna kończą się nad nią.
+- **Logowanie w pęku kluczy iOS** zamiast zwykłych ustawień aplikacji (przeniesione przy pierwszym starcie, bez wylogowania). Po przywróceniu kopii iPhone'a na innym telefonie trzeba zalogować się ponownie.
+
+
 ## 1.21.2
 
 Drobne poprawki po 1.21.1:

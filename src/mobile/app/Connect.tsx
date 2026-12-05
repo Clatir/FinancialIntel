@@ -3,7 +3,8 @@
  * of the data and its first copy.
  */
 import { useState, type ReactNode } from 'react'
-import { DEFAULT_FOLDER, changeFolder, chooseFolder, retryFirstSync, signIn, signOut, usePhone } from '../phone'
+import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, changeFolder, chooseFolder, retryFirstSync, signIn, usePhone } from '../phone'
+import { SignOutButton } from './SignOut'
 
 function Frame({ step, title, children }: { step?: string; title: string; children: ReactNode }) {
   return (
@@ -12,6 +13,7 @@ function Frame({ step, title, children }: { step?: string; title: string; childr
         <div className="text-[18px] font-semibold tracking-wide text-fg-strong">Financial Intel</div>
         <div className="text-[13px] text-muted">na telefonie · ten sam okręt co na komputerze</div>
       </div>
+      <MemoryOnlyBanner className="mb-3 border border-down/40 p-3 text-[13px] leading-snug text-down" />
       <div className="border border-line bg-panel p-4">
         {step && <div className="label mb-1">{step}</div>}
         <h1 className="mb-3 text-[15px] font-medium text-fg-strong">{title}</h1>
@@ -19,6 +21,19 @@ function Frame({ step, title, children }: { step?: string; title: string; childr
       </div>
     </div>
   )
+}
+
+/**
+ * The copy in memory only (the phone's database did not open – review R1, adapted from RegulatedDay src/mobile/app/Connect.tsx
+ * @ eb54cd3): said on every screen – the connecting ones and the window's – for as long as the app runs.
+ */
+export function MemoryOnlyBanner({ className }: { className: string }) {
+  const on = usePhone((s) => s.memoryOnly)
+  return on ? (
+    <p className={className} role="alert" data-testid="phone-memory-only">
+      {MEMORY_ONLY_TEXT}
+    </p>
+  ) : null
 }
 
 function Message() {
@@ -95,14 +110,15 @@ export function FolderScreen() {
         {busy ? 'Sprawdzanie…' : 'Połącz z folderem'}
       </button>
       <Message />
-      {account && (
-        <p className="mt-4 text-[12px] text-muted">
-          Konto: <span className="text-fg">{account}</span> ·{' '}
-          <button className="text-accent underline" onClick={() => void signOut()} data-testid="phone-signout">
-            wyloguj
-          </button>
-        </p>
-      )}
+      {/* Signed in whenever this screen shows – also when Microsoft did not say who (review R3 of 1.22.0: a copy left over asks to sign out). */}
+      <p className="mt-4 text-[12px] text-muted">
+        {account && (
+          <>
+            Konto: <span className="text-fg">{account}</span> ·{' '}
+          </>
+        )}
+        <SignOutButton testId="phone-signout" label={account ? 'wyloguj' : 'Wyloguj'} className="text-accent underline" danger="text-down underline" cancel="ml-3 text-accent underline" />
+      </p>
     </Frame>
   )
 }
@@ -110,14 +126,22 @@ export function FolderScreen() {
 export function FirstSyncScreen() {
   const sync = usePhone((s) => s.sync)
   const folder = usePhone((s) => s.folder)
+  const clientId = usePhone((s) => s.clientId)
+  const busy = usePhone((s) => s.busy)
+  // The first copy's failure – or a sign-in's that failed after it (another account).
+  const message = usePhone((s) => s.message)
   const failed = sync.state === 'error' || sync.state === 'offline' || sync.state === 'auth'
+  // The sign-in expired (T576): signing in again goes on with the copy – a retry would fail the same way.
+  const auth = sync.state === 'auth'
   const p = sync.progress
   const pct = p && p.total ? Math.round((p.done / p.total) * 100) : 0
   return (
     <Frame title={failed ? 'Pobieranie przerwane' : 'Pierwsza kopia folderu'}>
       <p className="mb-3 text-[13px] leading-snug text-fg">
         {failed
-          ? 'Pobrane pliki zostają na telefonie – kolejna próba dokończy resztę.'
+          ? auth
+            ? 'Pobrane pliki zostają na telefonie – po zalogowaniu pobieranie dokończy resztę.'
+            : 'Pobrane pliki zostają na telefonie – pobieranie wznowi się samo po powrocie sieci albo po „Spróbuj ponownie”.'
           : `Telefon pobiera folder „${folder?.path ?? ''}” z OneDrive. Przy dużej historii trwa to kilka minut; potem działa także bez sieci.`}
       </p>
       {!failed && (
@@ -133,12 +157,18 @@ export function FirstSyncScreen() {
       {failed && (
         <>
           <p className="mb-3 text-[13px] text-down" data-testid="phone-message">
-            {sync.message}
+            {message ?? sync.message}
           </p>
           <div className="flex gap-2">
-            <button className="btn btn-accent h-[44px] flex-1 text-[14px]" onClick={() => void retryFirstSync()} data-testid="phone-retry">
-              Spróbuj ponownie
-            </button>
+            {auth ? (
+              <button className="btn btn-accent h-[44px] flex-1 text-[14px]" disabled={busy} onClick={() => void signIn(clientId)} data-testid="phone-signin-again">
+                {busy ? 'Logowanie…' : 'Zaloguj ponownie'}
+              </button>
+            ) : (
+              <button className="btn btn-accent h-[44px] flex-1 text-[14px]" onClick={() => void retryFirstSync()} data-testid="phone-retry">
+                Spróbuj ponownie
+              </button>
+            )}
             <button className="btn h-[44px] flex-1 text-[14px]" onClick={changeFolder}>
               Inny folder
             </button>

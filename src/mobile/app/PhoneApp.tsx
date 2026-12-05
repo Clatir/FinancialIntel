@@ -9,17 +9,22 @@ import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import '../styles.css'
 import '../phone.css'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { installActivityReport } from '@renderer/store/presence'
 import { installLook, loadMachinePrefs } from '@renderer/store/machine'
 import { ErrorBoundary } from '@renderer/app/ErrorBoundary'
 import { usePhone } from '../phone'
+import { nativeKeyboard } from '../keyboard'
+import { useKeyboardInset } from '../keyboardInset'
 import { FirstSyncScreen, FolderScreen, SignInScreen, Splash } from './Connect'
 import { Shell, goBridge } from './Shell'
 
 function PhoneApp() {
   const phase = usePhone((s) => s.phase)
+  // The keyboard's height as `--kb-inset` for every screen (T577): the plugin's events, else the visual viewport (the browser).
+  const [keyboard] = useState(nativeKeyboard)
+  useKeyboardInset(keyboard)
   if (phase === 'starting') return <Splash text="Uruchamianie…" />
   if (phase === 'signin') return <SignInScreen />
   if (phase === 'folder') return <FolderScreen />

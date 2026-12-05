@@ -1,6 +1,9 @@
 /**
  * The phone's HTTP (T306): on the device the native one of Capacitor (no CORS, no Origin header – the token endpoint of
  * Microsoft refuses a web page's request for an app's code); in the browser of the tests `fetch` to the fake OneDrive.
+ *
+ * T574 (adapted from RegulatedDay src/mobile/sync/http.ts @ eb54cd3, its P-14): `fetch` with a limit of time – a connection
+ * dead without an error never holds the sync (WebKit's own limit on iOS is endless).
  */
 
 export interface HttpRequest {
@@ -30,6 +33,24 @@ export class NetworkError extends Error {
   }
 }
 
+const TIMEOUT_TEXT = 'Brak odpowiedzi OneDrive (połączenie zerwane albo bardzo wolne).'
+
+/** A request given up for no answer in time (`fetchHttp`): no connection as any other – the sync waits and tries again. */
+export class TimeoutError extends NetworkError {
+  constructor(message = TIMEOUT_TEXT) {
+    super(message)
+    this.name = 'TimeoutError'
+  }
+}
+
+/** The longest wait for an answer to begin, and for the next bytes of its body. */
+export const REPLY_MS = 60_000
+/**
+ * The slowest upload still waited for: one more second for every this many bytes of a request's body – a mobile uplink of a
+ * weak signal sends a few KiB a second.
+ */
+export const UPLOAD_BYTES_PER_S = 4 * 1024
+
 function lowerHeaders(h: Headers | Record<string, string> | undefined): Record<string, string> {
   const out: Record<string, string> = {}
   if (!h) return out
@@ -43,26 +64,71 @@ function lowerHeaders(h: Headers | Record<string, string> | undefined): Record<s
 
 const isJson = (headers: Record<string, string>) => /json/i.test(headers['content-type'] ?? '')
 
-/** `fetch` (the tests' browser and Node). */
-export const fetchHttp: Http = async (req) => {
-  let res: Response
-  try {
-    res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as BodyInit | undefined, redirect: 'follow' })
-  } catch (e) {
-    throw new NetworkError(e instanceof Error ? `Brak połączenia (${e.message}).` : undefined)
+/** An answer's body, read while its bytes keep coming: `arm` before each read (no bytes in time – the request is aborted). */
+async function bodyOf(res: Response, arm: () => void): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array(await res.arrayBuffer())
+  const reader = res.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    arm()
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    size += value.length
   }
-  const headers = lowerHeaders(res.headers)
-  const buf = new Uint8Array(await res.arrayBuffer())
-  const out: HttpResponse = { status: res.status, headers }
-  if (req.responseType === 'bytes' && res.ok) out.bytes = buf
-  else if (buf.length && isJson(headers)) {
-    try {
-      out.json = JSON.parse(new TextDecoder().decode(buf))
-    } catch {
-      /* a broken answer: no JSON */
-    }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const p of parts) {
+    out.set(p, at)
+    at += p.length
   }
   return out
+}
+
+/**
+ * `fetch` (WKWebView on the phone, the tests' browser and Node). No answer within `REPLY_MS` (and a second more per
+ * `UPLOAD_BYTES_PER_S` of the body sent), or no bytes of its body for `REPLY_MS` – the request is aborted, a `TimeoutError`
+ * (a `NetworkError`, as a body that breaks off).
+ */
+export const fetchHttp: Http = async (req) => {
+  const ctrl = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const arm = (ms: number) => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => ctrl.abort(), ms)
+  }
+  const sent = req.body == null ? 0 : req.body.length
+  try {
+    let res: Response
+    try {
+      arm(REPLY_MS + Math.ceil(sent / UPLOAD_BYTES_PER_S) * 1000)
+      res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as BodyInit | undefined, redirect: 'follow', signal: ctrl.signal })
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new TimeoutError()
+      throw new NetworkError(e instanceof Error ? `Brak połączenia (${e.message}).` : undefined)
+    }
+    const headers = lowerHeaders(res.headers)
+    let buf: Uint8Array
+    try {
+      buf = await bodyOf(res, () => arm(REPLY_MS))
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new TimeoutError()
+      throw new NetworkError(e instanceof Error ? `Połączenie przerwane (${e.message}).` : undefined)
+    }
+    const out: HttpResponse = { status: res.status, headers }
+    if (req.responseType === 'bytes' && res.ok) out.bytes = buf
+    else if (buf.length && isJson(headers)) {
+      try {
+        out.json = JSON.parse(new TextDecoder().decode(buf))
+      } catch {
+        /* a broken answer: no JSON */
+      }
+    }
+    return out
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
 }
 
 function toBase64(bytes: Uint8Array): string {

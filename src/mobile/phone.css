@@ -32,6 +32,41 @@ body {
 }
 
 /*
+ * The keyboard (T577; `useKeyboardInset` puts its height in `--kb-inset` and `data-kb` on <html>, the web view stays whole – `resize: none`).
+ * The quick entry's sheet rests on its top edge (`Shell.tsx`), and so does a window (`Modal`): the field and its buttons are seen, the form
+ * scrolls between them. The home indicator's room is under the keyboard then – no padding for it.
+ */
+html[data-kb] .phone-sheet {
+  padding-bottom: 0;
+}
+html[data-kb] div:has(> [role='dialog'][aria-modal]) {
+  bottom: var(--kb-inset, 0px);
+}
+html[data-kb] [role='dialog'][aria-modal] {
+  max-height: calc(100% - 16px);
+}
+/*
+ * No sheet or window over it (as RegulatedDay D968): the screen ends above the keyboard as the system's own resizing did – a field low in a
+ * long form (an amount of Plan miesiąca, Operacje) scrolls to the view; the menu at the bottom lies on the keyboard without the home
+ * indicator's room. The connecting screens scroll their form above it too.
+ */
+html[data-kb]:not(:has([role='dialog'], [data-testid='phone-quick-sheet'][data-open])) [data-testid='phone-shell'] {
+  padding-bottom: var(--kb-inset, 0px);
+}
+html[data-kb]:not(:has([role='dialog'], [data-testid='phone-quick-sheet'][data-open])) .phone-bottom {
+  height: 54px;
+  padding-bottom: 0;
+}
+html[data-kb] [data-testid='phone-connect'] {
+  padding-bottom: calc(var(--kb-inset, 0px) + 2rem);
+}
+
+/* „Rozmiar tekstu” 115 / 130 % (T578) narrows the layout: the quick entry's rows of the amount and of the date wrap their links
+   („+ kwota w walucie”, „wczoraj”) instead of running past the screen's edge. */
+[data-testid='phone-quick-sheet'] .flex:has(> [data-testid='quick-foreign-open'], > [data-testid='quick-yesterday']) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+
 /*
  * What a finger takes (iD, iE; T580, T585): ONE set of rules for the whole phone window, set by `html[data-phone]`
  * (`PhoneApp.mount`) – so it reaches the screens, the sheets (`Modal`, the quick entry) and the toasts alike, which sit

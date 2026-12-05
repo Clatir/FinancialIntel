@@ -183,6 +183,12 @@ test('logowanie wygasło: „Zaloguj ponownie” – kopia na telefonie i czekaj
   await expect(page.getByTestId('phone-sync')).toHaveAttribute('data-state', 'auth')
   await expect(page.getByTestId('phone-sync-state')).toHaveText('zaloguj się ponownie')
   expect(driveTransactions().some((t) => t.counterparty === 'Apteka')).toBe(false)
+  // 1.22.0 (T576): the banner above every screen – also on Mostek, not only the pill.
+  await page.getByTestId('phone-nav-bridge').click()
+  // The entry and the phone's presence (counted among the changes as before).
+  await expect(page.getByTestId('phone-relogin')).toContainText(/Logowanie do OneDrive wygasło – \d+ zmian\S* czek\S* na wysłanie\./)
+  await expect(page.getByTestId('phone-signin-again')).toHaveCount(1)
+  await openSettings(page)
   // Another Microsoft account chosen on the sign-in page: refused – the folder is the first account's.
   srv.drive.userId = 'user-2'
   await page.getByTestId('phone-signin-again').click()
@@ -194,4 +200,41 @@ test('logowanie wygasło: „Zaloguj ponownie” – kopia na telefonie i czekaj
   await expect.poll(() => driveTransactions().some((t) => t.counterparty === 'Apteka'), { timeout: 20_000 }).toBe(true)
   await expect(page.getByTestId('phone-sync')).toHaveAttribute('data-pending', '0')
   await expect(page.getByTestId('phone-shell')).toBeVisible()
+  await expect(page.getByTestId('phone-relogin')).toHaveCount(0)
+})
+
+test('„Wyloguj” pyta o zmiany, które przepadną – „Anuluj” zostawia wszystko, potwierdzenie wylogowuje', async ({ page }) => {
+  await connect(page)
+  await openSettings(page)
+  await page.getByTestId('phone-signout').click()
+  await expect(page.getByTestId('phone-signout-confirm')).toHaveText('Wyloguj – kopia folderu zniknie z telefonu')
+  await page.getByTestId('phone-signout-cancel').click()
+  await expect(page.getByTestId('phone-signout-confirm')).toHaveCount(0)
+  // A change that cannot go up (no network): its number in the question.
+  srv.drive.offline = true
+  await quickExpense(page, '7,50', 'Kiosk')
+  await openSettings(page)
+  await expect(page.getByTestId('phone-sync')).not.toHaveAttribute('data-pending', '0')
+  await page.getByTestId('phone-signout').click()
+  await expect(page.getByTestId('phone-signout-confirm')).toHaveText(/^Wyloguj – \d+ zmian\S* przepad\S*$/)
+  await page.getByTestId('phone-signout-cancel').click()
+  await expect(page.getByTestId('phone-signout')).toBeVisible()
+  await expect(page.getByTestId('phone-shell')).toBeVisible()
+  // Confirmed with the network back: the run before signing out sends it – nothing lost after all.
+  srv.drive.offline = false
+  await page.getByTestId('phone-signout').click()
+  await page.getByTestId('phone-signout-confirm').click()
+  await expect(page.getByTestId('phone-signin')).toBeVisible({ timeout: 20_000 })
+  expect(driveTransactions().some((t) => t.counterparty === 'Kiosk')).toBe(true)
+})
+
+test('ekran folderu: „wyloguj” także wtedy, gdy Microsoft nie podał nazwy konta (przegląd R3 1.22.0, pkt 4)', async ({ page }) => {
+  // Who signed in is not known (`/me` refused): the sign-in is there all the same – the folder's screen offers to sign out.
+  srv.drive.failWhen(/^GET \/me$/, 403, 1)
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await expect(page.getByTestId('phone-folder')).toHaveValue(FOLDER)
+  await page.getByTestId('phone-signout').click()
+  await expect(page.getByTestId('phone-signin')).toBeVisible({ timeout: 20_000 })
 })

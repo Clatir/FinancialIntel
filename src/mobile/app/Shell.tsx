@@ -22,9 +22,11 @@ import { QuickApp } from '@renderer/features/quick/QuickApp'
 import { PAGES } from '@renderer/features/screens/pages'
 import { IconGear, IconInbox } from '@renderer/components/icons'
 import { api } from '@renderer/lib/api'
-import { usePhone } from '../phone'
+import { plural } from '@shared/format'
+import { signIn, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
 import { PhoneBridge } from './PhoneBridge'
+import { MemoryOnlyBanner } from './Connect'
 import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
 import { PhoneInbox, PhoneInboxWatcher, usePhoneInbox } from './PhoneInbox'
@@ -77,6 +79,44 @@ function SyncPill() {
     <button data-dense="" className={cx('h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
       {text}
     </button>
+  )
+}
+
+/**
+ * The sign-in expired (T576): said above every screen with its „Zaloguj ponownie” – the pill alone was easy to miss. Signed in
+ * again with the same account, the copy and what waits stay; another account – refused, said under it.
+ */
+function ReloginBanner() {
+  const auth = usePhone((s) => s.sync.state === 'auth')
+  const pending = usePhone((s) => s.sync.pending)
+  const clientId = usePhone((s) => s.clientId)
+  const busy = usePhone((s) => s.busy)
+  const [error, setError] = useState<string | null>(null)
+  if (!auth) return null
+  return (
+    <div className="shrink-0 border-b border-down/40 bg-panel px-3 py-2" data-testid="phone-relogin">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-[12px] leading-snug text-down">
+          Logowanie do OneDrive wygasło – {pending ? `${pending} ${plural(pending, 'zmiana czeka', 'zmiany czekają', 'zmian czeka')} na wysłanie.` : 'synchronizacja wstrzymana.'}
+        </span>
+        <button
+          className="btn btn-accent h-[32px] shrink-0 px-3 text-[12px]"
+          disabled={busy}
+          onClick={() => {
+            setError(null)
+            void signIn(clientId).then((ok) => setError(ok ? null : usePhone.getState().message))
+          }}
+          data-testid="phone-signin-again"
+        >
+          {busy ? 'Logowanie…' : 'Zaloguj ponownie'}
+        </button>
+      </div>
+      {error && (
+        <p className="pt-1.5 text-[12px] leading-snug text-down" data-testid="phone-message">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -177,12 +217,15 @@ function NotOnPhone({ page }: { page: string }) {
   )
 }
 
-/** The quick entry: the computers' window as a sheet over everything (one window – `host.ts`). */
+/**
+ * The quick entry: the computers' window as a sheet over everything (one window – `host.ts`). It ends on the keyboard's top edge
+ * (`--kb-inset`, T577): the amount and „Zapisz” stay above the keyboard, the form scrolls between them.
+ */
 function QuickSheet() {
   const [open, setOpen] = useState(false)
   useEffect(() => phoneHost().quickSheet.on(setOpen), [])
   return (
-    <div className={cx('phone-sheet fixed inset-0 z-50 bg-bg', !open && 'hidden')} data-testid="phone-quick-sheet" data-open={open ? '1' : undefined}>
+    <div className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')} data-testid="phone-quick-sheet" data-open={open ? '1' : undefined}>
       <QuickApp />
     </div>
   )
@@ -260,6 +303,8 @@ export function Shell() {
       <div className="phone-safe flex h-full flex-col bg-bg" data-amounts={hideAmounts ? 'hidden' : 'shown'} data-testid="phone-shell">
         {phase === 'ready' && <PhoneInboxWatcher />}
         <TopBar />
+        <ReloginBanner />
+        <MemoryOnlyBanner className="shrink-0 border-b border-down/40 bg-panel px-3 py-2 text-[12px] leading-snug text-down" />
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" key={tab === 'main' ? route.page : tab}>
           <PhoneTip>{screen}</PhoneTip>
         </main>
