@@ -191,7 +191,7 @@ export function Panel({
           <h2
             className="label flex-1 truncate font-medium"
             onDoubleClick={controls && !maximized ? () => update({ collapsed: !collapsed }) : undefined}
-            title={controls && !maximized ? 'Dwuklik – zwiń / rozwiń' : undefined}
+            title={controls && !maximized && !compact ? 'Dwuklik – zwiń / rozwiń' : undefined}
           >
             {title}
           </h2>

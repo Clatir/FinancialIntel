@@ -30,3 +30,48 @@ body {
   border-left: 0;
   border-right: 0;
 }
+
+/*
+ * Screens of the computers made for a finger (iD, T580): a screen (or a sheet) marked `data-touch` has every control at
+ * least 44 pt and the labels around a tick or a switch the same; the smallest texts 11 pt; amounts never break.
+ * Outside the layers – it wins over the utilities (`h-[22px]`).
+ */
+[data-touch] :is(button, .btn, .chip) {
+  min-height: 44px;
+  min-width: 44px;
+}
+[data-touch] :is(input.input, select.input, textarea.input) {
+  min-height: 44px;
+}
+[data-touch] [role='switch'] {
+  min-height: 0;
+  min-width: 0;
+}
+[data-touch] label:has(> input[type='checkbox'], > input[type='radio'], > [role='switch']),
+[data-touch] label:has(> button[role='switch']) {
+  min-height: 44px;
+}
+[data-touch] input[type='checkbox'],
+[data-touch] input[type='radio'] {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+[data-touch] :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .label) {
+  font-size: 11px;
+}
+[data-touch] .num {
+  white-space: nowrap;
+}
+/* A panel's header grows with its buttons (and wraps when the title and the actions do not fit one line). */
+[data-touch] section > header {
+  height: auto;
+  min-height: 44px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+/* A ghost button is a button for a finger too: its edge is drawn. */
+[data-touch] .btn-ghost {
+  border-color: var(--color-line-strong);
+}

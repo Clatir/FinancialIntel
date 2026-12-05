@@ -21,11 +21,16 @@ Instaluje się bez App Store, przez AltStore.
 - **Powiadomienia** – odprawa poranna, raport wachty wieczorem i dni z radaru (opłaty, raty, boje, PIT-38) na najbliższy
   tydzień. Planowane przy każdym otwarciu aplikacji, bo iOS nie uruchamia jej w tle – otwórz ją przynajmniej raz w
   tygodniu.
+- **Ładownia** (Więcej → Ładownia) – kontenery jako karty (dodanie, zmiana kwoty, archiwizacja, historia kwot, „Zapłacone”),
+  linia zanurzenia, odkładki, propozycje z historii, nowe ceny i kontenery bez płatności; meldunek „Ładownia”
+  rozpatrujesz w Meldunkach na telefonie. Formularze i edytor otwierają się jako arkusze z „×”.
+- **Mapa gwiezdna** (Więcej → Mapa gwiezdna) – cele (dodanie, kwota, termin, rata z pensji), kolejność przyciskami ↑ ↓,
+  archiwizacja z przeniesieniem pieniędzy. Scenariusz ICTTJ – bez zmian (folder ICTTJ czyta komputer).
 - **Ustawienia telefonu** (Więcej → Telefon) – synchronizacja, konto i folder, nazwa telefonu, ukrywanie kwot,
   powiadomienia.
 
-Reszta ekranów jest na razie tylko na komputerze. Telefon to mówi i proponuje powrót na Mostek. Dokowanie, ładownia,
-mapa gwiezdna, dowództwo i wywiad dochodzą w kolejnych wersjach (`docs/plan.md`, grupy iD–iE). Import z mBanku,
+Reszta ekranów jest na razie tylko na komputerze. Telefon to mówi i proponuje powrót na Mostek. Dokowanie,
+dowództwo i wywiad dochodzą w kolejnych wersjach (`docs/plan.md`, grupy iD–iE). Import z mBanku,
 raporty, kopie zapasowe i pełna Synchronizacja zostają na komputerze.
 
 ## Raz: rejestracja aplikacji w Microsoft Entra

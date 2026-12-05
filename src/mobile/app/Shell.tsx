@@ -31,13 +31,15 @@ import { PhoneInbox, PhoneInboxWatcher, usePhoneInbox } from './PhoneInbox'
 import { PhoneDuplicates } from './PhoneDuplicates'
 import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
+import { CargoPage } from '@renderer/features/cargo/CargoPage'
+import { StarMapPage } from '@renderer/features/starmap/StarMapPage'
 import { NoticePlanner, installPlannedDue } from './notices'
 
 type PhoneTab = 'main' | 'more' | 'settings'
 export const usePhoneTab = create<{ tab: PhoneTab }>(() => ({ tab: 'main' }))
 
 /** The screens the phone has (the rest says it is on a computer). */
-type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar'
+type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo' | 'starmap'
 
 /** Another tab: the field being typed in saves first (the screen goes without a blur). */
 export function setPhoneTab(tab: PhoneTab): void {
@@ -112,7 +114,7 @@ const icon = (page: string) => PAGES.find((p) => p.page === page)?.icon(18)
 
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
   const reports = usePhoneInbox((s) => s.items.length)
-  const more = tab !== 'main' || page === 'month' || page === 'radar'
+  const more = tab !== 'main' || page === 'month' || page === 'radar' || page === 'cargo' || page === 'starmap'
   return (
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
       <NavButton active={tab === 'main' && page === 'bridge'} onClick={goBridge} label="Mostek" icon={icon('bridge')} testId="phone-nav-bridge" />
@@ -139,12 +141,14 @@ function MoreItem({ onClick, label, sub, glyph, testId }: { onClick: () => void;
   )
 }
 
-/** „Więcej”: the month's plan, the radar, this phone's settings. */
+/** „Więcej”: the month's plan, the radar, the hold, the star map, this phone's settings. */
 function MoreScreen() {
   return (
     <div className="flex flex-col" data-testid="phone-more">
       <MoreItem onClick={() => goPage('month')} label="Plan miesiąca" sub="pensja, koperty, łupy, plan kampanii" glyph={icon('month')} testId="phone-more-month" />
       <MoreItem onClick={() => goPage('radar')} label="Radar" sub="90 dni, pożyczki, boje, salda kont" glyph={icon('radar')} testId="phone-more-radar" />
+      <MoreItem onClick={() => goPage('cargo')} label="Ładownia" sub="stałe koszty, linia zanurzenia, zbiorniki" glyph={icon('cargo')} testId="phone-more-cargo" />
+      <MoreItem onClick={() => goPage('starmap')} label="Mapa gwiezdna" sub="cele, kolejność, ETA" glyph={icon('starmap')} testId="phone-more-starmap" />
       <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, konto, powiadomienia" glyph={<IconGear size={18} />} testId="phone-nav-settings" />
     </div>
   )
@@ -229,6 +233,10 @@ export function Shell() {
       <MonthPage />
     ) : route.page === 'radar' ? (
       <RadarPage />
+    ) : route.page === 'cargo' ? (
+      <CargoPage />
+    ) : route.page === 'starmap' ? (
+      <StarMapPage />
     ) : route.page === 'import' ? (
       // The import's route on the phone: its duplicates (the import itself – a computer's).
       <PhoneDuplicates fallback={<NotOnPhone page="import" />} />

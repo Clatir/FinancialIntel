@@ -3,9 +3,10 @@
  * question (`message` – what is lost and what stays), „<confirmLabel>” and „Anuluj”. Esc withdraws it; the focus goes to
  * the confirming button, so the keyboard does not have to look for it. A deletion that „Cofnij” brings back needs none.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconClose } from './icons'
 import { cx } from './ui'
+import { CompactContext } from './compact'
 
 /** How long the question stays armed without an answer (UX-22). */
 export const ARMED_MS = 10000
@@ -31,6 +32,8 @@ export function ConfirmButton({
   testId?: string
 }) {
   const [armed, setArmed] = useState(false)
+  // iOS Safari does not focus a tapped button: the blur of the confirming one would withdraw the question before its tap.
+  const compact = useContext(CompactContext)
   const confirmRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!armed) return
@@ -61,7 +64,7 @@ export function ConfirmButton({
       data-testid={testId ? `${testId}-ask` : undefined}
       // The focus gone elsewhere (a click, Tab) withdraws the question (UX-22).
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArmed(false)
+        if (!compact && !e.currentTarget.contains(e.relatedTarget as Node | null)) setArmed(false)
       }}
     >
       {message && <span className="text-[11.5px] text-muted">{message}</span>}

@@ -15,7 +15,8 @@ export function Field({
   hint,
   className,
   labelWidth = 104,
-  wrapLabel = false
+  wrapLabel = false,
+  stacked = false
 }: {
   label: ReactNode
   children: ReactNode
@@ -25,7 +26,17 @@ export function Field({
   labelWidth?: number
   /** A long label wraps (top-aligned) instead of being cut with "…". */
   wrapLabel?: boolean
+  /** The phone: the label above the field, the whole width under it (no column of labels in a narrow screen). */
+  stacked?: boolean
 }) {
+  if (stacked)
+    return (
+      <div className={cx('flex min-w-0 flex-col gap-1', className)}>
+        <span className="text-[12px] leading-snug text-muted">{label}</span>
+        <div className="min-w-0">{children}</div>
+        {hint && <div className="text-[11.5px] text-muted">{hint}</div>}
+      </div>
+    )
   return (
     <div className={cx('grid items-center gap-x-2 gap-y-0.5', className)} style={{ gridTemplateColumns: `${labelWidth}px minmax(0,1fr)` }}>
       <span className={cx('text-[11.5px] text-muted', wrapLabel ? 'self-start pt-1 leading-snug break-words' : 'truncate')}>{label}</span>

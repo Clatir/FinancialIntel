@@ -31,6 +31,13 @@ paths:
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
 - Testy: `tests/mobile/*` (udawany OneDrive `fakeGraph.ts` – `FakeDrive`), E2E `tests/e2e-mobile/*` (serwer `server.ts`
   z aplikacją i `FakeDrive`, `seedDrive`); `FI_PHONE_BROWSER` (webkit), w przeglądarce testów `window.__FI_PHONE_TEST__`.
+- Ekrany komputera na telefonie (iD, T580–T584): ekran w trybie `compact` ma `data-touch` na korzeniu (reguły w
+  `phone.css`: cele ≥ 44 pt, teksty ≥ 11 pt, kwoty `nowrap`) – nowy ekran dostaje ten atrybut i sprawdza go test
+  `smallTargets` z `phone-id.spec.ts`; `Modal` na telefonie to arkusz od dołu z „×” (dotknięcie obok nie zamyka, pole
+  w toku zapisuje się przed zamknięciem); `Field stacked` – etykieta nad polem; szkic formularza w arkuszu: „×” zostawia
+  go, „Anuluj” kasuje; akcja piszące pieniądze (płatność, przeniesienie, nowy rekord) – `useTapGuard` (`lib/tapGuard.ts`,
+  900 ms), nie goły `onClick`; bez słów o klawiszach i przeciąganiu (`NO_KEYS` w E2E). Zrzuty dla użytkownika:
+  `FI_PHONE_SHOTS=1` + `phone-id-shots.spec.ts` (poza repo).
 - Instalacja i wydanie: `docs/iphone.md`, CI `ios` / `ios-release` (`.ipa`, `altstore.json`); plan grup iA–iE i
   pozycje IP… w `docs/plan.md`.
 

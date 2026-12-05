@@ -3,7 +3,7 @@
  * name and amount from ICTTJ) and the own ones – on one priority list (drag, or the arrows), each with its money
  * against its target, its month and the ETA at the pace of the last months.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { glossaryOf } from '@shared/glossary'
 import { addMonths, monthsBetween } from '@shared/calc/dates'
 import { goalInstallment, ratedIn } from '@shared/calc/fleet'
@@ -24,6 +24,8 @@ import { revealField } from '../../lib/reveal'
 import { Columns } from '../../components/layout'
 import { Badge, Empty, NameInput, Panel, Toggle, cx } from '../../components/ui'
 import { Modal } from '../../components/Modal'
+import { CompactContext } from '../../components/compact'
+import { useTapGuard } from '../../lib/useTapGuard'
 import { countLabel, monthGenLabel, monthLabel } from '../../lib/format'
 import { addGoal, archiveGoal, moveGoal, moveGoalMoney, patchGoal, setGoalRate, type GoalMoneyTarget } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
@@ -32,6 +34,8 @@ import { useFocusRecord } from '../../components/focus'
 const zl = (g: number) => `${plnText(g)} zł`
 
 export function StarMapPage() {
+  // The phone (iD): cards without dragging (the order by ↑ ↓), the new goal and the money's move in sheets.
+  const compact = useContext(CompactContext)
   const fleet = useFleet()
   const goalsAll = useRecordList('goals')
   const readOnly = useFolderLocked()
@@ -77,11 +81,11 @@ export function StarMapPage() {
   const inArchived = archived.reduce((n, g) => n + (amounts.get(g.id) ?? 0), 0)
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-starmap">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
+    <div className="flex h-full min-h-0 flex-col" data-testid="page-starmap" data-touch={compact ? '' : undefined}>
+      <div className={cx('flex shrink-0 items-center gap-3 border-b border-line px-4 py-2', compact && 'flex-wrap gap-y-0.5')}>
         <h1 className="text-[15px] font-medium text-fg-strong">Mapa gwiezdna</h1>
         <span className="text-[12px] text-muted">cele – układy gwiezdne</span>
-        <span className="flex-1" />
+        <span className={compact ? 'basis-full' : 'flex-1'} />
         <span className="text-[12px] text-muted">
           w celach <span className="num text-fg-strong" data-testid="starmap-total">{zl(total)}</span>
           {inArchived > 0 && <span className="text-dim"> (w tym zarchiwizowane {zl(inArchived)})</span>}
@@ -147,16 +151,18 @@ export function StarMapPage() {
                       onArchive={() => archiveOrAsk(g)}
                     />
                   ))}
-                  <div
-                    className={cx('h-[18px]', dragged && 'border-t border-dashed border-accent/60')}
-                    onDragOver={(e) => dragged && e.preventDefault()}
-                    onDrop={() => {
-                      if (dragged) moveGoal(dragged, null)
-                      setDragged(null)
-                    }}
-                  />
+                  {!compact && (
+                    <div
+                      className={cx('h-[18px]', dragged && 'border-t border-dashed border-accent/60')}
+                      onDragOver={(e) => dragged && e.preventDefault()}
+                      onDrop={() => {
+                        if (dragged) moveGoal(dragged, null)
+                        setDragged(null)
+                      }}
+                    />
+                  )}
                   <p className="text-[11px] text-dim">
-                    Nadwyżka ponad pełny kadłub wypełnia cele w tej kolejności. Wypłata z puli Cele w ICTTJ idzie najpierw do celów z prognozy ICTTJ, potem do
+                    Nadwyżka ponad pełny kadłub wypełnia cele w tej kolejności{compact ? ' (kolejność zmieniasz strzałkami ↑ ↓ przy celu)' : ''}. Wypłata z puli Cele w ICTTJ idzie najpierw do celów z prognozy ICTTJ, potem do
                     własnych.
                   </p>
                 </div>
@@ -166,7 +172,7 @@ export function StarMapPage() {
               <Panel title={`Zarchiwizowane (${archived.length})`} name="Zarchiwizowane" testId="starmap-archived">
                 <div className="flex flex-col text-[12px]">
                   {archived.map((g) => (
-                    <div key={g.id} className="flex items-baseline gap-2 border-b border-line/60 py-1 last:border-b-0" data-testid="starmap-archived-row" data-focus={`goal:${g.id}`}>
+                    <div key={g.id} className={cx('flex items-baseline gap-2 border-b border-line/60 py-1 last:border-b-0', compact && 'flex-wrap items-center gap-y-0')} data-testid="starmap-archived-row" data-focus={`goal:${g.id}`}>
                       <span className="min-w-0 flex-1 truncate">{g.name}</span>
                       {g.source === 'ictj' ? <span className="text-[11px] text-dim">poza wybranym scenariuszem ICTTJ</span> : null}
                       <span className="num text-muted">{zl(amounts.get(g.id) ?? 0)}</span>
@@ -206,7 +212,10 @@ export function StarMapPage() {
             </Panel>
             <Panel title="Prognoza ICTTJ">
               <div className="flex flex-col gap-1 text-[12px]">
-                {snap.status !== 'ok' ? (
+                {snap.status !== 'ok' && compact ? (
+                  // ICTTJ's folder is read on a computer (Ustawienia are there too): the goals of the scenario come in the records.
+                  <span className="text-muted">Folder ICTTJ jest odczytywany na komputerze – cele z prognozy (jeśli są) widać na liście.</span>
+                ) : snap.status !== 'ok' ? (
                   <button className="self-start text-left text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'settings', tab: 'ictj' })}>
                     {snap.status === 'off' ? 'Folder ICTTJ niewybrany – Ustawienia → ICTTJ ›' : `ICTTJ: ${snap.message ?? 'niedostępny'} ›`}
                   </button>
@@ -261,6 +270,9 @@ function GoalMoneyDialog({
   amounts: ReadonlyMap<string, number>
   onClose: () => void
 }) {
+  const compact = useContext(CompactContext)
+  // Money moves once whatever the taps.
+  const once = useTapGuard()
   const [to, setTo] = useState<'shields' | 'goal' | 'stay'>('shields')
   const [goalTo, setGoalTo] = useState(others[0]?.id ?? '')
   const [moveAmount, setMoveAmount] = useState<number | null>(amount)
@@ -269,13 +281,14 @@ function GoalMoneyDialog({
   const dest = to === 'goal' ? (others.find((g) => g.id === goalTo) ?? null) : null
   const destHas = dest ? (amounts.get(dest.id) ?? 0) : 0
   const over = dest && chosenAmount > 0 ? overTarget({ amount: destHas, target: dest.target }, chosenAmount) : null
-  const confirm = () => {
-    if (to === 'goal' && !goalTo) return toast('Wybierz cel.', 'error')
-    if (to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount)) return toast(`Podaj kwotę od 0,01 zł do ${zl(amount)}.`, 'error')
-    if (archive) archiveGoal(goal, true, target ? { to: target, amount: chosenAmount } : null)
-    else if (target) moveGoalMoney(goal, target, chosenAmount)
-    onClose()
-  }
+  const confirm = () =>
+    once(() => {
+      if (to === 'goal' && !goalTo) return toast('Wybierz cel.', 'error')
+      if (to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount)) return toast(`Podaj kwotę od 0,01 zł do ${zl(amount)}.`, 'error')
+      if (archive) archiveGoal(goal, true, target ? { to: target, amount: chosenAmount } : null)
+      else if (target) moveGoalMoney(goal, target, chosenAmount)
+      onClose()
+    })
   return (
     <Modal
       title={archive ? `Archiwizacja celu „${goal.name}”` : `Środki celu „${goal.name}”`}
@@ -299,7 +312,7 @@ function GoalMoneyDialog({
           W celu jest <span className="num text-fg-strong">{zl(amount)}</span>.{archive ? ' Od dziś nie trafią do niego nowe pieniądze. Co z tymi, które są?' : ' Dokąd i ile przenieść?'}
         </p>
         {to !== 'stay' && (
-          <label className="flex items-center gap-2">
+          <label className={cx('flex items-center gap-2', compact && 'flex-wrap')}>
             <span className="text-muted">Kwota do przeniesienia</span>
             <AmountField className="h-[24px] w-[120px]" value={moveAmount} onChange={setMoveAmount} aria-label="Kwota do przeniesienia" data-testid="starmap-money-amount" />
             <span className="text-muted">zł</span>
@@ -394,6 +407,9 @@ function GoalRow({
   // Written by a newer version of the app (B67): looked at, not changed here.
   const newer = useEntryNewer('goals', g.id)
   const readOnly = folderLocked || newer
+  // The phone: no dragging (the finger scrolls), the order by the arrows; the badges under the name.
+  const compact = useContext(CompactContext)
+  const indent = compact ? 'pl-[30px]' : 'pl-[26px]'
   const ictj = g.source === 'ictj'
   const noTarget = g.target <= 0
   const reached = !noTarget && amount >= g.target
@@ -401,10 +417,29 @@ function GoalRow({
   const late = goalLate({ amount, target: g.target, deadline: g.deadline }, eta, pace, month)
   // An ICTTJ goal without a price (N46): ICTTJ's rule – everything of the pool Cele in its month.
   const allIn = ictj && g.ictj != null && g.ictj.amount == null
+  const badges = (
+    <>
+      {ictj && (
+        <Badge tone="accent" title={scenario ? `Cel scenariusza „${scenario}” w ICTTJ (tylko do odczytu)` : 'Cel z prognozy ICTTJ (tylko do odczytu)'}>
+          ICTTJ
+        </Badge>
+      )}
+      {dol && (
+        <Badge title="Draw on Liquidity – tu popłynie następna dostawa do celów" data-testid="starmap-dol">
+          DOL
+        </Badge>
+      )}
+      {dolPool && (
+        <Badge title="Następna wypłata z puli Cele w ICTTJ trafi najpierw tutaj – do pierwszego niepełnego celu z prognozy ICTTJ" data-testid="starmap-dol-pool">
+          DOL · pula Cele
+        </Badge>
+      )}
+    </>
+  )
   return (
     <div
       className={cx('flex flex-col gap-1 border-b border-line/60 px-1 py-1.5 last:border-b-0', dragging && 'opacity-40')}
-      draggable={!readOnly}
+      draggable={!readOnly && !compact}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
         onDragStart()
@@ -420,7 +455,7 @@ function GoalRow({
       data-focus={`goal:${g.id}`}
     >
       <div className="flex items-center gap-2">
-        <span className="num w-[18px] cursor-grab text-[11px] text-dim" title="Przeciągnij, żeby zmienić kolejność">
+        <span className={cx('num text-[11px] text-dim', compact ? 'w-[22px] text-[12px]' : 'w-[18px] cursor-grab')} title={compact ? undefined : 'Przeciągnij, żeby zmienić kolejność'}>
           {index + 1}
         </span>
         {ictj || readOnly ? (
@@ -428,31 +463,18 @@ function GoalRow({
         ) : (
           <NameInput className="h-[24px] min-w-0 flex-1" value={g.name} maxLength={80} emptyMessage="Cel musi mieć nazwę." onChange={(name) => patchGoal(g.id, { name })} aria-label="Nazwa celu" />
         )}
-        {ictj && (
-          <Badge tone="accent" title={scenario ? `Cel scenariusza „${scenario}” w ICTTJ (tylko do odczytu)` : 'Cel z prognozy ICTTJ (tylko do odczytu)'}>
-            ICTTJ
-          </Badge>
-        )}
-        {dol && (
-          <Badge title="Draw on Liquidity – tu popłynie następna dostawa do celów" data-testid="starmap-dol">
-            DOL
-          </Badge>
-        )}
-        {dolPool && (
-          <Badge title="Następna wypłata z puli Cele w ICTTJ trafi najpierw tutaj – do pierwszego niepełnego celu z prognozy ICTTJ" data-testid="starmap-dol-pool">
-            DOL · pula Cele
-          </Badge>
-        )}
+        {!compact && badges}
         <span className="flex gap-0.5">
-          <button className="btn btn-ghost h-[20px] px-1 text-[11px]" disabled={readOnly || index === 0} onClick={() => moveUp(g.id)} title="Wyżej" data-testid="starmap-up">
-            ▲
+          <button className={cx('btn btn-ghost h-[20px] px-1 text-[11px]', compact && 'border-line-strong text-[18px]')} disabled={readOnly || index === 0} onClick={() => moveUp(g.id)} title="Wyżej" aria-label="Wyżej" data-testid="starmap-up">
+            {compact ? '↑' : '▲'}
           </button>
-          <button className="btn btn-ghost h-[20px] px-1 text-[11px]" disabled={readOnly || index === count - 1} onClick={() => moveDown(g.id)} title="Niżej" data-testid="starmap-down">
-            ▼
+          <button className={cx('btn btn-ghost h-[20px] px-1 text-[11px]', compact && 'border-line-strong text-[18px]')} disabled={readOnly || index === count - 1} onClick={() => moveDown(g.id)} title="Niżej" aria-label="Niżej" data-testid="starmap-down">
+            {compact ? '↓' : '▼'}
           </button>
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[26px]">
+      {compact && (ictj || dol || dolPool) && <div className={cx('flex flex-wrap items-center gap-1', indent)}>{badges}</div>}
+      <div className={cx('flex flex-wrap items-center gap-x-2 gap-y-1', indent)}>
         <span className="num whitespace-nowrap text-fg-strong" data-testid="starmap-amount">
           {zl(amount)}
         </span>
@@ -514,7 +536,7 @@ function GoalRow({
         )}
         <HistoryButton kind="goals" id={g.id} current={g} variant="icon" />
       </div>
-      <div className="pl-[26px]">
+      <div className={indent}>
         <Meter value={amount} max={noTarget ? null : g.target} />
         {g.deadline && !noTarget && !reached && <GoalCourse goal={g} amount={amount} pace={pace} month={month} readOnly={readOnly} />}
         <NewerNote show={newer} />
@@ -608,33 +630,69 @@ function orderedIds(): string[] {
 function NewGoal({ readOnly, onDone }: { readOnly: boolean; onDone: () => void }) {
   // Kept while another screen is looked at (N36).
   const [g, setG, clearG] = useDraft<{ name: string; target: number | null; deadline: string }>('starmap:newGoal', () => ({ name: '', target: null, deadline: '' }))
+  // The phone: a sheet – „×” closes it keeping the typed words, „Anuluj” drops them; a goal is added once whatever the taps.
+  const compact = useContext(CompactContext)
+  const once = useTapGuard()
   const { name, target, deadline } = g
   const setName = (v: string) => setG((x) => ({ ...x, name: v }))
   const setTarget = (v: number | null) => setG((x) => ({ ...x, target: v }))
   const setDeadline = (v: string) => setG((x) => ({ ...x, deadline: v }))
-  const add = () => {
-    if (!name.trim()) return toast('Podaj nazwę celu.', 'error')
-    if (!target || target <= 0) return toast('Podaj kwotę celu.', 'error')
-    addGoal({ name, target, deadline: deadline || null })
-    toast(`Nowy cel „${name.trim()}” na końcu listy.`, 'success')
-    clearG()
-    onDone()
-  }
-  return (
-    <Panel title="Nowy cel" testId="starmap-new">
-      <div className="flex flex-col gap-2 text-[12px]">
-        <input className="input h-[26px]" placeholder="Nazwa, np. Rower" value={name} maxLength={80} disabled={readOnly} onChange={(e) => setName(e.currentTarget.value)} data-testid="starmap-new-name" />
-        <div className="flex items-center gap-2">
-          <AmountField className="h-[26px] w-[130px]" value={target} allowEmpty onChange={setTarget} aria-label="Kwota nowego celu" data-testid="starmap-new-target" />
-          <fieldset disabled={readOnly} className="contents">
-            <MonthField className="h-[26px] w-[150px]" value={deadline || null} allowEmpty placeholder="Termin RRRR-MM" onChange={(m) => setDeadline(m ?? '')} aria-label="Termin nowego celu" data-testid="starmap-new-deadline" />
-          </fieldset>
-        </div>
+  const add = () =>
+    once(() => {
+      if (!name.trim()) return toast('Podaj nazwę celu.', 'error')
+      if (!target || target <= 0) return toast('Podaj kwotę celu.', 'error')
+      addGoal({ name, target, deadline: deadline || null })
+      toast(`Nowy cel „${name.trim()}” na końcu listy.`, 'success')
+      clearG()
+      onDone()
+    })
+  const fields = (
+    <div className="flex flex-col gap-2 text-[12px]">
+      <input className="input h-[26px]" placeholder="Nazwa, np. Rower" value={name} maxLength={80} disabled={readOnly} onChange={(e) => setName(e.currentTarget.value)} data-testid="starmap-new-name" />
+      <div className={cx('flex items-center gap-2', compact && 'flex-wrap')}>
+        <AmountField className="h-[26px] w-[130px]" value={target} allowEmpty onChange={setTarget} aria-label="Kwota nowego celu" data-testid="starmap-new-target" />
+        <fieldset disabled={readOnly} className="contents">
+          <MonthField className="h-[26px] w-[150px]" value={deadline || null} allowEmpty placeholder="Termin RRRR-MM" onChange={(m) => setDeadline(m ?? '')} aria-label="Termin nowego celu" data-testid="starmap-new-deadline" />
+        </fieldset>
+      </div>
+      {!compact && (
         <button className="btn btn-accent h-[26px] self-start" disabled={readOnly} onClick={add} data-testid="starmap-new-add">
           Dodaj cel
         </button>
-        <p className="text-[11px] text-dim">Nowy cel trafia na koniec listy; kolejność zmienisz przeciąganiem albo strzałkami.</p>
-      </div>
+      )}
+      <p className="text-[11px] text-dim">Nowy cel trafia na koniec listy; kolejność zmienisz {compact ? 'strzałkami ↑ ↓ przy celu' : 'przeciąganiem albo strzałkami'}.</p>
+    </div>
+  )
+  if (compact)
+    return (
+      <Modal
+        title="Nowy cel"
+        onClose={onDone}
+        testId="starmap-new"
+        footer={
+          <>
+            <button className="btn btn-accent" disabled={readOnly} onClick={add} data-testid="starmap-new-add">
+              Dodaj cel
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                clearG()
+                onDone()
+              }}
+              data-testid="starmap-new-cancel"
+            >
+              Anuluj
+            </button>
+          </>
+        }
+      >
+        {fields}
+      </Modal>
+    )
+  return (
+    <Panel title="Nowy cel" testId="starmap-new">
+      {fields}
     </Panel>
   )
 }
