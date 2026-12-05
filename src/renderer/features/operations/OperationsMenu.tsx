@@ -196,7 +196,7 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
   const navRef = useRef(nav)
   navRef.current = nav
   // Where the mouse last sat (starts at the click's opening point, or the last known pointer position when opened by
-  // keyboard): updated only after `realHover` checks a move.
+  // keyboard): follows every change of the pointer's position (the window `mousemove`).
   const lastMouse = useRef<{ x: number; y: number } | null>(initialMouse(at, pointerAt))
   const rootRef = useRef(root)
   rootRef.current = root
@@ -232,10 +232,19 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
       setNav(r.nav)
       if (r.run) void runRef.current(r.run)
     }
+    // The hover follows the pointer's position, not the event's target or order: on Linux a jump can deliver its `mousemove`
+    // to the item just left, before the `mouseover` of the new one (T570). Only a changed position counts (`realHover`) –
+    // a list shifting under a resting pointer sends the same coordinates and must not take the focus from the search field.
     const onMove = (e: MouseEvent) => {
+      if (!realHover(lastMouse.current, e.clientX, e.clientY)) return
       lastMouse.current = { x: e.clientX, y: e.clientY }
+      const item = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>('button[data-menu-item][data-menu-depth]')
+      if (!item || item.disabled || !box.current?.contains(item)) return
+      const depth = Number(item.dataset.menuDepth)
+      const id = item.dataset.menuItem
+      if (id) setNav((n) => hoverItem(rootRef.current, n, depth, id))
     }
-    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mousemove', onMove, true)
     window.addEventListener('mousedown', onDown, true)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', closeOperationsMenu)
@@ -243,7 +252,7 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('wheel', onScroll, true)
     return () => {
-      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mousemove', onMove, true)
       window.removeEventListener('mousedown', onDown, true)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', closeOperationsMenu)
@@ -275,11 +284,6 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
       }
       const open = node.type === 'sub' && nav.path[depth] === node.id
       const mark = node.type === 'leaf' ? node.mark : undefined
-      const onPointer = (e: { clientX: number; clientY: number }) => {
-        if (!realHover(lastMouse.current, e.clientX, e.clientY)) return
-        lastMouse.current = { x: e.clientX, y: e.clientY }
-        setNav((n) => hoverItem(root, n, depth, node.id))
-      }
       return (
         <button
           key={node.id}
@@ -288,6 +292,7 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
           disabled={!!node.disabled}
           title={node.disabled}
           data-menu-item={node.id}
+          data-menu-depth={depth}
           data-testid={`operations-menu-${node.id}`}
           data-state={mark ?? 'off'}
           data-open={open ? '1' : undefined}
@@ -296,11 +301,6 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
             (open || nav.focus === node.id) && !node.disabled && 'bg-hover',
             node.type === 'leaf' && node.danger && 'text-down'
           )}
-          // Only when the mouse itself moved (`realHover`): a list that shifts under a resting pointer enters its items at
-          // the same coordinates, and must not take the focus (nor the Enter) from the field typed in. When opened by keyboard
-          // before any pointer move is known, an initial `mouseenter` from mounting under the cursor is ignored too.
-          onMouseEnter={at.byKey && !lastMouse.current ? undefined : onPointer}
-          onMouseMove={onPointer}
           onClick={() => {
             if (node.type === 'sub') setNav((n) => hoverItem(root, n, depth, node.id))
             else void run(node)

@@ -48,3 +48,6 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T569** (05.12.2026) `scripts/check-code.mjs`: regexy, których iOS 16.0 nie wczyta (lookbehind, flaga `v`) w `src`
   i w `out/mobile`; `tests/unit/ci-shape.test.ts` pilnuje kształtu `ci.yml`; reguły telefonu podzielone
   (`telefon.md`, `telefon-sync.md`, `telefon-ekrany.md`).
+- **T588** (05.12.2026) Menu PPM: najechanie wyznaczane z pozycji wskaźnika (`elementFromPoint` w `mousemove` na `window`,
+  `data-menu-depth`), bez `mouseenter` / `mousemove` pozycji – na Linuksie `mousemove` trafiał w poprzednią pozycję przed
+  `mouseover` nowej i najechanie przepadało (niestabilne `u5-fields.spec.ts:101`; jak RD T4830).
