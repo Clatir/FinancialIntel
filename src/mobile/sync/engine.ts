@@ -3,10 +3,27 @@
  * delta), the changes made here go up (each with the version it replaces). The same file changed on a computer and
  * here before either saw the other's: OneDrive keeps the computer's version, the phone's goes beside it as a copy
  * (`…-telefon-<czas>.json`) – Synchronizacja on the computer shows both (nothing is lost, the choice is made there).
+ *
+ * 1.22.0 (adapted from RegulatedDay src/mobile/sync/engine.ts @ eb54cd3, its review of the phone): the mirror's IndexedDB
+ * writes never stop the sync's work and never let the delta link run ahead of them (T570, T571); this phone's own upload
+ * whose answer was lost is no other device's change (`base`, `sent` – T572); the ids of OneDrive Personal in either case,
+ * a file without a download link, a file OneDrive refuses to give, the same item twice in a delta and a file moved out of
+ * the folder without a word (the whole folder listed once a day) – T573.
+ *
+ * The review R1 of 1.22.0: every upload not confirmed is known (`sent` – a list, T572); a file OneDrive refuses in a push is
+ * that file's failure, the other changes still go (`failed`); the folders a failed pull learned are learned again by the next
+ * one; the time of the whole listing is kept in memory too; only the data files count as changes waiting (`pendingIn`).
+ *
+ * The review R2 of 1.22.0: no removal goes after an upload refused in the same push (a record moved here keeps its old path there);
+ * an upload's 404 with the data folder itself gone stops the push (`RootGoneError`).
+ *
+ * The review R3 of 1.22.0: a push sends the changes first, the removals after them – none of a data file while a data file's upload
+ * was refused in it (`held`; the phone's presence refused holds nothing back); an upload's 404 is that upload's refusal at once.
  */
 import { isIgnoredPath, kindOfDir } from '@shared/paths'
-import type { Vfs, RemoteMeta, StoredEntry } from '../vfs/vfs'
-import { GraphError, type DriveItem, type GraphClient } from './graph'
+import { sha1Hex } from '../node/crypto'
+import { FsError, type Vfs, type RemoteMeta, type StoredEntry } from '../vfs/vfs'
+import { GraphError, idOf, isItemError, type DriveItem, type GraphClient } from './graph'
 import type { FolderNode, SyncPersistence } from './state'
 
 /** Where the data folder lives in the phone's mirror. */
@@ -31,14 +48,130 @@ export function mirrored(rel: string): boolean {
 /** A record or the settings (a conflict there is kept as a copy); presence and history are the phone's own. */
 const isDataFile = (rel: string): boolean => !isIgnoredPath(rel) && kindOfDir(rel) != null
 
+/** The hash of a content in step with OneDrive (`StoredEntry.base`, T572): kept for records and the settings only. */
+const baseOf = (rel: string, bytes: Uint8Array): string | null => (isDataFile(rel) ? sha1Hex(bytes) : null)
+
+/**
+ * The most uploads not confirmed a file keeps (T572): two changes sent while the answers were lost (offline, the app suspended)
+ * are each this phone's own; past this many the oldest goes (its version there, if it landed, would be taken for a computer's –
+ * a copy beside it, nothing lost).
+ */
+export const MAX_SENT = 8
+
+/** The uploads of a file not confirmed (a single hash of a build before the list – as a list of it). */
+function sentOf(e: StoredEntry | undefined): readonly string[] {
+  const sent = e?.sent as readonly string[] | string | null | undefined
+  return Array.isArray(sent) ? sent : typeof sent === 'string' ? [sent] : []
+}
+
+/**
+ * The changes made here not on OneDrive yet – of the data files only (records, the settings): the phone's presence and other
+ * files of its own go up too, but signing out loses nothing of the user's with them (`.presence/` – review R1).
+ */
+export function pendingIn(vfs: Vfs): number {
+  return vfs.dirtyEntries().filter((e) => {
+    const rel = relOf(e.path)
+    return rel != null && isDataFile(rel)
+  }).length
+}
+
+/**
+ * OneDrive's version of a record with a change made here (or removed here) is no other device's change (T572): the same item
+ * with the content the change was made on (`base`) or one of this phone's own uploads whose answers were lost (`sent`) – a
+ * record made here, no item known yet (its first upload landed, the answer lost): a content it sent. The hash when it is so.
+ */
+function ownVersion(rel: string, e: StoredEntry, meta: RemoteMeta, bytes: Uint8Array): string | null {
+  if (!isDataFile(rel)) return null
+  const known = e.meta ? (e.meta.id === meta.id ? [e.base, ...sentOf(e)] : []) : [...sentOf(e)]
+  if (!known.some((h) => h != null)) return null
+  const hash = sha1Hex(bytes)
+  return known.includes(hash) ? hash : null
+}
+
 const stampOf = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i])
 
 const metaOf = (item: DriveItem): RemoteMeta => ({ id: item.id, eTag: item.eTag ?? '', cTag: item.cTag ?? null })
 
+/**
+ * A version tag in the form it is compared in (T573): OneDrive Personal's tag is `a` + base64 of `<id>.<version>` – the id
+ * given in one case or the other changes the whole base64; decoded, its id in `idOf`'s form. A tag of a GUID: its case means
+ * nothing. Other tags as they came.
+ */
+export function tagKey(tag: string): string {
+  if (/^"?(c:)?\{[0-9a-f-]+\},\d+"?$/i.test(tag)) return tag.toLowerCase()
+  const m = /^"?a([A-Za-z0-9+/_-]+=*)"?$/.exec(tag)
+  if (!m) return tag
+  try {
+    const text = atob(m[1]!.replace(/-/g, '+').replace(/_/g, '/'))
+    // The cTag's text has a prefix (`t:<id>.<ticks>`): the id after it.
+    const v = /^([a-z]:)?(.+)\.(\d+)$/i.exec(text)
+    return v && v[2]!.includes('!') ? `a:${(v[1] ?? '').toLowerCase()}${idOf(v[2]!)}.${v[3]}` : tag
+  } catch {
+    return tag
+  }
+}
+
+/** Two version tags of one item (`tagKey`). */
+export const sameTag = (a: string | undefined | null, b: string | undefined | null): boolean => a === b || (a != null && b != null && tagKey(a) === tagKey(b))
+
 /** The same content as known (cTag – a rename changes only the eTag). */
-const sameVersion = (meta: RemoteMeta, item: DriveItem): boolean => (item.cTag && meta.cTag ? item.cTag === meta.cTag : item.eTag === meta.eTag)
+const sameVersion = (meta: RemoteMeta, item: DriveItem): boolean => (item.cTag && meta.cTag ? sameTag(item.cTag, meta.cTag) : sameTag(item.eTag, meta.eTag))
+
+/** The same item more than once in one delta (Graph: „use the last occurrence”): each once, in the order of its last. */
+function lastOccurrences(items: readonly DriveItem[]): DriveItem[] {
+  const last = new Map<string, DriveItem>()
+  for (const it of items) {
+    last.delete(it.id)
+    last.set(it.id, it)
+  }
+  return [...last.values()]
+}
+
+/**
+ * The IndexedDB write of the sync's change of the mirror (memory has it at once – `Vfs`): its failure never stops the sync's
+ * work – the other changes still go up, a conflict keeps its copy (T570); the pull's or the push's end (`Vfs.flushed`) says
+ * it, the write goes again with the next one (T571). A failure of the file system itself (no such folder) is no storage's.
+ */
+const memoryFirst = (write: Promise<void>): Promise<void> =>
+  write.catch((e: unknown) => {
+    if (e instanceof FsError) throw e
+  })
+
+/** The files whose download OneDrive refused (`RetryDownload[]`): asked for again in the next pull (T573). */
+const RETRY_KEY = 'retryDownloads'
+
+/** When the folder was last listed whole (ISO, the phone's clock – T573). */
+const FULL_KEY = 'lastFull'
+
+/**
+ * The longest time between two listings of the whole folder (T573): the delta of OneDrive Personal says nothing of a file
+ * moved out of the folder – the whole list does (what it lacks is gone there).
+ */
+export const FULL_EVERY_MS = 24 * 3_600_000
+
+interface RetryDownload {
+  /** The OneDrive item. */
+  id: string
+  /** Its path when refused (what the user reads). */
+  rel: string
+}
+
+/** A file of the folder OneDrive refused to give in a pull (asked for again in the next one). */
+export interface FailedFile {
+  rel: string
+  message: string
+}
+
+/** What the user reads of a file OneDrive refused to give (Graph's own text is English). */
+function fileErrorText(e: GraphError): string {
+  if (e.code === 'noDownloadUrl') return 'OneDrive nie podał treści pliku'
+  if (e.status === 403) return 'OneDrive odmówił dostępu'
+  if (e.status === 423) return 'plik zablokowany na OneDrive'
+  if (e.status === 404) return 'brak folderu albo pliku na OneDrive'
+  return `OneDrive odpowiedział błędem ${e.status}`
+}
 
 export class RootGoneError extends Error {
   constructor() {
@@ -52,11 +185,17 @@ export interface PullResult {
   changed: string[]
   /** Copies made of this phone's changes that met the computer's. */
   copies: string[]
+  /** Files OneDrive refused to give (the rest came; they are asked for again in the next pull – T573). */
+  failed: FailedFile[]
 }
 
 export interface PushResult {
   sent: number
   copies: string[]
+  /** Changes OneDrive refused (locked, no access, its version not given…): they stay to be sent, the rest went (review R1). */
+  failed: FailedFile[]
+  /** Removals of data files held back for the next run – a data file's upload was refused in this push (review R3). */
+  held: number
 }
 
 export interface EngineDeps {
@@ -84,13 +223,22 @@ export class SyncEngine {
   private paths = new Map<string, string | null>()
   private readonly now: () => Date
   private readonly parallel: number
+  /** The data folder's item, in the form of `idOf` (T573). */
+  private readonly rootId: string
+  /**
+   * When this engine last listed the whole folder (ms, the phone's clock): kept in memory too – a pull whose files the phone's
+   * storage refuses never saves it, and the next one would list the whole folder again every 30 s (review R1).
+   */
+  private fullAt: number | null = null
 
   constructor(private readonly d: EngineDeps) {
     this.now = d.now ?? (() => new Date())
     this.parallel = d.parallel ?? 8
+    this.rootId = idOf(d.rootId)
   }
 
   async init(): Promise<void> {
+    await this.normalizeIds()
     this.folders.clear()
     for (const f of await this.d.state.loadFolders()) this.folders.set(f.id, f)
     this.byId.clear()
@@ -101,9 +249,43 @@ export class SyncEngine {
     this.paths.clear()
   }
 
-  /** Local changes still to go up. */
+  /**
+   * The state kept by an earlier version with ids as they came (T573): brought to `idOf`'s form – the folders (a twin kept
+   * already in the new form wins), the marks of the mirror's files, the downloads to try again. First of all the delta link
+   * goes: the changes the old form could not place were passed by it – the next pull lists the folder whole.
+   */
+  private async normalizeIds(): Promise<void> {
+    const folders = await this.d.state.loadFolders()
+    const isStale = (f: FolderNode) => f.id !== idOf(f.id) || (f.parentId != null && f.parentId !== idOf(f.parentId))
+    const stale = folders.filter(isStale)
+    const metas = this.d.vfs.entriesUnder(MIRROR).filter((e) => e.meta && e.meta.id !== idOf(e.meta.id))
+    const retry = (await this.d.state.get<RetryDownload[]>(RETRY_KEY)) ?? []
+    const staleRetry = retry.some((r) => r.id !== idOf(r.id))
+    if (!stale.length && !metas.length && !staleRetry) return
+    await this.d.state.set('deltaLink', undefined)
+    const current = new Set(folders.filter((f) => !isStale(f)).map((f) => f.id))
+    if (stale.length)
+      await this.d.state.saveFolders(
+        stale.filter((f) => !current.has(idOf(f.id))).map((f) => ({ ...f, id: idOf(f.id), parentId: f.parentId == null ? null : idOf(f.parentId) })),
+        stale.filter((f) => f.id !== idOf(f.id)).map((f) => f.id)
+      )
+    // The marks in memory all at once, kept in one IndexedDB write (review R1): a refusal never leaves some of them in the old
+    // form; one write that failed goes again in `flushed` – still refused, the start of the sync fails with the storage's words
+    // (the next run reads the state again; the marks are right in memory by then).
+    if (metas.length) {
+      await Promise.all(metas.map((e) => memoryFirst(this.d.vfs.setMeta(e.path, { ...e.meta!, id: idOf(e.meta!.id) }))))
+      await this.d.vfs.flushed()
+    }
+    if (staleRetry)
+      await this.d.state.set(
+        RETRY_KEY,
+        retry.map((r) => ({ ...r, id: idOf(r.id) }))
+      )
+  }
+
+  /** The changes made here still to go up – the data files' (`pendingIn`). */
   pending(): number {
-    return this.d.vfs.dirtyEntries().filter((e) => relOf(e.path) != null).length
+    return pendingIn(this.d.vfs)
   }
 
   private write(rels: string[], fn: () => Promise<void>): Promise<void> {
@@ -112,7 +294,7 @@ export class SyncEngine {
 
   private folderPath(id: string | undefined): string | null {
     if (!id) return null
-    if (id === this.d.rootId) return ''
+    if (id === this.rootId) return ''
     const known = this.paths.get(id)
     if (known !== undefined) return known
     const f = this.folders.get(id)
@@ -141,25 +323,40 @@ export class SyncEngine {
 
   /**
    * OneDrive's version of a file taken here. A change made here and not sent yet: the same content – only the mark goes;
-   * another one – this phone's version is kept as a copy (a record or the settings) and OneDrive's becomes the file.
+   * a record's version that is the content the change (or removal) was made on or this phone's own upload whose answer was
+   * lost (`base`, `sent` – T572) – only its item learned, the change goes over it; another one – this phone's version is kept
+   * as a copy (a record or the settings) and OneDrive's becomes the file. The copy and OneDrive's version are laid in memory in
+   * one turn, their IndexedDB writes awaited after: a change of the file made while a write waits stays a change made here.
    */
   private async takeRemote(rel: string, bytes: Uint8Array, meta: RemoteMeta, copies: string[]): Promise<void> {
     const abs = absOf(rel)
     const e = this.d.vfs.get(abs)
+    // Another item had this path (replaced on OneDrive by a new one): the old id no longer leads here.
+    if (e?.meta && e.meta.id !== meta.id && this.byId.get(e.meta.id) === rel) this.byId.delete(e.meta.id)
     if (e && e.dirty > 0) {
       if (e.data && sameBytes(e.data, bytes)) {
-        await this.d.vfs.markSynced(abs, e.dirty, meta)
         this.byId.set(meta.id, rel)
+        await memoryFirst(this.d.vfs.markSynced(abs, e.dirty, meta, baseOf(rel, bytes)))
+        return
+      }
+      const own = ownVersion(rel, e, meta, bytes)
+      if (own) {
+        this.byId.set(meta.id, rel)
+        await memoryFirst(this.d.vfs.rebase(abs, meta, own))
         return
       }
       if (e.data && isDataFile(rel)) {
         const copy = this.copyPath(rel)
-        await this.d.vfs.writeFile(absOf(copy), e.data)
+        const kept = this.d.vfs.writeFile(absOf(copy), e.data)
         copies.push(copy)
+        const taken = this.d.vfs.applyRemote(abs, bytes, meta, baseOf(rel, bytes))
+        this.byId.set(meta.id, rel)
+        await memoryFirst(Promise.all([kept, taken]).then(() => undefined))
+        return
       }
     }
-    await this.d.vfs.applyRemote(abs, bytes, meta)
     this.byId.set(meta.id, rel)
+    await memoryFirst(this.d.vfs.applyRemote(abs, bytes, meta, baseOf(rel, bytes)))
   }
 
   /** A file gone from OneDrive: gone here too – unless changed here since (it goes up again as a new file). */
@@ -168,31 +365,55 @@ export class SyncEngine {
     const e = this.d.vfs.get(abs)
     if (!e) return
     if (e.meta) this.byId.delete(e.meta.id)
-    if (e.dirty > 0 && e.data) await this.d.vfs.setMeta(abs, null)
-    else await this.d.vfs.applyRemote(abs, null, null)
+    await memoryFirst(e.dirty > 0 && e.data ? this.d.vfs.setMeta(abs, null) : this.d.vfs.applyRemote(abs, null, null))
   }
 
-  /** The changes of OneDrive since the last pull (everything the first time), each file read as it is there now. */
+  /**
+   * The changes of OneDrive since the last pull (everything the first time, and once a day – T573), each file read as it is
+   * there now. A file OneDrive refuses to give is reported (`failed`) and asked for again in the next pull; nothing of it is
+   * taken for removed.
+   */
   async pull(progress?: (done: number, total: number) => void): Promise<PullResult> {
-    let link = (await this.d.state.get<string>('deltaLink')) ?? null
+    const known = new Map(this.folders)
+    const kept = { folders: false }
+    try {
+      return await this.pullAll(kept, progress)
+    } catch (e) {
+      // The folders this pull learned and never kept (it failed before them – T571): forgotten here too. The next pull lists them
+      // again from the same delta link and keeps them; known only in memory, they would never be kept (review R1).
+      if (!kept.folders) {
+        this.folders.clear()
+        for (const [id, f] of known) this.folders.set(id, f)
+        this.paths = new Map()
+      }
+      throw e
+    }
+  }
+
+  private async pullAll(kept: { folders: boolean }, progress?: (done: number, total: number) => void): Promise<PullResult> {
+    const saved = (await this.d.state.get<string>('deltaLink')) ?? null
+    const keptFull = Date.parse((await this.d.state.get<string>(FULL_KEY)) ?? '')
+    const lastFull = Math.max(Number.isFinite(keptFull) ? keptFull : -Infinity, this.fullAt ?? -Infinity)
+    const due = !Number.isFinite(lastFull) || Math.abs(this.now().getTime() - lastFull) >= FULL_EVERY_MS
+    let link = due ? null : saved
     let full = !link
-    const items: DriveItem[] = []
+    const listed: DriveItem[] = []
     let deltaLink: string | null = null
     for (;;) {
       let page
       try {
-        page = await this.d.graph.delta(this.d.rootId, link)
+        page = await this.d.graph.delta(this.rootId, link)
       } catch (e) {
         // The link too old (410 resyncRequired): the whole folder listed again and compared.
         if (e instanceof GraphError && e.status === 410 && link) {
           link = null
           full = true
-          items.length = 0
+          listed.length = 0
           continue
         }
         throw e
       }
-      items.push(...page.value)
+      listed.push(...page.value)
       if (page['@odata.nextLink']) {
         link = page['@odata.nextLink']
         continue
@@ -200,6 +421,7 @@ export class SyncEngine {
       deltaLink = page['@odata.deltaLink'] ?? null
       break
     }
+    const items = lastOccurrences(listed)
 
     // The folders first (a file's path comes from them), the paths of the ones renamed or moved before and after.
     const before = new Map<string, string | null>()
@@ -207,7 +429,7 @@ export class SyncEngine {
     const folderDeletes: string[] = []
     const deletedFolders: string[] = []
     for (const it of items) {
-      if (it.id === this.d.rootId) {
+      if (it.id === this.rootId) {
         if (it.deleted) throw new RootGoneError()
         continue
       }
@@ -256,9 +478,11 @@ export class SyncEngine {
     const metaOnly: Array<{ rel: string; meta: RemoteMeta }> = []
     const seen = new Set<string>()
     const goneFolders = new Set(folderDeletes)
+    const removedIds = new Set<string>()
     for (const it of items) {
-      if (it.id === this.d.rootId || it.folder || goneFolders.has(it.id)) continue
+      if (it.id === this.rootId || it.folder || goneFolders.has(it.id)) continue
       if (it.deleted) {
+        removedIds.add(it.id)
         const rel = this.byId.get(it.id)
         if (rel) removals.add(rel)
         continue
@@ -284,6 +508,35 @@ export class SyncEngine {
         if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) removals.add(rel)
       }
 
+    // The files OneDrive refused to give before: asked for again (the delta brings them only when they change).
+    const retryBefore = (await this.d.state.get<RetryDownload[]>(RETRY_KEY)) ?? []
+    const retry = new Map<string, RetryDownload>()
+    const failed: FailedFile[] = []
+    const incoming = new Set(downloads.map((w) => w.rel))
+    for (const r of retryBefore) {
+      if (seen.has(r.id) || removedIds.has(r.id)) continue
+      let it: DriveItem | null
+      try {
+        it = await this.d.graph.item(r.id)
+      } catch (e) {
+        if (!isItemError(e)) throw e
+        retry.set(r.id, r)
+        failed.push({ rel: r.rel, message: fileErrorText(e) })
+        continue
+      }
+      if (!it?.file) continue
+      const rel = this.filePath(it)
+      if (rel == null || !mirrored(rel) || incoming.has(rel)) continue
+      const e = this.d.vfs.get(absOf(rel))
+      if (e?.data && e.meta && e.meta.id === it.id && sameVersion(e.meta, it)) continue
+      downloads.push({ item: it, rel })
+      incoming.add(rel)
+    }
+    // A file replaced on OneDrive by a new item of the name: the old one stays until the new one's content is here (a record
+    // never gone in between; a new one OneDrive refuses to give leaves the old one meanwhile).
+    const replaced = new Set([...removals].filter((rel) => incoming.has(rel)))
+    for (const rel of replaced) removals.delete(rel)
+
     const changed: string[] = []
     const copies: string[] = []
     const moved = moves.filter(([a, b]) => a !== b)
@@ -293,11 +546,11 @@ export class SyncEngine {
         async () => {
           for (const [a, b] of moved) {
             const meta = this.d.vfs.get(absOf(a))?.meta
-            await this.d.vfs.moveEntry(absOf(a), absOf(b))
+            await memoryFirst(this.d.vfs.moveEntry(absOf(a), absOf(b)))
             if (meta) this.byId.set(meta.id, b)
             changed.push(a, b)
           }
-          for (const m of metaOnly) await this.d.vfs.setMeta(absOf(m.rel), m.meta)
+          for (const m of metaOnly) await memoryFirst(this.d.vfs.setMeta(absOf(m.rel), m.meta))
         }
       )
     const dropped = [...removals].filter((rel) => mirrored(rel) || this.d.vfs.get(absOf(rel)))
@@ -311,30 +564,48 @@ export class SyncEngine {
 
     let done = 0
     progress?.(0, downloads.length)
+    // A download that stops the pull (no connection, the server's trouble) stops the whole pool at once: the pull is rejected
+    // now, the downloads still under way take no other file and say no progress.
+    let halted = false
     for (let i = 0; i < downloads.length; i += BATCH) {
       const batch = downloads.slice(i, i + BATCH)
-      const got = new Array<Uint8Array | null>(batch.length).fill(null)
+      const got = new Array<{ bytes: Uint8Array; item: DriveItem } | 'gone' | 'failed'>(batch.length).fill('failed')
       let next = 0
       const worker = async () => {
-        while (next < batch.length) {
+        while (!halted && next < batch.length) {
           const k = next++
+          const { item, rel } = batch[k]!
           try {
-            got[k] = await this.d.graph.download(batch[k]!.item)
+            const read = await this.d.graph.read(item)
+            if (halted) return
+            got[k] = read
           } catch (e) {
-            // Gone meanwhile: the next pull reports its removal.
-            if (e instanceof GraphError && (e.status === 404 || e.status === 410)) got[k] = null
-            else throw e
+            if (halted) return
+            // Gone meanwhile: the next pull reports its removal (a file it replaced goes now).
+            if (e instanceof GraphError && (e.status === 404 || e.status === 410)) got[k] = 'gone'
+            else if (isItemError(e)) {
+              // Refused (its content not given, no access…): never taken for removed – asked for again next time (T573).
+              retry.set(item.id, { id: item.id, rel })
+              failed.push({ rel, message: fileErrorText(e) })
+            } else {
+              halted = true
+              throw e
+            }
           }
           progress?.(++done, downloads.length)
         }
       }
       await Promise.all(Array.from({ length: Math.min(this.parallel, batch.length) }, worker))
-      const rels = batch.map((b) => b.rel)
+      const rels = batch.filter((b, k) => typeof got[k] === 'object' || (got[k] === 'gone' && replaced.has(b.rel))).map((b) => b.rel)
+      if (!rels.length) continue
       const before = copies.length
       await this.write(rels, async () => {
         for (let k = 0; k < batch.length; k++) {
-          const bytes = got[k]
-          if (bytes) await this.takeRemote(batch[k]!.rel, bytes, metaOf(batch[k]!.item), copies)
+          const read = got[k]!
+          const { rel } = batch[k]!
+          // The tags of the version read (written there after the delta listed it – its own, T572).
+          if (typeof read === 'object') await this.takeRemote(rel, read.bytes, metaOf(read.item), copies)
+          else if (read === 'gone' && replaced.has(rel)) await this.dropRemote(rel)
         }
       })
       // The copies made in this batch are read by the store too.
@@ -342,95 +613,197 @@ export class SyncEngine {
       changed.push(...rels)
     }
 
-    await this.d.state.saveFolders(folderPuts.filter((f) => this.folders.has(f.id)), folderDeletes)
+    if (full) this.fullAt = this.now().getTime()
+    // Every file of this pull kept in IndexedDB first (T571): the folders, the downloads to try again and the delta link never
+    // run ahead of the mirror the next start finds – a write that failed rejects the pull.
     await this.d.vfs.flushed()
+    await this.d.state.saveFolders(folderPuts.filter((f) => this.folders.has(f.id)), folderDeletes)
+    kept.folders = true
+    if (retry.size || retryBefore.length) await this.d.state.set(RETRY_KEY, retry.size ? [...retry.values()] : undefined)
     if (deltaLink) await this.d.state.set('deltaLink', deltaLink)
+    if (full) await this.d.state.set(FULL_KEY, this.now().toISOString())
     await this.d.state.set('lastPull', this.now().toISOString())
-    return { changed, copies }
+    return { changed, copies, failed }
   }
 
-  /** The changes made here sent to OneDrive, the oldest first. */
+  /**
+   * The changes made here sent to OneDrive, the oldest first – the changes of files, then the removals (review R3: a record moved
+   * here and changed again has its old path's tombstone older than its new path's change). A change OneDrive refuses (locked, no
+   * access, its version there not given – 4xx) is that file's failure (`failed`): it stays to be sent, the next ones still go
+   * (review R1) – but no removal of a data file after a data file's upload was refused in this push: it may be the old path of a
+   * record moved here whose new path was just refused (removed there, the record would be gone from OneDrive) – it waits for the
+   * next run (review R2), counted (`held` – review R3). No connection, the sign-in, throttling, the server's trouble and the data
+   * folder gone from OneDrive (`RootGoneError` – review R2) stop the push.
+   */
   async push(): Promise<PushResult> {
     let sent = 0
+    let held = 0
     const copies: string[] = []
-    for (const listed of this.d.vfs.dirtyEntries()) {
-      const rel = relOf(listed.path)
-      if (rel == null) continue
-      const e = this.d.vfs.get(listed.path)
-      if (!e || e.dirty === 0) continue
-      if (e.data == null) await this.pushRemoval(rel, e)
-      else await this.pushFile(rel, e, copies)
-      sent++
-    }
+    const failed: FailedFile[] = []
+    let dataRefused = false
+    const listed = this.d.vfs.dirtyEntries()
+    for (const removals of [false, true])
+      for (const l of listed) {
+        const rel = relOf(l.path)
+        if (rel == null) continue
+        // As it is now (an earlier change's upload took time): a file written again or removed meanwhile goes in its pass.
+        const e = this.d.vfs.get(l.path)
+        if (!e || e.dirty === 0 || (e.data == null) !== removals) continue
+        if (removals && dataRefused && isDataFile(rel)) {
+          held++
+          continue
+        }
+        try {
+          if (removals) await this.pushRemoval(rel, e, copies)
+          else await this.pushFile(rel, e, copies, false)
+          sent++
+        } catch (err) {
+          if (!isItemError(err)) throw err
+          if (!removals && isDataFile(rel)) dataRefused = true
+          failed.push({ rel, message: fileErrorText(err) })
+        }
+      }
+    // The marks of the sent changes kept in IndexedDB before the push counts as done (T571): not kept – it fails (every
+    // change went up all the same, T570).
     await this.d.vfs.flushed()
     if (sent) await this.d.state.set('lastPush', this.now().toISOString())
-    return { sent, copies }
+    return { sent, copies, failed, held }
   }
 
-  private async pushFile(rel: string, e: StoredEntry, copies: string[]): Promise<void> {
+  /**
+   * One change up, over the version it was made on (`If-Match`). A record's upload is known before it goes (`sent`, T572): a
+   * version there with this content is this phone's own, its answer lost. `again` – sent once more after a refusal.
+   */
+  private async pushFile(rel: string, e: StoredEntry, copies: string[], again: boolean): Promise<void> {
     const abs = absOf(rel)
     // Presence: this phone's own file – written over whatever is there.
     const own = !isDataFile(rel)
-    let res = await this.d.graph.upload(this.d.rootId, rel, e.data!, { ifMatch: own ? null : (e.meta?.eTag ?? null), newOnly: !own && !e.meta })
-    if (!res.ok && res.status === 404) {
-      // A folder of the path missing there (a new year of operations): made, then the upload again.
-      const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
-      if (dir) await this.d.graph.ensureFolders(this.d.rootId, dir)
-      res = await this.d.graph.upload(this.d.rootId, rel, e.data!, { ifMatch: own ? null : (e.meta?.eTag ?? null), newOnly: !own && !e.meta })
+    const opts = { ifMatch: own ? null : (e.meta?.eTag ?? null), newOnly: !own && !e.meta }
+    const hash = baseOf(rel, e.data!)
+    // Added to the uploads not confirmed (a list – each earlier one may have landed too, review R1). Its IndexedDB write goes first
+    // (kept in milliseconds – the upload takes longer); the upload never waits for it (the storage gone or slow – T570, the
+    // background has ~30 s).
+    let added = false
+    const sending = (): void => {
+      const before = sentOf(this.d.vfs.get(abs))
+      added = hash != null && !before.includes(hash)
+      if (added) void memoryFirst(this.d.vfs.setSent(abs, [...before, hash!].slice(-MAX_SENT))).catch(() => undefined)
+    }
+    // Refused by OneDrive – this upload never landed: its hash out of the list (an earlier upload of the same content may have
+    // landed – its hash stays).
+    const refused = (): void => {
+      if (!added || !hash) return
+      added = false
+      const now = sentOf(this.d.vfs.get(abs))
+      if (now.includes(hash)) void memoryFirst(this.d.vfs.setSent(abs, now.filter((h) => h !== hash))).catch(() => undefined)
+    }
+    sending()
+    let res: Awaited<ReturnType<GraphClient['upload']>>
+    try {
+      res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
+      if (!res.ok && res.status === 404) {
+        // This upload never landed – said before anything else is asked (a look below may fail with no connection – review R3).
+        refused()
+        // The data folder itself gone there: every other change would meet the same – the push stops here, never three requests
+        // for each file (review R2).
+        if (!(await this.d.graph.item(this.rootId))) throw new RootGoneError()
+        // A folder of the path missing there (a new year of operations): made, then the upload again (known before it goes).
+        const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
+        if (dir) await this.d.graph.ensureFolders(this.rootId, dir)
+        sending()
+        res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
+      }
+    } catch (err) {
+      if (isItemError(err)) refused()
+      throw err
     }
     if (res.ok) {
       const meta = metaOf(res.item)
       this.byId.set(meta.id, rel)
-      if (!this.d.vfs.get(abs)) {
-        // Removed here while it went up (never there before): removed there too.
-        await this.d.graph.remove(meta.id, meta.eTag)
-        this.byId.delete(meta.id)
+      const now = this.d.vfs.get(abs)
+      if (!now?.data) {
+        // Removed here while it went up: removed there too (a record made here keeps a tombstone – its upload's answer may be
+        // lost, T572); changed there meanwhile – the tombstone learns this version, the next push decides.
+        const r = await this.d.graph.remove(meta.id, meta.eTag)
+        const gone = r === 'ok' || r === 'gone'
+        if (gone) this.byId.delete(meta.id)
+        if (now) void memoryFirst(gone ? this.d.vfs.markSynced(abs, now.dirty, null) : this.d.vfs.setMeta(abs, meta)).catch(() => undefined)
         return
       }
-      await this.d.vfs.markSynced(abs, e.dirty, meta)
+      // The mark in memory at once; its IndexedDB write is never waited for here (T570): the push's end says a failure.
+      void memoryFirst(this.d.vfs.markSynced(abs, e.dirty, meta, hash)).catch(() => undefined)
       return
     }
+    // Refused (412, 409, 404): this upload never landed – the earlier ones whose answers were lost stay what this phone sent.
+    refused()
     if (res.status === 404) throw new GraphError(404, 'itemNotFound', `Nie udało się wysłać ${rel} – brak folderu na OneDrive.`)
-    await this.resolveConflict(rel, copies)
+    await this.resolveConflict(rel, copies, again)
   }
 
-  /** The upload refused – the file changed (or appeared) there since: OneDrive's version here, this phone's as a copy. */
-  private async resolveConflict(rel: string, copies: string[]): Promise<void> {
+  /**
+   * The upload refused – the file changed (or appeared) there since: OneDrive's version here, this phone's as a copy; a
+   * record's version this phone's own (T572) – the change stays over it and is sent again at once (once – a second refusal
+   * waits for the next run).
+   */
+  private async resolveConflict(rel: string, copies: string[], again: boolean): Promise<void> {
     const abs = absOf(rel)
-    const remote = await this.d.graph.itemUnder(this.d.rootId, rel)
+    const remote = await this.d.graph.itemUnder(this.rootId, rel)
     if (!remote) {
       // Gone there meanwhile: this phone's version goes up as a new file next time.
-      await this.d.vfs.setMeta(abs, null)
+      await memoryFirst(this.d.vfs.setMeta(abs, null))
       return
     }
-    const bytes = await this.d.graph.download(remote)
+    const read = await this.d.graph.read(remote)
     const before = copies.length
-    await this.write([rel], () => this.takeRemote(rel, bytes, metaOf(remote), copies))
+    await this.write([rel], () => this.takeRemote(rel, read.bytes, metaOf(read.item), copies))
     if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
+    if (!again) {
+      const fresh = this.d.vfs.get(abs)
+      if (fresh && fresh.dirty > 0 && fresh.data) await this.pushFile(rel, fresh, copies, true)
+    }
   }
 
-  private async pushRemoval(rel: string, e: StoredEntry): Promise<void> {
+  /**
+   * A removal made here sent to OneDrive – only the version it was made on. Changed there since: that version comes back
+   * (nothing a computer wrote is removed unseen) – unless it is this phone's own (`base`, `sent` – T572): removed over it.
+   */
+  private async pushRemoval(rel: string, e: StoredEntry, copies: string[]): Promise<void> {
     const abs = absOf(rel)
-    if (!e.meta) {
-      await this.d.vfs.markSynced(abs, e.dirty, null)
-      return
+    // The removal done (or nothing to remove there): the tombstone goes (its IndexedDB write – not waited for).
+    const removed = (id?: string): void => {
+      if (id) this.byId.delete(id)
+      void memoryFirst(this.d.vfs.markSynced(abs, e.dirty, null)).catch(() => undefined)
     }
-    const r = await this.d.graph.remove(e.meta.id, e.meta.eTag || null)
-    if (r === 'ok' || r === 'gone') {
-      this.byId.delete(e.meta.id)
-      await this.d.vfs.markSynced(abs, e.dirty, null)
-      return
+    let remote: DriveItem | null
+    if (e.meta) {
+      const r = await this.d.graph.remove(e.meta.id, e.meta.eTag || null)
+      if (r === 'ok' || r === 'gone') return removed(e.meta.id)
+      remote = await this.d.graph.itemUnder(this.rootId, rel)
+      if (!remote) return removed(e.meta.id)
+    } else {
+      // No item known: never on OneDrive – unless made here and its first upload's answer lost (`sent`): the file there with
+      // the content it sent is this phone's own, removed below; another content there comes back.
+      if (!sentOf(e).length) return removed()
+      remote = await this.d.graph.itemUnder(this.rootId, rel)
+      if (!remote?.file) return removed()
     }
-    // Changed there since it was read here: that version comes back (nothing a computer wrote is removed unseen).
-    const remote = await this.d.graph.itemUnder(this.d.rootId, rel)
-    if (!remote) {
-      await this.d.vfs.markSynced(abs, e.dirty, null)
-      return
+    const read = await this.d.graph.read(remote)
+    const meta = metaOf(read.item)
+    if (ownVersion(rel, e, meta, read.bytes)) {
+      const again = await this.d.graph.remove(meta.id, meta.eTag || null)
+      if (again === 'ok' || again === 'gone') return removed(meta.id)
     }
-    const bytes = await this.d.graph.download(remote)
+    // Looked at again in the data store's turn: the file written here again while OneDrive was asked is a change made here
+    // over that version (`takeRemote` – a record's kept as a copy beside it), never laid over unseen.
+    const before = copies.length
     await this.write([rel], async () => {
-      await this.d.vfs.applyRemote(abs, bytes, metaOf(remote))
-      this.byId.set(remote.id, rel)
+      const now = this.d.vfs.get(abs)
+      // The mirror cleared meanwhile (another folder, signed out): nothing of this one is written into it.
+      if (!now) return
+      if (now.data) return this.takeRemote(rel, read.bytes, meta, copies)
+      this.byId.set(meta.id, rel)
+      await memoryFirst(this.d.vfs.applyRemote(abs, read.bytes, meta, baseOf(rel, read.bytes)))
     })
+    if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
   }
 }

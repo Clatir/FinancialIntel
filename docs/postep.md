@@ -22,6 +22,20 @@ wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczę
 - **Uwagi na później:** `check-code` – `(a+b)/c/v` w kodzie zminifikowanym brane za regex z flagą `v`; `//` w napisie
   ucina resztę linii w sprawdzaniu źródeł.
 
+## Grupa 1.22.0 – odporność telefonu (D110, T570–T579, T586–T589, T596–T597, 05.12.2026)
+
+- Zakres: poprawki z przeglądu telefonu RegulatedDay (P-1, P-2, P-3, P-5, P-11, P-13, P-14, P-21, P-37, T4373–T4375) –
+  IndexedDB, `base`/`sent`, id OneDrive, limity czasu, tło, wylogowanie, pierwsza kopia; klawiatura, rozmiar tekstu,
+  token w pęku kluczy (`FiNative.swift` – kompiluje tylko CI macOS). Wykonawcy: Opus 5.5 · xhigh (odporność 35 min,
+  klawiatura 23 min, poprawki R1–R3 ok. 60 min).
+- Testy: `npm test` 244 pliki / 2492, typecheck, E2E telefonu 17; każda poprawka z testem czerwonym bez niej (mutacje).
+- **Przegląd:** R1 xhigh (całość): 13 uwag – important 7 · pre_existing 2 · nit 4; poprawione 12, na później 1 (T-zapis).
+  R2 xhigh (poprawki R1): 6 uwag – important 6; poprawione 6. R3 xhigh (poprawki R2): 8 uwag – important 8; poprawione 8.
+  Dalszych rund nie ma (limit z D103) – zbieżność: uwagi R3 to coraz węższe przypadki brzegowe trybu „pamięć tylko w RAM”.
+- **Uwagi na później:** `firstSync` używa `c.graph` bez `Sleeper` (wylogowanie w trakcie pierwszej kopii może czekać na
+  Retry-After); kopia konfliktu `-telefon-` liczy się jako plik danych przy wstrzymywaniu usunięć; kopia bez folderu
+  z niewysłanymi zmianami odmawia wyboru także własnego folderu (mógłby ją wysłać); przegląd całości telefonu przed iE.
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
@@ -80,7 +94,7 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 
 | Grupa | Etapy | Model | Thinking | Czas Claude'a | Wydanie | Co potrzebne przed startem | Stan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **1.21.3-ci** | CI i zasady z RegulatedDay (D111, T566–T569) – bez wersji | Opus 5.5 | xhigh | 0,5 h | – | – | 🔄 PR |
-| **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 1 h | 1.22.0 | – | 🔄 kod gotowy |
+| **1.21.3-ci** | CI i zasady z RegulatedDay (D111, T566–T569) – bez wersji | Opus 5.5 | xhigh | 0,5 h | – | – | ✅ PR #78 |
+| **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 2 h | 1.22.0 | – | 🔄 PR |
 | **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1 h | 1.23.0 | – | 🔄 kod gotowy |
 | **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ⏳ |

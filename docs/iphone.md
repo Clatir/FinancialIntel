@@ -104,7 +104,9 @@ Od tej chwili aplikacja startuje z kopii w telefonie, także bez sieci.
 
 Dane budżetu są tylko w telefonie (kopia folderu w pamięci aplikacji) i na Twoim OneDrive – jak na komputerze, bez
 szyfrowania. Aplikacja łączy się wyłącznie z Microsoft: z logowaniem i z OneDrive. Token odświeżania logowania jest w
-pamięci aplikacji. „Wyloguj” w Ustawieniach telefonu usuwa z telefonu konto i kopię folderu.
+pęku kluczy iOS (od 1.22.0; tylko na tym urządzeniu – nie trafia do kopii zapasowej iCloud ani iTunes, więc po
+przywróceniu kopii na innym iPhonie trzeba zalogować się ponownie tym samym kontem). „Wyloguj” w Ustawieniach
+telefonu usuwa z telefonu konto i kopię folderu.
 
 ## Kłopoty
 

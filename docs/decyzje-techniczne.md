@@ -51,3 +51,33 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T588** (05.12.2026) Menu PPM: najechanie wyznaczane z pozycji wskaźnika (`elementFromPoint` w `mousemove` na `window`,
   `data-menu-depth`), bez `mouseenter` / `mousemove` pozycji – na Linuksie `mousemove` trafiał w poprzednią pozycję przed
   `mouseover` nowej i najechanie przepadało (niestabilne `u5-fields.spec.ts:101`; jak RD T4830).
+- **T570** (05.12.2026, D110) `PhoneDb` (`vfs/idb.ts`): połączenie zabite przez iOS otwierane raz na nowo; trwała utrata –
+  `StorageError` z polskim tekstem, zmiany i tak idą; pierwsze otwarcie z limitem `REOPEN_MS` → lustro w pamięci
+  (`MemoryOnlyBanner`); `navigator.storage.persist()` przy starcie (RD P-1, T4403).
+- **T571** (05.12.2026) Zapis odrzucony przez IndexedDB wraca do kolejki (3 próby); link delty i foldery zapisywane po
+  `vfs.flushed()`; nieudany pull przywraca foldery w pamięci.
+- **T572** (05.12.2026) `base` / `sent` (SHA-1, `sent` lista ≤ `MAX_SENT` niepotwierdzonych wysłań) – utracona odpowiedź
+  na PUT nie robi kopii `-telefon-` (RD P-2).
+- **T573** (05.12.2026) Id OneDrive małymi literami (`idOf`), stary stan normalizowany w `init()` (zapisy razem,
+  `memoryFirst`); pobranie przez `/content` bez `downloadUrl`; błąd pobrania = błąd pliku, nigdy „usunięty”; pełna lista
+  co dobę (`lastFull` + w pamięci). `FakeDrive.personal` w testach (RD T4373–T4375).
+- **T574** (05.12.2026) `fetchHttp` z limitem czasu (`REPLY_MS` + 1 s / 4 KiB); `stop()` czeka na przebieg i przerywa
+  czekanie na `Retry-After` (`Sleeper`).
+- **T575** (05.12.2026) Tło: najpierw wysyłanie, potem pobieranie; każdy przebieg czeka na `engine.init()`, zatrzymany
+  harmonogram nie wstaje po init; nieudany init – stan „error” z powodem.
+- **T576** (05.12.2026) Wylogowanie (`app/SignOut.tsx`): potwierdzenie z liczbą zmian (tylko pliki danych, bez
+  `.presence/`), najpierw przebieg (bez harmonogramu – jeden push), kolejność stop → logowanie → znacznik → folder i kopia;
+  pasek `ReloginBanner`; pierwsza kopia gotowa dopiero z `lastPull`.
+- **T577** (05.12.2026) `@capacitor/keyboard` 8.0.6 `resize: none`, hak `useKeyboardInset` (`--kb-inset`, zapas
+  `visualViewport`) w `PhoneApp`.
+- **T578** (05.12.2026) „Rozmiar tekstu” 100 / 115 / 130 % przez viewport (stała skala), `fi.phone.textSize`.
+- **T579** (05.12.2026) Token w pęku kluczy (`FiNative`, `AfterFirstUnlockThisDeviceOnly`), `authStore` z przeniesieniem
+  z Preferences (RD P-37).
+- **T586** (05.12.2026) Push izoluje błąd jednego pliku (`isItemError` → `failed`); dwa przejścia – najpierw wysłania,
+  potem usunięcia, które czekają (`held`), gdy w tym pushu odrzucono wysłanie pliku danych; zniknięty folder danych –
+  `RootGoneError`.
+- **T587** (05.12.2026) Pierwsze otwarcie IndexedDB z limitem czasu → lustro w pamięci i pasek.
+- **T589** (05.12.2026) Porzucona kopia – znacznik `fi.phone.dropCopy` czyszczony przy starcie przed odczytem; kopia bez
+  folderu z niewysłanymi zmianami nie znika po cichu (odmowa z liczbą).
+- **T596** (05.12.2026) Przebieg przed wylogowaniem czeka na OneDrive najwyżej `SIGN_OUT_WAIT_MS` = 15 s (`syncWithin`).
+- **T597** (05.12.2026) `fi.phone.copyOf` – czyja jest kopia w bazie; przy lustrze w pamięci nic z bazy nie jest porzucane.
