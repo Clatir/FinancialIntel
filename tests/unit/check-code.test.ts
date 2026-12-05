@@ -57,6 +57,8 @@ describe('checkPhoneBundle (the built web app, minified)', () => {
     expect(checkPhoneBundle('function q(e){return/[\\p{L}--[a-z]]/v.test(e)}')).toHaveLength(1)
     expect(checkPhoneBundle('const r=e=>/[a-z]/v.test(e);')).toHaveLength(1)
     expect(checkPhoneBundle('while(i--)if(a)/[a-z]/v.test(b)&&c()')).toHaveLength(1)
+    // Minified division by a short name is not a regex (a false alarm on the charts in the phone's bundle, 1.23.0).
+    expect(checkPhoneBundle('x=(e-t)*v)/v,S=Math.max(a,b)/2;')).toHaveLength(0)
   })
 
   it('comments are not cut away: a text with "//" or "/*" in minified code hides nothing after it', () => {

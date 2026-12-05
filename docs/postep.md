@@ -22,6 +22,16 @@ wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczę
 - **Uwagi na później:** `check-code` – `(a+b)/c/v` w kodzie zminifikowanym brane za regex z flagą `v`; `//` w napisie
   ucina resztę linii w sprawdzaniu źródeł.
 
+## Grupa 1.23.0 – ekrany iD + iE na telefonie (IP16–IP19, IP21, IP22; T580–T585, T590–T595, T598, 05.12.2026)
+
+- Zakres: Ładownia, Mapa gwiezdna (wykonawca Sonnet 5.5 · high, 25 min), Dowództwo, Wywiad, Ustawienia budżetu, bez
+  kreatora (Sonnet, 32 min), ujednolicenie (Sonnet, 11 min): reguły dotyku `html[data-phone]`, `Modal` = arkusz,
+  `useTapGuard` / `useTapOnce` / `useArmEcho` tylko na telefonie, `PhoneTip`, toasty nad menu, poprawka `QuickApp`.
+- Testy: `npm test` ok. 2550, E2E telefonu 30, E2E komputera wspólnych komponentów zielone; zrzuty w raporcie.
+- **Przegląd:** R1 high (całość): 8 uwag – important 4 · nit 4; poprawione 8 (w tym zgubiony `}` w `phone.css` po scaleniu
+  – nowy test nawiasów). R2 – poprawki sprawdzone testami (E2E podwójnego dotknięcia, szkicu, zaległych opłat).
+- **Uwagi na później:** reguła tabel obejmuje też `YearPlan` i `Payoff` – obejrzeć na urządzeniu; WebKit tylko w CI.
+
 ## Grupa 1.22.0 – odporność telefonu (D110, T570–T579, T586–T589, T596–T597, 05.12.2026)
 
 - Zakres: poprawki z przeglądu telefonu RegulatedDay (P-1, P-2, P-3, P-5, P-11, P-13, P-14, P-21, P-37, T4373–T4375) –
@@ -95,6 +105,6 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | Grupa | Etapy | Model | Thinking | Czas Claude'a | Wydanie | Co potrzebne przed startem | Stan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **1.21.3-ci** | CI i zasady z RegulatedDay (D111, T566–T569) – bez wersji | Opus 5.5 | xhigh | 0,5 h | – | – | ✅ PR #78 |
-| **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 2 h | 1.22.0 | – | 🔄 PR |
-| **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1 h | 1.23.0 | – | 🔄 kod gotowy |
+| **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 2 h | 1.22.0 | – | ✅ PR #79 |
+| **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1,5 h | 1.23.0 | – | 🔄 PR |
 | **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ⏳ |

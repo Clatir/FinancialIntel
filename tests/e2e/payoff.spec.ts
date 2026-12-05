@@ -156,7 +156,8 @@ test('Plan spłaty pożyczek: harmonogram, lawina i kula śnieżna z nadpłatą,
     // The plan itself wrote nothing: the only operation is the new loan's money in, no container or buoy of its own.
     await expect.poll(async () => (await records(dir, 'transactions')).map((t) => [t.kind, t.amount])).toEqual([['loan', zl(1200)]])
     expect((await records(dir, 'scheduled')).length).toBe(0)
-    expect((await records(dir, 'containers')).map((c) => c.name)).toEqual(['Rata: Kredyt na rower'])
+    // The loan's container is written after its operation (a separate save): polled, not read once.
+    await expect.poll(async () => (await records(dir, 'containers')).map((c) => c.name)).toEqual(['Rata: Kredyt na rower'])
     expect(errors).toEqual([])
   } finally {
     await app.close()
