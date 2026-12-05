@@ -1,16 +1,18 @@
 /**
  * The phone's own settings (T307): the account and the folder, the sync (what waits, when it last went, a run now), this
- * phone's name for the computers, the hidden amounts and the notifications planned ahead (IP0.4).
+ * phone's name for the computers, the hidden amounts and the notifications planned ahead (IP0.4). The sign-in expired: the
+ * banner „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a second button here.
  */
 import { useState, type ReactNode } from 'react'
 import { useData } from '@renderer/store/data'
 import { setMachinePrefs, useMachine } from '@renderer/store/machine'
 import { toast } from '@renderer/store/ui'
-import { Panel, cx } from '@renderer/components/ui'
-import { plural } from '@shared/format'
+import { Panel, Segmented, cx } from '@renderer/components/ui'
 import type { NotifyPrefs } from '@shared/machine'
-import { changeFolder, pendingChanges, phoneVersion, signIn, signOut, syncNow, usePhone } from '../phone'
+import { changeFolder, phoneVersion, syncNow, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
+import { SignOutButton } from './SignOut'
+import { setTextSize, TEXT_SIZES, textSizeOf, useTextSize } from '../textSize'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -49,21 +51,11 @@ export function PhoneSettings() {
   const account = usePhone((s) => s.account)
   const folder = usePhone((s) => s.folder)
   const sync = usePhone((s) => s.sync)
-  const clientId = usePhone((s) => s.clientId)
-  const busy = usePhone((s) => s.busy)
-  // This attempt's problem only (the phone's message is shared with the connecting screens).
-  const [loginError, setLoginError] = useState<string | null>(null)
   const conflicts = useData((s) => s.conflicts.length)
   const prefs = useMachine((s) => s.prefs)
+  const textSize = useTextSize((s) => s.size)
   const [name, setName] = useState(() => phoneHost().machineName)
   const notify = (patch: Partial<NotifyPrefs>) => void setMachinePrefs({ notify: { ...prefs.notify, ...patch } })
-  const out = async () => {
-    const waiting = pendingChanges()
-    const ask = waiting
-      ? `Na telefonie ${waiting} ${plural(waiting, 'zmiana czeka', 'zmiany czekają', 'zmian czeka')} na wysłanie – po wylogowaniu przepadną. Wylogować mimo to?`
-      : 'Wylogować? Kopia folderu zniknie z telefonu (dane zostają na OneDrive).'
-    if (window.confirm(ask)) await signOut()
-  }
   return (
     <div className="flex flex-col" data-testid="phone-settings">
       <Panel title="Synchronizacja z OneDrive">
@@ -81,27 +73,6 @@ export function PhoneSettings() {
           <span className="num">{when(sync.lastSync)}</span>
         </Row>
         {sync.message && <p className="py-2 text-[12px] leading-snug text-down">{sync.message}</p>}
-        {sync.state === 'auth' && (
-          <>
-            {/* Signed in again with the same account: the copy on the phone and what waits stay. */}
-            <button
-              className="btn btn-accent mt-2 h-[40px] w-full text-[13px]"
-              disabled={busy}
-              onClick={() => {
-                setLoginError(null)
-                void signIn(clientId).then((ok) => setLoginError(ok ? null : usePhone.getState().message))
-              }}
-              data-testid="phone-signin-again"
-            >
-              {busy ? 'Logowanie…' : 'Zaloguj ponownie'}
-            </button>
-            {loginError && (
-              <p className="py-2 text-[12px] leading-snug text-down" data-testid="phone-message">
-                {loginError}
-              </p>
-            )}
-          </>
-        )}
         {sync.copies.length > 0 && (
           <p className="py-2 text-[12px] leading-snug text-accent" data-testid="phone-sync-copies">
             Ta sama rzecz zmieniła się w tym czasie na komputerze – wersja z telefonu jest obok jako kopia. Wybierz w Synchronizacji na komputerze.
@@ -123,13 +94,17 @@ export function PhoneSettings() {
         <Row label="Folder na OneDrive">
           <span className="text-fg">{folder?.path ?? '—'}</span>
         </Row>
-        <div className="flex gap-2 pt-2">
-          <button className="btn h-[40px] flex-1 text-[13px]" onClick={changeFolder}>
+        {/* „Wyloguj” asks first (T576): its question and „Anuluj” each on a line of their own. */}
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button className="btn h-[40px] flex-1 justify-center text-[13px]" onClick={changeFolder}>
             Inny folder
           </button>
-          <button className="btn h-[40px] flex-1 text-[13px]" onClick={() => void out()} data-testid="phone-signout">
-            Wyloguj
-          </button>
+          <SignOutButton
+            testId="phone-signout"
+            className="btn h-[40px] flex-1 justify-center text-[13px]"
+            danger="btn h-[40px] basis-full justify-center border-down/50 text-[13px] text-down"
+            cancel="btn h-[40px] basis-full justify-center text-[13px]"
+          />
         </div>
       </Panel>
       <Panel title="Ten telefon">
@@ -151,6 +126,19 @@ export function PhoneSettings() {
         <Row label="Ukrywaj kwoty przy starcie">
           <Toggle on={prefs.hideOnStart} onChange={(v) => void setMachinePrefs({ hideOnStart: v })} testId="phone-pref-hide-start" />
         </Row>
+        {/* T578: the whole screen grows with the text – the controls too, nothing wider than the screen; this phone's only. */}
+        <div className="pt-2" data-testid="phone-text-size">
+          <div className="mb-1.5 text-[13px] text-fg">Rozmiar tekstu</div>
+          <Segmented
+            value={String(textSize)}
+            options={TEXT_SIZES.map((z) => ({ value: String(z), label: `${Math.round(z * 100)} %` }))}
+            onChange={(v) => setTextSize(textSizeOf(v))}
+            className="w-full [&>button]:min-h-[38px] [&>button]:text-[13px]"
+            aria-label="Rozmiar tekstu"
+            data-testid="phone-text-size-pick"
+          />
+          <p className="pt-1.5 text-[12px] leading-snug text-muted">Powiększa tekst i przyciski tylko na tym telefonie.</p>
+        </div>
       </Panel>
       <Panel title="Powiadomienia">
         <Row label={prefs.notify.briefingTime ? `Odprawa poranna (o ${prefs.notify.briefingTime})` : 'Odprawa poranna (przy pierwszym otwarciu, po ciszy nocnej)'}>

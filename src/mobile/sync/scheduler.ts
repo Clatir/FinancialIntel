@@ -2,11 +2,26 @@
  * When the phone syncs (T306): a change made here goes up after a moment, OneDrive is asked every half minute while the
  * app is in front, at its return to the front and on demand; one run at a time (pull, then push). Without a connection
  * it waits longer each time; a sign-in needed stops it until the user signs in again.
+ *
+ * Adapted from RegulatedDay src/mobile/sync/scheduler.ts @ eb54cd3: `stop()` waits for the run in progress (each request has
+ * its limit of time – T574); going to the background sends first (T575); a pull that failed still sends the changes made here
+ * (`If-Match` keeps OneDrive's newer versions) – not without a connection or a sign-in, into a folder gone, nor while OneDrive
+ * limits the requests; the files a pull could not fetch are told in the status (T573).
+ *
+ * The review R1 of 1.22.0: each run waits for the engine's state first (`beforeRun` – read once, again after a failure); the
+ * phone's storage failing there still sends (`sendsUnready`), nothing else is sent on an engine never read; the files a push could
+ * not send are told too; `stop()` cuts short the waits OneDrive asked for (`Sleeper` – up to minutes of `Retry-After`).
+ *
+ * The review R2 of 1.22.0: the run before signing out waits for OneDrive a limited time (`syncWithin`).
+ *
+ * The review R3 of 1.22.0: `syncWithin` is never waited for past its time (a scheduler given no `Sleeper` has one of its own); the
+ * removals a push held back are told in the status.
  */
-import { AuthError, GraphError } from './graph'
+import { plural } from '@shared/format'
+import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
 import { NetworkError } from './http'
 import { SignInError } from './auth'
-import { RootGoneError, type SyncEngine } from './engine'
+import { RootGoneError, type FailedFile, type SyncEngine } from './engine'
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'auth' | 'error'
 
@@ -29,8 +44,38 @@ export interface SchedulerOptions {
   /** Waits after failures (offline, a server's error), the longest last. */
   backoffMs?: number[]
   onStatus?: (s: SyncStatus) => void
-  /** Before each run: the data store's saves in flight finish first (their files go up in this run). */
+  /**
+   * Before each run: the data store's saves in flight finish first (their files go up in this run), the engine's state read
+   * (review R1). Its failure fails the run – nothing pulled, nothing sent on it, unless `sendsUnready` says otherwise.
+   */
   beforeRun?: () => Promise<void>
+  /** `beforeRun` failed with this – the changes made here go up all the same (the phone's storage – T570); nothing is pulled. */
+  sendsUnready?: (e: unknown) => boolean
+  /** The waits of the engine's requests (`Retry-After`, a server's hiccup): cut short by `stop()`, allowed again by `start()`. */
+  sleeper?: Sleeper
+}
+
+/** A failure after which the changes made here still go up (the pull failed, the push could go on). */
+const sendsAnyway = (e: unknown): boolean => !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || isThrottled(e))
+
+/** The files a pull could not fetch (or a push could not send), in one line of the status (tried again in the next run). */
+export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wysłać' = 'pobrać'): string | null {
+  if (!failed.length) return null
+  const first = failed[0]!
+  const more = failed.length > 1 ? ` (i ${failed.length - 1} więcej)` : ''
+  return `Nie udało się ${verb} ${failed.length} ${failed.length === 1 ? 'pliku' : 'plików'}: ${first.rel} – ${first.message}${more}`
+}
+
+/** The removals a push held back (a data file's upload refused in it – review R3), in the status line: they go with the next run. */
+export function heldText(n: number): string | null {
+  return n > 0 ? `${n} ${plural(n, 'usunięcie czeka', 'usunięcia czekają', 'usunięć czeka')}` : null
+}
+
+/** A file refused again in the same run (the push before the pull and after it): once, its latest refusal. */
+function note(list: FailedFile[], f: FailedFile): void {
+  const i = list.findIndex((x) => x.rel === f.rel)
+  if (i >= 0) list.splice(i, 1)
+  list.push(f)
 }
 
 export class SyncScheduler {
@@ -39,11 +84,15 @@ export class SyncScheduler {
   private interval: ReturnType<typeof setInterval> | null = null
   private running: Promise<void> | null = null
   private again = false
+  /** The run asked for meanwhile sends first (`syncNow(true)` – the background, T575). */
+  private againPushFirst = false
   private failures = 0
   private stopped = true
   private readonly intervalMs: number
   private readonly debounceMs: number
   private readonly backoff: number[]
+  /** The engine's waits (`SchedulerOptions.sleeper`); none given – one of its own (`syncWithin`'s limit holds all the same – review R3). */
+  private readonly sleeper: Sleeper
 
   constructor(
     private readonly engine: SyncEngine,
@@ -52,6 +101,7 @@ export class SyncScheduler {
     this.intervalMs = o.intervalMs ?? 30_000
     this.debounceMs = o.debounceMs ?? 1500
     this.backoff = o.backoffMs ?? [10_000, 30_000, 60_000, 120_000]
+    this.sleeper = o.sleeper ?? new Sleeper()
   }
 
   private set(patch: Partial<SyncStatus>): void {
@@ -62,17 +112,26 @@ export class SyncScheduler {
   /** Asking OneDrive regularly (the app in front). */
   start(): void {
     this.stopped = false
+    this.sleeper.resume()
     if (!this.interval) this.interval = setInterval(() => void this.syncNow(), this.intervalMs)
     void this.syncNow()
   }
 
-  /** The app in the background: no asking (iOS suspends it anyway). */
-  stop(): void {
+  /**
+   * The app in the background, another folder, signing out: no asking any more; done once the run in progress ended (each
+   * request has its limit of time – `fetchHttp`, T574). No run asked for meanwhile follows it.
+   */
+  async stop(): Promise<void> {
     this.stopped = true
+    this.again = false
+    this.againPushFirst = false
+    // A run waiting minutes for OneDrive (`Retry-After`) ends now – the request answers as it was refused (review R1).
+    this.sleeper.halt()
     if (this.interval) clearInterval(this.interval)
     this.interval = null
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
+    while (this.running) await this.running.catch(() => undefined)
   }
 
   /** A change made here: up after a moment (several changes at once go together). */
@@ -86,45 +145,111 @@ export class SyncScheduler {
     }, this.debounceMs)
   }
 
-  /** One run now (a run in progress: another right after it). */
-  syncNow(): Promise<void> {
+  /**
+   * One run now; a run in progress – another right after it, and this is done once that one ended (what changed meanwhile went
+   * up). None follows a stopped scheduler's run. `pushFirst` – the app going to the background (T575): the changes made here
+   * go up before the pull (iOS may suspend the app any moment; `If-Match` keeps OneDrive's newer versions), then the pull and
+   * the push of what it left.
+   */
+  syncNow(pushFirst = false): Promise<void> {
     if (this.running) {
       this.again = true
-      return this.running
+      if (pushFirst) this.againPushFirst = true
+      // The run started after this one (in its end, below) – or none (stopped).
+      return this.running.then(() => this.running ?? undefined)
     }
-    this.running = this.run().finally(() => {
+    this.running = this.run(pushFirst).finally(() => {
       this.running = null
-      if (this.again && !this.stopped) {
-        this.again = false
-        void this.syncNow()
-      }
+      if (!this.again) return
+      const first = this.againPushFirst
+      this.again = false
+      this.againPushFirst = false
+      if (!this.stopped) void this.syncNow(first)
     })
     return this.running
   }
 
-  private async run(): Promise<void> {
+  /**
+   * One run now (`syncNow`) whose waits for OneDrive (`Retry-After` – up to 120 s for each try of each request) end after `ms`:
+   * the requests then answer as refused and the run ends (signing out – review R2). Done after `ms` at the latest – also when the
+   * engine's requests wait otherwise than through this scheduler's `Sleeper` (review R3: the run goes on, `stop()` waits for it).
+   * The waits are allowed again once the run ended, unless the scheduler stopped meanwhile (`start()` allows them).
+   */
+  async syncWithin(ms: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        this.sleeper.halt()
+        resolve()
+      }, ms)
+    })
+    const run = this.syncNow().finally(() => {
+      clearTimeout(timer)
+      if (!this.stopped) this.sleeper.resume()
+    })
+    await Promise.race([run, limit])
+  }
+
+  private async run(pushFirst: boolean): Promise<void> {
     if (this.status.state === 'auth') return
     this.set({ state: 'syncing', message: null })
-    try {
-      await this.o.beforeRun?.()
-      const pulled = await this.engine.pull((done, total) => this.set({ progress: total > 20 ? { done, total } : null }))
+    const copies: string[] = []
+    let failed: FailedFile[] = []
+    const unsent: FailedFile[] = []
+    // The removals the latest push held back (review R3).
+    let held = 0
+    const push = async (): Promise<void> => {
       const pushed = await this.engine.push()
+      for (const c of pushed.copies) if (!copies.includes(c)) copies.push(c)
+      for (const f of pushed.failed) note(unsent, f)
+      held = pushed.held
+    }
+    try {
+      // Nothing more may be sent in this run: the engine's state never read (`beforeRun`), or the push before the pull failed.
+      let early = false
+      try {
+        await this.o.beforeRun?.().catch((e: unknown) => {
+          if (!this.o.sendsUnready?.(e)) early = true
+          throw e
+        })
+        if (pushFirst)
+          await push().catch((e: unknown) => {
+            early = true
+            throw e
+          })
+        const pulled = await this.engine.pull((done, total) => this.set({ progress: total > 20 ? { done, total } : null }))
+        for (const c of pulled.copies) if (!copies.includes(c)) copies.push(c)
+        failed = pulled.failed
+      } catch (e) {
+        // The pull failed (OneDrive keeps answering 5xx, the phone's storage refuses – T570) or the engine's state was not read
+        // for the storage: the changes made here go up anyway; the run still fails with that error – or the push's, when that one
+        // found no connection or sign-in.
+        if (!early && sendsAnyway(e))
+          await push().catch((pe: unknown) => {
+            if (!sendsAnyway(pe)) throw pe
+          })
+        throw e
+      }
+      await push()
       this.failures = 0
-      this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies: [...pulled.copies, ...pushed.copies] })
+      const message = [failedText(failed), failedText(unsent, 'wysłać'), heldText(held)].filter(Boolean).join(' · ') || null
+      this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message })
     } catch (e) {
       this.failures++
       const wait = this.backoff[Math.min(this.failures - 1, this.backoff.length - 1)]!
+      // The copies the push after a failed pull made are told all the same.
+      const done = { progress: null, pending: this.engine.pending(), ...(copies.length ? { copies } : {}) }
       if (e instanceof AuthError || e instanceof SignInError) {
-        this.set({ state: 'auth', progress: null, pending: this.engine.pending(), message: e.message })
+        this.set({ state: 'auth', ...done, message: e.message })
         return
       }
-      if (e instanceof NetworkError) this.set({ state: 'offline', progress: null, pending: this.engine.pending(), message: 'Brak połączenia – zmiany czekają na telefonie i pójdą, gdy wróci sieć.' })
+      if (e instanceof NetworkError) this.set({ state: 'offline', ...done, message: 'Brak połączenia – zmiany czekają na telefonie i pójdą, gdy wróci sieć.' })
       else if (e instanceof RootGoneError) {
-        this.set({ state: 'error', progress: null, pending: this.engine.pending(), message: e.message })
+        this.set({ state: 'error', ...done, message: e.message })
         return
       } else {
         const msg = e instanceof GraphError ? `OneDrive: ${e.message}` : e instanceof Error ? e.message : String(e)
-        this.set({ state: 'error', progress: null, pending: this.engine.pending(), message: msg })
+        this.set({ state: 'error', ...done, message: msg })
       }
       if (!this.stopped) {
         if (this.timer) clearTimeout(this.timer)
