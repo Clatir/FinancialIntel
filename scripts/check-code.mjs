@@ -35,6 +35,32 @@ function files(dir, ext) {
 const FLAG_V =
   /(?:^|[=(,:!&|?{;[)+<]|=>|\b(?:return|typeof|case))\s*\/(?![*/>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[dgimsuy]*v[dgimsuy]*(?![\w$>])|RegExp\([^;\n]*,\s*(['"`])[dgimsuy]*v[dgimsuy]*\1\s*\)/m
 
+/** The `(` of the `)` at `at` (minified code: a text with a parenthesis may mislead it – a heuristic, as the rest). */
+function openingOf(text, at) {
+  let depth = 0
+  for (let i = at; i >= 0; i--) {
+    if (text[i] === ')') depth++
+    else if (text[i] === '(' && --depth === 0) return i
+  }
+  return -1
+}
+
+/**
+ * `FLAG_V` anywhere, but not a division: after `)` a slash starts an expression only when the parentheses are of `if`,
+ * `while`, `for` or `with` (`if(a)/x/v.test(b)`); else it divides – `Math.ceil((x-b)*v)/v:Math.round(y*v)/v` of a minified
+ * library is no literal (T608).
+ */
+function hasFlagV(text) {
+  const re = new RegExp(FLAG_V.source, 'gm')
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m[0][0] !== ')') return true
+    const open = openingOf(text, m.index)
+    if (open >= 0 && /\b(?:if|while|for|with)\s*$/.test(text.slice(Math.max(0, open - 12), open))) return true
+    re.lastIndex = m.index + 1
+  }
+  return false
+}
+
 /** A lookbehind – in a literal or in the text given to RegExp (comments too: the simplest rule). */
 const LOOKBEHIND = /\(\?<[=!]/
 
@@ -48,7 +74,7 @@ const uncommented = (text) => text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^
 export function checkPhoneSyntax(text) {
   const problems = []
   if (LOOKBEHIND.test(text)) problems.push(LOOKBEHIND_TEXT)
-  if (FLAG_V.test(uncommented(text))) problems.push(`${FLAG_V_TEXT}; jeśli to tekst, nie wyrażenie – rozdziel go (\`/b/{'v'}\`, \`'/x/' + 'v'\`)`)
+  if (hasFlagV(uncommented(text))) problems.push(`${FLAG_V_TEXT}; jeśli to tekst, nie wyrażenie – rozdziel go (\`/b/{'v'}\`, \`'/x/' + 'v'\`)`)
   return problems
 }
 
@@ -56,7 +82,7 @@ export function checkPhoneSyntax(text) {
 export function checkPhoneBundle(text) {
   const problems = []
   if (LOOKBEHIND.test(text)) problems.push(`${LOOKBEHIND_TEXT} – w zbudowanym kodzie (także biblioteki)`)
-  if (FLAG_V.test(text)) problems.push(`${FLAG_V_TEXT} – w zbudowanym kodzie (także biblioteki)`)
+  if (hasFlagV(text)) problems.push(`${FLAG_V_TEXT} – w zbudowanym kodzie (także biblioteki)`)
   return problems
 }
 
@@ -110,7 +136,9 @@ function selfTest() {
     [checkPhoneBundle('function q(e){return/[a-z]/v.test(e)}').length === 1, 'zbudowany: flaga v po return'],
     [checkPhoneBundle('var u="a//b",r=/[a-z]/v;').length === 1, 'zbudowany: flaga v za tekstem z //'],
     [checkPhoneBundle('var g="**/*.json",r=/[a-z]/v;var c="*/";').length === 1, 'zbudowany: flaga v za tekstem z /*'],
-    [checkPhoneBundle('var a=(b+c)/d/e,f=/(?<n>x)/u,g=/a/gimsuy;').length === 0, 'zbudowany: ok (dzielenie, grupa nazwana, inne flagi)']
+    [checkPhoneBundle('var a=(b+c)/d/e,f=/(?<n>x)/u,g=/a/gimsuy;').length === 0, 'zbudowany: ok (dzielenie, grupa nazwana, inne flagi)'],
+    [checkPhoneBundle('M=k?Math.ceil((x-b)*v)/v:Math.round(j.F_()*y*v)/v,N=1').length === 0, 'zbudowany: ok (dzielenie przez v za nawiasem)'],
+    [checkPhoneBundle('while(i--)if(a)/[a-z]/v.test(b)&&c()').length === 1, 'zbudowany: flaga v za if(…)']
   ]
   const failed = cases.filter(([ok]) => !ok).map(([, name]) => name)
   if (failed.length) {

@@ -45,6 +45,9 @@ describe('checkPhoneSyntax (sources)', () => {
     expect(checkPhoneSyntax("const A = /(?<name>x)\\k<name>/u; const B = /a\\/v/g; const n = a / b / v; const u = 'x/y/v'")).toEqual([])
     expect(checkPhoneSyntax('{x ? <A onClick={() => f()} /> : <div className="p">Czytam</div>}')).toEqual([])
     expect(checkPhoneSyntax('// see: /usr/v\n/* a: /b/v */ const x = 1')).toEqual([])
+    // A division after a parenthesis (T608): `) / v … / v` is no literal; after `if (…)` it is one.
+    expect(checkPhoneSyntax('const h = Math.ceil((a-b)*v)/v+Math.round(c*v)/v')).toEqual([])
+    expect(checkPhoneSyntax('if (ok) /[a-z]/v.test(s)')).toHaveLength(1)
   })
 })
 
@@ -53,6 +56,7 @@ describe('checkPhoneBundle (the built web app, minified)', () => {
     expect(checkPhoneBundle('var a=1,b=/(?<=\\d)x/g;')).toHaveLength(1)
     expect(checkPhoneBundle('function q(e){return/[\\p{L}--[a-z]]/v.test(e)}')).toHaveLength(1)
     expect(checkPhoneBundle('const r=e=>/[a-z]/v.test(e);')).toHaveLength(1)
+    expect(checkPhoneBundle('while(i--)if(a)/[a-z]/v.test(b)&&c()')).toHaveLength(1)
   })
 
   it('comments are not cut away: a text with "//" or "/*" in minified code hides nothing after it', () => {
@@ -62,6 +66,8 @@ describe('checkPhoneBundle (the built web app, minified)', () => {
 
   it('no false alarm in ordinary minified code', () => {
     expect(checkPhoneBundle('var a=(b+c)/d/e,f=/(?<n>x)/u,g=/a/gimsuy;')).toEqual([])
+    // lightweight-charts minified (1.24.0, T608): a division by a variable named `v` after a parenthesis.
+    expect(checkPhoneBundle('M=k===this.nM.length-1?Math.ceil((x-b)*v)/v:Math.round(j.F_()*y*v)/v,N=Math.max(M,2)')).toEqual([])
   })
 })
 

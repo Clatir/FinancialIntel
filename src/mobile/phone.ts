@@ -34,6 +34,8 @@ import { SignInError, TokenSource, authorizeUrl, codeFromRedirect, exchangeCode,
 import { authStore as keptAuth, settleSecret, type PhoneAuthStore } from './authStore'
 import type { KeyValue, PhoneHost } from './host/host'
 import type { Platform } from './platform'
+import { getOnly } from './ictj/copy'
+import { ICTJ_CHOICE_KEY, PhoneIctj } from './ictj/phoneIctj'
 
 export type PhonePhase = 'starting' | 'signin' | 'folder' | 'first-sync' | 'ready'
 
@@ -54,6 +56,10 @@ export interface PhoneState {
   busy: boolean
   /** The phone's database did not open (no answer in time, a private window): the copy is in memory only (review R1). */
   memoryOnly: boolean
+  /** When the app came to the front last (ms; its start too) – the background's writes wait for a sync since (T607). */
+  frontAt: number
+  /** When the latest sync's run that went through began (ms): its pull is of then (T607). */
+  pulledAt: number | null
 }
 
 const FOLDER_KEY = 'fi.phone.folder'
@@ -80,7 +86,7 @@ const IDLE: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: n
 /** Said on every screen while the copy is in memory only (adapted from RegulatedDay src/mobile/phone.ts @ eb54cd3, its T4739). */
 export const MEMORY_ONLY_TEXT = 'Pamięć aplikacji jest niedostępna – kopia folderu jest tymczasowa: zmiany niewysłane na OneDrive przepadną po zamknięciu aplikacji.'
 
-export const usePhone = create<PhoneState>(() => ({ phase: 'starting', account: null, clientId: '', folder: null, sync: IDLE, message: null, busy: false, memoryOnly: false }))
+export const usePhone = create<PhoneState>(() => ({ phase: 'starting', account: null, clientId: '', folder: null, sync: IDLE, message: null, busy: false, memoryOnly: false, frontAt: Date.now(), pulledAt: null }))
 
 interface Ctx {
   host: PhoneHost
@@ -99,6 +105,8 @@ interface Ctx {
   firstRun: Promise<boolean> | null
   /** The app's moves to the front and back counted: a background's end never stops the sync of a later return. */
   turn: number
+  /** The ICT Trade Journal's folder of this phone (IP15): found, read with the sync's runs – reading only. */
+  ictj: PhoneIctj
 }
 
 let ctx: Ctx | null = null
@@ -185,7 +193,13 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   const auths = authStore(platform)
   const tokens = new TokenSource(platform.tokenHttp, `${platform.authority}/token`, auths)
   const graph = new GraphClient({ http: platform.graphHttp, token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase })
-  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, turn: 0 }
+  // ICTTJ's folder (IP15, T600): its own client, whose requests other than GET never leave the phone.
+  const ictjGraph = new GraphClient({ http: getOnly(platform.graphHttp), token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase })
+  const ictj = new PhoneIctj({ kv: platform.kv, state, drive: ictjGraph, publish: (snap) => host.setIctj(snap) })
+  host.ictjControl = { setDir: (dir) => ictj.setDir(dir) }
+  await ictj.load()
+  set({ frontAt: Date.now(), pulledAt: null })
+  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, turn: 0, ictj }
   // A change made here goes up after a moment (the scheduler of the folder open now).
   files.onLocalChange(() => ctx?.scheduler?.kick())
   const saved = await auths.get()
@@ -215,6 +229,9 @@ async function foreground(front: boolean): Promise<void> {
   const turn = ++c.turn
   c.host.setForeground(front)
   if (front) {
+    // The background's writes wait for a sync of now; ICTTJ's folder is read with it (T607).
+    set({ frontAt: Date.now() })
+    c.ictj.noteFront()
     c.db?.retry()
     c.scheduler?.start()
     resumeFirstSync()
@@ -291,6 +308,9 @@ function startSync(folder: PhoneFolder): void {
   const sleeper = new Sleeper()
   const engine = new SyncEngine({ vfs: c.vfs, graph: c.graph.withSleep(sleeper.sleep), state: c.state, rootId: folder.id, apply: c.host.applyExternal })
   let reading: Promise<void> | null = null
+  // The run under way began then; the last run that went through (its `lastSync`) – ICTTJ read after it (IP15).
+  let runAt = 0
+  let lastSync: string | null = null
   const init = (): Promise<void> =>
     (reading ??= engine.init().catch((e: unknown) => {
       reading = null
@@ -299,10 +319,19 @@ function startSync(folder: PhoneFolder): void {
       throw new Error(`Stan synchronizacji nie wczytał się: ${messageOf(e)}`)
     }))
   const scheduler = new SyncScheduler(engine, {
-    onStatus: (sync) => set({ sync }),
+    onStatus: (sync) => {
+      set({ sync })
+      // A run went through: its pull is of when it began (T607); ICTTJ's folder looked for or read with it (IP15).
+      if (sync.state === 'idle' && sync.lastSync && sync.lastSync !== lastSync && c.scheduler === scheduler) {
+        lastSync = sync.lastSync
+        set({ pulledAt: runAt })
+        c.ictj.afterSync()
+      }
+    },
     // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run. The
     // sync's state read (once – again after a failure).
     beforeRun: async () => {
+      runAt = Date.now()
       c.db?.retry()
       await c.host.store?.idle()
       await init()
@@ -599,6 +628,8 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
   }
   c.tokens.forget()
   const failed = (e: unknown) => console.error('wylogowanie: folder albo kopia nie zniknęły – start od nowa', e)
+  // ICTTJ's folder: nothing more read, its choice forgotten (another account may sign in) – its copy goes with the state.
+  await c.ictj.forget().catch(failed)
   const memoryOnly = usePhone.getState().memoryOnly
   const marked =
     !memoryOnly &&
@@ -635,6 +666,13 @@ export function signOutFailed(e: unknown): string {
 export function changeFolder(): void {
   set({ phase: 'folder', message: null })
 }
+
+/** The ICT Trade Journal's folder of this phone (IP15): its screen's search, choice, reading. */
+export function phoneIctj(): PhoneIctj {
+  return need().ictj
+}
+
+export { ICTJ_CHOICE_KEY }
 
 /** The planned notifications replaced (IP0.4). */
 export function planNotifications(list: Parameters<Platform['notifications']['plan']>[0]): Promise<void> {

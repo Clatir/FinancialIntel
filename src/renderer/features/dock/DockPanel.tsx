@@ -1,7 +1,10 @@
 /**
  * Dokowanie on the bridge (E5): the deliveries from the trading account to dock – ICTTJ payouts with their bank
  * operation (or for Portfel XTB), XTB inflows without an entry – and the latest docked ones; the ICTTJ folder's state.
+ * The phone (1.24.0, IP15): the same panel while it reads ICTTJ's folder on OneDrive; without it the docking stays on a
+ * computer – said, with the way to the folder's choice (Telefon); its money's buttons once per tap (`useTapOnce`).
  */
+import { useContext } from 'react'
 import { deliveryDay, type Delivery } from '@shared/calc/dock'
 import { glossaryOf } from '@shared/glossary'
 import { ICTJ_POOL_LABEL } from '@shared/ictj'
@@ -10,7 +13,9 @@ import { useIctj } from '../../store/ictj'
 import { navigate } from '../../store/ui'
 import { plnText } from '../../components/fields'
 import { Badge, Empty, Panel, cx } from '../../components/ui'
+import { CompactContext } from '../../components/compact'
 import { plDate } from '../../lib/format'
+import { useTapOnce } from '../../lib/useTapGuard'
 import { skipEntry, undockDelivery } from './actions'
 import { openDocking, useDeliveries } from './state'
 
@@ -25,13 +30,28 @@ const STATE_LABEL: Record<Delivery['state'], string> = {
   'before-start': 'sprzed startu'
 }
 
+/** The phone without ICTTJ's folder read (D109): the docking is a computer's – its pools are not known here. */
+export const DOCK_ELSEWHERE = 'Dokowanie na komputerze – telefon nie czyta folderu ICT Trade Journal'
+
 export function DockPanel() {
+  const compact = useContext(CompactContext)
+  const tap = useTapOnce()
   const list = useDeliveries()
   const snap = useIctj((s) => s.snap)
   const open = list.filter((d) => d.state === 'pending' || d.state === 'waiting')
   const docked = list.filter((d) => d.state === 'docked').slice(0, RECENT)
   const rest = list.filter((d) => d.state === 'skipped' || d.state === 'before-start')
+  // The ICTTJ folder's choice: the computers' Ustawienia → ICTTJ; the phone's „Telefon” (its shell takes the route there).
   const toSettings = () => navigate({ page: 'settings', tab: 'ictj' })
+  if (compact && snap.status !== 'ok')
+    return (
+      <Panel title="Dokowanie" name="Dokowanie" hint={glossaryOf('Dostawa')} testId="bridge-docking">
+        <button className="self-start text-left text-[12px] leading-snug text-muted" onClick={toSettings} data-testid="docking-ictj-state">
+          {DOCK_ELSEWHERE}
+          {snap.status !== 'off' && snap.message ? ` (${snap.message})` : ''}. Folder na OneDrive wybierzesz w Telefon → Folder ICT Trade Journal ›
+        </button>
+      </Panel>
+    )
   return (
     <Panel title={open.length ? `Dokowanie (${open.length})` : 'Dokowanie'} name="Dokowanie" hint={glossaryOf('Dostawa')} testId="bridge-docking">
       <div className="flex flex-col gap-1 text-[12px]">
@@ -57,7 +77,7 @@ export function DockPanel() {
                 </span>
                 <span className="num">{zl(d.amount)}</span>
                 {d.state === 'skipped' && d.entry && (
-                  <button className="text-accent hover:underline" onClick={() => skipEntry(d.entry!.id, false)}>
+                  <button className="text-accent hover:underline" onClick={() => tap(`unskip:${d.entry!.id}`, () => skipEntry(d.entry!.id, false))}>
                     przywróć
                   </button>
                 )}
@@ -72,39 +92,71 @@ export function DockPanel() {
 }
 
 function DeliveryRow({ d }: { d: Delivery }) {
+  const compact = useContext(CompactContext)
   const readOnly = useFolderLocked()
+  const tap = useTapOnce()
   const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Zwrot do masy') : 'Wpływ z XTB'
   const detail = d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : d.missingEntry ? 'bez wpisu w ICTTJ' : ''
+  // One day of a delivery (MO.7): its money's in the bank, as „ostatnia dostawa” says – the entry's in the hint.
+  const date = (
+    <span className={cx('num shrink-0 text-[11px] text-muted', !compact && 'w-[68px]')} title={d.entry && deliveryDay(d) !== d.entry.date ? `Wpis w ICTTJ z ${plDate(d.entry.date)}, pieniądze w banku ${plDate(deliveryDay(d))}` : undefined} data-testid="docking-row-date">
+      {plDate(deliveryDay(d))}
+    </span>
+  )
+  const name = (
+    <span className="min-w-0 flex-1 truncate text-fg-strong">
+      {what}
+      {detail && <span className="text-muted"> · {detail}</span>}
+    </span>
+  )
+  const badges = (
+    <>
+      {d.wallet && <Badge tone="warn" title="Brak pary w mBanku po 3 dniach roboczych">Portfel XTB?</Badge>}
+      {d.near && <Badge tone="warn" title="W banku jest wpływ z XTB o prawie tej samej kwocie – sprawdź i połącz">inna kwota</Badge>}
+      {d.mismatch && !d.near && <Badge tone="warn" title="Kwota w ICTTJ różni się od operacji w banku">rozbieżność</Badge>}
+      {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po dokowaniu – zadokuj ponownie">pula zmieniona</Badge>}
+      {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – zadokuj ponownie">wpis usunięty</Badge>}
+      {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis zadokowano dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
+    </>
+  )
+  const state = <span className={cx('text-[11px]', d.state === 'pending' ? 'text-accent' : 'text-dim')}>{STATE_LABEL[d.state]}</span>
+  const amount = (
+    <span className={cx('num text-right', !compact && 'w-[100px]', d.direction === 'in' ? 'text-up' : 'text-fg')}>
+      {d.direction === 'in' ? '+' : '−'}
+      {zl(d.amount)}
+    </span>
+  )
   return (
     <div className="flex items-baseline border-b border-line/60 last:border-b-0">
-      <button className="flex min-w-0 flex-1 items-baseline gap-2 px-1 py-1 text-left hover:bg-hover" onClick={() => openDocking(d.key)} data-testid="docking-row" data-state={d.state}>
-        {/* One day of a delivery (MO.7): its money's in the bank, as „ostatnia dostawa” says – the entry's in the hint. */}
-        <span className="num w-[68px] shrink-0 text-[11px] text-muted" title={d.entry && deliveryDay(d) !== d.entry.date ? `Wpis w ICTTJ z ${plDate(d.entry.date)}, pieniądze w banku ${plDate(deliveryDay(d))}` : undefined} data-testid="docking-row-date">
-          {plDate(deliveryDay(d))}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-fg-strong">
-          {what}
-          {detail && <span className="text-muted"> · {detail}</span>}
-        </span>
-        {d.wallet && <Badge tone="warn" title="Brak pary w mBanku po 3 dniach roboczych">Portfel XTB?</Badge>}
-        {d.near && <Badge tone="warn" title="W banku jest wpływ z XTB o prawie tej samej kwocie – sprawdź i połącz">inna kwota</Badge>}
-        {d.mismatch && !d.near && <Badge tone="warn" title="Kwota w ICTTJ różni się od operacji w banku">rozbieżność</Badge>}
-        {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po dokowaniu – zadokuj ponownie">pula zmieniona</Badge>}
-        {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – zadokuj ponownie">wpis usunięty</Badge>}
-        {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis zadokowano dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
-        <span className={cx('text-[11px]', d.state === 'pending' ? 'text-accent' : 'text-dim')}>{STATE_LABEL[d.state]}</span>
-        <span className={cx('num w-[100px] text-right', d.direction === 'in' ? 'text-up' : 'text-fg')}>
-          {d.direction === 'in' ? '+' : '−'}
-          {zl(d.amount)}
-        </span>
-      </button>
+      {compact ? (
+        // The phone (IP15): what and how much on one line, the day, the state and the warnings under it – never cut away.
+        <button className="flex min-w-0 flex-1 flex-col gap-1 px-1 py-1.5 text-left active:bg-hover" onClick={() => openDocking(d.key)} data-testid="docking-row" data-state={d.state}>
+          <span className="flex w-full min-w-0 items-baseline gap-2">
+            {name}
+            {amount}
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {date}
+            {state}
+            {badges}
+          </span>
+        </button>
+      ) : (
+        <button className="flex min-w-0 flex-1 items-baseline gap-2 px-1 py-1 text-left hover:bg-hover" onClick={() => openDocking(d.key)} data-testid="docking-row" data-state={d.state}>
+          {date}
+          {name}
+          {badges}
+          {state}
+          {amount}
+        </button>
+      )}
       {/* „Wycofaj dokowanie” (AP-9): a docked delivery back to dock – a sibling of the row's button, never inside it. */}
       {d.state === 'docked' && d.docking && (
         <button
           type="button"
           className="shrink-0 px-1 text-[11px] text-dim hover:text-accent disabled:opacity-50"
           disabled={readOnly}
-          onClick={() => undockDelivery(d)}
+          onClick={() => tap(`undock:${d.key}`, () => undockDelivery(d))}
           title="Wycofaj dokowanie – dostawa wraca do zadokowania („Cofnij” w powiadomieniu)"
           data-testid="docking-row-undock"
         >

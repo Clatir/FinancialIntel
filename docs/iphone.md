@@ -15,8 +15,8 @@ Instaluje się bez App Store, przez AltStore.
   – widoczna lista do udostępniania (Pliki, AirDrop, poczta).
 - **Meldunki** (od 1.14.0) – wydatki bez kategorii, łupy, możliwe duplikaty (scalanie z „Cofnij”), pary przelewów do
   połączenia, nieznane sygnały, zwroty w drodze i salda do potwierdzenia (saldo z aplikacji banku wpisujesz w
-  meldunku), zaległe opłaty i meldunki Ładowni (prowadzą do niej); licznik w dolnym menu. Dokowanie – w następnej wersji
-  (IP15), konflikty folderu – na komputerze.
+  meldunku), zaległe opłaty i meldunki Ładowni (prowadzą do niej); licznik w dolnym menu. Dokowanie – od 1.24.0, gdy
+  telefon czyta folder ICTTJ (niżej); konflikty folderu – na komputerze.
 - **Plan miesiąca i Radar** (menu „Więcej”, od 1.15.0 do edycji) – pensja, koperty, łupy, „pokryj z koperty…”, plan
   kampanii (przewijany w bok); pożyczki i spłaty, boje, salda kont naprzód z „Zaplanuj przelew własny”.
 - **Powiadomienia** – odprawa poranna, raport wachty wieczorem i dni z radaru (opłaty, raty, boje, PIT-38) na najbliższy
@@ -26,14 +26,36 @@ Instaluje się bez App Store, przez AltStore.
   linia zanurzenia, odkładki, propozycje z historii, nowe ceny i kontenery bez płatności; meldunek „Ładownia”
   rozpatrujesz w Meldunkach na telefonie. Formularze i edytor otwierają się jako arkusze z „×”.
 - **Mapa gwiezdna** (Więcej → Mapa gwiezdna) – cele (dodanie, kwota, termin, rata z pensji), kolejność przyciskami ↑ ↓,
-  archiwizacja z przeniesieniem pieniędzy. Scenariusz ICTTJ – bez zmian (folder ICTTJ czyta komputer).
-- **Ustawienia telefonu** (Więcej → Telefon) – synchronizacja, konto i folder, nazwa telefonu, ukrywanie kwot,
-  powiadomienia.
+  archiwizacja z przeniesieniem pieniędzy. Scenariusz ICTTJ – ten wybrany na komputerze; od 1.24.0 telefon czytający
+  folder ICTTJ sam prowadzi jego cele (nazwy, kwoty).
+- **Ustawienia telefonu** (Więcej → Telefon) – synchronizacja, konto i folder, folder ICT Trade Journal (od 1.24.0),
+  nazwa telefonu, ukrywanie kwot, powiadomienia.
+- **Dokowanie** (od 1.24.0, Mostek i Meldunki) – wypłaty i zwroty z ICTTJ, okno dokowania jako arkusz z „×” (podział,
+  Portfel XTB po 3 dniach roboczych bez pary w mBanku) – sekcja „Dokowanie z ICT Trade Journal”.
 
 Ładownia, Mapa gwiezdna, Dowództwo, Wywiad i Ustawienia budżetu (konta, kategorie, domownicy) są na telefonie
-(„Więcej”). Reszta ekranów jest na razie tylko na komputerze – telefon to mówi i proponuje powrót na Mostek: dokowanie
-dochodzi w następnej wersji (IP15), start budżetu zostaje na komputerze (IP21). Import z mBanku, raporty, kopie
-zapasowe i pełna Synchronizacja także zostają na komputerze.
+(„Więcej”). Reszta ekranów jest na razie tylko na komputerze – telefon to mówi i proponuje powrót na Mostek: start
+budżetu zostaje na komputerze (IP21). Import z mBanku, raporty, kopie zapasowe i pełna Synchronizacja także zostają na
+komputerze.
+
+## Dokowanie z ICT Trade Journal (od 1.24.0)
+
+- **Folder ICTTJ na OneDrive** (D109): telefon szuka go sam po pierwszej synchronizacji – folder z plikiem
+  `journal.json` w głównym folderze OneDrive albo poziom niżej (np. `ICT Trade Journal`, `Dokumenty/ICT Trade
+  Journal`). Kilka znalezionych – wybierasz jeden; inny wpisujesz w Więcej → Telefon → **Folder ICT Trade Journal**
+  („Wpisz folder…”, „Szukaj ponownie”, „Nie używaj”).
+- **Tylko odczyt**: telefon pobiera z niego wypłaty i zwroty (`payouts`) i scenariusze prognozy (`forecasts`) – nic tam
+  nie zapisuje (ani obecności, ani kopii konfliktu). Czyta go przy synchronizacji: co 2 minuty, gdy aplikacja jest
+  otwarta, i zaraz po jej otwarciu; pobiera tylko pliki zmienione od ostatniego odczytu.
+- **Dokowanie jak na komputerze**: ten sam silnik i te same liczby – panel „Dokowanie” na Mostku, meldunek „Dokowanie”,
+  okno dokowania jako arkusz (podział na osłony, kadłub, cele, podatek; wypłata bez pary w mBanku po 3 dniach roboczych –
+  „Zadokuj na Portfelu XTB”). Podwójne dotknięcie „Zadokuj” zapisuje raz; „Cofnij” w powiadomieniu.
+- **Bez folderu ICTTJ** (nie znaleziony, „Nie używaj”): Mostek pisze „Dokowanie na komputerze”, meldunek dokowania
+  czeka na komputerze. Folder chwilowo niedostępny albo usunięty – telefon dokuje z ostatniego odczytu i mówi dlaczego.
+- **W tle, jak komputer w użyciu**: dni gry (zamrażanie) i cele scenariusza ICTTJ zapisuje tylko po świeżej
+  synchronizacji od otwarcia aplikacji (i odczycie folderu ICTTJ, gdy budżet go używa). Telefon nie startuje gry, nie
+  wybiera scenariusza i nie ocenia dni czekających na import z banku – to robi komputer. Te same dni i cele z obu
+  urządzeń dają te same pliki, bez sprzecznych zapisów.
 
 ## Raz: rejestracja aplikacji w Microsoft Entra
 
@@ -110,10 +132,10 @@ Od tej chwili aplikacja startuje z kopii w telefonie, także bez sieci.
 ## Prywatność
 
 Dane budżetu są tylko w telefonie (kopia folderu w pamięci aplikacji) i na Twoim OneDrive – jak na komputerze, bez
-szyfrowania. Aplikacja łączy się wyłącznie z Microsoft: z logowaniem i z OneDrive. Token odświeżania logowania jest w
-pęku kluczy iOS (od 1.22.0; tylko na tym urządzeniu – nie trafia do kopii zapasowej iCloud ani iTunes, więc po
-przywróceniu kopii na innym iPhonie trzeba zalogować się ponownie tym samym kontem). „Wyloguj” w Ustawieniach
-telefonu usuwa z telefonu konto i kopię folderu.
+szyfrowania. Aplikacja łączy się wyłącznie z Microsoft: z logowaniem i z OneDrive (folder ICTTJ tylko czyta). Token
+odświeżania logowania jest w pęku kluczy iOS (od 1.22.0; tylko na tym urządzeniu – nie trafia do kopii zapasowej iCloud
+ani iTunes, więc po przywróceniu kopii na innym iPhonie trzeba zalogować się ponownie tym samym kontem). „Wyloguj”
+w Ustawieniach telefonu usuwa z telefonu konto, kopię folderu i wybór folderu ICTTJ.
 
 ## Kłopoty
 
@@ -124,3 +146,5 @@ telefonu usuwa z telefonu konto i kopię folderu.
 | „Folder nie ma fi.json” | Folder nie jest folderem danych FI albo ścieżka jest inna – sprawdź ją w Ustawieniach komputera → Folder i kopie. |
 | Brak powiadomień | Ustawienia iOS → Financial Intel → Powiadomienia; otwórz aplikację, żeby zaplanowała kolejny tydzień. |
 | Kopie `-telefon-` w Synchronizacji | Konflikt z komputerem – wybierz wersję albo scal na komputerze. |
+| „Dokowanie na komputerze” na Mostku | Telefon nie czyta folderu ICTTJ: Więcej → Telefon → Folder ICT Trade Journal → „Szukaj ponownie” albo „Wpisz folder…” (folder z `journal.json`, ścieżka od głównego folderu OneDrive). |
+| „Folderu ICTTJ nie ma już na OneDrive” | Folder przeniesiony albo usunięty – telefon dokuje z ostatniego odczytu; wskaż go ponownie w Telefon → Folder ICT Trade Journal. |

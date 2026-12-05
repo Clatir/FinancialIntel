@@ -113,7 +113,9 @@ describe('window.fi na telefonie', () => {
     for (const tag of ['evening', 'low', 'overrun', 'debriefing', 'anomaly:k1', 'return:t1']) expect(phoneTapTag(tag)).toBe(tag)
     // The balances' notice: Meldunki (the balance confirmed in its report), not a computer's settings.
     expect(phoneTapTag('balances')).toBe('inbox')
-    expect(phoneTapTag('dock:abc')).toBe('briefing')
+    // A delivery to dock (1.24.0, IP15): its docking window on Mostek – the phone docks from ICTTJ's folder on OneDrive.
+    expect(phoneTapTag('dock:abc')).toBe('dock:abc')
+    expect(phoneTapTag('dock')).toBe('dock')
     expect(phoneTapTag('import')).toBe('briefing')
     // A second listener gets no old tap.
     const later: string[] = []

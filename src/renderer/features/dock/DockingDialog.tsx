@@ -2,8 +2,12 @@
  * The docking window (spec, „Okna”: a delivery's split with its matched account – E5, D72): where the money came from
  * (the ICTTJ entry, its pool), the account (the paired bank operation or Portfel XTB), the split the docking order
  * proposes – changeable before saving – and, for a return to the trading capital, the firewall.
+ *
+ * The phone (1.24.0, IP15): the same window as a sheet with „×” (`Modal`), the same engine's proposal; its writes once per
+ * tap (`useTapGuard` – a double tap docks once). Without ICTTJ's folder read on the phone nothing is written here: the
+ * docking stays on a computer (D109).
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addWorkingDays, asPayout, PAIR_WORKING_DAYS, waitingText, withDocking, type Delivery } from '@shared/calc/dock'
 import { byPriority } from '@shared/calc/goals'
 import { fitSplit } from '@shared/calc/fleet'
@@ -11,16 +15,20 @@ import { undockingOf } from '@shared/calc/undock'
 import { ICTJ_POOL_LABEL } from '@shared/ictj'
 import type { Goal } from '@shared/schema'
 import { useData, useFolderLocked } from '../../store/data'
+import { useIctj } from '../../store/ictj'
 import { fleetInputNow, useEngineParts, useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
 import { Modal } from '../../components/Modal'
 import { AmountField, plnText } from '../../components/fields'
 import { Badge, cx } from '../../components/ui'
+import { CompactContext } from '../../components/compact'
 import { plDate } from '../../lib/format'
+import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { closeDocking, useDeliveries, useDocking } from './state'
 import { dockEffectText } from './effect'
 import { dockDelivery, dockingOf, removeExtraDockings, skipDelivery, undockDelivery, walletOperation, type SplitDraft } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
+import { DOCK_ELSEWHERE } from './DockPanel'
 
 const zl = (g: number) => `${plnText(g)} zł`
 
@@ -65,7 +73,13 @@ function Docked({ onEnd }: { onEnd: () => void }) {
 
 function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
   const fleet = useFleet()
-  const readOnly = useFolderLocked()
+  const compact = useContext(CompactContext)
+  // The phone without ICTTJ's folder read: shown, nothing written (the pools are not known here – D109).
+  const elsewhere = useIctj((s) => compact && s.snap.status !== 'ok')
+  const readOnly = useFolderLocked() || elsewhere
+  // A double tap writes once (the phone): „Zadokuj”, and each of the footer's other writes by its key.
+  const once = useTapGuard()
+  const tap = useTapOnce()
   const parts = useEngineParts()
   const goalsAll = useRecordList('goals')
   const goals = useMemo(() => byPriority(goalsAll.filter((g) => !g.archived)), [goalsAll])
@@ -131,10 +145,13 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
     stored && storedTotal !== docked
   ].filter(Boolean).length
 
-  const dock = () => {
-    if (over) return
-    if (dockDelivery(d, d.direction === 'in' ? draft : null)) onDocked()
-  }
+  const dock = () =>
+    once(() => {
+      if (over || readOnly) return false
+      if (!dockDelivery(d, d.direction === 'in' ? draft : null)) return false
+      onDocked()
+      return true
+    })
 
   return (
     <Modal
@@ -149,9 +166,13 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
             <button
               className="btn h-[26px]"
               disabled={readOnly}
-              onClick={() => {
-                if (skipDelivery(d)) closeDocking()
-              }}
+              onClick={() =>
+                tap(`skip:${d.key}`, () => {
+                  if (!skipDelivery(d)) return false
+                  closeDocking()
+                  return true
+                })
+              }
               title={
                 d.transaction
                   ? 'Wpis bez puli: wpływ w banku zostaje w budżecie zwykłą kolejnością dokowania (bez przypominania o wpisie w ICTTJ)'
@@ -167,9 +188,13 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
             <button
               className="btn h-[26px]"
               disabled={readOnly}
-              onClick={() => {
-                if (undockDelivery(d)) closeDocking()
-              }}
+              onClick={() =>
+                tap(`undock:${d.key}`, () => {
+                  if (!undockDelivery(d)) return false
+                  closeDocking()
+                  return true
+                })
+              }
               title={undo.transactions.length ? 'Usuwa dokowanie i jego operację na Portfelu XTB – dostawa wraca do zadokowania („Cofnij” w powiadomieniu)' : 'Usuwa dokowanie – operacja z banku zostaje i czeka na ponowne dokowanie („Cofnij” w powiadomieniu)'}
               data-testid="docking-undock"
             >
@@ -187,6 +212,11 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
       }
     >
       <div className="flex flex-col gap-3 text-[12px]">
+        {elsewhere && (
+          <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-elsewhere">
+            {DOCK_ELSEWHERE} – zadokujesz tę dostawę na komputerze albo po wybraniu folderu w Telefon → Folder ICT Trade Journal.
+          </p>
+        )}
         <section className="flex items-baseline gap-2" data-testid="docking-source">
           <span className="label w-[70px] shrink-0">Źródło</span>
           <span className="min-w-0 flex-1 text-fg-strong">
@@ -206,7 +236,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
         {d.extra.length > 0 && (
           <p className="flex flex-wrap items-baseline gap-2 border-l-2 border-down pl-2 text-muted" data-testid="docking-extra">
             Ten wpis zadokowano {d.extra.length + 1} razy (np. na dwóch komputerach przed synchronizacją) – pieniądze liczą się podwójnie.
-            <button className="text-accent hover:underline" disabled={readOnly} onClick={() => removeExtraDockings(d)} data-testid="docking-extra-remove">
+            <button className="text-accent hover:underline" disabled={readOnly} onClick={() => tap(`extra:${d.key}`, () => removeExtraDockings(d))} data-testid="docking-extra-remove">
               Usuń nadmiarowe
             </button>
           </p>

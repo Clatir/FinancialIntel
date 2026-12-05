@@ -2,7 +2,10 @@
 // uses – items by path and id, children, delta with pages and links, downloads through links and `/content`, uploads with
 // If-Match and conflict behaviour, removals, folders; throttling, failures and expired links on demand. The tests write the
 // computer's side straight into the drive (`put`, `remove`, `rename`). `personal` – OneDrive Personal as it answers since
-// 2025 (T573, adapted from RegulatedDay tests/mobile/fakeGraph.ts @ eb54cd3).
+// 2025 (T573, adapted from RegulatedDay tests/mobile/fakeGraph.ts @ eb54cd3). 1.24.0 (T608): the drive's search (names), the
+// items' places (`parentReference.path` – as an item read by its id or path has it), `$select` of a folder's children and a
+// guard of folders nothing may be written in (`guard` – the ICTTJ folder: every request other than GET aimed into it is
+// kept in `writesInto`).
 import type { Http, HttpRequest, HttpResponse } from '../../src/mobile/sync/http'
 
 interface FakeItem {
@@ -46,6 +49,12 @@ export class FakeDrive {
   token = 'token-1'
   /** The signed-in account's id (`/me`). */
   userId = 'user-1'
+  /** The search's index lags (a folder made a moment ago is not found – OneDrive indexes new files later). */
+  searchLag = false
+  /** The folders guarded (lower-case paths from the drive's root): no request may write into them (`writesInto`). */
+  private readonly guarded: string[] = []
+  /** Every request other than GET aimed into a guarded folder (`<method> <place>`) – a test of the ICTTJ boundary reads it. */
+  readonly writesInto: string[] = []
   /** The refresh tokens the token endpoint accepts → the access token it gives. */
   readonly refresh = new Map<string, string>([['refresh-1', 'token-1']])
   /** Downloads through a link of an older version are refused (an expired link). */
@@ -170,6 +179,47 @@ export class FakeDrive {
     return out.sort()
   }
 
+  /** A folder nothing may be written in (by its path from the drive's root): every write aimed into it is kept in `writesInto`. */
+  guard(path: string): void {
+    this.guarded.push(path.replace(/^\/+|\/+$/g, '').toLowerCase())
+  }
+
+  /** An item's path from the drive's root ('' = the root) – of a removed one too (its names stay). */
+  pathOf(id: string): string {
+    const names: string[] = []
+    for (let it = this.items.get(id); it && it.id !== this.rootId; it = it.parentId ? this.items.get(it.parentId) : undefined) names.unshift(it.name)
+    return names.join('/')
+  }
+
+  /** The places a request writes to (none for a GET): an upload's file, a new folder, a removed item. */
+  private writeTargets(method: string, path: string, req: HttpRequest): string[] {
+    if (method === 'GET' || path === '/__token' || path === '/token') return []
+    let m: RegExpExecArray | null
+    const join = (a: string, b: string) => [a, b].filter(Boolean).join('/')
+    if ((m = /^\/me\/drive\/items\/([^/:]+):\/(.+?):\/content$/.exec(path))) return [join(this.pathOf(m[1]!), m[2]!)]
+    if ((m = /^\/me\/drive\/root:\/(.+?):\/content$/.exec(path))) return [m[1]!]
+    if ((m = /^\/me\/drive\/items\/([^/:]+)\/children$/.exec(path))) {
+      let name = ''
+      try {
+        name = (JSON.parse(typeof req.body === 'string' ? req.body : dec.decode(req.body ?? new Uint8Array())) as { name?: string }).name ?? ''
+      } catch {
+        name = ''
+      }
+      return [join(this.pathOf(m[1]!), name)]
+    }
+    if ((m = /^\/me\/drive\/items\/([^/:]+)/.exec(path))) return [this.pathOf(m[1]!)]
+    // A write of an unknown form: never let it pass unseen.
+    return ['?']
+  }
+
+  private noteWrites(method: string, path: string, req: HttpRequest): void {
+    if (!this.guarded.length) return
+    for (const target of this.writeTargets(method, path, req)) {
+      const t = target.toLowerCase()
+      if (t === '?' || this.guarded.some((g) => t === g || t.startsWith(`${g}/`))) this.writesInto.push(`${method} ${target}`)
+    }
+  }
+
   throttleNext(count: number, retryAfter = 1, status = 429): void {
     this.throttle = { count, status, retryAfter }
   }
@@ -180,8 +230,12 @@ export class FakeDrive {
 
   // ------------------------------------------------------------------ Graph
 
-  private json(it: FakeItem): Record<string, unknown> {
-    const out: Record<string, unknown> = { id: it.id, name: it.name, eTag: `"{${it.id}},${it.version}"`, cTag: `"c:{${it.id}},${it.content}"`, parentReference: it.parentId ? { id: it.parentId, driveId: 'drive' } : undefined }
+  /** An item as Graph gives it; `place` – with its parent's path (an item read by its id or its path – not the delta, not the search). */
+  private json(it: FakeItem, place = false): Record<string, unknown> {
+    const parentPath = it.parentId ? this.pathOf(it.parentId) : ''
+    const parentReference = it.parentId ? { id: it.parentId, driveId: 'drive', ...(place ? { path: `/drive/root:${parentPath ? `/${parentPath}` : ''}` } : {}) } : undefined
+    const out: Record<string, unknown> = { id: it.id, name: it.name, eTag: `"{${it.id}},${it.version}"`, cTag: `"c:{${it.id}},${it.content}"`, parentReference }
+    if (it.id === this.rootId) out.root = {}
     if (it.folder) out.folder = { childCount: [...this.items.values()].filter((c) => !c.deleted && c.parentId === it.id).length }
     else {
       out.file = { mimeType: 'application/json' }
@@ -226,6 +280,7 @@ export class FakeDrive {
     const url = new URL(req.url)
     const path = decodeURIComponent(url.pathname.replace(/^\/v1\.0/, '')).replace(/^(\/me\/drive\/items\/|\/__download\/)([^/:?]+)/, (_, pre: string, id: string) => `${pre}${this.canon(id)}`)
     this.log.push(`${req.method} ${path}`)
+    this.noteWrites(req.method, path, req)
     if (path === '/__token' || path === '/token') return this.tokenEndpoint(req)
     for (const f of this.fail)
       if (f.times > 0 && f.match.test(`${req.method} ${path}`)) {
@@ -245,15 +300,16 @@ export class FakeDrive {
     if (req.headers?.Authorization !== `Bearer ${this.token}`) return this.error(401, 'InvalidAuthenticationToken')
     let m: RegExpExecArray | null
     if (path === '/me') return this.ok(200, { id: this.userId, displayName: 'Kapitan Testowy', userPrincipalName: this.userId === 'user-1' ? 'kapitan@example.com' : 'ktos@example.com' })
-    if (path === '/me/drive/root') return this.ok(200, this.json(this.items.get(this.rootId)!))
+    if (path === '/me/drive/root') return this.ok(200, this.json(this.items.get(this.rootId)!, true))
+    if ((m = /^\/me\/drive\/root\/search\(q='(.*)'\)$/.exec(path))) return this.search(m[1]!.replace(/''/g, "'"))
     if ((m = /^\/me\/drive\/root:\/(.+?):?$/.exec(path))) {
       const it = this.resolve(this.rootId, m[1]!)
-      return it ? this.ok(200, this.json(it)) : this.error(404, 'itemNotFound')
+      return it ? this.ok(200, this.json(it, true)) : this.error(404, 'itemNotFound')
     }
     if ((m = /^\/me\/drive\/items\/([^/:]+):\/(.+?):\/content$/.exec(path)) && req.method === 'PUT') return this.upload(m[1]!, m[2]!, url, req)
     if ((m = /^\/me\/drive\/items\/([^/:]+):\/(.+?):?$/.exec(path))) {
       const it = this.resolve(m[1]!, m[2]!)
-      return it ? this.ok(200, this.json(it)) : this.error(404, 'itemNotFound')
+      return it ? this.ok(200, this.json(it, true)) : this.error(404, 'itemNotFound')
     }
     if ((m = /^\/me\/drive\/items\/([^/:]+)\/children$/.exec(path))) {
       const parent = this.items.get(m[1]!)
@@ -265,7 +321,10 @@ export class FakeDrive {
         this.items.set(it.id, it)
         return this.ok(201, this.json(it))
       }
-      return this.ok(200, { value: [...this.items.values()].filter((c) => !c.deleted && c.parentId === parent.id).map((c) => this.json(c)) })
+      // `$select` – only the fields asked for (no download link unless asked – as OneDrive gives them).
+      const select = url.searchParams.get('$select')?.split(',').filter(Boolean) ?? null
+      const pick = (v: Record<string, unknown>) => (select ? Object.fromEntries(Object.entries(v).filter(([k]) => k === 'id' || select.includes(k))) : v)
+      return this.ok(200, { value: [...this.items.values()].filter((c) => !c.deleted && c.parentId === parent.id).map((c) => pick(this.json(c))) })
     }
     if ((m = /^\/me\/drive\/items\/([^/:]+)\/delta$/.exec(path))) return this.delta(m[1]!, url)
     if ((m = /^\/me\/drive\/items\/([^/:]+)\/content$/.exec(path)) && req.method === 'GET') {
@@ -282,11 +341,18 @@ export class FakeDrive {
         this.removeItem(it)
         return { status: 204, headers: {} }
       }
-      const out = this.json(it)
+      const out = this.json(it, true)
       if (this.personal && url.searchParams.has('$select')) delete out['@microsoft.graph.downloadUrl']
       return this.ok(200, out)
     }
     return this.error(400, `unknown ${req.method} ${path}`)
+  }
+
+  /** The drive's search: the items whose name holds the words asked for (without their places – as OneDrive's search gives them). */
+  private search(q: string): HttpResponse {
+    const words = q.toLowerCase().split(/[\s.]+/).filter(Boolean)
+    const hits = this.searchLag ? [] : [...this.items.values()].filter((it) => !it.deleted && it.id !== this.rootId && words.every((w) => it.name.toLowerCase().includes(w)))
+    return this.ok(200, { value: hits.map((it) => this.json(it)) })
   }
 
   private upload(baseId: string, rel: string, url: URL, req: HttpRequest): HttpResponse {

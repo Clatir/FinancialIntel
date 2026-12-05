@@ -2,7 +2,8 @@
  * The phone's `window.fi` (T307): what the main process of the computers does, in the app's web view – the data store of
  * the computers over the mirror of OneDrive, the sync, this phone's presence, the quick entry in the same window and the
  * notifications. The screens of the computers' renderer run over it unchanged; what only a computer can do (import,
- * backups, ICTTJ, updates, files) says so.
+ * backups, ICTTJ's program, updates, files) says so. ICTTJ's folder (1.24.0, IP15 – T604): the snapshot of the phone's copy
+ * of it on OneDrive (`ictj/phoneIctj.ts` – `setIctj`), as the computers' main process sends theirs.
  */
 import type {
   AppInfo,
@@ -16,7 +17,7 @@ import type {
   Snapshot,
   TrayPrefs
 } from '@shared/api'
-import { EMPTY_ICTJ } from '@shared/ictj'
+import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
 import { DEFAULT_MACHINE_PREFS, machinePrefsFrom, patchMachinePrefs, zoomByKey, type MachinePrefs, type ZoomKey } from '@shared/machine'
 import { DEFAULT_UPDATE_PREFS, NO_UPDATE_TOKEN, type UpdateState } from '@shared/update'
 import type { Collection } from '@shared/paths'
@@ -95,10 +96,11 @@ class Emitter<A extends unknown[]> {
 
 /**
  * The notifications' screens the phone has (iB: Mostek, Operacje – the evening's, a sensor's operation –, Plan miesiąca,
- * Radar, Meldunki – a balance to confirm); a tap on any other leads to Mostek, whose briefing lists it.
+ * Radar, Meldunki – a balance to confirm; 1.24.0: a delivery's docking window on Mostek – IP15); a tap on any other leads to
+ * Mostek, whose briefing lists it.
  */
-const PHONE_TAGS: ReadonlySet<string> = new Set(['briefing', 'evening', 'low', 'overrun', 'debriefing', 'radar'])
-const PHONE_TAG_PREFIXES = ['anomaly:', 'return:']
+const PHONE_TAGS: ReadonlySet<string> = new Set(['briefing', 'evening', 'low', 'overrun', 'debriefing', 'radar', 'dock'])
+const PHONE_TAG_PREFIXES = ['anomaly:', 'return:', 'dock:']
 /** A computer's screen of the notice has the phone's place elsewhere: the balances (Ustawienia → Konta) – Meldunki. */
 const PHONE_TAG_PLACE: Readonly<Record<string, string>> = { balances: 'inbox' }
 
@@ -115,6 +117,14 @@ const MACHINE_KEY = 'fi.phone.machine'
 const PREFS_KEY = 'fi.phone.prefs'
 /** In use on the phone: the app in front and touched within 10 minutes (D86). */
 const HEARTBEAT_MS = 60_000
+
+/** What a window needs to know changed of an ICTTJ snapshot (the time of the reading does not count – as the computers'). */
+const ictjSignature = (s: IctjSnapshot) => JSON.stringify([s.dir, s.status, s.message, s.entries, s.forecasts, s.warnings, s.unread ?? null, s.complete ?? null])
+
+/** The phone's ICTTJ folder as the window may change it (`ictjSetDir` – `ictj/phoneIctj.ts`). */
+export interface IctjControl {
+  setDir(dir: string | null): Promise<IctjSnapshot>
+}
 
 export class PhoneHost {
   store: DataStore | null = null
@@ -148,6 +158,12 @@ export class PhoneHost {
   readonly quickResultOut = new Emitter<[QuickResult]>()
   /** The shell: the quick entry's sheet shown or hidden. */
   readonly quickSheet = new Emitter<[boolean]>()
+  /** The phone's ICTTJ snapshot changed (`onIctj`). */
+  readonly ictjChanged = new Emitter<[IctjSnapshot]>()
+  private ictjSnap: IctjSnapshot = EMPTY_ICTJ
+  private ictjSig = ictjSignature(EMPTY_ICTJ)
+  /** The phone's ICTTJ folder (set at the start – `phone.ts`); none – no folder can be chosen from a window. */
+  ictjControl: IctjControl | null = null
 
   constructor(private readonly d: HostDeps) {
     this.now = d.now ?? Date.now
@@ -324,6 +340,22 @@ export class PhoneHost {
     } catch (e) {
       console.warn('heartbeat', e)
     }
+  }
+
+  // ------------------------------------------------------------------ ICTTJ (IP15)
+
+  /** The phone's ICTTJ snapshot now (`ictjState`). */
+  get ictjSnapshot(): IctjSnapshot {
+    return this.ictjSnap
+  }
+
+  /** The phone's copy of the ICTTJ folder read (or chosen anew): the windows hear of it when it changed (as the computers'). */
+  setIctj(snap: IctjSnapshot): void {
+    this.ictjSnap = snap
+    const sig = ictjSignature(snap)
+    if (sig === this.ictjSig) return
+    this.ictjSig = sig
+    this.ictjChanged.emit(snap)
   }
 
   // ------------------------------------------------------------------ this phone's preferences
@@ -605,14 +637,15 @@ export class PhoneHost {
           off()
         }
       },
-      ictjState: call('ictjState', () => EMPTY_ICTJ),
+      ictjState: call('ictjState', () => this.ictjSnap),
       ictjSuggest: call('ictjSuggest', () => null),
       ictjPickDir: call('ictjPickDir', () => null),
-      ictjSetDir: call('ictjSetDir', () => EMPTY_ICTJ),
+      // A folder typed (its OneDrive path) or none: the phone's choice (Telefon → Folder ICT Trade Journal).
+      ictjSetDir: call('ictjSetDir', (dir: string | null) => (this.ictjControl ? this.ictjControl.setDir(dir) : EMPTY_ICTJ)),
       ictjOpen: call('ictjOpen', () => ({ ok: false, message: 'ICT Trade Journal działa na komputerze.' })),
       ictjProgram: call('ictjProgram', () => ({ exe: null, source: null })),
       ictjPickExe: call('ictjPickExe', () => ({ exe: null, source: null })),
-      onIctj: () => () => undefined
+      onIctj: (cb) => this.ictjChanged.on(cb)
     }
     return api
   }

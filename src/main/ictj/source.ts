@@ -5,14 +5,14 @@
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
+import { EMPTY_ICTJ, ICTJ_LAST_READ_FAILED, type IctjSnapshot } from '@shared/ictj'
 import { FolderWatcher } from '../datastore/watch'
 import { readIctjFolder } from './reader'
 
 const SUBDIRS = ['payouts', 'forecasts'] as const
 const POLL_MS = 30_000
-/** The warning of a read that failed after a good one (B73): the good one stays. */
-const LAST_READ_FAILED = 'Ostatni odczyt folderu ICTTJ nieudany – FI pokazuje poprzedni:'
+/** The warning of a read that failed after a good one (B73): the good one stays (the phone's copy says it too – T603). */
+const LAST_READ_FAILED = ICTJ_LAST_READ_FAILED
 
 /** What a window needs to know changed (the time of the reading does not count). */
 const signature = (s: IctjSnapshot) => JSON.stringify([s.dir, s.status, s.message, s.entries, s.forecasts, s.warnings])

@@ -6,6 +6,8 @@ paths:
   - "src/mobile/phone.ts"
   - "src/mobile/hostRef.ts"
   - "src/mobile/platform.ts"
+  - "src/mobile/ictj/**"
+  - "src/mobile/background.ts"
   - "tests/mobile/**"
 ---
 
@@ -83,3 +85,20 @@ paths:
   kluczy = wciąż zalogowany) → znacznik porzucenia (nie przy lustrze w pamięci) → folder i kopia (porażka = i tak
   restart; bez znacznika folder zostaje, dopóki kopia nie zniknie). Ekran folderu zawsze ma „Wyloguj” (także bez nazwy
   konta). Wygasłe logowanie – pasek `ReloginBanner` nad ekranem (`app/Shell.tsx`).
+
+## Folder ICTTJ i zapisy w tle (1.24.0, IP15, IP24 – T600–T608)
+
+- Kopia folderu ICTTJ (`ictj/`, reguły granicy – `ictj.md`): `PhoneIctj` (`ictj/phoneIctj.ts`) – wybór w wartościach
+  telefonu (`fi.phone.ictj`, kasowany przy wylogowaniu – `forget()` czeka na odczyt i wyszukiwanie w toku), kopia w stanie
+  synchronizacji (`ictjCopy` – znika z nim); odczyt tylko po udanym przebiegu synchronizacji aplikacji z przodu
+  (`afterSync`), jeden naraz, wynik wyboru już zmienionego nic nie publikuje (`generation`). Migawka do okna:
+  `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt` – ten sam odczyt nie budzi ekranów).
+- Zapisy w tle (IP24 – `PhoneBackground`): zamrażanie dni gry (`useGameAdvance`) i cele scenariusza (`useIctjGoalSync`)
+  tym samym kodem co komputer w użyciu (D86, T199: 3 min po otwarciu, minuta po zmianie z zewnątrz, bez konfliktu gry),
+  tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony,
+  synchronizacja działa, a budżet z ICTTJ (`ictjUsed`) – folder ICTTJ przeczytany po powrocie. Telefon nie startuje gry
+  (`start: false`), dni czekające na dane banku trzyma dla komputera (`importWait: 'hold'` – bez pytania) i nie wybiera
+  scenariusza (`choose: false`). Te same id (miesiące gry, cele z id ICTTJ) i sprawdzenie wersji w `syncIctjGoals` –
+  telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).
+- `FakeDrive` (T608): `search` (z `searchLag`), `$select` w `children`, `guard(ścieżka)` + `writesInto` – każde zapytanie
+  inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.

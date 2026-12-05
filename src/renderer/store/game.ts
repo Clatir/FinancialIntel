@@ -54,16 +54,33 @@ export const DAYS_PER_PASS = 2
 const HOLD_DAYS = 7
 
 /**
+ * How the days freeze on this device (T606, T607): the computers – as always; the phone (1.24.0, IP24) – the same days, never
+ * otherwise than a computer would: only once its copy is of now (`ready`), counting the first wait from its latest return to
+ * the front (`since`), never starting the game (`start` – a computer's: its first full day), and the days waiting for the
+ * bank's data held for a computer (`importWait: 'hold'` – the import is a computer's; its question and its answer there).
+ */
+export interface FreezePolicy {
+  /** A condition more of the background's writes (the phone: a sync since it came to the front, ICTTJ's folder read). */
+  ready?: boolean
+  /** The first freeze waits from this moment too (ms; the phone: its latest return to the front). */
+  since?: number
+  /** The game started here once the budget runs (false – left to a computer). */
+  start?: boolean
+  /** The days without the bank's data: asked and counted here ('ask'), or held for a computer ('hold'). */
+  importWait?: 'ask' | 'hold'
+}
+
+/**
  * The first freeze after the folder opened waits (B33, T199): a few minutes from the opening and a minute without a
  * change from another computer – OneDrive brings what the other computer wrote first; never with a copy of a game
- * month waiting in Synchronizacja.
+ * month waiting in Synchronizacja. `since` – a later moment to count the minutes from (the phone's return to the front).
  */
-function useFreezeSettled(): boolean {
+function useFreezeSettled(since = 0): boolean {
   const openedAt = useData((s) => s.openedAt)
   const externalAt = useData((s) => s.externalAt)
   const conflict = useData((s) => s.conflicts.some((c) => c.kind === 'game'))
   const freeze = useData((s) => s.appInfo?.freeze)
-  const due = Math.max(openedAt + (freeze?.afterOpenMs ?? 3 * 60_000), externalAt + (freeze?.quietMs ?? 60_000))
+  const due = Math.max(Math.max(openedAt, since) + (freeze?.afterOpenMs ?? 3 * 60_000), externalAt + (freeze?.quietMs ?? 60_000))
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const left = due - Date.now()
@@ -79,12 +96,13 @@ function useFreezeSettled(): boolean {
 
 /**
  * Freeze what is due and give the week its mission; the game starts once the budget runs (main window only). Only on a
- * computer in use (D86): one only in the tray leaves it to the one in use.
+ * computer in use (D86): one only in the tray leaves it to the one in use. The phone (IP24) – by its `policy` (T607).
  */
-export function useGameAdvance(): void {
+export function useGameAdvance(policy: FreezePolicy = {}): void {
+  const { ready: extra = true, since = 0, start = true, importWait: wait = 'ask' } = policy
   const inUse = usePresence((s) => s.inUse)
-  const settled = useFreezeSettled()
-  const ready = useData(writesInBackground) && inUse && settled
+  const settled = useFreezeSettled(since)
+  const ready = useData(writesInBackground) && inUse && settled && extra
   const parts = useData(useShallow(gameParts))
   const today = useToday()
   // A paired ICTTJ payout not docked yet (B20): its day waits – for a week at most (then it is frozen as it stands). The
@@ -93,7 +111,7 @@ export function useGameAdvance(): void {
   const hold = useMemo(() => pendingPairDays(deliveries).find((d) => daysBetween(d, today) <= HOLD_DAYS) ?? null, [deliveries, today])
   // The answer to the question about the days without the bank's data (AP-14) runs the next portion.
   const answered = useFreezeAsk((s) => s.answered)
-  useEffect(() => (ready ? schedulePortion(hold) : undefined), [parts, ready, today, hold, answered])
+  useEffect(() => (ready ? schedulePortion(hold, { start, importWait: wait }) : undefined), [parts, ready, today, hold, answered, start, wait])
   // Another folder shown: its own question – none of the folder before (the first portion comes once it settled).
   const openedAt = useData((s) => s.openedAt)
   useEffect(() => useFreezeAsk.setState({ ask: null, dismissed: null }), [openedAt])
@@ -104,13 +122,13 @@ export function useGameAdvance(): void {
  * from the effect at once, the next portion's write came in the same task (zustand's update renders synchronously), and
  * a backlog of more than 100 days (50 portions) passed React's limit of nested updates (#185) on any screen.
  */
-export function schedulePortion(hold: string | null): () => void {
-  const t = setTimeout(() => advancePortion(hold), 0)
+export function schedulePortion(hold: string | null, policy: Pick<FreezePolicy, 'start' | 'importWait'> = {}): () => void {
+  const t = setTimeout(() => advancePortion(hold, new Date(), policy), 0)
   return () => clearTimeout(t)
 }
 
 /** One portion of the game's advance (at most `DAYS_PER_PASS` days); true – months written. */
-export function advancePortion(hold: string | null, now: Date = new Date()): boolean {
+export function advancePortion(hold: string | null, now: Date = new Date(), policy: Pick<FreezePolicy, 'start' | 'importWait'> = {}): boolean {
   const state = useData.getState()
   const { fi, records } = state
   // Checked again as it runs (T301): changes being written since the render hold it – it runs once they are written.
@@ -118,7 +136,8 @@ export function advancePortion(hold: string | null, now: Date = new Date()): boo
   if (!fi.settings.game.start) {
     // The game starts from zero (spec): the first full day after the budget runs with this version – once the start
     // wizard ran (N23): a budget the engine counts from an opening balance alone has no salary and no plan to judge by.
-    if (fi.settings.budget.start && fleetNow()?.started)
+    // Never by the phone (T607): the first computer's day, as it always was.
+    if (policy.start !== false && fi.settings.budget.start && fleetNow()?.started)
       updateSettings((f) => (f.settings.game.start ? f : { ...f, settings: { ...f.settings, game: { ...f.settings.game, start: gameStartFor(now) } } }), { background: true })
     return false
   }
@@ -126,7 +145,7 @@ export function advancePortion(hold: string | null, now: Date = new Date()): boo
   // whose file this version cannot even read too (B67): never made again here over that file.
   const locked = new Set([...Object.values(records.game ?? {}).flatMap((e) => (e.readOnly ? [e.record.month] : [])), ...tooNewMonths(state.problems, 'game')])
   const input = gameInputOf(fi, records)
-  const waitImport = importWaitNow(input, now, locked)
+  const waitImport = policy.importWait === 'hold' ? importHeld(input, now, locked) : importWaitNow(input, now, locked)
   const change = timed('gra: ocena dni', () => advanceGame(input, now, { maxDays: DAYS_PER_PASS, locked, hold, waitImport }))
   if (!change.months.length) return false
   const fresh = change.months.filter((m) => !records.game[m.id])
@@ -188,6 +207,14 @@ function importWaitNow(input: GameInput, now: Date, locked: ReadonlySet<string>)
   }
   if (!sameAsk(useFreezeAsk.getState().ask, ask)) useFreezeAsk.setState({ ask })
   return ask ? ask.from : null
+}
+
+/**
+ * The phone's wait for the bank's data (T607): its days held for a computer – no question here, nothing counted on this
+ * device (the import, its question and „Zamroź bez danych” are a computer's), so the phone never freezes them otherwise.
+ */
+function importHeld(input: GameInput, now: Date, locked: ReadonlySet<string>): string | null {
+  return importWait(input, warsawNow(now).date, locked)?.from ?? null
 }
 
 /** „Zamroź bez danych”: the days of these late imports freeze now (this computer; a new import is a new question). */

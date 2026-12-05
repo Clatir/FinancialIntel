@@ -2,8 +2,8 @@
  * The phone's command screens (iE, IP18–IP22): Dowództwo, Wywiad and the budget's Ustawienia as the computers' screens in
  * one column (`CompactContext`), under the finger's rules of the whole phone window (`html[data-phone]` in `phone.css`: 44 pt targets). The start of the budget (IP21) is not here – it is the computer's: the wizard's
  * route says so. Ustawienia hold the budget's own tabs only (fi.json: the ship, the accounts, the categories, the layers
- * and the orders, the household); the folder, the backups, ICTTJ's folder and program, the import's rules, the tray and
- * the updates are of a computer, this phone's own settings are „Telefon” in „Więcej”.
+ * and the orders, the household); the folder, the backups, ICTTJ's program, the import's rules, the tray and the updates
+ * are of a computer, this phone's own settings – ICTTJ's folder on OneDrive too (1.24.0, IP15) – are „Telefon” in „Więcej”.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { CommandPage } from '@renderer/features/command/CommandPage'

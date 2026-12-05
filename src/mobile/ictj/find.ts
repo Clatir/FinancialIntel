@@ -1,0 +1,93 @@
+// adapted from RegulatedDay src/mobile/sync/folders.ts @ eb54cd3
+/**
+ * The ICT Trade Journal's folder on the account's OneDrive (IP15, D109 – T601): a folder holding `journal.json` in the main
+ * folder of OneDrive or one level below (e.g. „ICT Trade Journal”, „Dokumenty/ICT Trade Journal”). OneDrive's search finds
+ * the file; it indexes a new file with a delay and may fail – then the folders are looked at: those of the main folder,
+ * and the ones below them named like ICTTJ's. A folder typed by hand is checked the same way. Only reading.
+ */
+import { AuthError, GraphError, isThrottled, type DriveItem } from '../sync/graph'
+import { NetworkError } from '../sync/http'
+import type { IctjFolder } from './copy'
+
+/** What the finder asks OneDrive (`GraphClient` over `getOnly`). */
+export interface IctjFinderDrive {
+  search(q: string): Promise<DriveItem[]>
+  item(id: string): Promise<DriveItem | null>
+  itemByPath(path: string): Promise<DriveItem | null>
+  itemUnder(folderId: string, rel: string): Promise<DriveItem | null>
+  children(folderId: string, select?: readonly string[]): Promise<DriveItem[]>
+}
+
+const ICTJ_FILE = 'journal.json'
+/** The main folder of OneDrive (1) and one level below (2) – D109. */
+export const ICTJ_MAX_DEPTH = 2
+/** A folder one level below looked into when the search found nothing: named like ICTTJ's data. */
+const LIKELY = /ict|trad|journal|dziennik/i
+const SELECT = ['id', 'name', 'file', 'folder'] as const
+
+/** The folder's place from the drive's root: its parent's path („/drive/root:/Dokumenty”) and its name. */
+function placeOf(folder: DriveItem): string | null {
+  const parent = folder.parentReference?.path
+  if (parent == null || !folder.name) return null
+  const i = parent.indexOf('root:')
+  if (i < 0) return null
+  const rest = decodeURIComponent(parent.slice(i + 'root:'.length)).replace(/^\/+/, '')
+  return rest ? `${rest}/${folder.name}` : folder.name
+}
+
+const depthOf = (path: string): number => path.split('/').filter(Boolean).length
+const byPlace = (a: IctjFolder, b: IctjFolder): number => depthOf(a.path) - depthOf(b.path) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+const isIctjFile = (it: DriveItem): boolean => !!it.file && !it.deleted && it.name?.toLowerCase() === ICTJ_FILE
+
+/** A failure the finder never passes over: no connection, the sign-in, OneDrive's limits – said, tried again later. */
+const stops = (e: unknown): boolean => e instanceof NetworkError || e instanceof AuthError || isThrottled(e)
+
+/** Every folder of `journal.json` OneDrive's search finds, in its place (null – the search failed: look at the folders). */
+async function bySearch(drive: IctjFinderDrive): Promise<IctjFolder[] | null> {
+  let hits: DriveItem[]
+  try {
+    hits = (await drive.search(ICTJ_FILE)).filter((it) => isIctjFile(it) && it.parentReference?.id)
+  } catch (e) {
+    if (stops(e) || !(e instanceof GraphError)) throw e
+    console.warn('wyszukiwanie OneDrive nie odpowiedziało – przegląd folderów', e)
+    return null
+  }
+  const out: IctjFolder[] = []
+  for (const parentId of new Set(hits.map((it) => it.parentReference!.id!))) {
+    const folder = await drive.item(parentId)
+    const path = folder?.folder && !folder.deleted ? placeOf(folder) : null
+    if (path && depthOf(path) <= ICTJ_MAX_DEPTH) out.push({ id: folder!.id, path })
+  }
+  return out
+}
+
+/** The folders looked at (the search found nothing): the main folder's, and below them those named like ICTTJ's. */
+async function byLooking(drive: IctjFinderDrive): Promise<IctjFolder[]> {
+  const root = await drive.itemByPath('')
+  if (!root) return []
+  const out: IctjFolder[] = []
+  const top = (await drive.children(root.id, SELECT)).filter((it) => it.folder).sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? -1 : 1))
+  for (const f of top) {
+    const inside = await drive.children(f.id, SELECT)
+    if (inside.some(isIctjFile)) out.push({ id: f.id, path: f.name! })
+    for (const sub of inside.filter((it) => it.folder && LIKELY.test(it.name ?? ''))) if (await drive.itemUnder(sub.id, ICTJ_FILE)) out.push({ id: sub.id, path: `${f.name}/${sub.name}` })
+  }
+  return out
+}
+
+/** The account's ICTTJ folders (D109): the shallower first; none – an empty list. */
+export async function findIctjFolders(drive: IctjFinderDrive): Promise<IctjFolder[]> {
+  const found = (await bySearch(drive)) ?? []
+  return (found.length ? found : await byLooking(drive)).sort(byPlace)
+}
+
+/** A folder typed by hand: there and holding `journal.json` – its place as OneDrive names it; else the reason. */
+export async function ictjFolderAt(drive: IctjFinderDrive, typed: string): Promise<IctjFolder | { error: string }> {
+  const clean = typed.trim().replace(/^\/+|\/+$/g, '')
+  if (!clean) return { error: 'Wpisz nazwę folderu ICT Trade Journal na OneDrive.' }
+  const item = await drive.itemByPath(clean)
+  if (!item?.folder) return { error: `Na OneDrive nie ma folderu „${clean}”. Sprawdź nazwę (wielkość liter bez znaczenia).` }
+  const path = placeOf(item) ?? clean
+  if (!(await drive.itemUnder(item.id, ICTJ_FILE))) return { error: `W folderze „${path}” nie ma pliku journal.json – to nie są dane ICT Trade Journal.` }
+  return { id: item.id, path }
+}

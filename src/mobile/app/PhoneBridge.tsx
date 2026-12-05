@@ -1,7 +1,7 @@
 /**
  * Mostek on the phone (IP2): the computers' panels in one column – the briefing with Daily Bias, the ship's state with
- * „skąd ta liczba?”, the envelopes, the latest operations, the household, the income and the wealth curve. The
- * docking stays on a computer (ICTTJ is read there).
+ * „skąd ta liczba?”, the docking (1.24.0, IP15 – from ICTTJ's folder on OneDrive; without it on a computer), the envelopes,
+ * the latest operations, the household, the income and the wealth curve.
  */
 import { SHIP_CLASS_LABEL } from '@shared/calc/fleet'
 import { rangeText } from '@shared/format'
