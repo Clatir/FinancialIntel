@@ -9,6 +9,8 @@ iPhone – dokowanie z ICT Trade Journal i zapisy w tle:
 - **Bez folderu ICTTJ** Mostek mówi „Dokowanie na komputerze…” z przejściem do „Telefon”.
 - **Zapisy w tle:** telefon w użyciu zamraża dni gry i uzupełnia cele ICTTJ jak komputer – dopiero po pełnej synchronizacji (i świeżym odczycie ICTTJ), więc ocena dnia jest ta sama, który sprzęt by jej nie zrobił.
 - Wylogowanie zapomina wybrany folder ICTTJ.
+- **Zmiana folderu danych** z niewysłanymi zmianami najpierw próbuje je wysłać; gdy się nie uda – folder się nie zmienia, a telefon mówi, ile zmian nie dotarło na OneDrive.
+- „Synchronizuj teraz” mówi „Synchronizacja zakończona.” tylko po udanej synchronizacji (inaczej – co się stało).
 
 
 ## 1.23.0

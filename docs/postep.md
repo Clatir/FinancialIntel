@@ -32,8 +32,9 @@ wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczę
   w lustrze, wysyłka do folderu ICTTJ) – czerwone.
 - **Przegląd:** R1 max (całość): 9 uwag – important 2 · nit 7; poprawione 9. Granica ICTTJ potwierdzona (zero zapisów,
   żadnych plików ICTTJ w lustrze ani w pushu; te same liczby co komputer).
-- **Uwagi na później:** `TokenSource.adopt` bez podbicia generacji; `signOut` bez pytania czeka na `firstRun` dopiero po
-  `stopSync`; sprawdzić na prawdziwym OneDrive wyszukiwanie `journal.json`, `parentReference.path`, `$select` z `cTag`.
+- **Przegląd całości telefonu (D110, wzór RD `przeglad-telefonu.md`):** R1 xhigh (całe `src/mobile`): 9 uwag – important 4 ·
+  pre_existing 4 · nit 1; poprawione 9 + 2 z uwag na później (T615–T619). Granica ICTTJ potwierdzona drugi raz.
+- **Uwagi na później:** `endFirstRun` przed `stopSync` w `forgetMirror` / `signOut` (teoretyczny wyścig); sprawdzić na prawdziwym OneDrive wyszukiwanie `journal.json`, `parentReference.path`, `$select` z `cTag`.
 
 ## Grupa 1.23.0 – ekrany iD + iE na telefonie (IP16–IP19, IP21, IP22; T580–T585, T590–T595, T598, 05.12.2026)
 

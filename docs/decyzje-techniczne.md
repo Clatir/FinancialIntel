@@ -124,3 +124,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T613** (05.12.2026) `IctjRead.fresh` tylko przy pełnym odczycie (→ `okAt`); kopia do IndexedDB tylko po zmianie.
 - **T614** (05.12.2026) Szukanie pomija nieczytelny folder; `afterSync` tylko z przodu; `ictjUsed` obejmuje wpływ wpisany
   na Portfel XTB (`isWalletTyped`).
+- **T615** (06.12.2026, D110) `pulledAt` traci ważność przy każdym nieudanym przebiegu i przy `stopSync`; zastąpiony
+  harmonogram nie pisze stanu.
+- **T616** (06.12.2026) Pierwsza kopia tylko przez `runFirstSync`, z własnym `Sleeper`; porzucona (`endFirstRun`) nie czeka
+  na `Retry-After`.
+- **T617** (06.12.2026) Inny folder danych: najpierw wysyłka jak przy wylogowaniu (≤ `SIGN_OUT_WAIT_MS`), gdy coś zostanie –
+  odmowa z liczbą (`unsentText`), folder i kopia bez zmian.
+- **T618** (06.12.2026) ICTTJ na telefonie: trafienia wyszukiwania osłonięte i potwierdzone `itemUnder(…, 'journal.json')`,
+  `choose` w `inflight`, `save` po `stop()` nic nie robi, znaczniki przez `sameTag`.
+- **T619** (06.12.2026) Nieudane wczytanie kopii z bazy przy starcie – lustro w pamięci; `firstSync` stosuje zmiany do
+  sklepu (`applyExternal`); `TokenSource.adopt` podbija generację; „Synchronizuj teraz” zgłasza sukces tylko przy `idle`.
