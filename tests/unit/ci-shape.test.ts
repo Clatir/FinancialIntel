@@ -353,7 +353,8 @@ echo "** BUILD SUCCEEDED **"
 describe('the step of same-tree against a fake gh and git (T567)', () => {
   const findScript = script(step(job('same-tree'), 'Artifact tested-tree-<tree> of a pull request'))
   const probe = spawnSync('bash', ['-c', 'echo "$BASH_VERSION"'], { encoding: 'utf8' })
-  const itBash = it.skipIf(!(probe.status === 0 && /^\d/.test(probe.stdout)))
+  // The step runs on Linux (ubuntu-latest); Git Bash on Windows does not resolve the fake git and gh on PATH.
+  const itBash = it.skipIf(process.platform === 'win32' || !(probe.status === 0 && /^\d/.test(probe.stdout)))
   let work = ''
   beforeAll(() => {
     work = mkdtempSync(join(tmpdir(), 'fi-same-tree-'))
