@@ -1,7 +1,8 @@
 /**
  * The phone's platform (T307): on the iPhone Capacitor's plugins (Preferences, LocalNotifications, App, Browser, the
- * native HTTP for the token); in the browser of the tests and of `npm run dev:mobile` their stand-ins (localStorage, a
- * list of notices, a fake sign-in, `fetch` to the fake OneDrive – `window.__FI_PHONE_TEST__`).
+ * native HTTP for the token) and the app's own (`native.ts` – the keychain, T579); in the browser of the tests and of
+ * `npm run dev:mobile` their stand-ins (localStorage, a list of notices, a fake sign-in, `fetch` to the fake OneDrive –
+ * `window.__FI_PHONE_TEST__`) and no keychain.
  */
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
@@ -13,6 +14,7 @@ import { Preferences } from '@capacitor/preferences'
 import type { PlannedNotice } from '@shared/notifyPlan'
 import type { KeyValue, Notifications, PhoneNotice } from './host/host'
 import { AUTHORITY, REDIRECT_URI } from './sync/auth'
+import { fiNative } from './native'
 import { GRAPH_BASE } from './sync/graph'
 import { capacitorHttp, fetchHttp, type Http } from './sync/http'
 
@@ -48,6 +50,8 @@ export interface Platform {
   native: boolean
   version: string
   kv: KeyValue
+  /** The sign-in's token (T579): the iOS keychain (`FiNative`); none – the phone's values (`kv`; the browser and the tests). */
+  secret?: KeyValue
   notifications: Notifications & {
     /** The planned ones replaced by these. */
     plan(list: readonly PlannedNotice[]): Promise<void>
@@ -80,6 +84,13 @@ export function noticeId(key: string): number {
   let h = 0
   for (let i = 0; i < key.length; i++) h = (Math.imul(31, h) + key.charCodeAt(i)) | 0
   return Math.abs(h) % 2_000_000_000
+}
+
+/** The iOS keychain (this device only, readable after the first unlock – `FiNative.swift`). */
+const keychain: KeyValue = {
+  get: async (key) => (await fiNative().secretGet({ key })).value ?? null,
+  set: async (key, value) => void (await fiNative().secretSet({ key, value })),
+  remove: async (key) => void (await fiNative().secretRemove({ key }))
 }
 
 function nativePlatform(version: string): Platform {
@@ -124,6 +135,7 @@ function nativePlatform(version: string): Platform {
     native: true,
     version,
     kv,
+    secret: keychain,
     notifications,
     openUrl: async (url) => void (await Browser.open({ url })),
     shareFile: async (name, data) => {

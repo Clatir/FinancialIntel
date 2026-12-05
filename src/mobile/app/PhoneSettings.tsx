@@ -6,11 +6,12 @@ import { useState, type ReactNode } from 'react'
 import { useData } from '@renderer/store/data'
 import { setMachinePrefs, useMachine } from '@renderer/store/machine'
 import { toast } from '@renderer/store/ui'
-import { Panel, cx } from '@renderer/components/ui'
+import { Panel, Segmented, cx } from '@renderer/components/ui'
 import { plural } from '@shared/format'
 import type { NotifyPrefs } from '@shared/machine'
 import { changeFolder, pendingChanges, phoneVersion, signIn, signOut, syncNow, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
+import { setTextSize, TEXT_SIZES, textSizeOf, useTextSize } from '../textSize'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -55,6 +56,7 @@ export function PhoneSettings() {
   const [loginError, setLoginError] = useState<string | null>(null)
   const conflicts = useData((s) => s.conflicts.length)
   const prefs = useMachine((s) => s.prefs)
+  const textSize = useTextSize((s) => s.size)
   const [name, setName] = useState(() => phoneHost().machineName)
   const notify = (patch: Partial<NotifyPrefs>) => void setMachinePrefs({ notify: { ...prefs.notify, ...patch } })
   const out = async () => {
@@ -151,6 +153,19 @@ export function PhoneSettings() {
         <Row label="Ukrywaj kwoty przy starcie">
           <Toggle on={prefs.hideOnStart} onChange={(v) => void setMachinePrefs({ hideOnStart: v })} testId="phone-pref-hide-start" />
         </Row>
+        {/* T578: the whole screen grows with the text – the controls too, nothing wider than the screen; this phone's only. */}
+        <div className="pt-2" data-testid="phone-text-size">
+          <div className="mb-1.5 text-[13px] text-fg">Rozmiar tekstu</div>
+          <Segmented
+            value={String(textSize)}
+            options={TEXT_SIZES.map((z) => ({ value: String(z), label: `${Math.round(z * 100)} %` }))}
+            onChange={(v) => setTextSize(textSizeOf(v))}
+            className="w-full [&>button]:min-h-[38px] [&>button]:text-[13px]"
+            aria-label="Rozmiar tekstu"
+            data-testid="phone-text-size-pick"
+          />
+          <p className="pt-1.5 text-[12px] leading-snug text-muted">Powiększa tekst i przyciski tylko na tym telefonie.</p>
+        </div>
       </Panel>
       <Panel title="Powiadomienia">
         <Row label={prefs.notify.briefingTime ? `Odprawa poranna (o ${prefs.notify.briefingTime})` : 'Odprawa poranna (przy pierwszym otwarciu, po ciszy nocnej)'}>

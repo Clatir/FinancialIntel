@@ -1,7 +1,8 @@
 /**
  * Signing in to OneDrive (T306): the Microsoft identity platform's authorization code with PKCE for a public client –
  * no secret, the app registered by the user (Entra, „Tylko osobiste konta Microsoft”, redirect `financialintel://auth`).
- * The refresh token stays on the phone (Preferences – the app's own storage); the access token only in memory.
+ * The refresh token stays on the phone (the iOS keychain – `authStore.ts`, T579; the browser of the tests – its storage); the access
+ * token only in memory.
  */
 import type { Http } from './http'
 
