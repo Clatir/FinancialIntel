@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addMonths, daysInMonth, monthsBetween, warsawNow } from '@shared/calc/dates'
 import { glossaryOf } from '@shared/glossary'
 import { nextDueOf, paymentsIndex } from '@shared/calc/cargoStatus'
@@ -163,7 +163,7 @@ export function CargoPage() {
   const sinkingTaken = sinkingOf(fleet.log, month)
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-cargo" data-touch={compact ? '' : undefined}>
+    <div className="flex h-full min-h-0 flex-col" data-testid="page-cargo">
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 border-b border-line px-4 py-2.5">
         <h1 className="text-[15px] font-medium text-fg-strong">Ładownia</h1>
         <span className="text-[12px] text-muted">stałe koszty i opłaty okresowe</span>
@@ -439,11 +439,6 @@ interface DueOf {
   dayFrom: 'history' | 'set'
 }
 
-/** A field of the form: the label beside it on a computer, above it on the phone. */
-function F(props: ComponentProps<typeof Field>) {
-  return <Field stacked={useContext(CompactContext)} {...props} />
-}
-
 function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; set: (p: Partial<ContainerDraft>) => void; saved?: boolean; catchUp: number | null; due?: DueOf }) {
   // „inny…” chosen stays chosen while its number is typed (B1): the mode is the field's, not read from the value; so is
   // „harmonogram…” while its months are picked (F23).
@@ -463,23 +458,23 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
       : `Co miesiąc, ${dayText}`
   return (
     <div className="flex flex-col gap-2 text-[12px]">
-      <F label="Nazwa">
+      <Field label="Nazwa">
         {saved ? (
           <NameInput value={c.name} onChange={(name) => set({ name })} emptyMessage="Kontener musi mieć nazwę – zostaje poprzednia." maxLength={80} aria-label="Nazwa kontenera" data-testid="container-name" />
         ) : (
           <TextField value={c.name} onChange={(name) => set({ name })} maxLength={80} placeholder="np. Czynsz, Netflix, OC" data-testid="container-name" />
         )}
-      </F>
-      <F label="Rodzaj">
+      </Field>
+      <Field label="Rodzaj">
         <Segmented size="sm" value={c.type as ContainerType} onChange={(type) => set({ type })} options={CONTAINER_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} aria-label="Rodzaj kontenera" />
-      </F>
-      <F label="Kwota płatności">
+      </Field>
+      <Field label="Kwota płatności">
         <div className="flex items-center gap-2">
           <AmountField className="w-[120px]" value={c.amount} onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota" data-testid="container-amount" />
           <span className="text-muted">zł</span>
         </div>
-      </F>
-      <F label="Cykl" hint={c.cycleMonths > 1 ? `Opłata okresowa: co miesiąc z energii idzie rata do zbiornika (${installmentText(c, catchUp)} – odkładka).` : undefined}>
+      </Field>
+      <Field label="Cykl" hint={c.cycleMonths > 1 ? `Opłata okresowa: co miesiąc z energii idzie rata do zbiornika (${installmentText(c, catchUp)} – odkładka).` : undefined}>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
             <select
@@ -537,11 +532,11 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
             </div>
           )}
         </div>
-      </F>
-      <F label="Kwota zmienna" hint={c.variable ? 'Rachunek o zmiennej kwocie (prąd, woda): kwota kontenera = 75. percentyl płatności z roku; Ładownia zaproponuje nową, gdy rok się zmieni o ponad 10%.' : undefined}>
+      </Field>
+      <Field label="Kwota zmienna" hint={c.variable ? 'Rachunek o zmiennej kwocie (prąd, woda): kwota kontenera = 75. percentyl płatności z roku; Ładownia zaproponuje nową, gdy rok się zmieni o ponad 10%.' : undefined}>
         <Toggle checked={c.variable} onChange={(variable) => set({ variable })} label="rachunek – kwota z historii płatności" data-testid="container-variable" />
-      </F>
-      <F label="Płatność" hint={payHint}>
+      </Field>
+      <Field label="Płatność" hint={payHint}>
         <DateField
           className="w-[110px]"
           value={value}
@@ -549,27 +544,27 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
           aria-label="Data płatności"
           data-testid="container-due"
         />
-      </F>
-      <F label="Konto">
+      </Field>
+      <Field label="Konto">
         <AccountSelect className="w-[200px]" value={c.accountId} onChange={(accountId) => set({ accountId })} none="dowolne" />
-      </F>
-      <F label="Kategoria">
+      </Field>
+      <Field label="Kategoria">
         <CategorySelect value={c.categoryId} onChange={(categoryId) => set({ categoryId })} />
-      </F>
-      <F label="Odbiorca w banku" hint="Płatności tego odbiorcy z importu trafią do tego kontenera (nie do kopert).">
+      </Field>
+      <Field label="Odbiorca w banku" hint="Płatności tego odbiorcy z importu trafią do tego kontenera (nie do kopert).">
         <TextField commit value={c.counterparty} onChange={(counterparty) => set({ counterparty })} maxLength={300} placeholder="jak w wyciągu, np. NETFLIX.COM" data-testid="container-counterparty" />
-      </F>
-      <F label="Okres" hint="Puste = bez końca; rata z ostatnim miesiącem.">
+      </Field>
+      <Field label="Okres" hint="Puste = bez końca; rata z ostatnim miesiącem.">
         <div className="flex items-center gap-2 text-muted">
           od
           <MonthField className="w-[124px]" value={c.from} allowEmpty onChange={(from) => set({ from })} aria-label="Od miesiąca" data-testid="container-from" />
           do
           <MonthField className="w-[124px]" value={c.until} allowEmpty onChange={(until) => set({ until })} aria-label="Do miesiąca" data-testid="container-until" />
         </div>
-      </F>
-      <F label="Notatka">
+      </Field>
+      <Field label="Notatka">
         <TextArea commit value={c.note} onChange={(note) => set({ note })} rows={2} />
-      </F>
+      </Field>
     </div>
   )
 }

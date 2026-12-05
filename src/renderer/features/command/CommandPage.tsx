@@ -3,7 +3,7 @@
  * the window's days, this week's mission, the achievements (the hidden ones only counted), the orders with the game's
  * thresholds and the watch log – the frozen days' violations, the ICT flavour, the changes of rank and class.
  */
-import { useMemo, type ReactNode } from 'react'
+import { useContext, useMemo, type ReactNode } from 'react'
 import {
   ACHIEVEMENT_INFO,
   missionAhead,
@@ -32,7 +32,7 @@ import { navigate } from '../../store/ui'
 import { plnText } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
-import { Badge, Empty, Panel, cx } from '../../components/ui'
+import { Badge, CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { countLabel, plDate, plural } from '../../lib/format'
 import { useCategories } from '../operations/pickers'
 import { freezeRange } from './FreezeQuestion'
@@ -81,14 +81,16 @@ export function CommandPage() {
   const status = useMemo(() => (game?.view.mission && day ? missionStatus(game.input, game.view.mission, day) : null), [game, day])
   // The freezing waiting for the bank's data (AP-14): said here, with its answer, also after the question was closed.
   const ask = useFreezeAsk((s) => s.ask)
+  // The phone: one scroll of the whole screen, the import (a computer's) not offered.
+  const compact = useContext(CompactContext)
   if (!game || !fleet || !settings) return <Empty>Wczytywanie…</Empty>
   const { view, today, input } = game
   const label = (id: string) => cats.label(id)
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-command">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
+    <div className={cx('flex flex-col', compact ? 'min-h-full' : 'h-full min-h-0')} data-testid="page-command">
+      <div className={cx('flex shrink-0 items-center gap-3 border-b border-line py-2', compact ? 'flex-wrap gap-y-0.5 px-3' : 'px-4')}>
         <h1 className="text-[15px] font-medium text-fg-strong">Dowództwo</h1>
-        <span className="text-[12px] text-muted">{view.start ? (view.waiting ? `gra od ${plDate(view.start)}` : `gra od ${plDate(view.start)} · ocenione do ${view.lastFrozen ? plDate(view.lastFrozen) : '—'}`) : 'gra wystartuje, gdy budżet działa'}</span>
+        <span className="min-w-0 text-[12px] text-muted">{view.start ? (view.waiting ? `gra od ${plDate(view.start)}` : `gra od ${plDate(view.start)} · ocenione do ${view.lastFrozen ? plDate(view.lastFrozen) : '—'}`) : 'gra wystartuje, gdy budżet działa'}</span>
       </div>
       {ask && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-accent/40 bg-accent-soft px-4 py-1.5 text-[12px]" data-testid="command-freeze-wait">
@@ -97,23 +99,25 @@ export function CommandPage() {
             {freezeRange(ask)} – najwyżej do {plDate(ask.until)}
           </span>
           <span className="flex-1" />
-          <button className="btn h-[22px]" onClick={() => navigate({ page: 'import' })}>
-            Importuj
-          </button>
+          {!compact && (
+            <button className="btn h-[22px]" onClick={() => navigate({ page: 'import' })}>
+              Importuj
+            </button>
+          )}
           <button className="btn btn-ghost h-[22px]" disabled={readOnly} onClick={freezeWithoutImport} data-testid="command-freeze-anyway">
             Zamroź bez danych
           </button>
         </div>
       )}
       {/* The three things the screen is opened for, above the tables (UX-51); the panels below keep their detail. */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-1.5 text-[12.5px] text-fg-strong" data-testid="command-summary" data-state={today ? (today.violations.length ? 'violation' : 'ok') : 'none'}>
+      <div className={cx('flex shrink-0 items-center gap-2 border-b border-line py-1.5 text-[12.5px] text-fg-strong', compact ? 'px-3' : 'px-4')} data-testid="command-summary" data-state={today ? (today.violations.length ? 'violation' : 'ok') : 'none'}>
         {commandSummary({
           today: today ? { violations: today.violations.length, serious: today.violations.some((v) => v.serious) } : null,
           streak: view.streak,
           mission: view.mission ? { title: missionTitle(view.mission.template), status: status ? `na razie: ${missionNow(status)}` : null } : null
         })}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className={compact ? undefined : 'min-h-0 flex-1 overflow-auto'}>
         <Columns id="command" tracks={['minmax(360px,1fr)', 'minmax(360px,1fr)', 'minmax(340px,1fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <RankPanel view={view} />
@@ -282,6 +286,9 @@ const STATE_CLASS: Record<GameView['strip'][number]['state'], string> = { ok: 'b
 const STATE_TITLE: Record<GameView['strip'][number]['state'], string> = { ok: 'zgodny', broken: 'naruszenie', open: 'jeszcze nie zamrożony', before: 'przed startem gry' }
 
 function StreakPanel({ view, today, label }: { view: GameView; today: DayRating | null; label: (id: string) => string }) {
+  // The phone has no hover over a day's square: the counts of the strip are said under it.
+  const compact = useContext(CompactContext)
+  const count = (state: GameView['strip'][number]['state']) => view.strip.filter((d) => d.state === state).length
   return (
     <Panel title="Seria" testId="command-streak">
       <div className="flex flex-col gap-2 text-[12px]">
@@ -303,6 +310,11 @@ function StreakPanel({ view, today, label }: { view: GameView; today: DayRating 
             <span key={d.date} className={cx('h-[12px] w-[12px]', STATE_CLASS[d.state])} title={`${plDate(d.date)} – ${STATE_TITLE[d.state]}`} data-state={d.state} />
           ))}
         </div>
+        {compact && (
+          <span className="text-[11.5px] text-dim" data-testid="command-strip-legend">
+            {view.strip.length} {plural(view.strip.length, 'dzień', 'dni', 'dni')}: zgodne {count('ok')} · naruszenia {count('broken')} · jeszcze nie zamrożone {count('open')} · przed startem gry {count('before')}. Dni z naruszeniem – w dzienniku wachty.
+          </span>
+        )}
         {today && (
           <div className="flex flex-col gap-0.5 border-t border-line pt-1.5" data-testid="command-today">
             <span className="text-muted">Dziś na razie: {today.violations.length ? 'naruszenie' : 'zgodny'}</span>

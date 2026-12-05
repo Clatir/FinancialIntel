@@ -32,6 +32,8 @@ function PhoneApp() {
 }
 
 export function mount(): void {
+  // The finger's rules of `phone.css` reach the whole window (screens, sheets, toasts): one attribute on the root.
+  document.documentElement.dataset.phone = ''
   // A touch counts the phone in use (D86); the look of this phone (contrast).
   installActivityReport()
   installLook()

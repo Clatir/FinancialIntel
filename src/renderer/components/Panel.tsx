@@ -197,7 +197,7 @@ export function Panel({
           </h2>
           {/* Beside the title, not in it: the heading stays the panel's name (layouts, the „Układ” menu, tests). */}
           {hint && (
-            <span className="cursor-help text-[11px] text-dim" title={hint} data-testid="panel-hint">
+            <span className={join('cursor-help text-[11px] text-dim', compact && 'px-2.5 py-3 text-[13px]')} title={hint} data-testid="panel-hint">
               ?
             </span>
           )}

@@ -11,7 +11,7 @@ function closeUnlessSelecting(id: number): void {
 export function Toasts() {
   const toasts = useUi((s) => s.toasts)
   return (
-    <div className="pointer-events-none fixed right-3 bottom-8 z-[60] flex flex-col items-end gap-1.5">
+    <div className="pointer-events-none fixed right-3 bottom-8 z-[60] flex flex-col items-end gap-1.5" data-toasts="">
       {toasts.map((t) => (
         <div
           key={t.id}

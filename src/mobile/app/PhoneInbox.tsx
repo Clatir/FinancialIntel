@@ -77,7 +77,7 @@ export function PhoneInbox() {
   const [pairs, setPairs] = useState(false)
   const open = (item: InboxItem) => (opensPairs(item) ? setPairs(true) : openInboxItem(item, from))
   return (
-    <div className="flex min-h-full flex-col" data-testid="page-inbox" data-touch>
+    <div className="flex min-h-full flex-col" data-testid="page-inbox">
       <div className="flex items-center gap-3 border-b border-line px-3 py-2">
         <h1 className="text-[15px] font-medium text-fg-strong">Meldunki</h1>
         <span className="text-[12px] text-muted" data-testid="inbox-count">

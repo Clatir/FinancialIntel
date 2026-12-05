@@ -58,7 +58,7 @@ export function Modal({
   if (compact)
     return createPortal(
       <div className="phone-sheet fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-black/60" data-testid={testId}>
-        <div ref={box} tabIndex={-1} className="flex max-h-[92%] w-full flex-col border-t border-line-strong bg-panel outline-none" role="dialog" aria-modal data-touch>
+        <div ref={box} tabIndex={-1} className="flex max-h-[92%] w-full flex-col border-t border-line-strong bg-panel outline-none" role="dialog" aria-modal>
           <div className="flex min-h-[44px] shrink-0 items-center border-b border-line pl-3">
             <span className="label min-w-0 flex-1 break-words py-1">{title}</span>
             {onClose && (

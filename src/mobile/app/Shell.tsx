@@ -33,13 +33,14 @@ import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
 import { CargoPage } from '@renderer/features/cargo/CargoPage'
 import { StarMapPage } from '@renderer/features/starmap/StarMapPage'
+import { PhoneBudgetSettings, PhoneCommand, PhoneGlyph, PhoneIntel, PhoneStartNote, PhoneTip } from './PhoneScreens'
 import { NoticePlanner, installPlannedDue } from './notices'
 
 type PhoneTab = 'main' | 'more' | 'settings'
 export const usePhoneTab = create<{ tab: PhoneTab }>(() => ({ tab: 'main' }))
 
 /** The screens the phone has (the rest says it is on a computer). */
-type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo' | 'starmap'
+type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo' | 'starmap' | 'command' | 'intel' | 'settings'
 
 /** Another tab: the field being typed in saves first (the screen goes without a blur). */
 export function setPhoneTab(tab: PhoneTab): void {
@@ -73,7 +74,7 @@ function SyncPill() {
               : 'zsynchronizowano'
   const tone = sync.state === 'error' || sync.state === 'auth' ? 'text-down border-down/40' : sync.state === 'offline' || sync.pending ? 'text-accent border-accent/40' : 'text-muted border-line-strong'
   return (
-    <button className={cx('h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
+    <button data-dense="" className={cx('h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
       {text}
     </button>
   )
@@ -93,7 +94,7 @@ function TopBar() {
         </span>
       </div>
       <SyncPill />
-      <button className={cx('h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts()} title="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
+      <button data-dense="" className={cx('h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts()} title="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
         {hidden ? '•••' : 'zł'}
       </button>
     </header>
@@ -114,7 +115,7 @@ const icon = (page: string) => PAGES.find((p) => p.page === page)?.icon(18)
 
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
   const reports = usePhoneInbox((s) => s.items.length)
-  const more = tab !== 'main' || page === 'month' || page === 'radar' || page === 'cargo' || page === 'starmap'
+  const more = tab !== 'main' || ['month', 'radar', 'cargo', 'starmap', 'command', 'intel', 'settings'].includes(page)
   return (
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
       <NavButton active={tab === 'main' && page === 'bridge'} onClick={goBridge} label="Mostek" icon={icon('bridge')} testId="phone-nav-bridge" />
@@ -141,7 +142,7 @@ function MoreItem({ onClick, label, sub, glyph, testId }: { onClick: () => void;
   )
 }
 
-/** „Więcej”: the month's plan, the radar, the hold, the star map, this phone's settings. */
+/** „Więcej”: the month's plan, the radar, the hold, the star map, the command, the intelligence, the budget's settings, this phone's settings. */
 function MoreScreen() {
   return (
     <div className="flex flex-col" data-testid="phone-more">
@@ -149,7 +150,10 @@ function MoreScreen() {
       <MoreItem onClick={() => goPage('radar')} label="Radar" sub="90 dni, pożyczki, boje, salda kont" glyph={icon('radar')} testId="phone-more-radar" />
       <MoreItem onClick={() => goPage('cargo')} label="Ładownia" sub="stałe koszty, linia zanurzenia, zbiorniki" glyph={icon('cargo')} testId="phone-more-cargo" />
       <MoreItem onClick={() => goPage('starmap')} label="Mapa gwiezdna" sub="cele, kolejność, ETA" glyph={icon('starmap')} testId="phone-more-starmap" />
-      <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, konto, powiadomienia" glyph={<IconGear size={18} />} testId="phone-nav-settings" />
+      <MoreItem onClick={() => goPage('command')} label="Dowództwo" sub="stopień, seria, misja, rozkazy" glyph={icon('command')} testId="phone-more-command" />
+      <MoreItem onClick={() => goPage('intel')} label="Wywiad" sub="krzywa majątku, wydatki, prognozy" glyph={icon('intel')} testId="phone-more-intel" />
+      <MoreItem onClick={() => goPage('settings')} label="Ustawienia" sub="okręt, konta, kategorie, warstwy, domownicy" glyph={<IconGear size={18} />} testId="phone-more-budget-settings" />
+      <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, konto, powiadomienia" glyph={<PhoneGlyph size={18} />} testId="phone-nav-settings" />
     </div>
   )
 }
@@ -237,6 +241,14 @@ export function Shell() {
       <CargoPage />
     ) : route.page === 'starmap' ? (
       <StarMapPage />
+    ) : route.page === 'command' ? (
+      <PhoneCommand />
+    ) : route.page === 'intel' ? (
+      <PhoneIntel />
+    ) : route.page === 'settings' ? (
+      <PhoneBudgetSettings />
+    ) : route.page === 'wizard' ? (
+      <PhoneStartNote />
     ) : route.page === 'import' ? (
       // The import's route on the phone: its duplicates (the import itself – a computer's).
       <PhoneDuplicates fallback={<NotOnPhone page="import" />} />
@@ -249,7 +261,7 @@ export function Shell() {
         {phase === 'ready' && <PhoneInboxWatcher />}
         <TopBar />
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" key={tab === 'main' ? route.page : tab}>
-          {screen}
+          <PhoneTip>{screen}</PhoneTip>
         </main>
         <BottomNav tab={tab} page={route.page} />
         <QuickSheet />
