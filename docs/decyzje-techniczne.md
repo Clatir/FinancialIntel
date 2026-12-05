@@ -83,3 +83,20 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T597** (05.12.2026) `fi.phone.copyOf` – czyja jest kopia w bazie; przy lustrze w pamięci nic z bazy nie jest porzucane.
 - **T599** (05.12.2026) `check-code` w zbudowanym kodzie (`FLAG_V_BUNDLE`) nie bierze `)` za początek wyrażenia – w kodzie
   zminifikowanym to dzielenie (`(e-t)*v)/v,`, fałszywy alarm na wykresach w paczce telefonu); źródła – jak w T569.
+- **T580** (05.12.2026) Ładownia i Mapa gwiezdna na telefonie w trybie compact: karty zamiast tabel, `Modal` na telefonie =
+  arkusz od dołu z „×” (dotknięcie obok nie zamyka, pole w toku zapisuje się przed zamknięciem).
+- **T581** (05.12.2026) Osłona podwójnego dotknięcia (`lib/tapGuard.ts`, 900 ms) na akcjach zapisujących pieniądze i rekordy.
+- **T582** (05.12.2026) Szkic formularza w arkuszu: „×” ukrywa i zachowuje, „Anuluj” kasuje; po dodaniu kontenera bez edytora.
+- **T583** (05.12.2026) Meldunki `cargo` i `fees` na telefonie; „Prognoza ICTTJ” bez linku do Ustawień komputera.
+- **T584** (05.12.2026) `ConfirmButton` na telefonie nie wycofuje pytania na blur (Safari nie fokusuje dotkniętego przycisku).
+- **T585** (05.12.2026) Jedne reguły dotyku `html[data-phone]` (`PhoneApp.mount`) zamiast markerów; `data-dense` dla pasków
+  telefonu; `Field` na telefonie z etykietą nad polem; `PhoneTip` – podpowiedź `title` po dotknięciu, w `Shell`.
+- **T590** (05.12.2026) Ustawienia na telefonie: okręt, konta, kategorie, warstwy i rozkazy, domownicy; reszta – komputer.
+- **T591** (05.12.2026) Tabele na telefonie – własny przewijany pas z przyklejoną pierwszą kolumną.
+- **T592** (05.12.2026) `useTapOnce(klucz)` – kluczowana osłona list przycisków (konta, kategorie, domownicy, archiwum).
+- **T593** (05.12.2026) Toasty na telefonie nad dolnym menu; `QuickApp` nie przechwytuje toastów przy zamkniętym arkuszu.
+- **T594** (05.12.2026, D109) IP21: kreator startu nie jest na telefonie – Mostek, trasa `wizard` i pusty folder mówią,
+  że start budżetu jest na komputerze.
+- **T595** (05.12.2026) Wykres majątku na telefonie: `vertTouchDrag: false`, odczyt tygodnia pod wykresem; Killzones w szerokości.
+- **T598** (05.12.2026) Osłona dotknięć tylko na telefonie; `run` zwracające `false` jej nie zużywa; `useArmEcho` –
+  potwierdzenie pojawiające się w miejscu dotkniętego przycisku ignoruje dotknięcia przez `TAP_GUARD_MS`.

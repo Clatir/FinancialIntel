@@ -1,5 +1,19 @@
 # Financial Intel – zmiany
 
+## 1.23.0
+
+iPhone – nowe ekrany w „Więcej”:
+
+- **Ładownia:** kontenery jako karty, linia zanurzenia na górze, dodawanie i edycja w arkuszu od dołu („×” zostawia szkic, „Anuluj” kasuje), propozycje opłat, nowe ceny, zaległe opłaty; meldunki „Ładownia” i zaległe opłaty rozpatrujesz w Meldunkach na telefonie.
+- **Mapa gwiezdna:** cele jako karty, kolejność strzałkami ↑ ↓ (zamiast przeciągania), nowy cel, rata z pensji, archiwizacja z przeniesieniem pieniędzy.
+- **Dowództwo:** dni i rozkazy w jednej kolumnie, podsumowanie „zgodne · naruszenia” zamiast najechania.
+- **Wywiad:** wykres majątku na szerokość ekranu z odczytem wybranego tygodnia, mapa Killzones, prognozy i dziennik; podpowiedzi po dotknięciu.
+- **Ustawienia budżetu:** okręt, konta, kategorie, warstwy i rozkazy, domownicy. Folder danych, kopie, ICTTJ, import i aktualizacje zostają na komputerze („Telefon” to ustawienia samego telefonu).
+- **Start budżetu** jest na komputerze – telefon mówi o tym wprost zamiast kreatora.
+- **Dotyk:** przyciski co najmniej 44 pt, okna jako arkusze od dołu (dotknięcie obok nie zamyka), podwójne dotknięcie nie płaci, nie usuwa i nie dodaje dwa razy.
+- Poprawka: komunikaty z „Cofnij” na telefonie znów się pokazują (ukryty szybki wpis je przechwytywał).
+
+
 ## 1.22.0
 
 iPhone – odporniejszy telefon (lekcje z przeglądu telefonu RegulatedDay):
