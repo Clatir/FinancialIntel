@@ -19,6 +19,10 @@
  * The review R3 of 1.22.0: with the copy in memory only nothing of the database's copy is given up (its changes were never counted) –
  * whose copy it is is kept (`COPY_KEY`): another folder's at the start – no folder taken as chosen, choosing one asks about it; a sign-in
  * the keychain cannot say is gone is kept (the sign-out fails); the mark of a copy given up not readable – the copy in memory.
+ *
+ * The review R1 of 1.24.0: the background's writes wait for a run whose pull fetched every file (`pulledAt`); ICTTJ's folder is read
+ * after a run only with the app in front (not in the run before iOS suspends it); its client's waits for OneDrive are its own
+ * (`Sleeper` – cut short when it stops); signing out stops its reading and the token's renewals before the sign-in goes.
  */
 import { create } from 'zustand'
 import { plural } from '@shared/format'
@@ -58,7 +62,7 @@ export interface PhoneState {
   memoryOnly: boolean
   /** When the app came to the front last (ms; its start too) – the background's writes wait for a sync since (T607). */
   frontAt: number
-  /** When the latest sync's run that went through began (ms): its pull is of then (T607). */
+  /** When the latest sync's run that went through with every file fetched began (ms): its pull is of then (T607, review R1 of 1.24.0). */
   pulledAt: number | null
 }
 
@@ -81,7 +85,7 @@ export const SIGN_OUT_WAIT_MS = 15_000
 /** The data folder proposed (D62: `OneDrive\FinancialIntel`). */
 export const DEFAULT_FOLDER = 'FinancialIntel'
 
-const IDLE: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [] }
+const IDLE: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [], pullFailed: 0 }
 
 /** Said on every screen while the copy is in memory only (adapted from RegulatedDay src/mobile/phone.ts @ eb54cd3, its T4739). */
 export const MEMORY_ONLY_TEXT = 'Pamięć aplikacji jest niedostępna – kopia folderu jest tymczasowa: zmiany niewysłane na OneDrive przepadną po zamknięciu aplikacji.'
@@ -193,9 +197,11 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   const auths = authStore(platform)
   const tokens = new TokenSource(platform.tokenHttp, `${platform.authority}/token`, auths)
   const graph = new GraphClient({ http: platform.graphHttp, token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase })
-  // ICTTJ's folder (IP15, T600): its own client, whose requests other than GET never leave the phone.
-  const ictjGraph = new GraphClient({ http: getOnly(platform.graphHttp), token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase })
-  const ictj = new PhoneIctj({ kv: platform.kv, state, drive: ictjGraph, publish: (snap) => host.setIctj(snap) })
+  // ICTTJ's folder (IP15, T600): its own client, whose requests other than GET never leave the phone; its waits for OneDrive
+  // (`Retry-After`) its own too – cut short when it stops (signing out – review R1 of 1.24.0).
+  const ictjSleeper = new Sleeper()
+  const ictjGraph = new GraphClient({ http: getOnly(platform.graphHttp), token: () => tokens.token(), renew: () => tokens.renew(), base: platform.graphBase, sleep: ictjSleeper.sleep })
+  const ictj = new PhoneIctj({ kv: platform.kv, state, drive: ictjGraph, publish: (snap) => host.setIctj(snap), sleeper: ictjSleeper })
   host.ictjControl = { setDir: (dir) => ictj.setDir(dir) }
   await ictj.load()
   set({ frontAt: Date.now(), pulledAt: null })
@@ -321,11 +327,12 @@ function startSync(folder: PhoneFolder): void {
   const scheduler = new SyncScheduler(engine, {
     onStatus: (sync) => {
       set({ sync })
-      // A run went through: its pull is of when it began (T607); ICTTJ's folder looked for or read with it (IP15).
+      // A run went through: its pull is of when it began (T607) – only with every file fetched (review R1 of 1.24.0); ICTTJ's folder
+      // looked for or read with it (IP15) – the app in front only, not in the run before iOS suspends it.
       if (sync.state === 'idle' && sync.lastSync && sync.lastSync !== lastSync && c.scheduler === scheduler) {
         lastSync = sync.lastSync
-        set({ pulledAt: runAt })
-        c.ictj.afterSync()
+        if (!sync.pullFailed) set({ pulledAt: runAt })
+        if (c.host.foreground) c.ictj.afterSync()
       }
     },
     // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run. The
@@ -538,6 +545,8 @@ async function forgetMirror(): Promise<void> {
   await c.host.close()
   await c.vfs.reset()
   await c.state.clear()
+  // ICTTJ's copy went with the state: written again by its next read (review R1 of 1.24.0).
+  c.ictj.stateCleared()
 }
 
 /** A copy with no folder chosen (the folder's key lost): files in the mirror, or a pull's state. */
@@ -598,6 +607,10 @@ async function sendOnce(c: Ctx, ms: number): Promise<void> {
  * Review R3: the copy in memory only – the database's copy is not given up (its changes were never counted): no mark, the folder stays
  * chosen (the next start with the database opens that copy after signing in – or asks about it, when it is another folder's). A sign-in
  * whose removal failed is gone only when read so (`signedIn` – the keychain not readable: kept, the sign-out fails).
+ *
+ * Review R1 of 1.24.0: ICTTJ's reading stops next (its read in progress ended – none of its requests renews the token after this),
+ * then the token source forgets (a renewal begun before writes no sign-in back), and only then the sign-in goes; refused – ICTTJ's
+ * folder is read again.
  */
 export async function signOut(opts: { lose?: number } = {}): Promise<number | null> {
   const c = need()
@@ -614,6 +627,8 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
   const running = c.scheduler != null
   await stopSync()
   await c.firstRun?.catch(() => undefined)
+  await c.ictj.stop()
+  await c.tokens.forget()
   const auths = authStore(c.platform)
   try {
     await auths.set(null)
@@ -621,12 +636,12 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
     // Gone all the same (the keychain's token removed, the phone's values refused the rest): signed out. Not readable – kept.
     const kept = await auths.signedIn().catch(() => true)
     if (kept) {
+      c.ictj.resume()
       if (folder && running) startSync(folder)
       throw e
     }
     console.warn('wylogowanie: logowanie usunięte mimo błędu', e)
   }
-  c.tokens.forget()
   const failed = (e: unknown) => console.error('wylogowanie: folder albo kopia nie zniknęły – start od nowa', e)
   // ICTTJ's folder: nothing more read, its choice forgotten (another account may sign in) – its copy goes with the state.
   await c.ictj.forget().catch(failed)

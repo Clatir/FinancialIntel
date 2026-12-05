@@ -46,7 +46,8 @@ paths:
   (`ictjCopy`), nigdy w lustrze `/fi` ani w pushu; żadnej obecności ani kopii konfliktu w folderze ICTTJ. Migawka ta sama
   co na komputerze (`ictjSnapshotOf` w `shared/ictj.ts` – czytnik komputera i kopia telefonu), `calc/dock.ts` bez zmian.
   Folder sam po pierwszej synchronizacji (`find.ts`: `journal.json` w głównym folderze OneDrive albo poziom niżej –
-  wyszukiwanie, potem przegląd folderów) albo wpisany / wybrany w „Telefon”; odczyt z przebiegiem synchronizacji co
+  wyszukiwanie, potem przegląd folderów – folder nieczytelny (403/404) pomijany, szukanie przerywa tylko brak sieci,
+  logowania albo limit OneDrive) albo wpisany / wybrany w „Telefon”; odczyt z przebiegiem synchronizacji co
   2 min i po powrocie do przodu, plik pobierany tylko po zmianie `cTag`. Tylko brak folderu albo pliku = pusto; inny
   błąd – ostatnia dobra migawka z powodem (także folder usunięty). Bez odczytu: „Dokowanie na komputerze” (Mostek,
   okno tylko do odczytu, meldunek „na komputerze”, link do „Telefon”). Testy granicy: `tests/mobile/ictj-*.test.ts`

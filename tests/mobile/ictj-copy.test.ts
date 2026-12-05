@@ -14,7 +14,7 @@ import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { GraphClient } from '../../src/mobile/sync/graph'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import type { HttpRequest } from '../../src/mobile/sync/http'
-import { getOnly, ICTJ_MISSING_TEXT, IctjCopy, type IctjFolder } from '../../src/mobile/ictj/copy'
+import { getOnly, ICTJ_COPY_KEY, ICTJ_MISSING_TEXT, IctjCopy, IctjStopped, type IctjFolder } from '../../src/mobile/ictj/copy'
 import { FakeDrive } from './fakeGraph'
 import { BROKEN, F1, ICTJ_FOLDER, R1, W1, W2, ictjFiles, payoutJson, seedIctj } from './ictjFixture'
 
@@ -243,5 +243,102 @@ describe('T600: granica – telefon nic nie wysyła do OneDrive tą drogą', () 
     await c.refresh(folderOf(), NOW)
     expect(drive.log.filter((l) => !l.startsWith('GET '))).toEqual([])
     expect(drive.writesInto).toEqual([])
+  })
+})
+
+describe('przegląd R1 (1.24.0): odczyt kopii', () => {
+  it('pkt 5: pobranie pliku wypłaty odmówione – migawka z wpisem nieprzeczytanym, ale odczyt nie jest „świeży” (zapisy w tle czekają)', async () => {
+    seedIctj(drive)
+    const file = drive.find(`${ICTJ_FOLDER}/payouts/2026/2026-10-16_${W1}.json`)!.id
+    drive.failWhen(new RegExp(`^GET /__download/${file}`), 403, 2)
+    const r = await copy().refresh(folderOf(), NOW)
+    expect(r.snap.status).toBe('ok')
+    expect(r.snap.unread).toContain(W1)
+    expect(r.fresh).toBe(false)
+  })
+
+  it('pkt 5: rok wypłat zniknął między listami (lista niepełna) albo folder scenariuszy nieczytelny – odczyt nie jest „świeży”', async () => {
+    seedIctj(drive)
+    const year = drive.find(`${ICTJ_FOLDER}/payouts/2026`)!.id
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${year}/children`), 404)
+    const partial = await copy().refresh(folderOf(), NOW)
+    expect(partial.snap).toMatchObject({ status: 'ok', complete: false })
+    expect(partial.fresh).toBe(false)
+    const forecasts = drive.find(`${ICTJ_FOLDER}/forecasts`)!.id
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${forecasts}/children`), 403)
+    const unlisted = await copy().refresh(folderOf(), NOW)
+    expect(unlisted.snap.status).toBe('ok')
+    expect(unlisted.fresh).toBe(false)
+  })
+
+  it('pkt 5 kontrola: plik zepsuty w ICTTJ (komputer też go nie czyta) – odczyt pełny, „świeży”', async () => {
+    seedIctj(drive)
+    const r = await copy().refresh(folderOf(), NOW)
+    expect(r.snap.unread).toEqual([BROKEN])
+    expect(r.fresh).toBe(true)
+  })
+
+  it('pkt 4: inny folder wybrany, gdy odczyt skończył już pytać OneDrive – wynik starego nie zapisany ani w kopii, ani w pamięci telefonu', async () => {
+    seedIctj(drive)
+    let chosen = true
+    const g = graph()
+    const read = g.read.bind(g)
+    g.read = async (it) => {
+      const out = await read(it)
+      // The scenario is the folder's last file read.
+      if (it.name === `${F1}.json`) chosen = false
+      return out
+    }
+    const c = new IctjCopy({ drive: g, state })
+    const r = await c.refresh(folderOf(), NOW, () => chosen)
+    expect(r.fresh).toBe(false)
+    expect(await state.get(ICTJ_COPY_KEY)).toBeUndefined()
+    expect(await c.load(folderOf())).toBeNull()
+  })
+
+  it('pkt 3: odczyt zatrzymany (wylogowanie) w trakcie – żadnego zapytania więcej, nic nie zapisane', async () => {
+    seedIctj(drive)
+    let live = true
+    const g = graph()
+    const children = g.children.bind(g)
+    g.children = async (...args) => {
+      const out = await children(...args)
+      live = false
+      return out
+    }
+    await expect(new IctjCopy({ drive: g, state }).refresh(folderOf(), NOW, () => live)).rejects.toBeInstanceOf(IctjStopped)
+    expect(drive.log).toHaveLength(1)
+    expect(await state.get(ICTJ_COPY_KEY)).toBeUndefined()
+  })
+
+  it('pkt 9: odczyt bez zmian nie zapisuje kopii w pamięci telefonu; zmiana – zapis; stan synchronizacji wyczyszczony – zapis od nowa', async () => {
+    seedIctj(drive)
+    const sets: string[] = []
+    const counting = {
+      get: <T>(key: string) => state.get<T>(key),
+      set: async (key: string, value: unknown) => {
+        sets.push(key)
+        await state.set(key, value)
+      }
+    }
+    const c = new IctjCopy({ drive: graph(), state: counting })
+    await c.refresh(folderOf(), NOW)
+    expect(sets).toEqual([ICTJ_COPY_KEY])
+    // Every 2 minutes with the sync: nothing changed – nothing written (the read's time is not worth a write).
+    await c.refresh(folderOf(), new Date(NOW.getTime() + 120_000))
+    expect(sets).toHaveLength(1)
+    // After a restart (the copy read from the phone's storage) – the same.
+    await new IctjCopy({ drive: graph(), state: counting }).refresh(folderOf(), new Date(NOW.getTime() + 240_000))
+    expect(sets).toHaveLength(1)
+    drive.put(`${ICTJ_FOLDER}/payouts/2026/2026-10-16_${W1}.json`, payoutJson(W1, 'withdrawal', '2026-10-16', 1500, 'goals'))
+    await c.refresh(folderOf(), NOW)
+    expect(sets).toHaveLength(2)
+    expect((await copy().load(folderOf()))?.entries.find((e) => e.id === W1)?.amount).toBe(150000)
+    // Another data folder chosen: the sync's state cleared – the copy written again with the next read, changed or not.
+    await state.clear()
+    c.forgetKept()
+    await c.refresh(folderOf(), NOW)
+    expect(sets).toHaveLength(3)
+    expect((await copy().load(folderOf()))?.entries.find((e) => e.id === W1)?.amount).toBe(150000)
   })
 })

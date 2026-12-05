@@ -3,14 +3,15 @@
 // read since then (else a day of a payout still to dock would freeze otherwise than on the computer, which holds it).
 import { describe, expect, it } from 'vitest'
 import { createDefaultSettings } from '@shared/defaults'
-import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, dockingSchema, goalSchema, transactionSchema } from '@shared/schema'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, XTB_WALLET_ACCOUNT_ID, dockingSchema, goalSchema, transactionSchema } from '@shared/schema'
 import { ictjUsed, phoneWritesReady } from '../../src/mobile/background'
 
 const AT = '2026-10-01T00:00:00.000Z'
 const ID = '01KTXN00000000000000000001'
 const entry = <T>(record: T) => ({ [ID]: { record, relPath: 'x.json', readOnly: false } })
 const settings = createDefaultSettings(AT).settings.ictj
-const tx = (kind: string) => transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: ID, createdAt: AT, updatedAt: AT, date: '2026-10-01', accountId: MBANK_ACCOUNT_ID, kind, amount: 1000, counterparty: 'XTB S.A.' })
+const tx = (kind: string, accountId = MBANK_ACCOUNT_ID, extra: Record<string, unknown> = {}) =>
+  transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: ID, createdAt: AT, updatedAt: AT, date: '2026-10-01', accountId, kind, amount: 1000, counterparty: 'XTB S.A.', ...extra })
 
 const FRONT = 1_000_000
 const ready = (o: Partial<Parameters<typeof phoneWritesReady>[0]> = {}) =>
@@ -54,5 +55,14 @@ describe('T607: czy budżet korzysta z ICTTJ', () => {
     expect(ictjUsed(settings, entry(dockingSchema.parse({ schemaVersion: SCHEMA_VERSION, id: ID, createdAt: AT, updatedAt: AT, date: '2026-10-01', transactionId: ID, ictjEntryId: '01KPAY00000000000000000001' })), {}, {})).toBe(true)
     expect(ictjUsed(settings, {}, entry(goalSchema.parse({ schemaVersion: SCHEMA_VERSION, id: ID, createdAt: AT, updatedAt: AT, name: 'Wakacje', target: 1000, priority: 1, source: 'ictj' })), {})).toBe(true)
     expect(ictjUsed(settings, {}, {}, entry(tx('trading')))).toBe(true)
+  })
+})
+
+describe('przegląd R1 (1.24.0) pkt 8: wpływ wpisany ręcznie na Portfel XTB', () => {
+  it('wypłata z konta maklerskiego wpisana szybkim wpisem na Portfel XTB (B69) – budżet korzysta z ICTTJ; wydatek z Portfela – nie', () => {
+    expect(ictjUsed(settings, {}, {}, entry(tx('income', XTB_WALLET_ACCOUNT_ID)))).toBe(true)
+    expect(ictjUsed(settings, {}, {}, entry(tx('expense', XTB_WALLET_ACCOUNT_ID)))).toBe(false)
+    // A member's money on Portfel XTB is no payout (the docking's own rule – `isWalletTyped`).
+    expect(ictjUsed(settings, {}, {}, entry(tx('income', XTB_WALLET_ACCOUNT_ID, { memberId: '01KMEMBER00000000000000001' })))).toBe(false)
   })
 })

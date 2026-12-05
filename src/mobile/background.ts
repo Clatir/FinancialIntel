@@ -6,6 +6,7 @@
  * would rate that day otherwise). The rest is the computers' own rule (in use, settled, the game's conflicts – T199).
  */
 import type { RecordEntry } from '@shared/api'
+import { isWalletTyped } from '@shared/calc/dock'
 import type { IctjStatus } from '@shared/ictj'
 import type { Docking, Goal, IctjSettings, Transaction } from '@shared/schema'
 import type { SyncState } from './sync/scheduler'
@@ -33,13 +34,14 @@ export function phoneWritesReady(o: PhoneWritesInput): boolean {
 type Entries<T> = Readonly<Record<string, RecordEntry<T>>>
 
 /**
- * The budget follows ICTTJ: a scenario chosen or an entry skipped (fi.json), a docking of an entry, a goal of a scenario, or
- * an operation of the trading account (its payouts are ICTTJ's entries) – then the phone writes only with its folder read.
+ * The budget follows ICTTJ: a scenario chosen or an entry skipped (fi.json), a docking of an entry, a goal of a scenario, an
+ * operation of the trading account (its payouts are ICTTJ's entries), or an inflow typed on Portfel XTB by hand (a payout the
+ * docking pairs with an entry – B69, review R1 of 1.24.0) – then the phone writes only with its folder read.
  */
 export function ictjUsed(settings: IctjSettings | undefined, dockings: Entries<Docking>, goals: Entries<Goal>, transactions: Entries<Transaction>): boolean {
   if (settings?.forecastId || (settings?.skipped.length ?? 0) > 0) return true
   for (const e of Object.values(dockings)) if (e.record.ictjEntryId) return true
   for (const e of Object.values(goals)) if (e.record.source === 'ictj') return true
-  for (const e of Object.values(transactions)) if (e.record.kind === 'trading') return true
+  for (const e of Object.values(transactions)) if (e.record.kind === 'trading' || isWalletTyped(e.record)) return true
   return false
 }

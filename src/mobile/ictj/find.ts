@@ -4,10 +4,16 @@
  * folder of OneDrive or one level below (e.g. „ICT Trade Journal”, „Dokumenty/ICT Trade Journal”). OneDrive's search finds
  * the file; it indexes a new file with a delay and may fail – then the folders are looked at: those of the main folder,
  * and the ones below them named like ICTTJ's. A folder typed by hand is checked the same way. Only reading.
+ *
+ * The review R1 of 1.24.0: a folder of the look that cannot be listed or checked (403, 404 – OneDrive's other trouble too) is
+ * passed over as empty – only no connection, the sign-in and OneDrive's limits stop the search; a search stopped (`live` – signing
+ * out) asks nothing more (`IctjStopped`).
  */
 import { AuthError, GraphError, isThrottled, type DriveItem } from '../sync/graph'
 import { NetworkError } from '../sync/http'
-import type { IctjFolder } from './copy'
+import { always, checkLive, type IctjFolder } from './copy'
+
+export { IctjStopped } from './copy'
 
 /** What the finder asks OneDrive (`GraphClient` over `getOnly`). */
 export interface IctjFinderDrive {
@@ -43,8 +49,9 @@ const isIctjFile = (it: DriveItem): boolean => !!it.file && !it.deleted && it.na
 const stops = (e: unknown): boolean => e instanceof NetworkError || e instanceof AuthError || isThrottled(e)
 
 /** Every folder of `journal.json` OneDrive's search finds, in its place (null – the search failed: look at the folders). */
-async function bySearch(drive: IctjFinderDrive): Promise<IctjFolder[] | null> {
+async function bySearch(drive: IctjFinderDrive, live: () => boolean): Promise<IctjFolder[] | null> {
   let hits: DriveItem[]
+  checkLive(live)
   try {
     hits = (await drive.search(ICTJ_FILE)).filter((it) => isIctjFile(it) && it.parentReference?.id)
   } catch (e) {
@@ -54,6 +61,7 @@ async function bySearch(drive: IctjFinderDrive): Promise<IctjFolder[] | null> {
   }
   const out: IctjFolder[] = []
   for (const parentId of new Set(hits.map((it) => it.parentReference!.id!))) {
+    checkLive(live)
     const folder = await drive.item(parentId)
     const path = folder?.folder && !folder.deleted ? placeOf(folder) : null
     if (path && depthOf(path) <= ICTJ_MAX_DEPTH) out.push({ id: folder!.id, path })
@@ -61,24 +69,38 @@ async function bySearch(drive: IctjFinderDrive): Promise<IctjFolder[] | null> {
   return out
 }
 
-/** The folders looked at (the search found nothing): the main folder's, and below them those named like ICTTJ's. */
-async function byLooking(drive: IctjFinderDrive): Promise<IctjFolder[]> {
+/**
+ * The folders looked at (the search found nothing): the main folder's, and below them those named like ICTTJ's. One folder that
+ * cannot be listed or checked is none of them (review R1 of 1.24.0); no connection, the sign-in, OneDrive's limits – the search fails.
+ */
+async function byLooking(drive: IctjFinderDrive, live: () => boolean): Promise<IctjFolder[]> {
+  const asked = async <T>(what: () => Promise<T>, none: T): Promise<T> => {
+    checkLive(live)
+    try {
+      return await what()
+    } catch (e) {
+      if (stops(e) || !(e instanceof GraphError)) throw e
+      console.warn('folder OneDrive nieczytelny – pominięty przy szukaniu ICTTJ', e)
+      return none
+    }
+  }
+  checkLive(live)
   const root = await drive.itemByPath('')
   if (!root) return []
   const out: IctjFolder[] = []
-  const top = (await drive.children(root.id, SELECT)).filter((it) => it.folder).sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? -1 : 1))
+  const top = (await asked(() => drive.children(root.id, SELECT), [])).filter((it) => it.folder).sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? -1 : 1))
   for (const f of top) {
-    const inside = await drive.children(f.id, SELECT)
+    const inside = await asked(() => drive.children(f.id, SELECT), [])
     if (inside.some(isIctjFile)) out.push({ id: f.id, path: f.name! })
-    for (const sub of inside.filter((it) => it.folder && LIKELY.test(it.name ?? ''))) if (await drive.itemUnder(sub.id, ICTJ_FILE)) out.push({ id: sub.id, path: `${f.name}/${sub.name}` })
+    for (const sub of inside.filter((it) => it.folder && LIKELY.test(it.name ?? ''))) if (await asked(() => drive.itemUnder(sub.id, ICTJ_FILE), null)) out.push({ id: sub.id, path: `${f.name}/${sub.name}` })
   }
   return out
 }
 
-/** The account's ICTTJ folders (D109): the shallower first; none – an empty list. */
-export async function findIctjFolders(drive: IctjFinderDrive): Promise<IctjFolder[]> {
-  const found = (await bySearch(drive)) ?? []
-  return (found.length ? found : await byLooking(drive)).sort(byPlace)
+/** The account's ICTTJ folders (D109): the shallower first; none – an empty list. `live` false – `IctjStopped` before the next request. */
+export async function findIctjFolders(drive: IctjFinderDrive, live: () => boolean = always): Promise<IctjFolder[]> {
+  const found = (await bySearch(drive, live)) ?? []
+  return (found.length ? found : await byLooking(drive, live)).sort(byPlace)
 }
 
 /** A folder typed by hand: there and holding `journal.json` – its place as OneDrive names it; else the reason. */

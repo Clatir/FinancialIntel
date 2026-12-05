@@ -3,7 +3,7 @@
 // new folder not indexed yet, the search failing); a folder typed by hand is checked the same way. Reading only.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GraphClient } from '../../src/mobile/sync/graph'
-import { findIctjFolders, ictjFolderAt } from '../../src/mobile/ictj/find'
+import { IctjStopped, findIctjFolders, ictjFolderAt } from '../../src/mobile/ictj/find'
 import { FakeDrive } from './fakeGraph'
 
 let drive: FakeDrive
@@ -65,5 +65,41 @@ describe('T601: folder wpisany ręcznie', () => {
     expect(await ictjFolderAt(graph(), 'FinancialIntel')).toEqual({ error: 'W folderze „FinancialIntel” nie ma pliku journal.json – to nie są dane ICT Trade Journal.' })
     expect(await ictjFolderAt(graph(), 'Nie ma')).toEqual({ error: 'Na OneDrive nie ma folderu „Nie ma”. Sprawdź nazwę (wielkość liter bez znaczenia).' })
     expect(await ictjFolderAt(graph(), '  ')).toEqual({ error: 'Wpisz nazwę folderu ICT Trade Journal na OneDrive.' })
+  })
+})
+
+describe('przegląd R1 (1.24.0): przegląd folderów', () => {
+  it('pkt 6: jeden folder nie daje się wylistować (403) ani sprawdzić (403) – pomijany jak pusty, reszta znaleziona', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    drive.searchLag = true
+    drive.put('Archiwum/x.json', '{}')
+    drive.put('Dokumenty/ICT Trade Journal/journal.json', '{}')
+    drive.put('Dokumenty/Trading Journal/journal.json', '{}')
+    drive.put('ICT Trade Journal/journal.json', '{}')
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${drive.find('Archiwum')!.id}/children`), 403)
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${drive.find('Dokumenty/ICT Trade Journal')!.id}:/journal\\.json`), 403)
+    expect(await paths()).toEqual(['ICT Trade Journal', 'Dokumenty/Trading Journal'])
+  })
+
+  it('pkt 6 kontrola: brak sieci albo ograniczenie OneDrive w trakcie przeglądu – szukanie pada (ponowione później), nie „nic nie ma”', async () => {
+    drive.searchLag = true
+    drive.put('Dokumenty/ICT Trade Journal/journal.json', '{}')
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${drive.find('Dokumenty')!.id}/children`), 429, 10)
+    await expect(findIctjFolders(graph())).rejects.toThrow()
+  })
+
+  it('pkt 3: szukanie zatrzymane (wylogowanie) – żadnego zapytania więcej, kończy się od razu', async () => {
+    drive.searchLag = true
+    for (const name of ['A', 'B', 'C', 'D']) drive.put(`${name}/x.json`, '{}')
+    let live = true
+    const g = graph()
+    const children = g.children.bind(g)
+    g.children = async (...args) => {
+      const out = await children(...args)
+      live = false
+      return out
+    }
+    await expect(findIctjFolders(g, () => live)).rejects.toBeInstanceOf(IctjStopped)
+    expect(drive.log.filter((l) => l.includes('/children'))).toHaveLength(1)
   })
 })

@@ -1,6 +1,6 @@
 // Signing in to OneDrive (T306): PKCE, the sign-in page's address, the redirect's code, the token kept and renewed –
 // a refused refresh token asks to sign in again, Microsoft's passing trouble and no network do not.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { REDIRECT_URI, SCOPES, SignInError, TokenSource, authorizeUrl, codeFromRedirect, exchangeCode, pkce, type AuthStore, type SavedAuth } from '../../src/mobile/sync/auth'
 import { NetworkError, type Http, type HttpRequest, type HttpResponse } from '../../src/mobile/sync/http'
 
@@ -116,5 +116,65 @@ describe('logowanie do OneDrive', () => {
     const http = endpoint([])
     expect(await new TokenSource(http, TOKEN_URL, memoryStore(null)).renew()).toBe(false)
     expect(http.calls).toHaveLength(0)
+  })
+})
+
+describe('przegląd R1 (1.24.0) pkt 2: wylogowanie w trakcie odnawiania tokenu', () => {
+  it('odnowienie rozpoczęte przed wylogowaniem kończy się po nim: logowanie nie wraca do magazynu, token niedostępny', async () => {
+    const store = memoryStore({ clientId: 'client-1', refreshToken: 'r0', account: 'Kapitan' })
+    let answer: ((r: HttpResponse) => void) | null = null
+    const http: Http = () => new Promise<HttpResponse>((resolve) => (answer = resolve))
+    const src = new TokenSource(http, TOKEN_URL, store)
+    const renewing = src.renew()
+    await vi.waitFor(() => expect(answer).not.toBeNull())
+    // Signing out: the token source forgets first, then the sign-in goes from the store.
+    await src.forget()
+    await store.set(null)
+    answer!(ok('a1', 'r1'))
+    expect(await renewing).toBe(false)
+    expect(store.saved).toBeNull()
+    await expect(src.token()).rejects.toThrow(SignInError)
+  })
+
+  it('zapis nowego tokenu odświeżania już w toku: wylogowanie czeka na niego – usunięcie logowania przychodzi po nim', async () => {
+    const store = memoryStore({ clientId: 'client-1', refreshToken: 'r0', account: 'Kapitan' })
+    let release: (() => void) | null = null
+    const write = store.set
+    store.set = async (a) => {
+      if (a) await new Promise<void>((resolve) => (release = resolve))
+      await write(a)
+    }
+    const src = new TokenSource(endpoint([ok('a1', 'r1')]), TOKEN_URL, store)
+    const renewing = src.renew()
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    const signingOut = (async () => {
+      await src.forget()
+      await store.set(null)
+    })()
+    await new Promise((r) => setTimeout(r, 20))
+    release!()
+    await signingOut
+    await renewing
+    expect(store.saved).toBeNull()
+  })
+
+  it('po wylogowaniu nowe odnowienie zaczyna się od nowa (nie czeka na odnowienie sprzed wylogowania)', async () => {
+    const store = memoryStore({ clientId: 'client-1', refreshToken: 'r0', account: null })
+    const answers: Array<(r: HttpResponse) => void> = []
+    const http: Http = () => new Promise<HttpResponse>((resolve) => answers.push(resolve))
+    const src = new TokenSource(http, TOKEN_URL, store)
+    const stale = src.renew()
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    // A sign-out that failed (the sign-in kept): the sync asks for a token again – a renewal of its own.
+    await src.forget()
+    const fresh = src.token()
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]!(ok('a2', 'r2'))
+    expect(await fresh).toBe('a2')
+    answers[0]!(ok('a1', 'r1'))
+    expect(await stale).toBe(true)
+    // The stale answer changes nothing: the token and the store are the fresh renewal's.
+    expect(await src.token()).toBe('a2')
+    expect(store.saved?.refreshToken).toBe('r2')
   })
 })

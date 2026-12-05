@@ -7,14 +7,18 @@
  *
  * The choice is this phone's (`ICTJ_CHOICE_KEY` in its values: forgotten when signing out); the copy lives in the sync's
  * state (cleared with it). A read of a folder no longer chosen publishes nothing.
+ *
+ * The review R1 of 1.24.0: stopping (signing out) cuts short the waits OneDrive asked for (`sleeper`) and the read and the search
+ * ask nothing more (`IctjStopped`); a read or a search of a choice since replaced stops too and keeps nothing; a sign-out that
+ * failed lets the reading go on (`resume`); only a whole read moves `okAt` (`IctjRead.fresh`).
  */
 import { create } from 'zustand'
 import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
 import type { KeyValue } from '../host/host'
 import type { SyncPersistence } from '../sync/state'
-import { AuthError, GraphError, idOf } from '../sync/graph'
+import { AuthError, GraphError, idOf, type Sleeper } from '../sync/graph'
 import { NetworkError } from '../sync/http'
-import { IctjCopy, type IctjDrive, type IctjFolder } from './copy'
+import { IctjCopy, IctjStopped, type IctjDrive, type IctjFolder } from './copy'
 import { findIctjFolders, ictjFolderAt, type IctjFinderDrive } from './find'
 
 /** This phone's choice of the ICTTJ folder (Preferences). */
@@ -42,7 +46,10 @@ export interface PhoneIctjState {
   problem: string | null
   /** A folder typed by hand refused (not there, not ICTTJ's). */
   message: string | null
-  /** When the last read that went through began (ms): the background's writes want one since the app came to the front (T607). */
+  /**
+   * When the last read that went through whole began (ms): the background's writes want one since the app came to the front (T607).
+   * A read with a file OneDrive refused to give or a folder not listed moves it not (review R1 of 1.24.0).
+   */
   okAt: number | null
 }
 
@@ -58,6 +65,8 @@ export interface PhoneIctjDeps {
   drive: IctjDrive & IctjFinderDrive
   /** The snapshot for the window (`PhoneHost.setIctj`). */
   publish: (snap: IctjSnapshot) => void
+  /** The waits of `drive`'s requests (`Retry-After` – up to 120 s each): cut short by `stop()` (review R1 of 1.24.0). */
+  sleeper?: Sleeper
   now?: () => number
 }
 
@@ -140,24 +149,30 @@ export class PhoneIctj {
     void this.refreshNow()
   }
 
+  /** Still wanted: not stopped, the choice of `generation` not replaced. */
+  private live(generation: number): () => boolean {
+    return () => !this.stopped && generation === this.generation
+  }
+
   /** The folder read now (one read at a time; none while no folder is chosen). */
   refreshNow(): Promise<void> {
     if (this.reading) return this.reading
     const c = this.choice
     if (this.stopped || c?.kind !== 'folder') return Promise.resolve()
     const generation = this.generation
+    const live = this.live(generation)
     const began = this.now()
     this.stale = false
     this.readAt = began
     set({ reading: true })
     const run = (async () => {
-      const r = await this.copy.refresh(c)
-      if (this.stopped || generation !== this.generation) return
+      const r = await this.copy.refresh(c, undefined, live)
+      if (!live()) return
       this.publish(r.snap)
       set({ problem: r.problem, ...(r.fresh ? { okAt: began } : {}) })
     })()
       .catch((e: unknown) => {
-        if (generation === this.generation) set({ problem: messageOf(e) })
+        if (!(e instanceof IctjStopped) && live()) set({ problem: messageOf(e) })
       })
       .finally(() => {
         this.inflight.delete(run)
@@ -181,8 +196,10 @@ export class PhoneIctj {
     const run = (async () => {
       let found: IctjFolder[]
       try {
-        found = await findIctjFolders(this.d.drive)
+        found = await findIctjFolders(this.d.drive, this.live(generation))
       } catch (e) {
+        // Stopped (signing out, a folder chosen meanwhile): no failure – nothing said, nothing to try again.
+        if (e instanceof IctjStopped) return
         this.searchFailedAt = this.now()
         if (generation === this.generation) set({ problem: `Nie udało się poszukać folderu ICT Trade Journal: ${messageOf(e)}` })
         return
@@ -274,11 +291,27 @@ export class PhoneIctj {
     }
   }
 
-  /** Signing out: nothing more read or published; done once the read and the search in progress ended. */
+  /**
+   * Signing out: nothing more read or published – the waits OneDrive asked for cut short, no request more (review R1 of 1.24.0);
+   * done once the read and the search in progress ended.
+   */
   async stop(): Promise<void> {
     this.stopped = true
     this.generation++
+    this.d.sleeper?.halt()
     await Promise.all([...this.inflight, this.searching].map((p) => p?.catch(() => undefined)))
+  }
+
+  /** A sign-out that failed (the sign-in kept – review R1 of 1.24.0): read again, at the next sync's run. */
+  resume(): void {
+    this.stopped = false
+    this.stale = true
+    this.d.sleeper?.resume()
+  }
+
+  /** The sync's state cleared (another data folder): the copy written there again by the next read, changed or not. */
+  stateCleared(): void {
+    this.copy.forgetKept()
   }
 
   /** This phone's choice forgotten (signing out). */

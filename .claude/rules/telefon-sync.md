@@ -81,7 +81,9 @@ paths:
   znacznika nigdy nie znika po cichu (wybór folderu odmówiony z liczbą – `leftOverText`).
   „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”; bez synchronizacji – jeden
   push tymczasowym silnikiem; czekanie na OneDrive najwyżej `SIGN_OUT_WAIT_MS` – `syncWithin`); kolejność: stop
-  synchronizacji → logowanie (odmowa = nic nie wylogowane, chyba że `signedIn()` mówi, że go nie ma – nieczytelny pęk
+  synchronizacji → stop czytnika ICTTJ (`PhoneIctj.stop` – odczyt w toku skończony) → `TokenSource.forget` (licznik
+  generacji: odnowienie tokenu rozpoczęte wcześniej nic nie zapisuje; zapis już w toku – czeka na niego) → logowanie
+  (odmowa = nic nie wylogowane, czytnik ICTTJ wznowiony – `resume`, chyba że `signedIn()` mówi, że go nie ma – nieczytelny pęk
   kluczy = wciąż zalogowany) → znacznik porzucenia (nie przy lustrze w pamięci) → folder i kopia (porażka = i tak
   restart; bez znacznika folder zostaje, dopóki kopia nie zniknie). Ekran folderu zawsze ma „Wyloguj” (także bez nazwy
   konta). Wygasłe logowanie – pasek `ReloginBanner` nad ekranem (`app/Shell.tsx`).
@@ -90,13 +92,17 @@ paths:
 
 - Kopia folderu ICTTJ (`ictj/`, reguły granicy – `ictj.md`): `PhoneIctj` (`ictj/phoneIctj.ts`) – wybór w wartościach
   telefonu (`fi.phone.ictj`, kasowany przy wylogowaniu – `forget()` czeka na odczyt i wyszukiwanie w toku), kopia w stanie
-  synchronizacji (`ictjCopy` – znika z nim); odczyt tylko po udanym przebiegu synchronizacji aplikacji z przodu
-  (`afterSync`), jeden naraz, wynik wyboru już zmienionego nic nie publikuje (`generation`). Migawka do okna:
-  `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt` – ten sam odczyt nie budzi ekranów).
+  synchronizacji (`ictjCopy` – znika z nim; po wyczyszczeniu stanu `stateCleared`, zapis tylko, gdy kopia się zmieniła);
+  odczyt tylko po udanym przebiegu synchronizacji aplikacji z przodu (`afterSync`; nie w przebiegu przed zejściem w tło),
+  jeden naraz; odczyt i szukanie wyboru już zmienionego albo po `stop()` nie pytają dalej (`live` → `IctjStopped`) i nic
+  nie zapisują ani nie publikują (`generation`); własny `Sleeper` klienta ICTTJ – `stop()` przerywa `Retry-After`.
+  Migawka do okna: `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt` – ten sam odczyt nie budzi ekranów).
 - Zapisy w tle (IP24 – `PhoneBackground`): zamrażanie dni gry (`useGameAdvance`) i cele scenariusza (`useIctjGoalSync`)
   tym samym kodem co komputer w użyciu (D86, T199: 3 min po otwarciu, minuta po zmianie z zewnątrz, bez konfliktu gry),
-  tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony,
-  synchronizacja działa, a budżet z ICTTJ (`ictjUsed`) – folder ICTTJ przeczytany po powrocie. Telefon nie startuje gry
+  tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony
+  bez nieudanych pobrań (`SyncStatus.pullFailed` = 0 – inaczej `pulledAt` bez zmian), synchronizacja działa, a budżet
+  z ICTTJ (`ictjUsed` – także wpływ wpisany ręcznie na Portfel XTB, `isWalletTyped`) – folder ICTTJ przeczytany po
+  powrocie w całości (`okAt` tylko przy `IctjRead.fresh`: każdy plik pobrany, każdy folder wylistowany). Telefon nie startuje gry
   (`start: false`), dni czekające na dane banku trzyma dla komputera (`importWait: 'hold'` – bez pytania) i nie wybiera
   scenariusza (`choose: false`). Te same id (miesiące gry, cele z id ICTTJ) i sprawdzenie wersji w `syncIctjGoals` –
   telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).

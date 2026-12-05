@@ -16,6 +16,9 @@
  *
  * The review R3 of 1.22.0: `syncWithin` is never waited for past its time (a scheduler given no `Sleeper` has one of its own); the
  * removals a push held back are told in the status.
+ *
+ * The review R1 of 1.24.0: the status counts the files the latest run's pull could not fetch (`pullFailed`) – a run that went
+ * through with one of them is no copy of now (the phone's background writes wait – `phone.ts`, T607).
  */
 import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
@@ -36,6 +39,8 @@ export interface SyncStatus {
   progress: { done: number; total: number } | null
   /** Copies made of this phone's changes that met a computer's – the latest run's. */
   copies: string[]
+  /** The files the latest run's pull could not fetch (0 – the copy whole; asked for again in the next run – review R1 of 1.24.0). */
+  pullFailed: number
 }
 
 export interface SchedulerOptions {
@@ -79,7 +84,7 @@ function note(list: FailedFile[], f: FailedFile): void {
 }
 
 export class SyncScheduler {
-  status: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [] }
+  status: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [], pullFailed: 0 }
   private timer: ReturnType<typeof setTimeout> | null = null
   private interval: ReturnType<typeof setInterval> | null = null
   private running: Promise<void> | null = null
@@ -233,7 +238,7 @@ export class SyncScheduler {
       await push()
       this.failures = 0
       const message = [failedText(failed), failedText(unsent, 'wysłać'), heldText(held)].filter(Boolean).join(' · ') || null
-      this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message })
+      this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message, pullFailed: failed.length })
     } catch (e) {
       this.failures++
       const wait = this.backoff[Math.min(this.failures - 1, this.backoff.length - 1)]!

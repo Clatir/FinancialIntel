@@ -13,7 +13,8 @@ import type * as FsModule from '../../src/mobile/node/fs'
 import type * as IctjModule from '../../src/mobile/ictj/phoneIctj'
 import type { PhoneHost } from '../../src/mobile/host/host'
 import type { Platform } from '../../src/mobile/platform'
-import type { HttpRequest } from '../../src/mobile/sync/http'
+import type { HttpRequest, HttpResponse } from '../../src/mobile/sync/http'
+import { AUTH_KEY } from '../../src/mobile/authStore'
 import { REDIRECT_URI } from '../../src/mobile/sync/auth'
 import { MIRROR } from '../../src/mobile/sync/engine'
 import { ICTJ_MISSING_TEXT } from '../../src/mobile/ictj/copy'
@@ -37,6 +38,10 @@ let host: PhoneHost
 let front: (f: boolean) => void
 let reload: ReturnType<typeof vi.fn>
 let generation = 0
+/** The token endpoint taken over by a test (review R1 of 1.24.0 – a renewal answered late). */
+let tokenHook: ((req: HttpRequest) => Promise<HttpResponse>) | null = null
+/** Told of every removal from the phone's values (a test of the sign-out's order); a throw – the removal refused. */
+let onRemove: ((key: string) => void) | null = null
 
 function platform(): Platform {
   const gen = generation
@@ -46,7 +51,14 @@ function platform(): Platform {
   return {
     native: false,
     version: '1.24.0',
-    kv: { get: async (k) => kv.get(k) ?? null, set: async (k, v) => void kv.set(k, v), remove: async (k) => void kv.delete(k) },
+    kv: {
+      get: async (k) => kv.get(k) ?? null,
+      set: async (k, v) => void kv.set(k, v),
+      remove: async (k) => {
+        onRemove?.(k)
+        kv.delete(k)
+      }
+    },
     notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
@@ -56,7 +68,7 @@ function platform(): Platform {
     },
     tokenHttp: async (req: HttpRequest) => {
       await alive()
-      return drive.http(req)
+      return tokenHook ? tokenHook(req) : drive.http(req)
     },
     graphBase: drive.base,
     authority: drive.base,
@@ -110,6 +122,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(console, 'log').mockImplementation(() => undefined)
   reload = vi.fn()
+  tokenHook = null
+  onRemove = null
   ;(globalThis as { document?: unknown }).document = { addEventListener: () => undefined, visibilityState: 'visible' }
   ;(globalThis as { location?: unknown }).location = { reload }
   ;(globalThis as { indexedDB?: unknown }).indexedDB = new FakeIdb()
@@ -255,5 +269,137 @@ describe('T600: granica ICTTJ – cały przebieg telefonu bez zapisu w folderze 
     // The ICTTJ folders as the computer left them.
     expect(drive.files(ICTJ_FOLDER)).toEqual(Object.keys(ictjFiles()).sort())
     expect(drive.files(SECOND)).toEqual(Object.keys(ictjFiles()).sort())
+  })
+})
+
+describe('przegląd R1 (1.24.0): telefon, folder ICTTJ i zapisy w tle', () => {
+  const ictjListings = () => drive.log.filter((l) => l.includes(`/${drive.find(ICTJ_FOLDER)!.id}/children`))
+  const pause = (ms = 20) => new Promise((r) => setTimeout(r, ms))
+
+  it('pkt 1: przebieg, w którym pobranie pliku danych padło – kopia niepełna: zapisy w tle czekają; przebieg pełny – ruszają', async () => {
+    await connect()
+    await pause(5)
+    const g2 = drive.put(`${FOLDER}/goals/g2.json`, record('komputer', 'g2'))
+    drive.failWhen(new RegExp(`^GET /__download/${g2.id}`), 403, 2)
+    const before = state().sync.lastSync
+    front(true)
+    await vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'idle', message: expect.stringMatching(/Nie udało się pobrać 1 pliku: goals\/g2\.json/) }), { timeout: 10_000 })
+    expect(state().sync.lastSync).not.toBe(before)
+    // The run went through, but without g2 – not a copy of now.
+    expect(state().pulledAt!).toBeLessThan(state().frontAt)
+    await phone.syncNow()
+    await settled()
+    expect(state().sync.message).toBeNull()
+    expect(state().pulledAt!).toBeGreaterThanOrEqual(state().frontAt)
+  })
+
+  it('pkt 2: wylogowanie w trakcie odczytu ICTTJ, który odnawia token – odczyt skończony, zanim zniknie logowanie; logowanie nie wraca', async () => {
+    seedIctj(drive)
+    await connect()
+    await ok()
+    // The access token expires: the next ICTTJ request is refused and renews it – Microsoft answers late, with a new refresh token.
+    drive.token = 'token-2'
+    drive.refresh.set('refresh-2', 'token-2')
+    let answer: (() => void) | null = null
+    tokenHook = () =>
+      new Promise((resolve) => {
+        answer = () => resolve({ status: 200, headers: {}, json: { access_token: 'token-2', refresh_token: 'refresh-2', expires_in: 3600 } })
+      })
+    let readingWhenRemoved: boolean | null = null
+    onRemove = (key) => {
+      if (key === AUTH_KEY) readingWhenRemoved = ictj.usePhoneIctj.getState().reading
+    }
+    const reading = phone.phoneIctj().refreshNow()
+    await vi.waitFor(() => expect(answer).not.toBeNull())
+    const out = phone.signOut()
+    await pause()
+    answer!()
+    expect(await out).toBeNull()
+    await reading
+    await pause()
+    expect(readingWhenRemoved).toBe(false)
+    expect(kv.has(AUTH_KEY)).toBe(false)
+    expect(reload).toHaveBeenCalled()
+  })
+
+  it('pkt 2 kontrola: usunięcie logowania odmówione (nic nie wylogowane) – folder ICTTJ czytany dalej', async () => {
+    seedIctj(drive)
+    await connect()
+    await ok()
+    onRemove = (key) => {
+      if (key === AUTH_KEY) throw new Error('wartości telefonu odmawiają')
+    }
+    await expect(phone.signOut()).rejects.toThrow(/odmawiają/)
+    expect(kv.has(AUTH_KEY)).toBe(true)
+    onRemove = null
+    drive.put(`${ICTJ_FOLDER}/payouts/2026/2026-10-16_${W1}.json`, payoutJson(W1, 'withdrawal', '2026-10-16', 1500, 'goals'))
+    await phone.phoneIctj().refreshNow()
+    expect(snap().entries.find((e) => e.id === W1)?.amount).toBe(150000)
+  })
+
+  it('pkt 3: wylogowanie, gdy odczyt ICTTJ czeka na OneDrive (Retry-After 120 s) – nie czeka minut', async () => {
+    seedIctj(drive)
+    await connect()
+    await ok()
+    drive.throttleNext(1, 120)
+    const reading = phone.phoneIctj().refreshNow()
+    await vi.waitFor(() => expect(ictjListings().length).toBeGreaterThan(1))
+    const out = phone.signOut()
+    expect(await Promise.race([out, pause(3_000).then(() => 'czeka')])).toBeNull()
+    await reading
+  })
+
+  it('pkt 5: wypłata zmieniona w ICTTJ, a jej pobranie odmówione – migawka pokazana, ale czas „świeżego” odczytu bez zmian; pełny odczyt – przesunięty', async () => {
+    seedIctj(drive)
+    await connect()
+    await ok()
+    await vi.waitFor(() => expect(ictj.usePhoneIctj.getState().okAt).not.toBeNull())
+    const okAt = ictj.usePhoneIctj.getState().okAt
+    await pause(5)
+    const file = drive.put(`${ICTJ_FOLDER}/payouts/2026/2026-10-16_${W1}.json`, payoutJson(W1, 'withdrawal', '2026-10-16', 1500, 'goals'))
+    drive.failWhen(new RegExp(`^GET /__download/${file.id}`), 403, 2)
+    await phone.phoneIctj().refreshNow()
+    expect(snap().unread).toContain(W1)
+    expect(ictj.usePhoneIctj.getState().okAt).toBe(okAt)
+    await phone.phoneIctj().refreshNow()
+    expect(snap().entries.find((e) => e.id === W1)?.amount).toBe(150000)
+    expect(ictj.usePhoneIctj.getState().okAt).toBeGreaterThan(okAt!)
+  })
+
+  it('pkt 7: zejście w tło – przebieg przed uśpieniem nie czyta folderu ICTTJ; po powrocie – czyta', async () => {
+    seedIctj(drive)
+    await connect()
+    await ok()
+    const listed = ictjListings().length
+    // A read due with the next run (as after a return to the front).
+    phone.phoneIctj().noteFront()
+    const before = state().sync.lastSync
+    front(false)
+    await vi.waitFor(() => expect(state().sync.lastSync).not.toBe(before), { timeout: 10_000 })
+    await settled()
+    await pause(50)
+    expect(ictjListings().length).toBe(listed)
+    expect(ictj.usePhoneIctj.getState().reading).toBe(false)
+    front(true)
+    await vi.waitFor(() => expect(ictjListings().length).toBeGreaterThan(listed), { timeout: 10_000 })
+  })
+
+  it('pkt 9: inny folder danych (stan synchronizacji wyczyszczony) – kopia ICTTJ zapisana od nowa przy następnym odczycie, także bez zmian', async () => {
+    const OTHER = 'Dokumenty/FI drugi'
+    drive.put(`${OTHER}/fi.json`, FI)
+    seedIctj(drive)
+    await connect()
+    await ok()
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    await settled()
+    await phone.phoneIctj().refreshNow()
+    await pause(50)
+    vi.clearAllTimers()
+    // A start without a connection: the ICTTJ copy from the phone's storage, at once.
+    drive.offline = true
+    await launch()
+    expect(snap()).toMatchObject({ status: 'ok', dir: ICTJ_FOLDER })
+    expect(snap().entries.map((e) => e.id)).toContain(W1)
   })
 })
