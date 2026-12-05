@@ -8,7 +8,7 @@ import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient, Sleeper } from '../../src/mobile/sync/graph'
 import { NetworkError, type Http } from '../../src/mobile/sync/http'
 import { FULL_EVERY_MS, MAX_SENT, MIRROR, RootGoneError, SyncEngine, absOf, pendingIn } from '../../src/mobile/sync/engine'
-import { SyncScheduler, failedText } from '../../src/mobile/sync/scheduler'
+import { SyncScheduler, failedText, heldText } from '../../src/mobile/sync/scheduler'
 import { PHONE_DB, PhoneDb, StorageError } from '../../src/mobile/vfs/idb'
 import { FakeDrive } from './fakeGraph'
 import { FakeIdb } from './fakeIdb'
@@ -536,5 +536,115 @@ describe('przegląd R2, pkt 6: folder danych zniknął z OneDrive – wysyłanie
     const res = await engine.push()
     expect(res.failed).toEqual([])
     expect(drive.read(`${FOLDER}/goals/archiwum/g5.json`)).toBe(record('nowy', 'g5'))
+  })
+})
+
+// The review R3 of 1.22.0 – the push's order and its refusals, the run before signing out (the phone's start and sign-out: `phone.test.ts`,
+// „przegląd R3”).
+describe('przegląd R3, pkt 1: przeniesiony i ponownie zmieniony rekord – usunięcia dopiero po wysłaniach', () => {
+  it('g1 → g7, potem zmiana g7 (nagrobek g1 starszy niż zmiana g7), wysłanie g7 odrzucone (403): g1 zostaje na OneDrive; następny przebieg – g7, potem usunięcie g1', async () => {
+    const engine = await engineFor()
+    await engine.pull()
+    await vfs.rename(absOf(REC), absOf('goals/g7.json'))
+    await vfs.writeFile(absOf('goals/g7.json'), record('zmieniony'))
+    drive.failWhen(/^PUT .*g7\.json/, 403, 1)
+    const res = await engine.push()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('a'))
+    expect(drive.read(`${FOLDER}/goals/g7.json`)).toBeNull()
+    expect(res.failed).toEqual([{ rel: 'goals/g7.json', message: 'OneDrive odmówił dostępu' }])
+    expect(res.held).toBe(1)
+    expect(engine.pending()).toBe(2)
+    const again = await engine.push()
+    expect(again).toMatchObject({ failed: [], held: 0 })
+    expect(drive.read(`${FOLDER}/goals/g7.json`)).toBe(record('zmieniony'))
+    expect(drive.read(`${FOLDER}/${REC}`)).toBeNull()
+    expect(engine.pending()).toBe(0)
+  })
+})
+
+describe('przegląd R3, pkt 2: usunięcia wstrzymane tylko po odrzuconym pliku danych – i powiedziane', () => {
+  it('odrzucone wysłanie obecności telefonu (403): usunięcie rekordu idzie w tym samym przebiegu', async () => {
+    const engine = await engineFor()
+    await engine.pull()
+    await vfs.mkdir(absOf('.presence'), { recursive: true })
+    await vfs.writeFile(absOf('.presence/IPHONE.json'), '{"machine":"IPHONE"}')
+    await vfs.rm(absOf(REC))
+    drive.failWhen(/^PUT .*\.presence/, 403, 1)
+    const res = await engine.push()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBeNull()
+    expect(res.failed).toEqual([{ rel: '.presence/IPHONE.json', message: 'OneDrive odmówił dostępu' }])
+    expect(res.held).toBe(0)
+  })
+
+  it('odrzucone wysłanie pliku danych (423): usunięcie czeka – w wyniku (held) i w linii stanu; następny przebieg wysyła oba', async () => {
+    drive.put(`${FOLDER}/${REC2}`, record('b', 'g2'))
+    const engine = await engineFor()
+    await engine.pull()
+    const sched = new SyncScheduler(engine, { backoffMs: [3_600_000] })
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    await vfs.rm(absOf(REC2))
+    drive.failWhen(/^PUT .*g1\.json/, 423, 1)
+    await sched.syncNow()
+    expect(drive.read(`${FOLDER}/${REC2}`)).toBe(record('b', 'g2'))
+    expect(sched.status).toMatchObject({ state: 'idle', pending: 2 })
+    expect(sched.status.message).toBe('Nie udało się wysłać 1 pliku: goals/g1.json – plik zablokowany na OneDrive · 1 usunięcie czeka')
+    await sched.syncNow()
+    expect(sched.status).toMatchObject({ state: 'idle', pending: 0, message: null })
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    expect(drive.read(`${FOLDER}/${REC2}`)).toBeNull()
+  })
+
+  it('liczba wstrzymanych usunięć w linii stanu – odmiana', () => {
+    expect(heldText(0)).toBeNull()
+    expect(heldText(1)).toBe('1 usunięcie czeka')
+    expect(heldText(3)).toBe('3 usunięcia czekają')
+    expect(heldText(5)).toBe('5 usunięć czeka')
+  })
+})
+
+describe('przegląd R3, pkt 6: 404 wysłania – skrót tego wysłania znika zawsze', () => {
+  it('sprawdzenie folderu danych po 404 bez połączenia: push przerwany, skrót tego wysłania nie zostaje na liście niepotwierdzonych', async () => {
+    await (await engineFor()).pull()
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    drive.failWhen(/^PUT .*g1\.json/, 404, 1)
+    const engine = await engineFor(async (req) => {
+      // The data folder's own item (its id in `idOf`'s form – T573).
+      if (req.method === 'GET' && new URL(req.url).pathname.toLowerCase().endsWith(`/items/${rootId.toLowerCase()}`)) throw new NetworkError('przerwane')
+      return drive.http(req)
+    })
+    await expect(engine.push()).rejects.toBeInstanceOf(NetworkError)
+    expect(vfs.get(absOf(REC))!.sent ?? []).toEqual([])
+  })
+
+  it('kontrola: 404, folder ścieżki zrobiony, drugie wysłanie bez odpowiedzi – jego skrót na liście (wersja na OneDrive to wysłanie telefonu)', async () => {
+    await (await engineFor()).pull()
+    drive.autoFolders = false
+    await vfs.mkdir(absOf('goals/archiwum'), { recursive: true })
+    await vfs.writeFile(absOf('goals/archiwum/g5.json'), record('nowy', 'g5'))
+    let puts = 0
+    const engine = await engineFor(async (req) => {
+      const res = await drive.http(req)
+      if (req.method === 'PUT' && ++puts === 2) throw new NetworkError('odpowiedź zginęła')
+      return res
+    })
+    await expect(engine.push()).rejects.toBeInstanceOf(NetworkError)
+    expect(drive.read(`${FOLDER}/goals/archiwum/g5.json`)).toBe(record('nowy', 'g5'))
+    expect(vfs.get(absOf('goals/archiwum/g5.json'))!.sent).toEqual([sha1Hex(enc.encode(record('nowy', 'g5')))])
+  })
+})
+
+describe('przegląd R3, pkt 7: syncWithin ma limit także bez Sleepera', () => {
+  it('harmonogram bez sleepera, OneDrive każe czekać (Retry-After), a czekanie silnika się nie kończy: syncWithin wraca po terminie', async () => {
+    await (await engineFor()).pull()
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    const never = () => new Promise<void>(() => undefined)
+    const slow = new SyncEngine({ vfs, graph: graphOf(drive.http, never), state, rootId, now: () => now })
+    await slow.init()
+    const sched = new SyncScheduler(slow, { backoffMs: [3_600_000] })
+    drive.throttleNext(5, 120)
+    const t0 = Date.now()
+    const done = await Promise.race([sched.syncWithin(50).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 2000))])
+    expect(done).toBe(true)
+    expect(Date.now() - t0).toBeLessThan(1000)
   })
 })

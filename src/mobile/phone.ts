@@ -15,6 +15,10 @@
  * the next start before it is read (`DROP_KEY`); a copy left with no folder chosen and changes not sent is never cleared unseen; the
  * run before signing out waits for OneDrive `SIGN_OUT_WAIT_MS` at most; a sign-in whose removal reported a failure but is gone – the
  * sign-out goes on.
+ *
+ * The review R3 of 1.22.0: with the copy in memory only nothing of the database's copy is given up (its changes were never counted) –
+ * whose copy it is is kept (`COPY_KEY`): another folder's at the start – no folder taken as chosen, choosing one asks about it; a sign-in
+ * the keychain cannot say is gone is kept (the sign-out fails); the mark of a copy given up not readable – the copy in memory.
  */
 import { create } from 'zustand'
 import { plural } from '@shared/format'
@@ -59,6 +63,13 @@ const FOLDER_KEY = 'fi.phone.folder'
  * chosen now; the mark goes once it is cleared.
  */
 const DROP_KEY = 'fi.phone.dropCopy'
+/**
+ * Whose copy the phone's database holds – the folder's OneDrive id (review R3): written when a folder is chosen over the database (after
+ * the old copy is gone), never while the copy is in memory only. Another folder's than the one chosen at the start (that one chosen while
+ * the copy was in memory only) – no folder taken as chosen: choosing one asks about that copy (`chooseFolder`). None (a build before it) –
+ * the folder chosen (every build before kept the copy of it).
+ */
+const COPY_KEY = 'fi.phone.copyOf'
 /** The longest the run before signing out waits for OneDrive (`Retry-After` – review R2); then the changes left are counted. */
 export const SIGN_OUT_WAIT_MS = 15_000
 /** The data folder proposed (D62: `OneDrive\FinancialIntel`). */
@@ -107,7 +118,7 @@ const authStore = (platform: Platform): PhoneAuthStore => keptAuth(platform.kv, 
  * browser refuses it (a private window) or does not answer in `REOPEN_MS` (review R1 – the start never hangs) – said on every
  * screen (`memoryOnly`). A write it refuses stays in memory and goes to OneDrive all the same – the sync's line says why
  * (`StorageError`). A copy given up (`DROP_KEY` – review R2) is cleared first, never read; its clearing failed – memory, the mark
- * kept for the next start.
+ * kept for the next start; the mark not readable – memory too (review R3: the copy may be given up, it is never read).
  */
 async function storage(kv: KeyValue): Promise<{ db: PhoneDb | null; files: Vfs; state: SyncPersistence }> {
   const synced = (p: string) => p.startsWith(`${MIRROR}/`)
@@ -125,15 +136,15 @@ async function storage(kv: KeyValue): Promise<{ db: PhoneDb | null; files: Vfs; 
   askPersistent()
   const files = new IdbVfsPersistence(db)
   const state = new IdbSyncPersistence(db)
-  if ((await kv.get(DROP_KEY)) != null) {
-    try {
+  try {
+    if ((await kv.get(DROP_KEY)) != null) {
       await files.clear()
       await state.clear()
       await kv.remove(DROP_KEY)
-    } catch (e) {
-      console.error('porzucona kopia nie zniknęła z pamięci telefonu – lustro tylko w pamięci', e)
-      return memory()
     }
+  } catch (e) {
+    console.error('porzucona kopia nie zniknęła z pamięci telefonu – lustro tylko w pamięci', e)
+    return memory()
   }
   const onPersistError = (e: unknown) => console.error('pamięć telefonu nie zapisała zmian', e)
   return { db, files: new Vfs(files, { synced, onPersistError }), state }
@@ -178,7 +189,7 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   // A change made here goes up after a moment (the scheduler of the folder open now).
   files.onLocalChange(() => ctx?.scheduler?.kick())
   const saved = await auths.get()
-  const folder = await readFolder(platform)
+  const folder = await copyOwner(need(), await readFolder(platform))
   set({ account: saved?.account ?? null, clientId: saved?.clientId ?? platform.builtInClientId, folder })
   platform.onForeground((front) => void foreground(front))
   // The network back: a first copy broken off goes on (T576).
@@ -220,6 +231,27 @@ async function foreground(front: boolean): Promise<void> {
   } finally {
     if (turn === c.turn) await s.stop()
   }
+}
+
+/**
+ * The folder chosen, as the start takes it (review R3): the database holds another folder's copy (`COPY_KEY` – that one chosen while the
+ * copy was in memory only) – none: choosing one asks about that copy (`chooseFolder` – its changes not sent counted, never cleared
+ * unseen). None known (a build before it, or the database's copy gone) – the folder chosen is the copy's from now. Not readable – as before.
+ */
+async function copyOwner(c: Ctx, folder: PhoneFolder | null): Promise<PhoneFolder | null> {
+  if (!folder) return null
+  const kv = c.platform.kv
+  try {
+    const owner = await kv.get(COPY_KEY)
+    const other = owner != null && idOf(owner) !== idOf(folder.id)
+    // The copy in memory only: the database's copy stays whose it was.
+    if (other && !c.db) return folder
+    if (other && (await leftOver(c))) return null
+    if (owner == null || other) await kv.set(COPY_KEY, folder.id)
+  } catch (e) {
+    console.warn('nie wiadomo, czyja jest kopia w pamięci telefonu – folder jak dotąd', e)
+  }
+  return folder
 }
 
 async function readFolder(platform: Platform): Promise<PhoneFolder | null> {
@@ -388,12 +420,13 @@ export async function chooseFolder(path: string): Promise<boolean> {
       set({ busy: false, message: leftOverText(unsent) })
       return false
     }
-    // The copy in memory only: the phone's database holds the copy of the folder chosen before (or of none known) – given up,
-    // cleared at the next start before it is read, never taken for this folder's (review R2).
-    if (!same && usePhone.getState().memoryOnly) await c.platform.kv.set(DROP_KEY, '1')
-    // Another folder, or a copy left with no folder chosen: the copy goes first, never mixed with this folder's.
+    // Another folder, or a copy left with no folder chosen: the copy goes first, never mixed with this folder's. The copy in memory
+    // only: the database's copy is not touched – it stays the copy of its folder (`COPY_KEY`), the next start with the database asks
+    // about it (review R3; its changes were never counted here).
     if (prev ? !same : left) await forgetMirror()
     const folder = { path: clean, id: item.id }
+    // The database's copy this folder's from now – once the old one is gone (a failure above leaves it whose it was).
+    if (!usePhone.getState().memoryOnly) await c.platform.kv.set(COPY_KEY, item.id)
     await c.platform.kv.set(FOLDER_KEY, JSON.stringify(folder))
     set({ folder, busy: false })
     return firstSync(folder)
@@ -530,9 +563,12 @@ async function sendOnce(c: Ctx, ms: number): Promise<void> {
  *
  * Review R2: the run first waits for OneDrive `SIGN_OUT_WAIT_MS` at most (`Retry-After`), then the changes left are counted. A removal
  * of the sign-in that reported a failure while the sign-in is gone (its token removed, whose it was not) – the sign-out goes on. The
- * copy is given up first (`DROP_KEY` – cleared at the next start before it is read, whatever of the clearing here fails: in memory
- * only, the database's copy is not cleared here at all); the mark not written – the folder stays chosen unless the copy was cleared
- * (never a copy left with no folder whose it is).
+ * copy is given up first (`DROP_KEY` – cleared at the next start before it is read, whatever of the clearing here fails); the mark not
+ * written – the folder stays chosen unless the copy was cleared (never a copy left with no folder whose it is).
+ *
+ * Review R3: the copy in memory only – the database's copy is not given up (its changes were never counted): no mark, the folder stays
+ * chosen (the next start with the database opens that copy after signing in – or asks about it, when it is another folder's). A sign-in
+ * whose removal failed is gone only when read so (`signedIn` – the keychain not readable: kept, the sign-out fails).
  */
 export async function signOut(opts: { lose?: number } = {}): Promise<number | null> {
   const c = need()
@@ -553,11 +589,8 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
   try {
     await auths.set(null)
   } catch (e) {
-    // Gone all the same (the keychain's token removed, the phone's values refused the rest): signed out.
-    const kept = await auths.get().then(
-      (a) => a != null,
-      () => true
-    )
+    // Gone all the same (the keychain's token removed, the phone's values refused the rest): signed out. Not readable – kept.
+    const kept = await auths.signedIn().catch(() => true)
     if (kept) {
       if (folder && running) startSync(folder)
       throw e
@@ -566,17 +599,20 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
   }
   c.tokens.forget()
   const failed = (e: unknown) => console.error('wylogowanie: folder albo kopia nie zniknęły – start od nowa', e)
-  const marked = await c.platform.kv.set(DROP_KEY, '1').then(
-    () => true,
-    (e: unknown) => {
-      failed(e)
-      return false
-    }
-  )
+  const memoryOnly = usePhone.getState().memoryOnly
+  const marked =
+    !memoryOnly &&
+    (await c.platform.kv.set(DROP_KEY, '1').then(
+      () => true,
+      (e: unknown) => {
+        failed(e)
+        return false
+      }
+    ))
   const forgetFolder = () => c.platform.kv.remove(FOLDER_KEY).catch(failed)
   if (marked) await forgetFolder()
   await c.host.close().catch(failed)
-  let cleared = !usePhone.getState().memoryOnly
+  let cleared = !memoryOnly
   for (const step of [() => c.vfs.reset(), () => c.state.clear()])
     await step().catch((e: unknown) => {
       cleared = false

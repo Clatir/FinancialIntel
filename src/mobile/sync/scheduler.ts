@@ -13,8 +13,12 @@
  * not send are told too; `stop()` cuts short the waits OneDrive asked for (`Sleeper` – up to minutes of `Retry-After`).
  *
  * The review R2 of 1.22.0: the run before signing out waits for OneDrive a limited time (`syncWithin`).
+ *
+ * The review R3 of 1.22.0: `syncWithin` is never waited for past its time (a scheduler given no `Sleeper` has one of its own); the
+ * removals a push held back are told in the status.
  */
-import { AuthError, GraphError, isThrottled, type Sleeper } from './graph'
+import { plural } from '@shared/format'
+import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
 import { NetworkError } from './http'
 import { SignInError } from './auth'
 import { RootGoneError, type FailedFile, type SyncEngine } from './engine'
@@ -62,6 +66,11 @@ export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wys
   return `Nie udało się ${verb} ${failed.length} ${failed.length === 1 ? 'pliku' : 'plików'}: ${first.rel} – ${first.message}${more}`
 }
 
+/** The removals a push held back (a data file's upload refused in it – review R3), in the status line: they go with the next run. */
+export function heldText(n: number): string | null {
+  return n > 0 ? `${n} ${plural(n, 'usunięcie czeka', 'usunięcia czekają', 'usunięć czeka')}` : null
+}
+
 /** A file refused again in the same run (the push before the pull and after it): once, its latest refusal. */
 function note(list: FailedFile[], f: FailedFile): void {
   const i = list.findIndex((x) => x.rel === f.rel)
@@ -82,6 +91,8 @@ export class SyncScheduler {
   private readonly intervalMs: number
   private readonly debounceMs: number
   private readonly backoff: number[]
+  /** The engine's waits (`SchedulerOptions.sleeper`); none given – one of its own (`syncWithin`'s limit holds all the same – review R3). */
+  private readonly sleeper: Sleeper
 
   constructor(
     private readonly engine: SyncEngine,
@@ -90,6 +101,7 @@ export class SyncScheduler {
     this.intervalMs = o.intervalMs ?? 30_000
     this.debounceMs = o.debounceMs ?? 1500
     this.backoff = o.backoffMs ?? [10_000, 30_000, 60_000, 120_000]
+    this.sleeper = o.sleeper ?? new Sleeper()
   }
 
   private set(patch: Partial<SyncStatus>): void {
@@ -100,7 +112,7 @@ export class SyncScheduler {
   /** Asking OneDrive regularly (the app in front). */
   start(): void {
     this.stopped = false
-    this.o.sleeper?.resume()
+    this.sleeper.resume()
     if (!this.interval) this.interval = setInterval(() => void this.syncNow(), this.intervalMs)
     void this.syncNow()
   }
@@ -114,7 +126,7 @@ export class SyncScheduler {
     this.again = false
     this.againPushFirst = false
     // A run waiting minutes for OneDrive (`Retry-After`) ends now – the request answers as it was refused (review R1).
-    this.o.sleeper?.halt()
+    this.sleeper.halt()
     if (this.interval) clearInterval(this.interval)
     this.interval = null
     if (this.timer) clearTimeout(this.timer)
@@ -159,18 +171,23 @@ export class SyncScheduler {
 
   /**
    * One run now (`syncNow`) whose waits for OneDrive (`Retry-After` – up to 120 s for each try of each request) end after `ms`:
-   * the requests then answer as refused and the run ends (signing out – review R2). The waits are allowed again after it, unless the
-   * scheduler stopped meanwhile (`start()` allows them).
+   * the requests then answer as refused and the run ends (signing out – review R2). Done after `ms` at the latest – also when the
+   * engine's requests wait otherwise than through this scheduler's `Sleeper` (review R3: the run goes on, `stop()` waits for it).
+   * The waits are allowed again once the run ended, unless the scheduler stopped meanwhile (`start()` allows them).
    */
   async syncWithin(ms: number): Promise<void> {
-    const sleeper = this.o.sleeper
-    const timer = sleeper ? setTimeout(() => sleeper.halt(), ms) : null
-    try {
-      await this.syncNow()
-    } finally {
-      if (timer) clearTimeout(timer)
-      if (!this.stopped) sleeper?.resume()
-    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        this.sleeper.halt()
+        resolve()
+      }, ms)
+    })
+    const run = this.syncNow().finally(() => {
+      clearTimeout(timer)
+      if (!this.stopped) this.sleeper.resume()
+    })
+    await Promise.race([run, limit])
   }
 
   private async run(pushFirst: boolean): Promise<void> {
@@ -179,10 +196,13 @@ export class SyncScheduler {
     const copies: string[] = []
     let failed: FailedFile[] = []
     const unsent: FailedFile[] = []
+    // The removals the latest push held back (review R3).
+    let held = 0
     const push = async (): Promise<void> => {
       const pushed = await this.engine.push()
       for (const c of pushed.copies) if (!copies.includes(c)) copies.push(c)
       for (const f of pushed.failed) note(unsent, f)
+      held = pushed.held
     }
     try {
       // Nothing more may be sent in this run: the engine's state never read (`beforeRun`), or the push before the pull failed.
@@ -212,7 +232,7 @@ export class SyncScheduler {
       }
       await push()
       this.failures = 0
-      const message = [failedText(failed), failedText(unsent, 'wysłać')].filter(Boolean).join(' · ') || null
+      const message = [failedText(failed), failedText(unsent, 'wysłać'), heldText(held)].filter(Boolean).join(' · ') || null
       this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message })
     } catch (e) {
       this.failures++

@@ -16,6 +16,9 @@
  *
  * The review R2 of 1.22.0: no removal goes after an upload refused in the same push (a record moved here keeps its old path there);
  * an upload's 404 with the data folder itself gone stops the push (`RootGoneError`).
+ *
+ * The review R3 of 1.22.0: a push sends the changes first, the removals after them – none of a data file while a data file's upload
+ * was refused in it (`held`; the phone's presence refused holds nothing back); an upload's 404 is that upload's refusal at once.
  */
 import { isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
@@ -191,6 +194,8 @@ export interface PushResult {
   copies: string[]
   /** Changes OneDrive refused (locked, no access, its version not given…): they stay to be sent, the rest went (review R1). */
   failed: FailedFile[]
+  /** Removals of data files held back for the next run – a data file's upload was refused in this push (review R3). */
+  held: number
 }
 
 export interface EngineDeps {
@@ -622,38 +627,47 @@ export class SyncEngine {
   }
 
   /**
-   * The changes made here sent to OneDrive, the oldest first. A change OneDrive refuses (locked, no access, its version there not
-   * given – 4xx) is that file's failure (`failed`): it stays to be sent, the next ones still go (review R1) – but no removal after
-   * an upload refused in this push: it may be the old path of a record moved here whose new path was just refused (removed there,
-   * the record would be gone from OneDrive) – it waits for the next run (review R2). No connection, the sign-in, throttling, the
-   * server's trouble and the data folder gone from OneDrive (`RootGoneError` – review R2) stop the push.
+   * The changes made here sent to OneDrive, the oldest first – the changes of files, then the removals (review R3: a record moved
+   * here and changed again has its old path's tombstone older than its new path's change). A change OneDrive refuses (locked, no
+   * access, its version there not given – 4xx) is that file's failure (`failed`): it stays to be sent, the next ones still go
+   * (review R1) – but no removal of a data file after a data file's upload was refused in this push: it may be the old path of a
+   * record moved here whose new path was just refused (removed there, the record would be gone from OneDrive) – it waits for the
+   * next run (review R2), counted (`held` – review R3). No connection, the sign-in, throttling, the server's trouble and the data
+   * folder gone from OneDrive (`RootGoneError` – review R2) stop the push.
    */
   async push(): Promise<PushResult> {
     let sent = 0
+    let held = 0
     const copies: string[] = []
     const failed: FailedFile[] = []
-    let uploadRefused = false
-    for (const listed of this.d.vfs.dirtyEntries()) {
-      const rel = relOf(listed.path)
-      if (rel == null) continue
-      const e = this.d.vfs.get(listed.path)
-      if (!e || e.dirty === 0) continue
-      if (e.data == null && uploadRefused) continue
-      try {
-        if (e.data == null) await this.pushRemoval(rel, e, copies)
-        else await this.pushFile(rel, e, copies, false)
-        sent++
-      } catch (err) {
-        if (!isItemError(err)) throw err
-        if (e.data != null) uploadRefused = true
-        failed.push({ rel, message: fileErrorText(err) })
+    let dataRefused = false
+    const listed = this.d.vfs.dirtyEntries()
+    for (const removals of [false, true])
+      for (const l of listed) {
+        const rel = relOf(l.path)
+        if (rel == null) continue
+        // As it is now (an earlier change's upload took time): a file written again or removed meanwhile goes in its pass.
+        const e = this.d.vfs.get(l.path)
+        if (!e || e.dirty === 0 || (e.data == null) !== removals) continue
+        if (removals && dataRefused && isDataFile(rel)) {
+          held++
+          continue
+        }
+        try {
+          if (removals) await this.pushRemoval(rel, e, copies)
+          else await this.pushFile(rel, e, copies, false)
+          sent++
+        } catch (err) {
+          if (!isItemError(err)) throw err
+          if (!removals && isDataFile(rel)) dataRefused = true
+          failed.push({ rel, message: fileErrorText(err) })
+        }
       }
-    }
     // The marks of the sent changes kept in IndexedDB before the push counts as done (T571): not kept – it fails (every
     // change went up all the same, T570).
     await this.d.vfs.flushed()
     if (sent) await this.d.state.set('lastPush', this.now().toISOString())
-    return { sent, copies, failed }
+    return { sent, copies, failed, held }
   }
 
   /**
@@ -669,30 +683,38 @@ export class SyncEngine {
     // Added to the uploads not confirmed (a list – each earlier one may have landed too, review R1). Its IndexedDB write goes first
     // (kept in milliseconds – the upload takes longer); the upload never waits for it (the storage gone or slow – T570, the
     // background has ~30 s).
-    const before = sentOf(this.d.vfs.get(abs))
-    const added = hash != null && !before.includes(hash)
-    if (added) void memoryFirst(this.d.vfs.setSent(abs, [...before, hash].slice(-MAX_SENT))).catch(() => undefined)
+    let added = false
+    const sending = (): void => {
+      const before = sentOf(this.d.vfs.get(abs))
+      added = hash != null && !before.includes(hash)
+      if (added) void memoryFirst(this.d.vfs.setSent(abs, [...before, hash!].slice(-MAX_SENT))).catch(() => undefined)
+    }
     // Refused by OneDrive – this upload never landed: its hash out of the list (an earlier upload of the same content may have
     // landed – its hash stays).
     const refused = (): void => {
       if (!added || !hash) return
+      added = false
       const now = sentOf(this.d.vfs.get(abs))
       if (now.includes(hash)) void memoryFirst(this.d.vfs.setSent(abs, now.filter((h) => h !== hash))).catch(() => undefined)
     }
+    sending()
     let res: Awaited<ReturnType<GraphClient['upload']>>
     try {
       res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
       if (!res.ok && res.status === 404) {
+        // This upload never landed – said before anything else is asked (a look below may fail with no connection – review R3).
+        refused()
         // The data folder itself gone there: every other change would meet the same – the push stops here, never three requests
         // for each file (review R2).
         if (!(await this.d.graph.item(this.rootId))) throw new RootGoneError()
-        // A folder of the path missing there (a new year of operations): made, then the upload again.
+        // A folder of the path missing there (a new year of operations): made, then the upload again (known before it goes).
         const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
         if (dir) await this.d.graph.ensureFolders(this.rootId, dir)
+        sending()
         res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
       }
     } catch (err) {
-      if (isItemError(err) || err instanceof RootGoneError) refused()
+      if (isItemError(err)) refused()
       throw err
     }
     if (res.ok) {

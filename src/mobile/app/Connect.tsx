@@ -110,12 +110,15 @@ export function FolderScreen() {
         {busy ? 'Sprawdzanie…' : 'Połącz z folderem'}
       </button>
       <Message />
-      {account && (
-        <p className="mt-4 text-[12px] text-muted">
-          Konto: <span className="text-fg">{account}</span> ·{' '}
-          <SignOutButton testId="phone-signout" label="wyloguj" className="text-accent underline" danger="text-down underline" cancel="ml-3 text-accent underline" />
-        </p>
-      )}
+      {/* Signed in whenever this screen shows – also when Microsoft did not say who (review R3 of 1.22.0: a copy left over asks to sign out). */}
+      <p className="mt-4 text-[12px] text-muted">
+        {account && (
+          <>
+            Konto: <span className="text-fg">{account}</span> ·{' '}
+          </>
+        )}
+        <SignOutButton testId="phone-signout" label={account ? 'wyloguj' : 'Wyloguj'} className="text-accent underline" danger="text-down underline" cancel="ml-3 text-accent underline" />
+      </p>
     </Frame>
   )
 }

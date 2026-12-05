@@ -38,6 +38,11 @@ export interface KeptAccount {
 /** The sign-in's store of the phone: also whose the sign-in kept is when its token is gone (a backup restored – no keychain). */
 export interface PhoneAuthStore extends AuthStore {
   account(): Promise<KeptAccount | null>
+  /**
+   * A sign-in kept – read strictly (signing out after a removal that failed – review R3): the keychain not readable rejects (a token may be
+   * there), never „none” as `get()` takes it.
+   */
+  signedIn(): Promise<boolean>
 }
 
 function parsed(raw: string | null): SavedAuth | null {
@@ -82,17 +87,22 @@ export function authStore(kv: KeyValue, secret: KeyValue | undefined): PhoneAuth
       account: async () => {
         const a = await get()
         return a ? accountOf(a) : null
-      }
+      },
+      signedIn: async () => (await get()) != null
     }
   }
   const kept = async (): Promise<KeptAccount | null> => parsedAccount(await kv.get(ACCOUNT_KEY))
-  /** The token's item: the values' copy is newer than the keychain's and than a sign-out; the keychain's – unless signed out. */
-  const token = async (): Promise<SavedAuth | null> => {
+  /**
+   * The token's item: the values' copy is newer than the keychain's and than a sign-out; the keychain's – unless signed out. The keychain
+   * not readable – none (`strict`: rejected – review R3).
+   */
+  const token = async (strict = false): Promise<SavedAuth | null> => {
     const own = parsed(await kv.get(AUTH_KEY))
     if (own) return own
     if ((await kv.get(SIGNED_OUT_KEY)) != null) return null
     return parsed(
       await secret.get(AUTH_KEY).catch((e: unknown) => {
+        if (strict) throw e
         warn('pęk kluczy nie dał logowania', e)
         return null
       })
@@ -163,7 +173,8 @@ export function authStore(kv: KeyValue, secret: KeyValue | undefined): PhoneAuth
       const t = await token()
       if (t && saysWho(t)) return accountOf(t)
       return (await kept()) ?? (t ? accountOf(t) : null)
-    }
+    },
+    signedIn: async () => (await token(true)) != null
   }
 }
 

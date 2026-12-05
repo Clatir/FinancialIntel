@@ -227,3 +227,14 @@ test('„Wyloguj” pyta o zmiany, które przepadną – „Anuluj” zostawia w
   await expect(page.getByTestId('phone-signin')).toBeVisible({ timeout: 20_000 })
   expect(driveTransactions().some((t) => t.counterparty === 'Kiosk')).toBe(true)
 })
+
+test('ekran folderu: „wyloguj” także wtedy, gdy Microsoft nie podał nazwy konta (przegląd R3 1.22.0, pkt 4)', async ({ page }) => {
+  // Who signed in is not known (`/me` refused): the sign-in is there all the same – the folder's screen offers to sign out.
+  srv.drive.failWhen(/^GET \/me$/, 403, 1)
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await expect(page.getByTestId('phone-folder')).toHaveValue(FOLDER)
+  await page.getByTestId('phone-signout').click()
+  await expect(page.getByTestId('phone-signin')).toBeVisible({ timeout: 20_000 })
+})

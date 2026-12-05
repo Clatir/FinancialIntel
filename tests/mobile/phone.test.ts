@@ -43,6 +43,12 @@ let downloadsOffline: boolean
 let offlineMatch: RegExp | null
 /** The phone's values refuse to remove this key (Preferences failing). */
 let removeFails: string | null
+/** The phone's values refuse to write this key (review R3). */
+let setFails: string | null
+/** The phone's values refuse to read this key (review R3). */
+let getFails: string | null
+/** The keychain refuses every read and removal (locked – review R3). */
+let secretFails: boolean
 /** The iOS keychain (`Platform.secret`); null – none (the browser). */
 let secret: Map<string, string> | null
 /** The app's starts counted: a restart ends the app before it – its requests to OneDrive find no connection (review R2). */
@@ -59,8 +65,14 @@ function platform(): Platform {
     native: false,
     version: '1.22.0',
     kv: {
-      get: async (k) => kv.get(k) ?? null,
-      set: async (k, v) => void kv.set(k, v),
+      get: async (k) => {
+        if (k === getFails) throw new Error('Preferences: odczyt odmówiony')
+        return kv.get(k) ?? null
+      },
+      set: async (k, v) => {
+        if (k === setFails) throw new Error('Preferences: zapis odmówiony')
+        kv.set(k, v)
+      },
       remove: async (k) => {
         if (k === removeFails) throw new Error('Preferences: odmowa')
         kv.delete(k)
@@ -69,9 +81,15 @@ function platform(): Platform {
     ...(secret
       ? {
           secret: {
-            get: async (k: string) => secret!.get(k) ?? null,
+            get: async (k: string) => {
+              if (secretFails) throw new Error('pęk kluczy zablokowany')
+              return secret!.get(k) ?? null
+            },
             set: async (k: string, v: string) => void secret!.set(k, v),
-            remove: async (k: string) => void secret!.delete(k)
+            remove: async (k: string) => {
+              if (secretFails) throw new Error('pęk kluczy zablokowany')
+              secret!.delete(k)
+            }
           }
         }
       : {}),
@@ -170,6 +188,9 @@ beforeEach(() => {
   downloadsOffline = false
   offlineMatch = null
   removeFails = null
+  setFails = null
+  getFails = null
+  secretFails = false
   secret = null
   drive = new FakeDrive()
   drive.put(`${FOLDER}/fi.json`, FI)
@@ -504,32 +525,33 @@ async function inFakeTime<T>(p: Promise<T>, max: number, step = 500): Promise<{ 
   return out
 }
 
-describe('przegląd R2 (1.22.0): kopia w pamięci, porzucona kopia, wylogowanie', () => {
-  const OTHER = 'Inny'
-  /** A second data folder on OneDrive. */
-  const otherFolder = () => {
-    drive.put(`${OTHER}/fi.json`, FI)
-    drive.put(`${OTHER}/goals/g8.json`, record('inny', 'g8'))
-  }
-  /** A change of the folder open now that never went up (no connection), kept in the phone's database. */
-  async function unsentChange(): Promise<void> {
-    drive.offline = true
-    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
-    expect(phone.pendingChanges()).toBe(1)
-    // Its IndexedDB write done (the fake's own timers).
-    await new Promise((r) => setTimeout(r, 50))
-    drive.offline = false
-  }
-  /** The app started again with the phone's database not opening: the copy in memory only. */
-  async function launchMemoryOnly(): Promise<void> {
-    vi.clearAllTimers()
-    idb.failOpen = true
-    await launch()
-    idb.failOpen = false
-    expect(state().memoryOnly).toBe(true)
-  }
+const OTHER = 'Inny'
+/** A second data folder on OneDrive. */
+const otherFolder = () => {
+  drive.put(`${OTHER}/fi.json`, FI)
+  drive.put(`${OTHER}/goals/g8.json`, record('inny', 'g8'))
+}
+/** A change of the folder open now that never went up (no connection), kept in the phone's database. */
+async function unsentChange(): Promise<void> {
+  drive.offline = true
+  await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+  expect(phone.pendingChanges()).toBe(1)
+  // Its IndexedDB write done (the fake's own timers).
+  await new Promise((r) => setTimeout(r, 50))
+  drive.offline = false
+}
+/** The app started again with the phone's database not opening: the copy in memory only. */
+async function launchMemoryOnly(): Promise<void> {
+  vi.clearAllTimers()
+  idb.failOpen = true
+  await launch()
+  idb.failOpen = false
+  expect(state().memoryOnly).toBe(true)
+}
 
-  it('pkt 1: kopia tylko w pamięci, zmiana folderu – po starcie z działającą bazą stara kopia nie jest brana za nowy folder', async () => {
+describe('przegląd R2 (1.22.0): kopia w pamięci, porzucona kopia, wylogowanie', () => {
+
+  it('pkt 1 (R3 pkt 3): kopia tylko w pamięci, zmiana folderu – po starcie z działającą bazą stara kopia nie jest brana za nowy folder ani kasowana po cichu (niewysłana zmiana – odmowa z liczbą)', async () => {
     otherFolder()
     await connect()
     await unsentChange()
@@ -539,15 +561,39 @@ describe('przegląd R2 (1.22.0): kopia w pamięci, porzucona kopia, wylogowanie'
     phone.changeFolder()
     expect(await phone.chooseFolder(OTHER)).toBe(true)
     expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+    // Nothing given up while the copy is in memory only (review R3): the database's copy and its change were never counted.
+    expect(kv.has('fi.phone.dropCopy')).toBe(false)
     vi.clearAllTimers()
     await launch()
-    expect(state().memoryOnly).toBe(false)
-    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+    // The database's copy is the first folder's: no folder taken as chosen – choosing one asks about that copy.
+    expect(state()).toMatchObject({ memoryOnly: false, phase: 'folder', folder: null })
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(await phone.chooseFolder(OTHER)).toBe(false)
+    expect(state().message).toBe(phone.leftOverText(1))
+    // The first folder's copy never read as the other's: its change never sent there, never cleared unseen.
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+  })
+
+  it('pkt 1 kontrola (R3 pkt 3): kopia tylko w pamięci, zmiana folderu, kopia w bazie bez niewysłanych zmian – po starcie wybór folderu zastępuje ją bez pytania', async () => {
+    otherFolder()
+    await connect()
+    await launchMemoryOnly()
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ memoryOnly: false, phase: 'folder', folder: null })
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
     await settled()
-    // The first folder's copy never read as the other's: its files gone, its change never sent there.
     expect(await local(REC)).toBeNull()
     expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
     expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+    // The database holds the other folder's copy now: the next start opens it.
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ phase: 'ready', folder: { path: OTHER } })
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
   })
 
   it('pkt 1 kontrola: kopia tylko w pamięci, ten sam folder – po starcie z bazą kopia w bazie zostaje, czekająca zmiana idzie', async () => {
@@ -564,21 +610,24 @@ describe('przegląd R2 (1.22.0): kopia w pamięci, porzucona kopia, wylogowanie'
     expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
   })
 
-  it('pkt 1: wylogowanie przy kopii tylko w pamięci – kopia w bazie porzucona: znika przy następnym starcie, wybór folderu bez pytania', async () => {
-    otherFolder()
+  it('pkt 1 (R3 pkt 3): wylogowanie przy kopii tylko w pamięci – zmiana w bazie (niepoliczona w pytaniu) nie znika przy następnym starcie: po zalogowaniu ten sam folder, zmiana idzie', async () => {
     await connect()
     await unsentChange()
     await launchMemoryOnly()
+    // The question counts the copy in memory only: none of its changes – the database's one is not counted.
+    expect(phone.pendingChanges()).toBe(0)
     expect(await phone.signOut({ lose: 0 })).toBeNull()
     expect(reload).toHaveBeenCalledTimes(1)
+    expect(kv.has('fi.phone.dropCopy')).toBe(false)
     vi.clearAllTimers()
     await launch()
     expect(state()).toMatchObject({ phase: 'signin', memoryOnly: false })
+    expect(await local(REC)).toBe(record('telefon'))
     expect(await phone.signIn(CLIENT)).toBe(true)
-    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    expect(state()).toMatchObject({ phase: 'ready', folder: { path: FOLDER } })
+    await phone.syncNow()
     await settled()
-    expect(await local(REC)).toBeNull()
-    expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
   })
 
   it('pkt 3: kopia bez wybranego folderu z niewysłaną zmianą (nie porzucona wylogowaniem) – nie znika po cichu: wybór folderu odmówiony z liczbą', async () => {
@@ -660,5 +709,70 @@ describe('przegląd R2 (1.22.0): kopia w pamięci, porzucona kopia, wylogowanie'
     const out = await inFakeTime(phone.signOut({ lose: 0 }), phone.SIGN_OUT_WAIT_MS + 5_000)
     expect(out).toMatchObject({ done: true, value: 1 })
     expect(reload).not.toHaveBeenCalled()
+  })
+})
+
+describe('przegląd R3 (1.22.0): czyja jest kopia w bazie, wylogowanie przy nieczytelnym pęku kluczy, start', () => {
+  it('pkt 3: zmiana folderu, czyszczenie starej kopii zawiodło – znak „kopia folderu …” niezmieniony: po starcie ten sam folder z kopią i zmianą (nie „kopia innego folderu”)', async () => {
+    otherFolder()
+    await connect()
+    await unsentChange()
+    const { IdbVfsPersistence } = await import('../../src/mobile/vfs/idb')
+    const clear = vi.spyOn(IdbVfsPersistence.prototype, 'clear').mockRejectedValue(new Error('UnknownError'))
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(false)
+    clear.mockRestore()
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ phase: 'ready', folder: { path: FOLDER } })
+    expect(await local(REC)).toBe(record('telefon'))
+    await phone.syncNow()
+    await settled()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+  })
+
+  it('pkt 3: kopia z wersji bez znaku „czyja kopia” – brana za kopię wybranego folderu (jak dotąd), znak zapisany', async () => {
+    await connect()
+    const folderId = (JSON.parse(kv.get('fi.phone.folder')!) as { id: string }).id
+    expect(kv.get('fi.phone.copyOf')).toBe(folderId)
+    kv.delete('fi.phone.copyOf')
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ phase: 'ready', folder: { path: FOLDER } })
+    expect(kv.get('fi.phone.copyOf')).toBe(folderId)
+  })
+
+  it('pkt 5: usunięcie logowania odmówione, a pęk kluczy nieczytelny – logowanie mogło zostać: nic nie wylogowane', async () => {
+    secret = new Map()
+    await connect()
+    // The keychain locked (its token neither removed nor read), the phone's values refuse the mark of a sign-out.
+    secretFails = true
+    setFails = 'fi.phone.signedOut'
+    await expect(phone.signOut()).rejects.toThrow('Preferences: zapis odmówiony')
+    expect(reload).not.toHaveBeenCalled()
+    expect(secret.has('fi.phone.auth')).toBe(true)
+    expect(kv.has('fi.phone.folder')).toBe(true)
+    expect(kv.has('fi.phone.dropCopy')).toBe(false)
+    expect(state().phase).toBe('ready')
+  })
+
+  it('pkt 5 kontrola: pęk kluczy usunął logowanie, wartości telefonu odmawiają reszty – wylogowanie dokończone', async () => {
+    secret = new Map()
+    await connect()
+    setFails = 'fi.phone.signedOut'
+    removeFails = 'fi.phone.auth'
+    expect(await phone.signOut()).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(secret.has('fi.phone.auth')).toBe(false)
+  })
+
+  it('pkt 8: wartości telefonu nie dają odczytać znaku porzuconej kopii – start nie pada: kopia w pamięci, powiedziane na ekranie', async () => {
+    await connect()
+    getFails = 'fi.phone.dropCopy'
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ memoryOnly: true, phase: 'ready' })
+    expect(await local(REC)).toBe(record('a'))
   })
 })

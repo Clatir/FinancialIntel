@@ -20,6 +20,7 @@ paths:
   token (`clientId`, `refreshToken`, konto) w pęku; konto także w `fi.phone.account` (wraca z kopią zapasową razem z folderem – `signIn`
   porównuje konto przez `account()`, nie `get()`). Pęk odmawia zapisu – `fi.phone.auth` w `kv` z ostrzeżeniem, `get` czyta najpierw `kv`
   (nowszy). `set(null)`: znak `fi.phone.signedOut`, usunięcie kopii z `kv`, pęk; znak zostaje, gdy pęk odmawia (start ponawia).
+  `signedIn()` – odczyt ścisły (pęk nieczytelny = odrzucenie, nie „brak”; `get()` go połyka): `signOut` po błędzie `set(null)`.
 - `settleSecret` na starcie (`startPhone`, przed odczytem logowania): token z `fi.phone.auth` (wersje przed 1.22.0) przenoszony do pęku
   bez ponownego logowania; brak znacznika `fi.phone.secret` = nowa instalacja – pęk (przeżywa usunięcie aplikacji) czyszczony. Błąd
   niczego nie zmienia (token zostaje w `kv` i jest czytany; następny start próbuje znowu).
