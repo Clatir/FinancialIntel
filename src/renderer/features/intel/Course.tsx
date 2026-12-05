@@ -13,6 +13,7 @@ import { AmountField, MonthField, plnText } from '../../components/fields'
 import { Field, NumberField, Panel, Segmented, Toggle, cx } from '../../components/ui'
 import { useData } from '../../store/data'
 import { useDraft } from '../../store/drafts'
+import { useTapOnce } from '../../lib/useTapGuard'
 import { useRecordList } from '../../store/records'
 import { toast } from '../../store/ui'
 import { monthLabel, plMonth } from '../../lib/format'
@@ -213,6 +214,8 @@ const rangeClass = (r: number | null) => (r == null ? '—' : `${rangeText(r)} �
 const classOf = (range: number | null) => (range == null ? '—' : SHIP_CLASS_LABEL[shipClass(range)])
 
 export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: CourseInput | null }) {
+  // The salary written once however the finger taps (the phone).
+  const tap = useTapOnce()
   // The form is a draft (AP-8, UX-17): leaving Wywiad – or just another tab – loses nothing typed.
   const [kind, setKind, clearKind] = useDraft<CourseKind>('intel.maneuver-kind', () => 'median')
   const [stored, setF, clearForm] = useDraft<Form>('intel.maneuver', () => blankForm(fleet.month))
@@ -323,10 +326,12 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
             {m.salary && (
               <button
                 className="btn h-[24px]"
-                onClick={() => {
-                  setSalary(m.salary!.from, m.salary!.amount)
-                  toast(`Pensja ${zl(m.salary!.amount)} od ${mm(m.salary!.from)} w planie miesiąca.`, 'success')
-                }}
+                onClick={() =>
+                  tap('maneuver-apply-salary', () => {
+                    setSalary(m.salary!.from, m.salary!.amount)
+                    toast(`Pensja ${zl(m.salary!.amount)} od ${mm(m.salary!.from)} w planie miesiąca.`, 'success')
+                  })
+                }
                 data-testid="maneuver-apply-salary"
               >
                 Zastosuj pensję od {mm(m.salary.from)}

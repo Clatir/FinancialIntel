@@ -180,6 +180,10 @@ export function QuickApp() {
       useUi.subscribe((s) => {
         const t = s.toasts.at(-1)
         if (!t) return
+        // On the phone this window is a sheet over the screens, mounted all the time: while it is closed the toasts are the
+        // screens' own (a „Cofnij” of Ustawienia), never taken for a refusal of the entry.
+        const sheet = document.querySelector('[data-testid="phone-quick-sheet"]')
+        if (sheet && !sheet.hasAttribute('data-open')) return
         useUi.setState({ toasts: [] })
         const refusal = t.kind === 'error'
         if (refusal) refused.current = true

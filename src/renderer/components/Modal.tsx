@@ -1,9 +1,11 @@
 // adapted from ICTTJ src/renderer/components/Modal.tsx @ 84a8339
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconClose } from './icons'
 import { ownsEscape } from './AnchoredList'
 import { useFocusTrap } from './trap'
+import { CompactContext } from './compact'
+import { commitActiveField } from '../store/ui'
 
 /** The dialogs open now, the last on top: Esc closes only that one (a history opened from a dialog – N18). */
 const open: object[] = []
@@ -30,6 +32,9 @@ export function Modal({
   // The latest onClose, while the dialog keeps its place on the stack through re-renders.
   const close = useRef(onClose)
   close.current = onClose
+  // The phone (iD): the dialog is a sheet from the bottom, the whole width, „×” at 44 pt; a tap beside it does not close it
+  // (a finger near the edge would drop what was being typed); the field being typed in saves before it closes.
+  const compact = useContext(CompactContext)
   // The focus inside while it is open, back on the opener after (AP-34, IN.28).
   const box = useRef<HTMLDivElement>(null)
   useFocusTrap(box)
@@ -50,6 +55,32 @@ export function Modal({
       window.removeEventListener('keydown', onKey, true)
     }
   }, [])
+  if (compact)
+    return createPortal(
+      <div className="phone-sheet fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-black/60" data-testid={testId}>
+        <div ref={box} tabIndex={-1} className="flex max-h-[92%] w-full flex-col border-t border-line-strong bg-panel outline-none" role="dialog" aria-modal>
+          <div className="flex min-h-[44px] shrink-0 items-center border-b border-line pl-3">
+            <span className="label min-w-0 flex-1 break-words py-1">{title}</span>
+            {onClose && (
+              <button
+                className="flex h-[44px] w-[52px] shrink-0 items-center justify-center text-[22px] leading-none text-muted"
+                onClick={() => {
+                  commitActiveField()
+                  onClose()
+                }}
+                aria-label="Zamknij"
+                data-testid={testId ? `${testId}-close` : 'modal-close'}
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
+          {footer && <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-2">{footer}</div>}
+        </div>
+      </div>,
+      document.body
+    )
   return createPortal(
     <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/60" onMouseDown={() => onClose?.()} data-testid={testId}>
       <div

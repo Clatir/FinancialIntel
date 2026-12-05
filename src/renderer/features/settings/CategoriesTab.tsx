@@ -1,8 +1,10 @@
+import { useContext } from 'react'
 import { newId } from '@shared/ids'
 import { envelopeKind, type Category, type EnvelopeKind } from '@shared/schema'
 import { updateSettings, useFolderLocked } from '../../store/data'
 import { IconPlus, IconTrash } from '../../components/icons'
-import { NameInput, Panel, Segmented, cx } from '../../components/ui'
+import { CompactContext, NameInput, Panel, Segmented, cx } from '../../components/ui'
+import { useTapOnce } from '../../lib/useTapGuard'
 import { useCategories } from '../operations/pickers'
 import { archiveMain, deleteCategory, patchCategory } from './categories'
 
@@ -30,13 +32,15 @@ const freeName = (taken: string[], base: string) => {
 export function CategoriesTab() {
   const cats = useCategories()
   const readOnly = useFolderLocked()
+  const compact = useContext(CompactContext)
+  const tap = useTapOnce()
   const mains = [...cats.mains.filter((c) => !c.archived), ...cats.mains.filter((c) => c.archived)]
   const mainNames = cats.mains.map((c) => c.name.toLowerCase())
   return (
     <Panel
       title="Kategorie"
       actions={
-        <button className="btn h-[22px]" onClick={() => addCategory(null, freeName(mainNames, 'Nowa kategoria'))} data-testid="category-add">
+        <button className="btn h-[22px]" onClick={() => tap('category-add', () => addCategory(null, freeName(mainNames, 'Nowa kategoria')))} data-testid="category-add">
           <IconPlus size={12} /> Kategoria
         </button>
       }
@@ -59,7 +63,7 @@ export function CategoriesTab() {
             <div key={main.id} className={cx('border-b border-line/70 py-1.5 last:border-b-0', main.archived && 'opacity-55')} data-testid="category-row" data-name={main.name}>
               <div className="flex flex-wrap items-center gap-2">
                 <NameInput
-                  className="w-[200px] font-medium"
+                  className={cx('font-medium', compact ? 'w-full' : 'w-[200px]')}
                   value={main.name}
                   maxLength={40}
                   emptyMessage="Kategoria musi mieć nazwę."
@@ -82,12 +86,12 @@ export function CategoriesTab() {
                 {main.system === 'cash' && <span className="text-[11px] text-dim">wypłata z bankomatu</span>}
                 <span className="flex-1" />
                 {!main.archived && (
-                  <button type="button" className="btn h-[22px]" onClick={() => addCategory(main.id, freeName(subNames, 'nowa'))} data-testid="category-add-sub">
+                  <button type="button" className="btn h-[22px]" onClick={() => tap(`category-add-sub:${main.id}`, () => addCategory(main.id, freeName(subNames, 'nowa')))} data-testid="category-add-sub">
                     <IconPlus size={12} /> podkategoria
                   </button>
                 )}
                 {main.system == null && (
-                  <button type="button" className="btn h-[22px]" onClick={() => (main.archived ? patchCategory(main.id, { archived: false }) : archiveMain(main))} data-testid="category-archive">
+                  <button type="button" className="btn h-[22px]" onClick={() => tap(`category-archive:${main.id}`, () => (main.archived ? patchCategory(main.id, { archived: false }) : archiveMain(main)))} data-testid="category-archive">
                     {main.archived ? 'przywróć' : 'archiwizuj'}
                   </button>
                 )}
@@ -96,7 +100,7 @@ export function CategoriesTab() {
                     type="button"
                     className="btn h-[22px]"
                     disabled={readOnly}
-                    onClick={() => deleteCategory(main.id)}
+                    onClick={() => tap(`category-delete:${main.id}`, () => void deleteCategory(main.id))}
                     title={subs.length ? 'Usuń kategorię z podkategoriami – tylko gdy nic ich nie używa' : 'Usuń kategorię – tylko gdy nic jej nie używa'}
                     data-testid="category-delete"
                   >
@@ -105,11 +109,11 @@ export function CategoriesTab() {
                 )}
               </div>
               {subs.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-4">
+                <div className={cx('mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-4', compact && 'flex-col')}>
                   {subs.map((sub) => (
-                    <span key={sub.id} className={cx('flex items-center gap-1', sub.archived && 'opacity-55')} data-testid="subcategory" data-name={sub.name}>
+                    <span key={sub.id} className={cx('flex items-center gap-1', compact && 'w-full', sub.archived && 'opacity-55')} data-testid="subcategory" data-name={sub.name}>
                       <NameInput
-                        className="w-[150px]"
+                        className={compact ? 'min-w-0 flex-1' : 'w-[150px]'}
                         value={sub.name}
                         maxLength={40}
                         emptyMessage="Podkategoria musi mieć nazwę."
@@ -121,7 +125,8 @@ export function CategoriesTab() {
                         type="button"
                         className="text-[11px] text-dim hover:text-fg-strong"
                         title={sub.archived ? 'Przywróć' : 'Archiwizuj (dawne operacje zachowają kategorię)'}
-                        onClick={() => patchCategory(sub.id, { archived: !sub.archived })}
+                        aria-label={`${sub.archived ? 'Przywróć' : 'Archiwizuj'} podkategorię ${sub.name}`}
+                        onClick={() => tap(`category-archive:${sub.id}`, () => patchCategory(sub.id, { archived: !sub.archived }))}
                       >
                         {sub.archived ? '↺' : '×'}
                       </button>
@@ -131,7 +136,7 @@ export function CategoriesTab() {
                         disabled={readOnly}
                         title="Usuń podkategorię – tylko gdy nic jej nie używa"
                         aria-label={`Usuń podkategorię ${sub.name}`}
-                        onClick={() => deleteCategory(sub.id)}
+                        onClick={() => tap(`category-delete:${sub.id}`, () => void deleteCategory(sub.id))}
                         data-testid="subcategory-delete"
                       >
                         <IconTrash size={11} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/shallow'
 import { arrangeBriefing, BIAS_LABEL, briefing, briefingSpeech, confirmationsOf, dailyBias, silverBullet, topAlarm, type BriefingItem, type BriefingRow } from '@shared/calc/briefing'
 import { daysBetween, isoWeekOf } from '@shared/calc/dates'
@@ -21,7 +21,7 @@ import { api } from '../../lib/api'
 import { AMOUNT_MASK, amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
-import { Badge, Empty, Panel, cx } from '../../components/ui'
+import { Badge, CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
 import { KEYS } from '../../components/shortcuts'
 import { useCategories } from '../operations/pickers'
@@ -560,6 +560,7 @@ function BriefingPanel({ fleet, items, reports, detach }: { fleet: BridgeFleet; 
 function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; items: BriefingItem[]; spoken: boolean; onOpen: (t: BridgeTarget, key?: string) => void }) {
   const bias = dailyBias(fleet)
   const d = fleet.daily
+  const compact = useContext(CompactContext)
   const [why, setWhy] = useState(false)
   // Alarms → the day's matters → the rest folded (AP-16); the old matters only in Meldunki.
   const [all, setAll] = useState(false)
@@ -598,11 +599,17 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
       {fleet.started && d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
       {fleet.started && silverBullet() && <SilverBullet fleet={fleet} top={topAlarm(view)} />}
       {!fleet.started && (
-        <div className="flex items-center gap-3 border border-accent/40 bg-accent-soft px-3 py-2">
-          <span className="flex-1 text-fg-strong">Budżet jeszcze nie wystartował.</span>
-          <button className="btn btn-accent h-[24px]" onClick={() => onOpen('start')} data-testid="bridge-wizard">
-            Kreator startu
-          </button>
+        <div className="flex items-center gap-3 border border-accent/40 bg-accent-soft px-3 py-2" data-testid="bridge-not-started">
+          <span className="flex-1 text-fg-strong">
+            Budżet jeszcze nie wystartował.
+            {/* The phone (IP21): the budget starts on a computer – no wizard here, only where to go. */}
+            {compact && <span className="block text-[11.5px] font-normal text-muted">Uruchom go w Kreatorze startu na komputerze – telefon pokaże budżet po synchronizacji.</span>}
+          </span>
+          {!compact && (
+            <button className="btn btn-accent h-[24px]" onClick={() => onOpen('start')} data-testid="bridge-wizard">
+              Kreator startu
+            </button>
+          )}
         </div>
       )}
       <div className="flex flex-col" data-testid="briefing-items">

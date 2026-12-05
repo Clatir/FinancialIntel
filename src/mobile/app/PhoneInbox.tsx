@@ -2,8 +2,9 @@
  * Meldunki on the phone (IP5, IP12): the reports a phone decides – the loot (Plan miesiąca), operations without a
  * category, duplicates (their panel – `PhoneDuplicates`), pairs of transfers (joined here), a correction twice, unknown
  * signals, a member's money to assign, purchases to be paid back, returns on their way, balances to confirm (typed here,
- * the computers' check of today's difference); dockings and the cargo hold – with the next version, the folder's
- * conflicts – on a computer. The reports are counted once for the menu and the screen.
+ * the computers' check of today's difference), the cargo hold's watch (a new price, a container gone quiet – its sheet in
+ * Ładownia); dockings – with the next version, the folder's conflicts – on a computer. The reports are counted once for
+ * the menu and the screen.
  */
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
@@ -24,7 +25,7 @@ import { ConfirmTodayAsk, useConfirmToday } from '@renderer/features/balances/Co
 const zl = (g: number) => `${plnText(g)} zł`
 
 /** What the phone decides – the operation's editor, the list's filter or the report itself – in the inbox's order. */
-const PHONE_KINDS: ReadonlySet<InboxKind> = new Set(['loot', 'uncategorized', 'duplicates', 'transfers', 'corrections', 'anomalies', 'repayments', 'refunds', 'returns', 'balances'])
+const PHONE_KINDS: ReadonlySet<InboxKind> = new Set(['loot', 'fees', 'uncategorized', 'duplicates', 'transfers', 'corrections', 'anomalies', 'repayments', 'refunds', 'returns', 'cargo', 'balances'])
 export const PHONE_INBOX_KINDS: readonly InboxKind[] = INBOX_KINDS.filter((k) => PHONE_KINDS.has(k))
 
 /** The button's words where the computer's words name a screen the phone has not (the duplicates have their own one). */
@@ -107,20 +108,20 @@ function Report({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
     <div className="flex flex-col gap-1.5 border-b border-line/50 pb-2 last:border-b-0" data-testid="inbox-item" data-kind={item.kind}>
       <span className="text-fg">{item.text}</span>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn h-[34px] px-3 text-[13px]" onClick={onOpen} data-testid="inbox-open">
+        <button type="button" className="btn h-[44px] px-3 text-[13px]" onClick={onOpen} data-testid="inbox-open">
           {ACTION[item.kind] ?? item.action}
         </button>
         {/* Two real corrections of the same amount (B129): said once, never reported again. */}
         {item.kind === 'corrections' && item.ref && (
-          <button type="button" className="btn btn-ghost h-[34px] px-3 text-[13px]" onClick={() => dismissCorrection(item.ref!)} data-testid="inbox-dismiss">
+          <button type="button" className="btn btn-ghost h-[44px] px-3 text-[13px]" onClick={() => dismissCorrection(item.ref!)} data-testid="inbox-dismiss">
             to nie powtórzenie
           </button>
         )}
         {/* A transfer's report (F10): its operation, and „zostaw tak” (two moves, a side outside the budget). */}
-        {item.kind === 'transfers' && item.ref && <TransferButtons item={item} size="h-[34px] px-3 text-[13px]" />}
+        {item.kind === 'transfers' && item.ref && <TransferButtons item={item} size="h-[44px] px-3 text-[13px]" />}
         {/* An unknown signal (F31): „to w porządku” – never reported again. */}
         {item.kind === 'anomalies' && item.ref && (
-          <button type="button" className="btn btn-ghost h-[34px] px-3 text-[13px]" onClick={() => dismissAnomaly({ key: item.ref! })} data-testid="inbox-anomaly-ok">
+          <button type="button" className="btn btn-ghost h-[44px] px-3 text-[13px]" onClick={() => dismissAnomaly({ key: item.ref! })} data-testid="inbox-anomaly-ok">
             to w porządku
           </button>
         )}
@@ -142,7 +143,7 @@ function BalanceReport({ item }: { item: InboxItem }) {
       <span className="text-fg">{item.text}</span>
       <div className="flex items-center gap-2">
         <input
-          className="input num h-[34px] w-[150px] text-right text-[14px]"
+          className="input num h-[44px] w-[150px] text-right text-[14px]"
           inputMode="decimal"
           placeholder="saldo z banku"
           value={text}
@@ -154,7 +155,7 @@ function BalanceReport({ item }: { item: InboxItem }) {
           data-testid="inbox-balance-amount"
         />
         <span className="text-muted">zł</span>
-        <button type="button" className="btn btn-accent h-[34px] px-3 text-[13px]" disabled={amount == null || !item.ref} onClick={() => amount != null && c.confirm(amount)} data-testid="inbox-balance-confirm">
+        <button type="button" className="btn btn-accent h-[44px] px-3 text-[13px]" disabled={amount == null || !item.ref} onClick={() => amount != null && c.confirm(amount)} data-testid="inbox-balance-confirm">
           Potwierdź
         </button>
       </div>

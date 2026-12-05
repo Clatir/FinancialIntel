@@ -3,7 +3,7 @@
  * „Namierzone cele” – the brands one spends at; a month against its averages and the year before (colour only for the
  * overruns); the counterparty's year in the operation's editor („Rozpoznanie celu”).
  */
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useContext, useMemo, useState } from 'react'
 import { brandStats, brandYearOf, brandYears, isOver, monthComparison, type BrandStat, type BrandYears } from '@shared/calc/drill'
 import { addMonths, monthRange } from '@shared/calc/dates'
 import type { SpendingRow } from '@shared/calc/intel'
@@ -11,7 +11,7 @@ import { noNarrowing } from '@shared/operationsView'
 import type { BrandAliases } from '@shared/import/aliases'
 import type { Transaction } from '@shared/schema'
 import { plnText } from '../../components/fields'
-import { Empty, Panel, cx } from '../../components/ui'
+import { CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { monthLabel, plDate, plural } from '../../lib/format'
 import { listOf, useData, useFolderLocked } from '../../store/data'
 import { useRecordList } from '../../store/records'
@@ -52,6 +52,7 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (id: string) => setOpen((x) => (x.has(id) ? new Set([...x].filter((y) => y !== id)) : new Set([...x, id])))
   const containerIds = containers.map((c) => c.id)
+  const compact = useContext(CompactContext)
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[11.5px]">
@@ -106,7 +107,9 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
           </tr>
         </tbody>
       </table>
-      <span className="text-[11px] text-dim">Kliknij kategorię, żeby rozwinąć podkategorie, a kwotę – żeby zobaczyć jej operacje.</span>
+      <span className="text-[11px] text-dim">
+        {compact ? 'Dotknij kategorii, żeby rozwinąć podkategorie, a kwoty – żeby zobaczyć jej operacje.' : 'Kliknij kategorię, żeby rozwinąć podkategorie, a kwotę – żeby zobaczyć jej operacje.'}
+      </span>
     </div>
   )
 }
@@ -179,6 +182,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
   const categories = useData((s) => s.fi?.settings.categories)
   const cats = useCategories()
   const [all, setAll] = useState(false)
+  const compact = useContext(CompactContext)
   const stats = useMemo(() => (categories ? brandStats(transactions, categories, from, to, aliases) : []), [transactions, categories, from, to, aliases])
   const shown = all ? stats.slice(0, 100) : stats.slice(0, 10)
   return (
@@ -187,24 +191,29 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
         <Empty>Brak zakupów w tym okresie.</Empty>
       ) : (
         <div className="flex flex-col text-[11.5px]">
-          <div className="grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px] gap-x-2 pb-0.5 text-[10.5px] text-dim">
-            <span>Kontrahent · kategoria</span>
-            <span className="text-right">razem</span>
-            <span className="text-right">kontakty</span>
-            <span className="text-right">średnio</span>
-            <span className="text-right">trend</span>
-          </div>
+          {!compact && (
+            <div className="grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px] gap-x-2 pb-0.5 text-[10.5px] text-dim">
+              <span>Kontrahent · kategoria</span>
+              <span className="text-right">razem</span>
+              <span className="text-right">kontakty</span>
+              <span className="text-right">średnio</span>
+              <span className="text-right">trend</span>
+            </div>
+          )}
           {shown.map((b) => (
             <button
               key={b.key}
               type="button"
-              className="grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px] items-baseline gap-x-2 border-t border-line/50 py-[3px] text-left hover:bg-hover"
+              className={cx(
+                'items-baseline gap-x-2 border-t border-line/50 py-[3px] text-left hover:bg-hover',
+                compact ? 'grid grid-cols-[minmax(0,1fr)_auto_auto] gap-y-0.5 py-1.5' : 'grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px]'
+              )}
               onClick={() => showBrandKey(b.key)}
-              title={`Rozpoznanie celu – ${b.name}, ${b.count} ${plural(b.count, 'kontakt', 'kontakty', 'kontaktów')}, ${zl(b.total)}. Ostatnio ${plDate(b.last)}. Pokaż w Operacjach.`}
+              title={compact ? undefined : `Rozpoznanie celu – ${b.name}, ${b.count} ${plural(b.count, 'kontakt', 'kontakty', 'kontaktów')}, ${zl(b.total)}. Ostatnio ${plDate(b.last)}. Pokaż w Operacjach.`}
               data-testid="intel-target"
               data-name={b.name}
             >
-              <span className="min-w-0 truncate">
+              <span className={cx('min-w-0', compact ? 'col-span-3 truncate' : 'truncate')}>
                 <span className="text-fg-strong">{b.name}</span>
                 <span className="text-dim">
                   {' '}
@@ -212,11 +221,12 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
                   {b.share != null ? ` (${b.share.toLocaleString('pl-PL', { maximumFractionDigits: 1 })}%)` : ''}
                 </span>
               </span>
-              <span className="num text-right" data-testid="intel-target-total">
+              <span className={cx('num', compact ? 'text-left' : 'text-right')} data-testid="intel-target-total">
+                {compact && <span className="text-dim">razem </span>}
                 {plnText(b.total)}
               </span>
-              <span className="num text-right">{b.count}</span>
-              <span className="num text-right">{plnText(b.average)}</span>
+              <span className={cx('num', compact ? 'text-dim' : 'text-right')}>{compact ? `${b.count} ${plural(b.count, 'kontakt', 'kontakty', 'kontaktów')} · śr. ${plnText(b.average)}` : b.count}</span>
+              {!compact && <span className="num text-right">{plnText(b.average)}</span>}
               <span className={cx('num text-right', b.trend != null && b.trend > 10 ? 'text-accent' : 'text-muted')}>{b.trend == null ? 'nowy' : pct(b.trend)}</span>
             </button>
           ))}

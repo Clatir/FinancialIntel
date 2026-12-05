@@ -406,7 +406,7 @@ export async function chooseFolder(path: string): Promise<boolean> {
     }
     const fi = await c.graph.itemUnder(item.id, 'fi.json')
     if (!fi) {
-      set({ busy: false, message: `W folderze „${clean}” nie ma pliku fi.json – to nie są dane Financial Intel (albo OneDrive jeszcze ich nie wysłał z komputera).` })
+      set({ busy: false, message: `W folderze „${clean}” nie ma pliku fi.json – to nie są dane Financial Intel. Budżet startuje na komputerze (Kreator startu) – uruchom go tam i poczekaj, aż OneDrive wyśle folder.` })
       return false
     }
     const prev = usePhone.getState().folder

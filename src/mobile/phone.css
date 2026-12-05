@@ -67,3 +67,142 @@ html[data-kb] [data-testid='phone-connect'] {
   flex-wrap: wrap;
   row-gap: 4px;
 }
+
+/*
+ * What a finger takes (iD, iE; T580, T585): ONE set of rules for the whole phone window, set by `html[data-phone]`
+ * (`PhoneApp.mount`) – so it reaches the screens, the sheets (`Modal`, the quick entry) and the toasts alike, which sit
+ * outside one another in the tree. Every control is at least 44 pt (a switch keeps its look: its label row and a wider
+ * hit area are the target), a tick 22 pt, the smallest texts 11 pt, a field 16 px (iOS zooms in on a smaller one),
+ * amounts never break, a panel's header grows with its buttons, a table is a scroll of its own. A control that must stay
+ * small (a bar of the phone, a chart's handle) has `data-dense`. Outside the layers – it wins over the utilities
+ * (`h-[22px]`).
+ */
+html[data-phone] :is(button:not([role='switch'], [role='radio'], [data-dense]), .btn:not([data-dense]), .chip) {
+  min-height: 44px;
+}
+html[data-phone] button:not([role='switch'], [role='radio'], [data-dense]),
+html[data-phone] .chip {
+  min-width: 44px;
+}
+html[data-phone] :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'])) {
+  min-height: 44px;
+}
+html[data-phone] [role='radio'] {
+  min-height: 44px;
+  min-width: 44px;
+}
+html[data-phone] [role='switch'] {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  transform: scale(1.35);
+  transform-origin: left center;
+  margin-right: 12px;
+}
+html[data-phone] [role='switch']::after {
+  content: '';
+  position: absolute;
+  inset: -14px -8px;
+}
+html[data-phone] label:has(> input[type='checkbox'], > input[type='radio'], > [role='switch']),
+html[data-phone] label:has([role='switch']) {
+  min-height: 44px;
+}
+html[data-phone] input[type='checkbox'],
+html[data-phone] input[type='radio'] {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+html[data-phone] :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .label) {
+  font-size: 11px;
+}
+html[data-phone] :is(input, select, textarea) {
+  font-size: 16px;
+  max-width: 100%;
+}
+/* Amounts stay in one piece (a figure never breaks into two lines). */
+html[data-phone] .num {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+/* A panel's header grows with its buttons (and wraps when the title and the actions do not fit one line). */
+html[data-phone] section > header {
+  height: auto;
+  min-height: 44px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+/* A ghost button is a button for a finger too: its edge is drawn. */
+html[data-phone] .btn-ghost {
+  border-color: var(--color-line-strong);
+}
+html[data-phone] [title] {
+  cursor: pointer;
+}
+/* A table is a scroll of its own (its first column stays), never a squeeze of its labels to letters or a push of the page. */
+html[data-phone] [data-hscroll] {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-phone] main {
+  overflow-wrap: break-word;
+}
+html[data-phone] main table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-phone] main table td + td,
+html[data-phone] main table th + th {
+  padding-left: 14px;
+}
+html[data-phone] main table th:first-child,
+html[data-phone] main table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-panel);
+  white-space: nowrap;
+  padding-right: 8px;
+}
+/* The tip of a tapped title (a finger has no hover), above the bottom menu. */
+.phone-tip {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-raised);
+  padding: 4px 0 4px 12px;
+  font-size: 12px;
+}
+
+/* The toasts stand above the menu at the bottom, not over it; their „Cofnij” is a finger's size. */
+[data-toasts] {
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
+  align-items: stretch;
+}
+[data-toasts] > div {
+  max-width: none;
+}
+
+/*
+ * A select keeps 44 pt in WebKit too (T598): with the system's look (`appearance: menulist`) WebKit ignores the height and
+ * draws it 26 px high (the macOS CI's WebKit E2E). Its own look then – the arrow drawn here.
+ */
+html[data-phone] select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa0a8' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
