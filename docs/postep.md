@@ -57,6 +57,16 @@ Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTT
 Gotowe, gdy: test z próby (`docs/przeglad-1.24.0/proby/…`) skopiowany do `tests/` pada na starym kodzie i przechodzi
 na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfikacja/W*.md` (werdykt wygrywa).
 
+### G2 – dane między urządzeniami (1.24.2) – kontrakt
+
+| Krok | Zakres (opisy: `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
+| --- | --- | --- | --- |
+| G2-1 | D-1 (`preserveExternalChange` bez kopii przy błędzie odczytu), D-2, D-6 – folder danych komputera | `wykonawca-opus` · xhigh | T630–T632 |
+| G2-2 | R2-1 (kreator nadpisuje start z innego komputera, T51), R2-2 (tryb „pytaj” – `dirty` w chwili otwarcia okna) | `wykonawca-opus` · xhigh | T633–T634 |
+| G2-3 | I2-1 (przełączenie folderu w trakcie importu, T235 / B101) | `wykonawca-opus` · xhigh | T635–T636 |
+| G2-4 | T-1 = S-3 (ponowiony PUT → fałszywa kopia `-telefon-`; atrapa Graph `failAfter` – T-5), S-7 (kopia bez `base`), Z-1 (D112 Q1: usunięty na komputerze, zmieniony na telefonie → kopia konfliktu jak RD D885) | `wykonawca-opus` · xhigh | T637–T641 |
+| G2-5 | Wzorzec „Cofnij” T418 – Cofnij nie nadpisuje późniejszych zmian: R1-4, R1-6, R2-12, I2-8 | `wykonawca-opus` · xhigh | T642–T645 |
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
