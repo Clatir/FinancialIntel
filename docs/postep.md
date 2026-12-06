@@ -27,23 +27,22 @@ Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy z `.claude/agents/`, g
 G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T699 · G6 (z G5 albo bez wersji) T700–T714.
 Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).
 
-Wpisy i kontrakty G1–G2 (1.24.1, 1.24.2 – wydane): `docs/archiwum/postep-od-1.15.4.md`.
+Wpisy i kontrakty G1–G3 (1.24.1–1.24.3 – wydane): `docs/archiwum/postep-od-1.15.4.md`.
 
-### Grupa 1.24.3 – G3 pieniądze (E2-2, E3-2, E3-3, E3-4, E1-6, R1-1, R1-2, E1-1, E1-3, E2-5; D112 Q2–Q4, Q11; T650–T660)
+### Grupa 1.24.5 – G5 telefon: ekrany i start (H-1, H-4, T-4, U-4, S-1, S-4, T-3, X-1…X-9, U-3, U-7; D112 Q8–Q10, Q12; T680–T699)
 
-- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · max równolegle w 4 drzewach (13–28 min) + poprawki R1 (Opus max 7 min,
-  Opus xhigh 3 min, Sonnet 1,5 min).
-- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; mutacje każdej reguły; próba losowa E1 (300 ziaren) – 0.
-- **Przegląd:** R1 max (całość G3): 3 uwagi – important 1 (boja roczna założona po zapłacie liczona podwójnie – regresja
-  T497) · pre_existing 1 · nit 1; poprawione 3. R2 max (poprawki R1): 3 uwagi – pre_existing 1 · nit 2; poprawione 1
-  (T660 w rejestrze), na później 2.
-- **Uwagi na później:** podgląd zmiany zbiorczej otwarty, gdy dojdzie dokowanie – zapis zmienia rodzaj zadokowanej
-  (`stillAsRead` bez dokowań); „Cofnij” reguły tytułu przy samych zadokowanych mówi „Nic nie cofnięto”, a regułę zdejmuje;
-  `deleteLoan` sprawdza tylko `containerId` operacji (raty na liniach); `drill.ts`, `inflation.ts`, `anomalies.ts`,
-  `isCargoPayment` czytają tylko `t.containerId`; `game.ts` – lista nazw naruszenia `cargo` w kolejności listy; dodanie
-  kontenera z propozycji – toasty info bez „Cofnij” (zbiorcze jest); boje roczne w kategoriach dziennych mogą dublować
-  resztkę puli dziennej; wpływy ze średniej + roczna boja wpływu – możliwe podwójne liczenie (D112 każe nie pomijać);
-  `silnik.md` blisko limitu (197/200 linii).
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh / high w 4 drzewach (22–49 min) + poprawki R1 (18 min), R2 (18 min),
+  R3 w sesji głównej. Zrzuty przed / po w raporcie.
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu (Chromium); E2E telefonu padają na błędzie strony (T688).
+- **Przegląd:** R1 xhigh (całość G5): 8 uwag – important 1 · nit 7; poprawione 8. R2 xhigh (poprawki R1): 9 uwag –
+  important 2 · pre_existing 1 · nit 6; poprawione 9. R3 xhigh (poprawki R2): 5 uwag – important 3 · pre_existing 1 ·
+  nit 1; poprawione 3, na później 2. Dalszych rund nie ma (D103) – uwagi R3 to coraz węższe przypadki wylogowania.
+- **Uwagi na później:** sonda `/me` przy logowaniu z błędem pomija sprawdzenie innego konta (pre_existing, częstsze z limitem
+  30 s); odczyt krzywej majątku po przebudowie wykresu bez nowych punktów zostaje na wybranym tygodniu; `resumeFirstSync`
+  w trakcie wylogowania / `sendFirst` (flaga `Ctx.leaving`); wyszukiwanie ICTTJ z ekranu bez `maxWaitS`; „Wyloguj” w trakcie
+  pobierania (przerywanie `pull`); `RootGoneError` bez własnego zegara; 429 z endpointu tokenu i `Retry-After` jako data;
+  `telefon-sync.md` blisko limitu (197/200 linii); X-6 jaśniejszy także `text-muted` na telefonie; Killzones obrócone na
+  telefonie (X-9); „Zakończ zaznaczanie” przewija się z listą; Wydatki w czasie – przesunięty wiersz (pre_existing).
 
 ### Grupa 1.24.4 – G4 import (I1-1…I1-5, I2-3, I2-4, I2-5, I2-7; D112 Q5, Q6; T665–T676)
 
@@ -60,15 +59,6 @@ Wpisy i kontrakty G1–G2 (1.24.1, 1.24.2 – wydane): `docs/archiwum/postep-od-
   nowa przy tym samym podpisie planu; `patternWarning` – próbka 'qx zv'; test źródła `g4-r1-import-source` poza
   `*-fixes`; numer rachunku dla kont CSV (usunąłby I1-2 u źródła); I2-6 (cel wpłaty przy słowie z paska); skrzynka
   „Wróciły po usunięciu” milczy przy nieczytelnej historii; punkt odbioru IM.11 – dwa toasty (T676).
-
-### G3 – pieniądze (1.24.3) – kontrakt
-
-| Krok | Zakres (opisy `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
-| --- | --- | --- | --- |
-| G3-1 | E2-2: rata pożyczki jako linia podzielonego wydatku (`forEachLoanOperation` po liniach) + `containerCostsByMonth` razem | `wykonawca-opus` · max | T650–T651 |
-| G3-2 | E3-2 (D112 Q4: roczna boja pomijana tylko z zapłatą w 12 mies., wpływy nigdy), E3-3, E3-4 (operacje z datą po dziś – T421), E1-6 (Q11: „Przyjęte koszty” 0 = brak) | `wykonawca-opus` · max | T652–T655 |
-| G3-3 | R1-1 (Q2: zbiorcza zmiana rodzaju zachowuje znak wpływu, pomija z licznikiem), R1-2 (Q3: edytor odmawia zmiany rodzaju zadokowanej) | `wykonawca-opus` · max | T656–T657 |
-| G3-4 | E1-1 (kolejność kontenerów), E1-3 (porównanie z limitem zanurzenia w groszach), E2-5 („Połącz płatności” z „Cofnij”) | `wykonawca-opus` · max | T658–T660 |
 
 ### G4 – import (1.24.4) – kontrakt
 
