@@ -4,9 +4,9 @@
  * signals, a member's money to assign, purchases to be paid back, returns on their way, balances to confirm (typed here,
  * the computers' check of today's difference), the cargo hold's watch (a new price, a container gone quiet – its sheet in
  * Ładownia); the deliveries to dock (1.24.0, IP15) while the phone reads ICTTJ's folder on OneDrive (else on a computer);
- * the folder's conflicts – on a computer. The reports are counted once for the menu and the screen.
+ * the folder's conflicts – on a computer. The reports are counted once for Mostek, the menu and the screen.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { INBOX_KINDS, INBOX_TITLE, type InboxItem, type InboxKind } from '@shared/calc/inbox'
 import { plnText } from '@renderer/components/fields'
@@ -60,9 +60,12 @@ export function PhoneInboxWatcher(): null {
   const duplicates = useKnownDuplicateCount()
   const all = useInbox(duplicates, zl)
   const ictjRead = useIctj((s) => s.snap.status === 'ok')
-  // The same count Mostek reads (`store/inboxCount`): on the phone the watcher is the one pass of the inbox (U6, T560).
-  stageInboxCount(all.length)
-  useEffect(() => publishInboxCount(all.length), [all.length])
+  // ONE count of the reports (X-4, T694): what the phone decides – Mostek's „N meldunków ›” and the menu read it from
+  // `store/inboxCount`, the screen says the same; the computer's reports are said apart at the screen's end. The watcher
+  // is the one pass of the inbox on the phone (U6, T560).
+  const here = useMemo(() => all.filter((i) => isPhoneKind(i.kind, ictjRead)).length, [all, ictjRead])
+  stageInboxCount(here)
+  useEffect(() => publishInboxCount(here), [here])
   useEffect(() => {
     const items = all.filter((i) => isPhoneKind(i.kind, ictjRead))
     const elsewhere = all.filter((i) => !isPhoneKind(i.kind, ictjRead))

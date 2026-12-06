@@ -72,3 +72,8 @@ paths:
   startu. „Inny folder” → „Wróć” (`folderBack`, `backFromFolder`), także bez sieci. Przycisk, który pyta (jak
   `SignOutButton`), zostaje na miejscu (wyłączony), pytanie idzie za nim – obok nic nie rośnie pod palcem; E2E
   `phone-start-folder.spec.ts` (dwa dotknięcia `page.mouse.click` w to samo miejsce).
+- Czytelność (G5-4, T694–T699): jedna liczba meldunków – telefon publikuje do `store/inboxCount` tylko swoje (`isPhoneKind`);
+  przygaszony tekst – kolory „Wyższego kontrastu” w `html[data-phone]` (test `phone-contrast.test.ts`); mała kontrolka
+  paska – `data-dense` + `.phone-hit` (`::after` do 44 pt); tekst SVG liczy się z rysunkiem (rozmiar × skala `viewBox`) –
+  w `compact` ≥ 11 px; tabela z miesiącami w kolumnach – `data-scroll-end` (otwiera się przy najnowszym, `tableEdges.ts`);
+  nagłówek ekranu na telefonie: stały tylko tytuł / szukanie, reszta w przewijanej treści. E2E `phone-czytelnosc.spec.ts`.

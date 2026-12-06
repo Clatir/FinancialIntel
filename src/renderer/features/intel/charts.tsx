@@ -4,11 +4,12 @@
  * (lightweight-charts), the killzones of spending (weekday × hour, SVG).
  */
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type Time } from 'lightweight-charts'
+import { ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type Logical, type Time } from 'lightweight-charts'
 import type { KillzoneCell, StructureMark, WealthPoint } from '@shared/calc/intel'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, cx, usePanelFill } from '../../components/ui'
 import { plDate } from '../../lib/format'
+import { addDays } from '@shared/calc/dates'
 
 const zl = (g: number) => `${plnText(g)} zł`
 
@@ -42,6 +43,13 @@ export function WealthChart({
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    // The phone (X-9, T698): lightweight-charts centres a label on its week and clips it at the chart's edge („aj” for
+    // „maj”) and lets no empty room before the first week – empty weeks before it (whitespace, no labels) and as many after
+    // the last one (`rightOffset`) give both LEFT_ROOM px; counted from the chart's width now and again from the weeks' own.
+    let lead = compact ? leadWeeks(points.length, el.clientWidth - PRICE_SCALE) : 0
+    const first = points[0]?.date ?? ''
+    const empty = (from: string, step: number) => Array.from({ length: lead }, (_, i) => ({ time: addDays(from, step * (i + 1)) as Time }))
+    const lineData = () => [...(first ? empty(first, -7).reverse() : []), ...points.map((p) => ({ time: p.date as Time, value: p.value / 100 }))]
     const chart = createChart(el, {
       autoSize: true,
       ...(compact ? { handleScroll: { vertTouchDrag: false, mouseWheel: false }, handleScale: { mouseWheel: false, axisPressedMouseMove: false } } : {}),
@@ -55,13 +63,13 @@ export function WealthChart({
       },
       grid: { vertLines: { color: '#171b20' }, horzLines: { color: '#171b20' } },
       rightPriceScale: { borderColor: '#1e232a', visible: !hidden },
-      timeScale: { borderColor: '#1e232a' },
+      timeScale: { borderColor: '#1e232a', ...(compact ? { rightOffset: lead, tickMarkFormatter: (t: Time) => (typeof t === 'string' && first && t < first ? '' : null) } : {}) },
       crosshair: { mode: CrosshairMode.Magnet, vertLine: { color: '#4f5862', labelBackgroundColor: '#2b323b' }, horzLine: { color: '#4f5862', labelBackgroundColor: '#2b323b' } },
       localization: { locale: 'pl-PL', priceFormatter: (p: number) => (hidden ? '•••' : zl(Math.round(p * 100))) }
     })
     chartRef.current = chart
     const line = chart.addSeries(LineSeries, { color: '#e8edf2', lineWidth: 2, priceLineVisible: false, lastValueVisible: !hidden })
-    line.setData(points.map((p) => ({ time: p.date as Time, value: p.value / 100 })))
+    line.setData(lineData())
     if (net?.length) {
       const second = chart.addSeries(LineSeries, { color: '#7a838e', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false })
       second.setData(net.map((p) => ({ time: p.date as Time, value: p.value / 100 })))
@@ -80,12 +88,33 @@ export function WealthChart({
     const dd = chart.addSeries(HistogramSeries, { color: 'rgba(246,70,93,0.55)', priceLineVisible: false, lastValueVisible: false }, 1)
     dd.setData(points.map((p) => ({ time: p.date as Time, value: p.drawdown / 100 })))
     chart.panes()[1]?.setHeight(Math.round((fill ? Math.max(el.clientHeight, height) : height) * 0.24))
-    chart.timeScale().fitContent()
+    const time = chart.timeScale()
+    time.fitContent()
+    // The weeks' width known (and changed): the empty weeks again if another number is needed; what the first week has to
+    // its left once drawn (read by the phone's test).
+    let frame = 0
+    const measure = (width?: number) => {
+      const need = width ? leadWeeks(points.length, width) : lead
+      if (need !== lead) {
+        lead = need
+        line.setData(lineData())
+        time.applyOptions({ rightOffset: lead })
+        time.fitContent()
+      }
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => (el.dataset.leftRoom = String(Math.round(time.logicalToCoordinate(lead as Logical) ?? 0))))
+    }
     if (compact) {
+      measure()
+      time.subscribeSizeChange(measure)
       const onMove = (p: { time?: Time }) => setAt(typeof p.time === 'string' ? p.time : null)
       chart.subscribeCrosshairMove(onMove)
     }
     return () => {
+      if (compact) {
+        cancelAnimationFrame(frame)
+        time.unsubscribeSizeChange(measure)
+      }
       chart.remove()
       chartRef.current = null
     }
@@ -129,9 +158,22 @@ function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
   )
 }
 
+/** The room of the wealth curve's first (and last) week on the phone: half of its widest axis label (a year at 11 px) and a margin. */
+const LEFT_ROOM = 16
+/** The price scale's width on the phone's chart („80 000,00 zł” at 11 px) – the weeks get the rest (a first guess). */
+const PRICE_SCALE = 100
+
+/** The empty weeks on each side that give the first week LEFT_ROOM px when the weeks are drawn `pane` px wide. */
+export function leadWeeks(weeks: number, pane: number): number {
+  if (!weeks || pane <= 2 * LEFT_ROOM) return 0
+  return Math.ceil((LEFT_ROOM * weeks) / (pane - 2 * LEFT_ROOM))
+}
+
 const DAYS = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']
 const LEFT = 30
 const TOP = 16
+/** The phone's map (X-9, T698): the days across, the hours down – every cell 44 pt for a finger, its words 11 px. */
+const PHONE = { left: 26, top: 18, cell: 46, font: 11 }
 
 /** Weekday × hour of the purchases with a time: the costs in the accent's intensity, details on hover. */
 export function KillzoneMap({
@@ -145,43 +187,60 @@ export function KillzoneMap({
   /** A cell with purchases opened (UX-74): its operations are listed beside the map. */
   onCell?: (weekday: number, hour: number) => void
 }) {
-  // The phone: the whole map in the screen's width, its cells tall enough for a finger's tap.
+  // The phone: the whole map in the screen's width – turned (the days across, the hours down) so that every cell is a
+  // finger's 44 pt (X-9, T698); a computer: the hours across.
   const compact = useContext(CompactContext)
-  const CELL_W = compact ? 19 : 26
-  const CELL_H = compact ? 32 : 20
   const list = [...cells.values()]
   const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
   const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22
   const hours = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
   const max = Math.max(1, ...list.map((c) => c.cost))
   const top = list.sort((a, b) => b.cost - a.cost)[0]
-  const W = LEFT + hours.length * CELL_W
-  const H = TOP + 7 * CELL_H
   const hidden = amountsHidden()
+  // The grid: the hours' axis and the days' axis, where each one's cell starts.
+  const g = compact
+    ? { left: PHONE.left, top: PHONE.top, w: PHONE.cell, h: PHONE.cell, font: PHONE.font, at: (di: number, i: number) => ({ x: PHONE.left + di * PHONE.cell, y: PHONE.top + i * PHONE.cell }) }
+    : { left: LEFT, top: TOP, w: 26, h: 20, font: 9, at: (di: number, i: number) => ({ x: LEFT + i * 26, y: TOP + di * 20 }) }
+  const W = compact ? g.left + 7 * g.w : g.left + hours.length * g.w
+  const H = compact ? g.top + hours.length * g.h : g.top + 7 * g.h
+  const hh = (h: number) => String(h).padStart(2, '0')
   return (
     <>
       <div className="overflow-x-auto">
-        <svg width={W} height={H} role="img" aria-label="Killzones wydatków" data-testid="intel-killzones">
-          {hours.map((h, i) => (
-            <text key={h} x={LEFT + i * CELL_W + CELL_W / 2} y={10} fontSize="9" fill="#7a838e" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
-              {String(h).padStart(2, '0')}
-            </text>
-          ))}
+        <svg width={W} height={H} role="img" aria-label="Killzones wydatków" data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'}>
+          {hours.map((h, i) =>
+            compact ? (
+              <text key={h} x={0} y={g.top + i * g.h + g.h / 2 + 4} fontSize={g.font} fill="#7a838e" fontFamily="JetBrains Mono, monospace">
+                {hh(h)}
+              </text>
+            ) : (
+              <text key={h} x={g.left + i * g.w + g.w / 2} y={10} fontSize="9" fill="#7a838e" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
+                {hh(h)}
+              </text>
+            )
+          )}
           {DAYS.map((d, di) => (
             <g key={d}>
-              <text x={0} y={TOP + di * CELL_H + CELL_H / 2 + 3} fontSize="9.5" fill="#7a838e" fontFamily="Inter, sans-serif">
-                {d}
-              </text>
+              {compact ? (
+                <text x={g.left + di * g.w + (g.w - 2) / 2} y={12} fontSize={g.font} fill="#7a838e" textAnchor="middle" fontFamily="Inter, sans-serif">
+                  {d}
+                </text>
+              ) : (
+                <text x={0} y={TOP + di * g.h + g.h / 2 + 3} fontSize="9.5" fill="#7a838e" fontFamily="Inter, sans-serif">
+                  {d}
+                </text>
+              )}
               {hours.map((h, i) => {
                 const c = cells.get(`${di + 1}:${h}`)
                 const k = c ? 0.2 + 0.8 * (c.cost / max) : 0
+                const { x, y } = g.at(di, i)
                 return (
                   <rect
                     key={h}
-                    x={LEFT + i * CELL_W}
-                    y={TOP + di * CELL_H}
-                    width={CELL_W - 2}
-                    height={CELL_H - 2}
+                    x={x}
+                    y={y}
+                    width={g.w - 2}
+                    height={g.h - 2}
                     fill={c ? `rgba(232,163,61,${k.toFixed(2)})` : '#12161b'}
                     stroke={selected === `${di + 1}:${h}` ? '#e8a33d' : c && top && c === top ? '#e8edf2' : c ? 'none' : '#1e232a'}
                     strokeWidth={selected === `${di + 1}:${h}` ? 2 : 1}
@@ -203,7 +262,7 @@ export function KillzoneMap({
                         : undefined
                     }
                   >
-                    <title>{c ? `${d} ${String(h).padStart(2, '0')}:00–${String(h + 1).padStart(2, '0')}:00 · ${c.count} zak. · ${hidden ? '•••' : zl(c.cost)}` : `${d} ${String(h).padStart(2, '0')}:00 · bez zakupów`}</title>
+                    <title>{c ? `${d} ${hh(h)}:00–${hh(h + 1)}:00 · ${c.count} zak. · ${hidden ? '•••' : zl(c.cost)}` : `${d} ${hh(h)}:00 · bez zakupów`}</title>
                   </rect>
                 )
               })}

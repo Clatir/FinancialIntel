@@ -22,6 +22,7 @@ import { nativeKeyboard } from '../keyboard'
 import { useKeyboardInset } from '../keyboardInset'
 import { FirstSyncScreen, FolderScreen, SignInScreen, Splash } from './Connect'
 import { Shell, goBridge } from './Shell'
+import { installTableEdges } from './tableEdges'
 
 function PhoneApp({ windowReady }: { windowReady: Promise<void> }) {
   const phase = usePhone((s) => s.phase)
@@ -58,6 +59,8 @@ export function mount(started: Promise<void>): void {
   document.documentElement.dataset.phone = ''
   // The look of this phone (contrast) – applied as its prefs come.
   installLook()
+  // The tables' edges with more of them, the months' tables at the newest month (X-8).
+  installTableEdges()
   const windowReady = started
     .then(async () => {
       installActivityReport()

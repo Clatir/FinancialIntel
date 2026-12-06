@@ -9,6 +9,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * The dimmed and the muted texts (X-6, T695): the instructions under the panels („Wpisz saldo…”, „Dotknij…”), the dates
+ * of Operacje – read on a phone in daylight. The computer's „Wyższy kontrast” colours (T259) are the phone's own: at least
+ * 4.5 : 1 on the background, the panel, the raised and the hovered surfaces; the order fg > muted > dim stays.
+ */
+html[data-phone] {
+  --color-muted: #9aa3ad;
+  --color-dim: #8a939e;
+}
+
 /* The notch and the home indicator: the bars stay out of them. */
 .phone-safe {
   padding-top: env(safe-area-inset-top);
@@ -23,6 +33,22 @@ body {
 .phone-sheet {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/*
+ * A small control of the phone's own bar (`data-dense` – the sync pill, „zł”) keeps its look, a finger takes 44 pt around it
+ * (X-7, T697): the field grows out of the control by what it lacks, never into its neighbour (they stand 8 px apart).
+ */
+.phone-hit {
+  position: relative;
+}
+.phone-hit::after {
+  content: '';
+  position: absolute;
+  top: min(0px, calc((100% - 44px) / 2));
+  bottom: min(0px, calc((100% - 44px) / 2));
+  left: min(0px, calc((100% - 44px) / 2));
+  right: min(0px, calc((100% - 44px) / 2));
 }
 
 /* The panels of the computers in one column: full width, no side borders. */
@@ -167,6 +193,23 @@ html[data-phone] main table td:first-child {
   background: var(--color-panel);
   white-space: nowrap;
   padding-right: 8px;
+}
+/*
+ * A table with more of it beyond an edge (X-8, T699; `data-more` and `--first-col` from `app/tableEdges.ts`): the content
+ * fades out towards that edge – on the left from behind the sticky first column, on the right at the table's edge. The
+ * mask does not scroll with the content; a table with nothing beyond is drawn as it was.
+ */
+html[data-phone] main table[data-more] {
+  --more-left: #000;
+  --more-right: #000;
+  -webkit-mask-image: linear-gradient(to right, #000 var(--first-col, 0px), var(--more-left) var(--first-col, 0px), #000 calc(var(--first-col, 0px) + 28px), #000 calc(100% - 28px), var(--more-right) 100%);
+  mask-image: linear-gradient(to right, #000 var(--first-col, 0px), var(--more-left) var(--first-col, 0px), #000 calc(var(--first-col, 0px) + 28px), #000 calc(100% - 28px), var(--more-right) 100%);
+}
+html[data-phone] main table[data-more~='left'] {
+  --more-left: rgb(0 0 0 / 0.15);
+}
+html[data-phone] main table[data-more~='right'] {
+  --more-right: rgb(0 0 0 / 0.15);
 }
 /* The tip of a tapped title (a finger has no hover), above the bottom menu. */
 .phone-tip {

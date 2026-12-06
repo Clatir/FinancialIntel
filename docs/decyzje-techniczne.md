@@ -348,3 +348,31 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   (`role="dialog"`, `aria-modal`, nazwa z tytułu) i otwarty arkusz szybkiego wpisu („Szybki wpis”; zamknięty – bez roli)
   z `useFocusTrap` (szybki wpis – tylko otwarty, przez `SheetTrap`). Pole folderu w `Connect.tsx` poza tym krokiem
   (plik zmienia G5-1).
+- **T694** (06.12.2026, X-4, D112 Q12) Jedna liczba meldunków na telefonie: `PhoneInboxWatcher` publikuje do
+  `store/inboxCount` liczbę meldunków, które telefon rozpatruje (`isPhoneKind`) – Mostek („N meldunków ›”) i licznik
+  w menu czytają ją stamtąd, ekran mówi tę samą; meldunki komputera tylko w linii „Na komputerze: …” na końcu ekranu.
+- **T695** (06.12.2026, X-6, Q12) Kontrast przygaszonego tekstu na telefonie: `html[data-phone]` w `phone.css` bierze kolory
+  „Wyższego kontrastu” komputera (T259: `--color-dim` `#8a939e`, `--color-muted` `#9aa3ad`, bez większych czcionek) –
+  ≥ 4,5 : 1 na tle, panelu, podniesionym i podświetlonym; samo `dim` ≥ 4,5 musiałoby być jaśniejsze od `muted`
+  (`#7a838e` ma 4,27 na podświetlonym), więc oba, porządek fg > muted > dim zostaje. Komputer bez zmian (`@theme` ICTTJ).
+  Test tokenów `tests/unit/phone-contrast.test.ts` (też z `data-contrast='high'`).
+- **T696** (06.12.2026, X-5, Q12) Nagłówki zwijane przewijaniem na telefonie: w `compact` Plan miesiąca zostawia nad treścią
+  tytuł ze strzałkami miesiąca (etykieta miesiąca elastyczna – jedna linia na 375 px), a „Plan kampanii”, źródło planu,
+  historia i baner planu odziedziczonego są pierwszymi wierszami przewijanej treści (`month-scroll`, `month-tools`).
+  Operacje telefonu: nad listą tylko szukanie, „Filtry” i „+ Nowa”; miesiąc, sumy, „Zaznacz / CSV / Excel” i raport
+  wieczoru przewijają się z listą (`operations-tools` w `operations-list`; lista wirtualna liczy od nich przez
+  `scrollMargin`). Bez JS zwijania – przewinięcie do góry pokazuje wszystko.
+- **T697** (06.12.2026, X-7) Pola dotyku paska telefonu: `.phone-hit` (`phone.css`) – `::after` dobiera brakujące do 44 pt
+  po każdej stronie (`min(0px, (100% − 44px) / 2)`); pigułka synchronizacji i „zł” zostają `data-dense` i wyglądają jak
+  były, pola nie zachodzą na siebie (8 px odstępu).
+- **T698** (06.12.2026, X-9) Wykresy na telefonie: Killzones w `compact` obrócone (dni w poprzek, godziny w dół), komórka
+  46 px (rysowana 44), opisy 11 px; prognoza wieloletnia w `compact` rysowana na 340 px (skala ≥ 1), opisy 11 px, lata
+  co k-ty z ostatnim zawsze, ostatni wyrównany do prawej. Krzywa majątku (lightweight-charts – brak pustego miejsca przed
+  pierwszym słupkiem, etykieta ucinana): puste tygodnie (whitespace, etykiety `''` przez `tickMarkFormatter`) przed
+  pierwszym i tyle samo `rightOffset` za ostatnim – `leadWeeks` z szerokości pola wykresu, ponownie przy zmianie
+  rozmiaru; `data-left-room` dla testu.
+- **T699** (06.12.2026, X-8, Q12) Tabele telefonu: `app/tableEdges.ts` (`installTableEdges` w `PhoneApp.mount`) – jeden
+  obserwator `main table`: `data-more` (`left` / `right`) i `--first-col`; `phone.css` wygasza treść przy krawędzi,
+  za którą jest więcej (maska; z lewej zza przyklejonej pierwszej kolumny). Tabela z miesiącami w kolumnach
+  (`data-scroll-end` – „Wydatki w czasie”) otwiera się przy najnowszym miesiącu i wraca do niego, gdy zmienia się liczba
+  kolumn (3 → 12 mies.); przesunięta palcem zostaje.

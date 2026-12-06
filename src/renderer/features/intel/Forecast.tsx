@@ -4,7 +4,7 @@
  * and the first lack; the scenarios' assumptions edited here and kept in fi.json (`settings.intel.forecast`, T488),
  * the years shown on this computer. A forecast, not a guarantee – its assumptions are said under it (T489).
  */
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import type { CourseInput } from '@shared/calc/course'
 import type { FleetState } from '@shared/calc/fleet'
 import {
@@ -24,7 +24,7 @@ import {
 import { FORECAST_MAX_AMOUNT, FORECAST_PCT_RANGE } from '@shared/schema'
 import { countLabel, decimalText, percentText, plMonth as mm, rangeText } from '@shared/format'
 import { AmountField, amountsHidden, plnText } from '../../components/fields'
-import { NumberField, Panel, Segmented, cx } from '../../components/ui'
+import { CompactContext, NumberField, Panel, Segmented, cx } from '../../components/ui'
 import { updateSettings, useData } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { toast } from '../../store/ui'
@@ -367,12 +367,11 @@ function AssumptionsTable({
 
 // ------------------------------------------------------------------ the chart
 
-const W = 480
-const H = 190
-const LEFT = 56
-const RIGHT = 10
-const TOP = 10
-const BOTTOM = 22
+/** The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. */
+const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 9.5 }
+const PHONE = { W: 340, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
+/** The phone's years on the axis at least this far apart (a year at 11 px is about 27 px wide). */
+const PHONE_LABEL_GAP = 34
 /** Each scenario's line: the base strong and whole, the other two muted and dashed – identity never by colour alone. */
 const LINE: Record<ForecastScenario, { color: string; width: number; dash?: string }> = {
   cautious: { color: '#7a838e', width: 1.5, dash: '5 3' },
@@ -398,6 +397,8 @@ function axisText(g: number): string {
 
 /** The net worth now and at each year's end of the three scenarios; the band between the lowest and the highest. */
 function ForecastChart({ results }: { results: readonly Forecast[] }) {
+  const compact = useContext(CompactContext)
+  const { W, H, LEFT, RIGHT, TOP, BOTTOM, font } = compact ? PHONE : DESK
   const n = results[0]?.years.length ?? 0
   const series = results.map((f) => ({ f, values: [f.now, ...f.years.map((y) => y.net)] }))
   const all = series.flatMap((s) => s.values)
@@ -409,6 +410,10 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
   const ticks: number[] = []
   for (let v = lo; v <= hi + 0.5; v += step) ticks.push(v)
   const labels = ['dziś', ...(results[0]?.years.map((yr) => yr.month.slice(0, 4)) ?? [])]
+  // The phone: every k-th year and always the last one, which ends at the edge (never cut) – a label too near it gives way.
+  const gap = n ? (W - LEFT - RIGHT) / n : 0
+  const every = compact && n ? Math.max(1, Math.ceil(PHONE_LABEL_GAP / gap)) : 1
+  const labelShown = (i: number) => !compact || i === n || (i % every === 0 && (n - i) * gap >= PHONE_LABEL_GAP + 10)
   const band = all.length
     ? [
         ...labels.map((_, i) => `${x(i)},${y(Math.max(...series.map((s) => s.values[i]!)))}`),
@@ -432,16 +437,18 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
         {ticks.map((v) => (
           <g key={v}>
             <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? '#4f5862' : '#171b20'} strokeWidth="1" />
-            <text x={LEFT - 6} y={y(v) + 3} fontSize="9.5" fill="#7a838e" textAnchor="end" fontFamily="JetBrains Mono, monospace">
+            <text x={LEFT - 6} y={y(v) + 3} fontSize={font} fill="#7a838e" textAnchor="end" fontFamily="JetBrains Mono, monospace">
               {axisText(v)}
             </text>
           </g>
         ))}
-        {labels.map((l, i) => (
-          <text key={i} x={x(i)} y={H - 6} fontSize="9.5" fill="#7a838e" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
-            {l}
-          </text>
-        ))}
+        {labels.map((l, i) =>
+          labelShown(i) ? (
+            <text key={i} x={x(i)} y={H - 6} fontSize={font} fill="#7a838e" textAnchor={compact && i === n && n > 0 ? 'end' : 'middle'} fontFamily="JetBrains Mono, monospace">
+              {l}
+            </text>
+          ) : null
+        )}
         {band && <polygon points={band} fill="#e8edf2" fillOpacity="0.05" />}
         {series.map(({ f, values }) => (
           <polyline

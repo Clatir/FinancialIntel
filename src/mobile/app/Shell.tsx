@@ -25,6 +25,7 @@ import { QuickApp } from '@renderer/features/quick/QuickApp'
 import { PAGES } from '@renderer/features/screens/pages'
 import { IconGear, IconInbox } from '@renderer/components/icons'
 import { api } from '@renderer/lib/api'
+import { useInboxCount } from '@renderer/store/inboxCount'
 import { plural } from '@shared/format'
 import { signIn, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
@@ -32,7 +33,7 @@ import { PhoneBridge } from './PhoneBridge'
 import { MemoryOnlyBanner } from './Connect'
 import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
-import { PhoneInbox, PhoneInboxWatcher, usePhoneInbox } from './PhoneInbox'
+import { PhoneInbox, PhoneInboxWatcher } from './PhoneInbox'
 import { PhoneDuplicates } from './PhoneDuplicates'
 import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
@@ -81,7 +82,7 @@ function SyncPill() {
               : 'zsynchronizowano'
   const tone = sync.state === 'error' || sync.state === 'auth' ? 'text-down border-down/40' : sync.state === 'offline' || sync.pending ? 'text-accent border-accent/40' : 'text-muted border-line-strong'
   return (
-    <button data-dense="" className={cx('h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
+    <button data-dense="" className={cx('phone-hit h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
       {text}
     </button>
   )
@@ -140,7 +141,7 @@ function TopBar() {
       </div>
       <SyncPill />
       {/* U-7: named by its job, not by its „zł” / „•••” (a screen reader read „zł”); the toast without the computer's key (X-3). */}
-      <button data-dense="" className={cx('h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts({ keys: false })} title="Ukryj kwoty" aria-label="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
+      <button data-dense="" className={cx('phone-hit h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts({ keys: false })} title="Ukryj kwoty" aria-label="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
         {hidden ? '•••' : 'zł'}
       </button>
     </header>
@@ -160,7 +161,8 @@ function NavButton({ active, onClick, label, icon, testId, badge = 0 }: { active
 const icon = (page: string) => PAGES.find((p) => p.page === page)?.icon(18)
 
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
-  const reports = usePhoneInbox((s) => s.items.length)
+  // The count Mostek reads (X-4, T694) – published by `PhoneInboxWatcher`.
+  const reports = useInboxCount()
   const more = tab !== 'main' || ['month', 'radar', 'cargo', 'starmap', 'command', 'intel', 'settings'].includes(page)
   return (
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
