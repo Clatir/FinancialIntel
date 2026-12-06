@@ -1,7 +1,8 @@
 // The phone's hold and star map (iD, IP16, IP17): Ładownia – containers as cards, a new one and an edited one in sheets
 // with „×”, a payment written once whatever the taps, the archive; Mapa gwiezdna – a goal added, the order by ↑ ↓, an
 // archived goal's money moved once; the hold's report (a new price, a container gone quiet) decided on the phone.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { startPhoneServer, zl, type PhoneServer } from './server'
 import { BIKE, FOLDER, GYM, LAPTOP, NETFLIX, RENT, TRIP, seedHold } from './id-fixture'
 
@@ -18,7 +19,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.23.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

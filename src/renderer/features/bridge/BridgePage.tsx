@@ -281,13 +281,15 @@ const BRIDGE_WEEKS = 26
  * its title (UX-66: Wywiad's curve has a choice of base); the layout's name stays „Krzywa majątku”.
  */
 function BridgeWealth({ today }: { today: string }) {
+  // The phone has no keys (X-3): its title without them (a screen reader says it).
+  const compact = useContext(CompactContext)
   return (
     <Panel
       title="Krzywa majątku (na kontach)"
       name="Krzywa majątku"
       testId="bridge-wealth"
       actions={
-        <button className="text-[11px] text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'intel' })} title="Cała historia, struktura i drawdown – Wywiad (Ctrl+9)" data-testid="bridge-wealth-open">
+        <button className="text-[11px] text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i drawdown – Wywiad' : 'Cała historia, struktura i drawdown – Wywiad (Ctrl+9)'} data-testid="bridge-wealth-open">
           Wywiad →
         </button>
       }
@@ -530,9 +532,10 @@ function MonthBar({ fleet }: { fleet: FleetState }) {
 
 /** „N meldunków ›” (UX-31, D106 pkt 5): the inbox's reports – one list of what waits – from the briefing; none, nothing. */
 function ReportsLink({ count, onOpen }: { count: number; onOpen: (t: BridgeTarget) => void }) {
+  const compact = useContext(CompactContext)
   if (!count) return null
   return (
-    <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => onOpen('inbox')} title={`Meldunki do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
+    <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => onOpen('inbox')} title={compact ? 'Meldunki do rozpatrzenia' : `Meldunki do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
       {countLabel(count, 'meldunek', 'meldunki', 'meldunków')} ›
     </button>
   )

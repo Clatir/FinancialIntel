@@ -32,9 +32,11 @@ describe('where the inbox is computed', () => {
     expect(src('renderer/app/App.tsx')).not.toMatch(/useInboxCount\(/)
   })
 
-  it('the phone watcher publishes the count it already has', () => {
-    expect(src('mobile/app/PhoneInbox.tsx')).toMatch(/stageInboxCount\(all\.length\)/)
-    expect(src('mobile/app/PhoneInbox.tsx')).toMatch(/publishInboxCount\(all\.length\)/)
+  it('the phone watcher publishes the count it already has – the reports the phone decides (X-4, T694)', () => {
+    expect(src('mobile/app/PhoneInbox.tsx')).toMatch(/stageInboxCount\(here\)/)
+    expect(src('mobile/app/PhoneInbox.tsx')).toMatch(/publishInboxCount\(here\)/)
+    // The menu's badge reads the same stored count as Mostek (one source).
+    expect(src('mobile/app/Shell.tsx')).toMatch(/const reports = useInboxCount\(\)/)
     expect(src('renderer/features/inbox/state.ts')).toMatch(/stageInboxCount\(count\)/)
     // On the phone, PhoneInboxWatcher renders before <main> so Mostek reads the staged count on its first render (T560).
     const shell = src('mobile/app/Shell.tsx')

@@ -28,7 +28,8 @@ paths:
    polski `StorageError`, `retry()` po powrocie. Test: atrapa z `dead = true` (RD `tests/mobile/fakeIdb.ts`,
    `idb-reopen.test.ts`).
 2. **Nieudana paczka zapisu IDB (RD P-3, T4400, T4401, T4419):** odrzucone ścieżki wracają do `pending`; `deltaLink`
-   i foldery zapisywane dopiero po `flushed()`; `navigator.storage.persist()` i komunikat „kopia zniknęła” (RD D851).
+   i foldery zapisywane dopiero po `flushed()`; `navigator.storage.persist()` i komunikat „kopia zniknęła” (RD D851;
+   FI od 1.24.5 – T682, niżej).
 3. **Fałszywe kopie `-telefon-…` (RD P-2, T4406, T4407, T4422):** po zgubionej odpowiedzi PUT następny przebieg widzi
    „cudzą” wersję własnego pliku. Wzorzec: skróty `base` / `sent` (SHA-1, `sent` utrwalony przed PUT) – wersja równa
    jednemu z nich to nie konflikt. Test: PUT z utraconą odpowiedzią – i PUT zapisany z odpowiedzią 5xx (`failAfter`, T637).
@@ -59,7 +60,8 @@ paths:
   odmowa 412/409/404/4xx usuwa skrót tego wysłania – poza 412/409 ponowionego po 5xx, T637) – utracone odpowiedzi na PUT nie robią fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
   `idOf` (małe litery – Personal podaje je w dwóch wielkościach; stary stan normalizowany w `init()`, link delty kasowany).
   Plik bez treści (`/content` też odmówił) to błąd pliku (`failed`, `retryDownloads`), nigdy „usunięty”; pełna lista co
-  dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB,
+  dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` i `capacitorHttp` (token – T685: `connectTimeout`,
+  `readTimeout` i własny zegar) mają limit czasu (`REPLY_MS` + 1 s na 4 KiB,
   `TimeoutError`), `scheduler.stop()` czeka na przebieg, a czekanie na `Retry-After` przerywa (`Sleeper` w `graph.ts`,
   `GraphClient.withSleep`). Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła
   (poza brakiem sieci, logowania, folderu i 429/503). Push: najpierw zmiany plików, potem usunięcia (nagrobek starej
@@ -169,3 +171,27 @@ paths:
   (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
   po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera
   plik wysłany na nowo).
+
+## Przerwy po porażkach i `Retry-After` (1.24.5, T686–T687)
+
+- Po porażce przerwa (`backoffMs`: 10 / 30 / 60 / 120 s) wiąże takt 30 s i zmianę: takt nie pyta w przerwie ani w trakcie
+  przebiegu, `kick()` planuje przebieg na jej koniec, a przebieg poproszony przez nie w trakcie nieudanego – nie zaraz po nim
+  (`againPlanned`). Od razu pytają tylko prośby wprost: powrót do przodu, „Synchronizuj teraz”, tło, wylogowanie, inny folder.
+- `Retry-After` 429 / 503 > `RETRY_WAIT_MAX_S` (120 s) kończy zapytanie od razu (inny 5xx czeka 120 s i ponawia; klient bez
+  `Sleeper` – `c.graph`, `probe` – łącznie `SCREEN_WAIT_MAX_S`); czas niesie `GraphError.retryAfterMs` – przerwa harmonogramu
+  to dłuższa z obu, najwyżej `RETRY_AFTER_MAX_MS` (15 min); wtedy i powrót do przodu czeka (`throttledUntil`; pierwsza kopia
+  – `PhoneState.throttledUntil`, „Spróbuj ponownie” nieaktywny z godziną, wznowienie samo na końcu – `planResume`, kasuje
+  `endFirstRun`).
+  `later` trzyma wcześniejszy termin, porażka zastępuje go przerwą; udany przebieg i `resume()` zerują przerwę – czekająca
+  zmiana po `debounceMs`. Pułapka: nowy wyzwalacz przebiegu automatyczny – przez `tick` / `later`, nie gołe `syncNow()`.
+## Start, kopia zniknęła, wylogowanie (1.24.5, G5-1 – T680–T684)
+
+- `startPhone` nigdy nie czeka na pierwszą kopię (`void runFirstSync`), ekrany montowane obok startu (`main.tsx`) – testy
+  po `launch()` czekają na koniec kopii (`copied()` w `phone.test.ts`), nie na sam start.
+- Znak pełnej kopii `fi.phone.copied` (tylko nad bazą): baza bez niczego z kopii przy znaku wybranego folderu – `copyGone`
+  (start bez logowania – po zalogowaniu), „Pobierz ponownie”; znak zdejmuje każde celowe porzucenie kopii (`forgetMirror`,
+  wylogowanie, `DROP_KEY`) i samo „Pobierz ponownie”. Pułapka: nowa droga czyszczenia kopii musi zdjąć znak – inaczej
+  przerwana kopia po niej mówi „zniknęła”.
+- Wylogowanie (po usunięciu logowania): `signedOut` i `host.silence()`, `plan([])` po planie w toku (łańcuch `Ctx.planning`
+  – każdy plan przez `planNotifications`, po wylogowaniu `false`; czekanie najwyżej `SIGN_OUT_WAIT_MS`), z `localStorage`
+  `NOTICE_PLANNED_KEY` / `NOTICE_SENT_KEY`, `clearDelivered()` ostatni przed `reload()` (T681).

@@ -1,7 +1,8 @@
 // The phone's command (iE, IP18–IP22): Dowództwo, Wywiad and Ustawienia of the budget from „Więcej”; the start of the
 // budget stays on the computer (IP21) and says so; Ustawienia without the folder, the backups, ICTTJ's program and the
 // updates (a computer's).
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
@@ -45,7 +46,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

@@ -20,6 +20,8 @@ paths:
   `app.evaluate`; okno szybkiego wpisu – `page.evaluate('window.fi.quickOpen()')`; pole kwoty z wartością – najpierw
   klik, potem wpisanie. Testy z należnościami sprzed dziś ustawiają `household.since`. Kod współdzielony E2E importują
   względnie (bez aliasów).
+- E2E telefonu: `test` i `expect` zawsze z `tests/e2e-mobile/page-errors.ts` (fixture `pageErrors` – nieobsłużony błąd
+  strony oblewa test, T688), nigdy z `@playwright/test` – pilnuje `tests/unit/e2e-mobile-errors.test.ts`.
 - Pole kategorii (`operation-category`, `quick-category`, `operations-bulk-category`, `title-rule-category`) to combobox:
   wybór `pickCategory(scope, testId, nazwa | id)` z `tests/e2e/forms.ts` (lista jest w portalu – szukana na stronie),
   odczyt `toHaveAttribute('data-value', id)`; „Podziel…” – `splitOperation` (szybki wpis: `splitQuick`).

@@ -3,7 +3,8 @@
 // the taps, Portfel XTB after 3 working days, the scenario's goal on Mapa gwiezdna (written in the background as a
 // computer writes it); nothing ever sent into ICTTJ's folder. Without the folder: „Dokowanie na komputerze”, then a folder
 // typed in „Telefon”.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { startPhoneServer, zl, type PhoneServer } from './server'
 import { FOLDER, ICTJ_FOLDER, INFLOW, OLD, PAID, TRIP, WALLET, dockDays, ictjState, seedBudget, seedIctjDock } from './dok-fixture'
 
@@ -12,15 +13,12 @@ const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
 const NO_KEYS = /Ctrl|Esc\b|Enter|Shift|Kliknij|kliknij|przeciąg|Przeciąg|dwuklik|Dwuklik|myszk|PPM/
 
 let srv: PhoneServer
-let errors: string[]
 
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
-  errors = []
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-test' })
-  page.on('pageerror', (e) => errors.push(String(e)))
 })
 
 test.afterEach(async () => {
@@ -68,7 +66,7 @@ async function fitsWidth(page: Page): Promise<void> {
   expect(over).toEqual([])
 }
 
-test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB po 3 dniach roboczych zapisany raz, cel ze scenariusza – w folderze ICTTJ nic', async ({ page }) => {
+test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB po 3 dniach roboczych zapisany raz, cel ze scenariusza – w folderze ICTTJ nic', async ({ page, pageErrors }) => {
   seedBudget(srv.drive, { forecast: true })
   seedIctjDock(srv.drive)
   srv.drive.guard(ICTJ_FOLDER)
@@ -185,10 +183,10 @@ test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB
   expect(srv.drive.writesInto).toEqual([])
   expect(ictjState(srv.drive)).toEqual(ictjBefore)
   expect(ictjInFi()).toEqual([])
-  expect(errors).toEqual([])
+  expect(pageErrors).toEqual([])
 })
 
-test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na komputerze; folder wpisany w Telefon – dokowanie na telefonie', async ({ page }) => {
+test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na komputerze; folder wpisany w Telefon – dokowanie na telefonie', async ({ page, pageErrors }) => {
   seedBudget(srv.drive)
   await connect(page)
   // Looked for after the first sync – none: the docking stays on a computer (Mostek says so; the inflow's report too).
@@ -235,5 +233,5 @@ test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na 
   expect(srv.drive.writesInto).toEqual([])
   expect(ictjState(srv.drive, place)).toEqual(ictjBefore)
   expect(ictjInFi()).toEqual([])
-  expect(errors).toEqual([])
+  expect(pageErrors).toEqual([])
 })

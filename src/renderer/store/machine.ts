@@ -128,9 +128,12 @@ export async function revealAmounts(minutes: number | null): Promise<void> {
   }
 }
 
-/** Ctrl+$: amounts masked or shown (also in the tray's tooltip). */
-export function toggleHideAmounts(): void {
+/**
+ * Ctrl+$: amounts masked or shown (also in the tray's tooltip). `keys: false` – the phone's „zł” (X-3, T691): its toast
+ * says no key of a computer.
+ */
+export function toggleHideAmounts({ keys = true }: { keys?: boolean } = {}): void {
   const hidden = !useMachine.getState().prefs.hideAmounts
   void setMachinePrefs({ hideAmounts: hidden })
-  toast(hidden ? 'Kwoty ukryte (Ctrl+$ pokazuje).' : 'Kwoty widoczne.', 'info', 2000)
+  toast(hidden ? (keys ? 'Kwoty ukryte (Ctrl+$ pokazuje).' : 'Kwoty ukryte – dotknij „•••” na pasku, by je pokazać.') : 'Kwoty widoczne.', 'info', 2000)
 }

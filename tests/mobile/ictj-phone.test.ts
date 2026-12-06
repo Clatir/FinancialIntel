@@ -59,7 +59,7 @@ function platform(): Platform {
         kv.delete(k)
       }
     },
-    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
+    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, clearDelivered: async () => undefined, permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
     graphHttp: async (req: HttpRequest) => {

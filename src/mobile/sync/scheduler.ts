@@ -26,6 +26,16 @@
  *
  * The review R3 of G2-4: a pull failing with fi.json gone too long (`SettingsGoneError`) wrote everything first – its copies and the
  * files it could not fetch are told with the error.
+ *
+ * T686 (review of 1.24.0, S-4): the pause after a failure holds – neither the tick nor a change made here asks OneDrive before it ended
+ * (nor a run asked for by them during the failing one); the return to the front, „Synchronizuj teraz”, the background and signing out
+ * ask at once. T687: OneDrive's `Retry-After` (429 / 503) is waited for whole – up to `RETRY_AFTER_MAX_MS`, the return to the front
+ * too.
+ *
+ * The review R1 of G5: a run planned keeps the earlier of its times (changes one after another never hold it back; a failed run's pause
+ * replaces it); a run that went through and a sign-in again end the pause – a change waiting for its end goes after `debounceMs`.
+ *
+ * The review R2 of G5: a run failing with the sign-in or the folder gone leaves no run planned either.
  */
 import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
@@ -79,6 +89,18 @@ export interface SchedulerOptions {
 const sendsAnyway = (e: unknown): boolean =>
   !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || e instanceof SettingsGoneError || isThrottled(e))
 
+/**
+ * The longest `Retry-After` of OneDrive the scheduler waits for (T687): a header of hours (a fault, a service in trouble) never stops the
+ * sync longer – the next run asks again (and waits again, when told so).
+ */
+export const RETRY_AFTER_MAX_MS = 15 * 60_000
+
+/**
+ * The wait OneDrive asked for with the error (429 / 503 – `GraphError.retryAfterMs`), at most `RETRY_AFTER_MAX_MS`; 0 – none. Also the
+ * phone's first copy (review R1 of G5).
+ */
+export const askedWait = (e: unknown): number => (isThrottled(e) && e instanceof GraphError && e.retryAfterMs ? Math.min(e.retryAfterMs, RETRY_AFTER_MAX_MS) : 0)
+
 /** The files a pull could not fetch (or a push could not send), in one line of the status (tried again in the next run). */
 export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wysłać' = 'pobrać'): string | null {
   if (!failed.length) return null
@@ -102,12 +124,22 @@ function note(list: FailedFile[], f: FailedFile): void {
 export class SyncScheduler {
   status: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [], pullFailed: 0 }
   private timer: ReturnType<typeof setTimeout> | null = null
+  /** When the run planned (`timer`) comes (ms since the epoch): a later ask never moves it back (review R1 of G5). */
+  private timerAt = 0
+  /** The run planned is a change's (`kick`): a pause gone (a run through, signed in again) brings it to `debounceMs` (review R1 of G5). */
+  private kicked = false
   private interval: ReturnType<typeof setInterval> | null = null
   private running: Promise<void> | null = null
   private again = false
   /** The run asked for meanwhile sends first (`syncNow(true)` – the background, T575). */
   private againPushFirst = false
+  /** The tick or a change asked for a run meanwhile: one after the run in progress – only if it went through (T686). */
+  private againPlanned = false
   private failures = 0
+  /** No run asked for by the tick or a change before this (ms since the epoch): the pause after the latest failure (T686). */
+  private pauseUntil = 0
+  /** OneDrive asked to wait till this (`Retry-After` – T687): the return to the front does not ask before it either. */
+  private throttledUntil = 0
   private stopped = true
   private readonly intervalMs: number
   private readonly debounceMs: number
@@ -130,12 +162,58 @@ export class SyncScheduler {
     this.o.onStatus?.(this.status)
   }
 
-  /** Asking OneDrive regularly (the app in front). */
+  /**
+   * Asking OneDrive regularly (the app in front) – at once, also in the pause after a failure (the network may be back), but not
+   * before the end of a wait OneDrive asked for (T687): the run then comes at its end.
+   */
   start(): void {
     this.stopped = false
     this.sleeper.resume()
-    if (!this.interval) this.interval = setInterval(() => void this.syncNow(), this.intervalMs)
+    if (!this.interval) this.interval = setInterval(() => this.tick(), this.intervalMs)
+    const asked = this.throttledUntil - Date.now()
+    if (asked > 0) this.later(asked)
+    else void this.syncNow()
+  }
+
+  /** The regular asking: not while a run is under way, nor in the pause after a failure (T686). */
+  private tick(): void {
+    if (this.running || Date.now() < this.pauseUntil) return
     void this.syncNow()
+  }
+
+  /**
+   * A run planned after `ms` (a change's moment, the pause's end) – the earlier of it and one planned before (review R1 of G5: changes
+   * one after another never hold the first one's run back). A failed run's pause replaces what was planned (`run`).
+   */
+  private later(ms: number): void {
+    const at = Date.now() + ms
+    if (this.timer && this.timerAt <= at) return
+    this.unplan()
+    this.timerAt = at
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.kicked = false
+      // A run under way: one after it – only if it went through (else its pause holds and its own run comes at the end).
+      if (this.running) this.againPlanned = true
+      else void this.syncNow()
+    }, ms)
+  }
+
+  /** No run planned any more. */
+  private unplan(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  /**
+   * The pause over (a run went through, signed in again – review R1 of G5): a change waiting for its end goes after `debounceMs`; another
+   * run planned (the pause's end, the end of a wait asked) stays as it was – the tick asks again anyway.
+   */
+  private unpause(): void {
+    this.failures = 0
+    this.pauseUntil = 0
+    this.throttledUntil = 0
+    if (this.kicked && !this.stopped) this.later(this.debounceMs)
   }
 
   /**
@@ -146,24 +224,25 @@ export class SyncScheduler {
     this.stopped = true
     this.again = false
     this.againPushFirst = false
+    this.againPlanned = false
     // A run waiting minutes for OneDrive (`Retry-After`) ends now – the request answers as it was refused (review R1).
     this.sleeper.halt()
     if (this.interval) clearInterval(this.interval)
     this.interval = null
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
+    this.unplan()
+    this.kicked = false
     while (this.running) await this.running.catch(() => undefined)
   }
 
-  /** A change made here: up after a moment (several changes at once go together). */
+  /**
+   * A change made here: up after a moment (several changes at once go together) – in the pause after a failure, with the run at its
+   * end (T686).
+   */
   kick(): void {
     this.set({ pending: this.engine.pending() })
     if (this.stopped || this.status.state === 'auth') return
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = setTimeout(() => {
-      this.timer = null
-      void this.syncNow()
-    }, this.debounceMs)
+    this.later(Math.max(this.debounceMs, this.pauseUntil - Date.now()))
+    this.kicked = true
   }
 
   /**
@@ -181,7 +260,10 @@ export class SyncScheduler {
     }
     this.running = this.run(pushFirst).finally(() => {
       this.running = null
-      if (!this.again) return
+      // The tick's or a change's run asked for meanwhile: only after a run that went through – a failed one's pause holds (T686).
+      const planned = this.againPlanned && this.failures === 0
+      this.againPlanned = false
+      if (!this.again && !planned) return
       const first = this.againPushFirst
       this.again = false
       this.againPushFirst = false
@@ -191,7 +273,7 @@ export class SyncScheduler {
   }
 
   /**
-   * One run now (`syncNow`) whose waits for OneDrive (`Retry-After` – up to 120 s for each try of each request) end after `ms`:
+   * One run now (`syncNow`) whose waits for OneDrive (`Retry-After` – up to `RETRY_WAIT_MAX_S` for each try of each request) end after `ms`:
    * the requests then answer as refused and the run ends (signing out – review R2). Done after `ms` at the latest – also when the
    * engine's requests wait otherwise than through this scheduler's `Sleeper` (review R3: the run goes on, `stop()` waits for it).
    * The waits are allowed again once the run ended, unless the scheduler stopped meanwhile (`start()` allows them).
@@ -263,20 +345,29 @@ export class SyncScheduler {
         throw e
       }
       await push()
-      this.failures = 0
+      this.unpause()
       const message = [failedText(failed), failedText(unsent, 'wysłać'), heldText(held)].filter(Boolean).join(' · ') || null
       this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message, pullFailed: failed.length })
     } catch (e) {
       this.failures++
-      const wait = this.backoff[Math.min(this.failures - 1, this.backoff.length - 1)]!
+      // The pause before the next run the tick or a change asks for: the longer of the backoff and OneDrive's `Retry-After` (T686, T687).
+      const asked = askedWait(e)
+      const wait = Math.max(this.backoff[Math.min(this.failures - 1, this.backoff.length - 1)]!, asked)
+      const now = Date.now()
+      this.pauseUntil = now + wait
+      this.throttledUntil = asked ? now + asked : 0
       // The copies the push after a failed pull made are told all the same.
       const done = { progress: null, pending: this.engine.pending(), ...(copies.length ? { copies } : {}) }
       if (e instanceof AuthError || e instanceof SignInError) {
+        // Nothing planned stays (review R2 of G5): the sign-in again (`resume`) asks at once.
+        this.unplan()
         this.set({ state: 'auth', ...done, message: e.message })
         return
       }
       if (e instanceof NetworkError) this.set({ state: 'offline', ...done, message: 'Brak połączenia – zmiany czekają na telefonie i pójdą, gdy wróci sieć.' })
       else if (e instanceof RootGoneError) {
+        // No run of its own (T686) – nor a change's planned before it ended (review R2 of G5): the tick asks after the pause.
+        this.unplan()
         this.set({ state: 'error', ...done, message: e.message })
         return
       } else if (e instanceof SettingsGoneError) {
@@ -287,20 +378,17 @@ export class SyncScheduler {
         const msg = e instanceof GraphError ? `OneDrive: ${e.message}` : e instanceof Error ? e.message : String(e)
         this.set({ state: 'error', ...done, message: msg })
       }
-      if (!this.stopped) {
-        if (this.timer) clearTimeout(this.timer)
-        this.timer = setTimeout(() => {
-          this.timer = null
-          void this.syncNow()
-        }, wait)
-      }
+      if (this.stopped) return
+      // Its pause holds whatever was planned before (a change's moment not passed yet – review R1 of G5): the run comes at its end.
+      this.unplan()
+      this.later(wait)
     }
   }
 
-  /** Signed in again: the runs resume. */
+  /** Signed in again: the runs resume – the pause of the failures before gone (review R1 of G5). */
   resume(): void {
     if (this.status.state === 'auth') this.set({ state: 'idle', message: null })
-    this.failures = 0
+    this.unpause()
     if (!this.stopped) void this.syncNow()
   }
 }

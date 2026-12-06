@@ -58,11 +58,33 @@ export class GraphError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string
+    message: string,
+    /** OneDrive limiting the requests (429 / 503) asked to wait this long (`Retry-After`) – the scheduler holds its runs (T687). */
+    readonly retryAfterMs: number | null = null
   ) {
     super(message)
     this.name = 'GraphError'
   }
+}
+
+/**
+ * The longest `Retry-After` (s) one request waits for and tries again (T687, review of 1.24.0 S-4): a longer one of 429 / 503 ends the
+ * request at once – the run fails throttled and its scheduler waits the whole time (`SyncScheduler`), never a run „syncing” for minutes;
+ * of another 5xx it is cut to this (review R1 of G5).
+ */
+export const RETRY_WAIT_MAX_S = 120
+
+/**
+ * The most one request of a client nothing cuts short waits in all (s – its waits summed; review R2 of G5): choosing the folder, the
+ * sign-in's probe (`GraphOptions.maxWaitS`) – a screen never hangs minutes on a server's `Retry-After` it cannot cancel. The pauses
+ * without `Retry-After` (1 + 2 + 4 + 8 s) fit in it.
+ */
+export const SCREEN_WAIT_MAX_S = 30
+
+/** `Retry-After` of an answer in seconds (null – none, or not a number of seconds). */
+function retryAfterOf(res: HttpResponse): number | null {
+  const after = Number(res.headers['retry-after'])
+  return Number.isFinite(after) && after > 0 ? after : null
 }
 
 /**
@@ -91,7 +113,7 @@ export class SleepCut extends Error {
 }
 
 /**
- * The waits of one sync's requests (`Retry-After` up to 120 s, a server's hiccup – review R1): `halt()` ends each one under way
+ * The waits of one sync's requests (`Retry-After` up to `RETRY_WAIT_MAX_S`, a server's hiccup – review R1): `halt()` ends each one under way
  * at once and every new one while halted (`SleepCut` – the request answers as it was refused), `resume()` allows them again. A
  * stopped sync (the background, another folder, signing out) never waits minutes for its run.
  */
@@ -135,6 +157,11 @@ export interface GraphOptions {
   sleep?: (ms: number) => Promise<void>
   /** Times a throttled or failed request is tried again. */
   retries?: number
+  /**
+   * The most one request waits in all (s – `SCREEN_WAIT_MAX_S`; review R2 of G5): a wait that would pass it ends the request with the
+   * answer as it came. For a client whose waits nothing cuts short; none – no limit (a sync's client – its `Sleeper`, `withSleep`).
+   */
+  maxWaitS?: number
 }
 
 const encodePath = (rel: string) =>
@@ -147,7 +174,8 @@ const encodePath = (rel: string) =>
 function errorOf(res: HttpResponse): GraphError {
   const body = res.json as { error?: { code?: string; message?: string } } | undefined
   const code = body?.error?.code ?? `http${res.status}`
-  return new GraphError(res.status, code, body?.error?.message ?? `OneDrive odpowiedział błędem ${res.status}.`)
+  const after = res.status === 429 || res.status === 503 ? retryAfterOf(res) : null
+  return new GraphError(res.status, code, body?.error?.message ?? `OneDrive odpowiedział błędem ${res.status}.`, after == null ? null : after * 1000)
 }
 
 export class GraphClient {
@@ -161,9 +189,9 @@ export class GraphClient {
     this.retries = o.retries ?? 4
   }
 
-  /** The same client whose waits go through `sleep` (one sync's own – `Sleeper`). */
+  /** The same client whose waits go through `sleep` (one sync's own – `Sleeper`, which cuts them short: no limit of their sum). */
   withSleep(sleep: (ms: number) => Promise<void>): GraphClient {
-    return new GraphClient({ ...this.o, sleep })
+    return new GraphClient({ ...this.o, sleep, maxWaitS: undefined })
   }
 
   private url(pathOrUrl: string): string {
@@ -178,6 +206,8 @@ export class GraphClient {
   async request(method: 'GET' | 'PUT' | 'POST' | 'DELETE', pathOrUrl: string, opts: { body?: Uint8Array | string; headers?: Record<string, string>; bytes?: boolean; auth?: boolean } = {}): Promise<HttpResponse & { resent?: boolean }> {
     let renewed = false
     let resent = false
+    // The waits so far (ms) – a client with `maxWaitS` never waits past it in all (review R2 of G5).
+    let waited = 0
     for (let attempt = 0; ; attempt++) {
       const headers: Record<string, string> = { ...(opts.headers ?? {}) }
       if (opts.auth !== false) headers.Authorization = `Bearer ${await this.o.token()}`
@@ -190,9 +220,17 @@ export class GraphClient {
       if (res.status === 401 && opts.auth !== false) throw new AuthError()
       const retryable = res.status === 429 || res.status === 503 || res.status === 502 || res.status === 504 || res.status === 500
       if (retryable && attempt < this.retries) {
-        const after = Number(res.headers['retry-after'])
+        const after = retryAfterOf(res)
+        // OneDrive limiting the requests (429 / 503) asks for longer than a request waits (T687): the answer as it came – the run fails,
+        // its scheduler waits it all. Another 5xx's `Retry-After` (review R1 of G5) – as before: waited for `RETRY_WAIT_MAX_S` at most, tried
+        // again (its error carries no wait for the scheduler – `errorOf`).
+        if (after != null && after > RETRY_WAIT_MAX_S && (res.status === 429 || res.status === 503)) return resent ? { ...res, resent } : res
+        const wait = after != null ? Math.min(after, RETRY_WAIT_MAX_S) * 1000 : Math.min(1000 * 2 ** attempt, 30_000)
+        // A client nothing cuts short (choosing the folder, the sign-in – review R2 of G5): past its limit in all, the answer as it came.
+        if (this.o.maxWaitS != null && waited + wait > this.o.maxWaitS * 1000) return resent ? { ...res, resent } : res
+        waited += wait
         try {
-          await this.sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 120) * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
+          await this.sleep(wait)
         } catch (e) {
           // The sync stopped while it waited: the answer as it came (the run fails with it – throttled, the server's trouble).
           if (e instanceof SleepCut) return res

@@ -1,5 +1,20 @@
 # Financial Intel – zmiany
 
+## 1.24.5
+
+iPhone – ekrany i start, poprawki z przeglądu całości po 1.24.0:
+
+- **Start po przerwanej pierwszej kopii** od razu pokazuje postęp pobierania (zamiast pustego ekranu), z „Spróbuj ponownie” i „wyloguj”.
+- **„Kopia folderu zniknęła”:** gdy iOS usunie kopię folderu z telefonu, aplikacja mówi o tym i czeka na „Pobierz ponownie” albo „Inny folder”, zamiast po cichu pobierać od nowa.
+- **Wylogowanie** zdejmuje zaplanowane i dostarczone powiadomienia (nazwy płatności i kwoty nie zostają na ekranie blokady).
+- **„Inny folder”** ma „Wróć” (także bez sieci); drugie dotknięcie „Wyloguj” nie trafia już w „Inny folder”.
+- **OneDrive prosi o przerwę:** telefon jej przestrzega („OneDrive prosi o przerwę – spróbuj po HH:MM.”) i wznawia pobieranie sam; logowanie i wybór folderu nie wiszą dłużej niż 30 s, zapytania o token mają limit czasu.
+- **Operacje – „Zaznacz”:** pasek zaznaczonych w jednej linii („Zaznaczone: N · kwota zł” i „Zmień…”), zmiany w arkuszu – lista zostaje widoczna na małym ekranie.
+- **Szybki wpis:** komunikat ciszy nocnej w całości i przewinięcie do pola „Dziennik kapitański”; przycisk „Zapisz i następny”; bez słów klawiatury na telefonie.
+- **Czytelność:** jedna liczba meldunków na Mostku, w menu i w Meldunkach; nagłówki Planu miesiąca i Operacji przewijają się z treścią; jaśniejszy tekst pomocniczy; większe pola dotyku paska u góry; tabele Wywiadu od najnowszego miesiąca ze znakiem przewijania; czytelniejsze wykresy (Killzones obrócone – dni w poprzek).
+- **Dostępność:** nazwy przełączników, pola godziny, „Ukryj kwoty” i folderu; arkusze filtrów i szybkiego wpisu jako okna.
+
+
 ## 1.24.4
 
 Import – poprawki z przeglądu całości po 1.24.0:

@@ -55,6 +55,8 @@ export interface Platform {
   notifications: Notifications & {
     /** The planned ones replaced by these. */
     plan(list: readonly PlannedNotice[]): Promise<void>
+    /** The ones iOS showed already removed from the lock screen and the notification centre (signing out – review R1 of G5). */
+    clearDelivered(): Promise<void>
     permission(): Promise<boolean>
   }
   openUrl(url: string): Promise<void>
@@ -123,6 +125,9 @@ function nativePlatform(version: string): Platform {
       await LocalNotifications.schedule({
         notifications: list.map((n) => ({ id: noticeId(n.key), title: n.title, body: n.body, schedule: { at: new Date(n.at), allowWhileIdle: true }, extra: { tag: n.tag, key: n.key } }))
       })
+    },
+    clearDelivered: async () => {
+      await LocalNotifications.removeAllDeliveredNotifications()
     },
     permission: async () => {
       const cur = await LocalNotifications.checkPermissions()
@@ -207,6 +212,8 @@ function webPlatform(cfg: PhoneTestConfig, version: string): Platform {
       plan: async (list) => {
         notices.planned = [...list]
       },
+      // The browser keeps none shown (the tests read `shown` – what the app showed).
+      clearDelivered: async () => undefined,
       permission: async () => true
     },
     openUrl: async (url) => void window.open(url, '_blank'),

@@ -144,6 +144,8 @@ export class PhoneHost {
   /** A notification tapped before the window listened (the app started by the tap). */
   private pendingTap: string | null = null
   private shown: Record<string, number> = {}
+  /** Signed out (H-4, T681 – review R2 of G5): the window's notifier shows nothing more before the reload. */
+  private silenced = false
   private readonly now: () => number
 
   readonly changes = new Emitter<[ChangeSet]>()
@@ -194,6 +196,11 @@ export class PhoneHost {
     } catch {
       this.shown = {}
     }
+  }
+
+  /** Signed out (H-4, T681 – review R2 of G5): no notification of the window is shown from now (the names and amounts of the account gone). */
+  silence(): void {
+    this.silenced = true
   }
 
   /** The notifier showed it in the app (the morning briefing at an early opening): not planned for later. */
@@ -618,7 +625,8 @@ export class PhoneHost {
       onQuickResult: (cb) => this.quickResultOut.on(cb),
       quickClose: call('quickClose', () => this.closeQuick()),
       setTrayStatus: call('setTrayStatus', () => undefined),
-      notify: call('notify', (n: { title: string; body: string; tag: string; silent?: boolean; key?: string }) => {
+      notify: call('notify', async (n: { title: string; body: string; tag: string; silent?: boolean; key?: string }) => {
+        if (this.silenced) return
         if (n.key) this.noteShown(n.key)
         return this.d.notifications.show({ title: n.title, body: n.body, tag: n.tag, silent: n.silent, key: n.key })
       }),

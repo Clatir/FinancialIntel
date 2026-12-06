@@ -14,13 +14,14 @@ import { useMachine } from '@renderer/store/machine'
 import { useFuture } from '@renderer/features/radar/future'
 import { eveningNow } from '@renderer/features/evening/state'
 import { plnText } from '@renderer/components/fields'
-import { planNotifications } from '../phone'
+import { NOTICE_PLANNED_KEY, NOTICE_SENT_KEY, planNotifications } from '../phone'
 import { phoneHost } from '../hostRef'
 
 /** Days planned ahead (today counts). */
 const PLAN_DAYS = 7
-const SENT_KEY = 'fi.notify.sent'
-const PLANNED_KEY = 'fi.phone.planned'
+/** Forgotten when signing out (H-4, T681 – `phone.ts`). */
+const SENT_KEY = NOTICE_SENT_KEY
+const PLANNED_KEY = NOTICE_PLANNED_KEY
 /** The notifier checks every minute: the keys due within two are its as sent already. */
 const DUE_AHEAD_MS = 120_000
 const DUE_EVERY_MS = 30_000
@@ -46,6 +47,23 @@ function writeJson(key: string, value: Record<string, string>): void {
 /** The new plan kept (with the ones iOS showed). */
 function rememberPlan(list: readonly PlannedNotice[]): void {
   writeJson(PLANNED_KEY, keepPlanned(readJson(PLANNED_KEY), list, Date.now()))
+}
+
+/**
+ * The plan given to iOS and kept in the window's storage – not once signed out (review R1 of G5: a plan ending after signing out forgot
+ * its trace never writes it back).
+ */
+export function planAhead(list: readonly PlannedNotice[]): Promise<void> {
+  return planNotifications(list).then(
+    (kept) => {
+      if (kept) rememberPlan(list)
+    },
+    (e: unknown) => {
+      // The old plan may be cancelled already: none of it is counted on.
+      rememberPlan([])
+      console.warn('plan notifications', e)
+    }
+  )
 }
 
 /** The planned keys due soon: sent, for the notifier. */
@@ -118,13 +136,7 @@ export function NoticePlanner(): null {
         started: fleet.started
         // Shown in the app already (an early opening's briefing): not again from iOS.
       }).filter((n) => !phoneHost().wasShown(n.key))
-      planNotifications(list)
-        .then(() => rememberPlan(list))
-        .catch((e: unknown) => {
-          // The old plan may be cancelled already: none of it is counted on.
-          rememberPlan([])
-          console.warn('plan notifications', e)
-        })
+      void planAhead(list)
     }, 1500)
     return () => clearTimeout(timer)
   }, [fleet, future, prefs, hidden, quiet, transactions, noSpend, tick])
