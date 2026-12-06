@@ -194,7 +194,7 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T641** (06.12.2026, Z-1) Wysłanie przed pobraniem przy braku pliku i znanym `meta` – ta sama droga, ale najpierw
   sprawdzenie folderu danych (`RootGoneError` – nic nie uznane za usunięte). `setMeta(null)` po zniknięciu pliku najpierw usuwa stare id z `byId`.
 - **T642** (06.12.2026, T418) Nowe „Cofnij” przez `store/undo.ts`: `asLeft` (treść bez pieczątek, nie tylko do odczytu,
-  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`) „Cofnij” wielu usunięć: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
+  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`). „Cofnij” wielu usunięć: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
   → `UndoWith.back` tylko dla id, które wróciły.
 - **T643** (06.12.2026, R1-4, R1-6) Połączenie przelewów: cofnięcie całej pary albo nic. „Kopiuj dalej”: cofnięcie po
   wartości miesiąca, nie po rekordzie planu.
