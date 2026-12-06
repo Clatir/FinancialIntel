@@ -328,3 +328,23 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `@playwright/test` (`tests/unit/e2e-mobile-errors.test.ts`); mechanizm sprawdza `phone-page-errors.spec.ts`
   (`test.fail()`: wyjątek w tle, odrzucona obietnica). Tylko `pageerror` – `console.error` aplikacja pisze przy
   spodziewanych porażkach (brak sieci). Pierwszy pełny przebieg (Chromium) bez błędów strony; WebKit – CI `ios`.
+- **T689** (06.12.2026, X-1, D112 Q8) „Zaznacz” w Operacjach telefonu: pod listą jedna linia `TickedBar`
+  (`PhoneOperations.tsx`, „Zaznaczone: N · suma zł” + „Zmień…”), pasek zmian komputera (`BulkBar`, bez zmian) w arkuszu
+  `Modal` „Zmień zaznaczone” (`phone-bulk-sheet`); arkusz znika, gdy nic nie jest zaznaczone (zmiana zbiorcza czyści
+  zaznaczenie jak na komputerze, „Odznacz”), wybory w nim nie przeżywają zamknięcia. Na czas zaznaczania CSV / Excel
+  schowane (nagłówek o rząd niższy). Pomiar 375×667: lista 70 → 324 px; przy 130 % 0 → 150 px.
+- **T690** (06.12.2026, X-2) Cisza nocna w szybkim wpisie na telefonie: odmowa w stopce w całości (bez `truncate`,
+  własny rząd nad przyciskami), blok „Dziennik kapitański” przewinięty do widoku (`scrollIntoView({ block: 'nearest' })`
+  w `useLayoutEffect` po odmowie), pole notatki z kursorem, gdy jest puste. Komputer bez zmian (`CompactContext`).
+- **T691** (06.12.2026, U-3 / X-3, D112 Q9) Bez słów klawiatury na telefonie: stopka skrótów i „Alt+P / Alt+I” szybkiego
+  wpisu tylko na komputerze, „×” wpisu z `aria-label="Zamknij"` (tytuł z „Esc” tylko na komputerze), Radar „Dotknij dnia”,
+  tytuły Mostka („Meldunki do rozpatrzenia”, „Wywiad”) bez skrótu, toast „zł” – `toggleHideAmounts({ keys: false })`:
+  „Kwoty ukryte – dotknij „•••” na pasku, by je pokazać.”. E2E `phone-g5-3.spec.ts` (`NO_KEYS` z `Alt+`).
+- **T692** (06.12.2026, D112 Q9) „Zapisz i następny” na telefonie: przycisk w stopce arkusza obok „Zapisz”
+  (`quick-save-next`), jak Ctrl+Enter – najpierw `blur` pola w toku, zapis z `andNext` (arkusz zostaje, świeży szkic tego
+  samego konta, dnia, rodzaju i tagów, „Dopisano: N”); odmowa pola wstrzymuje zapis (`refused`).
+- **T693** (06.12.2026, U-7) Dostępność telefonu: `Toggle` w Ustawieniach telefonu z `aria-label` (słowa wiersza), pole
+  godziny raportu wachty – „Godzina raportu wachty”, „zł” na pasku – `aria-label="Ukryj kwoty"`; arkusz filtrów Operacji
+  (`role="dialog"`, `aria-modal`, nazwa z tytułu) i otwarty arkusz szybkiego wpisu („Szybki wpis”; zamknięty – bez roli)
+  z `useFocusTrap` (szybki wpis – tylko otwarty, przez `SheetTrap`). Pole folderu w `Connect.tsx` poza tym krokiem
+  (plik zmienia G5-1).

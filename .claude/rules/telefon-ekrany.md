@@ -60,6 +60,10 @@ paths:
   zakrywa pole (U-2, T621): na telefonie (`CompactContext`) to widoczny osobny przycisk obok pola, strefa dotyku bez
   zachodzenia; test `phone-yearplan.spec.ts`. Szerokość kolumny tabeli telefonu wyznacza zawartość (`display:block` na
   `table` wyłącza `table-fixed` i `w-[…]`), nie klasa szerokości.
+- Pasek komputera z wieloma polami (zmiany zbiorcze) na telefonie nie stoi pod listą – zjada ją na 375×667 i przy 130 %:
+  jedna linia (licznik + „Zmień…”), pola w arkuszu `Modal` (X-1, T689). Arkusz własny (nie `Modal`) – `role="dialog"`,
+  `aria-modal`, nazwa i `useFocusTrap` (zamontowany na stałe – pułapka tylko otwarty); przełącznik z `aria-label`; tekst
+  szybkiego wpisu bez skrótów (`NO_KEYS` z `Alt+`), seria – przycisk „Zapisz i następny” (T691–T693).
 - Wiersz listy komputera z częściami o stałej szerokości (data, kwota, odznaki, stan) na telefonie ucina nazwę do zera –
   w `compact` dwie linie: nazwa i kwota, pod nimi dzień, stan i odznaki z zawijaniem (wzór `DeliveryRow` w
   `DockPanel`, 1.24.0); sprawdź zrzutem 390×844, nie tylko `smallTargets` i `fitsWidth`.

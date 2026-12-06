@@ -77,11 +77,13 @@ test('Operacje: zaznaczone dostają kategorię, widok zapisany, eksport CSV do u
   await connect(page)
   await page.getByTestId('phone-nav-operations').click()
   await expect(page.getByTestId('operation-row')).toHaveCount(2)
-  // Ticking: a tap ticks, the computer's bar of changes under the list.
+  // Ticking: a tap ticks, the ticked in one line under the list; „Zmień…” – the computer's bar of changes in a sheet (X-1).
   await page.getByTestId('phone-operations-pick').click()
   await page.getByTestId('phone-operations-pick-all').click()
   await expect(page.locator('[data-testid="operation-row"][data-ticked="1"]')).toHaveCount(2)
-  const bulk = page.getByTestId('phone-bulk')
+  await expect(page.getByTestId('phone-bulk-count')).toContainText('Zaznaczone: 2')
+  await page.getByTestId('phone-bulk-open').click()
+  const bulk = page.getByTestId('phone-bulk-sheet')
   await expect(bulk.getByTestId('operations-bulk-count')).toContainText('Zaznaczone: 2')
   await pickCategory(bulk, 'operations-bulk-category', FOOD)
   await bulk.getByTestId('operations-bulk-apply').click()

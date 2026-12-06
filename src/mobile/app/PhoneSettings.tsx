@@ -27,11 +27,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function Toggle({ on, onChange, testId }: { on: boolean; onChange: (v: boolean) => void; testId: string }) {
+/** `label` – its name for a screen reader (U-7, T693): the row's words are a span beside it, not its label. */
+function Toggle({ on, onChange, label, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; testId: string }) {
   return (
     <button
       role="switch"
       aria-checked={on}
+      aria-label={label}
       className={cx('relative h-[26px] w-[46px] border transition-colors duration-150', on ? 'border-accent bg-accent-soft' : 'border-line-strong bg-raised')}
       onClick={() => onChange(!on)}
       data-testid={testId}
@@ -267,10 +269,10 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
           data-testid="phone-machine"
         />
         <Row label="Ukryj kwoty">
-          <Toggle on={prefs.hideAmounts} onChange={(v) => void setMachinePrefs({ hideAmounts: v })} testId="phone-pref-hide" />
+          <Toggle on={prefs.hideAmounts} onChange={(v) => void setMachinePrefs({ hideAmounts: v })} label="Ukryj kwoty" testId="phone-pref-hide" />
         </Row>
         <Row label="Ukrywaj kwoty przy starcie">
-          <Toggle on={prefs.hideOnStart} onChange={(v) => void setMachinePrefs({ hideOnStart: v })} testId="phone-pref-hide-start" />
+          <Toggle on={prefs.hideOnStart} onChange={(v) => void setMachinePrefs({ hideOnStart: v })} label="Ukrywaj kwoty przy starcie" testId="phone-pref-hide-start" />
         </Row>
         {/* T578: the whole screen grows with the text – the controls too, nothing wider than the screen; this phone's only. */}
         <div className="pt-2" data-testid="phone-text-size">
@@ -301,23 +303,23 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
               przy otwarciu
             </button>
           )}
-          <Toggle on={prefs.notify.briefing} onChange={(v) => notify({ briefing: v })} testId="phone-notify-briefing" />
+          <Toggle on={prefs.notify.briefing} onChange={(v) => notify({ briefing: v })} label="Odprawa poranna" testId="phone-notify-briefing" />
         </Row>
         <Row label="Raport wachty wieczorem">
-          <input type="time" className="input h-[32px] w-[96px] text-[13px]" value={prefs.notify.eveningTime} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && notify({ eveningTime: e.target.value })} data-testid="phone-notify-evening-time" />
-          <Toggle on={prefs.notify.evening} onChange={(v) => notify({ evening: v })} testId="phone-notify-evening" />
+          <input type="time" className="input h-[32px] w-[96px] text-[13px]" value={prefs.notify.eveningTime} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && notify({ eveningTime: e.target.value })} aria-label="Godzina raportu wachty" data-testid="phone-notify-evening-time" />
+          <Toggle on={prefs.notify.evening} onChange={(v) => notify({ evening: v })} label="Raport wachty wieczorem" testId="phone-notify-evening" />
         </Row>
         <Row label="Płatności i opłaty z Radaru">
-          <Toggle on={prefs.notify.asteroid} onChange={(v) => notify({ asteroid: v, cargo: v })} testId="phone-notify-radar" />
+          <Toggle on={prefs.notify.asteroid} onChange={(v) => notify({ asteroid: v, cargo: v })} label="Płatności i opłaty z Radaru" testId="phone-notify-radar" />
         </Row>
         <Row label="Raty pożyczek">
-          <Toggle on={prefs.notify.loans} onChange={(v) => notify({ loans: v })} testId="phone-notify-loans" />
+          <Toggle on={prefs.notify.loans} onChange={(v) => notify({ loans: v })} label="Raty pożyczek" testId="phone-notify-loans" />
         </Row>
         <Row label="Boje (zaplanowane wydatki i terminy)">
-          <Toggle on={prefs.notify.plans} onChange={(v) => notify({ plans: v })} testId="phone-notify-plans" />
+          <Toggle on={prefs.notify.plans} onChange={(v) => notify({ plans: v })} label="Boje (zaplanowane wydatki i terminy)" testId="phone-notify-plans" />
         </Row>
         <Row label="Przekroczenia i koniec energii">
-          <Toggle on={prefs.notify.overrun} onChange={(v) => notify({ overrun: v, low: v })} testId="phone-notify-overrun" />
+          <Toggle on={prefs.notify.overrun} onChange={(v) => notify({ overrun: v, low: v })} label="Przekroczenia i koniec energii" testId="phone-notify-overrun" />
         </Row>
         <p className="pt-2 text-[12px] leading-snug text-muted">
           iPhone nie uruchamia aplikacji w tle: powiadomienia na najbliższy tydzień są planowane przy każdym otwarciu (dni z Radaru o 9:00), reszta przychodzi, gdy aplikacja jest otwarta. W ciszy nocnej nic.

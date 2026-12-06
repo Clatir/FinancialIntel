@@ -2,8 +2,8 @@
  * Operacje on the phone (IP3, IP4, IP11): the computers' list as cards – the search, the month, the accounts, the
  * categories and the marks of the list's filter (`features/operations/state.ts`, stored on this phone like on a
  * computer), the sums; a tap opens the computers' editor over the whole screen, „+ Nowa” a new operation in it.
- * „Zaznacz” ticks with a tap and shows the computer's bar of changes (T311); the saved views in the filters' sheet; the
- * visible list's export goes to iOS's sharing.
+ * „Zaznacz” ticks with a tap: the ticked in one line under the list, the computer's bar of changes in a sheet from the
+ * bottom (T311, X-1 – D112 Q8); the saved views in the filters' sheet; the visible list's export goes to iOS's sharing.
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -16,6 +16,8 @@ import { useRecordList } from '@renderer/store/records'
 import { useMinute } from '@renderer/store/fleet'
 import { plnText, signedPln } from '@renderer/components/fields'
 import { Empty, cx } from '@renderer/components/ui'
+import { Modal } from '@renderer/components/Modal'
+import { useFocusTrap } from '@renderer/components/trap'
 import { monthLabel, periodLabel } from '@renderer/lib/format'
 import { useMarkFlags } from '@renderer/features/sensors/state'
 import { useMembers } from '@renderer/features/household/actions'
@@ -164,8 +166,13 @@ function OperationsList() {
               {allTicked ? 'żadna' : 'wszystkie'}
             </button>
           )}
-          <span className="flex-1" />
-          <ExportVisible rows={rows} view={view} />
+          {/* X-1: while ticking the export steps aside – the header in one row less, the list stays in sight. */}
+          {!picking && (
+            <>
+              <span className="flex-1" />
+              <ExportVisible rows={rows} view={view} />
+            </>
+          )}
         </div>
       </div>
       {/* The evening's report (F13): „Dopisz”, „Dziś bez wydatków”, „Przypomnij” – the evening notice's tap leads here. */}
@@ -182,13 +189,45 @@ function OperationsList() {
           </div>
         )}
       </div>
-      {picking && (
-        <div className="max-h-[45%] shrink-0 overflow-y-auto" data-testid="phone-bulk">
-          <BulkBar visible={rows} />
-        </div>
-      )}
+      {picking && <TickedBar visible={rows} />}
       {filters && <FiltersSheet onClose={() => setFilters(false)} />}
     </div>
+  )
+}
+
+/**
+ * X-1 (D112 Q8, T689): the ticked under the list in one line – their count and sum, „Zmień…”; the computer's bar of changes
+ * (category, who finances, account, kind, date, delete, „Odznacz”) in a sheet from the bottom. The list keeps the screen
+ * on a small iPhone (375×667, also at 130 % text) – the bar of fields under it left it one card.
+ */
+function TickedBar({ visible }: { visible: readonly Transaction[] }) {
+  const ticked = useOperationsUi((s) => s.ticked)
+  const [open, setOpen] = useState(false)
+  // Only what the list shows (as the computer's bar): an operation that left it is not counted.
+  const shown = visible.filter((t) => ticked[t.id])
+  const n = shown.length
+  // Nothing ticked any more („Odznacz”, a change that left the list): the sheet goes, the next tick does not reopen it.
+  useEffect(() => {
+    if (!n) setOpen(false)
+  }, [n])
+  if (!n) return null
+  const sum = shown.reduce((s, t) => s + t.amount, 0)
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-2 border-t border-accent/50 bg-raised px-3 py-1" data-testid="phone-bulk">
+        <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-fg-strong" data-testid="phone-bulk-count">
+          Zaznaczone: {n} · <span className="num whitespace-nowrap">{signedPln(sum)} zł</span>
+        </span>
+        <button className="btn btn-accent h-[36px] shrink-0 px-4 text-[13px]" onClick={() => setOpen(true)} data-testid="phone-bulk-open">
+          Zmień…
+        </button>
+      </div>
+      {open && (
+        <Modal title="Zmień zaznaczone" onClose={() => setOpen(false)} testId="phone-bulk-sheet">
+          <BulkBar visible={visible} />
+        </Modal>
+      )}
+    </>
   )
 }
 
@@ -259,10 +298,15 @@ function FiltersSheet({ onClose }: { onClose: () => void }) {
   const accounts = useAccounts().filter((a) => !a.archived || filter.accounts.includes(a.id))
   const mains = cats.mains.filter((c) => !c.archived || filter.categories.includes(c.id))
   const others = otherFilters(filter)
+  // U-7 (T693): a dialog for a screen reader, the focus inside while it is open and back on „Filtry” after.
+  const box = useRef<HTMLDivElement>(null)
+  useFocusTrap(box)
   return (
-    <div className="phone-sheet fixed inset-0 z-40 flex flex-col bg-bg" data-testid="phone-filters">
+    <div ref={box} tabIndex={-1} className="phone-sheet fixed inset-0 z-40 flex flex-col bg-bg outline-none" role="dialog" aria-modal aria-labelledby="phone-filters-title" data-testid="phone-filters">
       <div className="flex h-[48px] shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
-        <span className="flex-1 text-[15px] font-medium text-fg-strong">Filtry operacji</span>
+        <span id="phone-filters-title" className="flex-1 text-[15px] font-medium text-fg-strong">
+          Filtry operacji
+        </span>
         <button
           className="btn h-[36px] px-3 text-[13px]"
           onClick={() => {

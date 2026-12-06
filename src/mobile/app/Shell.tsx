@@ -4,7 +4,7 @@
  * numbers) in one column; what the phone does not have yet says so. 1.24.0: the docking window (IP15) and the work in the
  * background of a computer in use (IP24 – `PhoneBackground`); the computers' Ustawienia → ICTTJ is „Telefon” here.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { create } from 'zustand'
 import { boot, useData } from '@renderer/store/data'
 import { commitActiveField, navigate, useUi } from '@renderer/store/ui'
@@ -15,6 +15,7 @@ import { initNotifier } from '@renderer/store/notifier'
 import { initIctj } from '@renderer/store/ictj'
 import { toggleHideAmounts, useMachine } from '@renderer/store/machine'
 import { CompactContext, cx } from '@renderer/components/ui'
+import { useFocusTrap } from '@renderer/components/trap'
 import { setAmountsHidden } from '@renderer/components/fields'
 import { Toasts } from '@renderer/components/Toasts'
 import { RemoteChangesDialog } from '@renderer/features/sync/RemoteChangesDialog'
@@ -138,7 +139,8 @@ function TopBar() {
         </span>
       </div>
       <SyncPill />
-      <button data-dense="" className={cx('h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts()} title="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
+      {/* U-7: named by its job, not by its „zł” / „•••” (a screen reader read „zł”); the toast without the computer's key (X-3). */}
+      <button data-dense="" className={cx('h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts({ keys: false })} title="Ukryj kwoty" aria-label="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
         {hidden ? '•••' : 'zł'}
       </button>
     </header>
@@ -228,11 +230,28 @@ function NotOnPhone({ page }: { page: string }) {
 function QuickSheet() {
   const [open, setOpen] = useState(false)
   useEffect(() => phoneHost().quickSheet.on(setOpen), [])
+  const box = useRef<HTMLDivElement>(null)
+  // U-7 (T693): open, a dialog for a screen reader with the focus kept inside; closed, nothing of it (it stays mounted – T582).
   return (
-    <div className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')} data-testid="phone-quick-sheet" data-open={open ? '1' : undefined}>
+    <div
+      ref={box}
+      className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')}
+      role={open ? 'dialog' : undefined}
+      aria-modal={open || undefined}
+      aria-label={open ? 'Szybki wpis' : undefined}
+      data-testid="phone-quick-sheet"
+      data-open={open ? '1' : undefined}
+    >
+      {open && <SheetTrap box={box} />}
       <QuickApp />
     </div>
   )
+}
+
+/** The focus trap of the quick entry's sheet while it is open (the sheet itself is mounted for good). */
+function SheetTrap({ box }: { box: RefObject<HTMLDivElement | null> }) {
+  useFocusTrap(box)
+  return null
 }
 
 export function Shell() {
