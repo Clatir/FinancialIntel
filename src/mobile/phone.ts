@@ -36,6 +36,10 @@
  *
  * The review R1 of G1-5 (T626): a folder found in ICTTJ's forgets the answer „outside” kept (a check asked before it asks again); another
  * folder refused for the changes left – when their sending found the folder in ICTTJ's, they wait for it to move out (`unsentText`).
+ *
+ * The review R2 of G1-5 (T626): a sync's run asks again right before each push (`beforePush`) when since its own check the answer kept
+ * was forgotten or the app went to the background or back – a run held minutes by OneDrive never sends into a folder found in ICTTJ's
+ * meanwhile; the changes left by another folder refused wait – with ICTTJ's journal in the folder itself – for ICTTJ's data to move out.
  */
 import { create } from 'zustand'
 import { plural } from '@shared/format'
@@ -53,7 +57,7 @@ import type { KeyValue, PhoneHost } from './host/host'
 import type { Platform } from './platform'
 import { getOnly } from './ictj/copy'
 import { ICTJ_CHOICE_KEY, PhoneIctj } from './ictj/phoneIctj'
-import { InsideIctjError, ictjOver } from './ictj/boundary'
+import { InsideIctjError, ictjOver, type IctjOver } from './ictj/boundary'
 
 export type PhonePhase = 'starting' | 'signin' | 'folder' | 'first-sync' | 'ready'
 
@@ -128,9 +132,12 @@ interface Ctx {
   /** The ICT Trade Journal's folder of this phone (IP15): found, read with the sync's runs – reading only. */
   ictj: PhoneIctj
   /**
-   * The data folder found outside ICT Trade Journal's while the app is in front (T626): its id – the sync's runs ask OneDrive again
-   * once the app came back to the front (`foreground`) or another folder is the one (`checkOutside`). Only this answer is kept: any
-   * folder found in ICTTJ's forgets it (review R1 of G1-5 – the sync's runs never send on an answer of before).
+   * The data folder found outside ICT Trade Journal's (T626): its id – one folder's (another found outside replaces it), kept for the
+   * app's stay in front and the background after it. Only this answer is kept: forgotten when the app comes back to the front
+   * (`foreground`) or any folder is found in ICTTJ's (review R1 of G1-5) – the next check asks OneDrive. A sync's run checks before it
+   * pulls and again right before each push (`beforePush` in `startSync`): asked anew there when this answer was forgotten (or is another
+   * folder's) or the app went to the background or back since the run's own check (`turn`) – a run held by OneDrive never sends on its
+   * own check once a folder was found in ICTTJ's or the app moved to or from the front after it (review R2 of G1-5).
    */
   outside: string | null
   /**
@@ -138,6 +145,8 @@ interface Ctx {
    * answer „outside” (asked again – it may be of before the folder moved); a sending that met one says why its changes wait (`unsentText`).
    */
   inside: number
+  /** The latest folder found in ICT Trade Journal's: where ICTTJ's journal was – the folder in ICTTJ's or the journal in it (`unsentText`). */
+  found: IctjOver | null
 }
 
 let ctx: Ctx | null = null
@@ -243,7 +252,7 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   host.ictjControl = { setDir: (dir) => ictj.setDir(dir) }
   await ictj.load()
   set({ frontAt: Date.now(), pulledAt: null })
-  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, firstSleeper: null, turn: 0, ictj, outside: null, inside: 0 }
+  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, firstSleeper: null, turn: 0, ictj, outside: null, inside: 0, found: null }
   // A change made here goes up after a moment (the scheduler of the folder open now).
   files.onLocalChange(() => ctx?.scheduler?.kick())
   const saved = await auths.get()
@@ -360,6 +369,13 @@ function startSync(folder: PhoneFolder): void {
   // The run under way began then; the last run that went through (its `lastSync`) – ICTTJ read after it (IP15).
   let runAt = 0
   let lastSync: string | null = null
+  // The app's turn and the folders found in ICTTJ's when the run under way last passed its check (`checkOutside`; none – not yet in
+  // this run): either changed before a push – the folder asked anew (review R2 of G1-5).
+  let checked: { turn: number; inside: number } | null = null
+  const outside = async (again: boolean): Promise<void> => {
+    await checkOutside(c, graph, folder, { again })
+    checked = { turn: c.turn, inside: c.inside }
+  }
   const init = (): Promise<void> =>
     (reading ??= engine.init().catch((e: unknown) => {
       reading = null
@@ -387,12 +403,17 @@ function startSync(folder: PhoneFolder): void {
     // sync's state read (once – again after a failure).
     beforeRun: async () => {
       runAt = Date.now()
+      checked = null
       c.db?.retry()
       await c.host.store?.idle()
-      await checkOutside(c, graph, folder)
+      await outside(false)
       await init()
     },
     sendsUnready: (e) => e instanceof StorageError,
+    // Right before each push (T626 – review R2 of G1-5): the pull may have waited minutes for OneDrive – the answer „outside” forgotten
+    // meanwhile (another check found the folder in ICTTJ's, the app came back to the front), or the app went to the background or back
+    // since this run's check: OneDrive asked again (else nothing asked); found in ICTTJ's – nothing sent, the run fails with the reason.
+    beforePush: () => outside(!checked || checked.turn !== c.turn || checked.inside !== c.inside),
     sleeper
   })
   c.engine = engine
@@ -426,15 +447,20 @@ function messageOf(e: unknown): string {
 
 /**
  * The data folder outside ICT Trade Journal's (T626, H-5 – the computer refuses such a folder): no folder from it up to OneDrive's main
- * one holds ICTTJ's journal – else `InsideIctjError` (the computer's words): the choice refused, a sync's run fails before it sends or
- * pulls anything, the copy here stays. Asked once while the app is in front (`outside`); `again` – whatever was found before (a sending
- * with no sync running); `item` – the folder's item just read. The folder gone from OneDrive – nothing to check: the sync says that
+ * one holds ICTTJ's journal – else `InsideIctjError` (the computer's words): the choice refused, a sync's run fails before it sends
+ * anything (found by its check before the pull – before it pulls too), the copy here stays. Asked once for the app's stay in front and
+ * the background after it (`outside`); `again` – whatever was found before (a sending with no sync running); `item` – the folder's item
+ * just read. The folder gone from OneDrive – nothing to check: the sync says that
  * (`RootGoneError`), asked again next time. The app gone to the background or back while it was asked (`turn` – iOS suspends it in
  * the middle): the folder may have moved meanwhile – asked again, its answer never kept nor acted on.
  *
  * The review R1 of G1-5: a folder found in ICTTJ's – whichever (the same one chosen again, refused) – forgets the answer „outside”
  * kept (else the sync's runs went on sending into it on that answer) and counts (`inside`); a check asked before that – its answer
  * „outside” may be of before the folder moved: asked again, never kept nor acted on (as with `turn`).
+ *
+ * The review R2 of G1-5: `again` also for a sync's push when the app's turn or the folders found in ICTTJ's changed since its run's
+ * check (`beforePush` in `startSync`); what was found is kept (`found` – the changes left wait for the folder or for ICTTJ's journal
+ * to move out, `unsentText`).
  */
 async function checkOutside(c: Ctx, graph: GraphClient, folder: PhoneFolder, o: { item?: DriveItem; again?: boolean } = {}): Promise<void> {
   const id = idOf(folder.id)
@@ -447,6 +473,7 @@ async function checkOutside(c: Ctx, graph: GraphClient, folder: PhoneFolder, o: 
   if (found) {
     c.outside = null
     c.inside++
+    c.found = found
     throw new InsideIctjError(found)
   }
   if (turn !== c.turn || inside !== c.inside) return checkOutside(c, graph, folder, { again: true })
@@ -538,8 +565,9 @@ export async function chooseFolder(path: string): Promise<boolean> {
       const inside = c.inside
       const unsent = await sendFirst(c)
       if (unsent) {
-        // Their sending found the folder open now in ICTTJ's (T626 – review R1 of G1-5): no network helps, they wait for it to move out.
-        set({ busy: false, message: unsentText(unsent, c.inside !== inside) })
+        // Their sending found the folder open now in ICTTJ's (T626 – review R1 of G1-5): no network helps, they wait for it to move out
+        // – or, ICTTJ's journal in the folder itself, for ICTTJ's data to move out of it (review R2 of G1-5).
+        set({ busy: false, message: unsentText(unsent, c.inside !== inside ? c.found : null) })
         return false
       }
     }
@@ -683,16 +711,20 @@ export function leftOverText(n: number): string {
 }
 
 /**
- * Another folder chosen while changes made here did not reach OneDrive (review of the whole phone): the folder stays. `inside` – their
- * sending found the folder open now in ICT Trade Journal's (T626): no network helps – they wait for it to move out on a computer
- * (review R1 of G1-5).
+ * Another folder chosen while changes made here did not reach OneDrive (review of the whole phone): the folder stays. `ictj` – their
+ * sending found the folder open now in ICT Trade Journal's (T626): no network helps – they wait on a computer for the folder to move out
+ * of ICTTJ's (review R1 of G1-5) or, ICTTJ's journal in the folder itself (`inside` false – M-3 a), for ICTTJ's data to move out of it
+ * (review R2 of G1-5 – never „removed”: ICTTJ's journal is the user's too).
  */
-export function unsentText(n: number, inside = false): string {
+export function unsentText(n: number, ictj: Pick<IctjOver, 'inside'> | null = null): string {
   const changes = plural(n, 'zmiana nie dotarła', 'zmiany nie dotarły', 'zmian nie dotarło')
   const them = n === 1 ? 'ją' : 'je'
-  if (inside) {
+  if (ictj) {
     const wait = n === 1 ? 'Zmiana czeka' : 'Zmiany czekają'
-    return `${n} ${changes} na OneDrive – folder się nie zmienił. ${wait} na telefonie, aż folder budżetu zostanie przeniesiony poza folder ICT Trade Journal na komputerze – albo wyloguj się, aby ${them} porzucić.`
+    const until = ictj.inside
+      ? 'folder budżetu zostanie przeniesiony poza folder ICT Trade Journal'
+      : 'dane ICT Trade Journal (journal.json) zostaną przeniesione z folderu budżetu'
+    return `${n} ${changes} na OneDrive – folder się nie zmienił. ${wait} na telefonie, aż ${until} na komputerze – albo wyloguj się, aby ${them} porzucić.`
   }
   return `${n} ${changes} na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby ${them} porzucić.`
 }

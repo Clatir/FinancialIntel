@@ -1,7 +1,8 @@
 // adapted from tests/mobile/phone.test.ts (its harness – the probe of the review of 1.24.0, area H)
 // The phone's data folder never in ICT Trade Journal's (T626, H-5 – the computer refuses such a folder): the folder chosen, the
-// folder kept from before (the start) and the sending with no sync running – the folder itself or one above it up to OneDrive's
-// main folder holding ICTTJ's journal is refused with the computer's words, nothing is written there (`FakeDrive.guard`).
+// folder kept from before (the start), a sync's run in progress (its push – review R2 of G1-5) and the sending with no sync running –
+// the folder itself or one above it up to OneDrive's main folder holding ICTTJ's journal is refused with the computer's words, nothing
+// is written there (`FakeDrive.guard`).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultSettings } from '@shared/defaults'
 import { ictjFolderText } from '@shared/ictj'
@@ -403,6 +404,78 @@ describe('H-5 (T626): zapamiętany folder FI znalazł się w folderze ICTTJ', ()
     expect(phone.pendingChanges()).toBe(1)
   })
 
+  // The review R2 of G1-5: a run whose check passed (`beforeRun`) asks again right before it sends (`beforePush`) when meanwhile the
+  // folder was found in ICTTJ's or the app went to the background (and back) – its pull may wait minutes for OneDrive (`Retry-After`).
+  it('przebieg w toku (pobieranie wstrzymane), a wybór tego samego folderu znalazł go w folderze ICTTJ: przed wysłaniem pyta od nowa, nic nie idzie', async () => {
+    budget(FOLDER)
+    // Checked while in front (the choice): the sync's runs of this stay ask no more before they pull.
+    expect(await choose(FOLDER)).toBe(true)
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    // „Synchronizuj teraz”: its check passed on the answer kept, its pull waits for OneDrive.
+    const gate = hold(/\/delta/)
+    const run = phone.syncNow()
+    await vi.waitFor(() => expect(gate.seen).toBe(1))
+    // On a computer the folder moved into ICTTJ's; on the phone „Zmień folder” – the same folder at its new place: refused.
+    drive.put(`${ICTJ}/journal.json`, JOURNAL)
+    drive.rename(FOLDER, NESTED)
+    drive.guard(ICTJ)
+    phone.changeFolder()
+    expect(await phone.chooseFolder(NESTED)).toBe(false)
+    expect(state().message).toBe(ictjFolderText(`${ICTJ}/journal.json`, true))
+    // The pull answered: the run sends nothing into ICTTJ's folder – it fails with the reason.
+    gate.release()
+    await run
+    expect(drive.writesInto).toEqual([])
+    await vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'error', message: ictjFolderText(`${ICTJ}/journal.json`, true) }))
+    expect(drive.read(`${NESTED}/${REC}`)).toBe(record('a'))
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(phone.pendingChanges()).toBe(1)
+  })
+
+  it('przebieg w toku (pobieranie wstrzymane), a aplikacja zeszła w tło i wróciła – folder przeniesiony w tym czasie do folderu ICTTJ: przed wysłaniem pyta od nowa, nic nie idzie', async () => {
+    budget(FOLDER)
+    expect(await choose(FOLDER)).toBe(true)
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    const gate = hold(/\/delta/)
+    const run = phone.syncNow()
+    await vi.waitFor(() => expect(gate.seen).toBe(1))
+    // The app leaves the front in the middle of the pull (iOS suspends it); meanwhile on a computer the folder moved into ICTTJ's;
+    // the app back in front, then OneDrive's answer.
+    front(false)
+    drive.put(`${ICTJ}/journal.json`, JOURNAL)
+    drive.rename(FOLDER, NESTED)
+    drive.guard(ICTJ)
+    front(true)
+    gate.release()
+    await run
+    expect(drive.writesInto).toEqual([])
+    await vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'error', message: ictjFolderText(`${ICTJ}/journal.json`, true) }))
+    expect(drive.read(`${NESTED}/${REC}`)).toBe(record('a'))
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(phone.pendingChanges()).toBe(1)
+  })
+
+  it('przebieg w toku (pobieranie wstrzymane), a aplikacja zeszła w tło (iOS ją wstrzymał) – folder przeniesiony w tym czasie do folderu ICTTJ: przed wysłaniem pyta od nowa, nic nie idzie', async () => {
+    budget(FOLDER)
+    expect(await choose(FOLDER)).toBe(true)
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    const gate = hold(/\/delta/)
+    const run = phone.syncNow()
+    await vi.waitFor(() => expect(gate.seen).toBe(1))
+    // The app leaves the front in the middle of the pull; the folder moves into ICTTJ's while iOS holds the app – OneDrive's answer
+    // comes before the app is back in front (the answer „outside” of the stay in front still kept).
+    front(false)
+    drive.put(`${ICTJ}/journal.json`, JOURNAL)
+    drive.rename(FOLDER, NESTED)
+    drive.guard(ICTJ)
+    gate.release()
+    await run
+    expect(drive.writesInto).toEqual([])
+    await vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'error', message: ictjFolderText(`${ICTJ}/journal.json`, true) }))
+    expect(drive.read(`${NESTED}/${REC}`)).toBe(record('a'))
+    expect(phone.pendingChanges()).toBe(1)
+  })
+
   it('inny folder, a zmiana czeka, bo folder budżetu leży w folderze ICTTJ: odmowa mówi, na co zmiana czeka – nie o sieci', async () => {
     drive.put(`${OTHER}/fi.json`, FI)
     await movedIn()
@@ -445,13 +518,42 @@ describe('H-5 (T626): zapamiętany folder FI znalazł się w folderze ICTTJ', ()
     expect(drive.read(`${NESTED}/${REC}`)).toBe(record('a'))
   })
 
-  it('tekst odmowy z liczbą, gdy zmiany czekają na przeniesienie folderu budżetu poza folder ICTTJ (inne powody – jak dotąd)', async () => {
+  // The review R2 of G1-5 (M-3 a): ICTTJ's journal in the budget's folder itself – moving that folder out of ICTTJ's would not help.
+  it('inny folder, a zmiana czeka, bo dziennik ICTTJ leży w samym folderze budżetu: odmowa mówi, że czeka na przeniesienie danych ICTTJ z folderu budżetu', async () => {
+    drive.put(`${OTHER}/fi.json`, FI)
+    budget(FOLDER)
+    expect(await choose(FOLDER)).toBe(true)
+    // The sync of the app before the restart asks no more (its interval – the only faked timer).
+    vi.clearAllTimers()
+    // On a computer ICTTJ's data folder set to the budget's (its journal beside fi.json) – the phone restarted.
+    drive.put(`${FOLDER}/journal.json`, JOURNAL)
+    drive.guard(FOLDER)
+    await launch()
+    await vi.waitFor(() => expect(state().sync.state).toBe('error'))
+    expect(state().sync.message).toBe(ictjFolderText(`${FOLDER}/journal.json`, false))
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(false)
+    expect(state().message).toBe(
+      '1 zmiana nie dotarła na OneDrive – folder się nie zmienił. Zmiana czeka na telefonie, aż dane ICT Trade Journal (journal.json) zostaną przeniesione z folderu budżetu na komputerze – albo wyloguj się, aby ją porzucić.'
+    )
+    // The folder and the copy as they were; nothing sent into the folder.
+    expect(state().folder?.path).toBe(FOLDER)
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(drive.writesInto).toEqual([])
+    expect(drive.files(OTHER)).toEqual(['fi.json'])
+  })
+
+  it('tekst odmowy z liczbą, gdy zmiany czekają na folder budżetu poza folderem ICTTJ albo na dane ICTTJ poza folderem budżetu (inne powody – jak dotąd)', async () => {
     const { unsentText } = await import('../../src/mobile/phone')
-    expect(unsentText(2, true)).toBe(
+    expect(unsentText(2, { inside: true })).toBe(
       '2 zmiany nie dotarły na OneDrive – folder się nie zmienił. Zmiany czekają na telefonie, aż folder budżetu zostanie przeniesiony poza folder ICT Trade Journal na komputerze – albo wyloguj się, aby je porzucić.'
     )
-    expect(unsentText(5, true)).toBe(
+    expect(unsentText(5, { inside: true })).toBe(
       '5 zmian nie dotarło na OneDrive – folder się nie zmienił. Zmiany czekają na telefonie, aż folder budżetu zostanie przeniesiony poza folder ICT Trade Journal na komputerze – albo wyloguj się, aby je porzucić.'
+    )
+    expect(unsentText(2, { inside: false })).toBe(
+      '2 zmiany nie dotarły na OneDrive – folder się nie zmienił. Zmiany czekają na telefonie, aż dane ICT Trade Journal (journal.json) zostaną przeniesione z folderu budżetu na komputerze – albo wyloguj się, aby je porzucić.'
     )
     expect(unsentText(2)).toBe('2 zmiany nie dotarły na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby je porzucić.')
   })
