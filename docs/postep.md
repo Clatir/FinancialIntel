@@ -5,60 +5,12 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (05.12.2026):** **1.21.2 wydane** (01.12.2026, PR #74 – grupa „Uwagi na później” po 1.21.1, W0–W4, T558–T561;
-wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczędzanie tokenów 2 (D107) scalone (PR #76).
-**Od 05.12.2026 praca autonomiczna (D108):** iPhone iD / iE wznowione, przed nimi lekcje i CI z RegulatedDay – kolejka niżej.
-
-## CI i zasady z RegulatedDay (D108–D111, T566–T569, 05.12.2026) – bez wersji
-
-- Zakres: `ci.yml` przebudowany (T566–T568), `scripts/ci-verdict.mjs`, `flaky.mjs`, `check-code.mjs` (z RD @ eb54cd3),
-  testy `ci-shape`, `ci-verdict`, `flaky`, `check-code`; reguły telefonu podzielone (+ pułapki i checklista UX z RD),
-  `testy.md`, `wydanie.md`, skill `etap`. Wykonawca Opus 5.5 · xhigh (23 min). Ścieżka krytyczna PR ok. 30 → 12–16 min
-  (do sprawdzenia na pierwszym biegu).
-- Testy: `npm test` 236 plików / 2360; 26 mutacji `ci.yml` i skryptów – wszystkie wychwycone.
-- **Przegląd:** R1 high (całość): 6 uwag – important 1 · nit 5; poprawione 4 (limit kroku testu aktualizacji z ponowieniem,
-  limit joba `ios`, `workflow_run` null w `same-tree`, publikowane pliki sprawdzane także dla sprawdzonego drzewa –
-  `windows-smoke` i `ios-sim` biegną zawsze), na później 2. R2 – poprawki sprawdzone testem `ci-shape`.
-- **Uwagi na później:** `check-code` – `(a+b)/c/v` w kodzie zminifikowanym brane za regex z flagą `v`; `//` w napisie
-  ucina resztę linii w sprawdzaniu źródeł.
-
-## Grupa 1.24.0 – dokowanie z ICTTJ i zapisy w tle na telefonie (IP15, IP24; D109; T600–T614, 05.12.2026)
-
-- Zakres: kopia folderu ICTTJ tylko do pobierania (`src/mobile/ictj/` – `getOnly`, wykrywanie `journal.json`, `cTag`),
-  `PhoneHost.ictjState` / `onIctj` / `ictjSetDir`, wspólne `ictjSnapshotOf`, dokowanie na telefonie (panel, arkusz,
-  Portfel XTB, meldunek, scenariusz), zapisy w tle (`background.ts`, `phoneWritesReady`). Wykonawca Opus 5.5 · max
-  (71 min) + poprawki xhigh (18 min).
-- Testy: `npm test` 256 plików / 2609, E2E telefonu 32, E2E komputera ictj / dock; mutacje granicy ICTTJ (plik ICTTJ
-  w lustrze, wysyłka do folderu ICTTJ) – czerwone.
-- **Przegląd:** R1 max (całość): 9 uwag – important 2 · nit 7; poprawione 9. Granica ICTTJ potwierdzona (zero zapisów,
-  żadnych plików ICTTJ w lustrze ani w pushu; te same liczby co komputer).
-- **Przegląd całości telefonu (D110, wzór RD `przeglad-telefonu.md`):** R1 xhigh (całe `src/mobile`): 9 uwag – important 4 ·
-  pre_existing 4 · nit 1; poprawione 9 + 2 z uwag na później (T615–T619). Granica ICTTJ potwierdzona drugi raz.
-- **Uwagi na później:** `endFirstRun` przed `stopSync` w `forgetMirror` / `signOut` (teoretyczny wyścig); sprawdzić na prawdziwym OneDrive wyszukiwanie `journal.json`, `parentReference.path`, `$select` z `cTag`.
-
-## Grupa 1.23.0 – ekrany iD + iE na telefonie (IP16–IP19, IP21, IP22; T580–T585, T590–T595, T598, 05.12.2026)
-
-- Zakres: Ładownia, Mapa gwiezdna (wykonawca Sonnet 5.5 · high, 25 min), Dowództwo, Wywiad, Ustawienia budżetu, bez
-  kreatora (Sonnet, 32 min), ujednolicenie (Sonnet, 11 min): reguły dotyku `html[data-phone]`, `Modal` = arkusz,
-  `useTapGuard` / `useTapOnce` / `useArmEcho` tylko na telefonie, `PhoneTip`, toasty nad menu, poprawka `QuickApp`.
-- Testy: `npm test` ok. 2550, E2E telefonu 30, E2E komputera wspólnych komponentów zielone; zrzuty w raporcie.
-- **Przegląd:** R1 high (całość): 8 uwag – important 4 · nit 4; poprawione 8 (w tym zgubiony `}` w `phone.css` po scaleniu
-  – nowy test nawiasów). R2 – poprawki sprawdzone testami (E2E podwójnego dotknięcia, szkicu, zaległych opłat).
-- **Uwagi na później:** reguła tabel obejmuje też `YearPlan` i `Payoff` – obejrzeć na urządzeniu; WebKit tylko w CI.
-
-## Grupa 1.22.0 – odporność telefonu (D110, T570–T579, T586–T589, T596–T597, 05.12.2026)
-
-- Zakres: poprawki z przeglądu telefonu RegulatedDay (P-1, P-2, P-3, P-5, P-11, P-13, P-14, P-21, P-37, T4373–T4375) –
-  IndexedDB, `base`/`sent`, id OneDrive, limity czasu, tło, wylogowanie, pierwsza kopia; klawiatura, rozmiar tekstu,
-  token w pęku kluczy (`FiNative.swift` – kompiluje tylko CI macOS). Wykonawcy: Opus 5.5 · xhigh (odporność 35 min,
-  klawiatura 23 min, poprawki R1–R3 ok. 60 min).
-- Testy: `npm test` 244 pliki / 2492, typecheck, E2E telefonu 17; każda poprawka z testem czerwonym bez niej (mutacje).
-- **Przegląd:** R1 xhigh (całość): 13 uwag – important 7 · pre_existing 2 · nit 4; poprawione 12, na później 1 (T-zapis).
-  R2 xhigh (poprawki R1): 6 uwag – important 6; poprawione 6. R3 xhigh (poprawki R2): 8 uwag – important 8; poprawione 8.
-  Dalszych rund nie ma (limit z D103) – zbieżność: uwagi R3 to coraz węższe przypadki brzegowe trybu „pamięć tylko w RAM”.
-- **Uwagi na później:** `firstSync` używa `c.graph` bez `Sleeper` (wylogowanie w trakcie pierwszej kopii może czekać na
-  Retry-After); kopia konfliktu `-telefon-` liczy się jako plik danych przy wstrzymywaniu usunięć; kopia bez folderu
-  z niewysłanymi zmianami odmawia wyboru także własnego folderu (mógłby ją wysłać); przegląd całości telefonu przed iE.
+**Stan (06.12.2026):** **1.24.0 wydane** (06.12.2026, PR #81, z `.ipa`) – praca autonomiczna z 05.12.2026 (D108):
+CI i zasady z RegulatedDay (PR #78), 1.22.0 odporność telefonu (PR #79), 1.23.0 ekrany iD + iE (PR #80), 1.24.0
+dokowanie z ICTTJ i zapisy w tle + przegląd całości telefonu (PR #81). Wpisy tych grup – archiwum `postep-od-1.15.4.md`
+(Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na iPhone'a kompletny (iA–iE).
+**Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive, tabele `YearPlan` / `Payoff`,
+klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
@@ -69,7 +21,7 @@ wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczę
 - **Node lokalnie:** systemowy 20.12 jest za stary (`check-node.mjs`) – na początek `PATH` folder
   `.tools\node-v24.21.0-win-x64` (łącze do `RegulatedDay\.tools`; Bash w piaskownicy przez łącze nie czyta – wtedy
   `/c/CC-Projekty/RegulatedDay/.tools/node-v24.21.0-win-x64`).
-- **iPhone iD / iE** – wznowione (D108, D109); dawny komunikat „Przed grupą iD” (21.10) w archiwum.
+- **iPhone iD / iE** – wydane w 1.23.0 i 1.24.0 (D108, D109); uwagi na później – wpisy grup w archiwum.
 - Odrzucone (D88): F32, F38, F39, F41, F43.
 
 ## Oszczędzanie tokenów 2 (D107, 30.11.2026) – bez wersji, bez CHANGELOG
@@ -120,5 +72,5 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **1.21.3-ci** | CI i zasady z RegulatedDay (D111, T566–T569) – bez wersji | Opus 5.5 | xhigh | 0,5 h | – | – | ✅ PR #78 |
 | **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 2 h | 1.22.0 | – | ✅ PR #79 |
-| **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1,5 h | 1.23.0 | – | 🔄 PR |
-| **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | 🔄 PR |
+| **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1,5 h | 1.23.0 | – | ✅ PR #80 |
+| **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ✅ PR #81 |
