@@ -63,3 +63,8 @@ paths:
 - Wiersz listy komputera z częściami o stałej szerokości (data, kwota, odznaki, stan) na telefonie ucina nazwę do zera –
   w `compact` dwie linie: nazwa i kwota, pod nimi dzień, stan i odznaki z zawijaniem (wzór `DeliveryRow` w
   `DockPanel`, 1.24.0); sprawdź zrzutem 390×844, nie tylko `smallTargets` i `fitsWidth`.
+- **Start i ekrany łączenia (1.24.5, T680, T683, T684):** `main.tsx` montuje ekrany obok `startPhone` (`mount(started)`); okno
+  (`Shell`) czeka na koniec startu i ustawienia telefonu (`windowReady` w `PhoneApp`) – nie wołaj `window.fi` przed końcem
+  startu. „Inny folder” → „Wróć” (`folderBack`, `backFromFolder`), także bez sieci. Przycisk, który pyta (jak
+  `SignOutButton`), zostaje na miejscu (wyłączony), pytanie idzie za nim – obok nic nie rośnie pod palcem; E2E
+  `phone-start-folder.spec.ts` (dwa dotknięcia `page.mouse.click` w to samo miejsce).

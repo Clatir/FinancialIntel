@@ -1,9 +1,13 @@
 /**
  * The phone's connecting screens (T307): the Microsoft account (the app registration's client id), the OneDrive folder
  * of the data and its first copy.
+ *
+ * G5-1 (the review of 1.24.0): the folder's screen reached by „Inny folder” has „Wróć” – also offline (U-4, T683); the first copy
+ * broken off offers „Wyloguj” beside „Spróbuj ponownie” and „Inny folder” (H-1, T680); the copy gone from the phone's storage is said,
+ * fetched again with „Pobierz ponownie” (T-4, D112 Q10, T682).
  */
 import { useState, type ReactNode } from 'react'
-import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, changeFolder, chooseFolder, retryFirstSync, signIn, usePhone } from '../phone'
+import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, backFromFolder, changeFolder, chooseFolder, copyGoneText, retryFirstSync, signIn, usePhone } from '../phone'
 import { SignOutButton } from './SignOut'
 
 function Frame({ step, title, children }: { step?: string; title: string; children: ReactNode }) {
@@ -87,10 +91,29 @@ export function SignInScreen() {
   )
 }
 
-export function FolderScreen() {
+/**
+ * The account and „Wyloguj” under a connecting screen – signed in whenever it shows, also when Microsoft did not say who (review R3 of
+ * 1.22.0: a copy left over asks to sign out).
+ */
+function AccountLine() {
   const account = usePhone((s) => s.account)
+  return (
+    <p className="mt-4 text-[12px] text-muted">
+      {account && (
+        <>
+          Konto: <span className="text-fg">{account}</span> ·{' '}
+        </>
+      )}
+      <SignOutButton testId="phone-signout" label={account ? 'wyloguj' : 'Wyloguj'} className="text-accent underline disabled:opacity-50" danger="ml-3 text-down underline" cancel="ml-3 text-accent underline" />
+    </p>
+  )
+}
+
+export function FolderScreen() {
   const current = usePhone((s) => s.folder)
   const busy = usePhone((s) => s.busy)
+  // Reached by „Inny folder” (U-4, T683): back to the window or the first copy's screen – the folder as it was, no network needed.
+  const back = usePhone((s) => s.folderBack != null)
   const [path, setPath] = useState(current?.path ?? DEFAULT_FOLDER)
   return (
     <Frame step="Krok 2 z 2" title="Folder danych na OneDrive">
@@ -106,24 +129,49 @@ export function FolderScreen() {
         spellCheck={false}
         data-testid="phone-folder"
       />
-      <button className="btn btn-accent h-[44px] w-full text-[14px]" disabled={busy} onClick={() => void chooseFolder(path)} data-testid="phone-folder-connect">
-        {busy ? 'Sprawdzanie…' : 'Połącz z folderem'}
-      </button>
-      <Message />
-      {/* Signed in whenever this screen shows – also when Microsoft did not say who (review R3 of 1.22.0: a copy left over asks to sign out). */}
-      <p className="mt-4 text-[12px] text-muted">
-        {account && (
-          <>
-            Konto: <span className="text-fg">{account}</span> ·{' '}
-          </>
+      <div className="flex gap-2">
+        {back && (
+          <button className="btn h-[44px] min-w-0 flex-1 text-[14px]" disabled={busy} onClick={backFromFolder} data-testid="phone-folder-back">
+            Wróć
+          </button>
         )}
-        <SignOutButton testId="phone-signout" label={account ? 'wyloguj' : 'Wyloguj'} className="text-accent underline" danger="text-down underline" cancel="ml-3 text-accent underline" />
+        <button className="btn btn-accent h-[44px] min-w-0 flex-[2] text-[14px]" disabled={busy} onClick={() => void chooseFolder(path)} data-testid="phone-folder-connect">
+          {busy ? 'Sprawdzanie…' : 'Połącz z folderem'}
+        </button>
+      </div>
+      <Message />
+      <AccountLine />
+    </Frame>
+  )
+}
+
+/** The whole copy gone from the phone's storage (T-4, D112 Q10, T682): what is lost, „Pobierz ponownie” – never copied anew unseen. */
+function CopyGoneScreen() {
+  const folder = usePhone((s) => s.folder)
+  return (
+    <Frame title="Kopia folderu zniknęła">
+      <p className="mb-3 text-[13px] leading-snug text-fg" data-testid="phone-copy-gone">
+        {copyGoneText(folder?.path ?? '')}
       </p>
+      <div className="flex gap-2">
+        <button className="btn btn-accent h-[44px] min-w-0 flex-1 text-[14px]" onClick={() => void retryFirstSync()} data-testid="phone-copy-gone-retry">
+          Pobierz ponownie
+        </button>
+        <button className="btn h-[44px] min-w-0 flex-1 text-[14px]" onClick={changeFolder}>
+          Inny folder
+        </button>
+      </div>
+      <AccountLine />
     </Frame>
   )
 }
 
 export function FirstSyncScreen() {
+  const gone = usePhone((s) => s.copyGone)
+  return gone ? <CopyGoneScreen /> : <FirstCopyScreen />
+}
+
+function FirstCopyScreen() {
   const sync = usePhone((s) => s.sync)
   const folder = usePhone((s) => s.folder)
   const clientId = usePhone((s) => s.clientId)
@@ -173,6 +221,8 @@ export function FirstSyncScreen() {
               Inny folder
             </button>
           </div>
+          {/* No copy under way now: signing out is at once (H-1, T680 – the copy broken off at a start offers the way out too). */}
+          <AccountLine />
         </>
       )}
     </Frame>

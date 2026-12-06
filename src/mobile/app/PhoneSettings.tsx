@@ -238,7 +238,8 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
         <Row label="Folder na OneDrive">
           <span className="text-fg">{folder?.path ?? '—'}</span>
         </Row>
-        {/* „Wyloguj” asks first (T576): its question and „Anuluj” each on a line of their own. */}
+        {/* „Wyloguj” asks first (T576): its question and „Anuluj” each on a line of their own; „Wyloguj” stays where it was (disabled) –
+            „Inny folder” never grows under a double tap's second touch (U-4, T684). */}
         <div className="flex flex-wrap gap-2 pt-2">
           <button className="btn h-[40px] flex-1 justify-center text-[13px]" onClick={changeFolder}>
             Inny folder

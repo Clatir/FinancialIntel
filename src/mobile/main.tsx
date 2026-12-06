@@ -1,7 +1,11 @@
 /**
  * The phone's start (T307): the host (`window.fi`) first – the computers' renderer reads it when its modules load –,
- * then the mirror, the account and the folder (`phone.ts`), then the screens – with the phone's „Rozmiar tekstu” on the
- * page before the first of them (T578).
+ * then the mirror, the account and the folder (`phone.ts`) and the screens beside it – with the phone's „Rozmiar tekstu” on
+ * the page before the first of them (T578).
+ *
+ * H-1 of the review of 1.24.0 (T680, as RegulatedDay src/mobile/main.tsx): the screens are mounted beside the start, never after
+ * it – a start that takes long (the phone's database slow to open, a first copy broken off going on) shows its phase („Uruchamianie…”,
+ * the first copy's progress), not a blank page; the window's own parts wait for the start's end (`mount`).
  */
 import { createPlatform } from './platform'
 import { startKeyboard } from './keyboard'
@@ -20,12 +24,11 @@ setPhoneHost(host)
 void (async () => {
   // Read beside the start, waited for a moment at most: a read of the phone's values that does not answer never keeps the page blank.
   const textSize = loadTextSize(platform.kv)
-  try {
-    await startPhone(host, platform)
-  } catch (e) {
+  // Never rejected: a start that failed is said on the sign-in's screen.
+  const started = startPhone(host, platform).catch((e: unknown) => {
     console.error('start', e)
     usePhone.setState({ phase: 'signin', message: e instanceof Error ? e.message : String(e) })
-  }
+  })
   const [{ mount }] = await Promise.all([import('./app/PhoneApp'), textSize])
-  mount()
+  mount(started)
 })()

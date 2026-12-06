@@ -14,13 +14,14 @@ import { useMachine } from '@renderer/store/machine'
 import { useFuture } from '@renderer/features/radar/future'
 import { eveningNow } from '@renderer/features/evening/state'
 import { plnText } from '@renderer/components/fields'
-import { planNotifications } from '../phone'
+import { NOTICE_PLANNED_KEY, NOTICE_SENT_KEY, planNotifications } from '../phone'
 import { phoneHost } from '../hostRef'
 
 /** Days planned ahead (today counts). */
 const PLAN_DAYS = 7
-const SENT_KEY = 'fi.notify.sent'
-const PLANNED_KEY = 'fi.phone.planned'
+/** Forgotten when signing out (H-4, T681 – `phone.ts`). */
+const SENT_KEY = NOTICE_SENT_KEY
+const PLANNED_KEY = NOTICE_PLANNED_KEY
 /** The notifier checks every minute: the keys due within two are its as sent already. */
 const DUE_AHEAD_MS = 120_000
 const DUE_EVERY_MS = 30_000

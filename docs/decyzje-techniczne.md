@@ -288,6 +288,26 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   własny tekst – propozycja słowa). Pasek zaznaczonych: słowo ma osobny toast „Zapamiętano słowo …” z „Cofnij” (cofa
   tylko regułę, decyzje zaznaczonych zostają), toast „Ustawiono dla N.” bez dopisku o słowie; odmowa słowa – dalej
   w dopisku.
+- **T680** (06.12.2026, H-1) Start telefonu nie czeka na pierwszą kopię: `startPhone` puszcza przerwaną kopię w tle (`void
+  runFirstSync`), a `main.tsx` montuje ekrany obok startu (jak RD) – po tekście (T578), bez czekania na `startPhone`
+  (`mount(started)`, start nigdy nie odrzuca – porażka to ekran logowania z powodem). Okno (`Shell`) dopiero po końcu startu
+  i odczycie ustawień telefonu (`windowReady`: zgłaszanie użycia, `loadMachinePrefs` – ukryte kwoty od pierwszej klatki);
+  do tego „Uruchamianie…”. Ekran „Pobieranie przerwane” ma też „wyloguj” (bez kopii w toku – od razu).
+- **T681** (06.12.2026, H-4) Wylogowanie po usunięciu logowania: `Ctx.signedOut` (plan okna przed przeładowaniem nic nie
+  planuje – `planNotifications`), `notifications.plan([])` (anuluje wszystkie zaplanowane), z pamięci okna
+  `fi.phone.planned` i `fi.notify.sent` (`NOTICE_*_KEY` w `phone.ts`); porażka – konsola, wylogowanie idzie dalej.
+- **T682** (06.12.2026, T-4, D112 Q10) Znak pełnej kopii `fi.phone.copied` (id folderu; tylko nad bazą, nie w pamięci):
+  po udanej pierwszej kopii i przy starcie z pełną kopią (kopie sprzed znaku). Start z bazą, wybrany folder ze znakiem,
+  a w bazie nic z kopii (`leftOver` – ani pliku, ani `lastPull`) – `copyGone`: ekran „Kopia folderu zniknęła”
+  (`copyGoneText`) z „Pobierz ponownie” (dopiero wtedy kopia; znak zdjęty – przerwana idzie dalej jak zwykła), „Inny
+  folder”, „wyloguj”; bez samoczynnego wznowienia. Znak znika z kopią porzuconą celowo (`forgetMirror`, wylogowanie,
+  czyszczenie `DROP_KEY`).
+- **T683** (06.12.2026, U-4) „Inny folder” pamięta ekran, z którego przyszedł (`folderBack`: okno albo pierwsza kopia);
+  „Wróć” (`backFromFolder`) bez sieci, nie w trakcie wyboru (`busy`); znika, gdy `chooseFolder` usuwa kopię (inny folder,
+  kopia bez folderu – przed `forgetMirror`), i przy każdej pierwszej kopii. Pierwszy wybór folderu – bez „Wróć”.
+- **T684** (06.12.2026, U-4) `SignOutButton` przy pytaniu zostaje na swoim miejscu (wyłączony, `aria-expanded`), pytanie
+  i „Anuluj” idą za nim – nic obok nie rośnie pod palcem (drugie dotknięcie trafia w wyłączony przycisk, nie w „Inny
+  folder”). Bez `useArmEcho`: potwierdzenie nigdy nie zajmuje miejsca przycisku.
 - **T685** (06.12.2026, S-1) `capacitorHttp` (token: odnowienie w przebiegu, „Zaloguj w Microsoft”) z limitem jak
   `fetchHttp`: natywnemu HTTP `connectTimeout` i `readTimeout` = `REPLY_MS` (bez nich Capacitor czeka 600 s) i niezależnie
   od wtyczki własny zegar `REPLY_MS` + 1 s na 4 KiB treści → `TimeoutError` (późna odpowiedź wtyczki bez skutku). Przebieg,

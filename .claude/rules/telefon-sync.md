@@ -28,7 +28,8 @@ paths:
    polski `StorageError`, `retry()` po powrocie. Test: atrapa z `dead = true` (RD `tests/mobile/fakeIdb.ts`,
    `idb-reopen.test.ts`).
 2. **Nieudana paczka zapisu IDB (RD P-3, T4400, T4401, T4419):** odrzucone ścieżki wracają do `pending`; `deltaLink`
-   i foldery zapisywane dopiero po `flushed()`; `navigator.storage.persist()` i komunikat „kopia zniknęła” (RD D851).
+   i foldery zapisywane dopiero po `flushed()`; `navigator.storage.persist()` i komunikat „kopia zniknęła” (RD D851;
+   FI od 1.24.5 – T682, niżej).
 3. **Fałszywe kopie `-telefon-…` (RD P-2, T4406, T4407, T4422):** po zgubionej odpowiedzi PUT następny przebieg widzi
    „cudzą” wersję własnego pliku. Wzorzec: skróty `base` / `sent` (SHA-1, `sent` utrwalony przed PUT) – wersja równa
    jednemu z nich to nie konflikt. Test: PUT z utraconą odpowiedzią – i PUT zapisany z odpowiedzią 5xx (`failAfter`, T637).
@@ -179,3 +180,12 @@ paths:
 - `Retry-After` > `RETRY_WAIT_MAX_S` (120 s) kończy zapytanie od razu; czas niesie `GraphError.retryAfterMs` – przerwa
   harmonogramu to dłuższa z obu, najwyżej `RETRY_AFTER_MAX_MS` (15 min); wtedy i powrót do przodu czeka (`throttledUntil`).
   Pułapka: nowy wyzwalacz przebiegu automatyczny – przez `tick` / `later`, nie gołe `syncNow()`.
+## Start, kopia zniknęła, wylogowanie (1.24.5, G5-1 – T680–T684)
+
+- `startPhone` nigdy nie czeka na pierwszą kopię (`void runFirstSync`), ekrany montowane obok startu (`main.tsx`) – testy
+  po `launch()` czekają na koniec kopii (`copied()` w `phone.test.ts`), nie na sam start.
+- Znak pełnej kopii `fi.phone.copied` (tylko nad bazą): baza bez niczego z kopii przy znaku wybranego folderu – `copyGone`,
+  „Pobierz ponownie”; znak zdejmuje każde celowe porzucenie kopii (`forgetMirror`, wylogowanie, `DROP_KEY`) i samo
+  „Pobierz ponownie”. Pułapka: nowa droga czyszczenia kopii musi zdjąć znak – inaczej przerwana kopia po niej mówi „zniknęła”.
+- Wylogowanie (po usunięciu logowania): `signedOut`, `notifications.plan([])`, z `localStorage` `NOTICE_PLANNED_KEY` /
+  `NOTICE_SENT_KEY` (T681).
