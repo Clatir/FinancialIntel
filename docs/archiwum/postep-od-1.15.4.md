@@ -1108,3 +1108,60 @@ na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfik
 | G3-2 | E3-2 (D112 Q4: roczna boja pomijana tylko z zapłatą w 12 mies., wpływy nigdy), E3-3, E3-4 (operacje z datą po dziś – T421), E1-6 (Q11: „Przyjęte koszty” 0 = brak) | `wykonawca-opus` · max | T652–T655 |
 | G3-3 | R1-1 (Q2: zbiorcza zmiana rodzaju zachowuje znak wpływu, pomija z licznikiem), R1-2 (Q3: edytor odmawia zmiany rodzaju zadokowanej) | `wykonawca-opus` · max | T656–T657 |
 | G3-4 | E1-1 (kolejność kontenerów), E1-3 (porównanie z limitem zanurzenia w groszach), E2-5 („Połącz płatności” z „Cofnij”) | `wykonawca-opus` · max | T658–T660 |
+
+### Grupa 1.24.5 – G5 telefon: ekrany i start (H-1, H-4, T-4, U-4, S-1, S-4, T-3, X-1…X-9, U-3, U-7; D112 Q8–Q10, Q12; T680–T699)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh / high w 4 drzewach (22–49 min) + poprawki R1 (18 min), R2 (18 min),
+  R3 w sesji głównej. Zrzuty przed / po w raporcie.
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu (Chromium); E2E telefonu padają na błędzie strony (T688).
+- **Przegląd:** R1 xhigh (całość G5): 8 uwag – important 1 · nit 7; poprawione 8. R2 xhigh (poprawki R1): 9 uwag –
+  important 2 · pre_existing 1 · nit 6; poprawione 9. R3 xhigh (poprawki R2): 5 uwag – important 3 · pre_existing 1 ·
+  nit 1; poprawione 3, na później 2. Dalszych rund nie ma (D103) – uwagi R3 to coraz węższe przypadki wylogowania.
+- **Uwagi na później:** sonda `/me` przy logowaniu z błędem pomija sprawdzenie innego konta (pre_existing, częstsze z limitem
+  30 s); odczyt krzywej majątku po przebudowie wykresu bez nowych punktów zostaje na wybranym tygodniu; `resumeFirstSync`
+  w trakcie wylogowania / `sendFirst` (flaga `Ctx.leaving`); wyszukiwanie ICTTJ z ekranu bez `maxWaitS`; „Wyloguj” w trakcie
+  pobierania (przerywanie `pull`); `RootGoneError` bez własnego zegara; 429 z endpointu tokenu i `Retry-After` jako data;
+  `telefon-sync.md` blisko limitu (197/200 linii); X-6 jaśniejszy także `text-muted` na telefonie; Killzones obrócone na
+  telefonie (X-9); „Zakończ zaznaczanie” przewija się z listą; Wydatki w czasie – przesunięty wiersz (pre_existing).
+
+### Grupa 1.24.4 – G4 import (I1-1…I1-5, I2-3, I2-4, I2-5, I2-7; D112 Q5, Q6; T665–T676)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh w 3 drzewach (15–18 min) + poprawki R1 (Opus xhigh 14 min).
+- Zmiana zachowania (Q5): plik bez numeru rachunku nie przenosi operacji między kontami (B35 tylko z numerem albo przy
+  równych zapisanych numerach obu kont); testy B35 / AF-9 dostały numer rachunku.
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; mutacje każdej poprawki.
+- **Przegląd:** R1 xhigh (całość G4): 9 uwag – important 3 · nit 6; poprawione 7 (w tym ścieżka pliku zamiast „importuj
+  mimo to” – T674). R2 xhigh (poprawki R1): 10 uwag – important 1 · pre_existing 1 · nit 8; poprawione 2 (podział przy
+  zmianie kategorii, podpowiedź wiersza), na później 8.
+- **Uwagi na później:** `financeOf` porównuje surowy `share` (te same kwoty inaczej zapisane = zmiana); `HistoryUnreadableError`
+  gubi errno w main.log; `UNKNOWN` (OneDrive offline) bez tłumaczenia i ponowień; „Odczytaj historię jeszcze raz” bez
+  blokady w trakcie odczytu; czytelnicy `withRetry` dobiegają w tle po przerwaniu; `reimportAsk.doubt` nie liczony od
+  nowa przy tym samym podpisie planu; `patternWarning` – próbka 'qx zv'; test źródła `g4-r1-import-source` poza
+  `*-fixes`; numer rachunku dla kont CSV (usunąłby I1-2 u źródła); I2-6 (cel wpłaty przy słowie z paska); skrzynka
+  „Wróciły po usunięciu” milczy przy nieczytelnej historii; punkt odbioru IM.11 – dwa toasty (T676).
+
+### G4 – import (1.24.4) – kontrakt
+
+Opisy: `docs/przeglad-1.24.0/obszary/I1.md`, `I2.md`; próby `docs/przeglad-1.24.0/proby/I1|I2/*.txt`. Kroki
+w osobnych drzewach od gałęzi g3; styk: `reconcile.ts` tylko w G4-1.
+
+| Krok | Zakres | Wykonawca | T |
+| --- | --- | --- | --- |
+| G4-1 | Najpierw test-wzorzec kluczy wierszy mBanku i `inny_bank.csv` (zamraża klucz, I1-3); I1-3 siatka (Q6: > 50 % wierszy pliku z parą data + kwota + konto wśród istniejących → import staje z pytaniem); I1-2 (Q5: bez przenoszenia między kontami bez pewnego rachunku – druga operacja + „do sprawdzenia” w panelu duplikatów); I2-4 (`inflowKind` w `proposalSig`) | `wykonawca-opus` · xhigh | T665–T669 |
+| G4-2 | I1-1 (wzorzec i klucz kontrahenta w tej samej postaci, test przez `findRule`; T508 do rejestru), I1-4 (flagi `g`/`y` odrzucane, wzorzec łapiący prawie wszystko – ostrzeżenie), I1-5 (niezamknięty cudzysłów – wiersz w pominiętych) | `wykonawca-opus` · xhigh | T670–T673 |
+| G4-3 | I2-3 (błąd odczytu historii usunięć = ostrzeżenie i wstrzymanie, nie „brak usunięć”), I2-5 (zmiana finansującego widoczna w „Zastosuj do historii”), I2-7 (słowa kluczowe z „Cofnij”) | `wykonawca-opus` · xhigh | T674–T677 |
+
+Pułapki: nowy test store'u / czysty moduł renderera → `tsconfig.web.json` `include`/`exclude`; teksty widoczne dla
+użytkownika – po polsku, w duchu istniejących komunikatów importu.
+
+### G5 – telefon: ekrany i start (1.24.5) – kontrakt
+
+Opisy: `docs/przeglad-1.24.0/obszary/{H,S,U,X,T}.md`. Drzewa od gałęzi grupy (po G4); zrzuty 390×844 przed / po do
+raportu (`/tmp/g5-shots/`); WebKit tylko w CI.
+
+| Krok | Zakres | Wykonawca | T |
+| --- | --- | --- | --- |
+| G5-1 | H-1 (`mount()` przed `startPhone`, pierwsza kopia w tle – jak RD), H-4 (wylogowanie zdejmuje powiadomienia), T-4 (Q10: „kopia zniknęła” z „Pobierz ponownie”, kod + test), U-4 („Inny folder” z „Wróć”, osłona drugiego dotknięcia) | `wykonawca-opus` · xhigh | T680–T684 |
+| G5-2 | S-1 (limit czasu zapytań o token), S-4 (przerwy po porażkach nie omijane taktem i zmianą, `Retry-After` honorowane), T-3 (E2E telefonu padają na błędzie strony) | `wykonawca-opus` · xhigh | T685–T688 |
+| G5-3 | X-1 (Q8: pasek zmian zbiorczych w jednej linii, szczegóły w arkuszu), X-2 (cisza nocna – komunikat w wielu liniach, przewinięcie do pola), U-3 / X-3 (Q9: skróty klawiatury ukryte na telefonie, „Zapisz i następny” w stopce), U-7 (nazwy i role dostępności) | `wykonawca-opus` · high | T689–T693 |
+| G5-4 | X-4…X-9 (Q12: jedna liczba meldunków, kontrast `text-dim` ≥ 4,5 : 1, nagłówki zwijane przy przewijaniu, pola dotyku paska ≥ 44 pt, tabele Wywiadu od najnowszego miesiąca, czytelne opisy wykresów) | `wykonawca-opus` · high | T694–T699 |
