@@ -26,7 +26,12 @@ paths:
 ## Niezmienniki
 - Stany warstw nigdy nie są zapisywane – `computeFleet` (`calc/fleet.ts`) liczy je z rekordów deterministycznie.
   Suma warstw = suma sald kont każdego dnia (`layersSum(state) === state.total`) – pilnuje `tests/unit/fleet.test.ts`.
-- Kwoty w groszach (liczby całkowite, PLN); podział z resztą w ostatniej części (`splitEvenly`).
+  **Kolejność list wejścia nie zmienia wyniku:** silnik sortuje sam (operacje `sortedOps`, cele, plany, dokowania),
+  kontenery po id (`containersInOrder`, T658 – pensja mniejsza niż odkładki: pierwszy bierze pierwszy; także
+  `monthAhead`). **Pułapka (E1-1):** lista okna (`listOf`) dopisuje rekord przywrócony „Cofnij” albo z OneDrive na koniec.
+- Kwoty w groszach (liczby całkowite, PLN); podział z resztą w ostatniej części (`splitEvenly`). Próg w procentach
+  porównuj w liczbach całkowitych (linia zanurzenia – `overLoadLine`, T659: 2 200 z 4 000 zł przy 55 % to w ułamku
+  55,00000000000001 %); `pct` tylko do pokazania.
 - Daty warszawskie (`calc/dates.ts`); dni robocze z polskimi świętami (`isWorkingDay`) tylko w `addWorkingDays`.
 - Każda reguła ma test na przykładzie ze specyfikacji; każda poprawka – test, który bez niej pada.
 - Nowe zachowanie wchodzi od dnia przejścia zapisanego w danych (`settings.household.since`, `settings.household.assignFrom`,

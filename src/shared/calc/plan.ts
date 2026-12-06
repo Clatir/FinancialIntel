@@ -8,7 +8,7 @@ import { envelopeKind, type Category, type EnvelopeKind } from '../schema/budget
 import type { Container, Goal, MonthPlan, Transaction } from '../schema/records'
 import { counterpartyKey } from '../import/classify'
 import { addMonths, dayOfMonth, daysBetween, daysInMonth, firstDayOf, monthOf, monthRange, monthsBetween } from './dates'
-import { activeIn, amountIn, coverMoves, cyclePosition, goalInstallment, monthlyWeight, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
+import { activeIn, amountIn, containersInOrder, coverMoves, cyclePosition, goalInstallment, monthlyWeight, overLoadLine, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
 import { byPriority } from './goals'
 import { coveredMonths, firstFullOf, historyStart, monthsBefore } from './history'
 import { financedBy } from './household'
@@ -594,7 +594,8 @@ export function monthAhead(o: {
   const paid = new Map<string, Set<string>>()
   for (const t of o.fleet.tanks) if (t.paidDue) paid.set(t.containerId, new Set([t.paidDue]))
   const saved = new Map(o.fleet.goals.map((g) => [g.id, g.amount]))
-  const fees = o.containers.filter((c) => c.cycleMonths > 1)
+  // The engine's order (T658): by id, whatever the list's – the salary short of the tanks, the same fee takes first.
+  const fees = containersInOrder(o.containers).filter((c) => c.cycleMonths > 1)
   const rated = byPriority(o.goals.filter((g) => !g.archived && g.deadline))
   // The fees due in `m` and not paid yet: paid on their day from their tanks (a tank short of it – empty after).
   const payDue = (m: string) => {
@@ -914,9 +915,10 @@ export function simulateCargo(
   change: { add?: Pick<Container, 'amount' | 'cycleMonths'> & { schedule?: readonly number[] | null }; drop?: string; amount?: { id: string; to: number } }
 ): CargoSimulation {
   const live = o.containers.filter((c) => activeIn(c, o.month))
+  // As the engine's load line (T659): the % only shown, above the line in whole numbers – a mass exactly at it is not.
   const mass = (monthly: number) => {
     const pct = o.salary && o.salary > 0 ? (monthly / o.salary) * 100 : null
-    return { monthly, pct, over: pct != null && pct > o.limitPct }
+    return { monthly, pct, over: overLoadLine(monthly, o.salary, o.limitPct) }
   }
   const weight = (c: Container) => monthlyWeight(c, o.month)
   const before = sum(live.map(weight))
