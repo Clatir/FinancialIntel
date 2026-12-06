@@ -31,7 +31,8 @@
  * month: the payments first, the month's low point after them.
  *
  * G3 (T652, T653 – E3-2, D112 Q4): a yearly buoy is left out of the months spending the 12-month average only when that
- * average holds its payment (`yearlyInAverage`) – never one of money in, never in this month's rest (it spends its plan).
+ * average holds its payment (`yearlyInAverage`; one made before the buoy was too – R1) – never one of money in, never in
+ * this month's rest (it spends its plan).
  */
 import type { Settings } from '../schema/settings'
 import type { Container, Goal, MonthPlan, Scheduled, Transaction } from '../schema/records'
@@ -308,11 +309,12 @@ export function loanFlowsOf(fleet: Pick<FleetState, 'loans' | 'today' | 'month'>
 /**
  * The yearly buoys of money out the history's average costs hold already (T497 narrowed by D112 Q4 – T652): with the
  * average of 12 full months (`costs` from the history – T27), a buoy one of whose days was paid in the months it reads
- * (`paymentsBetween` – an operation made from the day or the bank's matched to it, dated in one of them) by a cost of the
+ * (`paymentsBetween` – an operation made from the day or the bank's matched to it, dated in one of them; an anniversary
+ * before its first day too: a buoy made after its payment has the next term as its first day – G3 R1) by a cost of the
  * average (`costOf` – an expense, not of a goal's money, not to be refunded): that payment is spread over those months,
  * so the months spending the average never count it again (T276). Never a buoy of money in – the income is the work's
- * median, a bonus once a year is not in it –, nor one not paid there: a new one, one ticked off without an operation,
- * one paid only before those months (the average does not hold it).
+ * median, a bonus once a year is not in it –, nor one not paid there: a new one never paid, one ticked off without an
+ * operation, one paid only before those months (the average does not hold it).
  */
 export function yearlyInAverage(fleet: Pick<FleetState, 'costs' | 'historyMonths' | 'month' | 'today'>, scheduled: readonly Scheduled[], transactions: readonly Transaction[]): Set<string> {
   const out = new Set<string>()

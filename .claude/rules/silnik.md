@@ -166,6 +166,9 @@ paths:
   (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0). Roczna boja wydatku (T497 zawężona – D112 Q4,
   T652–T653) poza miesiącami wydającymi średnią z 12 pełnych miesięcy tylko z zapłatą w nich (`yearlyInAverage`: operacja
   z boi albo dopasowana – `paymentsBetween`, koszt – `costOf`); resztka tego miesiąca liczy ją zawsze; boja wpływu – zawsze.
+  **Pułapka (G3 R1):** boję zakłada się zwykle po zapłacie, z następnym terminem – zapłaty szuka też rocznica sprzed
+  pierwszej daty (`anniversariesBefore`, reguła Radaru, z operacji niewziętych przez terminy; nie w Radarze), inaczej
+  wydatek liczy się dwa razy (średnia i boja).
 
 ## Wydajność
 - Pamięć po rekordzie albo liście w `WeakMap` (`sortedOps`, `partsOf`, `costsByMonth`, `payeeKey`, `pastStates`); wyniki

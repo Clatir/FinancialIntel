@@ -9,6 +9,9 @@
  *   payment before those months or one not a cost (to be refunded) is no such payment. A buoy of money in – never.
  * - T653: this month's rest spends its plan, not the average – a yearly day of this month (or a late one) counts in it;
  *   the course's months and the forecast's later years leave out the ones the average holds.
+ * - R1 (T652): a buoy is usually made after its payment, its first day the next term – its anniversaries before that day
+ *   find the payment the average holds too (the Radar's rule, from the operations none of the Radar's days took); with
+ *   only its own days it counted in the course and each year of the forecast on top of the average (paid twice).
  * The reviewer's probe `_proba-E3-yearly-income-buoy` and the verifier's `_proba-W4-e3` (the observation of a new yearly
  * expense never paid) among the cases.
  */
@@ -190,5 +193,66 @@ describe('E3-2: prognoza wieloletnia przy 14 miesiącach historii (próba weryfi
     expect(nets([insurance('2027-03-15')]).map((v, i) => v - plain[i]!)).toEqual([1, 2, 3, 4, 5].map((n) => -n * zl(1200)))
     const paid = [insurancePaid('2026-03-14')]
     expect(nets([insurance('2025-03-15')], paid)).toEqual(nets([], paid))
+  })
+})
+
+describe('G3-2 R1 (T652): roczna boja założona po zapłacie – pierwszy termin za rok, zeszłoroczna zapłata jest w średniej', () => {
+  const paid = [insurancePaid('2026-03-14')]
+
+  it('historia 2025-11 … 2026-10, PZU −1 200 zł 14.03.2026; 4.11.2026 boja „OC auta” −1 200 zł od 15.03.2027 – pominięta w kursie i w marcach lat 2–5 prognozy', () => {
+    const s = insurance('2027-03-15')
+    const { f, ci, fi, transactions } = run([s], paid)
+    // The months the average reads (2025-11 … 2026-10) hold the payment: 12 × 3 000 zł + 1 200 zł.
+    expect(f.historyMonths.slice(-12)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'])
+    expect(f.costs).toEqual({ average: zl(3100), months: 12, source: 'history' })
+    // The premise: the Radar has no day of it before its first one – the payment of 14.03.2026 closes none of its days.
+    expect(scheduledDays([s], transactions, TODAY, '2025-11-01', '2026-10-31')).toEqual([])
+    expect([...yearlyInAverage(f, [s], transactions)]).toEqual([s.id])
+    expect(ci.extras.get('2027-03')).toBeUndefined()
+    for (const y of [2028, 2029, 2030, 2031]) expect(fi.later.get(`${y}-03`)).toBeUndefined()
+    const nets = (scheduled: Scheduled[]) => forecast(run(scheduled, paid).fi, 'base', flat, 5).years.map((y) => y.net)
+    expect(nets([s])).toEqual(nets([]))
+  })
+
+  it('termin tego miesiąca (20.11.2026, zapłata 20.11.2025 – w średniej): w resztce listopada 2026 (T653), w listopadzie 2027 i dalej nie', () => {
+    const s = insurance('2026-11-20')
+    const { ci, fi } = run([s], [insurancePaid('2025-11-20')])
+    expect(ci.extras.get('2026-11')).toEqual(OUT)
+    expect(ci.extras.get('2027-11')).toBeUndefined()
+    expect(fi.later.get('2028-11')).toBeUndefined()
+  })
+
+  it('kontrola: nowy roczny wydatek bez zapłaty w miesiącach średniej – dalej liczony (inna nazwa, poza ±3 dni, tylko przed nimi)', () => {
+    const cases: Transaction[][] = [
+      [],
+      [insurancePaid('2026-03-14', { counterparty: 'ZALANDO' })],
+      [insurancePaid('2026-03-11')],
+      [insurancePaid('2025-03-14')]
+    ]
+    for (const extra of cases) {
+      const s = insurance('2027-03-15')
+      const { f, ci, fi, transactions } = run([s], extra)
+      expect([...yearlyInAverage(f, [s], transactions)]).toEqual([])
+      expect(ci.extras.get('2027-03')).toEqual(OUT)
+      expect(fi.later.get('2028-03')).toEqual(OUT)
+    }
+  })
+
+  it('jedna operacja – jeden termin: zapłatę bierze termin istniejącej boi (jak w Radarze), nie wcześniejsza rocznica nowej – ta liczona', () => {
+    // The new one's anniversary (13.03.2026) is a day closer to the payment and comes first by the date – still the
+    // existing one's day (15.03.2026) has it: the Radar's days first, the anniversaries from what is left.
+    const fresh = insurance('2027-03-13')
+    const old = insurance('2025-03-15', { name: 'OC auta stare' })
+    const { f, ci, fi, transactions } = run([fresh, old], paid)
+    expect(scheduledDays([fresh, old], transactions, TODAY, '2026-03-01', '2026-03-31')).toMatchObject([{ scheduled: old, date: '2026-03-15', state: 'done', matched: true }])
+    expect([...yearlyInAverage(f, [fresh, old], transactions)]).toEqual([old.id])
+    expect(ci.extras.get('2027-03')).toEqual(OUT)
+    expect(fi.later.get('2028-03')).toEqual(OUT)
+  })
+
+  it('wpływ założony po zapłacie (premia od 10.03.2027, wypłacona 11.03.2026) – nadal liczony: wpływów nie pomijamy', () => {
+    const { ci, fi } = run([bonus('2027-03-10')], [tx('2026-03-11', zl(5000), { kind: 'income', categoryId: null, counterparty: 'Pracodawca' })])
+    expect(ci.extras.get('2027-03')).toEqual({ out: 0, in: zl(5000) })
+    expect(fi.later.get('2028-03')).toEqual({ out: 0, in: zl(5000) })
   })
 })
