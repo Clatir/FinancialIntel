@@ -57,19 +57,25 @@ const containerCostsMemo = new WeakMap<readonly Transaction[], ReadonlyMap<strin
 
 /**
  * The net costs (`costOf`) of each container's payments month by month – the taken loans' share of the average costs
- * (`courseInputOf`, T486) reads it on every engine run without walking the history again. Shared, never to be changed.
+ * (`courseInputOf`, T486) reads it on every engine run without walking the history again. By the lines (T651, E2-2): each
+ * line of an expense is its container's (the line's own, else the operation's – as `paymentsIndex` reads them), with its
+ * net cost as `costOf` counts it – a line a household member finances or one paid from a goal's money is no cost; so a
+ * loan's installment on one line of a split expense is in the loan's share once, and a line with another container is
+ * never the loan's. Shared, never to be changed.
  */
 export function containerCostsByMonth(transactions: readonly Transaction[]): ReadonlyMap<string, ReadonlyMap<string, number>> {
   const memo = containerCostsMemo.get(transactions)
   if (memo) return memo
   const out = new Map<string, Map<string, number>>()
   for (const t of transactions) {
-    if (t.containerId == null) continue
-    const c = costOf(t)
-    if (!c) continue
-    const m = monthOf(t.date)
-    const by = out.get(t.containerId) ?? out.set(t.containerId, new Map()).get(t.containerId)!
-    by.set(m, (by.get(m) ?? 0) + c)
+    // `costOf`'s operations: an expense not paid from a goal as a whole; another kind with a container – none.
+    if (t.kind !== 'expense' || t.goalId || (t.containerId == null && !t.splits.length)) continue
+    for (const p of partsOf(t)) {
+      if (!p.containerId || p.refundable || p.goalId || !p.amount) continue
+      const m = monthOf(t.date)
+      const by = out.get(p.containerId) ?? out.set(p.containerId, new Map()).get(p.containerId)!
+      by.set(m, (by.get(m) ?? 0) - p.amount)
+    }
   }
   containerCostsMemo.set(transactions, out)
   return out

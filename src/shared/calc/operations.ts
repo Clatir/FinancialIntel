@@ -103,6 +103,30 @@ export function partsOf(t: PartsSource): readonly Part[] {
   return parts
 }
 
+const NO_PAYMENTS: ReadonlyMap<string, number> = new Map()
+
+/**
+ * What an expense pays to each container of the cargo – the one rule of which payment pays a fee (T393): its parts linked
+ * to a container (the part's own, else the operation's) summed by container, one payment per operation, money out
+ * (grosze > 0); a container its parts pay nothing to on balance (a refund line as big) – none. A part paid from a goal or
+ * financed by a household member pays too – the bill is paid. Another kind with a container (an old transfer, loan or XTB
+ * operation from before T362) – none. The cargo's payments (`paymentsIndex`) and a taken loan's installments
+ * (`forEachLoanOperation` – T650, E2-2: a loan's container on one line of a split expense) read only this.
+ */
+export function containerPaymentsOf(t: PartsSource & Pick<Transaction, 'kind'>): ReadonlyMap<string, number> {
+  if (t.kind !== 'expense' || (!t.containerId && !t.splits.length)) return NO_PAYMENTS
+  let byContainer: Map<string, number> | null = null
+  for (const part of partsOf(t)) {
+    if (!part.containerId) continue
+    byContainer ??= new Map()
+    byContainer.set(part.containerId, (byContainer.get(part.containerId) ?? 0) - part.amount)
+  }
+  if (!byContainer) return NO_PAYMENTS
+  const out = new Map<string, number>()
+  for (const [containerId, amount] of byContainer) if (amount > 0) out.set(containerId, amount)
+  return out
+}
+
 /** The sum of an operation's own lines – not a household member's (D80, D83). */
 function ownLines(t: PartsSource): number {
   if (!t.splits.length) return t.refundable ? 0 : t.amount

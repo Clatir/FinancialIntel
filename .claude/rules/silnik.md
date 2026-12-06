@@ -85,8 +85,11 @@ paths:
 - Rata zbiornika (T29) tylko przez `tankWant` – silnik, kreator (`startTanks`) i plan liczą jedną regułą; cykl zapłacony
   (także płatnością sprzed startu – `paidBeforeStart`, T345) nie ma rat, zbiornik zbiera na następny. Cykle zapłacone
   tylko z reguły Ładowni (`paidDuesOf`, T393 – na przełomie płatności sprzed niego), nigdy własną regułą; która płatność
-  płaci opłatę – tylko `paymentsIndex` (Ładownia, silnik, kreator `startPaidDays`; T393 po scaleniu z N2: wydatek, także
-  z celu i do zwrotu, inny rodzaj nigdy), nigdy własny filtr; opłata kreatora – kontener w całości (`startTankItems`,
+  płaci opłatę – tylko `paymentsIndex` / `containerPaymentsOf` (Ładownia, silnik, kreator `startPaidDays`, rata pożyczki
+  wziętej `forEachLoanOperation` – T650; T393 po scaleniu z N2: wydatek, także z celu i do zwrotu, inny rodzaj nigdy),
+  nigdy własny filtr. **Pułapka (E2-2):** samo `t.containerId` gubi linię z kontenerem (rata linią podzielonego wydatku)
+  i liczy całą operację, gdy linia ma inny kontener – kontener czytaj z części (`partsOf`), koszty kontenerów też
+  (`containerCostsByMonth` → `loanCosts`, T651). Opłata kreatora – kontener w całości (`startTankItems`,
   także `variable`). **Pułapka:** płatność z celu / do zwrotu zamyka cykl, ale
   nie bierze ze zbiornika – pieniądze rusza przebieg (`runTx`: cel, księga domowników), cykl – `paymentsIndex`. Miesiąc
   przed silnikiem – `monthAhead` od jego stanu teraz (T346), nigdy rata nominalna; bez pensji pobrane 0, wymagana obok.
