@@ -454,7 +454,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   „Zmienić operację?” – wszystkie czekające jak „Anuluj”, nic nie czeka do końca sesji – `ASK_WAITING`), jeden toast
   „<część> do ponownego uruchomienia aplikacji – widok pada znowu (<przyczyna>).”, część schowana. Dobre rysowanie
   zeruje flagi dopiero znacznik `Drawn` (efekt po efektach części, z timerem kasowanym przy odmontowaniu) – w
-  `componentDidUpdate` błąd w `useEffect` (zasobnik) liczył się jako pierwszy: pętla zamknięć i toastów.
+  `componentDidUpdate` błąd w `useEffect` (zasobnik) liczył się jako pierwszy: pętla zamknięć i toastów. R3 G6: część z `resetKey` (pytanie „Zmienić operację?” – ekran / karta telefonu) wraca przy zmianie ekranu, toast mówi „do zmiany ekranu”.
+
 - **T710** (06.12.2026, Z-4–Z-6) Dokumenty zgodne z kodem: CLAUDE.md „Etapy”, `plan.md` (iD / iE wydane w 1.23.0–1.24.0,
   IP21 odpada), `specyfikacja.md` (kopie 14 / 8 / 5 / 10, `scheduled/` i `imports/`, CI od T531, rozdział o telefonie),
   reguły: zapisy w tle także z telefonu (`dane.md`, `folder-danych.md`); „Podpis ważny do …”, `minNative` i ostrzeżenie

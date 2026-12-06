@@ -29,4 +29,14 @@ describe('R2-4: granice błędów globalnych okien (T707)', () => {
       expect(inside(shell, key, element), `${element} w Shell.tsx`).toBe(true)
     }
   })
+
+  it('R3 G6: porzucone pytanie „Zmienić operację?” wraca przy zmianie ekranu (nowe pytania nie czekają niewidoczne)', () => {
+    const app = readFileSync(resolve(__dirname, '../../src/renderer/app/App.tsx'), 'utf8')
+    const shell = readFileSync(resolve(__dirname, '../../src/mobile/app/Shell.tsx'), 'utf8')
+    expect(app).toMatch(/WINDOW_GUARDS\.guard\} resetKey=\{route\.page\}/)
+    expect(shell).toMatch(/WINDOW_GUARDS\.guard\} resetKey=\{tab\}/)
+    const boundary = readFileSync(resolve(__dirname, '../../src/renderer/app/WindowBoundary.tsx'), 'utf8')
+    expect(boundary).toMatch(/untilScreen \? 'zmiany ekranu'/)
+    expect(boundary).toMatch(/windowGiveUpText\(this\.props, error, this\.props\.resetKey !== undefined\)/)
+  })
 })

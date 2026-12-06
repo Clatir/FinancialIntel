@@ -43,8 +43,8 @@ export function windowErrorText(guard: WindowGuard, error: unknown): string {
 }
 
 /** The toast of a part given up – failing again right after it was closed and drawn again (R2 of G6). */
-export function windowGiveUpText(guard: WindowGuard, error: unknown): string {
-  return `${guard.hidden ?? guard.closed} do ponownego uruchomienia aplikacji – widok pada znowu (${viewErrorReason(error)}).${guard.gaveUp ? ` ${guard.gaveUp}` : ''} Dane na dysku nie zostały naruszone.`
+export function windowGiveUpText(guard: WindowGuard, error: unknown, untilScreen = false): string {
+  return `${guard.hidden ?? guard.closed} do ${untilScreen ? 'zmiany ekranu' : 'ponownego uruchomienia aplikacji'} – widok pada znowu (${viewErrorReason(error)}).${guard.gaveUp ? ` ${guard.gaveUp}` : ''} Dane na dysku nie zostały naruszone.`
 }
 
 /**
@@ -110,7 +110,7 @@ export class WindowBoundary extends Component<Props, State> {
       } catch (e) {
         console.error('Porzucenie po błędzie widoku nie udało się:', e)
       }
-      toast(windowGiveUpText(this.props, error), 'error')
+      toast(windowGiveUpText(this.props, error, this.props.resetKey !== undefined), 'error')
       return
     }
     // Closed first: the toasts' own close must not take this toast with it.

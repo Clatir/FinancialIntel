@@ -387,7 +387,7 @@ function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) 
         <RemoteChangesDialog />
       </WindowBoundary>
       {/* „Zmienić operację?” – kept when its editor is left (AP-8). */}
-      <WindowBoundary {...WINDOW_GUARDS.guard}>
+      <WindowBoundary {...WINDOW_GUARDS.guard} resetKey={route.page}>
         <GuardDialog />
       </WindowBoundary>
       <WindowBoundary {...WINDOW_GUARDS.toasts}>

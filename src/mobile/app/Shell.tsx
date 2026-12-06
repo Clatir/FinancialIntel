@@ -345,7 +345,7 @@ export function Shell() {
         <WindowBoundary {...WINDOW_GUARDS.remote}>
           <RemoteChangesDialog />
         </WindowBoundary>
-        <WindowBoundary {...WINDOW_GUARDS.guard}>
+        <WindowBoundary {...WINDOW_GUARDS.guard} resetKey={tab}>
           <GuardDialog />
         </WindowBoundary>
         <WindowBoundary {...WINDOW_GUARDS.docking}>
