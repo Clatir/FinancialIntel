@@ -108,6 +108,9 @@ paths:
   telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).
 - `FakeDrive` (T608): `search` (z `searchLag`), `$select` w `children`, `guard(ścieżka)` + `writesInto` – każde zapytanie
   inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.
+- Folder danych nigdy w folderze ICTTJ (T626, `ictj.md` – „Granica”): `checkOutside` w `chooseFolder` (po `fi.json`),
+  w `beforeRun` przed `init()` (błąd to nie `StorageError` – `sendsUnready` nic nie wysyła) i w `sendOnce`. Pułapka:
+  nowa droga wysyłania poza harmonogramem musi wołać `checkOutside(…, { again: true })` przed `push()`.
 
 ## Przegląd całości telefonu (1.24.0, T615–T619)
 

@@ -29,6 +29,10 @@
  * the folder (`unsentText`); the copy not read from the database at the start – the copy in memory; the same folder chosen again copies
  * in the data store's turn (the window sees the computer's changes); one first copy at a time also from the folder's screen, and one given
  * up (signing out, another folder) waits for OneDrive no more (`endFirstRun`).
+ *
+ * The review of 1.24.0 (H-5, T626): the data folder is never ICT Trade Journal's nor one in it – the choice refused with the computer's
+ * words; the folder kept from before checked before the sync's first run while the app is in front (and before a sending with no sync
+ * running): found so, nothing is sent (nor pulled), the copy here stays, the sync's line says why.
  */
 import { create } from 'zustand'
 import { plural } from '@shared/format'
@@ -36,7 +40,7 @@ import { useVfs } from './node/fs'
 import { MemoryPersistence, Vfs } from './vfs/vfs'
 import { IdbSyncPersistence, IdbVfsPersistence, PhoneDb, StorageError } from './vfs/idb'
 import { MemorySyncPersistence, type SyncPersistence } from './sync/state'
-import { GraphClient, GraphError, AuthError, Sleeper, idOf } from './sync/graph'
+import { GraphClient, GraphError, AuthError, Sleeper, idOf, type DriveItem } from './sync/graph'
 import { NetworkError } from './sync/http'
 import { MIRROR, SyncEngine, pendingIn } from './sync/engine'
 import { SyncScheduler, type SyncStatus } from './sync/scheduler'
@@ -46,6 +50,7 @@ import type { KeyValue, PhoneHost } from './host/host'
 import type { Platform } from './platform'
 import { getOnly } from './ictj/copy'
 import { ICTJ_CHOICE_KEY, PhoneIctj } from './ictj/phoneIctj'
+import { InsideIctjError, ictjOver } from './ictj/boundary'
 
 export type PhonePhase = 'starting' | 'signin' | 'folder' | 'first-sync' | 'ready'
 
@@ -119,6 +124,11 @@ interface Ctx {
   turn: number
   /** The ICT Trade Journal's folder of this phone (IP15): found, read with the sync's runs – reading only. */
   ictj: PhoneIctj
+  /**
+   * The data folder found outside ICT Trade Journal's while the app is in front (T626): its id – the sync's runs ask OneDrive again
+   * once the app came back to the front (`foreground`) or another folder is the one (`checkOutside`).
+   */
+  outside: string | null
 }
 
 let ctx: Ctx | null = null
@@ -224,7 +234,7 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   host.ictjControl = { setDir: (dir) => ictj.setDir(dir) }
   await ictj.load()
   set({ frontAt: Date.now(), pulledAt: null })
-  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, firstSleeper: null, turn: 0, ictj }
+  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, firstSleeper: null, turn: 0, ictj, outside: null }
   // A change made here goes up after a moment (the scheduler of the folder open now).
   files.onLocalChange(() => ctx?.scheduler?.kick())
   const saved = await auths.get()
@@ -256,6 +266,8 @@ async function foreground(front: boolean): Promise<void> {
   if (front) {
     // The background's writes wait for a sync of now; ICTTJ's folder is read with it (T607).
     set({ frontAt: Date.now() })
+    // The data folder's place asked again by the next run (T626): moved into ICTTJ's folder meanwhile – nothing more sent there.
+    c.outside = null
     c.ictj.noteFront()
     c.db?.retry()
     c.scheduler?.start()
@@ -333,7 +345,8 @@ function startSync(folder: PhoneFolder): void {
   void c.scheduler?.stop()
   // Its own waits for OneDrive (`Retry-After`): cut short when it stops (review R1).
   const sleeper = new Sleeper()
-  const engine = new SyncEngine({ vfs: c.vfs, graph: c.graph.withSleep(sleeper.sleep), state: c.state, rootId: folder.id, apply: c.host.applyExternal })
+  const graph = c.graph.withSleep(sleeper.sleep)
+  const engine = new SyncEngine({ vfs: c.vfs, graph, state: c.state, rootId: folder.id, apply: c.host.applyExternal })
   let reading: Promise<void> | null = null
   // The run under way began then; the last run that went through (its `lastSync`) – ICTTJ read after it (IP15).
   let runAt = 0
@@ -360,12 +373,14 @@ function startSync(folder: PhoneFolder): void {
         if (c.host.foreground) c.ictj.afterSync()
       }
     },
-    // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run. The
+    // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run. The folder
+    // outside ICT Trade Journal's (T626 – found in it: the run fails before anything is sent, whatever `sendsUnready` says). The
     // sync's state read (once – again after a failure).
     beforeRun: async () => {
       runAt = Date.now()
       c.db?.retry()
       await c.host.store?.idle()
+      await checkOutside(c, graph, folder)
       await init()
     },
     sendsUnready: (e) => e instanceof StorageError,
@@ -398,6 +413,26 @@ function messageOf(e: unknown): string {
   if (e instanceof AuthError || e instanceof SignInError) return e.message
   if (e instanceof GraphError) return `OneDrive: ${e.message}`
   return e instanceof Error ? e.message : String(e)
+}
+
+/**
+ * The data folder outside ICT Trade Journal's (T626, H-5 – the computer refuses such a folder): no folder from it up to OneDrive's main
+ * one holds ICTTJ's journal – else `InsideIctjError` (the computer's words): the choice refused, a sync's run fails before it sends or
+ * pulls anything, the copy here stays. Asked once while the app is in front (`outside`); `again` – whatever was found before (a sending
+ * with no sync running); `item` – the folder's item just read. The folder gone from OneDrive – nothing to check: the sync says that
+ * (`RootGoneError`), asked again next time. The app gone to the background or back while it was asked (`turn` – iOS suspends it in
+ * the middle): the folder may have moved meanwhile – asked again, its answer never kept nor acted on.
+ */
+async function checkOutside(c: Ctx, graph: GraphClient, folder: PhoneFolder, o: { item?: DriveItem; again?: boolean } = {}): Promise<void> {
+  const id = idOf(folder.id)
+  if (!o.again && c.outside === id) return
+  const turn = c.turn
+  const item = o.item ?? (await graph.item(folder.id))
+  if (!item) return
+  const found = await ictjOver(graph, item)
+  if (found) throw new InsideIctjError(found)
+  if (turn !== c.turn) return checkOutside(c, graph, folder, { again: true })
+  c.outside = id
 }
 
 /** Microsoft's sign-in with this app's registration (the client id from Entra). */
@@ -473,6 +508,9 @@ export async function chooseFolder(path: string): Promise<boolean> {
       set({ busy: false, message: `W folderze „${clean}” nie ma pliku fi.json – to nie są dane Financial Intel. Budżet startuje na komputerze (Kreator startu) – uruchom go tam i poczekaj, aż OneDrive wyśle folder.` })
       return false
     }
+    // ICT Trade Journal's folder or one in it – also FI's data beside ICTTJ's journal (T626): refused with the computer's words,
+    // nothing chosen, the copy here as it was.
+    await checkOutside(c, c.graph, { path: clean, id: item.id }, { item, again: true })
     const prev = usePhone.getState().folder
     // The folder open now (ids in either case – T573: kept as they came before 1.22.0).
     const same = prev != null && idOf(prev.id) === idOf(item.id)
@@ -660,8 +698,11 @@ async function sendOnce(c: Ctx, ms: number): Promise<void> {
   if (!folder || !pendingIn(c.vfs)) return
   const sleeper = new Sleeper()
   const timer = setTimeout(() => sleeper.halt(), ms)
-  const engine = new SyncEngine({ vfs: c.vfs, graph: c.graph.withSleep(sleeper.sleep), state: c.state, rootId: folder.id, apply: c.host.applyExternal })
+  const graph = c.graph.withSleep(sleeper.sleep)
+  const engine = new SyncEngine({ vfs: c.vfs, graph, state: c.state, rootId: folder.id, apply: c.host.applyExternal })
   try {
+    // Never into ICT Trade Journal's folder (T626) – asked now: no sync's run checked it lately.
+    await checkOutside(c, graph, folder, { again: true })
     await engine.init()
     await engine.push()
   } catch (e) {

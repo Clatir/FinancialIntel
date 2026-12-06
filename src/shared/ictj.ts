@@ -159,6 +159,53 @@ export type ParsedForecast = ReturnType<typeof parseIctjForecast>
 /** A payout or a scenario is a few kilobytes; anything far bigger is not one (the computer's and the phone's reading). */
 export const ICTJ_MAX_FILE_BYTES = 2 * 1024 * 1024
 
+/** The file ICT Trade Journal's data folder is known by (its settings; FI's own are in `fi.json`). */
+export const ICTJ_JOURNAL = 'journal.json'
+
+/** ICTTJ's folders beside its journal: a folder holding one of them is ICTTJ's whatever its journal holds (T628). */
+const ICTJ_DIRS: readonly string[] = ['trades', 'payouts', 'forecasts']
+
+/**
+ * A `journal.json` surely of another app (T628, the review of 1.24.0 – M-4): JSON that is not an object, or an object with fields
+ * but neither `schemaVersion` nor `settings` (ICTTJ writes both – `{ schemaVersion: 1, settings: … }`; to ICTTJ a file without
+ * `schemaVersion` is version 0, written by hand). Anything else may be ICTTJ's – the boundary first: the text not read (`null` –
+ * too big, refused, locked), not JSON (a write cut off, a file still coming from the cloud), an empty object.
+ */
+export function foreignJournal(text: string | null): boolean {
+  if (text == null) return false
+  let raw: unknown
+  try {
+    // A byte-order mark (a file saved by Notepad) is no reason to take the file for ICTTJ's or not.
+    raw = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
+  } catch {
+    return false
+  }
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return true
+  const keys = Object.keys(raw)
+  return keys.length > 0 && !keys.includes('schemaVersion') && !keys.includes('settings')
+}
+
+/**
+ * A folder holding a `journal.json` is ICT Trade Journal's data folder (T628) – one rule for the computer (`main/ictj/boundary.ts`)
+ * and the phone (`mobile/ictj/boundary.ts`): FI never writes in it nor in a folder in it (CLAUDE.md). Not ICTTJ's only when its
+ * journal is surely another app's (`foreignJournal`) and none of ICTTJ's folders is beside it. `text` – the journal's text (null –
+ * not read); `names` – the folder's entries, asked only then (null – not listed: ICTTJ's).
+ */
+export async function isIctjFolder(text: () => Promise<string | null>, names: () => Promise<readonly string[] | null>): Promise<boolean> {
+  if (!foreignJournal(await text())) return true
+  const list = await names()
+  return list == null || list.some((name) => ICTJ_DIRS.includes(name.toLowerCase()))
+}
+
+/**
+ * The refusal of a folder that is ICT Trade Journal's or lies in one (T626–T628): the computer's words and the phone's alike. The
+ * journal found is named – a file of another app taken for ICTTJ's is seen for what it is (M-4). `inside` – the journal is in a
+ * folder above; `next` – what to do.
+ */
+export function ictjFolderText(journal: string, inside: boolean, next = 'Wybierz inny folder.'): string {
+  return `${inside ? 'Ten folder leży w folderze danych ICT Trade Journal' : 'To folder danych ICT Trade Journal'} (${journal}) – Financial Intel nigdy w nim nie zapisuje. ${next}`
+}
+
 /** The warning of a read that failed after a good one (B73): the good one stays, with it. */
 export const ICTJ_LAST_READ_FAILED = 'Ostatni odczyt folderu ICTTJ nieudany – FI pokazuje poprzedni:'
 

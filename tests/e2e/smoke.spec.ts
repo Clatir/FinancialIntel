@@ -1,7 +1,9 @@
-import { promises as fs } from 'node:fs'
+import { mkdtempSync, promises as fs } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launch } from './app'
+import { seedFolder } from './seed'
 
 const shots = (name: string) => join('test-results', 'screens', `${name}.png`)
 
@@ -174,6 +176,57 @@ test('folder danych: nigdy w folderze ICTTJ, bez drugiego FinancialIntel w trakc
     await expect(page.getByTestId('retry-folder')).toBeVisible()
     await expect(page.getByTestId('create-here')).toHaveCount(0)
     expect(await fs.readdir(proposal)).toEqual(['transactions'])
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('folder danych przy dzienniku ICTTJ (T627, T628 – przegląd 1.24.0, M-3 a, M-4): odmowa ze ścieżką dziennika, też z fi.json; obcy journal.json nie blokuje', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'fi-e2e-ictj-'))
+  // The proposal under a journal.json of another app (an unpacked export of a diary): FI's data there opens as ever (M-4).
+  const papers = join(base, 'Dokumenty')
+  const proposal = join(papers, 'FinancialIntel')
+  seedFolder(proposal, { settings: (s) => ({ ...s, shipName: 'Obok dziennika' }) })
+  await fs.writeFile(join(papers, 'journal.json'), `${JSON.stringify({ metadata: { version: '1.0' }, entries: [{ text: 'Dzień 1' }] })}\n`)
+  const { app, page, errors } = await launch({ usePreset: false, userData: join(base, 'userData'), env: { FI_DEFAULT_DATA_DIR: proposal } })
+  try {
+    await expect(page.getByTestId('folder-setup')).toBeVisible()
+    type Result = { ok: boolean; problem?: string; message?: string }
+    type Fi = { openDataDir: (d: string, c: boolean) => Promise<Result>; repairSettings: (d: string) => Promise<Result> }
+    const open = (dir: string) => page.evaluate((d) => (globalThis as unknown as { fi: Fi }).fi.openDataDir(d, true), dir)
+    const repair = (dir: string) => page.evaluate((d) => (globalThis as unknown as { fi: Fi }).fi.repairSettings(d), dir)
+    const journal = `${JSON.stringify({ schemaVersion: 1, settings: {} }, null, 2)}\n`
+    const said = (file: string, inside: boolean) =>
+      `${inside ? 'Ten folder leży w folderze danych ICT Trade Journal' : 'To folder danych ICT Trade Journal'} (${file}) – Financial Intel nigdy w nim nie zapisuje. Wybierz inny folder.`
+
+    // M-3 (a): FI's data and ICTTJ's journal in one folder – neither opened nor its fi.json repaired; nothing written there.
+    const mixed = join(base, 'Razem')
+    seedFolder(mixed, {})
+    await fs.writeFile(join(mixed, 'journal.json'), journal)
+    const mixedBefore = (await fs.readdir(mixed)).sort()
+    for (const res of [await open(mixed), await repair(mixed)]) expect(res).toMatchObject({ ok: false, problem: 'ictj', message: said(join(mixed, 'journal.json'), false) })
+    // The FinancialIntel subfolder of a folder of other files – the same there.
+    const other = join(base, 'Papiery')
+    await fs.mkdir(other)
+    await fs.writeFile(join(other, 'umowa.txt'), 'umowa\n')
+    const sub = join(other, 'FinancialIntel')
+    seedFolder(sub, {})
+    await fs.writeFile(join(sub, 'journal.json'), journal)
+    const subBefore = (await fs.readdir(sub)).sort()
+    expect(await open(other)).toMatchObject({ ok: false, problem: 'ictj', message: said(join(sub, 'journal.json'), false) })
+    // A folder in ICTTJ's: its journal named – also one nothing tells from ICTTJ's (`{}`).
+    const ictj = join(base, 'Dziennik')
+    await fs.mkdir(ictj)
+    await fs.writeFile(join(ictj, 'journal.json'), '{}')
+    expect(await open(join(ictj, 'Budżet'))).toMatchObject({ ok: false, problem: 'ictj', message: said(join(ictj, 'journal.json'), true) })
+    expect((await fs.readdir(mixed)).sort()).toEqual(mixedBefore)
+    expect((await fs.readdir(sub)).sort()).toEqual(subBefore)
+    expect(await fs.readdir(ictj)).toEqual(['journal.json'])
+
+    // M-4: the proposal under another app's journal.json opens – the budget there.
+    await page.getByTestId('setup-default').click()
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Obok dziennika')
     expect(errors).toEqual([])
   } finally {
     await app.close()

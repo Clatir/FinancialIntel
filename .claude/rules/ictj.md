@@ -8,6 +8,7 @@ paths:
   - "src/renderer/features/dock/**"
   - "src/renderer/features/starmap/**"
   - "tests/fs/ictj.test.ts"
+  - "tests/fs/ictj-boundary.test.ts"
   - "tests/unit/dock.test.ts"
   - "tests/unit/ictj-game-goals.test.ts"
   - "tests/e2e/ictj.spec.ts"
@@ -57,6 +58,19 @@ paths:
   Folder wpisany ręcznie (`choose`) w `inflight` – `stop()` na niego czeka, `live` przed każdym zapytaniem; po `stop()`
   `save` nic nie zapisuje ani nie pokazuje (także `use`, `turnOff`). Znaczniki plików kopii porównywane `sameTag` silnika
   (Personal podaje id w znaczniku w dwóch wielkościach liter, T573).
+- **Granica – folder ICTTJ rozpoznany (przegląd 1.24.0, H-5, M-3, M-4 – T626–T628):** jedna reguła na komputerze
+  i telefonie – `isIctjFolder` / `foreignJournal` (`shared/ictj.ts`): folder z `journal.json` jest ICTTJ, chyba że
+  dziennik na pewno obcy (JSON nie-obiekt albo obiekt z polami bez `schemaVersion` i `settings`) i obok nie ma `trades` /
+  `payouts` / `forecasts`; nieczytelny, uszkodzony, `{}`, ponad `ICTJ_MAX_FILE_BYTES`, folder nie do wylistowania – ICTTJ.
+  Komputer: `main/ictj/boundary.ts` (`ictjJournalIn` – też `inspect` i czytnik; `ictjJournalOver` – `folder-danych.md`).
+  Telefon: `mobile/ictj/boundary.ts` (`ictjOver` – w górę po `parentReference.id` do folderu z `root`, nigdy po
+  `parentReference.path`; tylko GET; błąd inny niż 404 – rzucony, folder nigdy niesprawdzony) – `phone.ts`
+  `checkOutside`: wybór folderu odmawia (`InsideIctjError`, nic nie zapisane), przebieg synchronizacji sprawdza w
+  `beforeRun` przed `init()` (raz na pobyt z przodu – `Ctx.outside`, kasowane w `foreground(true)`; zejście w tło albo
+  powrót w trakcie sprawdzania – `turn` – pyta od nowa; znaleziony – przebieg pada przed wysłaniem i pobraniem, stan
+  „error” z komunikatem, kopia zostaje), `sendOnce` zawsze. Komunikat
+  `ictjFolderText` ze ścieżką dziennika (telefon – od głównego folderu OneDrive). Wyszukiwarka i kopia ICTTJ na telefonie
+  (`find.ts`, `copy.ts`) nadal po samej nazwie.
 - Testy: `FI_ICTJ_DIR`, `FI_ICTJ_APPDATA`, `FI_ICTJ_LAUNCH=dry`; przykładowy folder ICTTJ tylko zanonimizowany.
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i `docs/decyzje-techniczne*.md` (T).

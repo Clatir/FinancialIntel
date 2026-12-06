@@ -1,0 +1,46 @@
+/**
+ * ICT Trade Journal's data folder on this computer (T627, T628 – the review of 1.24.0, M-3 (a) and M-4): a folder holding ICTTJ's
+ * journal, and every folder in it – Financial Intel never writes there (CLAUDE.md, „ICTTJ – wzorce i granica”): no data folder, no
+ * folder of backups. The journal told from another app's `journal.json` by the rule the phone has too (`isIctjFolder`); a folder of
+ * FI's data holding ICTTJ's journal as well is ICTTJ's. Only reading.
+ */
+import { promises as fs } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { ICTJ_JOURNAL, ICTJ_MAX_FILE_BYTES, isIctjFolder } from '@shared/ictj'
+
+/** ICTTJ's journal found: its path, and whether it is in a folder above the one asked about. */
+export interface IctjFound {
+  journal: string
+  inside: boolean
+}
+
+/**
+ * ICTTJ's journal in this folder – its path; null – none: no `journal.json`, one of another app, or the folder not looked into
+ * (a network share one may pass through but not list – B120: no ICTTJ's folder, never an error). A journal there but not read
+ * (too big, locked, still coming from the cloud) is ICTTJ's.
+ */
+export async function ictjJournalIn(dir: string): Promise<string | null> {
+  const file = join(dir, ICTJ_JOURNAL)
+  let size: number
+  try {
+    const st = await fs.stat(file)
+    if (!st.isFile()) return null
+    size = st.size
+  } catch {
+    return null
+  }
+  const ictj = await isIctjFolder(
+    async () => (size > ICTJ_MAX_FILE_BYTES ? null : await fs.readFile(file, 'utf8').catch(() => null)),
+    () => fs.readdir(dir).catch(() => null)
+  )
+  return ictj ? file : null
+}
+
+/** ICTTJ's journal in the folder or in one above it up to the drive (T627 – the folder itself too); null – none. */
+export async function ictjJournalOver(dir: string): Promise<IctjFound | null> {
+  for (let d = dir, prev = ''; d !== prev; prev = d, d = dirname(d)) {
+    const journal = await ictjJournalIn(d)
+    if (journal) return { journal, inside: d !== dir }
+  }
+  return null
+}
