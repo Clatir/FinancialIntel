@@ -145,7 +145,10 @@ paths:
   także w tym miesiącu – stan opłat pomija kontenery pożyczek, więc `restNeeds` jej nie ma), miesiące wydają średnie
   (albo przyjęte) koszty bez rat kontenerów pożyczek (`loanCosts`) – inaczej rata płaci się dwa razy, po ostatniej racie
   albo wcale (dług maleje bez pieniędzy); zasięg i cel kadłuba – średnia cała (Mostek), w prognozie co rok × inflacja.
-  Dostawy z ICTTJ – tylko założenie kapitana.
+  Dostawy z ICTTJ – tylko założenie kapitana. **Pułapka (G1, T622–T623):** boje w kursie i prognozie (`extras`, `later`)
+  to `BuoyFlow` – `out` / `in` osobno (`addBuoy`, jak `loanFlows`), nigdy jedna suma ze znakiem (najniższy punkt miesiąca
+  po wydatku); reszta koperty planowej (T390) płaci tylko wydatek – wpływ z boi cały, dokowany D13
+  (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0).
 
 ## Wydajność
 - Pamięć po rekordzie albo liście w `WeakMap` (`sortedOps`, `partsOf`, `costsByMonth`, `payeeKey`, `pastStates`); wyniki

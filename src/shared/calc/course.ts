@@ -24,6 +24,11 @@
  * R2 review 2: the loans' money apart from the buoys – an installment out never cancels money coming back the same month
  * (the payments first, the month's low point after them); a given loan's installment back goes to the shields (the
  * engine's, T70 – not docked by the order).
+ *
+ * G1 (T622, T623 – E3-1 of the review after 1.24.0): a buoy of money in (a bonus, a tax refund) is docked in its month by
+ * the order (D13), as the Radar's „osłony po” – only money out is spent from a planned envelope (N3, T390); the buoys'
+ * money out and in apart in each month (`BuoyFlow`, as `LoanFlow`) – an expense never cancels an income of the same
+ * month: the payments first, the month's low point after them.
  */
 import type { Settings } from '../schema/settings'
 import type { Container, Goal, MonthPlan, Scheduled, Transaction } from '../schema/records'
@@ -56,6 +61,17 @@ export interface LoanFlow {
   cargo: number
   /** The given loans' installments coming back: to the shields (the engine's – up to what is owed, T70; never docked). */
   back: number
+}
+
+/**
+ * A month's money of the buoys (T623, as `LoanFlow`): what leaves and what comes in – never netted (an expense on the 5th
+ * and an income on the 25th never make the month's low point blind to the expense).
+ */
+export interface BuoyFlow {
+  /** The planned payments (a wedding, an insurance): out of the shields (the hull when they lack). */
+  out: number
+  /** The planned money in (a bonus, a tax refund): docked by the order (D13), as the engine docks an income. */
+  in: number
 }
 
 export interface CourseGoal {
@@ -92,8 +108,11 @@ export interface CourseInput {
   minShieldSalaries: number
   /** The income a month by its source (`courseIncome`). */
   income: { work: number; trading: number }
-  /** Money of the planned operations (the buoys) by month (grosze, signed): this month's rest too. */
-  extras: ReadonlyMap<string, number>
+  /**
+   * Money of the planned operations (the buoys) by month (T623 – `addBuoy`): out and in apart, never netted; this month's
+   * rest too. Absent month – none.
+   */
+  extras: ReadonlyMap<string, BuoyFlow>
   /**
    * The loans' money by month (T486, R2 review 2 – `loanFlowsOf`): this month's rest too (a late installment in it). Apart
    * from `extras` – an installment out never cancels money in of the same month. Absent – none.
@@ -129,7 +148,7 @@ export interface CourseMonth {
   /** The salary the shields and the hull could not pay (0 = whole): a partial salary, the engine's red alarm (AF-32). */
   partial: number
   income: number
-  /** The planned operations and the loans' money of the month (signed). */
+  /** The planned operations and the loans' money of the month (signed: what came in less what left – the sum only). */
   extras: number
   /** The goals' installments from the salary (F15). */
   rates: number
@@ -238,6 +257,19 @@ export function feesDue(tanks: Pick<FleetState, 'tanks'>['tanks'], cargo: Readon
 }
 
 const NO_FLOW: LoanFlow = { out: 0, cargo: 0, back: 0 }
+const NO_BUOYS: BuoyFlow = { out: 0, in: 0 }
+
+/**
+ * A buoy's money (grosze, signed as the record's: out < 0, in > 0) into its month's `BuoyFlow` (T623): out and in apart,
+ * never netted; 0 – nothing (no entry).
+ */
+export function addBuoy(flows: Map<string, BuoyFlow>, month: string, amount: number): void {
+  if (!amount) return
+  const f = flows.get(month) ?? { ...NO_BUOYS }
+  if (amount < 0) f.out -= amount
+  else f.in += amount
+  flows.set(month, f)
+}
 
 /**
  * What this month's rest spends from the month's energy (T390): its plan's needs and the hold's loan installments still
@@ -275,7 +307,8 @@ export function loanFlowsOf(fleet: Pick<FleetState, 'loans' | 'today' | 'month'>
  * the average costs and the debt are the engine's – the course's „teraz” is Mostek's (AF-33). The income – `courseIncome`.
  * `cargo` – the fees' state (`cargoStatuses`): the month's rest pays the ones still due from its energy (T390). A buoy
  * of this month spent from a planned envelope (its category's) is in that envelope's rest already (`restNeeds`): only
- * what it is over the rest is this month's extra (N3 review). The loans' money (T486, R2 review 2) – `loanFlowsOf`, each
+ * what it is over the rest is this month's extra (N3 review); a buoy of money in – whole, in its month (T622). The buoys'
+ * money out and in apart (`BuoyFlow`, T623). The loans' money (T486, R2 review 2) – `loanFlowsOf`, each
  * installment in its month (a late one this month); this month's of a loan with a container in the hold (`containers`)
  * is the hold's payment from the month's energy – in `energy.needs` (the fees' state leaves the loans' containers out).
  * The part of the average costs the taken loans' containers' payments are – `loanCosts`.
@@ -294,11 +327,11 @@ export function courseInputOf(
   }
 ): CourseInput | null {
   if (!fleet.started) return null
-  const extras = new Map<string, number>()
-  const add = (month: string, v: number) => extras.set(month, (extras.get(month) ?? 0) + v)
-  // The buoys' open days of the course's year (a late one in this month), the repayments expected of the loans given.
-  // This month's money out of a planned envelope's category is spent from that envelope (as the engine counts its
-  // operation): its rest, counted by `restNeeds`, pays it first – the buoys of one envelope share it.
+  const extras = new Map<string, BuoyFlow>()
+  // The buoys' open days of the course's year (a late one in this month), out and in apart (T623). This month's money
+  // out of a planned envelope's category is spent from that envelope (as the engine counts its operation): its rest,
+  // counted by `restNeeds`, pays it first – the buoys of one envelope share it. Money in never touches an envelope – it
+  // comes whole (T622; E3-1: `Math.min(rest, -amount)` with no rest zeroed every buoy of money in).
   const cats = categoryIndex(r.settings.categories)
   const planned = new Map(fleet.envelopes.filter((e) => e.kind === 'planned').map((e) => [e.categoryId, Math.max(0, e.left)]))
   // A yearly buoy is in the 12-month average of the history's costs already (T276, T497): never counted twice.
@@ -309,9 +342,9 @@ export function courseInputOf(
     const month = d.date < fleet.today ? fleet.month : monthOf(d.date)
     const main = month === fleet.month && amount < 0 ? cats.mainOf(d.scheduled.categoryId)?.id : undefined
     const rest = main ? (planned.get(main) ?? 0) : 0
-    const fromEnvelope = Math.min(rest, -amount)
+    const fromEnvelope = main ? Math.min(rest, -amount) : 0
     if (main && fromEnvelope) planned.set(main, rest - fromEnvelope)
-    add(month, amount + fromEnvelope)
+    addBuoy(extras, month, amount + fromEnvelope)
   }
   // The debt falls by the taken loans' installments in their own months (the range – D72).
   const installments: Array<{ month: string; amount: number }> = []
@@ -421,13 +454,13 @@ export function course(input: CourseInput, kind: CourseKind): Course {
   const overEnergy = rest ? Math.max(0, rest.needs - rest.left) : 0
   if (overEnergy) drawShields(overEnergy)
   // Its planned operations and the loans' installments still to come (its salary is behind it): the payments first –
-  // the low point after them –, then what comes back (R2 review 2: never netted).
-  const now = input.extras.get(input.month) ?? 0
-  const paidNow = flowNow.out + (rest ? 0 : flowNow.cargo) + Math.max(0, -now)
+  // the low point after them –, then what comes back and in (R2 review 2, T623: never netted).
+  const now = input.extras.get(input.month) ?? NO_BUOYS
+  const paidNow = flowNow.out + (rest ? 0 : flowNow.cargo) + now.out
   if (paidNow) drawShields(paidNow)
   const restLow = Math.max(0, shields)
   shields += flowNow.back
-  if (now > 0) dock(now, turnNow)
+  dock(now.in, turnNow)
   // What the rest lacks (AF-32, as a month's): the shields end it at zero – the next month starts from what is.
   const restShort = Math.max(0, -shields)
   shields += restShort
@@ -461,8 +494,9 @@ export function course(input: CourseInput, kind: CourseKind): Course {
     const fromEnergy = Math.min(costsOfMonth, Math.max(0, energy))
     energy -= fromEnergy
     if (costsOfMonth > fromEnergy) drawShields(costsOfMonth - fromEnergy)
-    const buoys = input.extras.get(month) ?? 0
-    if (flow.out + Math.max(0, -buoys)) drawShields(flow.out + Math.max(0, -buoys))
+    // The buoys' payments apart from their money in (T623): an income of the month never hides its expense.
+    const buoys = input.extras.get(month) ?? NO_BUOYS
+    if (flow.out + buoys.out) drawShields(flow.out + buoys.out)
     spend(month)
     const low = Math.max(0, shields)
     // A given loan's installment back to the shields (the engine's – T70, never docked); the income docked by the order
@@ -470,9 +504,9 @@ export function course(input: CourseInput, kind: CourseKind): Course {
     shields += flow.back
     const trading = i <= (input.noTradingMonths ?? 0) ? 0 : input.income.trading
     const income = input.income.work + trading
-    dock(income + Math.max(0, buoys), targets)
+    dock(income + buoys.in, targets)
     shields += energy
-    const extras = buoys + flow.back - flow.out - flow.cargo
+    const extras = buoys.in - buoys.out + flow.back - flow.out - flow.cargo
     // What the month's income did not cover either (AF-32): lacking, not money of the shields – they end at zero.
     const short = Math.max(0, -shields)
     shields += short

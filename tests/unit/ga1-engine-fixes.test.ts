@@ -144,11 +144,11 @@ describe('T497: boja roczna nie dubluje się ze średnią z pełnych 12 miesięc
 
     const ci12 = courseInputOf(fleet12, { settings, plans, goals: [], scheduled: [yearlyBuoy, onceBuoy, onceLater], transactions: txs12 })!
     expect(ci12.extras.get('2027-03')).toBeUndefined()
-    expect(ci12.extras.get('2027-04')).toBe(-zl(500))
+    expect(ci12.extras.get('2027-04')).toEqual({ out: zl(500), in: 0 })
 
     const fi12 = forecastInputOf(fleet12, ci12, { scheduled: [yearlyBuoy, onceBuoy, onceLater], transactions: txs12 })
     expect(fi12.later.get('2028-03')).toBeUndefined()
-    expect(fi12.later.get('2028-05')).toBe(-zl(2000))
+    expect(fi12.later.get('2028-05')).toEqual({ out: zl(2000), in: 0 })
 
     // Krótsza historia (3 miesiące) – boja roczna nadal wchodzi do extras i later.
     const shortSettings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-07-01', initial: { shields: zl(12000), hull: zl(18000), goals: {} } } }
@@ -164,7 +164,7 @@ describe('T497: boja roczna nie dubluje się ze średnią z pełnych 12 miesięc
     })
     expect(fleet3.costs.months).toBe(3)
     const ci3 = courseInputOf(fleet3, { settings: shortSettings, plans, goals: [], scheduled: [yearlyBuoy, onceBuoy], transactions: txs3 })!
-    expect(ci3.extras.get('2027-03')).toBe(-zl(1200))
+    expect(ci3.extras.get('2027-03')).toEqual({ out: zl(1200), in: 0 })
   })
 })
 

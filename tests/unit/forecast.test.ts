@@ -4,7 +4,7 @@
  * counted by hand in their comments.
  */
 import { describe, expect, it } from 'vitest'
-import { course, courseIncome, courseInputOf, feesDue, restNeeds, type CourseInput } from '@shared/calc/course'
+import { course, courseIncome, courseInputOf, feesDue, restNeeds, type BuoyFlow, type CourseInput } from '@shared/calc/course'
 import { computeFleet, layersSum, type FleetInput } from '@shared/calc/fleet'
 import {
   assumptionsOf,
@@ -154,7 +154,7 @@ describe('AP-44: prognoza wieloletnia (1.17.0)', () => {
     const f = forecast(input({ total: zl(1000) }, { shields: zl(1000), hull: 0, energy: { left: 0, needs: zl(1500) } }), 'base', flat, 1)
     expect([f.shieldsEmpty, f.shortFrom]).toEqual(['2026-11', '2026-11'])
     // A buoy of this month taking them whole (the hull pays nothing of it) – zero, nothing lacking.
-    const b = forecast(input({ total: zl(13000) }, { shields: zl(1000), extras: new Map([['2026-11', -zl(1000)]]) }), 'base', flat, 1)
+    const b = forecast(input({ total: zl(13000) }, { shields: zl(1000), extras: new Map([['2026-11', { out: zl(1000), in: 0 }]]) }), 'base', flat, 1)
     expect([b.shieldsEmpty, b.shortFrom]).toEqual(['2026-11', null])
     // The rest leaving them above zero: not now.
     expect(forecast(input(), 'base', flat, 1).shieldsEmpty).toBeNull()
@@ -178,8 +178,8 @@ describe('AP-44: prognoza wieloletnia (1.17.0)', () => {
     const installments = Array.from({ length: 18 }, (_, i) => ({ month: `${2026 + Math.floor((11 + i) / 12)}-${String(((11 + i) % 12) + 1).padStart(2, '0')}`, amount: zl(500) }))
     expect(installments[0]!.month).toBe('2026-12')
     expect(installments.at(-1)!.month).toBe('2028-05')
-    const extras = new Map(installments.filter((i) => i.month <= '2027-11').map((i) => [i.month, -i.amount]))
-    const later = new Map(installments.filter((i) => i.month > '2027-11').map((i) => [i.month, -i.amount]))
+    const extras = new Map(installments.filter((i) => i.month <= '2027-11').map((i) => [i.month, { out: i.amount, in: 0 }]))
+    const later = new Map(installments.filter((i) => i.month > '2027-11').map((i) => [i.month, { out: i.amount, in: 0 }]))
     const f = forecast(input({ later }, { debt: zl(9000), installments, extras, loanCosts: zl(500) }), 'base', flat, 3)
     expect(f.now).toBe(zl(12000))
     expect(nets(f)).toEqual([zl(24000), zl(36000), zl(48000)])
@@ -194,7 +194,7 @@ describe('AP-44: prognoza wieloletnia (1.17.0)', () => {
   it('T487: spłaty pożyczki udzielonej – pieniądze rosną, należność maleje, siła floty bez zmian; gospodarstwo i podatek', () => {
     // 5 000 zł lent, 1 000 back each month from December 2027 (year 2).
     const repayments = ['2027-12', '2028-01', '2028-02', '2028-03', '2028-04'].map((month) => ({ month, amount: zl(1000) }))
-    const later = new Map(repayments.map((r) => [r.month, r.amount]))
+    const later = new Map(repayments.map((r) => [r.month, { out: 0, in: r.amount }]))
     const f = forecast(input({ given: { open: zl(5000), repayments }, later }), 'base', flat, 2)
     const plain = forecast(input(), 'base', flat, 2)
     expect(nets(f)).toEqual(nets(plain).map((v) => v + zl(5000)))
@@ -309,8 +309,8 @@ describe('AP-44: wejście prognozy ze stanu silnika', () => {
     // November's too (R2 review 2: the fees' state leaves the loans' containers out – it is not `restNeeds`).
     expect(f.costs.average).toBe(zl(4000))
     expect(ci.loanCosts).toBe(zl(500))
-    expect(ci.extras.get('2026-11') ?? 0).toBe(0)
-    expect(ci.extras.get('2027-03')).toBe(-zl(1200))
+    expect(ci.extras.get('2026-11')?.out ?? 0).toBe(0)
+    expect(ci.extras.get('2027-03')).toEqual({ out: zl(1200), in: 0 })
     const flow = (m: string) => ci.loanFlows?.get(m)
     expect([flow('2026-11'), flow('2026-12'), flow('2027-11')]).toEqual([0, 0, 0].map(() => ({ out: 0, cargo: zl(500), back: 0 })))
     // Tomek's 500 back and an installment out in one month – apart, never netted (R2 review 2).
@@ -318,7 +318,7 @@ describe('AP-44: wejście prognozy ze stanu silnika', () => {
     expect(flow('2028-01')).toEqual({ out: 0, cargo: zl(500), back: 0 })
     expect(flow('2028-02')).toBeUndefined()
     // The later years' buoys (from December 2027): every March, the wedding.
-    const expected = new Map<string, number>([['2029-06', -zl(3000)], ...['2028', '2029', '2030', '2031', '2032', '2033', '2034', '2035', '2036'].map((y): [string, number] => [`${y}-03`, -zl(1200)])])
+    const expected = new Map<string, BuoyFlow>([['2029-06', { out: zl(3000), in: 0 }], ...['2028', '2029', '2030', '2031', '2032', '2033', '2034', '2035', '2036'].map((y): [string, BuoyFlow] => [`${y}-03`, { out: zl(1200), in: 0 }])])
     expect(new Map([...fi.later].sort())).toEqual(new Map([...expected].sort()))
     expect(fi.given).toEqual({ open: zl(500), repayments: [{ month: '2027-12', amount: zl(500) }] })
     const fc = forecast(fi, 'base', FORECAST_DEFAULTS.base, 3)
