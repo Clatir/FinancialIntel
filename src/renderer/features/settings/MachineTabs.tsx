@@ -86,7 +86,7 @@ export function LayersTab() {
               data-testid="layers-hull"
             />
           </Field>
-          <Field label="Przyjęte średnie koszty" labelWidth={200} hint="Dopóki historia ma mniej niż 3 pełne miesiące (puste = tylko z historii).">
+          <Field label="Przyjęte średnie koszty" labelWidth={200} hint="Dopóki historia ma mniej niż 3 pełne miesiące (puste albo 0 zł = tylko z historii).">
             <AmountField className="w-[120px]" value={layers.assumedCosts} allowEmpty onChange={(assumedCosts) => setLayers({ assumedCosts })} aria-label="Przyjęte koszty" />
           </Field>
           <LayersPreview shieldSalaries={draft.shieldSalaries ?? layers.shieldSalaries} hullMonths={draft.hullMonths ?? layers.hullMonths} saved={layers} />

@@ -29,18 +29,21 @@
  * the order (D13), as the Radar's „osłony po” – only money out is spent from a planned envelope (N3, T390); the buoys'
  * money out and in apart in each month (`BuoyFlow`, as `LoanFlow`) – an expense never cancels an income of the same
  * month: the payments first, the month's low point after them.
+ *
+ * G3 (T652, T653 – E3-2, D112 Q4): a yearly buoy is left out of the months spending the 12-month average only when that
+ * average holds its payment (`yearlyInAverage`) – never one of money in, never in this month's rest (it spends its plan).
  */
 import type { Settings } from '../schema/settings'
 import type { Container, Goal, MonthPlan, Scheduled, Transaction } from '../schema/records'
 import type { CargoStatus } from './cargoStatus'
-import { addMonths, monthOf } from './dates'
+import { addMonths, firstDayOf, lastDayOf, monthOf } from './dates'
 import { amountIn, dockAmount, goalInstallment, hullCountsFull, paySalary, rangeMonths, ratedIn, shipClass, type DockTargets, type FleetState, type ShipClass } from './fleet'
 import { byPriority } from './goals'
 import type { IncomeStats } from './income'
-import { categoryIndex, sum } from './operations'
+import { categoryIndex, costOf, sum } from './operations'
 import { monthsBefore } from './history'
 import { containerCostsByMonth, planFor } from './plan'
-import { openDays, scheduledWindow } from './scheduled'
+import { openDays, paymentsBetween, scheduledWindow } from './scheduled'
 
 export const COURSE_MONTHS = 12
 /** The buoys the course reads: its 12 months after this one, whole. */
@@ -303,6 +306,28 @@ export function loanFlowsOf(fleet: Pick<FleetState, 'loans' | 'today' | 'month'>
 }
 
 /**
+ * The yearly buoys of money out the history's average costs hold already (T497 narrowed by D112 Q4 – T652): with the
+ * average of 12 full months (`costs` from the history – T27), a buoy one of whose days was paid in the months it reads
+ * (`paymentsBetween` – an operation made from the day or the bank's matched to it, dated in one of them) by a cost of the
+ * average (`costOf` – an expense, not of a goal's money, not to be refunded): that payment is spread over those months,
+ * so the months spending the average never count it again (T276). Never a buoy of money in – the income is the work's
+ * median, a bonus once a year is not in it –, nor one not paid there: a new one, one ticked off without an operation,
+ * one paid only before those months (the average does not hold it).
+ */
+export function yearlyInAverage(fleet: Pick<FleetState, 'costs' | 'historyMonths' | 'month' | 'today'>, scheduled: readonly Scheduled[], transactions: readonly Transaction[]): Set<string> {
+  const out = new Set<string>()
+  const yearly = new Set(scheduled.filter((s) => s.yearly && s.amount != null && s.amount < 0).map((s) => s.id))
+  if (!yearly.size || fleet.costs.source !== 'history' || fleet.costs.months < 12) return out
+  // The months the average reads: a month of their span with an operation is one of them (`coveredMonths`) – a payment
+  // dated in the span is in the average.
+  const window = monthsBefore(fleet.historyMonths, fleet.month, 12)
+  if (!window.length) return out
+  for (const [id, paid] of paymentsBetween(scheduled, transactions, fleet.today, firstDayOf(window[0]!), lastDayOf(window.at(-1)!)))
+    if (yearly.has(id) && paid.some((t) => costOf(t) > 0)) out.add(id)
+  return out
+}
+
+/**
  * The course's input from the engine's state now and the records (Wywiad): the plans, the buoys, the loans. The layers,
  * the average costs and the debt are the engine's – the course's „teraz” is Mostek's (AF-33). The income – `courseIncome`.
  * `cargo` – the fees' state (`cargoStatuses`): the month's rest pays the ones still due from its energy (T390). A buoy
@@ -334,12 +359,15 @@ export function courseInputOf(
   // comes whole (T622; E3-1: `Math.min(rest, -amount)` with no rest zeroed every buoy of money in).
   const cats = categoryIndex(r.settings.categories)
   const planned = new Map(fleet.envelopes.filter((e) => e.kind === 'planned').map((e) => [e.categoryId, Math.max(0, e.left)]))
-  // A yearly buoy is in the 12-month average of the history's costs already (T276, T497): never counted twice.
-  const fullYearAvg = fleet.costs.source === 'history' && fleet.costs.months >= 12
+  // A yearly payment the 12-month average of the history's costs holds already (`yearlyInAverage` – T276, T497, D112 Q4:
+  // T652) is never counted twice in the months spending that average; this month's rest spends its plan, not the average
+  // (T390) – a day of this month, or a late one, counts there (T653).
+  const inAverage = yearlyInAverage(fleet, r.scheduled, r.transactions)
   for (const d of openDays(scheduledWindow(r.scheduled, r.transactions, fleet.today, COURSE_DAYS))) {
     const amount = d.scheduled.amount
-    if (amount == null || (fullYearAvg && d.scheduled.yearly)) continue
+    if (amount == null) continue
     const month = d.date < fleet.today ? fleet.month : monthOf(d.date)
+    if (month !== fleet.month && inAverage.has(d.scheduled.id)) continue
     const main = month === fleet.month && amount < 0 ? cats.mainOf(d.scheduled.categoryId)?.id : undefined
     const rest = main ? (planned.get(main) ?? 0) : 0
     const fromEnvelope = main ? Math.min(rest, -amount) : 0

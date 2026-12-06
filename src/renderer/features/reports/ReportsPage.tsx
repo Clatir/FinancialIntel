@@ -9,7 +9,7 @@ import { addDays, addMonths, isoWeekOf, monthOf, monthRange, warsawNow, weekdayO
 import { missionStatus, missionText, missionTitle, sundayOf, ACHIEVEMENT_INFO, ACHIEVEMENTS, type AchievementId } from '@shared/calc/game'
 import { defaultWatchMonday, goalsReachedIn, killzoneGrid, logAccuracy, nextWeekEnvelopes, weekCovers, weekNumbers, yearNumbers, yearSpan, yearWealth } from '@shared/calc/intel'
 import { debriefMonthOf, readExportPeriod, setDebriefMonth, setReportTab, setWatchMonday, storeExportPeriod, useReportsUi, watchMondayOf, type ReportTab } from './state'
-import { debriefing, lootApplied, lootChange, planFor, transactionsOfMonth } from '@shared/calc/plan'
+import { debriefing, lootApplied, lootChange, monthToDate, planFor } from '@shared/calc/plan'
 import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { memberName } from '@shared/calc/household'
 import { SHIP_CLASS_LABEL } from '@shared/calc/fleet'
@@ -264,7 +264,7 @@ function useDebrief(month: string) {
     const achievements = (game?.input.game ?? []).flatMap((x) => x.achievements).filter((a) => (a.day ?? '').startsWith(month))
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, fleet.today)
     // AP-46 (T490): the month's flows from these numbers – the operations the debriefing reads (up to the budget's day).
-    const ops = transactionsOfMonth(transactions, month).filter((t) => t.date <= fleet.today)
+    const ops = monthToDate(transactions, month, fleet.today)
     const cats = categoryIndex(settings.categories)
     const money = monthFlows({ brief, fuel: fuel.month, outside: outsideMoney(ops, month, fleet.incomeContext, brief.financed), label: (id) => cats.label(id) })
     return {

@@ -4,7 +4,7 @@
  *   (`CargoStatus.planned`, `plannedDues`), bez podwójnego odjęcia na Radarze i w saldach naprzód;
  * - T496: `priceChanges` w `cargoWatch.ts` pomija płatności wpisane naprzód (`p.date <= o.today`);
  * - T497: boja roczna (`yearly: true`) przy średniej kosztów z pełnych 12 miesięcy historii nie dubluje się w `extras`
- *   kursu ani `later` prognozy wieloletniej (T276);
+ *   kursu ani `later` prognozy wieloletniej (T276) – od G3 tylko zapłacona w tych miesiącach (D112 Q4, T652);
  * - T498: cel z terminem (`deadline`) osiągnięty w kursie i prognozie wieloletniej zostaje wydany w miesiącu terminu
  *   (albo osiągnięcia po nim), a cel bez terminu zostaje w pieniądzach;
  * - T499: ukryty `containerId` na operacji innego rodzaju niż wydatek (`operations.ts`) ignorowany; wyrocznia (`silnik.mjs`)
@@ -130,9 +130,11 @@ describe('T497: boja roczna nie dubluje się ze średnią z pełnych 12 miesięc
   const onceBuoy = scheduledSchema.parse({ ...base(), name: 'Przegląd', date: '2027-04-10', amount: -zl(500), yearly: false })
   const onceLater = scheduledSchema.parse({ ...base(), name: 'Remont', date: '2028-05-10', amount: -zl(2000), yearly: false })
 
-  it('przy 12 pełnych miesiącach historii pomija boję roczną w extras i later, zostawiając jednorazowe; przy krótszej historii zostawia obie', () => {
+  it('przy 12 pełnych miesiącach historii pomija boję roczną zapłaconą w tych miesiącach (D112 Q4, T652) w extras i later, zostawiając jednorazowe; przy krótszej historii zostawia obie', () => {
     const fullMonths = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09']
-    const txs12 = fullMonths.map((m) => transactionSchema.parse({ ...base(), date: `${m}-15`, accountId: MBANK_ACCOUNT_ID, amount: -zl(3000), counterparty: 'Sklep' }))
+    // March 2026: 1 800 zł at „Sklep” and the insurance's 1 200 zł (its day, matched as the Radar does) – the costs 3 000.
+    const txs12 = fullMonths.map((m) => transactionSchema.parse({ ...base(), date: `${m}-15`, accountId: MBANK_ACCOUNT_ID, amount: m === '2026-03' ? -zl(1800) : -zl(3000), counterparty: 'Sklep' }))
+    txs12.push(transactionSchema.parse({ ...base(), date: '2026-03-15', accountId: MBANK_ACCOUNT_ID, amount: -zl(1200), counterparty: 'Ubezpieczenie OC' }))
     const fleet12 = computeFleet({
       settings,
       balances: [balanceSchema.parse({ ...base(), date: '2025-10-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(66000) })],

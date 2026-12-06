@@ -1,14 +1,14 @@
 /**
  * The year's plan (1.8.0, F37 – „Plan kampanii”): the salary and each envelope month by month over a calendar year –
  * the limit in force (a month's own plan or the last earlier one – T46), the fact next to it (the month's costs, the
- * envelope's spending as the debriefing counts it) and the same month a year before (the season: December's gifts, July's
- * travels). Pure.
+ * envelope's spending as the debriefing counts it – the month in progress up to today, `monthToDate`, T654) and the same
+ * month a year before (the season: December's gifts, July's travels). Pure.
  */
 import { envelopeKind, type Category, type EnvelopeKind } from '../schema/budget'
 import type { Container, MonthPlan, Transaction } from '../schema/records'
 import { addMonths } from './dates'
 import { categoryIndex, costOf, sum } from './operations'
-import { monthSpending, planFor, transactionsOfMonth } from './plan'
+import { monthSpending, monthToDate, planFor } from './plan'
 
 export interface YearCell {
   month: string
@@ -68,8 +68,10 @@ export function yearPlan(
   const spending = new Map<string, Map<string, number>>()
   const costs = new Map<string, number>()
   for (const m of [...months, ...months.map((x) => addMonths(x, -12))]) {
-    spending.set(m, monthSpending(transactionsOfMonth(input.transactions, m), cats, containerIds).spent)
-    costs.set(m, sum(transactionsOfMonth(input.transactions, m).map(costOf)))
+    // As the debriefing (T421 – T654, E3-3): the month in progress up to today – an operation typed ahead is planned.
+    const txs = monthToDate(input.transactions, m, input.today)
+    spending.set(m, monthSpending(txs, cats, containerIds).spent)
+    costs.set(m, sum(txs.map(costOf)))
   }
   const plans = months.map((m) => planFor(input.plans, m))
   const extras = months.map((m) => input.extraOf?.(m))

@@ -348,11 +348,19 @@ export function rangeMonths(shields: number, hull: number, monthlyCosts: number 
 }
 
 /**
+ * „Przyjęte koszty” (`settings.layers.assumedCosts`) as an assumption of the average costs (D112 Q11 – T655): 0 zł is
+ * none, as the field left empty – the start's wizard counts it so –, never average costs of 0 zł (a hull's target of
+ * 0 zł, full: „wolne do decyzji” and a top-up of XTB let through by the firewall). The engine and the wizard read it.
+ */
+export const assumedCostsOf = (v: number | null | undefined): number | null => (v != null && v > 0 ? v : null)
+
+/**
  * The average monthly costs in `month` (T27 – one rule: the engine's state, the hull's target, the range at each month's
  * end – T388): the covered months before it, at most 12, at their costs (`costsByMonth`); under 3 of them the assumed
- * costs, when set.
+ * costs, when set (`assumedCostsOf` – 0 zł is none).
  */
-export function averageCosts(covered: readonly string[], costsByMonth: ReadonlyMap<string, number>, assumed: number | null, month: string): { average: number | null; months: number; source: 'history' | 'assumed' | null } {
+export function averageCosts(covered: readonly string[], costsByMonth: ReadonlyMap<string, number>, assumedCosts: number | null, month: string): { average: number | null; months: number; source: 'history' | 'assumed' | null } {
+  const assumed = assumedCostsOf(assumedCosts)
   const window = monthsBefore(covered, month, 12)
   const average = window.length ? Math.round(sum(window.map((x) => costsByMonth.get(x) ?? 0)) / window.length) : null
   if (window.length >= 3 || (assumed == null && average != null)) return { average, months: window.length, source: 'history' }

@@ -66,16 +66,16 @@ function sharesWord(own: readonly string[], theirs: readonly string[]): boolean 
 }
 
 /**
- * Each list of operations by day and its ids, once per list (the radar, the briefing and the course read the same one):
+ * Each list of operations by day and by id, once per list (the radar, the briefing and the course read the same one):
  * a match looks at 7 days, never the whole history.
  */
-const indexMemo = new WeakMap<readonly Transaction[], { byDay: Map<string, Transaction[]>; ids: Set<string> }>()
-function indexOf(transactions: readonly Transaction[]): { byDay: Map<string, Transaction[]>; ids: Set<string> } {
+const indexMemo = new WeakMap<readonly Transaction[], { byDay: Map<string, Transaction[]>; byId: Map<string, Transaction> }>()
+function indexOf(transactions: readonly Transaction[]): { byDay: Map<string, Transaction[]>; byId: Map<string, Transaction> } {
   let out = indexMemo.get(transactions)
   if (out) return out
-  out = { byDay: new Map(), ids: new Set() }
+  out = { byDay: new Map(), byId: new Map() }
   for (const t of transactions) {
-    out.ids.add(t.id)
+    out.byId.set(t.id, t)
     const list = out.byDay.get(t.date)
     if (list) list.push(t)
     else out.byDay.set(t.date, [t])
@@ -106,7 +106,7 @@ function usedOf(list: readonly Scheduled[]): Set<string> {
  * window still keeps its operation from the others; read only): the days in [from, to] come only from those in `list`.
  */
 function daysOf(list: readonly Scheduled[], made: ReadonlySet<string>, transactions: readonly Transaction[], today: string, from: string, to: string): ScheduledDay[] {
-  const { byDay: index, ids } = indexOf(transactions)
+  const { byDay: index, byId: ids } = indexOf(transactions)
   // The operations matched in this window – beside the ones made from the buoys, never a copy of those (przegląd 3 N3).
   const matched = new Set<string>()
   const out: ScheduledDay[] = []
@@ -171,6 +171,27 @@ export const openDays = (days: readonly ScheduledDay[]): ScheduledDay[] => days.
 /** The window the screens look at: the late days (`LAPSE_DAYS` back) and `ahead` days on. */
 export function scheduledWindow(list: readonly Scheduled[], transactions: readonly Transaction[], today: string, ahead: number): ScheduledDay[] {
   return scheduledDays(list, transactions, today, addDays(today, -LAPSE_DAYS - MATCH_DAYS), addDays(today, ahead))
+}
+
+/**
+ * The operations dated from `from` to `to` that paid the buoys' days (T652 – D112 Q4), by the buoy's id: one made from
+ * a day of it („Wykonaj teraz” – dated the day it was made, its day's mark keeps it) or the bank's matched to one (±3 days
+ * – `scheduledDays`, as the Radar closes the day; `list` – all the buoys: one operation, one day). A day ticked off
+ * without an operation is no payment.
+ */
+export function paymentsBetween(list: readonly Scheduled[], transactions: readonly Transaction[], today: string, from: string, to: string): Map<string, Transaction[]> {
+  const { byId } = indexOf(transactions)
+  const out = new Map<string, Transaction[]>()
+  const add = (buoyId: string, txId: string) => {
+    const t = byId.get(txId)
+    if (!t || t.date < from || t.date > to) return
+    const paid = out.get(buoyId)
+    if (!paid) out.set(buoyId, [t])
+    else if (!paid.includes(t)) paid.push(t)
+  }
+  for (const s of list) for (const v of Object.values(s.done)) if (v) add(s.id, v)
+  for (const d of scheduledDays(list, transactions, today, addDays(from, -MATCH_DAYS), addDays(to, MATCH_DAYS))) if (d.matched && d.txId) add(d.scheduled.id, d.txId)
+  return out
 }
 
 /**

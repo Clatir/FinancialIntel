@@ -142,9 +142,11 @@ paths:
   R2):** koniec planu („nigdy”) tylko pożyczka po pożyczce – pierwsza otwarta w kolejności, której odsetki nie są mniejsze
   od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts` – własność na losowych zestawach).
 
-- Miesiąc w toku liczony do dziś (AP-36, T421): debriefing, przegląd roczny, bilans paliwa i „Wydatki w czasie” czytają
-  operacje do dnia budżetu (`upToDay`), późniejsze – osobno `planned` („Zaplanowane”); nowe zestawienie miesiąca w toku
-  tak samo – jak salda i silnik.
+- Miesiąc w toku liczony do dziś (AP-36, T421, T654): debriefing, plan roczny, anomalia kategorii i Sankey miesiąca –
+  operacje miesiąca przez `monthToDate` (`calc/plan.ts`), przegląd roczny, bilans paliwa i „Wydatki w czasie” – lista przez `upToDay`;
+  późniejsze – osobno `planned` („Zaplanowane”); nowe zestawienie miesiąca w toku tak samo – jak salda i silnik.
+  **Pułapka (E3-3, E3-4):** samo `transactionsOfMonth` liczy wpisane z góry (fałszywe „ponad limit”, anomalia przed wydatkiem).
+- „Przyjęte koszty” 0 zł = brak (D112 Q11, T655) – tylko przez `assumedCostsOf` (`averageCosts`, kreator), nigdy średnia 0 zł.
 
 - Prognoza wieloletnia (AP-44, T485–T487, `calc/forecast.ts`): rok 1 to `course` z tym samym wejściem (`courseInputOf`) –
   zmiana kursu zmienia prognozę (test „rok 1 = kurs”); lata dalej – założenia scenariusza, boje i harmonogramy pożyczek
@@ -156,7 +158,9 @@ paths:
   Dostawy z ICTTJ – tylko założenie kapitana. **Pułapka (G1, T622–T623):** boje w kursie i prognozie (`extras`, `later`)
   to `BuoyFlow` – `out` / `in` osobno (`addBuoy`, jak `loanFlows`), nigdy jedna suma ze znakiem (najniższy punkt miesiąca
   po wydatku); reszta koperty planowej (T390) płaci tylko wydatek – wpływ z boi cały, dokowany D13
-  (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0).
+  (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0). Roczna boja wydatku (T497 zawężona – D112 Q4,
+  T652–T653) poza miesiącami wydającymi średnią z 12 pełnych miesięcy tylko z zapłatą w nich (`yearlyInAverage`: operacja
+  z boi albo dopasowana – `paymentsBetween`, koszt – `costOf`); resztka tego miesiąca liczy ją zawsze; boja wpływu – zawsze.
 
 ## Wydajność
 - Pamięć po rekordzie albo liście w `WeakMap` (`sortedOps`, `partsOf`, `costsByMonth`, `payeeKey`, `pastStates`); wyniki

@@ -100,6 +100,18 @@ export function transactionsOfMonth(transactions: readonly Transaction[], month:
   return by.get(month) ?? []
 }
 
+/**
+ * The operations of `month` dated up to the budget's day `today` (AP-36, T421 – T654): the month in progress counted up
+ * to today, one dated later is planned (the debriefing's „Zaplanowane”), as the balances and the engine see it; a month
+ * past whole, a month ahead none. The one rule of a month's statements – the debriefing, the year's plan, the category
+ * anomaly, the month's Sankey (a list's – the year's review, the fuel balance: `upToDay`). The month's own list when none
+ * is later.
+ */
+export function monthToDate(transactions: readonly Transaction[], month: string, today: string): readonly Transaction[] {
+  const all = transactionsOfMonth(transactions, month)
+  return all.some((t) => t.date > today) ? all.filter((t) => t.date <= today) : all
+}
+
 /** The engine's log by month, its months' ends and its start – once per log (W30, W38). */
 interface LogIndex {
   months: Map<string, FleetEvent[]>
@@ -743,9 +755,10 @@ export function debriefing(
   const plan = planFor(input.plans, month)
   const cats = categoryIndex(input.categories)
   const all = transactionsOfMonth(input.transactions, month)
-  // The month up to the budget's day (AP-36, T421): an operation dated later is planned – apart, never in the costs.
-  const later = month >= monthOf(input.today) ? all.filter((t) => t.date > input.today) : []
-  const txs = later.length ? all.filter((t) => t.date <= input.today) : all
+  // The month up to the budget's day (AP-36, T421 – `monthToDate`): an operation dated later is planned – apart, never
+  // in the costs.
+  const txs = monthToDate(input.transactions, month, input.today)
+  const later = txs === all ? [] : all.filter((t) => t.date > input.today)
   const costs = sum(txs.map(costOf))
   // Without the containers (an older caller): every linked payment is the cargo's.
   const { spent, cargo, uncategorized } = monthSpending(txs, cats, input.containers ? new Set(input.containers.map((c) => c.id)) : null)
