@@ -1,0 +1,88 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recordRelPath } from '@shared/paths'
+import { serializeRecord } from '@shared/records'
+import { freshStore, readJson, sampleTransaction } from './helpers'
+
+afterEach(() => vi.restoreAllMocks())
+const realReadFile = fs.readFile
+const realRename = fs.rename
+
+async function writeOutside(root: string, t: ReturnType<typeof sampleTransaction>, over: Record<string, unknown>): Promise<string> {
+  const rel = recordRelPath('transactions', t)
+  const abs = join(root, ...rel.split('/'))
+  await new Promise((r) => setTimeout(r, 20))
+  await fs.writeFile(abs, serializeRecord('transactions', { ...t, ...over, updatedAt: '2026-03-20T10:00:00.000Z', updatedBy: 'LAPTOP' } as never))
+  return abs
+}
+
+async function grepAll(root: string, needle: string): Promise<string[]> {
+  const hits: string[] = []
+  const walk = async (d: string): Promise<void> => {
+    for (const e of await fs.readdir(d, { withFileTypes: true })) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) await walk(p)
+      else if (((await realReadFile.call(fs, p, 'utf8')) as string).includes(needle)) hits.push(p.slice(root.length + 1))
+    }
+  }
+  await walk(root)
+  return hits
+}
+
+describe('W5: D-1 cały łańcuch', () => {
+  it('online-only + brak sieci: odświeżenie pada (UNKNOWN), rekord zostaje stary bez readError, zapis nadpisuje', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0', amount: -12000 })
+    await store.saveRecord('transactions', t)
+    const abs = await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA', amount: -15000 })
+    // Cloud Files with no network: every read of that file fails with a non-retryable code (B42 – EIO / UNKNOWN).
+    let fails = 0
+    vi.spyOn(fs, 'readFile').mockImplementation(((p: unknown, ...rest: unknown[]) => {
+      if (String(p) === abs) {
+        fails++
+        return Promise.reject(Object.assign(new Error('UNKNOWN: unknown error, open'), { code: 'UNKNOWN' }))
+      }
+      return (realReadFile as (...a: unknown[]) => Promise<unknown>).call(fs, p, ...rest)
+    }) as typeof fs.readFile)
+    const rel = recordRelPath('transactions', t)
+    await store.refresh([rel])
+    const problems = store.problems ? (store as unknown as { problems: () => unknown[] }).problems() : 'n/a'
+    const inMem = (store as unknown as { files: Map<string, { record?: { note?: string }; readError?: boolean }> }).files.get(rel)
+    console.log('po odświeżeniu: w pamięci note=', inMem?.record?.note, 'readError=', inMem?.readError, 'problemy=', JSON.stringify(problems))
+    const res = await store.saveRecord('transactions', { ...t, note: 'moja-1', amount: -12000 }).then(() => 'zapisano', (e) => `odmowa: ${(e as Error).message}`)
+    vi.restoreAllMocks()
+    const hits = await grepAll(store.root, 'LAPTOP-EDYCJA')
+    console.log('wynik:', res, '| odczyty padły:', fails, '| na dysku:', (await readJson(abs)).note, (await readJson(abs)).amount, '| LAPTOP w:', hits)
+    expect(hits.length).toBeGreaterThan(0)
+  })
+
+  it('blokada (EBUSY) na odczyt i podmianę dłuższa niż ponawianie – zapis pada, nic nie ginie', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    const abs = await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA' })
+    const busy = () => Promise.reject(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }))
+    vi.spyOn(fs, 'readFile').mockImplementation(((p: unknown, ...rest: unknown[]) => (String(p) === abs ? busy() : (realReadFile as (...a: unknown[]) => Promise<unknown>).call(fs, p, ...rest))) as typeof fs.readFile)
+    vi.spyOn(fs, 'rename').mockImplementation(((a: unknown, b: unknown) => (String(b) === abs ? busy() : realRename.call(fs, a as string, b as string))) as typeof fs.rename)
+    const res = await store.saveRecord('transactions', { ...t, note: 'moja-1' }).then(() => 'zapisano', (e) => `odmowa: ${(e as Error).message.slice(0, 80)}`)
+    vi.restoreAllMocks()
+    console.log('blokada trwała:', res, '| na dysku:', (await readJson(abs)).note)
+    expect((await readJson(abs)).note).toBe('LAPTOP-EDYCJA')
+  })
+
+  it('blokada (EBUSY) zwolniona w trakcie ponawiania podmiany – nadpisanie', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    const abs = await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA' })
+    const busy = () => Promise.reject(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }))
+    let renames = 0
+    vi.spyOn(fs, 'readFile').mockImplementation(((p: unknown, ...rest: unknown[]) => (String(p) === abs ? busy() : (realReadFile as (...a: unknown[]) => Promise<unknown>).call(fs, p, ...rest))) as typeof fs.readFile)
+    vi.spyOn(fs, 'rename').mockImplementation(((a: unknown, b: unknown) => (String(b) === abs && renames++ < 3 ? busy() : realRename.call(fs, a as string, b as string))) as typeof fs.rename)
+    const res = await store.saveRecord('transactions', { ...t, note: 'moja-1' }).then(() => 'zapisano', (e) => `odmowa: ${(e as Error).message.slice(0, 80)}`)
+    vi.restoreAllMocks()
+    console.log('blokada zwolniona:', res, '| na dysku:', (await readJson(abs)).note, '| LAPTOP w:', await grepAll(store.root, 'LAPTOP-EDYCJA'))
+    expect((await grepAll(store.root, 'LAPTOP-EDYCJA')).length).toBeGreaterThan(0)
+  })
+})

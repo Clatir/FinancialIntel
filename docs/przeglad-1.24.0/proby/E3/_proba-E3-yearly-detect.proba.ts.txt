@@ -1,0 +1,36 @@
+// E3 review probe (temporary – removed right after the run): a yearly fee with 4 years of history proposed?
+// v2: a realistic history – some operation in every month (a sparse history made the window of months odd in v1).
+import { describe, expect, it } from 'vitest'
+import { recurringPayments } from '@shared/calc/plan'
+import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9E3V000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const CAR = defaultCategoryId(3)
+const FOOD = defaultCategoryId(1)
+const pay = (date: string) => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount: -zl(1200), categoryId: CAR, counterparty: 'PZU SA' })
+// Groceries in every month from `from` to November 2026 (amounts varying: no fee of their own).
+function filler(fromYear: number): ReturnType<typeof pay>[] {
+  const out = []
+  for (let y = fromYear; y <= 2026; y++)
+    for (let m = 1; m <= 12; m++) {
+      if (y === 2026 && m > 11) break
+      const mm = String(m).padStart(2, '0')
+      out.push(transactionSchema.parse({ ...base(), date: `${y}-${mm}-0${1 + (m % 8)}`, accountId: MBANK_ACCOUNT_ID, amount: -zl(100 + ((m * 37 + y) % 400)), categoryId: FOOD, counterparty: 'Sklep spożywczy' }))
+    }
+  return out
+}
+
+describe('E3 próba: opłata roczna z długą historią (historia co miesiąc)', () => {
+  it('kontrola: 3 płatności roczne – propozycja co 12 miesięcy', () => {
+    const list = recurringPayments([...filler(2024), pay('2024-03-15'), pay('2025-03-15'), pay('2026-03-15')], '2026-12')
+    expect(list.find((p) => p.label === 'PZU SA')?.cycleMonths).toBe(12)
+  })
+  it('4 płatności roczne (4 lata historii) – też propozycja co 12 miesięcy', () => {
+    const list = recurringPayments([...filler(2023), pay('2023-03-15'), pay('2024-03-15'), pay('2025-03-15'), pay('2026-03-15')], '2026-12')
+    expect(list.find((p) => p.label === 'PZU SA')?.cycleMonths).toBe(12)
+  })
+})

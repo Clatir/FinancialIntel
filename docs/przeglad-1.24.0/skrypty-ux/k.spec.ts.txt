@@ -1,0 +1,190 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { startPhoneServer, type PhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+import { seedRich } from './seed'
+
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+let srv: PhoneServer
+let DIR = ''
+let KB = 336
+const log: string[] = []
+
+test.beforeEach(async ({ page }, info) => {
+  DIR = join('/tmp/przeglad/x/shots', info.project.name)
+  KB = info.project.name === 'p375' ? 260 : 336
+  mkdirSync(DIR, { recursive: true })
+  srv = await startPhoneServer()
+  await page.addInitScript((cfg) => { (window as any).__FI_PHONE_TEST__ = cfg }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-test' })
+  await page.addInitScript(() => {
+    const vv = new EventTarget() as EventTarget & Record<string, unknown>
+    let kb = 0
+    Object.defineProperties(vv, { height: { get: () => window.innerHeight - kb }, width: { get: () => window.innerWidth }, offsetTop: { value: 0 }, offsetLeft: { value: 0 }, pageTop: { value: 0 }, pageLeft: { value: 0 }, scale: { value: 1 } })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    ;(window as any).__setKb = (px: number) => { kb = px; vv.dispatchEvent(new Event('resize')) }
+  })
+  page.on('pageerror', (e) => console.error('pageerror', String(e)))
+})
+test.afterEach(async ({}, info) => {
+  writeFileSync(join(DIR, `kb-${info.title}.txt`), log.join('\n'))
+  log.length = 0
+  await srv.close()
+})
+async function connect(page: Page) {
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+}
+const step = async (name: string, fn: () => Promise<void>) => { try { await fn() } catch (e) { console.error(`STEP FAILED ${name}: ${String(e).split('\n')[0]}`); log.push(`${name}: FAILED ${String(e).split('\n')[0]}`) } }
+/** Keyboard up over the focused field: a shot with the keyboard drawn, and where the field and `also` are. */
+async function kb(page: Page, name: string, also: string[] = []) {
+  await page.evaluate((px) => (window as any).__setKb(px), KB)
+  await page.waitForTimeout(400)
+  const info = await page.evaluate(({ px, also }) => {
+    const vh = window.innerHeight
+    const top = vh - px
+    const rect = (el: Element | null) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), visible: r.top >= 0 && r.bottom <= top + 1 && r.height > 0 } }
+    const a = document.activeElement
+    const d = document.createElement('div')
+    d.id = '__kb'
+    d.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${px}px;background:repeating-linear-gradient(45deg,#334,#334 10px,#223 10px,#223 20px);z-index:99999;opacity:.92;color:#fff;font:14px sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none`
+    d.textContent = `klawiatura ${px} px`
+    document.body.appendChild(d)
+    return { kbTop: top, active: a ? `${a.tagName}[${a.getAttribute('data-testid')}]` : null, activeRect: rect(a), also: Object.fromEntries(also.map((t) => [t, rect(document.querySelector(`[data-testid="${t}"]`))])) }
+  }, { px: KB, also })
+  await page.screenshot({ animations: 'disabled', path: join(DIR, `k-${name}.png`) })
+  log.push(`${name}: ${JSON.stringify(info)}`)
+  await page.evaluate(() => { document.getElementById('__kb')?.remove(); (window as any).__setKb(0) })
+  await page.waitForTimeout(200)
+}
+const more = async (page: Page, item: string) => { await page.getByTestId('phone-nav-more').click(); await page.getByTestId(item).click() }
+
+test('klawiatura', async ({ page }) => {
+  seedRich(srv.drive, { ictj: true })
+  await connect(page)
+  await step('quick', async () => {
+    await page.getByTestId('phone-nav-quick').click()
+    const sheet = page.getByTestId('phone-quick-sheet')
+    await sheet.getByTestId('quick-amount').click()
+    await kb(page, '1-wpis-kwota', ['quick-save', 'quick-amount'])
+    await sheet.getByTestId('quick-amount').fill('5')
+    await sheet.getByTestId('quick-counterparty').fill('Test')
+    await sheet.getByTestId('quick-save').click()
+    await page.waitForTimeout(400)
+    if (await sheet.getByTestId('quick-log-note').isVisible().catch(() => false)) {
+      await page.screenshot({ animations: 'disabled', path: join(DIR, 'k-1b-wpis-noc-bez-klawiatury.png') })
+      const r = await page.evaluate(() => { const q = (t: string) => { const e = document.querySelector(`[data-testid="${t}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)] }; return { note: q('quick-log-note'), ok: q('quick-night-ok'), msg: document.querySelector('[data-testid=quick-message]')?.textContent, msgCut: (() => { const m = document.querySelector('[data-testid=quick-message]') as HTMLElement | null; return m ? m.scrollWidth > m.clientWidth : null })(), vh: window.innerHeight } })
+      log.push(`night: ${JSON.stringify(r)}`)
+      await sheet.getByTestId('quick-log-note').click()
+      await kb(page, '1c-wpis-noc-notatka', ['quick-save', 'quick-night-ok', 'quick-log-note'])
+    }
+    await page.getByTestId('quick-close').click()
+  })
+  await step('op editor', async () => {
+    await page.getByTestId('phone-nav-operations').click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Kiosk' }).first().click()
+    await page.getByTestId('phone-operation').getByTestId('operation-note').click()
+    await kb(page, '2-edycja-notatka', ['phone-operation-back'])
+    await page.getByTestId('phone-operation-back').click()
+  })
+  await step('ops search', async () => {
+    await page.getByTestId('operations-search').click()
+    await kb(page, '3-operacje-szukaj', ['operation-row'])
+  })
+  await step('bulk', async () => {
+    await page.getByTestId('phone-operations-pick').click()
+    await page.getByTestId('operation-row').first().click()
+    await page.screenshot({ animations: 'disabled', path: join(DIR, 'k-4a-zaznaczone-1.png') })
+    const r = await page.evaluate(() => { const b = document.querySelector('[data-testid=phone-bulk]')!.getBoundingClientRect(); const l = document.querySelector('[data-testid=operations-list]')!.getBoundingClientRect(); const n = document.querySelector('[data-testid=phone-nav]')!.getBoundingClientRect(); return { bulkTop: Math.round(b.top), bulkBottom: Math.round(b.bottom), listTop: Math.round(l.top), listBottom: Math.round(l.bottom), navTop: Math.round(n.top), bulkScroll: (() => { const e = document.querySelector('[data-testid=phone-bulk]')!; return [e.scrollHeight, e.clientHeight] })() } })
+    log.push(`bulk: ${JSON.stringify(r)}`)
+    await page.getByTestId('phone-operations-pick').click()
+  })
+  await step('inbox balance', async () => {
+    await page.getByTestId('phone-nav-inbox').click()
+    await page.getByTestId('inbox-balance-amount').first().click()
+    await kb(page, '5-meldunki-saldo', ['inbox-balance-confirm'])
+  })
+  await step('plan envelope', async () => {
+    await more(page, 'phone-more-month')
+    await page.getByTestId('month-envelope-input').last().click()
+    await kb(page, '6-plan-koperta')
+  })
+  await step('cargo editor', async () => {
+    await more(page, 'phone-more-cargo')
+    await page.locator('[data-testid="cargo-row"]').first().click()
+    await page.getByTestId('cargo-editor').getByTestId('container-amount').click()
+    await kb(page, '7-ladownia-kwota', ['cargo-editor-close'])
+    await page.getByTestId('cargo-editor-close').click()
+  })
+  await step('starmap new', async () => {
+    await more(page, 'phone-more-starmap')
+    await page.getByTestId('starmap-new-open').click()
+    await page.getByTestId('starmap-new-name').click()
+    await kb(page, '8-mapa-nowy-cel', ['starmap-new-add', 'starmap-new-target'])
+    await page.getByTestId('starmap-new-close').click()
+  })
+  await step('docking', async () => {
+    await page.getByTestId('phone-nav-bridge').click()
+    const rows = page.getByTestId('bridge-docking').getByTestId('docking-row')
+    await expect(rows).toHaveCount(3, { timeout: 30_000 })
+    await rows.filter({ hasText: '1 000,00' }).click()
+    await page.getByTestId('docking-dialog').locator('input').last().click()
+    await kb(page, '9-dokowanie-ostatnie-pole', ['docking-confirm', 'docking-dialog-close'])
+    await page.getByTestId('docking-dialog-close').click()
+  })
+})
+
+test('dodatki', async ({ page }) => {
+  seedRich(srv.drive)
+  await connect(page)
+  const shot = (n: string) => page.screenshot({ animations: 'disabled', path: join(DIR, `m-${n}.png`) })
+  await step('inbox elsewhere', async () => {
+    await page.getByTestId('phone-nav-inbox').click()
+    await page.waitForTimeout(500)
+    await page.evaluate(() => { const m = document.querySelector('main')!; m.scrollTop = m.scrollHeight })
+    await shot('1-meldunki-koniec')
+    log.push('inbox header: ' + (await page.getByTestId('page-inbox').innerText()).split('\n').slice(0, 2).join(' | ') + ' || elsewhere: ' + (await page.getByTestId('inbox-elsewhere').innerText().catch(() => 'BRAK')).replace(/\n/g, ' / '))
+    log.push('badge: ' + (await page.getByTestId('phone-nav-inbox').getAttribute('data-badge')))
+    await page.getByTestId('phone-nav-bridge').click()
+    log.push('bridge link: ' + (await page.getByTestId('briefing-reports').innerText()))
+  })
+  await step('delete undo', async () => {
+    await page.getByTestId('phone-nav-operations').click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Kawiarnia' }).first().click()
+    const ed = page.getByTestId('phone-operation')
+    await ed.locator('[data-testid^="operation-delete"]').first().click()
+    await page.waitForTimeout(300)
+    await shot('2-usun-pytanie')
+    const confirm = page.locator('[data-testid*="delete-confirm"], [data-testid="confirm-ok"]').first()
+    if (await confirm.isVisible().catch(() => false)) await confirm.click()
+    await page.waitForTimeout(400)
+    await shot('3-usun-cofnij')
+    log.push('toast: ' + (await page.getByTestId('toast').allInnerTexts()).join(' || '))
+    const a = await page.getByTestId('toast-action').first().boundingBox().catch(() => null)
+    log.push('toast-action box: ' + JSON.stringify(a))
+  })
+  await step('sankey', async () => {
+    await more(page, 'phone-more-month')
+    await page.waitForTimeout(500)
+    const h = page.getByText(/SANKEY/i).first()
+    await h.scrollIntoViewIfNeeded()
+    await page.evaluate(() => { const r = document.querySelector('main')!; for (const e of [r, ...Array.from(r.querySelectorAll('*'))]) if (e.scrollHeight > e.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > 150) { e.scrollTop += 420; break } })
+    await shot('4-sankey')
+    await page.evaluate(() => { const r = document.querySelector('main')!; for (const e of [r, ...Array.from(r.querySelectorAll('*'))]) if (e.scrollHeight > e.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > 150) { e.scrollTop += 420; break } })
+    await shot('5-sankey-dalej')
+    const sticky = await page.evaluate(() => { const p = document.querySelector('[data-testid=page-month]')!; const sc = [p, ...Array.from(p.querySelectorAll('*'))].find((e) => e.scrollHeight > e.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > 150)!; const r = sc.getBoundingClientRect(); return { scrollerTop: Math.round(r.top), scrollerH: Math.round(r.height), vh: window.innerHeight } })
+    log.push('plan scroller: ' + JSON.stringify(sticky))
+  })
+  await step('radar calendar', async () => {
+    await more(page, 'phone-more-radar')
+    await page.getByRole('button', { name: 'kalendarz' }).click().catch(async () => { await page.getByText('kalendarz', { exact: true }).click() })
+    await page.waitForTimeout(400)
+    await shot('6-radar-kalendarz')
+  })
+  await step('contrast', async () => {
+    const c = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); const out: Record<string, string> = {}; for (const n of ['--color-bg', '--color-panel', '--color-raised', '--color-fg', '--color-fg-strong', '--color-muted', '--color-dim', '--color-accent', '--color-down', '--color-up', '--color-line', '--color-line-strong']) out[n] = s.getPropertyValue(n).trim(); return out })
+    log.push('colors: ' + JSON.stringify(c))
+  })
+})

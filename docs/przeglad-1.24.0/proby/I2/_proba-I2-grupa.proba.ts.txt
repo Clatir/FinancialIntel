@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { categoryIndex } from '@shared/calc/operations'
+import { createDefaultSettings } from '@shared/defaults'
+import type { ClassifyContext } from '@shared/import/classify'
+import type { MbankFile, MbankRow } from '@shared/import/mbank'
+import { buildImport, importGroups, planImport, type ImportChoices, type NewRow } from '@shared/import/reconcile'
+import { importRuleSchema, MBANK_ACCOUNT_ID, type ImportRule } from '@shared/schema'
+
+// Probe of review I2: two rules of one person's money that differ only by `inflowKind` – one group in the preview.
+const settings = createDefaultSettings('2026-01-01T00:00:00.000Z').settings
+let seq = 0
+const makeId = () => `01KN1J2${String(++seq).padStart(19, '0')}`
+const NOW = '2026-11-04T18:00:00.000Z'
+const IN = 'PRZELEW ZEWNĘTRZNY PRZYCHODZĄCY'
+const row = (amount: number, date: string): MbankRow => ({ line: 1, description: `ANNA TESTOWA, PRZELEW  ${IN}`, operation: IN, title: 'PRZELEW', accountNo: '', category: '', pending: false, balanceAfter: null, date, amount, counterparty: 'ANNA TESTOWA' })
+const fileOf = (rows: MbankRow[]): MbankFile => ({ format: 'lista', client: 'JAN KAPITAN', account: null, period: null, rows, skipped: [] })
+const ANNA = '01KN1HANNA0000000000000002'
+const anna = { id: ANNA, name: 'Anna', bankNames: ['ANNA TESTOWA'], inflow: 'income' as const, archived: false }
+const choices: ImportChoices = { themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {} }
+const condRule = (over: Partial<ImportRule>): ImportRule =>
+  importRuleSchema.parse({ id: makeId(), match: 'r', mode: 'conditions', combine: 'all', direction: 'in', label: 'r', kind: 'income', household: true, memberId: ANNA, categoryId: null, learned: false, hits: 0, updatedAt: NOW, ...over })
+
+describe('I2 – grupa łączy różne inflowKind', () => {
+  it('do 100 zł „niezależny przychód”, powyżej – „spłata”: jedna grupa, podgląd jednej decyzji, import dwóch', () => {
+    const small = condRule({ inflowKind: 'income', conditions: [{ field: 'counterparty', value: 'anna testowa' }, { field: 'amount', min: null, max: 10000 }] })
+    const big = condRule({ inflowKind: 'repay', conditions: [{ field: 'counterparty', value: 'anna testowa' }, { field: 'amount', min: 10001, max: null }] })
+    const ctx: ClassifyContext = { rules: [small, big], ownNames: ['JAN KAPITAN'], categories: categoryIndex(settings.categories), loans: [], members: [...settings.household.members, anna] }
+    const plan = planImport(fileOf([row(5000, '2026-11-02'), row(50000, '2026-11-03')]), MBANK_ACCOUNT_ID, [], ctx)
+    const rows = plan.rows.filter((p): p is NewRow => p.status === 'new')
+    expect(rows.map((p) => p.decision.inflowKind)).toEqual(['income', 'repay'])
+    const groups = importGroups(plan)
+    // One group: the screen shows one decision for both rows (ImportRowLine renders the group's choice for each row).
+    expect(groups).toHaveLength(1)
+    expect(groups[0]!.proposed.inflowKind).toBe('income')
+    // The import writes each row's own proposal: the 500 zł one as a repayment – not what the preview said.
+    const out = buildImport(plan, choices, { now: NOW, makeId, rules: [small, big] })
+    expect(out.create.map((t) => [t.amount, t.inflowKind ?? 'repay'])).toEqual([
+      [5000, 'income'],
+      [50000, 'repay']
+    ])
+  })
+})

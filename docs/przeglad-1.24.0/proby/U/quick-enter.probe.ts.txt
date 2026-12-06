@@ -1,0 +1,97 @@
+// Probe U-1 (review U): the quick entry's sheet is mounted all the time on the phone (Shell.tsx QuickSheet) and its window
+// keydown listener (QuickApp.tsx onKey) does not ask whether the sheet is open. A draft typed and closed with „×” (kept by
+// design, F7) is saved by an Enter typed in ANY field of another screen (here: the search of Operacje).
+import { expect, test, type Page } from '/home/claude/FinancialIntel/node_modules/@playwright/test/index.mjs'
+import { addMonths, warsawNow } from '/home/claude/FinancialIntel/src/shared/calc/dates'
+import { startPhoneServer, seedDrive, zl, type PhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+
+const FOLDER = 'FinancialIntel'
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+const ACC = '01KDEFACC00000000000000001'
+const GROCERIES = '01KDEFCAT00000000000000101'
+let srv: PhoneServer
+
+test.beforeEach(async ({ page }) => {
+  srv = await startPhoneServer()
+  const { month } = warsawNow()
+  const start = `${addMonths(month, -1)}-01`
+  seedDrive(srv.drive, FOLDER, {
+    // Quiet hours moved away from now (the probe runs at night): the entry is not asked „why now”.
+    settings: (s) => ({ ...s, shipName: 'Sokół', budget: { ...s.budget, start }, orders: { ...s.orders, quietHours: { from: '12:00', to: '12:01' } } }),
+    records: {
+      balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(5000) }],
+      transactions: [{ date: start, accountId: ACC, amount: -zl(42.5), categoryId: GROCERIES, counterparty: 'Biedronka' }]
+    }
+  })
+  await page.addInitScript((cfg) => {
+    window.__FI_PHONE_TEST__ = cfg
+  }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-probe' })
+})
+test.afterEach(async () => {
+  await srv.close()
+})
+
+async function connect(page: Page): Promise<void> {
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+}
+const driveTx = () => srv.drive.files(FOLDER).filter((f) => f.startsWith('transactions/')).map((f) => JSON.parse(srv.drive.read(`${FOLDER}/${f}`)!) as Record<string, unknown>)
+
+test('Enter w wyszukiwarce Operacji zapisuje porzucony szkic szybkiego wpisu', async ({ page }) => {
+  await connect(page)
+  // A quick entry begun and closed with „×” (the draft stays for the next opening – F7).
+  await page.getByTestId('phone-nav-quick').click()
+  const sheet = page.getByTestId('phone-quick-sheet')
+  await expect(sheet).toHaveAttribute('data-open', '1')
+  await sheet.getByTestId('quick-amount').fill('45')
+  await sheet.getByTestId('quick-counterparty').fill('Żabka')
+  await sheet.getByTestId('quick-close').click()
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
+  await page.waitForTimeout(500)
+  const before = driveTx().length
+  const rowsBefore = await page.evaluate(() => document.querySelectorAll('[data-testid="bridge-recent-row"]').length)
+  // Operacje: a search typed and the keyboard's „Szukaj” (Enter).
+  await page.getByTestId('phone-nav-operations').click()
+  await page.getByTestId('operations-search').fill('lidl')
+  await page.getByTestId('operations-search').press('Enter')
+  const toasts: string[] = []
+  for (let i = 0; i < 20; i++) {
+    for (const t of await page.getByTestId('toast').allInnerTexts()) if (!toasts.includes(t)) toasts.push(t)
+    await page.waitForTimeout(200)
+  }
+  const saw = toasts
+  await page.waitForTimeout(1000)
+  const after = driveTx()
+  console.log(JSON.stringify({ before, after: after.length, rowsBefore, toastSeen: saw, newest: after.map((t) => [t.counterparty, t.amount]) }))
+  expect(after.length).toBe(before) // fails today: the hidden draft was saved
+})
+
+test('wariant: Enter w polu „Nazwa okrętu” (Ustawienia budżetu) też zapisuje szkic', async ({ page }) => {
+  await connect(page)
+  await page.getByTestId('phone-nav-quick').click()
+  const sheet = page.getByTestId('phone-quick-sheet')
+  await sheet.getByTestId('quick-amount').fill('12')
+  await sheet.getByTestId('quick-counterparty').fill('Kiosk')
+  await sheet.getByTestId('quick-close').click()
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
+  const before = driveTx().length
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId('phone-more-budget-settings').click()
+  await page.getByTestId('ship-name-input').fill('Jastrząb')
+  await page.getByTestId('ship-name-input').press('Enter')
+  await expect.poll(() => driveTx().length, { timeout: 10_000 }).toBe(before + 1)
+  console.log(JSON.stringify(driveTx().map((t) => [t.counterparty, t.amount])))
+})
+
+test('kontrola: bez porzuconego szkicu Enter niczego nie zapisuje', async ({ page }) => {
+  await connect(page)
+  const before = driveTx().length
+  await page.getByTestId('phone-nav-operations').click()
+  await page.getByTestId('operations-search').fill('lidl')
+  await page.getByTestId('operations-search').press('Enter')
+  await page.waitForTimeout(3000)
+  expect(driveTx().length).toBe(before)
+})

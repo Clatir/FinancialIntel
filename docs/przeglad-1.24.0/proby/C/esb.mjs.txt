@@ -1,0 +1,7 @@
+const esbuild = await import(process.argv[2])
+for (const code of ['export const a = /[\\p{L}--[a-z]]/v.test(s)', 'export const b = /(?<=a)b/.test(s)', 'export const c = /x/d']) {
+  try {
+    const r = await esbuild.transform(code, { target: 'safari16', minify: true })
+    console.log(JSON.stringify(code), '=>', r.code.trim(), r.warnings.map(w => w.text))
+  } catch (e) { console.log(JSON.stringify(code), 'ERR', e.message.split('\n')[0]) }
+}

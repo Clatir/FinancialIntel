@@ -9,7 +9,8 @@
  * „bez wypłat z XTB”) and the deliveries the scenario assumes; each later year runs the same months' rules from where the
  * year before ended, with that year's assumptions: the income from work × the wages' growth, the costs and the plan's
  * salary (it pays them) × the inflation, the deliveries a year ÷ 12 a month, the one-off expenses in the year's last
- * month from the shields (in today's prices – × the inflation), the buoys in their months (a yearly one every year).
+ * month from the shields (in today's prices – × the inflation), the buoys in their months (a yearly one every year; out
+ * and in apart – `BuoyFlow`, T623).
  *
  * T486: the loans by their schedules (the course's `loanFlows`, every year – R2 review 2) – a given loan's installments
  * come back in their months (the receivable falls by them), a taken loan's leave the money in their months every year,
@@ -27,7 +28,7 @@
 import type { Scheduled, Transaction } from '../schema/records'
 import { FORECAST_SCENARIOS, forecastAssumptionsSchema, type ForecastAssumptions, type ForecastScenario, type ForecastSettings } from '../schema/budget'
 import type { CargoStatus } from './cargoStatus'
-import { COURSE_MONTHS, course, courseIncome, feesDue, restEnergy, type Course, type CourseInput, type CourseMonth } from './course'
+import { addBuoy, COURSE_MONTHS, course, courseIncome, feesDue, restEnergy, type BuoyFlow, type Course, type CourseInput, type CourseMonth } from './course'
 import { addMonths, lastDayOf, monthOf } from './dates'
 import type { FleetState } from './fleet'
 import { sum } from './operations'
@@ -101,10 +102,11 @@ export interface ForecastInput {
   /** The loans given still open, and their installments not covered yet by month (a late one – this month). */
   given: { open: number; repayments: ReadonlyArray<{ month: string; amount: number }> }
   /**
-   * Money of the buoys in the months after the course's year (signed; a yearly one every year). The loans' money of every
-   * year is the course's `loanFlows` (T486, R2 review 2 – an installment out never cancels a repayment in).
+   * Money of the buoys in the months after the course's year (a yearly one every year): out and in apart, as the course's
+   * `extras` (T623 – an expense never cancels an income of the same month). The loans' money of every year is the
+   * course's `loanFlows` (T486, R2 review 2 – an installment out never cancels a repayment in).
    */
-  later: ReadonlyMap<string, number>
+  later: ReadonlyMap<string, BuoyFlow>
 }
 
 /**
@@ -119,12 +121,12 @@ export function forecastInputOf(
 ): ForecastInput {
   const yearEnd = addMonths(input.month, COURSE_MONTHS)
   const end = addMonths(input.month, COURSE_MONTHS * FORECAST_YEARS)
-  const later = new Map<string, number>()
+  const later = new Map<string, BuoyFlow>()
   const add = (month: string, v: number) => {
-    if (month > yearEnd && month <= end && v) later.set(month, (later.get(month) ?? 0) + v)
+    if (month > yearEnd && month <= end) addBuoy(later, month, v)
   }
   // The buoys after the course's year (its own come from `courseInputOf`): their open days, a yearly one each year
-  // unless a full 12-month history average holds it already (T276, T497).
+  // unless a full 12-month history average holds it already (T276, T497); out and in apart (T623).
   const fullYearAvg = fleet.costs.source === 'history' && fleet.costs.months >= 12
   for (const d of openDays(scheduledDays(r.scheduled, r.transactions, fleet.today, `${addMonths(yearEnd, 1)}-01`, lastDayOf(end))))
     if (d.scheduled.amount != null && !(fullYearAvg && d.scheduled.yearly)) add(monthOf(d.date), d.scheduled.amount)

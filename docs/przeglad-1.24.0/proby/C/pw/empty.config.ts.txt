@@ -1,0 +1,2 @@
+import base from '/home/claude/FinancialIntel/playwright.config.ts'
+export default { ...base, testDir: './empty', outputDir: './test-results' }

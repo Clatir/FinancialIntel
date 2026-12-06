@@ -105,13 +105,16 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
 
 function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; name: string; readOnly: boolean }) {
   const title = `${monthLabel(cell.month)}${cell.extra ? ` · limit w miesiącu ${zl(Math.max(0, (cell.limit ?? 0) + cell.extra))} (w tym ${cell.extra > 0 ? '+' : '−'}${zl(Math.abs(cell.extra))} zapasu i pokryć)` : ''} · rok wcześniej: ${cell.yearAgo == null ? '— (przed historią)' : zl(cell.yearAgo)}`
+  // The phone (U-2, T621): „»” is a visible button of its own beside the field – a finger's size, never over the field (the
+  // column's width is the field's minimum 72 + the button 44: the phone's table is a scroll of its own, auto layout).
+  const compact = useContext(CompactContext)
   const set = (v: number | null) => (row.id === 'salary' ? setSalary(cell.month, v ?? 0) : setEnvelope(cell.month, row.id, v))
   return (
     <td className="group px-0.5 py-1 text-right align-top" title={title} data-testid="year-cell" data-month={cell.month} data-own={cell.own || undefined} data-over={cell.over || undefined}>
       {cell.editable && !readOnly ? (
-        <div className="relative">
+        <div className={compact ? 'flex items-start gap-0.5' : 'relative'}>
           <AmountField
-            className={cx('h-[20px] w-full min-w-[58px] px-1 text-[11px]', !cell.own && 'text-dim')}
+            className={cx('h-[20px] px-1 text-[11px]', compact ? 'min-w-[72px] flex-1' : 'w-full min-w-[58px]', !cell.own && 'text-dim')}
             value={cell.limit}
             allowEmpty={row.id !== 'salary'}
             placeholder="—"
@@ -120,7 +123,12 @@ function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; nam
             data-testid="year-cell-input"
           />
           <button
-            className="absolute -top-[9px] right-0 h-[12px] border border-line bg-raised px-0.5 text-[10px] leading-[10px] text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-accent focus:opacity-100"
+            className={cx(
+              'text-muted hover:text-accent',
+              compact
+                ? 'shrink-0 border border-line-strong bg-raised px-0 text-[16px] leading-none'
+                : 'absolute -top-[9px] right-0 h-[12px] border border-line bg-raised px-0.5 text-[10px] leading-[10px] opacity-0 focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100'
+            )}
             onClick={() => copyOnward(cell.month, row.id, name)}
             title="Kopiuj tę wartość na dalsze miesiące roku"
             aria-label={`Kopiuj ${name} od ${monthGenLabel(cell.month)} na dalsze miesiące`}

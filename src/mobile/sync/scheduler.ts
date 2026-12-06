@@ -19,6 +19,10 @@
  *
  * The review R1 of 1.24.0: the status counts the files the latest run's pull could not fetch (`pullFailed`) – a run that went
  * through with one of them is no copy of now (the phone's background writes wait – `phone.ts`, T607).
+ *
+ * The review R2 of G1-5 (T626): each push of a run asks `beforePush` right before it (the phone: its data folder still outside ICT
+ * Trade Journal's – a run held minutes by OneDrive never sends on its check of before); refused – the run fails with its reason,
+ * nothing more sent nor pulled in it.
  */
 import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
@@ -56,6 +60,11 @@ export interface SchedulerOptions {
   beforeRun?: () => Promise<void>
   /** `beforeRun` failed with this – the changes made here go up all the same (the phone's storage – T570); nothing is pulled. */
   sendsUnready?: (e: unknown) => boolean
+  /**
+   * Right before each push of a run (the one before the pull and the one after a failed pull too – review R2 of G1-5): its failure
+   * fails the run with its reason (never the pull's) – nothing more sent nor pulled in it.
+   */
+  beforePush?: () => Promise<void>
   /** The waits of the engine's requests (`Retry-After`, a server's hiccup): cut short by `stop()`, allowed again by `start()`. */
   sleeper?: Sleeper
 }
@@ -203,7 +212,13 @@ export class SyncScheduler {
     const unsent: FailedFile[] = []
     // The removals the latest push held back (review R3).
     let held = 0
+    // `beforePush` refused (review R2 of G1-5): the run fails with its reason, also after a failed pull.
+    let refused = false
     const push = async (): Promise<void> => {
+      await this.o.beforePush?.().catch((e: unknown) => {
+        refused = true
+        throw e
+      })
       const pushed = await this.engine.push()
       for (const c of pushed.copies) if (!copies.includes(c)) copies.push(c)
       for (const f of pushed.failed) note(unsent, f)
@@ -228,10 +243,10 @@ export class SyncScheduler {
       } catch (e) {
         // The pull failed (OneDrive keeps answering 5xx, the phone's storage refuses – T570) or the engine's state was not read
         // for the storage: the changes made here go up anyway; the run still fails with that error – or the push's, when that one
-        // found no connection or sign-in.
+        // found no connection or sign-in or `beforePush` refused it.
         if (!early && sendsAnyway(e))
           await push().catch((pe: unknown) => {
-            if (!sendsAnyway(pe)) throw pe
+            if (refused || !sendsAnyway(pe)) throw pe
           })
         throw e
       }

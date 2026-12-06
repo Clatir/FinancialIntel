@@ -22,6 +22,7 @@ import { api } from '../../lib/api'
 import type { QuickDraft } from '../../store/quickHost'
 import { useUi } from '../../store/ui'
 import { fieldWords } from './fieldWords'
+import { quickHidden } from './sheet'
 import { ForeignField } from '../operations/ForeignField'
 import { CategoryCombobox } from '../operations/CategoryCombobox'
 import { SplitMenu } from '../operations/SplitMenu'
@@ -182,8 +183,7 @@ export function QuickApp() {
         if (!t) return
         // On the phone this window is a sheet over the screens, mounted all the time: while it is closed the toasts are the
         // screens' own (a „Cofnij” of Ustawienia), never taken for a refusal of the entry.
-        const sheet = document.querySelector('[data-testid="phone-quick-sheet"]')
-        if (sheet && !sheet.hasAttribute('data-open')) return
+        if (quickHidden(document)) return
         useUi.setState({ toasts: [] })
         const refusal = t.kind === 'error'
         if (refusal) refused.current = true
@@ -571,7 +571,8 @@ export function QuickApp() {
     // Esc is „×” (AP-15, AF-19): the field being typed in applies its value first (as the click on „×” does), the draft
     // stays for the next opening. The event stops here – a field cancelling its draft on the same Esc would take it back.
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // The phone's sheet closed (U-1, T620): the Esc is the screen's – a field takes its typed value back with it.
+      if (e.key !== 'Escape' || quickHidden(document)) return
       // An open list (category, counterparty) closes first; the next Esc is „×”.
       if (ownsEscape(e.target)) return
       e.preventDefault()
@@ -582,6 +583,9 @@ export function QuickApp() {
       void api.quickClose()
     }
     const onKey = (e: KeyboardEvent) => {
+      // The phone's sheet closed with a draft kept (T582): no key of another screen's field is the entry's – an Enter in
+      // the search of Operacje never saves the hidden draft (U-1, T620).
+      if (quickHidden(document)) return
       // „Plan czy impuls” from any field (AP-20, SW.36): Alt+P / Alt+I – no Tab to the log at the form's end. Alt alone:
       // AltGr (Ctrl+Alt) writes Polish letters.
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.code === 'KeyP' || e.code === 'KeyI')) {

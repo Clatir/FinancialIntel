@@ -31,9 +31,7 @@ import { HISTORY_DIR, RecordHistory } from './history'
 import { isDataFile } from './backup'
 import type { BackupData } from './restore'
 import { diskSource, writeZipFile, zipFolder, type ZipResult, type ZipSource } from './zip'
-
-/** The settings file of an ICT Trade Journal data folder. */
-const ICTJ_FILE = 'journal.json'
+import { ictjJournalIn } from '../ictj/boundary'
 
 interface FileState {
   relPath: string
@@ -475,7 +473,9 @@ export class DataStore {
       return code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'unavailable'
     }
     if (await pathExists(join(root, SETTINGS_FILE))) return 'data'
-    if (await pathExists(join(root, ICTJ_FILE))) return 'ictj'
+    // ICT Trade Journal's folder by its journal – another app's `journal.json` makes none (T628). FI's data beside ICTTJ's journal
+    // stays 'data' here (the phone's copy is told by it); opening refuses such a folder (`ictjJournalOver` – T627).
+    if (await ictjJournalIn(root)) return 'ictj'
     let names: string[]
     try {
       names = await fs.readdir(root)

@@ -1,0 +1,9 @@
+const { checkPhoneBundle } = await import('/home/claude/FinancialIntel/scripts/check-code.mjs')
+const cases = {
+  'lowered v, pattern with ;': 'var r=new RegExp("[;,]","v");',
+  'lowered v, plain': 'var r=new RegExp("[a-z]","v");',
+  'lowered v, pattern with ) and ;': 'function f(e){return new RegExp("a;b","gv").test(e)}',
+  'literal v after else': 'if(a)b();else/[a-z]/v.test(c)&&d()',
+  'literal v after throw/void': 'void/[a-z]/v.test(c)',
+}
+for (const [k, v] of Object.entries(cases)) console.log(checkPhoneBundle(v).length ? 'wykryte ' : 'POMINIĘTE', k)

@@ -1,0 +1,53 @@
+/**
+ * E3 probe: a buoy of money IN (amount > 0, a planned income – „wpływ”) in courseInputOf.
+ * Expected: the course's extras hold +amount in its month. Actual (suspected): 0 – `Math.min(rest, -amount)` with
+ * rest = 0 gives −amount, so `amount + fromEnvelope` = 0.
+ */
+import { describe, expect, it } from 'vitest'
+import { course, courseInputOf } from '@shared/calc/course'
+import { computeFleet } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, scheduledSchema, transactionSchema, type Settings } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9E3P000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const HOME = defaultCategoryId(2)
+
+describe('E3 próba: boja wpływu (+) w kursie', () => {
+  function run(amount: number, date: string) {
+    const s0 = createDefaultSettings(AT).settings
+    const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-11-01' }, layers: { ...s0.layers, assumedCosts: zl(3000) } }
+    const months = [monthPlanSchema.parse({ ...base(), month: '2026-11', salary: zl(4000), envelopes: {} })]
+    const transactions = [transactionSchema.parse({ ...base(), date: '2026-11-02', accountId: MBANK_ACCOUNT_ID, amount: -zl(100), categoryId: HOME })]
+    const balances = [balanceSchema.parse({ ...base(), date: '2026-11-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })]
+    const f = computeFleet({ settings, balances, months, transactions, now: '2026-11-04T12:00:00+01:00' })
+    const scheduled = [scheduledSchema.parse({ ...base(), name: 'Premia roczna', date, amount })]
+    const ci = courseInputOf(f, { settings, plans: months, goals: [], scheduled, transactions })!
+    return { ci, c: course(ci, 'median') }
+  }
+
+  it('wpływ +5 000 zł w marcu 2027 jest w extras kursu', () => {
+    const { ci } = run(zl(5000), '2027-03-10')
+    expect(ci.extras.get('2027-03') ?? 0).toBe(zl(5000))
+  })
+
+  it('wpływ +5 000 zł w tym miesiącu (listopad) jest w extras kursu', () => {
+    const { ci } = run(zl(5000), '2026-11-20')
+    expect(ci.extras.get('2026-11') ?? 0).toBe(zl(5000))
+  })
+
+  it('wydatek −5 000 zł w marcu 2027 (kontrola – działa)', () => {
+    const { ci } = run(-zl(5000), '2027-03-10')
+    expect(ci.extras.get('2027-03') ?? 0).toBe(-zl(5000))
+  })
+
+  it('kurs: osłony w marcu po wpływie wyższe niż bez niego', () => {
+    const withIt = run(zl(5000), '2027-03-10').c.months.find((m) => m.month === '2027-03')!
+    const without = run(-zl(0.01), '2027-03-10').c.months.find((m) => m.month === '2027-03')!
+    expect(withIt.extras).toBe(zl(5000))
+    expect(withIt.shields + withIt.hull).toBeGreaterThan(without.shields + without.hull)
+  })
+})

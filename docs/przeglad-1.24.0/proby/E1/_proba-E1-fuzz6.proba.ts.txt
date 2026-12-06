@@ -1,0 +1,31 @@
+// Probe E1 (review only): which past operation's household flows a future-dated purchase changes.
+import { describe, it } from 'vitest'
+import { computeFleet } from '@shared/calc/fleet'
+import { warsawNow } from '@shared/calc/dates'
+import { isTwoSided } from '@shared/calc/operations'
+import { build } from './_proba-E1-gen'
+
+describe('E1 fuzz6', () => {
+  it('które przepływy', () => {
+    for (const seed of [5157, 6143, 6120]) {
+      const { input } = build(seed)
+      const { date: today } = warsawNow(input.now)
+      const a = computeFleet(input)
+      const future = input.transactions.filter((t) => !(t.date <= today || (isTwoSided(t) && (t.counterDate ?? t.date) <= today)))
+      const b = computeFleet({ ...input, transactions: input.transactions.filter((t) => !future.includes(t)) })
+      console.log(`seed ${seed} today ${today} start ${a.start} settleFrom ${a.settleFrom}; deposit ${a.deposit} vs ${b.deposit}; ledger deposit ${a.household.deposit} vs ${b.household.deposit}; owed ${a.household.owed} vs ${b.household.owed}; lateDeposit ${a.household.lateDeposit} vs ${b.household.lateDeposit}`)
+      console.log('  members A', JSON.stringify(a.household.members), '\n  members B', JSON.stringify(b.household.members))
+      const ids = new Set([...a.household.byTx.keys(), ...b.household.byTx.keys()])
+      for (const id of ids) {
+        const fa = JSON.stringify(a.household.byTx.get(id) ?? null)
+        const fb = JSON.stringify(b.household.byTx.get(id) ?? null)
+        if (fa === fb) continue
+        const t = input.transactions.find((x) => x.id === id)!
+        console.log(`  tx ${t.date} ${t.kind} ${t.amount} member ${t.memberId} refundable ${t.refundable} advance ${t.advance} inflowKind ${(t as { inflowKind?: string }).inflowKind} covers ${JSON.stringify(t.covers)} splits ${JSON.stringify(t.splits).slice(0, 400)}\n    A ${fa}\n    B ${fb}`)
+      }
+      for (const ev of a.log.filter((e) => e.kind === 'household')) console.log('  A household event', JSON.stringify(ev))
+      for (const ev of b.log.filter((e) => e.kind === 'household')) console.log('  B household event', JSON.stringify(ev))
+      console.log('  household settings', JSON.stringify(input.settings.household))
+    }
+  })
+})

@@ -527,3 +527,16 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   zmianami, klawiatura, rozmiar tekstu, token w pęku kluczy). Przed wydaniem iE – przegląd całości telefonu wzorem RD.
 - **D111** (05.12.2026) Czas CI wzorem RD: Linux, Windows i iPhone ruszają razem, E2E w częściach, werdykt jednym jobem,
   drzewo sprawdzone w PR nie jest testowane drugi raz na `main` (T566–T569).
+- **D112** (06.12.2026, według rekomendacji – D108; do potwierdzenia w raporcie) Pytania z przeglądu całości po 1.24.0
+  (`docs/przeglad-1.24.0.md`, Q1–Q12): Q1 – rekord usunięty na komputerze i zmieniony na telefonie nie wraca po cichu,
+  powstaje kopia konfliktu widoczna w Synchronizacji (jak RD D885); Q2 – zbiorcza zmiana rodzaju zachowuje znak wpływu
+  z banku (T549), wiersz, którego rodzaj na to nie pozwala, jest pomijany z licznikiem; Q3 – zmiana rodzaju zadokowanej
+  operacji w edytorze – odmowa „najpierw oddokuj” (jak T265); Q4 – roczna boja wydatku pomijana w prognozie tylko, gdy
+  w ostatnich 12 miesiącach jest jej zapłata, boje wpływów nigdy; Q5 – ten sam wiersz CSV na dwóch kontach: bez
+  przenoszenia, druga operacja + „do sprawdzenia” w panelu duplikatów; Q6 – gdy > 50 % wierszy pliku ma parę (data,
+  kwota, konto) wśród istniejących, import zatrzymuje się z pytaniem; Q7 – „» kopiuj na resztę roku” na telefonie jako
+  widoczny przycisk obok pola; Q8 – pasek zmian zbiorczych na telefonie w jednej linii (licznik + „Zmień…”), szczegóły
+  w arkuszu; Q9 – skróty klawiatury ukryte na telefonie, „Zapisz i następny” w stopce arkusza; Q10 – komunikat „kopia
+  zniknęła” z „Pobierz ponownie”; Q11 – „Przyjęte koszty” = 0 zł to brak; Q12 – jedna liczba meldunków z jednego źródła,
+  kontrast tekstu z instrukcją ≥ 4,5 : 1, tabele Wywiadu przewinięte do najnowszego miesiąca, nagłówki zwijane przy
+  przewijaniu. Q13 (decyzje T z 05–06.12) i Q14 (folder ICTTJ na OneDrive) – do użytkownika.

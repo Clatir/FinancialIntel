@@ -53,6 +53,13 @@ paths:
   przeniesienie, nowy rekord) – `useTapGuard`, a lista przycisków pod jednym hookiem – `useTapOnce(klucz)` (oba z
   `lib/useTapGuard.ts` nad `lib/tapGuard.ts`, jeden czas 900 ms), nie goły `onClick`; bez słów o klawiszach i
   przeciąganiu (`NO_KEYS` w E2E). Zrzuty dla użytkownika: `FI_PHONE_SHOTS=1` + `phone-*-shots.spec.ts` (poza repo).
+- **Komponent zamontowany na stałe pod `Shell` (arkusz szybkiego wpisu – U-1, T620):** nasłuch na `window` (klawisze,
+  toasty) działa tylko przy widocznym widoku – `QuickApp` pyta `quickHidden(document)` (`features/quick/sheet.ts`).
+  Zamknięty arkusz trzyma szkic (T582), a Enter w polu innego ekranu zapisywał go po cichu (E2E `phone-quick-keys.spec.ts`).
+- Przycisk, który na komputerze jest niewidoczną nakładką na polu (hover, `opacity-0`), na telefonie dostaje 44×44 i
+  zakrywa pole (U-2, T621): na telefonie (`CompactContext`) to widoczny osobny przycisk obok pola, strefa dotyku bez
+  zachodzenia; test `phone-yearplan.spec.ts`. Szerokość kolumny tabeli telefonu wyznacza zawartość (`display:block` na
+  `table` wyłącza `table-fixed` i `w-[…]`), nie klasa szerokości.
 - Wiersz listy komputera z częściami o stałej szerokości (data, kwota, odznaki, stan) na telefonie ucina nazwę do zera –
   w `compact` dwie linie: nazwa i kwota, pod nimi dzień, stan i odznaki z zawijaniem (wzór `DeliveryRow` w
   `DockPanel`, 1.24.0); sprawdź zrzutem 390×844, nie tylko `smallTargets` i `fitsWidth`.

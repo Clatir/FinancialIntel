@@ -1,0 +1,37 @@
+// Probe (review U): what sticks out – the bridge's income panel at 300 px, „Telefon” at 390 px.
+import { expect, test } from '/home/claude/FinancialIntel/node_modules/@playwright/test/index.mjs'
+import { startPhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+import { seedHold } from '/home/claude/FinancialIntel/tests/e2e-mobile/id-fixture'
+
+test('szczegóły', async ({ page }) => {
+  const srv = await startPhoneServer()
+  seedHold(srv.drive)
+  await page.setViewportSize({ width: 300, height: 649 })
+  await page.addInitScript((cfg) => {
+    window.__FI_PHONE_TEST__ = cfg
+  }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-probe' })
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill('0a1b2c3d-1111-2222-3333-444455556666')
+  await page.getByTestId('phone-signin').click()
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+  await page.waitForTimeout(1500)
+  const income = await page.evaluate(() => {
+    const p = document.querySelector('[data-testid="bridge-income"]')
+    const w = document.documentElement.clientWidth
+    return [...(p?.querySelectorAll<HTMLElement>('*') ?? [])].filter((e) => e.getBoundingClientRect().right > w + 1).slice(0, 6).map((e) => `${e.tagName}.${e.getAttribute('data-testid') ?? ''} "${e.textContent?.slice(0, 30)}" right=${Math.round(e.getBoundingClientRect().right)} parent=${e.parentElement?.className.slice(0, 60)}`)
+  })
+  console.log('income@300', JSON.stringify(income, null, 1))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId('phone-nav-settings').click()
+  await page.waitForTimeout(500)
+  const sw = await page.evaluate(() => {
+    const main = document.querySelector('main')!
+    const switches = [...document.querySelectorAll<HTMLElement>('[role="switch"]')].map((s) => Math.round(s.getBoundingClientRect().right))
+    const after = getComputedStyle(document.querySelector('[role="switch"]')!, '::after').inset
+    return { scrollW: main.scrollWidth, clientW: main.clientWidth, overflowX: getComputedStyle(main).overflowX, switchRights: switches, afterInset: after }
+  })
+  console.log('telefon@390', JSON.stringify(sw))
+  await srv.close()
+})

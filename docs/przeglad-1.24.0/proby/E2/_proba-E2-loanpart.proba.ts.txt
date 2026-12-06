@@ -1,0 +1,27 @@
+// Probe E2 (review only, never committed): „jako: spłata pożyczki” (loanPart) for a member whose repaying line is below
+// their debt – writeSurplus lifts the line to the whole debt, the loan's line takes the whole old surplus: lines > amount.
+import { describe, expect, it } from 'vitest'
+import { incomeShares, loanPart, surplusView, type SurplusInput } from '@shared/calc/household'
+import type { Split } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const PAYER = '01KMEMBER00000000000000001'
+const X = '01KMEMBER00000000000000002'
+const LOAN = '01KDEBT0000000000000000001'
+let n = 0
+const line = (amount: number, over: Partial<Split> = {}): Split => ({ id: `01KSPL${String(++n).padStart(20, '0')}`, amount, categoryId: null, refundable: false, memberId: null, advance: false, note: '', ...over }) as Split
+
+describe('PROBA E2: loanPart – suma linii po „spłata pożyczki”', () => {
+  it('X: dług 100 zł, linie: spłata 50 zł + zaliczka 80 zł; kwota 130 zł', () => {
+    const splits = [line(zl(50), { memberId: X }), line(zl(80), { memberId: X, inflowKind: 'advance', advance: true })]
+    const input: SurplusInput = { amount: zl(130), payerId: PAYER, payerAdvance: false, splits, owed: (id) => (id === X ? zl(100) : 0), defaultAs: () => 'income' }
+    const view = surplusView(input)!
+    console.log('view:', JSON.stringify({ free: view.free, surplus: view.surplus, people: view.people.map((p) => ({ m: p.memberId.slice(-1), owed: p.owed, repaid: p.repaid, amount: p.amount, as: p.as })) }))
+    const out = loanPart(input, view, X, { id: LOAN, open: zl(500) })
+    const total = out.splits.reduce((a, s) => a + s.amount, 0)
+    console.log('moved:', out.moved, 'lines:', JSON.stringify(out.splits.map((s) => ({ m: s.memberId?.slice(-1) ?? null, loan: s.loanId ? 1 : 0, kind: s.inflowKind ?? null, amount: s.amount }))), 'sum:', total)
+    const shares = incomeShares({ kind: 'income', amount: zl(130), memberId: PAYER, repaid: 0, advance: false, inflowKind: undefined, splits: out.splits } as never)
+    console.log('incomeShares:', JSON.stringify(shares.map((s) => ({ m: s.memberId?.slice(-1) ?? null, loan: s.loanId ? 1 : 0, amount: s.amount }))))
+    expect(total).toBeLessThanOrEqual(zl(130))
+  })
+})

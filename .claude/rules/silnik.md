@@ -34,6 +34,11 @@ paths:
   `household.assignFrom` – brak = zachowanie sprzed wersji albo jednorazowe uzupełnienie (`useHouseholdSinceSeed`),
   null = od startu budżetu / zawsze; `openingIds` – brak = wszystkie operacje. Schemat: `nullable().optional()` – nie
   zamieniaj jednego na drugie.
+- Zmiana „Rozliczenia od” (T132, T159, T624–T625): salda na start (`rebaseOpenings`) i ich lista (`openingIdsOf`) razem,
+  jedną regułą operacji spoza sald (`lateOf` = `HouseholdLedger.late`) – data nie późniejsza niż obecna zostawia je poza
+  saldem i poza listą (liczą się zaraz po saldach). **Pułapka (E2-1):** operacja na liście, której saldo nie obejmuje,
+  znika (dług albo zaliczka domownika). „Cofnij” zmiany – całość albo nic: salda tylko z datą i listą, data tylko ze
+  wszystkimi saldami, które ustawiła (saldo poprawione od tego czasu – nic nie wraca, `undoKept`).
 - Start budżetu (T446): najpierw `fi.json` z `budget.start`, salda otwarcia, plan i kontenery startu dopiero po nim (okno
   dostaje start razem z nimi – `writeStart`); na dysku `budget.start` bez sald to stan przejściowy (saldo, którego zapis
   padł; okno zamknięte przed nim – baner „Dokończ”): zapisy w tle czekają, aż rekordy startu są w folderze
@@ -145,7 +150,10 @@ paths:
   także w tym miesiącu – stan opłat pomija kontenery pożyczek, więc `restNeeds` jej nie ma), miesiące wydają średnie
   (albo przyjęte) koszty bez rat kontenerów pożyczek (`loanCosts`) – inaczej rata płaci się dwa razy, po ostatniej racie
   albo wcale (dług maleje bez pieniędzy); zasięg i cel kadłuba – średnia cała (Mostek), w prognozie co rok × inflacja.
-  Dostawy z ICTTJ – tylko założenie kapitana.
+  Dostawy z ICTTJ – tylko założenie kapitana. **Pułapka (G1, T622–T623):** boje w kursie i prognozie (`extras`, `later`)
+  to `BuoyFlow` – `out` / `in` osobno (`addBuoy`, jak `loanFlows`), nigdy jedna suma ze znakiem (najniższy punkt miesiąca
+  po wydatku); reszta koperty planowej (T390) płaci tylko wydatek – wpływ z boi cały, dokowany D13
+  (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0).
 
 ## Wydajność
 - Pamięć po rekordzie albo liście w `WeakMap` (`sortedOps`, `partsOf`, `costsByMonth`, `payeeKey`, `pastStates`); wyniki

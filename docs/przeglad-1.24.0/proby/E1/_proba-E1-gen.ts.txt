@@ -1,0 +1,293 @@
+// Probe E1 (review only): property test of the layers' engine – the invariant, integers, the log, determinism.
+import { computeFleet, layersSum, type FleetInput, type FleetState, type PendingPair } from '@shared/calc/fleet'
+import { addDays, addMonths, monthOf } from '@shared/calc/dates'
+import { createDefaultSettings } from '@shared/defaults'
+import {
+  balanceSchema,
+  CASH_ACCOUNT_ID,
+  containerSchema,
+  defaultCategoryId,
+  dockingSchema,
+  goalSchema,
+  HOUSE_MEMBER_ID,
+  loanSchema,
+  MBANK_ACCOUNT_ID,
+  monthPlanSchema,
+  SCHEMA_VERSION,
+  transactionSchema,
+  XTB_WALLET_ACCOUNT_ID,
+  type Balance,
+  type Container,
+  type Docking,
+  type Goal,
+  type Loan,
+  type MonthPlan,
+  type Settings,
+  type Transaction
+} from '@shared/schema'
+
+function rng(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+export function build(seed: number) {
+  const r = rng(seed)
+  const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1))
+  const pick = <T,>(xs: readonly T[]): T => xs[int(0, xs.length - 1)]!
+  const chance = (p: number) => r() < p
+  let seq = 0
+  const id = () => {
+    let n = ++seq
+    let s = ''
+    for (let i = 0; i < 6; i++) {
+      s = ALPHA[n % 32]! + s
+      n = Math.floor(n / 32)
+    }
+    // random-looking middle so that the id order is not the creation order
+    let mid = ''
+    for (let i = 0; i < 10; i++) mid += ALPHA[int(0, 31)]
+    return `01K${mid}0000000${s}`
+  }
+  const FIRST = '2026-06-01'
+  const day = (lo: number, hi: number) => addDays(FIRST, int(lo, hi))
+  const stamp = (date: string) => `${date}T${String(int(0, 23)).padStart(2, '0')}:${String(int(0, 59)).padStart(2, '0')}:${String(int(0, 59)).padStart(2, '0')}.000Z`
+  const base = (date = day(0, 200)) => {
+    const at = stamp(date)
+    return { schemaVersion: SCHEMA_VERSION, id: id(), createdAt: at, updatedAt: at }
+  }
+  const cats = [defaultCategoryId(1), defaultCategoryId(1, 1), defaultCategoryId(3), defaultCategoryId(6), defaultCategoryId(2), null]
+  const accounts = [MBANK_ACCOUNT_ID, MBANK_ACCOUNT_ID, MBANK_ACCOUNT_ID, XTB_WALLET_ACCOUNT_ID, CASH_ACCOUNT_ID]
+  const M2 = '01KDEFMEM00000000000000002'
+  const members = [HOUSE_MEMBER_ID, M2]
+
+  const start = day(40, 110)
+  const today = day(100, 220)
+  const s0 = createDefaultSettings('2026-01-01T00:00:00.000Z').settings
+  const goals: Goal[] = Array.from({ length: int(0, 4) }, (_, i) => {
+    const g = goalSchema.parse({
+      ...base(day(0, 150)),
+      name: `G${i}`,
+      target: int(0, 8) * 50000,
+      priority: int(1, 3),
+      deadline: chance(0.5) ? addMonths(monthOf(today), int(-1, 6)) : null,
+      activeFrom: chance(0.5) ? stamp(day(0, 150)) : null,
+      rates: chance(0.5) ? [{ from: addMonths(monthOf(start), int(0, 2)), until: chance(0.5) ? null : addMonths(monthOf(start), int(2, 5)) }] : [],
+      ...(chance(0.2) ? { source: 'ictj', ictj: { forecastId: 'F', goalId: 'X', currency: 'PLN', amount: chance(0.5) ? null : 100000, version: '' } } : {})
+    })
+    return g
+  })
+  for (const g of goals) {
+    if (chance(0.4)) g.past = [{ until: stamp(day(60, 180)), priority: int(1, 3), target: int(0, 8) * 50000, archived: chance(0.3), deadline: chance(0.5) ? null : addMonths(monthOf(today), 1) }]
+    if (chance(0.5)) g.transfers = Array.from({ length: int(1, 3) }, () => ({ at: stamp(day(30, 215)), to: chance(0.5) || !goals.length ? 'shields' : pick(goals).id, amount: int(0, 3000) * 100 + int(0, 99) }))
+  }
+  const containers: Container[] = Array.from({ length: int(0, 4) }, (_, i) =>
+    containerSchema.parse({
+      ...base(day(0, 100)),
+      name: `C${i}`,
+      amount: int(1, 30) * 10000 + int(0, 99),
+      cycleMonths: pick([1, 2, 3, 6, 12]),
+      dueMonth: addMonths(monthOf(start), int(-3, 8)),
+      dueDay: int(1, 31),
+      from: chance(0.3) ? addMonths(monthOf(start), int(-2, 3)) : null,
+      until: chance(0.2) ? addMonths(monthOf(start), int(1, 5)) : null,
+      archived: chance(0.15),
+      archivedAt: chance(0.5) ? stamp(day(60, 200)) : null,
+      schedule: chance(0.2) ? [3, 6, 9, 12] : [],
+      past: chance(0.3) ? [{ until: addMonths(monthOf(start), int(0, 3)), amount: int(1, 20) * 10000 }] : [],
+      variable: chance(0.2)
+    })
+  )
+  const loans: Loan[] = Array.from({ length: int(0, 3) }, (_, i) =>
+    loanSchema.parse({ ...base(day(0, 100)), name: `L${i}`, direction: pick(['given', 'taken']), amount: int(1, 20) * 10000, date: day(0, 150), closedAt: chance(0.2) ? stamp(day(100, 200)) : null })
+  )
+  const settings: Settings = {
+    ...s0,
+    budget: {
+      start: chance(0.85) ? start : null,
+      initial: chance(0.5)
+        ? {
+            shields: int(0, 20) * 100000,
+            hull: int(0, 20) * 100000,
+            goals: Object.fromEntries(goals.filter(() => chance(0.5)).map((g) => [g.id, int(0, 30) * 10000])),
+            ...(chance(0.5) ? { tanks: Object.fromEntries(containers.filter(() => chance(0.5)).map((c) => [c.id, int(0, 10) * 10000])) } : {})
+          }
+        : null
+    },
+    layers: { shieldSalaries: int(1, 4), hullMonths: int(1, 8), assumedCosts: chance(0.5) ? int(1, 60) * 10000 : null },
+    orders: { ...s0.orders, minShieldSalaries: pick([0, 0.5, 1, 1.5, 2]), firewall: chance(0.8) },
+    household: {
+      ...s0.household,
+      members: [
+        { ...s0.household.members[0]!, opening: { owed: chance(0.3) ? int(0, 500) * 100 : 0, deposit: chance(0.3) ? int(0, 500) * 100 : 0, since: null } },
+        { id: M2, name: 'Drugi', bankNames: ['JAN TESTOWY'], inflow: 'ask', archived: false, via: null, opening: { owed: chance(0.3) ? int(0, 500) * 100 : 0, deposit: chance(0.3) ? int(0, 500) * 100 : 0 } }
+      ],
+      ...(chance(0.7) ? { since: chance(0.3) ? null : day(30, 160) } : {}),
+      ...(chance(0.5) ? { assignFrom: chance(0.3) ? null : day(30, 160) } : {})
+    }
+  }
+  const balances: Balance[] = []
+  if (chance(0.95)) balances.push(balanceSchema.parse({ ...base(), date: chance(0.7) ? start : day(20, 120), accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: int(-5, 300) * 10000 + int(0, 99) }))
+  if (chance(0.6)) balances.push(balanceSchema.parse({ ...base(), date: chance(0.5) ? start : day(20, 200), accountId: XTB_WALLET_ACCOUNT_ID, kind: 'opening', amount: int(0, 50) * 10000 }))
+  if (chance(0.3)) balances.push(balanceSchema.parse({ ...base(), date: day(20, 200), accountId: CASH_ACCOUNT_ID, kind: 'opening', amount: int(0, 50) * 1000 }))
+  if (chance(0.2)) balances.push(balanceSchema.parse({ ...base(), date: day(60, 230), accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: int(0, 300) * 10000 }))
+  if (chance(0.3)) balances.push(balanceSchema.parse({ ...base(), date: day(60, 200), accountId: MBANK_ACCOUNT_ID, kind: 'confirmation', amount: int(0, 300) * 10000 }))
+
+  const transactions: Transaction[] = []
+  const n = int(10, 90)
+  for (let i = 0; i < n; i++) {
+    const date = day(0, 230)
+    const kind = pick(['expense', 'expense', 'expense', 'expense', 'income', 'income', 'transfer', 'trading', 'tax', 'loan', 'correction'] as const)
+    const sign = kind === 'expense' ? (chance(0.88) ? -1 : 1) : kind === 'income' ? (chance(0.93) ? 1 : -1) : chance(0.5) ? 1 : -1
+    const amount = chance(0.03) ? 0 : sign * (int(1, 4000) * (chance(0.5) ? 100 : 1) + int(0, 99))
+    const over: Record<string, unknown> = { kind, accountId: pick(accounts), time: chance(0.4) ? `${String(int(0, 23)).padStart(2, '0')}:${String(int(0, 59)).padStart(2, '0')}` : null }
+    if (kind === 'expense') {
+      over.categoryId = pick(cats)
+      if (chance(0.2)) {
+        over.refundable = true
+        over.memberId = chance(0.5) ? null : pick(members)
+        if (chance(0.2)) over.gift = true
+      }
+      if (containers.length && chance(0.25)) over.containerId = pick(containers).id
+      if (goals.length && chance(0.12)) over.goalId = pick(goals).id
+      if (chance(0.02)) over.goalId = id()
+      if (chance(0.02)) over.containerId = id()
+      if (chance(0.25)) {
+        const k = int(1, 3)
+        over.splits = Array.from({ length: k }, () => ({
+          id: id(),
+          amount: Math.sign(amount || -1) * int(0, Math.max(1, Math.floor(Math.abs(amount) / k))) * (chance(0.1) ? -1 : 1),
+          categoryId: pick(cats),
+          refundable: chance(0.4),
+          memberId: chance(0.5) ? null : pick(members),
+          ...(chance(0.15) ? { gift: true } : {}),
+          ...(containers.length && chance(0.15) ? { containerId: pick(containers).id } : {}),
+          ...(goals.length && chance(0.15) ? { goalId: pick(goals).id } : {})
+        }))
+      }
+    }
+    if (kind === 'income') {
+      if (chance(0.4)) {
+        over.memberId = pick(members)
+        over.advance = chance(0.5)
+        if (chance(0.4)) over.inflowKind = pick(['repay', 'income', 'advance'])
+      } else if (chance(0.15)) over.repaid = int(0, Math.abs(amount))
+      if (chance(0.1)) over.counterparty = 'JAN TESTOWY'
+      if (chance(0.3)) {
+        const k = int(1, 3)
+        over.splits = Array.from({ length: k }, () => ({
+          id: id(),
+          amount: int(0, Math.max(1, Math.floor((Math.abs(amount) * (chance(0.1) ? 3 : 1)) / k))),
+          memberId: chance(0.6) ? pick(members) : null,
+          advance: chance(0.5),
+          ...(chance(0.4) ? { inflowKind: pick(['repay', 'income', 'advance']) } : {}),
+          ...(loans.length && chance(0.2) ? { loanId: pick(loans).id } : {}),
+          ...(chance(0.03) ? { loanId: id() } : {})
+        }))
+      }
+      if (chance(0.15)) over.coversOpening = true
+    }
+    if (kind === 'transfer') {
+      if (chance(0.5)) {
+        over.bothSides = true
+        over.counterAccountId = pick(accounts)
+        if (chance(0.5)) over.counterDate = addDays(date, int(-3, 3))
+      } else if (chance(0.3)) over.counterAccountId = pick(accounts)
+    }
+    if (kind === 'loan') {
+      if (loans.length && chance(0.8)) over.loanId = pick(loans).id
+      else if (chance(0.5)) over.loanId = id()
+    }
+    if (kind === 'correction' && chance(0.5)) over.explained = true
+    const at = stamp(chance(0.7) ? date : day(0, 230))
+    transactions.push(transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: id(), createdAt: at, updatedAt: at, date, amount, ...over }))
+  }
+  // covers: money naming purchases
+  const purchases = transactions.filter((t) => t.kind === 'expense')
+  for (const t of transactions) if ((t.kind === 'income' || t.kind === 'expense') && purchases.length && chance(0.15)) t.covers = Array.from({ length: int(1, 3) }, () => pick(purchases).id)
+
+  const months: MonthPlan[] = []
+  for (let m = addMonths(monthOf(start), -1); m <= addMonths(monthOf(today), 1); m = addMonths(m, 1)) {
+    if (!chance(0.75)) continue
+    const next = addMonths(m, 1)
+    months.push(
+      monthPlanSchema.parse({
+        ...base(),
+        month: m,
+        salary: chance(0.1) ? 0 : int(5, 80) * 10000,
+        envelopes: { [defaultCategoryId(1)]: int(0, 20) * 10000, [defaultCategoryId(3)]: int(0, 10) * 10000, [defaultCategoryId(6)]: int(0, 10) * 10000 },
+        loot: chance(0.5)
+          ? {
+              decidedAt: stamp(addDays(`${next}-01`, int(-2, 14))),
+              shields: int(0, 10) * 10000,
+              nextMonth: int(0, 10) * 10000,
+              goals: Object.fromEntries(goals.filter(() => chance(0.5)).map((g) => [g.id, int(0, 10) * 10000])),
+              envelopes: chance(0.3) ? { [defaultCategoryId(3)]: int(0, 5) * 10000 } : {}
+            }
+          : null,
+        envelopeCovers: chance(0.3) ? [{ id: id(), from: defaultCategoryId(1), to: defaultCategoryId(3), amount: int(1, 500) * 100, at: stamp(addDays(`${m}-01`, int(0, 27))) }] : [],
+        ...(chance(0.3) ? { hullTopUps: Array.from({ length: int(1, 2) }, () => ({ id: id(), amount: int(1, 3000) * 100, at: stamp(addDays(`${m}-01`, int(0, 27))) })) } : {})
+      })
+    )
+  }
+  const dockings: Docking[] = []
+  const pendingPairs = new Map<string, PendingPair>()
+  const preStartTax = new Map<string, number>()
+  for (const t of transactions) {
+    if (t.kind !== 'trading' && t.kind !== 'income') continue
+    if (chance(0.35)) {
+      const count = chance(0.1) ? 2 : 1
+      for (let i = 0; i < count; i++)
+        dockings.push(
+          dockingSchema.parse({
+            ...base(t.date),
+            date: t.date,
+            transactionId: t.id,
+            ictjEntryId: chance(0.6) ? id() : null,
+            entryDate: chance(0.3) ? addDays(t.date, int(-3, 3)) : undefined,
+            countedFrom: chance(0.3) ? stamp(addDays(t.date, int(-1, 3))) : undefined,
+            pool: pick(['current', 'surplus', 'goals', 'tax', null]),
+            split: chance(0.35)
+              ? { shields: int(0, 10) * 1000, hull: int(0, 20) * 1000, goals: Object.fromEntries([...goals.filter(() => chance(0.5)).map((g) => [g.id, int(0, 20) * 1000]), ...(chance(0.1) ? [[id(), 5000]] : [])]), taxHold: chance(0.4) ? int(0, 20) * 1000 : 0 }
+              : null
+          })
+        )
+    } else if (chance(0.3)) pendingPairs.set(t.id, { pool: pick(['current', 'surplus', 'goals', 'tax']), entryDate: addDays(t.date, int(-3, 3)) })
+    else if (chance(0.05)) preStartTax.set(t.id, Math.abs(t.amount))
+  }
+  const now = `${today}T${String(int(0, 21)).padStart(2, '0')}:30:00.000Z`
+  const input: FleetInput = { settings, transactions, containers, goals, months, dockings, loans, balances, pendingPairs, preStartTax, now }
+  return { input, r }
+}
+
+export const shuffled = <T,>(xs: readonly T[], r: () => number): T[] => {
+  const out = [...xs]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1))
+    ;[out[i], out[j]] = [out[j]!, out[i]!]
+  }
+  return out
+}
+
+
+export const view = (x: FleetState) => ({
+  total: x.total,
+  shields: x.shields,
+  hull: x.hull,
+  goals: [...x.goals].sort((a, b) => a.id.localeCompare(b.id)),
+  energy: x.energy,
+  tanks: [...x.tanks].sort((a, b) => a.containerId.localeCompare(b.containerId)),
+  taxHold: x.taxHold,
+  deposit: x.deposit,
+  loot: x.loot,
+  toDock: x.toDock,
+  range: x.range,
+  alarms: [...x.alarms].map((a) => JSON.stringify(a)).sort()
+})

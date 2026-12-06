@@ -1,0 +1,60 @@
+// Probe (review T): a PUT that landed on OneDrive but answered 5xx (gateway timeout) is retried by GraphClient with the same
+// If-Match – 412. The engine then treats it as "never landed" (refused() drops its hash from `sent`).
+import { beforeEach, expect, it } from 'vitest'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import type { Http } from '../../src/mobile/sync/http'
+import { MIRROR, SyncEngine, absOf } from '../../src/mobile/sync/engine'
+import { FakeDrive } from './fakeGraph'
+
+const FOLDER = 'FinancialIntel'
+const REC = 'goals/g1.json'
+const NOW = new Date('2026-10-21T10:15:00.000Z')
+const dec = new TextDecoder()
+const synced = (p: string) => p.startsWith(`${MIRROR}/`)
+const record = (note: string, id = 'g1') => `${JSON.stringify({ id, name: note })}\n`
+let drive: FakeDrive
+let vfs: Vfs
+let state: MemorySyncPersistence
+let rootId: string
+const engineFor = async (http?: Http): Promise<SyncEngine> => {
+  const graph = new GraphClient({ http: http ?? drive.http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: async () => undefined })
+  const engine = new SyncEngine({ vfs, graph, state, rootId, now: () => NOW })
+  await engine.init()
+  return engine
+}
+beforeEach(async () => {
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, '{"settings":{}}')
+  drive.put(`${FOLDER}/${REC}`, record('a'))
+  vfs = new Vfs(new MemoryPersistence(), { synced })
+  await vfs.load()
+  useVfs(vfs)
+  state = new MemorySyncPersistence()
+  rootId = drive.find(FOLDER)!.id
+})
+
+it('PUT doszedł, odpowiedź 504, ponowienie 412; w międzyczasie druga zmiana – bez fałszywej kopii -telefon-', async () => {
+  await (await engineFor()).pull()
+  await vfs.writeFile(absOf(REC), record('telefon 1'))
+  let failed = false
+  const engine = await engineFor(async (req) => {
+    const res = await drive.http(req)
+    if (!failed && req.method === 'PUT' && req.url.includes('g1.json')) {
+      failed = true
+      // The user edits the same record while the answer is on its way.
+      await vfs.writeFile(absOf(REC), record('telefon 2'))
+      return { status: 504, headers: {}, json: { error: { code: 'GatewayTimeout' } } }
+    }
+    return res
+  })
+  const pushed = await engine.push()
+  const pulled = await engine.pull()
+  const pushed2 = await engine.push()
+  const copies = vfs.files().filter((f) => f.includes('-telefon-'))
+  console.log('copies', [...pushed.copies, ...pulled.copies, ...pushed2.copies], 'drive', drive.read(`${FOLDER}/${REC}`), 'local', dec.decode(vfs.get(absOf(REC))!.data!))
+  expect(copies).toEqual([])
+  expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon 2'))
+})

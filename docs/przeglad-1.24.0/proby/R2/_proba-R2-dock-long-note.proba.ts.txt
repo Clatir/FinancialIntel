@@ -1,0 +1,18 @@
+// PROBE R2: an ICTTJ payout with a note over 5000 characters is read (optText has no limit), but the Portfel XTB
+// operation the docking window builds in render (walletOperation → transactionSchema.parse) throws.
+import { describe, expect, it } from 'vitest'
+import { parseIctjPayout } from '@shared/ictj'
+import { SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID } from '@shared/schema'
+
+describe('probe: długa notatka wpisu ICTTJ', () => {
+  it('wpis jest czytany, a operacja Portfela XTB z jego notatką nie przechodzi schematu', () => {
+    const p = parseIctjPayout({ schemaVersion: 1, id: '01JCZZZZZZZZZZZZZZZZZZZZZZ', kind: 'withdrawal', date: '2026-12-01', amount: 1500, pool: 'current', note: 'x'.repeat(5001) })
+    expect(p.entry?.note.length).toBe(5001)
+    const now = '2026-12-06T10:00:00.000Z'
+    // The same object as dock/actions.ts walletOperation (lines 29-43).
+    const build = () =>
+      transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: '01JCZZZZZZZZZZZZZZZZZZZZZY', createdAt: now, updatedAt: now, date: '2026-12-01', accountId: XTB_WALLET_ACCOUNT_ID, kind: 'trading', amount: 150_000, counterparty: 'XTB', title: 'Wypłata z ICTTJ (pula Bieżące)', note: p.entry!.note })
+    // Expected (safe): built (the note cut to the limit) – today it throws.
+    expect(build).not.toThrow()
+  })
+})

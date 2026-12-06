@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { computeFleet, layersSum } from '@shared/calc/fleet'
+import { build } from './_proba-E1-gen'
+
+describe('E1 fuzz3', () => {
+  it('niezmiennik na wielu ziarnach', () => {
+    const bad: string[] = []
+    let started = 0
+    const N = Number(process.env.E1_SEEDS ?? 4000)
+    for (let seed = 1000; seed < 1000 + N; seed++) {
+      const { input } = build(seed)
+      let s
+      try {
+        s = computeFleet(input)
+      } catch (e) {
+        bad.push(`seed ${seed}: THROW ${(e as Error).stack?.split('\n').slice(0, 3).join(' | ')}`)
+        continue
+      }
+      if (!s.started) continue
+      started++
+      const sum = layersSum(s)
+      if (sum !== s.total) bad.push(`seed ${seed}: layersSum ${sum} !== total ${s.total}`)
+      const nums = [s.shields.amount, s.hull.amount, s.energy, s.taxHold, s.deposit, s.loot.amount, ...s.goals.map((g) => g.amount), ...s.tanks.map((t) => t.amount)]
+      if (nums.some((x) => !Number.isInteger(x))) bad.push(`seed ${seed}: non-integer`)
+      if (s.energy < 0 || s.taxHold < 0 || s.loot.amount < 0 || s.hull.amount < 0 || s.goals.some((g) => g.amount < 0) || s.tanks.some((t) => t.amount < 0)) bad.push(`seed ${seed}: negative energy ${s.energy} tax ${s.taxHold} loot ${s.loot.amount} hull ${s.hull.amount} goals ${s.goals.map((g) => g.amount)} tanks ${s.tanks.map((t) => t.amount)}`)
+      if (s.deposit < 0) bad.push(`seed ${seed}: negative deposit ${s.deposit} (settleFrom ${s.settleFrom}, today ${s.today})`)
+      if (s.settleFrom && s.settleFrom <= s.today && s.deposit !== s.household.deposit) bad.push(`seed ${seed}: deposit ${s.deposit} vs ledger ${s.household.deposit} settleFrom ${s.settleFrom} start ${s.start} today ${s.today}`)
+      if (s.toDock.goals > s.goals.reduce((a, g) => a + g.amount, 0)) bad.push(`seed ${seed}: toDock.goals over`)
+      const ls = s.log.reduce((a, e) => a + (e.moves.shields ?? 0), 0)
+      const lh = s.log.reduce((a, e) => a + (e.moves.hull ?? 0), 0)
+      if (ls !== s.shields.amount || lh !== s.hull.amount) bad.push(`seed ${seed}: log shields/hull`)
+    }
+    console.log(`started ${started} / ${N}; bad ${bad.length}`)
+    for (const b of bad.slice(0, 40)) console.log(b)
+    expect(bad.length).toBe(0)
+  })
+})

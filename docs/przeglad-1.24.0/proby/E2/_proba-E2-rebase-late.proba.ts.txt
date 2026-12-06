@@ -1,0 +1,86 @@
+// Probe E2: moving the settlements' start earlier with a late operation dated before the new start.
+import { describe, expect, it } from 'vitest'
+import { computeFleet, layersSum, openingIdsOf, rebaseOpenings, type FleetInput, type FleetState } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type Settings, type Transaction } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K1000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const GROCERIES = defaultCategoryId(1, 1)
+const MAMA = `01KMEM${'0'.repeat(19)}1`
+const NOW = '2026-10-20T12:00:00+02:00'
+const member = (id: string, name: string, over: Partial<HouseholdMember> = {}): HouseholdMember => ({ id, name, bankNames: [], inflow: 'ask', archived: false, via: null, opening: { owed: 0, deposit: 0 }, ...over })
+const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+
+function settings(): Settings {
+  const s = createDefaultSettings(AT).settings
+  return {
+    ...s,
+    budget: { start: '2026-10-01', initial: { shields: zl(12640), hull: zl(15000), goals: {} } },
+    layers: { ...s.layers, assumedCosts: zl(3650) },
+    household: { members: [...s.household.members, member(MAMA, 'Mama', { inflow: 'advance' })] }
+  }
+}
+function fleet(transactions: Transaction[], over: Partial<FleetInput> = {}): FleetState {
+  const state = computeFleet({
+    settings: settings(),
+    balances: [balanceSchema.parse({ ...base(), date: '2026-10-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(27640) })],
+    months: [monthPlanSchema.parse({ ...base(), month: '2026-10', salary: zl(4000) })],
+    transactions,
+    now: NOW,
+    ...over
+  })
+  expect(layersSum(state)).toBe(state.total)
+  return state
+}
+const since = '2026-10-15'
+const late = (date: string, amount: number) => tx(date, -zl(amount), { categoryId: GROCERIES, refundable: true, memberId: MAMA })
+const input = (txs: Transaction[], openingIds: string[] | undefined, opening = { owed: 0, deposit: 0 }, from: string | null = since): Partial<FleetInput> => {
+  const s = settings()
+  return { settings: { ...s, household: { ...s.household, since: from, openingIds, members: s.household.members.map((m) => (m.id === MAMA ? { ...m, opening } : m)) } }, transactions: txs }
+}
+const owed = (s: FleetState) => s.receivables.members.find((m) => m.memberId === MAMA)?.owed ?? 0
+
+describe('proba E2: wcześniejsza data rozliczeń a operacja „late” sprzed nowej daty', () => {
+  it('zakup dopisany później z 03.10, rozliczenia 15.10 → 05.10 (jak setHouseholdSince): dług Mamy nie może zniknąć', () => {
+    const t = late('2026-10-03', 100)
+    const now = input([t], [])
+    expect(owed(fleet([], now))).toBe(zl(100))
+    // What setHouseholdSince writes: rebaseOpenings + openingIdsOf for the new day.
+    const rebased = rebaseOpenings(now as FleetInput, '2026-10-20', '2026-10-05')
+    const ids = openingIdsOf(now as FleetInput, '2026-10-20', '2026-10-05')
+    console.log('rebased', rebased ? [...rebased] : null, 'ids', ids, 't', t.id)
+    const opening = rebased?.get(MAMA) ?? { owed: 0, deposit: 0 }
+    const after = fleet([], input([t], ids, opening, '2026-10-05'))
+    console.log('owed after', owed(after), 'late', after.household.late, 'shields', after.shields.amount, 'before shields', fleet([], now).shields.amount)
+    expect(owed(after)).toBe(zl(100))
+  })
+  it('zaliczka dopisana później z 03.10 (200 zł), rozliczenia 15.10 → 05.10: zaliczka Mamy nie może zniknąć', () => {
+    const t = tx('2026-10-03', zl(200), { kind: 'income', memberId: MAMA, advance: true })
+    const now = input([t], [])
+    const before = fleet([], now)
+    const dep = (s: FleetState) => s.household.members.find((m) => m.memberId === MAMA)?.deposit ?? 0
+    console.log('ADV before: deposit', dep(before), 'shields', before.shields.amount, 'total', before.total, 'late', before.household.late)
+    const rebased = rebaseOpenings(now as FleetInput, '2026-10-20', '2026-10-05')
+    const ids = openingIdsOf(now as FleetInput, '2026-10-20', '2026-10-05')
+    const opening = rebased?.get(MAMA) ?? { owed: 0, deposit: 0 }
+    const after = fleet([], input([t], ids, opening, '2026-10-05'))
+    console.log('ADV after: rebased', rebased ? [...rebased] : null, 'ids', ids, 'deposit', dep(after), 'shields', after.shields.amount, 'total', after.total, 'late', after.household.late)
+    expect(dep(after)).toBe(zl(200))
+  })
+  it('powrót do 15.10 po zmianie na 05.10 nie przywraca długu (operacja zostaje na liście sald)', () => {
+    const t = late('2026-10-03', 100)
+    const first = input([t], [])
+    const ids05 = openingIdsOf(first as FleetInput, '2026-10-20', '2026-10-05')
+    const open05 = rebaseOpenings(first as FleetInput, '2026-10-20', '2026-10-05')?.get(MAMA) ?? { owed: 0, deposit: 0 }
+    const at05 = input([t], ids05, open05, '2026-10-05')
+    const back = rebaseOpenings(at05 as FleetInput, '2026-10-20', '2026-10-15')
+    const ids15 = openingIdsOf(at05 as FleetInput, '2026-10-20', '2026-10-15')
+    const again = fleet([], input([t], ids15, back?.get(MAMA) ?? open05, '2026-10-15'))
+    console.log('BACK: rebased', back ? [...back].filter(([id]) => id === MAMA) : null, 'ids', ids15, 'owed', owed(again), 'late', again.household.late)
+    expect(owed(again)).toBe(zl(100))
+  })
+})

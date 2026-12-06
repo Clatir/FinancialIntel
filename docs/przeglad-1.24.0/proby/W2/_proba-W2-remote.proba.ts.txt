@@ -1,0 +1,58 @@
+// W2: R2-2 – ask mode, „Później”, an edit of the same record, the dialog's default choice (`choiceOf`, copied) vs newerOf.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecordEntry, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { COLLECTIONS } from '@shared/paths'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema } from '@shared/schema'
+
+const saved = <T,>(r: T): RecordEntry<T> => ({ record: r, relPath: 'x.json', readOnly: false })
+const api = {
+  saveRecord: vi.fn(async (_c: string, r: unknown) => saved(r)),
+  saveRecords: vi.fn(async (_c: string, rs: Array<{ id: string }>) => rs.map((r) => ({ id: r.id, entry: saved(r) }))),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(),
+  deleteRecords: vi.fn(),
+  historyKeep: vi.fn(async () => undefined),
+  folderShown: vi.fn(async () => undefined)
+}
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const remote = await import('../../src/renderer/store/remote')
+
+const AT = '2026-12-01T10:00:00.000Z'
+const t0 = transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: '01KB0000000000000000000T01', createdAt: AT, updatedAt: AT, date: '2026-12-01', accountId: MBANK_ACCOUNT_ID, kind: 'expense', amount: -1000, note: '' })
+const status = { dataDir: '/dane', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+
+beforeEach(() => {
+  const fi = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  fi.settings.sync.remoteChanges = 'ask'
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  records.transactions = [{ record: t0, relPath: 'transactions/2026/2026-12-01_x.json', readOnly: false }]
+  data.applySnapshot({ fi, records, problems: [], conflicts: [], status, loadMs: 0 })
+})
+
+describe('W2: R2-2', () => {
+  it('edycja po „Później” – karta: bez Twoich zmian, domyślnie theirs; „Zastosuj” odrzuca edycję', async () => {
+    const theirs = { ...t0, updatedAt: '2026-12-02T10:00:00.000Z', updatedBy: 'DESKTOP', title: 'z drugiego' }
+    data.applyChange({ upserts: [{ collection: 'transactions', entry: { record: theirs, relPath: 'transactions/2026/2026-12-01_x.json', readOnly: false } }], removals: [], fi: null, problems: [], conflicts: [], status, origin: 'external' } as never)
+    const item = remote.useRemote.getState().pending[0]!
+    expect(item.hadLocalEdits).toBe(false)
+    remote.setRemoteDialog(false) // „Później”
+    expect(data.updateRecord('transactions', t0.id, (r) => ({ ...r, note: 'moja notatka' }))).toBe(true)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(api.saveRecord).not.toHaveBeenCalled()
+    expect(api.saveRecords).not.toHaveBeenCalled()
+    const again = remote.useRemote.getState().pending[0]!
+    expect(again.hadLocalEdits).toBe(false) // badge „bez Twoich zmian”, no „Scal”
+    const newer = data.newerOf(again)
+    expect(newer.choice).toBe('merge') // the same card's „nowsza” badge treats it as local edits
+    const choiceOf = (p: typeof again) => (p.hadLocalEdits ? 'merge' : p.type === 'removal' ? 'theirs' : 'theirs')
+    data.resolveRemoteMany([{ key: again.key, choice: choiceOf(again) }])
+    const now = data.useData.getState().records.transactions[t0.id]!.record
+    expect(now.note).toBe('')
+    expect(now.title).toBe('z drugiego')
+    expect(api.historyKeep).toHaveBeenCalledWith('transactions', expect.objectContaining({ note: 'moja notatka' }), 'discarded')
+  })
+})

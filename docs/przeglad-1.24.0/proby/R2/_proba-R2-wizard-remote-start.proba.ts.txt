@@ -1,0 +1,61 @@
+// PROBE R2: the budget started on another computer while this window's wizard is open – „Uruchom budżet” here
+// overwrites the other computer's start (budget.start, initial split, opening balances).
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecordEntry, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
+import { COLLECTIONS } from '@shared/paths'
+import { MBANK_ACCOUNT_ID, XTB_WALLET_ACCOUNT_ID } from '@shared/schema'
+
+const saved = <T,>(r: T): RecordEntry<T> => ({ record: r, relPath: 'x.json', readOnly: false })
+const tray = { closeToTray: false, launchAtLogin: false, autostartAsked: true, notified: false, loginSupported: false }
+const api = {
+  saveRecord: vi.fn(async (_c: string, r: unknown) => saved(r)),
+  saveRecords: vi.fn(async (_c: string, rs: Array<{ id: string }>) => rs.map((r) => ({ id: r.id, entry: saved(r) }))),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(),
+  deleteRecords: vi.fn(),
+  historyKeep: vi.fn(),
+  folderShown: vi.fn(async () => undefined),
+  trayPrefs: vi.fn(async () => tray),
+  setTrayPrefs: vi.fn(async () => tray),
+  setMachinePrefs: vi.fn(async () => DEFAULT_MACHINE_PREFS)
+}
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const wizard = await import('../../src/renderer/features/wizard/state')
+
+function load(): void {
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  data.applySnapshot({
+    fi: createDefaultSettings('2026-01-01T00:00:00.000Z'),
+    records,
+    problems: [],
+    conflicts: [],
+    status: { dataDir: '/dane', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null },
+    loadMs: 0
+  })
+}
+
+beforeEach(() => {
+  storage.clear()
+  load()
+  wizard.startWizard()
+  wizard.patchWizard({ balances: { [MBANK_ACCOUNT_ID]: 1_000_000, [XTB_WALLET_ACCOUNT_ID]: 0 }, salary: 500_000, step: 6 })
+})
+
+describe('probe: start z drugiego komputera w trakcie kreatora', () => {
+  it('kreator zostaje aktywny i „Uruchom budżet” nadpisuje start drugiego komputera', async () => {
+    const fi = data.useData.getState().fi!
+    const other = { ...fi, updatedAt: '2026-12-01T10:00:00.000Z', updatedBy: 'DESKTOP', settings: { ...fi.settings, budget: { start: '2026-11-20', initial: { shields: 0, hull: 300_000, goals: {} } } } }
+    data.applyChange({ upserts: [], removals: [], fi: other as never, problems: [], conflicts: [], status: data.useData.getState().status!, origin: 'external' })
+    expect(data.useData.getState().fi?.settings.budget.start).toBe('2026-11-20')
+    // The wizard is still active in this window (WizardPage shows the steps, not „Budżet działa od…”).
+    expect(wizard.useWizard.getState().active).toBe(true)
+    const ok = await wizard.finishWizard({ salary: 500_000, hull: 0, goals: {}, tanks: {}, envelopes: {} })
+    // Expected (safe): refused, the other computer's start kept.
+    expect({ ok, start: data.useData.getState().fi?.settings.budget.start, hull: data.useData.getState().fi?.settings.budget.initial?.hull }).toEqual({ ok: false, start: '2026-11-20', hull: 300_000 })
+  })
+})

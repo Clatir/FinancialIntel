@@ -1,0 +1,16 @@
+import { existsSync } from 'node:fs'
+import { defineConfig } from '@playwright/test'
+const chromium = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined
+const base = { actionTimeout: 8000, browserName: 'chromium' as const, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', ...(chromium ? { launchOptions: { executablePath: chromium } } : {}) }
+export default defineConfig({
+  testDir: '.',
+  timeout: 180_000,
+  expect: { timeout: 15_000 },
+  workers: 1,
+  reporter: [['line']],
+  outputDir: '/tmp/przeglad/x/results',
+  projects: [
+    { name: 'p390', use: { ...base, viewport: { width: 390, height: 844 } } },
+    { name: 'p375', use: { ...base, viewport: { width: 375, height: 667 } } }
+  ]
+})

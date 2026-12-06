@@ -1,0 +1,29 @@
+// Probe E2 (review only, never committed): „zmiana sposobu zachowuje kwoty” – amounts → percents (two decimals) → amounts.
+import { describe, expect, it } from 'vitest'
+import { changeMode, line, shareAmounts } from '@shared/calc/share'
+import type { Share } from '@shared/schema'
+
+const MAMA = '01KMEM00000000000000000001'
+describe('PROBA E2: changeMode kwoty → procenty', () => {
+  it('1 234,57 zł: Mama 411,52 zł, ja reszta', () => {
+    const total = 123457
+    const share: Share = { mode: 'amounts', lines: [line(null), line(MAMA, false, 41152)] }
+    const before = shareAmounts(total, share)
+    const pct = changeMode(share, 'percent', total)
+    const after = shareAmounts(total, pct)
+    console.log('before', before, 'percents', pct.lines.map((l) => l.value), 'after', after)
+    let worst = 0
+    let seen = 0
+    for (let t = 1000; t <= 2_000_000; t += 9973) {
+      for (const m of [0.1, 0.25, 1 / 3, 0.4321, 0.5, 0.9]) {
+        const s: Share = { mode: 'amounts', lines: [line(null), line(MAMA, false, Math.round(t * m))] }
+        const a = shareAmounts(t, s)
+        const b = shareAmounts(t, changeMode(s, 'percent', t))
+        seen++
+        worst = Math.max(worst, Math.abs(a[1]! - b[1]!))
+      }
+    }
+    console.log('cases', seen, 'largest shift of the member part (grosze)', worst)
+    expect(after).toEqual(before)
+  })
+})

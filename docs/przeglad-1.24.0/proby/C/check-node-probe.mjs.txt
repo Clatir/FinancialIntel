@@ -1,0 +1,15 @@
+// Probe: scripts/check-node.mjs run against the process of other Node versions (versions + features as Node reports them).
+import { readFileSync } from 'node:fs'
+const src = readFileSync('/home/claude/FinancialIntel/scripts/check-node.mjs', 'utf8')
+const cases = [
+  ['20.12.0', undefined], // before process.features.require_module
+  ['20.19.0', true],      // require(esm) unflagged, backported (process.features.require_module: true)
+  ['22.11.0', false],
+  ['22.12.0', true],
+]
+for (const [node, flag] of cases) {
+  let code = 0
+  const fake = { versions: { node }, features: flag === undefined ? {} : { require_module: flag }, exit: (c) => { code = c; throw new Error('exit') } }
+  try { new Function('process', 'console', src)(fake, { error() {} }) } catch {}
+  console.log(`Node ${node}: ${code === 0 ? 'PRZEPUSZCZA' : 'zatrzymuje'}`)
+}

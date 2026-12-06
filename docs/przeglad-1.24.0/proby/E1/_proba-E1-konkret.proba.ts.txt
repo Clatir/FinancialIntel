@@ -1,0 +1,166 @@
+// Probe E1 (review only, removed from the repo after the run): concrete scenarios for the candidate findings.
+import { describe, expect, it } from 'vitest'
+import { cargoMass, computeFleet, layersSum, type FleetInput } from '@shared/calc/fleet'
+import { startTargets } from '@shared/calc/start'
+import { createDefaultSettings } from '@shared/defaults'
+import { parseIctjPayout } from '@shared/ictj'
+import { balanceSchema, containerSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Settings } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K0000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const tx = (date: string, amount: number, over: Record<string, unknown> = {}) => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+const plan = (month: string, salary: number, envelopes: Record<string, number> = {}, over: Record<string, unknown> = {}) => monthPlanSchema.parse({ ...base(), month, salary, envelopes, ...over })
+const opening = (date: string, amount: number, accountId = MBANK_ACCOUNT_ID) => balanceSchema.parse({ ...base(), date, accountId, kind: 'opening', amount })
+function settingsWith(over: { budget?: Partial<Settings['budget']>; layers?: Partial<Settings['layers']>; orders?: Partial<Settings['orders']> } = {}): Settings {
+  const s = createDefaultSettings(AT).settings
+  return { ...s, budget: { ...s.budget, ...over.budget }, layers: { ...s.layers, ...over.layers }, orders: { ...s.orders, ...over.orders } }
+}
+const view = (f: ReturnType<typeof computeFleet>) => ({
+  shields: f.shields.amount,
+  hull: f.hull.amount,
+  energy: f.energy,
+  loot: f.loot?.amount ?? 0,
+  tanks: Object.fromEntries(f.tanks.map((t) => [t.name, t.amount])),
+  alarms: f.alarms.map((a) => `${a.kind}:${a.date}:${a.amount}`).sort()
+})
+
+describe('E1-A: the order of `containers` changes the layers', () => {
+  // A hard month: on the 1st of September the shields hold 500 zł, the salary is 4 000 zł – paid in part (500 zł).
+  // Two yearly fees with empty tanks: OC 1 240 zł due in January, the flat's insurance 2 400 zł due in December.
+  // In October a delivery of 10 000 zł comes; November's salary is whole.
+  const oc = containerSchema.parse({ ...base(), name: 'OC', amount: zl(1240), cycleMonths: 12, dueMonth: '2027-01', dueDay: 15 })
+  const flat = containerSchema.parse({ ...base(), name: 'Mieszkanie', amount: zl(2400), cycleMonths: 12, dueMonth: '2026-12', dueDay: 10 })
+  const input = (containers: FleetInput['containers'], now: string): FleetInput => ({
+    now,
+    settings: settingsWith({ budget: { start: '2026-09-01' } as Partial<Settings['budget']> }),
+    transactions: [tx('2026-10-05', zl(10000), { kind: 'income' })],
+    balances: [opening('2026-09-01', zl(500))],
+    months: [plan('2026-09', zl(4000))],
+    containers
+  })
+  it('September: the first fee of the list takes its whole installment, the second the rest', () => {
+    const a = computeFleet(input([oc, flat], '2026-09-15T10:00:00.000Z'))
+    const b = computeFleet(input([flat, oc], '2026-09-15T10:00:00.000Z'))
+    console.log('A wrzesień [OC, Mieszkanie]:', JSON.stringify(view(a)))
+    console.log('A wrzesień [Mieszkanie, OC]:', JSON.stringify(view(b)))
+    console.log('A wrzesień want [OC, Mieszkanie]:', JSON.stringify(a.tanks.map((t) => [t.name, t.want])), 'salary:', JSON.stringify(a.salary))
+    console.log('A wrzesień want [Mieszkanie, OC]:', JSON.stringify(b.tanks.map((t) => [t.name, t.want])), 'salary:', JSON.stringify(b.salary))
+    expect(layersSum(a)).toBe(a.total)
+    expect(layersSum(b)).toBe(b.total)
+    expect(view(a)).toEqual(view(b))
+  })
+  it('November: the month’s energy differs too', () => {
+    const a = computeFleet(input([oc, flat], '2026-11-15T10:00:00.000Z'))
+    const b = computeFleet(input([flat, oc], '2026-11-15T10:00:00.000Z'))
+    console.log('A listopad [OC, Mieszkanie]:', JSON.stringify(view(a)))
+    console.log('A listopad [Mieszkanie, OC]:', JSON.stringify(view(b)))
+    expect(view(a)).toEqual(view(b))
+  })
+})
+
+describe('E1-B: one expense with two lines of the same periodic fee – the log keeps the last line only', () => {
+  it('moves.tanks of the operation = what the tank lost', () => {
+    const oc = containerSchema.parse({ ...base(), name: 'OC', amount: zl(1200), cycleMonths: 12, dueMonth: '2026-10', dueDay: 15 })
+    const bill = tx('2026-10-10', -zl(1200), {
+      kind: 'expense',
+      splits: [
+        { id: nextId(), amount: -zl(700), categoryId: defaultCategoryId(1), containerId: oc.id },
+        { id: nextId(), amount: -zl(500), categoryId: defaultCategoryId(1), containerId: oc.id }
+      ]
+    })
+    const f = computeFleet({
+      now: '2026-10-20T10:00:00.000Z',
+      settings: settingsWith({ budget: { start: '2026-09-01', initial: { hull: 0, goals: {}, tanks: { [oc.id]: zl(1100) } } } as Partial<Settings['budget']> }),
+      transactions: [bill],
+      balances: [opening('2026-09-01', zl(20000))],
+      months: [plan('2026-09', zl(4000))],
+      containers: [oc]
+    })
+    const ev = f.log.find((e) => e.txId === bill.id)
+    const tankNow = f.tanks.find((t) => t.containerId === oc.id)?.amount
+    const tankLog = f.log.reduce((a, e) => a + (e.moves.tanks?.[oc.id] ?? 0), 0)
+    console.log('B moves of the bill:', JSON.stringify(ev?.moves), 'tank now:', tankNow, 'Σ log tanks:', tankLog)
+    expect(layersSum(f)).toBe(f.total)
+    expect(tankLog).toBe(tankNow)
+  })
+})
+
+describe('E1-D: the load line exactly at its limit', () => {
+  it('fixed costs exactly at the limit are not „over”', () => {
+    const rows: string[] = []
+    for (const limit of [7, 14, 28, 40, 55, 56, 57, 58]) {
+      const salary = zl(5000)
+      const amount = (salary * limit) / 100
+      const c = containerSchema.parse({ ...base(), name: 'Czynsz', amount, cycleMonths: 1, dueMonth: '2026-10', dueDay: 10 })
+      const r = cargoMass([c], '2026-10', salary, limit)
+      rows.push(`${limit}%: monthly ${r.monthly} of ${salary} → pct ${r.pct} over=${r.over}`)
+    }
+    console.log('D\n' + rows.join('\n'))
+    for (const limit of [7, 14, 28, 40, 55, 56, 57, 58]) {
+      const salary = zl(5000)
+      const c = containerSchema.parse({ ...base(), name: 'Czynsz', amount: (salary * limit) / 100, cycleMonths: 1, dueMonth: '2026-10', dueDay: 10 })
+      expect(cargoMass([c], '2026-10', salary, limit).over, `limit ${limit}`).toBe(false)
+    }
+  })
+})
+
+describe('E1-E: the wizard’s targets against the engine’s at average costs 0', () => {
+  it('startTargets and the engine agree on the hull’s target', () => {
+    const s = settingsWith({ budget: { start: '2026-09-01' } as Partial<Settings['budget']>, layers: { assumedCosts: 0 } as Partial<Settings['layers']> })
+    const f = computeFleet({ now: '2026-09-15T10:00:00.000Z', settings: s, transactions: [tx('2026-09-05', zl(30000), { kind: 'income' })], balances: [opening('2026-09-01', zl(1000))], months: [plan('2026-09', zl(4000))] })
+    const w = startTargets(zl(4000), 0, s.layers)
+    console.log('E engine hull target:', f.hull.target, 'costs:', JSON.stringify(f.costs), 'wizard hull target:', w.hull, 'free:', f.free, 'shields:', f.shields.amount)
+    expect(f.hull.target).toBe(w.hull)
+  })
+})
+
+describe('E1-G: an ICTTJ payout under half a grosz', () => {
+  it('parseIctjPayout', () => {
+    const id = '01K00000000000000000000001'
+    const rows = [0.004, 0.005, 0.01, 1.005, 1234.565, 0.1 + 0.2, 1e12].map((amount) => {
+      const p = parseIctjPayout({ schemaVersion: 1, id, kind: 'withdrawal', date: '2026-10-01', amount, pool: 'current' })
+      return `${amount} → ${p.entry?.amount} (${p.problem ?? 'ok'})`
+    })
+    console.log('G\n' + rows.join('\n'))
+    const tiny = parseIctjPayout({ schemaVersion: 1, id, kind: 'withdrawal', date: '2026-10-01', amount: 0.004, pool: 'current' })
+    expect(tiny.entry == null || tiny.entry.amount > 0).toBe(true)
+  })
+})
+
+describe('E1-T: month and year turns at Warsaw midnight, DST days', () => {
+  const run = (now: string) =>
+    computeFleet({
+      now: new Date(now),
+      settings: settingsWith({ budget: { start: '2026-09-01' } as Partial<Settings['budget']> }),
+      transactions: [tx('2026-10-25', -zl(100), { kind: 'expense', categoryId: defaultCategoryId(1) }), tx('2026-12-31', -zl(50), { kind: 'expense', categoryId: defaultCategoryId(1) }), tx('2027-01-01', -zl(70), { kind: 'expense', categoryId: defaultCategoryId(1) })],
+      balances: [opening('2026-09-01', zl(20000))],
+      months: [plan('2026-09', zl(4000), { [defaultCategoryId(1)]: zl(1500) })]
+    })
+  it('the budget’s day follows Warsaw, the sum holds on each side of midnight', () => {
+    const rows: string[] = []
+    for (const now of [
+      '2026-10-24T21:59:59.999Z', // 23:59 CEST on the 24th
+      '2026-10-24T22:00:00.000Z', // 00:00 CEST on the 25th (the day the clocks go back)
+      '2026-10-25T00:59:59.999Z', // 02:59 CEST
+      '2026-10-25T01:00:00.000Z', // 02:00 CET (the repeated hour)
+      '2026-10-25T22:59:59.999Z', // 23:59 CET on the 25th
+      '2026-10-25T23:00:00.000Z', // 00:00 CET on the 26th
+      '2026-10-31T22:59:59.999Z', // 23:59 CET on the 31st
+      '2026-10-31T23:00:00.000Z', // 00:00 CET on the 1st of November
+      '2026-12-31T22:59:59.999Z',
+      '2026-12-31T23:00:00.000Z', // the new year in Warsaw
+      '2027-03-27T22:59:59.999Z',
+      '2027-03-27T23:00:00.000Z', // 28.03.2027: the clocks go forward
+      '2027-03-28T21:59:59.999Z', // 23:59 CEST
+      '2027-03-28T22:00:00.000Z'
+    ]) {
+      const f = run(now)
+      rows.push(`${now} → today ${f.today} month ${f.month} sum ok ${layersSum(f) === f.total} energy ${f.energy} shields ${f.shields.amount} daysLeft ${f.daily?.daysLeft}`)
+      expect(layersSum(f)).toBe(f.total)
+    }
+    console.log('T\n' + rows.join('\n'))
+  })
+})

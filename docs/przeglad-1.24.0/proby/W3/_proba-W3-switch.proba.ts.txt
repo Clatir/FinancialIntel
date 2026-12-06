@@ -1,0 +1,113 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FolderStatus, OpenFolderResult, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { COLLECTIONS } from '@shared/paths'
+import type { ImportRule, SettingsFile } from '@shared/schema'
+import { listaCsv } from '../e2e/mbank-csv'
+
+// Verifier W3 probe of I2-1: the folder switched through the real `switchFolder` (as Settings does) while runImport waits.
+let release: (() => void) | null = null
+const api = {
+  saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
+  saveRecords: vi.fn(async (_c: string, records: Array<{ id: string }>) => records.map((record) => ({ id: record.id, entry: { record, relPath: `${record.id}.json`, readOnly: false } }))),
+  saveSettings: vi.fn(async (f: SettingsFile) => f),
+  deleteRecord: vi.fn(async () => undefined),
+  deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
+  historyKeep: vi.fn(async () => undefined),
+  historyDeleted: vi.fn(async (): Promise<unknown[]> => []),
+  importBackup: vi.fn(() => new Promise<string>((r) => (release = () => r('C:\\b\\pre-import.zip')))),
+  folderShown: vi.fn(async () => undefined)
+}
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const state = await import('../../src/renderer/features/import/state')
+const ui = await import('../../src/renderer/store/ui')
+
+const enc = (s: string) => new TextEncoder().encode(s)
+const P = { from: '2026-11-01', to: '2026-11-30' }
+const FILE_A = enc(listaCsv([{ date: '2026-11-03', amount: 10, name: 'PIEKARNIA A' }, { date: '2026-11-04', amount: 20, name: 'KIOSK A' }], P))
+let folder = 0
+function snapshotOf(rules: ImportRule[] = []): Snapshot {
+  const fi: SettingsFile = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  const status: FolderStatus = { dataDir: `/dane-w3-${++folder}`, available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+  return { fi: { ...fi, settings: { ...fi.settings, import: { ...fi.settings.import, rules } } }, records, problems: [], conflicts: [], status, loadMs: 0 }
+}
+const s = () => state.useImport.getState()
+const ops = () => data.listOf(data.useData.getState().records.transactions)
+async function untilBackup(): Promise<void> {
+  for (let i = 0; i < 200 && !release; i++) await new Promise((r) => setTimeout(r, 0))
+  expect(release).not.toBeNull()
+}
+const ruleOfB = { id: 'rule-b', match: 'zabka', mode: 'exact', direction: 'out', label: 'Żabka', kind: 'expense', categoryId: null, refundable: false, household: false, memberId: null, counterAccountId: null, learned: false, hits: 3, updatedAt: '2026-11-01T00:00:00.000Z' } as ImportRule
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  release = null
+  state.closeImport()
+})
+
+describe('W3 – I2-1 przez prawdziwe switchFolder', () => {
+  it('(b) switchFolder nie czeka na import: nowy folder dostaje operacje i reguły starego', async () => {
+    data.applySnapshot(snapshotOf())
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    const run = state.runImport()
+    await untilBackup()
+    expect(s().busy).toBe(true)
+    const res = await data.switchFolder(async (): Promise<OpenFolderResult> => ({ ok: true, snapshot: snapshotOf([ruleOfB]) }))
+    expect('unsaved' in res).toBe(false)
+    const dirB = data.useData.getState().status!.dataDir
+    release!()
+    await run
+    expect(data.useData.getState().status!.dataDir).toBe(dirB)
+    expect(ops().map((t) => t.counterparty).sort()).toEqual(['KIOSK A', 'PIEKARNIA A'])
+    expect(data.useData.getState().fi!.settings.import.rules.some((r) => r.id === 'rule-b')).toBe(false)
+    expect(data.listOf(data.useData.getState().records.imports)).toHaveLength(1)
+    expect(api.saveSettings).toHaveBeenCalled()
+  })
+
+  it('(c) kopia kończy się w trakcie otwierania: nic nie zapisane, „Zaimportowano” i sesja wyczyszczona', async () => {
+    data.applySnapshot(snapshotOf())
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    const run = state.runImport()
+    await untilBackup()
+    let finishOpen: ((r: OpenFolderResult) => void) | null = null
+    const switching = data.switchFolder(() => new Promise<OpenFolderResult>((r) => (finishOpen = r)))
+    for (let i = 0; i < 50 && !finishOpen; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(data.useData.getState().switching).toBe(true)
+    release!()
+    await run
+    const toasts = ui.useUi.getState().toasts.map((t) => `${t.kind}: ${t.text}`)
+    expect(toasts.some((t) => t.startsWith('success: Zaimportowano: 2 nowe operacje'))).toBe(true)
+    expect(toasts.some((t) => t.includes('Trwa otwieranie innego folderu'))).toBe(true)
+    expect(ops()).toHaveLength(0)
+    finishOpen!({ ok: true, snapshot: snapshotOf() })
+    await switching
+    expect(s().done).toBeNull()
+    expect(s().file).toBeNull()
+  })
+})
+
+describe('W3 – I2-1 przełączenie przed sprawdzeniem planu', () => {
+  it('plan inny w nowym folderze → błąd, a sesja pliku starego folderu zostaje otwarta w nowym (wbrew T235)', async () => {
+    data.applySnapshot(snapshotOf())
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    api.importBackup.mockImplementation(async () => 'C:\\b\\pre-import.zip')
+    await state.runImport()
+    expect(ops()).toHaveLength(2)
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    expect(s().plan!.rows.every((p) => p.status === 'known')).toBe(true)
+    let releaseHistory: (() => void) | null = null
+    api.historyDeleted.mockImplementation(() => new Promise<unknown[]>((r) => (releaseHistory = () => r([]))))
+    const run = state.runImport()
+    for (let i = 0; i < 200 && !releaseHistory; i++) await new Promise((r) => setTimeout(r, 0))
+    await data.switchFolder(async (): Promise<OpenFolderResult> => ({ ok: true, snapshot: snapshotOf() }))
+    releaseHistory!()
+    await run
+    const toasts = ui.useUi.getState().toasts.map((t) => `${t.kind}: ${t.text}`)
+    expect(toasts.some((t) => t.includes('zmieniły się w trakcie'))).toBe(true)
+    expect(s().fileName).toBe('A.csv')
+    expect(s().plan!.rows.every((p) => p.status === 'new')).toBe(true)
+    expect(ops()).toHaveLength(0)
+  })
+})

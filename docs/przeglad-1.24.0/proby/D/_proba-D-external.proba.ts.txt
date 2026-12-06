@@ -1,0 +1,99 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recordRelPath } from '@shared/paths'
+import { serializeRecord } from '@shared/records'
+import { exists, freshStore, readJson, sampleTransaction } from './helpers'
+
+afterEach(() => vi.restoreAllMocks())
+
+const realReadFile = fs.readFile
+
+/** Another computer's version of `t` laid on the disk (as OneDrive would), the store not told. */
+async function writeOutside(root: string, t: ReturnType<typeof sampleTransaction>, over: Record<string, unknown>): Promise<string> {
+  const rel = recordRelPath('transactions', t)
+  const abs = join(root, ...rel.split('/'))
+  const theirs = { ...t, ...over, updatedAt: '2026-03-20T10:00:00.000Z', updatedBy: 'LAPTOP' }
+  await new Promise((r) => setTimeout(r, 20))
+  await fs.writeFile(abs, serializeRecord('transactions', theirs as never))
+  return abs
+}
+
+async function listAll(dir: string): Promise<string[]> {
+  const out: string[] = []
+  const walk = async (d: string) => {
+    for (const e of await fs.readdir(d, { withFileTypes: true })) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) await walk(p)
+      else out.push(p)
+    }
+  }
+  await walk(dir)
+  return out
+}
+
+/** Whether any file under root (history, copies – anywhere) still holds `needle`. */
+async function survives(root: string, needle: string): Promise<string[]> {
+  const hits: string[] = []
+  for (const f of await listAll(root)) if ((await realReadFile.call(fs, f, 'utf8') as string).includes(needle)) hits.push(f.slice(root.length + 1))
+  return hits
+}
+
+describe('PROBA D: zmiana z zewnątrz, której magazyn jeszcze nie przeczytał', () => {
+  it('kontrola: zapis – wersja z dysku zostaje jako kopia -zewnetrzna-', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA', amount: -9999 })
+    await store.saveRecord('transactions', { ...t, note: 'moja-1' })
+    expect((await survives(store.root, 'LAPTOP-EDYCJA')).length).toBeGreaterThan(0)
+  })
+
+  it('D-A: zapis, gdy odczyt zmienionego pliku chwilowo pada (EBUSY) – wersja z dysku ma przetrwać', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    const abs = await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA', amount: -9999 })
+    let failed = 0
+    vi.spyOn(fs, 'readFile').mockImplementation(((path: unknown, ...rest: unknown[]) => {
+      if (String(path) === abs && failed === 0) {
+        failed++
+        return Promise.reject(Object.assign(new Error('EBUSY: resource busy or locked, open'), { code: 'EBUSY' }))
+      }
+      return (realReadFile as (...a: unknown[]) => Promise<unknown>).call(fs, path, ...rest)
+    }) as typeof fs.readFile)
+    const res = await store.saveRecord('transactions', { ...t, note: 'moja-1' }).then(() => 'zapisano', (e) => `odmowa: ${(e as Error).message}`)
+    vi.restoreAllMocks()
+    const hits = await survives(store.root, 'LAPTOP-EDYCJA')
+    console.log('D-A wynik zapisu:', res, '| odczyt padł razy:', failed, '| pliki z wersją LAPTOP:', hits, '| na dysku:', (await readJson(abs)).note)
+    expect(hits.length).toBeGreaterThan(0)
+  })
+
+  it('D-B: usunięcie rekordu zmienionego na dysku – wersja z dysku ma przetrwać (historia albo kopia)', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    const abs = await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA', amount: -9999 })
+    await store.deleteRecord('transactions', t.id)
+    const hits = await survives(store.root, 'LAPTOP-EDYCJA')
+    const kept = await store.historyList('transactions', t.id)
+    console.log('D-B plik istnieje:', await exists(abs), '| pliki z wersją LAPTOP:', hits, '| historia:', kept.map((k) => `${k.reason}:${k.updatedBy}`))
+    expect(hits.length).toBeGreaterThan(0)
+  })
+
+  it('D-C: przywrócenie wersji z historii na rekord zmieniony na dysku – wersja z dysku ma przetrwać', async () => {
+    let now = Date.parse('2026-03-16T08:00:00.000Z')
+    const store = await freshStore()
+    ;(store as unknown as { opts: { now: () => string } }).opts.now = () => new Date((now += 11 * 60_000)).toISOString()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    await store.saveRecord('transactions', { ...t, note: 'moja-1' })
+    const versions = await store.historyList('transactions', t.id)
+    expect(versions.length).toBeGreaterThan(0)
+    await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA', amount: -9999 })
+    await store.historyRestore('transactions', t.id, versions[0]!.file)
+    const hits = await survives(store.root, 'LAPTOP-EDYCJA')
+    console.log('D-C pliki z wersją LAPTOP:', hits)
+    expect(hits.length).toBeGreaterThan(0)
+  })
+})

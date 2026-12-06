@@ -80,18 +80,18 @@ describe('6: boja z kategorią koperty planowej liczona raz w resztce miesiąca 
     expect(f.energy).toBe(0)
     expect(ci.energy).toEqual({ left: 0, needs: zl(500) })
     // The buoy is spent from the envelope: nothing of it apart from its rest.
-    expect(ci.extras.get('2026-11') ?? 0).toBe(0)
+    expect(ci.extras.get('2026-11')).toBeUndefined()
     expect(c.rest).toEqual({ overEnergy: zl(500), short: 0 })
     expect(c.rangeRest).toBeCloseTo((f.shields.amount - zl(500) + f.hull.amount - f.debt) / f.costs.average!)
   })
 
   it('boja ponad resztę koperty – tylko nadwyżka; dwie boje dzielą resztę; bez kategorii albo przyszły miesiąc – cała', () => {
-    expect(november([buoy({ name: 'Prezent', date: '2026-11-20', amount: -zl(800), categoryId: GIFTS })]).ci.extras.get('2026-11')).toBe(-zl(300))
+    expect(november([buoy({ name: 'Prezent', date: '2026-11-20', amount: -zl(800), categoryId: GIFTS })]).ci.extras.get('2026-11')).toEqual({ out: zl(300), in: 0 })
     const two = [buoy({ name: 'Prezent dla mamy', date: '2026-11-20', amount: -zl(300), categoryId: GIFTS }), buoy({ name: 'Prezent dla taty', date: '2026-11-25', amount: -zl(400), categoryId: GIFTS })]
-    expect(november(two).ci.extras.get('2026-11')).toBe(-zl(200))
-    expect(november([buoy({ name: 'Wesele', date: '2026-11-21', amount: -zl(300) })]).ci.extras.get('2026-11')).toBe(-zl(300))
+    expect(november(two).ci.extras.get('2026-11')).toEqual({ out: zl(200), in: 0 })
+    expect(november([buoy({ name: 'Wesele', date: '2026-11-21', amount: -zl(300) })]).ci.extras.get('2026-11')).toEqual({ out: zl(300), in: 0 })
     // December's envelope is not this month's rest: the buoy of December whole, as before.
-    expect(november([buoy({ name: 'Prezent', date: '2026-12-10', amount: -zl(300), categoryId: GIFTS })]).ci.extras.get('2026-12')).toBe(-zl(300))
+    expect(november([buoy({ name: 'Prezent', date: '2026-12-10', amount: -zl(300), categoryId: GIFTS })]).ci.extras.get('2026-12')).toEqual({ out: zl(300), in: 0 })
   })
 })
 

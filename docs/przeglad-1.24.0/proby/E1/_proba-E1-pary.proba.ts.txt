@@ -1,0 +1,23 @@
+// Probe E1 (review only): two inflows of one amount at the same distance from an ICTTJ entry, imported in one batch.
+import { describe, expect, it } from 'vitest'
+import { deliveries, pendingPairsOf } from '@shared/calc/dock'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema } from '@shared/schema'
+import type { IctjEntry } from '@shared/ictj'
+
+const AT = '2026-10-20T08:00:00.000Z' // one import: one `createdAt` (reconcile.ts:1766)
+const tx = (id: string, date: string, amount: number) => transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id, createdAt: AT, updatedAt: AT, date, accountId: MBANK_ACCOUNT_ID, amount, kind: 'trading', counterparty: 'XTB' })
+const entry = (id: string, date: string, pool: IctjEntry['pool']): IctjEntry => ({ id, kind: 'withdrawal', date, amount: 200000, pool, note: '', updatedAt: null })
+
+describe('E1-K', () => {
+  it('the pairs do not depend on the order of the operations list', () => {
+    const x = tx('01K00000000000000000000001', '2026-10-13', 200000) // Tuesday
+    const y = tx('01K00000000000000000000002', '2026-10-15', 200000) // Thursday
+    const entries = [entry('01KE0000000000000000000001', '2026-10-14', 'current'), entry('01KE0000000000000000000002', '2026-10-15', 'tax')]
+    const run = (transactions: ReturnType<typeof tx>[]) =>
+      [...pendingPairsOf(deliveries({ entries, transactions, dockings: [], start: '2026-09-01', today: '2026-10-20', skipped: [], ictjOn: true, entriesComplete: true, coveredTo: '2026-10-19' }))].map(([id, p]) => `${id.slice(-1)}:${p.pool}`).sort().join(' ')
+    const a = run([x, y])
+    const b = run([y, x])
+    console.log('K [x, y]:', a, '| [y, x]:', b)
+    expect(a).toBe(b)
+  })
+})

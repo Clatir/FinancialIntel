@@ -1,0 +1,43 @@
+// Probe E1 (review only): nothing dated after „now” may change today's layers.
+import { describe, expect, it } from 'vitest'
+import { computeFleet, type FleetInput } from '@shared/calc/fleet'
+import { warsawNow } from '@shared/calc/dates'
+import { isTwoSided } from '@shared/calc/operations'
+import { build, view } from './_proba-E1-gen'
+
+describe('E1 fuzz4', () => {
+  it('przyszłe rekordy nie zmieniają dzisiejszych warstw', () => {
+    const bad: string[] = []
+    let n = 0
+    for (let seed = 5000; seed < 6500; seed++) {
+      const built = build(seed)
+      const futureIds = new Set(built.input.transactions.filter((t) => t.date > warsawNow(built.input.now).date).map((t) => t.id))
+      const input = { ...built.input, transactions: built.input.transactions.map((t) => (t.covers?.some((c) => futureIds.has(c)) ? { ...t, covers: t.covers.filter((c) => !futureIds.has(c)) } : t)) }
+      const full = computeFleet(input)
+      if (!full.started) continue
+      n++
+      const { date: today, month } = warsawNow(input.now)
+      const nowMs = Date.parse(input.now as string)
+      const variants: Array<[string, FleetInput]> = [
+        ['transactions', { ...input, transactions: input.transactions.filter((t) => t.date <= today || (isTwoSided(t) && (t.counterDate ?? t.date) <= today)) }],
+        ['months', { ...input, months: (input.months ?? []).filter((p) => p.month <= month) }],
+        ['goal transfers', { ...input, goals: (input.goals ?? []).map((g) => ({ ...g, transfers: (g.transfers ?? []).filter((x) => Date.parse(x.at) <= nowMs) })) }],
+        ['hull top-ups', { ...input, months: (input.months ?? []).map((p) => ({ ...p, hullTopUps: (p.hullTopUps ?? []).filter((x) => Date.parse(x.at) <= nowMs) })) }],
+        ['covers', { ...input, months: (input.months ?? []).map((p) => ({ ...p, envelopeCovers: (p.envelopeCovers ?? []).filter((x) => Date.parse(x.at) <= nowMs) })) }]
+      ]
+      for (const [name, v] of variants) {
+        const a = JSON.stringify(view(full))
+        const b = JSON.stringify(view(computeFleet(v)))
+        if (a !== b) {
+          const va = view(full) as Record<string, unknown>
+          const vb = view(computeFleet(v)) as Record<string, unknown>
+          const keys = Object.keys(va).filter((k) => JSON.stringify(va[k]) !== JSON.stringify(vb[k]))
+          bad.push(`seed ${seed} [${name}]: differs in ${keys.join(', ')}`)
+        }
+      }
+    }
+    console.log(`started ${n}; bad ${bad.length}`)
+    for (const b of bad.slice(0, 40)) console.log(b)
+    expect(bad.length).toBe(0)
+  })
+})

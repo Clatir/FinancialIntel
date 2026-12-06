@@ -1,0 +1,37 @@
+// E3 review probe (temporary – removed right after the run): month in progress counted up to today (T421, silnik.md)?
+import { describe, expect, it } from 'vitest'
+import { yearPlan } from '@shared/calc/yearPlan'
+import { anomalies } from '@shared/calc/anomalies'
+import { categoryIndex } from '@shared/calc/operations'
+import { createDefaultSettings } from '@shared/defaults'
+import { defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9E3Q000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const HOME = defaultCategoryId(2) // Dom – planned envelope
+const tx = (date: string, amount: number) => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, categoryId: HOME })
+const settings = createDefaultSettings(AT).settings
+const TODAY = '2026-11-10'
+
+describe('E3 próba: miesiąc w toku do dziś', () => {
+  it('plan roczny: listopad – fakt bez operacji po dziś (jak debriefing)', () => {
+    const plans = [monthPlanSchema.parse({ ...base(), month: '2026-11', salary: zl(4000), envelopes: { [HOME]: zl(500) } })]
+    const transactions = [tx('2026-11-05', -zl(300)), tx('2026-11-25', -zl(400))]
+    const yp = yearPlan('2026', { plans, categories: settings.categories, transactions, containers: [], today: TODAY })
+    const row = yp.rows.find((r) => r.id === HOME)!
+    const nov = row.cells.find((c) => c.month === '2026-11')!
+    // Up to today: 300 zł of 500 zł – not over.
+    expect(nov.spent).toBe(zl(300))
+    expect(nov.over).toBe(false)
+  })
+
+  it('anomalie: kategoria nie liczy operacji zaplanowanej po dziś', () => {
+    const transactions = [tx('2026-08-10', -zl(100)), tx('2026-09-10', -zl(100)), tx('2026-10-10', -zl(100)), tx('2026-11-05', -zl(100)), tx('2026-11-25', -zl(500))]
+    const list = anomalies({ transactions, today: TODAY, categories: categoryIndex(settings.categories), orders: { impulseThreshold: 0 } })
+    // Up to today: 100 zł against an average of 100 zł – no anomaly.
+    expect(list.filter((a) => a.kind === 'category')).toEqual([])
+  })
+})

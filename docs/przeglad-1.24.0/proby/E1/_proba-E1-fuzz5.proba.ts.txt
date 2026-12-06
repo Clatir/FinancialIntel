@@ -1,0 +1,29 @@
+// Probe E1 (review only): which future-dated operation changes today's layers.
+import { describe, it } from 'vitest'
+import { computeFleet } from '@shared/calc/fleet'
+import { warsawNow } from '@shared/calc/dates'
+import { isTwoSided } from '@shared/calc/operations'
+import { build, view } from './_proba-E1-gen'
+
+describe('E1 fuzz5', () => {
+  it('która przyszła operacja', () => {
+    for (const seed of [5019, 5157, 5317, 5961, 6120, 6143]) {
+      const { input } = build(seed)
+      const { date: today } = warsawNow(input.now)
+      const full = view(computeFleet(input)) as Record<string, unknown>
+      const future = input.transactions.filter((t) => !(t.date <= today || (isTwoSided(t) && (t.counterDate ?? t.date) <= today)))
+      for (const f of future) {
+        const without = view(computeFleet({ ...input, transactions: input.transactions.filter((t) => t !== f) })) as Record<string, unknown>
+        const keys = Object.keys(full).filter((k) => JSON.stringify(full[k]) !== JSON.stringify(without[k]))
+        if (!keys.length) continue
+        const s = input.settings.household
+        console.log(`seed ${seed} today ${today} start ${input.settings.budget.start} since ${JSON.stringify((s as { since?: unknown }).since)} assignFrom ${JSON.stringify((s as { assignFrom?: unknown }).assignFrom)}\n  future op: ${JSON.stringify(f)}\n  differs: ${keys.map((k) => `${k}: ${JSON.stringify(full[k])} → ${JSON.stringify(without[k])}`).join('\n           ').slice(0, 1500)}`)
+        // the purchases it names
+        for (const id of f.covers ?? []) {
+          const p = input.transactions.find((t) => t.id === id)
+          if (p) console.log(`  covers: ${JSON.stringify(p).slice(0, 600)}`)
+        }
+      }
+    }
+  })
+})

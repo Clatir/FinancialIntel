@@ -108,6 +108,16 @@ paths:
   telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).
 - `FakeDrive` (T608): `search` (z `searchLag`), `$select` w `children`, `guard(ścieżka)` + `writesInto` – każde zapytanie
   inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.
+- Folder danych nigdy w folderze ICTTJ (T626, `ictj.md` – „Granica”): `checkOutside` w `chooseFolder` (po `fi.json`),
+  w `beforeRun` przed `init()` (błąd to nie `StorageError` – `sendsUnready` nic nie wysyła), w `beforePush` harmonogramu
+  (tuż przed każdym wysłaniem przebiegu – także tym przed pobraniem przy zejściu w tło i tym po nieudanym pobraniu –
+  R2 G1-5) i w `sendOnce`. Pułapka: nowa droga wysyłania poza harmonogramem musi wołać `checkOutside(…, { again: true })`
+  przed `push()`. Pamięć `Ctx.outside` trzyma tylko odpowiedź „poza” (na pobyt z przodu i tło po nim): każdy znaleziony
+  folder ICTTJ ją kasuje, a odpowiedź sprawdzenia zaczętego przed nim nie zostaje (licznik `Ctx.inside`, R1 G1-5).
+  `beforePush` pyta od nowa, gdy od sprawdzenia przebiegu odpowiedź zniknęła albo zmieniły się `turn` / `inside` –
+  przebieg wstrzymany przez OneDrive (`Retry-After`) nie wysyła na własnym sprawdzeniu, gdy po nim znaleziono folder ICTTJ
+  albo aplikacja zeszła w tło / wróciła; bez tych zmian – bez zapytań. Odmowa haka kończy przebieg jej powodem, także po
+  nieudanym pobraniu (`refused` w `scheduler.ts`). Ostatnie znalezisko – `Ctx.found` (`unsentText`).
 
 ## Przegląd całości telefonu (1.24.0, T615–T619)
 
@@ -118,7 +128,10 @@ paths:
   (`endFirstRun`: wylogowanie, inny folder) przerywa `Retry-After`. Silnik pierwszej kopii z `apply: host.applyExternal` –
   ten sam folder wybrany ponownie przy otwartym oknie podaje oknu zmiany z komputera.
 - Inny folder: najpierw wysłanie zmian jak przed wylogowaniem (`sendFirst` – `syncWithin` / `sendOnce`, najwyżej
-  `SIGN_OUT_WAIT_MS`); co zostało – odmowa z liczbą (`unsentText`), folder i kopia bez zmian.
+  `SIGN_OUT_WAIT_MS`); co zostało – odmowa z liczbą (`unsentText`), folder i kopia bez zmian; wysyłanie trafiło na folder
+  ICTTJ – `unsentText(n, Ctx.found)`: zmiany czekają na przeniesienie folderu poza ICTTJ na komputerze, nie na sieć
+  (R1 G1-5); dziennik ICTTJ w samym folderze (`inside: false`, M-3 a) – na przeniesienie danych ICTTJ z folderu budżetu,
+  nigdy „usunięcie” (R2 G1-5).
 - Start: baza otwarta, ale `Vfs.load` odmówił – lustro w pamięci (`memoryOnly`, pasek), baza nietknięta (nic nie porzucone).
 - `TokenSource.adopt` podbija generację jak `forget` – odnowienie sprzed ponownego logowania nie nadpisuje nowego tokenu ani
   magazynu. „Synchronizuj teraz” – `syncNowText`: „Synchronizacja zakończona.” tylko przy `idle`, inaczej powód stanu.

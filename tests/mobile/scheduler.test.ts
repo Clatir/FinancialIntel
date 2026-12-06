@@ -9,7 +9,7 @@ import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
 import { NetworkError, type Http, type HttpRequest } from '../../src/mobile/sync/http'
 import { MIRROR, SyncEngine, absOf } from '../../src/mobile/sync/engine'
-import { SyncScheduler, failedText } from '../../src/mobile/sync/scheduler'
+import { SyncScheduler, failedText, type SchedulerOptions } from '../../src/mobile/sync/scheduler'
 import { FakeDrive } from './fakeGraph'
 
 const FOLDER = 'FinancialIntel'
@@ -45,12 +45,12 @@ const http: Http = async (req) => {
   return drive.http(req)
 }
 
-async function scheduler(): Promise<{ engine: SyncEngine; sched: SyncScheduler }> {
+async function scheduler(o: SchedulerOptions = {}): Promise<{ engine: SyncEngine; sched: SyncScheduler }> {
   const graph = new GraphClient({ http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: async () => undefined })
   const engine = new SyncEngine({ vfs, graph, state: new MemorySyncPersistence(), rootId: drive.find(FOLDER)!.id })
   await engine.init()
   await engine.pull()
-  return { engine, sched: new SyncScheduler(engine, { backoffMs: [3_600_000] }) }
+  return { engine, sched: new SyncScheduler(engine, { backoffMs: [3_600_000], ...o }) }
 }
 
 beforeEach(async () => {
@@ -172,5 +172,68 @@ describe('T573: pliki, których pobranie się nie udało, w stanie synchronizacj
     await sched.syncNow()
     expect(sched.status.message).toBeNull()
     expect(new TextDecoder().decode(vfs.get(absOf(REC))!.data!)).toBe(record('komputer'))
+  })
+})
+
+// The review R2 of G1-5 (T626): right before each push the run asks `beforePush` (the phone: its data folder still outside ICTTJ's) – its
+// refusal fails the run with its reason, nothing more sent nor pulled in it.
+describe('przegląd R2 G1-5 (T626): beforePush – tuż przed każdym wysłaniem', () => {
+  /** The check before a push: logged; `refuse` – it fails so. */
+  let refuse: Error | null
+  const beforePush = async (): Promise<void> => {
+    log.push('check')
+    if (refuse) throw refuse
+  }
+
+  beforeEach(() => {
+    refuse = null
+  })
+
+  it('każde wysłanie przebiegu po sprawdzeniu – także wysłanie przed pobraniem (zejście w tło)', async () => {
+    const { sched } = await scheduler({ beforePush })
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    log = []
+    await sched.syncNow()
+    expect(log).toEqual(['pull', 'check', 'push'])
+    await vfs.writeFile(absOf(REC), record('tło'))
+    log = []
+    await sched.syncNow(true)
+    expect(log).toEqual(['check', 'push', 'pull', 'check'])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('tło'))
+    expect(sched.status).toMatchObject({ state: 'idle', pending: 0 })
+  })
+
+  it('sprawdzenie odmawia po pobraniu: nic nie wysłane, przebieg kończy się jego powodem', async () => {
+    const { sched } = await scheduler({ beforePush })
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    refuse = new Error('Folder w folderze ICTTJ')
+    log = []
+    await sched.syncNow()
+    expect(log).toEqual(['pull', 'check'])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('a'))
+    expect(sched.status).toMatchObject({ state: 'error', message: 'Folder w folderze ICTTJ', pending: 1 })
+  })
+
+  it('sprawdzenie odmawia przy zejściu w tło: ani wysłania, ani pobrania', async () => {
+    const { sched } = await scheduler({ beforePush })
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    refuse = new Error('Folder w folderze ICTTJ')
+    log = []
+    await sched.syncNow(true)
+    expect(log).toEqual(['check'])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('a'))
+    expect(sched.status).toMatchObject({ state: 'error', message: 'Folder w folderze ICTTJ', pending: 1 })
+  })
+
+  it('pobieranie się nie udało (500), a sprawdzenie odmawia: nic nie wysłane, przebieg kończy się powodem sprawdzenia, nie pobierania', async () => {
+    const { sched } = await scheduler({ beforePush })
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    deltaFails = 'http500'
+    refuse = new Error('Folder w folderze ICTTJ')
+    log = []
+    await sched.syncNow()
+    expect(log.filter((k) => k !== 'pull')).toEqual(['check'])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('a'))
+    expect(sched.status).toMatchObject({ state: 'error', message: 'Folder w folderze ICTTJ', pending: 1 })
   })
 })

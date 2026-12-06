@@ -1,0 +1,33 @@
+// Probe (review M): `kind` of the history IPC calls is not checked – a kind with `..` leaves `.history/` and the
+// snapshot's prune removes the oldest `.json` files of any folder under the data root beyond 40.
+import { mkdtempSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { RecordHistory } from '../../src/main/datastore/history'
+
+describe('probe M: history kind traversal', () => {
+  it('historyKeep with kind "../transactions" prunes a year of operations to 40 files', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'fi-probe-'))
+    const year = join(root, 'transactions', '2026')
+    mkdirSync(year, { recursive: true })
+    for (let i = 0; i < 100; i++) writeFileSync(join(year, `2026-01-${String((i % 28) + 1).padStart(2, '0')}_${String(i).padStart(4, '0')}.json`), '{"id":"x"}\n')
+    writeFileSync(join(root, 'fi.json'), '{}\n')
+    const h = new RecordHistory(root, 'PC', () => new Date().toISOString())
+    const file = await h.snapshot('../transactions' as never, { id: '2026' }, 'discarded')
+    expect(file).toContain(join('transactions', '2026'))
+    expect(readdirSync(year).length).toBe(40)
+  })
+
+  it('historyList / historyRead read JSON outside .history/', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'fi-probe-'))
+    const outside = mkdtempSync(join(tmpdir(), 'fi-outside-'))
+    writeFileSync(join(outside, 'secret.json'), JSON.stringify({ savedAt: 'x', reason: 'edit', record: { token: 'abc' } }))
+    const h = new RecordHistory(root, 'PC', () => new Date().toISOString())
+    const kind = join('..', '..', ...outside.split(/[\\/]/).filter(Boolean).slice(0, -1).map(() => '..'), outside)
+    // id is sanitised; the kind is not
+    const list = await h.list(`../${'../'.repeat(10)}${outside.slice(1)}/..` as never, outside.split('/').at(-1)!)
+    expect(list.map((e) => e.file)).toEqual(['secret.json'])
+    void kind
+  })
+})

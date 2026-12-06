@@ -1,0 +1,17 @@
+
+ RUN  v5.0.3 /home/claude/FinancialIntel
+
+-
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |node| tests/unit/_proba-C-only.test.ts > zostawione it.only
+Error: [Vitest] Unexpected .only modifier. Remove it or pass --allowOnly argument to bypass this error
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 skipped (2)
+   Start at  00:25:04
+   Duration  196ms (transform 67%, import 22%, worker 7%, tests 3%)
+
