@@ -1021,12 +1021,21 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
   // cancelling itself (review R2 of G5: a plugin that never answers never holds the sign-out); the ones delivered removed last.
   c.signedOut = true
   c.host.silence()
-  const cancelled = within(c.planning, SIGN_OUT_WAIT_MS).then(() => c.platform.notifications.plan([]))
+  // One after the other, each with its own limit (review R3 of G5: a slow plan never eats the cancelling's time).
+  await within(c.planning, SIGN_OUT_WAIT_MS)
+  const cancelled = c.platform.notifications.plan([])
   c.planning = cancelled.catch(() => undefined)
   await within(
     cancelled.catch((e: unknown) => console.error('wylogowanie: zaplanowane powiadomienia nie zniknęły', e)),
     SIGN_OUT_WAIT_MS
   )
+  // The delivered ones now too (review R3 of G5: a storage step that hangs never keeps them) – and again last.
+  const clearDelivered = () =>
+    within(
+      c.platform.notifications.clearDelivered().catch((e: unknown) => console.error('wylogowanie: dostarczone powiadomienia nie zniknęły', e)),
+      SIGN_OUT_WAIT_MS
+    )
+  await clearDelivered()
   forgetNotices()
   // The copy is given up on purpose: never „the copy gone” (T682).
   await c.platform.kv.remove(COPIED_KEY).catch(failed)
@@ -1051,10 +1060,7 @@ export async function signOut(opts: { lose?: number } = {}): Promise<number | nu
     })
   if (!marked && cleared) await forgetFolder()
   // Last before the reload (review R2 of G5): a notification shown meanwhile (one under way when the sign-in went) goes too.
-  await within(
-    c.platform.notifications.clearDelivered().catch((e: unknown) => console.error('wylogowanie: dostarczone powiadomienia nie zniknęły', e)),
-    SIGN_OUT_WAIT_MS
-  )
+  await clearDelivered()
   location.reload()
   return null
 }
@@ -1104,6 +1110,8 @@ export function backFromFolder(): void {
   const s = usePhone.getState()
   if (s.phase !== 'folder' || !s.folderBack || s.busy) return
   set({ phase: s.folderBack, folderBack: null, message: null })
+  // Back to the broken-off first copy (review R3 of G5): the resume OneDrive's pause made due meanwhile goes now.
+  if (s.folderBack === 'first-sync' && s.throttledUntil != null && Date.now() >= s.throttledUntil) resumeFirstSync()
 }
 
 /** The ICT Trade Journal's folder of this phone (IP15): its screen's search, choice, reading. */

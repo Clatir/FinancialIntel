@@ -301,7 +301,9 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   zapisuje wtedy śladu; dostarczone też znikają (`notifications.clearDelivered` – natywnie `removeAllDeliveredNotifications`).
   R2 G5: z `signedOut` okno nic nie pokazuje (`PhoneHost.silence` – `notify` bez `show`); plan w toku, anulowanie i zdjęcie
   dostarczonych – każde najwyżej `SIGN_OUT_WAIT_MS` (`within`: wtyczka bez odpowiedzi nie trzyma wylogowania); dostarczone
-  zdejmowane jako ostatni krok przed `location.reload()`.
+  zdejmowane jako ostatni krok przed `location.reload()`. R3 G5: czekanie na plan i anulowanie po kolei, każde z własnym
+  limitem; dostarczone zdejmowane też od razu po anulowaniu (zawieszony krok kopii ich nie trzyma); „Wróć” na przerwaną
+  pierwszą kopię po końcu przerwy OneDrive ją wznawia.
 - **T682** (06.12.2026, T-4, D112 Q10) Znak pełnej kopii `fi.phone.copied` (id folderu; tylko nad bazą, nie w pamięci):
   po udanej pierwszej kopii i przy starcie z pełną kopią (kopie sprzed znaku). Start z bazą, wybrany folder ze znakiem,
   a w bazie nic z kopii (`leftOver` – ani pliku, ani `lastPull`) – `copyGone`: ekran „Kopia folderu zniknęła”

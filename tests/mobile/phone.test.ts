@@ -1329,7 +1329,8 @@ describe('przegląd R1 G5: wylogowanie i powiadomienia, pierwsza kopia wstrzyman
   it('pkt 2: wylogowanie zdejmuje też powiadomienia już dostarczone (ekran blokady, centrum powiadomień)', async () => {
     await connect()
     expect(await phone.signOut({})).toBeNull()
-    expect(clearDelivered).toHaveBeenCalledTimes(1)
+    // Right after the cancelling and again last before the reload (review R3 of G5).
+    expect(clearDelivered).toHaveBeenCalledTimes(2)
   })
 
   it('pkt 2 kontrola: wylogowanie odmówione – dostarczone powiadomienia zostają', async () => {
@@ -1413,6 +1414,54 @@ describe('przegląd R1 G5: wylogowanie i powiadomienia, pierwsza kopia wstrzyman
     expect(state()).toMatchObject({ phase: 'signin', copyGone: false })
     expect(await phone.signIn(CLIENT)).toBe(true)
     expect(state()).toMatchObject({ phase: 'ready', copyGone: false })
+  })
+})
+
+describe('przegląd R3 G5: wylogowanie i wznowienie po przerwie', () => {
+  const NOTICE = { key: 'radar:x', tag: 'radar', title: 'Radar', body: 'OC auta 1 240,00 zł', at: new Date(Date.now() + 86_400_000).toISOString() }
+  const FAKE = { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] } as Parameters<typeof vi.useFakeTimers>[0]
+
+  it('plan w toku trwa dłużej niż SIGN_OUT_WAIT_MS – anulowanie ma własny limit i kończy się przed przeładowaniem', async () => {
+    await connect()
+    let cancelledBeforeReload = false
+    plan.mockImplementation(async (list) => {
+      await new Promise((r) => setTimeout(r, list.length ? phone.SIGN_OUT_WAIT_MS + 1_000 : 2_000))
+      if (!list.length) cancelledBeforeReload = reload.mock.calls.length === 0
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    void phone.planNotifications([NOTICE] as never)
+    const out = await inFakeTime(phone.signOut({}), 2 * phone.SIGN_OUT_WAIT_MS + 10_000)
+    expect(out).toMatchObject({ done: true, value: null })
+    expect(cancelledBeforeReload).toBe(true)
+  })
+
+  it('dostarczone zdejmowane też od razu po anulowaniu – zanim ruszy czyszczenie kopii', async () => {
+    await connect()
+    const seen: Array<string | null> = []
+    clearDelivered.mockImplementation(async () => {
+      seen.push(await local(REC))
+    })
+    expect(await phone.signOut({})).toBeNull()
+    expect(seen.length).toBe(2)
+    expect(seen[0]).not.toBeNull()
+    expect(seen[1]).toBeNull()
+  })
+
+  it('koniec przerwy OneDrive na ekranie folderu – „Wróć” wznawia pierwszą kopię', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    vi.useFakeTimers(FAKE)
+    throttleMatch = /\/delta/
+    expect(await inFakeTime(phone.chooseFolder(FOLDER), 5_000)).toMatchObject({ done: true, value: false })
+    const until = state().throttledUntil!
+    throttleMatch = null
+    phone.changeFolder()
+    expect(state().phase).toBe('folder')
+    await vi.advanceTimersByTimeAsync(until - Date.now() + 5_000)
+    expect(state().phase).toBe('folder')
+    phone.backFromFolder()
+    for (let t = 0; t < 20_000 && state().phase !== 'ready'; t += 500) await vi.advanceTimersByTimeAsync(500)
+    expect(state().phase).toBe('ready')
   })
 })
 
