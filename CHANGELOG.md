@@ -1,5 +1,19 @@
 # Financial Intel – zmiany
 
+## 1.24.4
+
+Import – poprawki z przeglądu całości po 1.24.0:
+
+- **Plik wygląda na już zaimportowany:** gdy ponad połowa wierszy pliku ma już operację z tą samą datą i kwotą na tym koncie (np. bank zmienił opis), import pyta przed zapisem: „Anuluj” albo „Importuj mimo to”.
+- **Dwa konta, ten sam wiersz:** plik bez numeru rachunku (CSV innego banku) nie przenosi już operacji z drugiego konta – powstaje druga operacja, a panel duplikatów oznacza parę „do sprawdzenia”.
+- **Cel wpłaty domownika:** wiersze o różnym celu nie łączą się w jedną grupę podglądu – import zapisuje to, co pokazał.
+- **Wzorce reguł:** „wzorzec /…/” z nazwy kontrahenta z kilku słów działa; flagi `g` / `y` nie psują dopasowania; edytor ostrzega przed wzorcem, który pasuje do prawie wszystkiego.
+- **Niezamknięty cudzysłów** w pliku CSV pomija tylko swój wiersz (z powodem w „Pominięte wiersze”) – reszta pliku się wczytuje.
+- **Historia usuniętych nieczytelna:** import czeka (z podaną ścieżką pliku i przyciskiem „Odczytaj historię jeszcze raz”), zamiast przywrócić usunięte operacje banku jako nowe. Chwilowe blokady OneDrive są ponawiane.
+- **„Zastosuj do historii”** pokazuje zmianę finansującego i podziału wspólnego zakupu, a podsumowanie mówi, ile operacji zmieni rozliczenia z domownikami.
+- **Słowa kluczowe** zapamiętane z propozycji i z paska zaznaczonych mają „Cofnij”.
+
+
 ## 1.24.3
 
 Pieniądze – poprawki z przeglądu całości po 1.24.0:

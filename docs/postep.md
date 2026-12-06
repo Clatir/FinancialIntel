@@ -27,60 +27,7 @@ Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy z `.claude/agents/`, g
 G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T699 · G6 (z G5 albo bez wersji) T700–T714.
 Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).
 
-### Grupa 1.24.1 – G1 pilne (U-1, U-2, E3-1, E2-1, H-5 + M-3 a + M-4; D112 Q7; T620–T628, 06.12.2026)
-
-- Zakres: patrz kontrakt niżej. Wykonawcy równolegle w 5 drzewach `/home/claude/wt/g1-N`: U-1 Opus xhigh (12 min), U-2
-  Sonnet high (4 min), E3-1 Opus max (16 min), E2-1 Opus max (18 min), H-5 Opus max (39 min); poprawki R1 (10 + 6 min),
-  R2 (15 min).
-- Testy: `npm test` 263 pliki, typecheck, build, E2E komputera, E2E telefonu (+ `phone-quick-keys`, `phone-yearplan`);
-  każda poprawka z testem czerwonym bez niej (mutacje).
-- **Przegląd:** R1 max (całość G1): 6 uwag – important 1 · pre_existing 1 · nit 4; poprawione 4 (pamięć „poza” po
-  odmowie ICTTJ, „Cofnij” całość albo nic, tekst odmowy przez ICTTJ, asercje testów prognozy, CHANGELOG – wyjątek E3-2),
-  na później 1. R2 max (poprawki R1): 2 uwagi – pre_existing 1 (wysyłka w toku do folderu ICTTJ – granica, poprawione:
-  `beforePush`) · nit 1 (tekst dla dziennika w samym folderze – poprawione). Dalszych rund nie ma (D103).
-- **Uwagi na później:** `ictjSetDir` / `reader.ts:45` mówią „brak pliku journal.json”, gdy plik jest, ale obcy;
-  wyszukiwarka i kopia ICTTJ na telefonie (`find.ts`, `copy.ts`) rozpoznają ICTTJ po samej nazwie; folder przeniesiony do
-  ICTTJ w trakcie samego wysyłania (między PUT) nie jest wykrywany; `quickAdd` w `PhoneHost` bez drugiej osłony
-  `!quickVisible`; sukces zapisu z arkusza na telefonie bez toastu „Szybki wpis” (stopka „Zapisano.”); kolumna planu
-  rocznego na telefonie szersza (134 px), martwe klasy `w-[…]` / `table-fixed` na telefonie.
-
-### G1 – pilne (1.24.1) – kontrakt
-
-| Krok | Zakres | Wykonawca · przegląd | T |
-| --- | --- | --- | --- |
-| G1-1 | U-1: Enter zapisuje ukryty szkic szybkiego wpisu na telefonie | `wykonawca-opus` · xhigh | T620 |
-| G1-2 | U-2: „»” w Planie kampanii na telefonie – widoczny przycisk obok pola (Q7) | `wykonawca-sonnet` · high, przegląd xhigh | T621 |
-| G1-3 | E3-1: boje wpływów w kursie (+ zalecenie 1 z `obszary/E3.md`: boje wychodzące i przychodzące osobno, wzór `LoanFlow`) | `wykonawca-opus` · max | T622–T623 |
-| G1-4 | E2-1: cofnięcie „Rozliczenia od” na wcześniejszą datę gubi operacje `late`; akcja z toastem i „Cofnij” | `wykonawca-opus` · max | T624–T625 |
-| G1-5 | H-5 + M-3 (a) + M-4: folder FI w folderze ICTTJ – telefon odmawia jak komputer; komputer sprawdza też sam folder; `insideIctj` rozpoznaje ICTTJ pewniej | `wykonawca-opus` · max | T626–T628 |
-
-Gotowe, gdy: test z próby (`docs/przeglad-1.24.0/proby/…`) skopiowany do `tests/` pada na starym kodzie i przechodzi
-na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfikacja/W*.md` (werdykt wygrywa).
-
-### Grupa 1.24.2 – G2 dane między urządzeniami (D-1, D-2, D-6, R2-1, R2-2, I2-1, S-3, S-7, Z-1, T418; D112 Q1; T630–T646)
-
-- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh równolegle w 5 drzewach (10–15 min każdy) + trzy rundy poprawek
-  po przeglądzie (po 3 wykonawców, 6–15 min). Nowe zachowanie (Q1): „Usuń kopię” przy kopii bez oryginału (T646).
-- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; każda poprawka z testem czerwonym bez niej (mutacje).
-- **Przegląd:** R1 xhigh (całość G2): 7 uwag – important 2 · pre_existing 3 · nit 2; poprawione 7 (+ luka Q1: komputer
-  nie umiał zatwierdzić usunięcia). R2 xhigh (poprawki R1): 9 uwag – important 3 · pre_existing 2 · nit 4; poprawione 9.
-  R3 xhigh (poprawki R2, bo R2 miała important): 15 uwag – important 4 · pre_existing 3 · nit 8; poprawione 11, na później 4.
-  Dalszych rund nie ma (D103) – zbieżność: uwagi R3 to coraz węższe przypadki („Cofnij” w połowie, zgrubny czas pliku).
-- **Uwagi na później:** „Zachowaj tę wersję” przy kopii `moved` zapisuje pod starą datą (para duplikatów id); „Usuń kopię”
-  przy nagłej zmianie stanu – toast z karty, nie z wyniku; wpłata-kopia duplikatu może wrócić z `covers` usuniętej kopii
-  innej grupy; scalenie, gdy dysk odmówi usunięcia kopii, zostawia ją obok; `RecordHistory.deleted()` patrzy tylko na
-  najnowszy plik (zegar w przód); odmowa pobrania `fi.json` pamiętana tylko w pamięci; `saveGenerated` bez sprawdzenia
-  dysku (D-7); `joinTransfers` przy operacji nowszej wersji; okno wyścigu startu A i B w trakcie zapisu `fi.json`.
-
-### G2 – dane między urządzeniami (1.24.2) – kontrakt
-
-| Krok | Zakres (opisy: `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
-| --- | --- | --- | --- |
-| G2-1 | D-1 (`preserveExternalChange` bez kopii przy błędzie odczytu), D-2, D-6 – folder danych komputera | `wykonawca-opus` · xhigh | T630–T632 |
-| G2-2 | R2-1 (kreator nadpisuje start z innego komputera, T51), R2-2 (tryb „pytaj” – `dirty` w chwili otwarcia okna) | `wykonawca-opus` · xhigh | T633–T634 |
-| G2-3 | I2-1 (przełączenie folderu w trakcie importu, T235 / B101) | `wykonawca-opus` · xhigh | T635–T636 |
-| G2-4 | T-1 = S-3 (ponowiony PUT → fałszywa kopia `-telefon-`; atrapa Graph `failAfter` – T-5), S-7 (kopia bez `base`), Z-1 (D112 Q1: usunięty na komputerze, zmieniony na telefonie → kopia konfliktu jak RD D885) | `wykonawca-opus` · xhigh | T637–T641 |
-| G2-5 | Wzorzec „Cofnij” T418 – Cofnij nie nadpisuje późniejszych zmian: R1-4, R1-6, R2-12, I2-8 | `wykonawca-opus` · xhigh | T642–T645 |
+Wpisy i kontrakty G1–G2 (1.24.1, 1.24.2 – wydane): `docs/archiwum/postep-od-1.15.4.md`.
 
 ### Grupa 1.24.3 – G3 pieniądze (E2-2, E3-2, E3-3, E3-4, E1-6, R1-1, R1-2, E1-1, E1-3, E2-5; D112 Q2–Q4, Q11; T650–T660)
 
@@ -97,6 +44,22 @@ na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfik
   kontenera z propozycji – toasty info bez „Cofnij” (zbiorcze jest); boje roczne w kategoriach dziennych mogą dublować
   resztkę puli dziennej; wpływy ze średniej + roczna boja wpływu – możliwe podwójne liczenie (D112 każe nie pomijać);
   `silnik.md` blisko limitu (197/200 linii).
+
+### Grupa 1.24.4 – G4 import (I1-1…I1-5, I2-3, I2-4, I2-5, I2-7; D112 Q5, Q6; T665–T676)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh w 3 drzewach (15–18 min) + poprawki R1 (Opus xhigh 14 min).
+- Zmiana zachowania (Q5): plik bez numeru rachunku nie przenosi operacji między kontami (B35 tylko z numerem albo przy
+  równych zapisanych numerach obu kont); testy B35 / AF-9 dostały numer rachunku.
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; mutacje każdej poprawki.
+- **Przegląd:** R1 xhigh (całość G4): 9 uwag – important 3 · nit 6; poprawione 7 (w tym ścieżka pliku zamiast „importuj
+  mimo to” – T674). R2 xhigh (poprawki R1): 10 uwag – important 1 · pre_existing 1 · nit 8; poprawione 2 (podział przy
+  zmianie kategorii, podpowiedź wiersza), na później 8.
+- **Uwagi na później:** `financeOf` porównuje surowy `share` (te same kwoty inaczej zapisane = zmiana); `HistoryUnreadableError`
+  gubi errno w main.log; `UNKNOWN` (OneDrive offline) bez tłumaczenia i ponowień; „Odczytaj historię jeszcze raz” bez
+  blokady w trakcie odczytu; czytelnicy `withRetry` dobiegają w tle po przerwaniu; `reimportAsk.doubt` nie liczony od
+  nowa przy tym samym podpisie planu; `patternWarning` – próbka 'qx zv'; test źródła `g4-r1-import-source` poza
+  `*-fixes`; numer rachunku dla kont CSV (usunąłby I1-2 u źródła); I2-6 (cel wpłaty przy słowie z paska); skrzynka
+  „Wróciły po usunięciu” milczy przy nieczytelnej historii; punkt odbioru IM.11 – dwa toasty (T676).
 
 ### G3 – pieniądze (1.24.3) – kontrakt
 
