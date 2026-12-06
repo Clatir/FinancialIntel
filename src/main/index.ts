@@ -1093,6 +1093,10 @@ function registerIpc(): void {
     for (const change of changes) sendFrom(s, change)
     return results
   })
+  handle('discardConflictCopy', async (id: string, seen?: unknown) => {
+    const s = writableStore()
+    await conflictDecision(s, () => s.discardCopy(id, conflictVersions(seen)))
+  })
   handle('trashProblemFile', async (rel: string) => {
     const s = writableStore()
     sendFrom(s, await s.trashFile(rel))

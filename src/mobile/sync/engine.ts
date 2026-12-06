@@ -24,7 +24,7 @@
  * own (T637–T638); a copy made before 1.22.0 gets its hashes (`base` – T639); a record removed on a computer and changed here
  * stays removed, the change kept as a copy (D112 Q1, as RegulatedDay D885 – T640–T641).
  */
-import { isIgnoredPath, kindOfDir } from '@shared/paths'
+import { SETTINGS_FILE, isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
 import { FsError, type Vfs, type RemoteMeta, type StoredEntry } from '../vfs/vfs'
 import { GraphError, idOf, isItemError, type DriveItem, type GraphClient } from './graph'
@@ -374,13 +374,15 @@ export class SyncEngine {
    * as RegulatedDay D885): the removal stands – this phone's version is kept as a copy beside it (`…-telefon-<czas>.json`, in
    * `copies`), Synchronizacja on the computer shows it (its original missing) and the choice is made there; the record never goes
    * up again unseen (a removed duplicate would count again). A change whose content is the version it was made on (`base` –
-   * saved as it was) is none: no copy. The phone's own files (presence) changed here go up again as new files.
+   * saved as it was) is none: no copy. The phone's own files (presence) changed here go up again as new files – and so do the
+   * settings (`fi.json`, review R1 of G2-4): never a record's way (gone from the mirror, a copy beside it – a start offline would
+   * have none); fi.json missing there for a moment (a computer's atomic write) – its new version meets this change as a copy.
    */
   private async dropRemote(rel: string, copies: string[]): Promise<void> {
     const abs = absOf(rel)
     const e = this.d.vfs.get(abs)
     if (!e) return
-    if (e.dirty > 0 && e.data && !isDataFile(rel)) {
+    if (e.dirty > 0 && e.data && (!isDataFile(rel) || rel === SETTINGS_FILE)) {
       if (e.meta) this.byId.delete(e.meta.id)
       return memoryFirst(this.d.vfs.setMeta(abs, null))
     }
@@ -788,7 +790,7 @@ export class SyncEngine {
     const remote = await this.d.graph.itemUnder(this.rootId, rel)
     if (!remote) {
       const now = this.d.vfs.get(abs)
-      if (now?.meta && isDataFile(rel)) {
+      if (now?.meta && isDataFile(rel) && rel !== SETTINGS_FILE) {
         // Removed there since it was taken here (a computer removed it, the pull has not said so yet – the push goes first when
         // the app leaves): as the pull takes a removal (D112 Q1, T641) – a change made here kept as a copy beside it. Not when the
         // data folder itself went meanwhile (nothing under it is found either): every change waits for it, none taken for removed.
@@ -798,8 +800,11 @@ export class SyncEngine {
         if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
         return
       }
-      // Never there (made here, gone there meanwhile): this upload never landed – it goes up as a new file next time.
+      // Never there (made here, gone there meanwhile) – or the settings, never dropped (`dropRemote`): this upload never landed –
+      // it goes up as a new file next time. The old item's id leads here no more: its removal in the next delta is no removal of
+      // the new file.
       refused()
+      if (now?.meta && this.byId.get(now.meta.id) === rel) this.byId.delete(now.meta.id)
       await memoryFirst(this.d.vfs.setMeta(abs, null))
       return
     }

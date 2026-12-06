@@ -148,6 +148,11 @@ paths:
 - Usunięty na komputerze, zmieniony na telefonie (D112 Q1, jak RD D885 – T640–T641): `dropRemote` – rekord znika
   z lustra, zmiana telefonu zostaje kopią `<nazwa>-telefon-<czas>.json` (w `copies` wyniku; komputer – Synchronizacja,
   kopia bez oryginału „Brak pliku oryginalnego”). Delta, pełna lista, usunięty folder i wysłanie przed pobraniem
-  (`resolveConflict`: brak pliku przy znanym `meta`). Bez kopii: treść równa `base` i pliki telefonu (obecność idzie
-  znowu). Pułapka: każde usunięcie z OneDrive w silniku przez `dropRemote(rel, copies)` i kopie podane magazynowi
-  (`write(copies…)`), nigdy `setMeta(null)` zmienionego pliku danych (to wskrzesza rekord jako nowy plik).
+  (`resolveConflict`: brak pliku przy znanym `meta`). Bez kopii: treść równa `base`, pliki telefonu (obecność idzie
+  znowu) i ustawienia `fi.json` (R1 G2-4: zostają w lustrze i idą znowu jako nowy plik – start bez sieci ma ustawienia;
+  `fi.json` chwilowo niewidoczny przy podmianie przez komputer – jego nowa wersja spotyka zmianę jako zwykła kopia).
+  Komputer zatwierdza usunięcie przyciskiem „Usuń kopię (wpis zostaje usunięty)” (`discardCopy` – `folder-danych.md`).
+  Pułapka: każde usunięcie z OneDrive w silniku przez `dropRemote(rel, copies)` i kopie podane magazynowi
+  (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
+  po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera
+  plik wysłany na nowo).

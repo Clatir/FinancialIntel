@@ -521,6 +521,7 @@ export class PhoneHost {
       resolveConflict: pcOnly('resolveConflict'),
       mergeConflict: pcOnly('mergeConflict'),
       resolveConflicts: pcOnly('resolveConflicts'),
+      discardConflictCopy: pcOnly('discardConflictCopy'),
       trashProblemFile: pcOnly('trashProblemFile'),
       showInFolder: call('showInFolder', () => undefined),
       // The phone keeps one folder, the mirror of OneDrive's: no other folders to look at.

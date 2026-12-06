@@ -23,7 +23,11 @@ paths:
 - Proces główny jest jedynym właścicielem folderu (`main/datastore/` – `DataStore` po kolekcjach, wzór ICTTJ); okno
   zapisuje przez IPC paczkami (`saveRecords` / `deleteRecords`), zapis po nieudanym nigdy nie utyka (`settled`).
 - Zapis atomowy, historia `.history/`, konflikt chmury → kopia `-KOMPUTER.json` i scalanie trójstronne (`merge.ts`,
-  `resolveConflict`, `mergeConflict`).
+  `resolveConflict`, `mergeConflict`). Kopia bez oryginału (brak pliku – `ConflictSide.missing`; kopia telefonu: „usunięte
+  na komputerze, zmienione na telefonie”, D112 Q1): „Zachowaj oryginał” dalej odmawia (B45), a `discardCopy` zatwierdza
+  usunięcie – wersja kopii do historii jako `delete` (wpis zostaje w „Usunięte wpisy”; id żywe pod inną ścieżką –
+  `discarded`), plik do Kosza; bez wersji w historii nic, Kosz odmówił – wersja cofnięta; nigdy `fi`, nieczytelna ani
+  nowszy format (`copyDiscardable` w karcie).
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;

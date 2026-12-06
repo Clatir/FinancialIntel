@@ -25,6 +25,14 @@ export function compareSides(a: ConflictSide, b: ConflictSide): number {
   return Math.sign((a.mtimeMs || 0) - (b.mtimeMs || 0))
 }
 
+/**
+ * The card offers „Usuń kopię (wpis zostaje usunięty)” (D112 Q1 – review R1 of G2-4): a readable copy whose original is gone
+ * (removed, not unreadable – B45), never of the settings (without fi.json the copy is the only settings).
+ */
+export function copyDiscardable(c: Pick<ConflictEntry, 'kind' | 'type' | 'canonical' | 'copy'>): boolean {
+  return c.type === 'copy' && c.kind !== 'fi' && c.canonical.missing === true && c.copy.record != null
+}
+
 /** The newer side of one conflict; null = equally new (the bulk action keeps the original then). */
 export function newerSide(c: ConflictEntry): Keep | null {
   const d = compareSides(c.copy, c.canonical)

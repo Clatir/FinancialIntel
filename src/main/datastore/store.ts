@@ -8,6 +8,8 @@ import {
   BACKUPS_DIR,
   COLLECTIONS,
   LAYOUTS,
+  PHONE_COPY_SOURCE,
+  PHONE_REMOVED_SOURCE,
   SETTINGS_FILE,
   classifyCanonical,
   detectConflictName,
@@ -1137,10 +1139,11 @@ export class DataStore {
         id: s.relPath,
         kind: s.kind,
         type: 'copy',
-        source: s.conflict.source,
+        // The phone's copy without its original (D112 Q1, T640): not „at the same time” – removed here, changed there.
+        source: !canonicalState && s.conflict.source === PHONE_COPY_SOURCE ? PHONE_REMOVED_SOURCE : s.conflict.source,
         canonical: canonicalState
           ? this.side(canonicalState)
-          : { relPath: s.conflict.canonicalPath, record: null, error: 'Brak pliku oryginalnego', updatedAt: null, mtimeMs: 0 },
+          : { relPath: s.conflict.canonicalPath, record: null, error: 'Brak pliku oryginalnego', updatedAt: null, mtimeMs: 0, missing: true },
         copy: this.side(s)
       })
     }
@@ -2084,6 +2087,40 @@ export class DataStore {
       }
     }
     return settingsWritten
+  }
+
+  /**
+   * A copy whose original is gone let go (D112 Q1 – review R1 of G2-4: a record removed on a computer, changed on the phone): the
+   * removal stands. The copy's version goes to the history as a removal – the record stays among „Usunięte wpisy” with it
+   * (restorable; `discarded` would hide it there) – or, its id still in the folder at another path (a date changed), as a version
+   * let go; then the file to the bin. Decided on the versions the window showed (`asOf`, AP-27): the original back on the disk
+   * since refuses it. Never with the original there, never the settings (the copy would be the only ones), never a copy unreadable
+   * or of a newer format (B45). No version in the history – nothing let go (B112); the bin refusing – the version taken back (B9).
+   */
+  discardCopy(conflictId: string, asOf?: ConflictVersions): Promise<ChangeSet | null> {
+    return this.writing(async () => {
+      await this.freshConflict(conflictId, asOf)
+      const views = this.buildViews()
+      const conflict = views.conflicts.find((c) => c.id === conflictId)
+      if (!conflict) throw new Error('Konflikt już nie istnieje (mógł zostać rozwiązany na innym komputerze).')
+      if (conflict.type !== 'copy' || this.files.get(conflict.canonical.relPath)) throw new Error('Oryginał jest w folderze – wybierz wersję do zachowania.')
+      if (conflict.kind === 'fi') throw new Error('Bez pliku ustawień ta kopia to jedyne ustawienia – zachowaj ją.')
+      const copyState = this.files.get(conflict.copy.relPath)
+      if (!copyState?.record) throw new Error('Kopii nie da się odczytać – nie zostanie usunięta.')
+      if (copyState.readOnly) throw new ReadOnlyError('Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.')
+      const kind = conflict.kind as Collection
+      const record = copyState.record as AnyRecord
+      const kept = await this.history.snapshot(kind, record, views.records[kind].has(record.id) ? 'discarded' : 'delete')
+      if (!kept) throw new Error('Nie udało się odłożyć wersji do historii (folder .history niedostępny?) – kopia nie została usunięta. Spróbuj ponownie za chwilę.')
+      try {
+        await this.opts.trash(this.abs(conflict.copy.relPath))
+      } catch (e) {
+        await this.history.drop(kept)
+        throw new Error(`Nie udało się przenieść kopii ${conflict.copy.relPath} do Kosza (zajęta przez inny program?) – spróbuj ponownie. ${plainError((e as Error).message)}`)
+      }
+      this.files.delete(conflict.copy.relPath)
+      return this.diff(this.buildViews(), false)
+    })
   }
 
   /** A problem file or a conflict copy to the bin: the change from inside the queue, no rescan (W23). */

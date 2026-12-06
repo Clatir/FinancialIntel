@@ -519,6 +519,59 @@ describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na ko
     expect((await store.snapshot()).records.transactions).toEqual([])
   })
 
+  /** The phone: the ship renamed (fi.json changed here, not sent yet). */
+  const settingsChangedHere = async (): Promise<void> => {
+    const fi = (await store.snapshot()).fi
+    await store.writeSettings({ ...fi, settings: { ...fi.settings, shipName: 'Orzeł' } })
+  }
+  const shipOnDrive = () => (JSON.parse(s.drive.read(`${FOLDER}/fi.json`)!) as { settings: { shipName: string } }).settings.shipName
+
+  it('R1 G2-4: ustawienia (fi.json) usunięte na OneDrive, zmienione na telefonie – zostają w lustrze i wracają na OneDrive, bez kopii', async () => {
+    await settingsChangedHere()
+    s.drive.remove(`${FOLDER}/fi.json`)
+    const pulled = await engine.pull()
+    // Never a record's way: the settings stay here (a start offline has them), no copy `fi-telefon-…`.
+    expect(pulled.copies).toEqual([])
+    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
+    expect(mirrorFiles().filter((f) => f.includes('-telefon-'))).toEqual([])
+    expect(engine.pending()).toBe(1)
+    await engine.push()
+    expect(shipOnDrive()).toBe('Orzeł')
+    expect((await store.snapshot()).conflicts).toEqual([])
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('R1 G2-4: najpierw wysłanie – fi.json chwilowo niewidoczny na OneDrive (podmiana przez komputer): ustawienia zostają; nowa wersja komputera – zwykła kopia', async () => {
+    await settingsChangedHere()
+    // The computer replaces fi.json (its atomic write): the old item gone, the new one not there yet when the phone looks.
+    s.drive.remove(`${FOLDER}/fi.json`)
+    const pushed = await engine.push()
+    expect(pushed.copies).toEqual([])
+    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
+    expect(mirrorFiles().filter((f) => f.includes('-telefon-'))).toEqual([])
+    // The computer's new fi.json lands: the phone's change met it – kept as a copy beside it (as before 1.24.2), the settings here.
+    const fi = (await store.snapshot()).fi
+    s.drive.put(`${FOLDER}/fi.json`, serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: 'Komputer' }, updatedAt: '2026-10-21T10:10:00.000Z' }))
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([`fi-telefon-${STAMP}.json`])
+    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Komputer' } })
+    await engine.push()
+    expect(shipOnDrive()).toBe('Komputer')
+  })
+
+  it('R1 G2-4: najpierw wysłanie – fi.json usunięty na OneDrive: ustawienia zostają i idą jako nowy plik', async () => {
+    await settingsChangedHere()
+    s.drive.remove(`${FOLDER}/fi.json`)
+    const pushed = await engine.push()
+    expect(pushed.copies).toEqual([])
+    expect(local('fi.json')).not.toBeNull()
+    await engine.push()
+    expect(shipOnDrive()).toBe('Orzeł')
+    await engine.pull()
+    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
+    expect(engine.pending()).toBe(0)
+  })
+
   it('kontrola: obecność telefonu (jego własny plik) usunięta na OneDrive – wraca, bez kopii', async () => {
     await s.vfs.mkdir(`${MIRROR}/.presence`, { recursive: true })
     await s.vfs.writeFile(`${MIRROR}/.presence/iPhone.json`, '{"machine":"iPhone"}')
