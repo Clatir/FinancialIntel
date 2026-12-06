@@ -148,10 +148,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   pomijają operacje spoza sald jedną regułą (`lateOf` = `HouseholdLedger.late`) – liczą się zaraz po saldach (T159);
   data późniejsza bierze je do salda (T132). Wcześniej i z powrotem – te same pieniądze.
 - **T625** (06.12.2026, E2-1) `setHouseholdSince`: toast z „Cofnij” przy każdej zmianie („… – salda na start bez zmian.”,
-  gdy kwoty te same); ta sama data nic nie zapisuje; „Cofnij” tylko razem z datą i listą (T418), przywraca `opening.since`.
+  gdy kwoty te same); ta sama data nic nie zapisuje; „Cofnij” – całość albo nic: data, lista i salda, które zmiana
+  ustawiła (T418); saldo poprawione od tego czasu blokuje całe cofnięcie; przywraca `opening.since`.
 - **T626** (06.12.2026, H-5) Telefon sprawdza folder danych i jego rodziców (`parentReference.id`) przy wyborze, w przebiegu
   synchronizacji (raz na pobyt z przodu, `Ctx.outside`) i przy wysyłaniu; folder w ICTTJ – tekst komputera, nic nie
-  wysłane ani pobrane, kopia zostaje. Nowa droga wysyłania musi wołać `checkOutside`.
+  wysłane ani pobrane, kopia zostaje. Nowa droga wysyłania musi wołać `checkOutside`. Pamięć `Ctx.outside` trzyma tylko
+  „poza”; każde znalezisko ICTTJ ją unieważnia, także dla sprawdzeń w toku (`Ctx.inside`); odmowa zmiany folderu przez
+  granicę – osobny tekst `unsentText(n, true)`.
 - **T627** (06.12.2026, M-3 a) Komputer odmawia też folderu z dziennikiem ICTTJ obok `fi.json` (otwieranie, podfolder,
   naprawa `fi.json`, folder kopii); `inspect` zostaje 'data'.
 - **T628** (06.12.2026, M-4) ICTTJ rozpoznawany po treści `journal.json` (`src/shared/ictj.ts`) jedną regułą na obu

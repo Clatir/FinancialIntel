@@ -6,7 +6,7 @@ Poprawki pilne z przeglądu całości po 1.24.0:
 
 - **iPhone – szybki wpis:** Enter w dowolnym polu (np. „Szukaj” w Operacjach) nie zapisuje już ukrytego szkicu szybkiego wpisu. Klawisze szybkiego wpisu działają tylko przy otwartym arkuszu; szkic zostawiony „×” nadal czeka.
 - **iPhone – Plan kampanii:** „» kopiuj na resztę roku” to teraz widoczny przycisk obok pola miesiąca. Dotknięcie pola tylko je edytuje (dotąd mogło skopiować kwotę na resztę roku).
-- **Kurs, Symulator manewrów i pierwszy rok Prognozy** znowu liczą zaplanowane wpływy z boi (premia, zwrot podatku) – od 1.15.7 je pomijały. Wydatek i wpływ z boi w jednym miesiącu już się nie znoszą: najniższy punkt osłon liczy się po wydatku.
+- **Kurs, Symulator manewrów i pierwszy rok Prognozy** znowu liczą zaplanowane wpływy z boi (premia, zwrot podatku) – od 1.15.7 je pomijały. Wyjątek do następnej wersji: roczna boja wpływu przy co najmniej 12 miesiącach historii. Wydatek i wpływ z boi w jednym miesiącu już się nie znoszą: najniższy punkt osłon liczy się po wydatku.
 - **Rozliczenia z domownikami:** przesunięcie „Rozliczenia od” na wcześniejszą datę nie gubi już długu domownika ani zaliczki sprzed tej daty. Każda zmiana daty daje komunikat z „Cofnij”. Jeśli przesuwałeś tę datę wstecz, sprawdź salda domowników.
 - **Granica ICT Trade Journal:** telefon nie przyjmuje folderu budżetu leżącego w folderze ICT Trade Journal (komputer odmawiał już wcześniej) i nic do niego nie wysyła. Komputer odmawia też folderu, w którym obok `fi.json` leży dziennik ICTTJ. Plik `journal.json` innej aplikacji w folderze nadrzędnym nie blokuje już budżetu; komunikat podaje ścieżkę dziennika.
 
