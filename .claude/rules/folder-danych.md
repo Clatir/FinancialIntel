@@ -31,7 +31,8 @@ paths:
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
-  budżet już działa – `running`, nic nie zapisane, a start z drugiego komputera zamyka kreator ze słowem – T51, T633),
+  budżet już działa – `running`, nic nie zapisane, a start z drugiego komputera zamyka kreator ze słowem; `fi.json` z
+  `updatedBy` tego komputera to przywrócenie tutaj – słowo bez drugiego komputera – T51, T633),
   do okna dopiero z odpowiedzią folderu i od razu z rekordami (`apply`, zwykły autozapis z ponowieniem); odmowa nie zmienia
   niczego ani w folderze, ani w oknie. Zapisy w tle wstrzymane od kliknięcia; rekordy startu na tym komputerze
   (`startLeft`, `fi.start.left:`) do zapisu każdego w folderze – czekają na nie zapisy w tle, po ponownym otwarciu baner

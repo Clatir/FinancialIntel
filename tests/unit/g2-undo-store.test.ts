@@ -3,7 +3,8 @@
  * - R1-4: two sides of a transfer joined (`joinTransfers`) – a pair whose operation changed since stays joined;
  * - R1-6: „Kopiuj dalej” in the year's plan (`copyOnward`) – a month whose value changed since keeps it;
  * - R2-12: recovery from a backup (`recoverFromBackup`) – a record, and the settings, changed since stay;
- * - I2-8: duplicates merged (`mergeDuplicates`) – a group whose kept operation changed since stays merged.
+ * - I2-8: duplicates merged (`mergeDuplicates`) – a group whose kept operation changed since stays merged;
+ * - R1 (review of G2): „Cofnij” of a deletion of several (`deleteManyWithUndo`) writes first – refused, nothing of it done.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupDiffItem, BackupPreview, ChangeSet, FolderStatus, RecordEntry, Snapshot } from '@shared/api'
@@ -68,6 +69,7 @@ const transfers = await import('../../src/renderer/features/operations/transfers
 const month = await import('../../src/renderer/features/month/actions')
 const recover = await import('../../src/renderer/features/settings/recover')
 const merge = await import('../../src/renderer/features/import/duplicateMerge')
+const remote = await import('../../src/renderer/store/remote')
 
 const AT = '2026-10-01T10:00:00.000Z'
 const FOOD = defaultCategoryId(1)
@@ -273,5 +275,34 @@ describe('I2-8: „Cofnij” scalenia duplikatów nie nadpisuje zmian zrobionych
     expect(dockedOn(dx)).toBe(x.keep.id)
     expect(current(pay.id)?.covers).toEqual([x.keep.id, y.copy.id])
     expect(texts()).toContain('Cofnięte operacje: 2; zmienione od tego czasu zostają, jak są: 1.')
+  })
+
+  it('zapis przed cofnięciem odmawia (czeka decyzja o zmianie z drugiego komputera): nic nie cofnięte – ani operacja, ani dokowanie, ani kopia; po decyzji „Cofnij” cofa całość', async () => {
+    const x = twin('mbank:dd:0')
+    const dk = docking(x.copy)
+    const other = tx({ note: '' })
+    open({ txs: [x.keep, x.copy, other], dockings: [dk] })
+    await merge.mergeDuplicates([x.g], byIdOf([x.keep, x.copy]), [dk])
+    const mergedKeep = current(x.keep.id)
+    // An edit here and another computer's change of the same field: a decision waits, `saveFirst` refuses.
+    data.updateRecord('transactions', other.id, (r) => ({ ...r, note: 'moja' }))
+    data.applyChange({ ...change([{ collection: 'transactions', record: { ...other, note: 'z drugiego', updatedAt: '2026-10-14T11:00:00.000Z', updatedBy: 'DESKTOP' } }]), origin: 'external' })
+    expect(remote.useRemote.getState().pending).toHaveLength(1)
+    undoOf('Scalono duplikaty')()
+    await settle()
+    expect(texts()).toContain('Czekają zmiany z drugiego komputera (1) – cofnięcie czeka na Twoją decyzję w otwartym oknie.')
+    // Nothing of the undo done: the kept operation as merged, its docking on it, the copy still deleted.
+    expect(current(x.keep.id)).toBe(mergedKeep)
+    expect(dockedOn(dk)).toBe(x.keep.id)
+    expect(current(x.copy.id)).toBeUndefined()
+    expect(api.historyList).not.toHaveBeenCalled()
+    expect(api.historyRestore).not.toHaveBeenCalled()
+    // Decided: „Cofnij” once more takes the whole merge back.
+    data.resolveRemoteMany([{ key: remote.useRemote.getState().pending[0]!.key, choice: 'mine' }])
+    undoOf('Scalono duplikaty')()
+    await settle()
+    expect(current(x.keep.id)).toEqual(x.keep)
+    expect(dockedOn(dk)).toBe(x.copy.id)
+    expect(restored()).toEqual([x.copy.id])
   })
 })

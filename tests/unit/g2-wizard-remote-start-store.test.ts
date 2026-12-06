@@ -79,6 +79,7 @@ beforeEach(() => {
   storage.clear()
   written.length = 0
   useUi.setState({ toasts: [] })
+  data.useData.setState({ appInfo: null })
   const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
   data.applySnapshot({ fi: createDefaultSettings('2026-01-01T00:00:00.000Z'), records, problems: [], conflicts: [], status, loadMs: 0 })
   wizard.startWizard()
@@ -168,6 +169,28 @@ describe('R2-1: start budżetu z drugiego komputera w trakcie kreatora (T51, T63
     expect(data.useData.getState().fi?.settings.budget.initial?.hull).toBe(300_000)
     expect(data.useData.getState().startLeft).toBeNull()
     expect([...storage.keys()].filter((k) => k.startsWith('fi.start.left:'))).toEqual([])
+  })
+
+  it('start z przywróconych ustawień tego komputera (historia fi.json, odzyskanie z kopii): kreator zamknięty ze zwykłym słowem, nie „na drugim komputerze”', async () => {
+    data.useData.setState({ appInfo: { machineName: 'LAPTOP' } as never })
+    wizard.noteTrace('domownik „Ola”')
+    // fi.json brought back by this computer's main process (`historyRestore`, `backupRecover`): stamped with its name.
+    const fi = data.useData.getState().fi!
+    data.adoptSettings({ ...fi, updatedAt: '2026-12-01T10:00:00.000Z', updatedBy: 'LAPTOP', settings: { ...fi.settings, budget: { start: '2026-11-20', initial: { shields: 0, hull: 300_000, goals: {} } } } })
+    expect(wizard.useWizard.getState().active).toBe(false)
+    expect(draftKeys()).toEqual([])
+    expect(toasts()).toEqual(['Budżet ma już start (przywrócone ustawienia, działa od 20.11.2026) – kreator zamknięty, jego odpowiedzi nie zostały użyte. Zostaje w folderze: domownik „Ola”.'])
+    // „Uruchom budżet” all the same: refused, nothing written, nothing said again.
+    expect(await finish()).toBe(false)
+    expect(toasts()).toHaveLength(1)
+    expect(api.saveSettings).not.toHaveBeenCalled()
+  })
+
+  it('start z drugiego komputera, gdy ten komputer zna swoją nazwę: nadal „na komputerze DESKTOP”', () => {
+    data.useData.setState({ appInfo: { machineName: 'LAPTOP' } as never })
+    arriveFromB()
+    expect(wizard.useWizard.getState().active).toBe(false)
+    expect(toasts()).toEqual(['Budżet uruchomiono na komputerze DESKTOP (działa od 20.11.2026) – kreator tutaj zamknięty, jego odpowiedzi nie zostały użyte.'])
   })
 
   it('własny start tego komputera: bez komunikatu o drugim komputerze', async () => {
