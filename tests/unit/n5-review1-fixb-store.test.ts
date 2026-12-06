@@ -683,7 +683,9 @@ describe('przegląd 3 N5: magazyn okna – zapisy startu budżetu (T446)', () =>
     refuse.clear()
     await data.flushSaves()
     expect(held()).toBe(false)
-    // Deleted before it was written: nothing to wait for – nor to bring back.
+    // Deleted before it was written: nothing to wait for – nor to bring back. A folder not started yet (a running budget
+    // is never started again – T51, T633).
+    load()
     refuse.set('balances', 'EBUSY: resource busy or locked')
     const c = opening()
     await start([c])
@@ -692,6 +694,7 @@ describe('przegląd 3 N5: magazyn okna – zapisy startu budżetu (T446)', () =>
     await data.deleteRecord('balances', c.id)
     expect([held(), data.useData.getState().startLeft]).toEqual([false, null])
     // Another folder shown: the wait of this one's start is over there (it waits for this folder, on this computer).
+    load()
     const d = opening()
     await start([d])
     await data.flushSaves()

@@ -26,7 +26,8 @@ paths:
   `resolveConflict`, `mergeConflict`).
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
-  `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa),
+  `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
+  budżet już działa – `running`, nic nie zapisane, a start z drugiego komputera zamyka kreator ze słowem – T51, T633),
   do okna dopiero z odpowiedzią folderu i od razu z rekordami (`apply`, zwykły autozapis z ponowieniem); odmowa nie zmienia
   niczego ani w folderze, ani w oknie. Zapisy w tle wstrzymane od kliknięcia; rekordy startu na tym komputerze
   (`startLeft`, `fi.start.left:`) do zapisu każdego w folderze – czekają na nie zapisy w tle, po ponownym otwarciu baner
@@ -63,7 +64,8 @@ paths:
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
   dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
-  w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`); zmiany z drugiego komputera rozstrzygane paczką.
+  w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`); zmiany z drugiego komputera rozstrzygane paczką –
+  okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).
 - Zamykanie: `flushSaves` w rundach, zapisy w tle wstrzymane (`holding`); pytanie o niezapisane podaje przyczynę
   (`unsavedQuestion`), main loguje ją przed pytaniem.
 - Ustawienia komputera w `userData/config.json` (`config.ts`, nie w folderze danych); jedna droga zmian – `changePrefs`

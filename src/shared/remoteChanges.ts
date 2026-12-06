@@ -43,6 +43,15 @@ export function decideRemoteRemoval({ mode, dirty }: { mode: RemoteMode; dirty: 
   return !dirty && mode === 'merge' ? 'remove' : 'ask'
 }
 
+/**
+ * The dialog's choice for a change the user has not decided by hand (T634): with local edits – counted when the dialog
+ * shows it, an edit made after „Później” too – a merge (a deletion: the record kept), never theirs over them; without
+ * them – the other computer's version (its deletion).
+ */
+export function defaultRemoteChoice(localEdits: boolean): 'merge' | Side {
+  return localEdits ? 'merge' : 'theirs'
+}
+
 /** True when two versions differ only in bookkeeping (updatedAt…). */
 export const sameContent = (a: unknown, b: unknown) => deepEqual(a, b) || diffRecords(a, b).length === 0
 

@@ -550,6 +550,14 @@ export type NewerPlan =
   | { choice: 'merge' | Side; fields: Record<string, Side>; newer: Side | 'both' }
   | { choice: null; reason: 'removal' | 'time' }
 
+/**
+ * A waiting change's record has local edits now (T634): the ones it found when it came, or made since – an edit after
+ * „Później” waits for the decision (its write is held), so the dialog counts it when it shows the change.
+ */
+export function localEditsOf(item: PendingRemote): boolean {
+  return item.hadLocalEdits || dirty.has(item.key)
+}
+
 export function newerOf(item: PendingRemote): NewerPlan {
   const s = get()
   const mine = item.collection === 'fi' ? s.fi : (mapOf(s, item.collection)[item.id]?.record ?? null)
@@ -560,7 +568,7 @@ export function newerOf(item: PendingRemote): NewerPlan {
     return n ? { choice: n.newer, fields: {}, newer: n.newer } : { choice: null, reason: 'removal' }
   }
   if (!mine || !theirs) return { choice: 'theirs', fields: {}, newer: 'theirs' }
-  if (!(item.hadLocalEdits || dirty.has(item.key))) {
+  if (!localEditsOf(item)) {
     const n = newerChoice({ type: 'update', hadLocalEdits: false, mineAt: (mine as { updatedAt?: string }).updatedAt ?? null, theirsAt, receivedAt: item.receivedAt })
     return n ? { choice: n.newer, fields: {}, newer: n.newer } : { choice: null, reason: 'time' }
   }
@@ -1405,6 +1413,11 @@ export type StartAnswer =
   | { kind: 'started' }
   /** Nothing of the start written – why. */
   | { kind: 'refused'; reason: string }
+  /**
+   * Nothing of the start written: the budget runs already – started on another computer (T51, T633), its day and the
+   * computer that wrote fi.json last (null – not said in it).
+   */
+  | { kind: 'running'; start: string; by: string | null }
   /** fi.json written, but another folder shown meanwhile: the start's records wait on this computer for that folder. */
   | { kind: 'elsewhere' }
 
@@ -1429,7 +1442,8 @@ export interface StartWrite {
  * window closing in the middle writes the records too), and fi.json of its own write never comes to the window before
  * them. The records are kept on this computer (`startLeft`) from before fi.json leaves the window until each is in the
  * folder – the background writes wait for them, a window closed or broken off before finds them again („Dokończ”). A
- * decision about another computer's fi.json waiting: refused (never written over a version not seen).
+ * decision about another computer's fi.json waiting: refused (never written over a version not seen); the budget running
+ * already (another computer's start in the window – T51, T633): `running`, nothing written.
  */
 export async function writeStart(o: StartWrite): Promise<StartAnswer> {
   const dir = get().status?.dataDir
@@ -1452,8 +1466,8 @@ export async function writeStart(o: StartWrite): Promise<StartAnswer> {
       const first = await Promise.race([answer, new Promise<typeof SLOW>((r) => (timer = setTimeout(() => r(SLOW), o.limitMs)))]).finally(() => clearTimeout(timer))
       if (first === SLOW) o.slow()
       const result = first === SLOW ? await answer : first
-      // Nothing of the start in the folder: nothing to keep on this computer either.
-      if (result.kind === 'refused') {
+      // Nothing of the start in the folder: nothing to keep on this computer either (never a „Dokończ” over another start).
+      if (result.kind === 'refused' || result.kind === 'running') {
         keepStartLeft(dir, null)
         if (get().openedAt === shown) set({ startLeft: null, startMissing: [] })
       }
@@ -1468,6 +1482,10 @@ export async function writeStart(o: StartWrite): Promise<StartAnswer> {
 async function startOnDisk(o: StartWrite, shown: number): Promise<StartAnswer> {
   const base = get().fi
   if (!base || get().openedAt !== shown) return { kind: 'refused', reason: 'w trakcie startu pokazano inny folder' }
+  // The budget runs already (T51, T633 – another computer's start came while the wizard was open here): never started
+  // again – it would replace that start's day, its split and its opening balances.
+  const running = base.settings.budget.start
+  if (running) return { kind: 'running', start: running, by: base.updatedBy ?? null }
   // Another computer's fi.json waiting for the decision (B48): a write now would go over a version not seen.
   if (pendingFor(FI_KEY)) {
     setRemoteDialog(true)
