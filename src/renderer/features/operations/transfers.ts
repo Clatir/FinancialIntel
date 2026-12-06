@@ -10,6 +10,7 @@ import { plural } from '../../lib/format'
 import { canWrite, listOf, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
 import { errorMessage } from '../../lib/api'
 import { toast } from '../../store/ui'
+import { asLeft, leftNow, undoable } from '../../store/undo'
 import { deleteManyWithUndo } from '../history/actions'
 
 export type JoinIssue = Extract<TransferIssue, { kind: 'pair' | 'double' }>
@@ -56,12 +57,23 @@ export const transferIssuesNow = (): TransferIssue[] => transferIssuesOf(listOf(
 /**
  * Each transfer made one operation for both sides (F10): the one-sided transfer of its other side goes, its bank row
  * joins – one „Cofnij” for all. A side the disk does not take off (written by a newer version, a file held): its
- * operation as it was – the money never counted twice on the other account.
+ * operation as it was – the money never counted twice on the other account. „Cofnij” takes back a pair only while its
+ * operation is still as the join left it (T418, T643): one changed since stays joined, its other side stays deleted
+ * (never the money twice on the other account) – said (`undoKept`).
  */
 export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void> {
   if (!issues.length || !canWrite()) return
-  if (!replaceRecords('transactions', issues.map((i) => joinTransfer(i.keep, i.drop, i.kind === 'double' ? i.date : undefined)))) return
+  const joins = issues.map((i) => joinTransfer(i.keep, i.drop, i.kind === 'double' ? i.date : undefined))
+  if (!replaceRecords('transactions', joins)) return
+  // The operations as the join wrote them (one a newer version wrote is not written – B67 – nothing of it to take back).
+  const joined = new Map(joins.filter((t) => leftNow('transactions', t.id) === t).map((t) => [t.id, t]))
   let gone: ReadonlySet<string> = new Set()
+  const undo = () => {
+    const pairs = issues.filter((i) => gone.has(i.drop.id))
+    const back = undoable(pairs, (i) => !joined.has(i.keep.id) || asLeft('transactions', i.keep.id, joined.get(i.keep.id)), 'przelewy')
+    replaceRecords('transactions', back.filter((i) => joined.has(i.keep.id)).map((i) => i.keep))
+    return pairs.filter((i) => !back.includes(i)).map((i) => i.drop.id)
+  }
   try {
     gone = new Set(
       await deleteManyWithUndo(
@@ -69,7 +81,7 @@ export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void>
         issues.map((i) => i.drop.id),
         'przelewy między kontami',
         (n) => `${n === 1 ? 'Przelew połączony' : `Połączono ${n} ${plural(n, 'przelew', 'przelewy', 'przelewów')}`} w jedną operację dla obu kont.`,
-        () => replaceRecords('transactions', issues.filter((i) => gone.has(i.drop.id)).map((i) => i.keep))
+        undo
       )
     )
   } catch (e) {

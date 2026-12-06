@@ -1,0 +1,277 @@
+/**
+ * G2-5 (1.24.2, T642–T645) – „Cofnij” never writes over a change made since its action (T418, `undoKept`):
+ * - R1-4: two sides of a transfer joined (`joinTransfers`) – a pair whose operation changed since stays joined;
+ * - R1-6: „Kopiuj dalej” in the year's plan (`copyOnward`) – a month whose value changed since keeps it;
+ * - R2-12: recovery from a backup (`recoverFromBackup`) – a record, and the settings, changed since stay;
+ * - I2-8: duplicates merged (`mergeDuplicates`) – a group whose kept operation changed since stays merged.
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BackupDiffItem, BackupPreview, ChangeSet, FolderStatus, RecordEntry, Snapshot } from '@shared/api'
+import { monthPlanId, planFor } from '@shared/calc/plan'
+import { createDefaultSettings } from '@shared/defaults'
+import type { DuplicateGroup } from '@shared/import/duplicates'
+import { COLLECTIONS, type Collection } from '@shared/paths'
+import {
+  defaultCategoryId,
+  dockingSchema,
+  MBANK_ACCOUNT_ID,
+  monthPlanSchema,
+  SCHEMA_VERSION,
+  transactionSchema,
+  XTB_WALLET_ACCOUNT_ID,
+  type Docking,
+  type MonthPlan,
+  type SettingsFile,
+  type Transaction
+} from '@shared/schema'
+
+const saved = <T,>(record: T): RecordEntry<T> => ({ record, relPath: 'x.json', readOnly: false })
+const STATUS: FolderStatus = { dataDir: '/dane-g2', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+/** A change of the folder as the main process sends it after its own write. */
+const change = (upserts: ReadonlyArray<{ collection: Collection; record: unknown }>): ChangeSet => ({
+  upserts: upserts.map((u) => ({ collection: u.collection, entry: saved(u.record) as never })),
+  removals: [],
+  fi: null,
+  problems: [],
+  conflicts: [],
+  status: STATUS,
+  origin: 'local'
+})
+const api = {
+  saveRecord: vi.fn(async (_c: string, r: unknown) => saved(r)),
+  saveRecords: vi.fn(async (_c: string, rs: Array<{ id: string }>) => rs.map((r) => ({ id: r.id, entry: saved(r) }))),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(async () => undefined),
+  deleteRecords: vi.fn(async (_c: string, ids: string[]) => ids.map((id) => ({ id }))),
+  historyKeep: vi.fn(async () => undefined),
+  historyList: vi.fn(async (_c: string, id: string) => [{ file: `${id}.json`, savedAt: AT, savedBy: null, reason: 'delete', updatedAt: null }]),
+  historyRestore: vi.fn(async () => null),
+  // The recovered records come as a folder change (as from the main process); the settings written return.
+  backupRecover: vi.fn(async (_path: string, picks: Array<{ collection: Collection; id: string }>, settings: boolean) => {
+    data.applyChange(change(picks.map((p) => ({ collection: p.collection, record: backup.get(p.id) }))))
+    return { fi: settings ? backupFi : null, done: picks.map((p) => p.id), failed: [] }
+  }),
+  putVersions: vi.fn(async (items: Array<{ collection: Collection; record: { id: string } }>, fi: SettingsFile | null) => {
+    data.applyChange(change(items))
+    return { fi, done: items.map((i) => i.record.id), failed: [] }
+  })
+}
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+vi.stubGlobal('window', { fi: api })
+// Now: 14 October 2026 in Warsaw – October, November and December are this year's months still to come.
+vi.useFakeTimers({ toFake: ['Date'] })
+vi.setSystemTime(new Date('2026-10-14T10:00:00.000Z'))
+afterAll(() => vi.useRealTimers())
+const data = await import('../../src/renderer/store/data')
+const ui = await import('../../src/renderer/store/ui')
+const transfers = await import('../../src/renderer/features/operations/transfers')
+const month = await import('../../src/renderer/features/month/actions')
+const recover = await import('../../src/renderer/features/settings/recover')
+const merge = await import('../../src/renderer/features/import/duplicateMerge')
+
+const AT = '2026-10-01T10:00:00.000Z'
+const FOOD = defaultCategoryId(1)
+const FUN = defaultCategoryId(6)
+let seq = 0
+const nextId = () => `01K9G2W000000000000000${String(++seq).padStart(4, '0')}`
+const tx = (over: Partial<Transaction> = {}): Transaction =>
+  transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT, date: '2026-10-14', accountId: MBANK_ACCOUNT_ID, amount: -1000, ...over })
+const bankRow = (key: string) => ({ format: 'mbank', key, description: 'ZAKUP PRZY UZYCIU KARTY', counterparty: 'BIEDRONKA', operation: 'ZAKUP PRZY UŻYCIU KARTY', category: '', pending: false, importedAt: AT })
+const plan = (m: string, food: number): MonthPlan =>
+  monthPlanSchema.parse({ schemaVersion: SCHEMA_VERSION, id: monthPlanId(m), createdAt: AT, updatedAt: AT, month: m, salary: 500000, envelopes: { [FOOD]: food } })
+const docking = (t: Transaction): Docking => dockingSchema.parse({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT, date: t.date, transactionId: t.id })
+
+/** The backup's records by id (`api.backupRecover` writes them) and its settings. */
+const backup = new Map<string, unknown>()
+let backupFi: SettingsFile | null = null
+
+function open({ txs = [], plans = [], dockings = [] }: { txs?: Transaction[]; plans?: MonthPlan[]; dockings?: Docking[] } = {}): void {
+  const fi = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  records.transactions = txs.map((t) => ({ record: t, relPath: `transactions/2026/2026-10-14_${t.id}.json`, readOnly: false }))
+  records.months = plans.map((p) => ({ record: p, relPath: `months/${p.month}.json`, readOnly: false }))
+  records.dockings = dockings.map((d) => ({ record: d, relPath: `dockings/2026/2026-10-14_${d.id}.json`, readOnly: false }))
+  data.applySnapshot({ fi: { ...fi, settings: { ...fi.settings, budget: { ...fi.settings.budget, start: '2026-09-01' } } }, records, problems: [], conflicts: [], status: STATUS, loadMs: 0 })
+  ui.useUi.setState({ toasts: [] })
+}
+const current = (id: string) => data.useData.getState().records.transactions[id]?.record
+const texts = () => ui.useUi.getState().toasts.map((t) => t.text)
+const undoOf = (start: string) => ui.useUi.getState().toasts.find((t) => t.text.startsWith(start) && t.action)!.action!.run
+/** The async part of a „Cofnij” (the deleted brought back from the history) done. */
+const settle = () => new Promise((r) => setTimeout(r, 30))
+const restored = () => api.historyRestore.mock.calls.map((c) => (c as unknown[])[1])
+const NOTHING_BACK = 'Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.'
+
+beforeEach(() => {
+  for (const f of Object.values(api)) f.mockClear()
+  backup.clear()
+  backupFi = null
+})
+
+describe('R1-4: „Cofnij” połączenia przelewów nie nadpisuje zmian zrobionych po połączeniu', () => {
+  const pair = (amount: number) => {
+    const keep = tx({ kind: 'transfer', amount: -amount, counterAccountId: XTB_WALLET_ACCOUNT_ID, note: '' })
+    const drop = tx({ kind: 'transfer', amount, accountId: XTB_WALLET_ACCOUNT_ID, counterAccountId: MBANK_ACCOUNT_ID })
+    return { kind: 'pair' as const, keep, drop }
+  }
+
+  it('próba z przeglądu: notatka i kwota poprawione po połączeniu zostają; druga strona nie wraca (pieniądze nie liczą się dwa razy)', async () => {
+    const p = pair(20000)
+    open({ txs: [p.keep, p.drop] })
+    await transfers.joinTransfers([p as never])
+    data.updateRecord('transactions', p.keep.id, (r) => ({ ...r, note: 'wakacje', amount: -20500 }))
+    undoOf('Przelew połączony')()
+    await settle()
+    expect(current(p.keep.id)).toMatchObject({ note: 'wakacje', amount: -20500, bothSides: true })
+    expect(current(p.drop.id)).toBeUndefined()
+    expect(api.historyList).not.toHaveBeenCalled()
+    expect(texts()).toContain(NOTHING_BACK)
+  })
+
+  it('dwie pary, jedna poprawiona: druga cofnięta (operacja jak przed połączeniem, druga strona z historii), poprawiona zostaje – ze słowem', async () => {
+    const a = pair(5000)
+    const b = pair(7000)
+    open({ txs: [a.keep, a.drop, b.keep, b.drop] })
+    await transfers.joinTransfers([a as never, b as never])
+    data.updateRecord('transactions', b.keep.id, (r) => ({ ...r, note: 'później' }))
+    undoOf('Połączono 2 przelewy')()
+    await settle()
+    expect(current(a.keep.id)).toEqual(a.keep)
+    expect(restored()).toEqual([a.drop.id])
+    expect(current(b.keep.id)).toMatchObject({ note: 'później', bothSides: true })
+    expect(texts()).toContain('Cofnięte przelewy: 1; zmienione od tego czasu zostają, jak są: 1.')
+  })
+})
+
+describe('R1-6: „Cofnij” „Kopiuj dalej” zostawia miesiąc zmieniony od tego czasu', () => {
+  const limit = (m: string) => planFor(data.listOf(data.useData.getState().records.months), m)?.envelopes[FOOD]
+
+  it('próba z przeglądu: grudzień poprawiony na 900 zł po kopiowaniu zostaje; listopad wraca do 500 zł', () => {
+    open({ plans: [plan('2026-10', 80000), plan('2026-11', 50000), plan('2026-12', 60000)] })
+    month.copyOnward('2026-10', FOOD, 'Jedzenie')
+    expect([limit('2026-11'), limit('2026-12')]).toEqual([80000, 80000])
+    month.setEnvelope('2026-12', FOOD, 90000)
+    undoOf('Jedzenie:')()
+    expect([limit('2026-10'), limit('2026-11'), limit('2026-12')]).toEqual([80000, 50000, 90000])
+    expect(texts()).toContain('Cofnięte miesiące: 1; zmienione od tego czasu zostają, jak są: 1.')
+  })
+
+  it('nic nie zmienione od kopiowania: wszystkie miesiące wracają, bez słowa o zmienionych', () => {
+    open({ plans: [plan('2026-10', 80000), plan('2026-11', 50000), plan('2026-12', 60000)] })
+    month.copyOnward('2026-10', FOOD, 'Jedzenie')
+    undoOf('Jedzenie:')()
+    expect([limit('2026-11'), limit('2026-12')]).toEqual([50000, 60000])
+    expect(texts().some((t) => t.includes('od tego czasu'))).toBe(false)
+  })
+})
+
+describe('R2-12: „Cofnij” odzyskania z kopii zostawia wpisy zmienione od odzyskania', () => {
+  const preview = (items: BackupDiffItem[], settings = false): BackupPreview => ({
+    path: '/kopie/fi-2026-10-01.zip',
+    items,
+    added: {},
+    settings: { changed: settings, backup: settings ? backupFi : null },
+    total: items.length,
+    invalid: 0,
+    tooNew: false
+  })
+
+  it('wpis poprawiony po odzyskaniu zostaje (bez zapisu starej wersji); przywrócony i nietknięty – usunięty znowu', async () => {
+    const a = tx({ note: '' })
+    const aFromBackup = { ...a, note: 'z kopii', updatedAt: '2026-09-30T10:00:00.000Z' }
+    const b = tx({ note: 'usunięta' })
+    backup.set(a.id, aFromBackup).set(b.id, b)
+    open({ txs: [a] })
+    const items: BackupDiffItem[] = [
+      { collection: 'transactions', id: a.id, change: 'changed', backup: aFromBackup },
+      { collection: 'transactions', id: b.id, change: 'deleted', backup: b }
+    ]
+    expect(await recover.recoverFromBackup(preview(items), items, false)).toBe(true)
+    expect(current(a.id)?.note).toBe('z kopii')
+    expect(current(b.id)).toBeDefined()
+    data.updateRecord('transactions', a.id, (r) => ({ ...r, note: 'poprawka' }))
+    undoOf('Odzyskano z kopii')()
+    await settle()
+    expect(current(a.id)?.note).toBe('poprawka')
+    expect(api.putVersions).not.toHaveBeenCalled()
+    expect(current(b.id)).toBeUndefined()
+    expect(texts()).toContain('Cofnięte wpisy: 1; zmienione od tego czasu zostają, jak są: 1.')
+  })
+
+  it('ustawienia zmienione po odzyskaniu zostają; nic nie zmienione – wszystko wraca jak dotąd', async () => {
+    open()
+    const fi = data.useData.getState().fi!
+    backupFi = { ...fi, settings: { ...fi.settings, import: { ...fi.settings.import, notDuplicates: { 'a|b': AT } } } }
+    const none: BackupDiffItem[] = []
+    expect(await recover.recoverFromBackup(preview(none, true), none, true)).toBe(true)
+    data.updateSettings((f) => ({ ...f, settings: { ...f.settings, import: { ...f.settings.import, notDuplicates: { ...f.settings.import.notDuplicates, 'c|d': AT } } } }))
+    undoOf('Odzyskano z kopii')()
+    await settle()
+    expect(Object.keys(data.useData.getState().fi!.settings.import.notDuplicates).sort()).toEqual(['a|b', 'c|d'])
+    expect(api.putVersions).not.toHaveBeenCalled()
+    expect(texts()).toContain(NOTHING_BACK)
+
+    // Untouched since: the version from before goes back, as it always did.
+    const a = tx({ note: '' })
+    const aFromBackup = { ...a, note: 'z kopii' }
+    backup.set(a.id, aFromBackup)
+    open({ txs: [a] })
+    const items: BackupDiffItem[] = [{ collection: 'transactions', id: a.id, change: 'changed', backup: aFromBackup }]
+    await recover.recoverFromBackup(preview(items), items, false)
+    undoOf('Odzyskano z kopii')()
+    await settle()
+    expect(current(a.id)?.note).toBe('')
+    expect(texts()).toContain('Cofnięto odzyskanie z kopii.')
+  })
+})
+
+describe('I2-8: „Cofnij” scalenia duplikatów nie nadpisuje zmian zrobionych po scaleniu', () => {
+  const group = (keep: Transaction, copy: Transaction): DuplicateGroup => ({ key: `${keep.id}|${copy.id}`, kind: 'manual', keep: keep.id, remove: [copy.id], conflict: false, blocked: null, differs: '' })
+  const twin = (key: string) => {
+    const keep = tx({ categoryId: FOOD, note: 'obiad', amount: -5000 })
+    const copy = tx({ amount: -5000, date: '2026-10-15', bank: bankRow(key) as never })
+    return { keep, copy, g: group(keep, copy) }
+  }
+  const byIdOf = (txs: Transaction[]) => Object.fromEntries(txs.map((t) => [t.id, t]))
+  const dockedOn = (d: Docking) => data.useData.getState().records.dockings[d.id]?.record.transactionId
+
+  it('kategoria zmieniona po scaleniu zostaje; kopia nie wraca, dokowanie zostaje przy zachowanej operacji', async () => {
+    const x = twin('mbank:aa:0')
+    const dk = docking(x.copy)
+    open({ txs: [x.keep, x.copy], dockings: [dk] })
+    await merge.mergeDuplicates([x.g], byIdOf([x.keep, x.copy]), [dk])
+    expect(dockedOn(dk)).toBe(x.keep.id)
+    data.updateRecord('transactions', x.keep.id, (r) => ({ ...r, categoryId: FUN }))
+    undoOf('Scalono duplikaty')()
+    await settle()
+    expect(current(x.keep.id)).toMatchObject({ categoryId: FUN, bank: { key: 'mbank:aa:0' } })
+    expect(current(x.copy.id)).toBeUndefined()
+    expect(api.historyList).not.toHaveBeenCalled()
+    expect(dockedOn(dk)).toBe(x.keep.id)
+    expect(texts()).toContain(NOTHING_BACK)
+  })
+
+  it('dwie grupy, jedna zmieniona: druga cofnięta (z dokowaniem i wpłatą, która pokrywała kopię); wpłata pokrywa zachowaną operację grupy, która zostaje', async () => {
+    const x = twin('mbank:bb:0')
+    const y = twin('mbank:cc:0')
+    const dx = docking(x.copy)
+    const dy = docking(y.copy)
+    const pay = tx({ kind: 'income', amount: 10000, covers: [x.copy.id, y.copy.id] })
+    const all = [x.keep, x.copy, y.keep, y.copy, pay]
+    open({ txs: all, dockings: [dx, dy] })
+    await merge.mergeDuplicates([x.g, y.g], byIdOf(all), [dx, dy])
+    expect(current(pay.id)?.covers).toEqual([x.keep.id, y.keep.id])
+    data.updateRecord('transactions', x.keep.id, (r) => ({ ...r, note: 'obiad z Anią' }))
+    undoOf('Scalono duplikaty')()
+    await settle()
+    // The group untouched since: as before the merge – its copy back, its docking on it.
+    expect(current(y.keep.id)).toEqual(y.keep)
+    expect(dockedOn(dy)).toBe(y.copy.id)
+    expect(restored()).toEqual([y.copy.id])
+    // The group changed since: stays merged – its copy stays deleted, so the payment covers the kept operation.
+    expect(current(x.keep.id)).toMatchObject({ note: 'obiad z Anią', bank: { key: 'mbank:bb:0' } })
+    expect(dockedOn(dx)).toBe(x.keep.id)
+    expect(current(pay.id)?.covers).toEqual([x.keep.id, y.copy.id])
+    expect(texts()).toContain('Cofnięte operacje: 2; zmienione od tego czasu zostają, jak są: 1.')
+  })
+})

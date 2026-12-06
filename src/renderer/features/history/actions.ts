@@ -62,9 +62,10 @@ export async function restoreDeleted(collection: Collection, ids: readonly strin
  * Delete several records with one "Cofnij" (e.g. duplicates after an import): the undo restores each from the
  * version its deletion kept (after `onUndo` – what the caller changed with them, 1.2.1). Deleted with one call (W1); a
  * record whose file the disk refused stays (the error said after), those deleted still get the undo. The ids deleted:
- * the caller takes back what it changed for the others (1.7.0).
+ * the caller takes back what it changed for the others (1.7.0). `onUndo` may return the ids that stay deleted: what the
+ * caller changed with them changed since and stays (T418, T642 – the caller says it, `undoKept`).
  */
-export async function deleteManyWithUndo(collection: Collection, ids: readonly string[], label: string, text: (n: number) => string, onUndo?: () => void): Promise<string[]> {
+export async function deleteManyWithUndo(collection: Collection, ids: readonly string[], label: string, text: (n: number) => string, onUndo?: () => readonly string[] | void): Promise<string[]> {
   const { deleted, error } = await deleteRecords(collection, ids)
   if (deleted.length)
     toast(text(deleted.length), 'success', 10000, {
@@ -72,14 +73,16 @@ export async function deleteManyWithUndo(collection: Collection, ids: readonly s
       run: () =>
         void (async () => {
           // What changed with the deletion (a merged record, a moved link) goes back first.
-          onUndo?.()
+          const stay = new Set(onUndo?.() ?? [])
+          const back = deleted.filter((id) => !stay.has(id))
+          if (!back.length) return
           try {
             await saveFirst('cofnięcie')
           } catch (e) {
             return toast(errorMessage(e), 'error', 7000)
           }
           let missing = 0
-          for (const id of deleted) {
+          for (const id of back) {
             const last = (await api.historyList(collection, id)).find((e) => e.reason === 'delete')
             if (!last) {
               missing++
@@ -93,7 +96,7 @@ export async function deleteManyWithUndo(collection: Collection, ids: readonly s
               return
             }
           }
-          toast(missing ? `Przywrócono ${deleted.length - missing} z ${deleted.length}: ${label}.` : `Przywrócono: ${label}.`, missing ? 'error' : 'success', 5000)
+          toast(missing ? `Przywrócono ${back.length - missing} z ${back.length}: ${label}.` : `Przywrócono: ${label}.`, missing ? 'error' : 'success', 5000)
         })()
     })
   if (error) toast(error, 'error', 8000)

@@ -10,6 +10,7 @@ import { api, errorMessage } from '../../lib/api'
 import { countLabel, plural } from '../../lib/format'
 import { adoptSettings, canWrite, deleteRecords, saveFirst, useData } from '../../store/data'
 import { toast } from '../../store/ui'
+import { asLeft, undoable } from '../../store/undo'
 
 type Gender = 'm' | 'f' | 'n'
 
@@ -76,7 +77,7 @@ export async function recoverFromBackup(preview: BackupPreview, picks: readonly 
     if (what)
       toast(`Odzyskano z kopii: ${what}. Poprzednie wersje są w historii.`, 'success', 12000, {
         label: 'Cofnij',
-        run: () => void undoRecover(done, previous, res.fi ? previousFi : null)
+        run: () => void undoRecover(done, previous, res.fi && previousFi ? { recovered: res.fi, previous: previousFi } : null)
       })
     if (res.failed.length) toast(`Nie odzyskano ${res.failed.length} ${plural(res.failed.length, 'wpisu', 'wpisów', 'wpisów')}: ${res.failed[0]!.error}`, 'error', 10000)
     return n > 0 || !!res.fi
@@ -90,19 +91,28 @@ const keyOf = (i: Pick<BackupDiffItem, 'collection' | 'id'>) => `${i.collection}
 
 /**
  * „Cofnij” of a recovery: the versions it replaced written back in one call (each recovered one kept in the history);
- * a record that came back from deletion is deleted again.
+ * a record that came back from deletion is deleted again. Only what is still as the recovery left it (T418, T644): a
+ * record – or the settings – changed since stays, said (`undoKept`).
  */
-async function undoRecover(items: readonly BackupDiffItem[], previous: ReadonlyMap<string, unknown>, previousFi: SettingsFile | null): Promise<void> {
+async function undoRecover(items: readonly BackupDiffItem[], previous: ReadonlyMap<string, unknown>, fi: { recovered: SettingsFile; previous: SettingsFile } | null): Promise<void> {
+  let kept = false
   try {
     await saveFirst('cofnięcie')
-    const back = items.flatMap((i) => {
+    // As the recovery wrote them: the backup's content (its stamps aside) – the settings as written.
+    const parts: Array<BackupDiffItem | 'settings'> = [...items, ...(fi ? ['settings' as const] : [])]
+    const left = undoable(parts, (p) => (p === 'settings' ? asLeft('fi', '', fi!.recovered) : asLeft(p.collection, p.id, p.backup)), 'wpisy')
+    kept = left.length < parts.length
+    if (!left.length) return
+    const still = left.filter((p): p is BackupDiffItem => p !== 'settings')
+    const previousFi = left.includes('settings') ? fi!.previous : null
+    const back = still.flatMap((i) => {
       const record = i.change === 'changed' ? previous.get(keyOf(i)) : null
       return record ? [{ collection: i.collection, record }] : []
     })
     const res = back.length || previousFi ? await api.putVersions(back, previousFi) : null
     if (res?.fi) adoptSettings(res.fi)
     const gone = new Map<Collection, string[]>()
-    for (const i of items) if (i.change === 'deleted') gone.set(i.collection, [...(gone.get(i.collection) ?? []), i.id])
+    for (const i of still) if (i.change === 'deleted') gone.set(i.collection, [...(gone.get(i.collection) ?? []), i.id])
     for (const [collection, ids] of gone) {
       const { error } = await deleteRecords(collection, ids)
       if (error) throw new Error(error)
@@ -111,5 +121,6 @@ async function undoRecover(items: readonly BackupDiffItem[], previous: ReadonlyM
   } catch (e) {
     return toast(errorMessage(e), 'error', 8000)
   }
-  toast('Cofnięto odzyskanie z kopii.', 'success', 6000)
+  // Taken back in part: `undoKept` said it already.
+  if (!kept) toast('Cofnięto odzyskanie z kopii.', 'success', 6000)
 }

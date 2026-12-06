@@ -7,6 +7,7 @@ import { monthPlanSchema, SCHEMA_VERSION, type MonthPlan } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, monthTooNew, tooNewMonths, updateRecord, useData } from '../../store/data'
 import { useRemote } from '../../store/remote'
 import { commitActiveField, toast, undoKept } from '../../store/ui'
+import { undoable } from '../../store/undo'
 import { newId } from '@shared/ids'
 import { plnText } from '../../components/fields'
 import { monthGenLabel } from '../../lib/format'
@@ -300,7 +301,8 @@ export function topUpHull(amount: number): boolean {
 /**
  * „Kopiuj dalej” in the year's plan (F37): the row's value of `month` set in it and in each later month of the year with
  * its own plan – the months without one take it from the last earlier plan anyway. „Cofnij” sets back each month's value
- * from before (a month that got its own plan keeps it, with the old value).
+ * from before (a month that got its own plan keeps it, with the old value) – only while the month's value is still the one
+ * copied (T418, T643, as `setProposedEnvelopes`): a value changed since stays, said (`undoKept`).
  */
 export function copyOnward(month: string, rowId: string, label: string): void {
   // The value typed in the cell and not left yet (on the iPhone a tap on „»” keeps the field's focus – T311): saved first,
@@ -319,7 +321,8 @@ export function copyOnward(month: string, rowId: string, label: string): void {
   toast(`${label}: ${value == null ? 'bez koperty' : `${plnText(value)} zł`} od ${monthGenLabel(month)} do końca roku.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => {
-      for (const m of changed) set(m, before.get(m) ?? null)
+      const now = allPlans()
+      for (const m of undoable(changed, (m) => valueOf(planFor(now, m)) === value, 'miesiące')) set(m, before.get(m) ?? null)
     }
   })
 }
