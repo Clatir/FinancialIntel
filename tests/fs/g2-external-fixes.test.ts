@@ -425,3 +425,66 @@ describe('G2-1 R1: poprawki po przeglądzie (T630–T632)', () => {
     expect(await holding(store.root, 'moja-1')).toEqual([])
   })
 })
+
+/**
+ * R2 (T630): another device's edit of the same size whose file time is the one the store knows – a time in whole seconds
+ * (FAT, a time OneDrive set from the cloud) or, by chance, any. `at` set on the file the store wrote and read again first.
+ */
+async function sameStat(store: Awaited<ReturnType<typeof freshStore>>, t: Tx, at: Date) {
+  const abs = join(store.root, ...recordRelPath('transactions', t).split('/'))
+  await fs.utimes(abs, at, at)
+  await store.refresh()
+  const before = await fs.stat(abs)
+  const text = (await realReadFile.call(fs, abs, 'utf8')) as string
+  await fs.writeFile(abs, text.replace('"AAAA"', '"BBBB"'))
+  await fs.utimes(abs, at, at)
+  const after = await fs.stat(abs)
+  expect([after.mtimeMs, after.size]).toEqual([before.mtimeMs, before.size])
+  return abs
+}
+
+describe('G2-1 R2 (T630): ten sam czas pliku i rozmiar nie znaczą „bez zmian”', () => {
+  it('zapis w miejscu, czas pliku w pełnych sekundach: wersja z drugiego urządzenia zostaje jako kopia -zewnetrzna-', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    await store.saveRecord('transactions', t)
+    await sameStat(store, t, new Date('2026-03-20T10:00:00.000Z'))
+    await store.saveRecord('transactions', { ...t, note: 'CCCC' })
+    const kept = await holding(store.root, '"BBBB"')
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatch(new RegExp(`2026-03-16_${t.id}-zewnetrzna-.+\\.json$`))
+  })
+
+  it('zmiana daty (stary plik usuwany), czas pliku dowolny: wersja z drugiego urządzenia zostaje jako kopia przed usunięciem', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ date: '2026-03-16', note: 'AAAA' })
+    await store.saveRecord('transactions', t)
+    const oldAbs = await sameStat(store, t, new Date('2026-03-20T10:00:00.123Z'))
+    await store.saveRecord('transactions', { ...t, date: '2026-03-18', note: 'CCCC' })
+    expect(await exists(oldAbs)).toBe(false)
+    const kept = await holding(store.root, '"BBBB"')
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatch(new RegExp(`2026-03-18_${t.id}-zewnetrzna-.+\\.json$`))
+  })
+
+  it('usunięcie, czas pliku dowolny: w historii wersja z dysku („Cofnij” przywraca ją)', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    await store.saveRecord('transactions', t)
+    await sameStat(store, t, new Date('2026-03-20T10:00:00.123Z'))
+    await store.deleteRecord('transactions', t.id)
+    const deleted = await store.historyDeleted('transactions')
+    expect(deleted.map((d) => [d.id, (d.record as Tx).note])).toEqual([[t.id, 'BBBB']])
+  })
+
+  it('przywrócenie wersji, czas pliku dowolny: wersja z dysku trafia do historii przed nadpisaniem', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    await store.saveRecord('transactions', t)
+    await store.saveRecord('transactions', { ...t, note: 'AAAA', amount: t.amount - 1 })
+    const old = (await store.historyList('transactions', t.id))[0]!
+    await sameStat(store, { ...t, amount: t.amount - 1 }, new Date('2026-03-20T10:00:00.123Z'))
+    await store.historyRestore('transactions', t.id, old.file)
+    expect(await holding(join(store.root, '.history'), '"BBBB"')).toHaveLength(1)
+  })
+})

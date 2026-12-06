@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConflictEntry, ConflictSide } from '@shared/api'
-import { copyDiscardable } from '@shared/conflicts'
+import { copyDiscardable, copyKeptText, copyWithoutOriginal } from '@shared/conflicts'
 
 /**
  * Which conflict card offers „Usuń kopię (wpis zostaje usunięty)” (review R1 of G2-4, D112 Q1): a copy whose original is
@@ -34,5 +34,19 @@ describe('R1 G2-4: „Usuń kopię” tylko dla kopii bez oryginału', () => {
     expect(copyDiscardable(entry({ copy: side({ record: null, error: 'uszkodzony JSON' }) }))).toBe(false)
     expect(copyDiscardable(entry({ kind: 'fi' }))).toBe(false)
     expect(copyDiscardable(entry({ type: 'duplicate' }))).toBe(false)
+  })
+
+  it('R2: kopia w nowszym formacie (czytelna, tylko do odczytu – B45) – nie', () => {
+    expect(copyDiscardable(entry({ copy: side({ relPath: REL.replace('.json', '-telefon-20261021T101500Z.json'), readOnly: true }) }))).toBe(false)
+  })
+
+  it('R2: karta pokazuje przycisk przy każdej kopii bez oryginału – nieaktywny ze słowem, gdy kopii nie da się usunąć', () => {
+    const newer = entry({ copy: side({ readOnly: true }) })
+    const broken = entry({ copy: side({ record: null, error: 'uszkodzony JSON' }) })
+    expect([newer, broken, entry()].map(copyWithoutOriginal)).toEqual([true, true, true])
+    expect(copyKeptText(newer)).toBe('Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.')
+    expect(copyKeptText(broken)).toBe('Kopii nie da się odczytać – nie zostanie usunięta.')
+    expect(copyKeptText(entry())).toBe('')
+    expect([entry({ canonical: side() }), entry({ kind: 'fi' }), entry({ type: 'duplicate' })].map(copyWithoutOriginal)).toEqual([false, false, false])
   })
 })

@@ -9,6 +9,7 @@ import {
   COLLECTIONS,
   LAYOUTS,
   PHONE_COPY_SOURCE,
+  PHONE_MOVED_SOURCE,
   PHONE_REMOVED_SOURCE,
   SETTINGS_FILE,
   classifyCanonical,
@@ -252,6 +253,8 @@ class FileMap extends Map<string, FileState> {
   readonly osReadOnlyPaths = new Set<string>()
   /** Copies by the path of their original (a change of an original changes its conflict). */
   private readonly canonicals = new Map<string, number>()
+  /** Copies by their record (`kind:id`): a record of theirs added or gone elsewhere changes their conflict (`moved`). */
+  private readonly copyIds = new Map<string, number>()
   /** Records (`kind:id`) changed since the views were built. */
   readonly dirty = new Set<string>()
   /** Problems or conflicts changed since the views were built. */
@@ -308,6 +311,7 @@ class FileMap extends Map<string, FileState> {
         if (!paths.size) this.ids.delete(key)
       }
       this.dirty.add(key)
+      if (this.copyIds.has(key)) this.metaDirty = true
     }
     if (s.status === 'record' && s.migrated && !s.readOnly) {
       if (sign > 0) this.migratedPaths.add(rel)
@@ -326,6 +330,13 @@ class FileMap extends Map<string, FileState> {
         const n = (this.canonicals.get(canonical) ?? 0) + sign
         if (n > 0) this.canonicals.set(canonical, n)
         else this.canonicals.delete(canonical)
+      }
+      const id = (s.record as AnyRecord | null)?.id
+      if (s.kind !== 'fi' && typeof id === 'string') {
+        const copyKey = `${s.kind}:${id}`
+        const n = (this.copyIds.get(copyKey) ?? 0) + sign
+        if (n > 0) this.copyIds.set(copyKey, n)
+        else this.copyIds.delete(copyKey)
       }
       this.metaDirty = true
     }
@@ -382,6 +393,12 @@ function unavailableText(rel: string, waits: string): string {
 
 /** The file is not there (any more): nothing of it to keep. */
 const gone = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')
+
+/**
+ * A file time another version of the file may share (review R2 of G2-1, T630): whole hundredths of a second – FAT and
+ * exFAT, a time OneDrive set from the cloud (whole seconds). The same time and size say nothing then: the content counts.
+ */
+const coarseTime = (ms: number): boolean => ms % 10 === 0
 
 /** Collections whose file name ends with `_<id>.json` under a dated path (a date change moves the file). */
 const ID_NAMED = new Set<Collection>(COLLECTIONS.filter((c) => LAYOUTS[c] === 'dated'))
@@ -1135,15 +1152,18 @@ export class DataStore {
       const s = this.files.get(rel)!
       if (!s.conflict) continue
       const canonicalState = this.files.get(s.conflict.canonicalPath)
+      // No original, but the record is in the folder at another path (its date changed – review R2 of G2-1): no removal.
+      const id = (s.record as AnyRecord | null)?.id
+      const moved = !canonicalState && s.kind !== 'fi' && typeof id === 'string' && this.files.ids.has(`${s.kind}:${id}`)
       conflicts.push({
         id: s.relPath,
         kind: s.kind,
         type: 'copy',
-        // The phone's copy without its original (D112 Q1, T640): not „at the same time” – removed here, changed there.
-        source: !canonicalState && s.conflict.source === PHONE_COPY_SOURCE ? PHONE_REMOVED_SOURCE : s.conflict.source,
+        // The phone's copy without its original (D112 Q1, T640): not „at the same time” – removed here (or moved), changed there.
+        source: !canonicalState && s.conflict.source === PHONE_COPY_SOURCE ? (moved ? PHONE_MOVED_SOURCE : PHONE_REMOVED_SOURCE) : s.conflict.source,
         canonical: canonicalState
           ? this.side(canonicalState)
-          : { relPath: s.conflict.canonicalPath, record: null, error: 'Brak pliku oryginalnego', updatedAt: null, mtimeMs: 0, missing: true },
+          : { relPath: s.conflict.canonicalPath, record: null, error: 'Brak pliku oryginalnego', updatedAt: null, mtimeMs: 0, missing: true, ...(moved ? { moved: true } : {}) },
         copy: this.side(s)
       })
     }
@@ -1156,7 +1176,9 @@ export class DataStore {
       record: s.record,
       error: s.error,
       updatedAt: (s.record as { updatedAt?: string } | null)?.updatedAt ?? null,
-      mtimeMs: s.mtimeMs
+      mtimeMs: s.mtimeMs,
+      // A record read in a newer format (a problem is `readOnly` too – it has no record): the card decides nothing on it.
+      ...(s.readOnly && s.record != null ? { readOnly: true } : {})
     }
   }
 
@@ -1528,7 +1550,8 @@ export class DataStore {
    * as `keptVersion` refuses a deletion: never written over here, the refresh shows what it is.
    */
   private async preserveExternalChange(existing: FileState, next: AnyRecord | SettingsFile, target = existing.relPath): Promise<string | null> {
-    const disk = await this.onDisk(existing, 'zapis wstrzymany')
+    // A date change removes the old file after the write: its content is compared even when its stat says nothing changed.
+    const disk = await this.onDisk(existing, 'zapis wstrzymany', target !== existing.relPath)
     if (disk === undefined) return existing.hash
     if (!disk) return null
     const theirs = disk.state.status === 'record' ? disk.state.record : null
@@ -1539,17 +1562,19 @@ export class DataStore {
   }
 
   /**
-   * The file of `known` as it is on disk now (D-1, D-2): read again only when its stat says it changed since it was read
+   * The file of `known` as it is on disk now (D-1, D-2): read again when its stat says it changed since it was read
    * – another device's version the watcher has not reported yet, which a write over it, a deletion or a restore keeps
-   * (a copy, the history) instead of the version in memory. undefined – unchanged; null – gone. A read that fails now
-   * refuses what was about to replace or delete it (`waits` – the text's ending): that version is never lost unseen,
-   * the autosave tries again. A newer format there is never replaced nor deleted (`NewerFileError`).
+   * (a copy, the history) instead of the version in memory. The same stat says nothing (review R2 of G2-1) when the file
+   * is about to go (`going`: a deletion, a restore, the old file of a date change) or its time is coarse (`coarseTime`):
+   * then its content is compared too. undefined – unchanged; null – gone. A read that fails now refuses what was about
+   * to replace or delete it (`waits` – the text's ending): that version is never lost unseen, the autosave tries again.
+   * A newer format there is never replaced nor deleted (`NewerFileError`).
    */
-  private async onDisk(known: FileState, waits: string): Promise<{ state: FileState; buf: Buffer } | null | undefined> {
+  private async onDisk(known: FileState, waits: string, going = false): Promise<{ state: FileState; buf: Buffer } | null | undefined> {
     const abs = this.abs(known.relPath)
     const st = await this.readOrRefuse(known.relPath, waits, () => fs.stat(abs))
     if (!st) return null
-    if (st.mtimeMs === known.mtimeMs && st.size === known.size) return undefined
+    if (st.mtimeMs === known.mtimeMs && st.size === known.size && !going && !coarseTime(st.mtimeMs)) return undefined
     const buf = await this.readOrRefuse(known.relPath, waits, () => fs.readFile(abs))
     if (!buf) return null
     const hash = sha1(buf)
@@ -1569,7 +1594,7 @@ export class DataStore {
    * as this computer's change.
    */
   private async keptVersion(state: FileState, waits: string): Promise<{ record: AnyRecord | SettingsFile | null; hash: string }> {
-    const disk = await this.onDisk(state, waits)
+    const disk = await this.onDisk(state, waits, true)
     if (!disk) return { record: state.record, hash: state.hash }
     const id = (state.record as AnyRecord | null)?.id
     if (disk.state.status !== 'record' || (state.kind !== 'fi' && (disk.state.record as AnyRecord | null)?.id !== id))
@@ -2093,9 +2118,12 @@ export class DataStore {
    * A copy whose original is gone let go (D112 Q1 – review R1 of G2-4: a record removed on a computer, changed on the phone): the
    * removal stands. The copy's version goes to the history as a removal – the record stays among „Usunięte wpisy” with it
    * (restorable; `discarded` would hide it there) – or, its id still in the folder at another path (a date changed), as a version
-   * let go; then the file to the bin. Decided on the versions the window showed (`asOf`, AP-27): the original back on the disk
-   * since refuses it. Never with the original there, never the settings (the copy would be the only ones), never a copy unreadable
-   * or of a newer format (B45). No version in the history – nothing let go (B112); the bin refusing – the version taken back (B9).
+   * let go; then the file to the bin. The removal keeps its kind (review R2 of G2-1, T646): taken back with its import ('undo')
+   * or the import's own (`byImport`) stays so – never the user's deletion its row's key keeps out of the next import (T39) – and
+   * the version is marked `fromCopy`: „Cofnij” of that deletion brings back the version it kept, never this one. Decided on the
+   * versions the window showed (`asOf`, AP-27): the original back on the disk since refuses it. Never with the original there,
+   * never the settings (the copy would be the only ones), never a copy unreadable or of a newer format (B45). No version in the
+   * history – nothing let go (B112); the bin refusing – the version taken back (B9).
    */
   discardCopy(conflictId: string, asOf?: ConflictVersions): Promise<ChangeSet | null> {
     return this.writing(async () => {
@@ -2110,7 +2138,14 @@ export class DataStore {
       if (copyState.readOnly) throw new ReadOnlyError('Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.')
       const kind = conflict.kind as Collection
       const record = copyState.record as AnyRecord
-      const kept = await this.history.snapshot(kind, record, views.records[kind].has(record.id) ? 'discarded' : 'delete')
+      let kept: string | null
+      if (views.records[kind].has(record.id)) kept = await this.history.snapshot(kind, record, 'discarded')
+      else {
+        const removal = await this.history.latest(kind, record.id)
+        const undo = removal?.reason === 'undo'
+        const byImport = removal?.reason === 'delete' && removal.byImport === true
+        kept = await this.history.snapshot(kind, record, undo ? 'undo' : 'delete', { byImport, fromCopy: true })
+      }
       if (!kept) throw new Error('Nie udało się odłożyć wersji do historii (folder .history niedostępny?) – kopia nie została usunięta. Spróbuj ponownie za chwilę.')
       try {
         await this.opts.trash(this.abs(conflict.copy.relPath))

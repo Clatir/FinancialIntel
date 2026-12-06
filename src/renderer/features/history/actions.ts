@@ -1,5 +1,6 @@
 // adapted from ICTTJ src/renderer/features/history/actions.ts @ 84a8339
 import type { HistoryKind } from '@shared/api'
+import { deletionKept } from '@shared/history'
 import type { Collection } from '@shared/paths'
 import { api, errorMessage } from '../../lib/api'
 import { adoptSettings, deleteRecord, deleteRecords, saveFirst } from '../../store/data'
@@ -32,8 +33,7 @@ export async function deleteWithUndo(collection: Collection, id: string, label: 
     run: () =>
       void (async () => {
         if (beforeUndo && !beforeUndo()) return
-        const kept = (await api.historyList(collection, id)).filter((e) => e.reason === 'delete')
-        const last = kept[0]
+        const last = deletionKept(await api.historyList(collection, id))
         if (!last) return toast('Tej wersji nie ma już w historii.', 'error')
         await restoreVersion(collection, id, last.file, label)
         // What went with it (an operation's dockings – B15).
@@ -46,7 +46,7 @@ export async function deleteWithUndo(collection: Collection, id: string, label: 
 /** Records deleted with another one back from the versions their deletion kept (B15); quietly – the other says it. */
 export async function restoreDeleted(collection: Collection, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
-    const last = (await api.historyList(collection, id)).find((e) => e.reason === 'delete')
+    const last = deletionKept(await api.historyList(collection, id))
     if (!last) continue
     try {
       const fi = await api.historyRestore(collection, id, last.file)
@@ -86,7 +86,7 @@ export async function deleteManyWithUndo(collection: Collection, ids: readonly s
           if (!back.length) return
           let missing = 0
           for (const id of back) {
-            const last = (await api.historyList(collection, id)).find((e) => e.reason === 'delete')
+            const last = deletionKept(await api.historyList(collection, id))
             if (!last) {
               missing++
               continue

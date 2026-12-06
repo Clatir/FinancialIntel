@@ -25,9 +25,12 @@ paths:
 - Zapis atomowy, historia `.history/`, konflikt chmury → kopia `-KOMPUTER.json` i scalanie trójstronne (`merge.ts`,
   `resolveConflict`, `mergeConflict`). Kopia bez oryginału (brak pliku – `ConflictSide.missing`; kopia telefonu: „usunięte
   na komputerze, zmienione na telefonie”, D112 Q1): „Zachowaj oryginał” dalej odmawia (B45), a `discardCopy` zatwierdza
-  usunięcie – wersja kopii do historii jako `delete` (wpis zostaje w „Usunięte wpisy”; id żywe pod inną ścieżką –
-  `discarded`), plik do Kosza; bez wersji w historii nic, Kosz odmówił – wersja cofnięta; nigdy `fi`, nieczytelna ani
-  nowszy format (`copyDiscardable` w karcie).
+  usunięcie – wersja kopii do historii z powodem i `byImport` ostatniego wpisu historii ('undo' zostaje 'undo' – import
+  nie pomija wiersza, T39) i `fromCopy` („Cofnij” usunięcia bierze `deletionKept`, nie ją); wpis zostaje w „Usunięte
+  wpisy”; plik do Kosza; bez wersji w historii nic, Kosz odmówił – wersja cofnięta; nigdy `fi`, nieczytelna ani nowszy
+  format (`ConflictSide.readOnly`, `copyDiscardable` – przycisk nieaktywny ze słowem `copyKeptText`). Id żywe pod inną
+  ścieżką (zmiana daty) – `ConflictSide.moved`, „przeniesione na komputerze…”, wersja jako `discarded`, wpis zostaje.
+  **Pułapka:** karta zależy od tego, czy id kopii żyje – `FileMap.copyIds` ustawia `metaDirty` przy zmianie takiego id.
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
@@ -60,7 +63,8 @@ paths:
   heartbeatu nie jest połykany – w logu na początku i końcu serii, seria per folder (zamknięcie ją kończy).
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
 - **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt
-  z `withRetry`) – wersja z drugiego urządzenia, której obserwator jeszcze nie zgłosił, idzie do kopii `-zewnetrzna-`
+  z `withRetry`; ten sam `stat` nic nie mówi, gdy plik ma zniknąć – usunięcie, przywrócenie, stary plik zmiany daty – albo
+  czas pliku jest zgrubny, `coarseTime`: wtedy też odczyt i hash) – wersja z drugiego urządzenia, której obserwator jeszcze nie zgłosił, idzie do kopii `-zewnetrzna-`
   (zapis) albo do historii (`keptVersion`), nigdy tylko wersja z pamięci; odczyt, który pada (nie ENOENT), plik nowszej
   wersji albo plik, który przestał być tym wpisem – odmowa (`unavailableText`, `NewerFileError`), autozapis ponowi.
   **Pułapka:** wersji z dysku nie wkładaj w trakcie zapisu do `this.files` – poszłaby do okna jako zmiana tego komputera

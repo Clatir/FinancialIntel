@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSelection, type Selection } from '../../lib/selection'
 import type { ConflictEntry, HistoryEntry, HistoryKind, Problem } from '@shared/api'
 import { COLLECTIONS, type Collection } from '@shared/paths'
-import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
+import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, copyKeptText, copyWithoutOriginal, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
 import { chooser, deepEqual, diffRecords, fieldLabel, formatValue, merge3, pathKey, readableChanges, valueAt, type MergeConflict, type Side } from '@shared/merge'
 import { plnText, signedPln } from '../../components/fields'
 import { plDateTime } from '../../lib/format'
@@ -229,13 +229,17 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
     }
   }
   // The original removed (D112 Q1 – a record removed here, changed on the phone): the removal confirmed – the copy to the bin,
-  // its version to the history as a removal („Usunięte wpisy” – Przywróć). Decided on the versions the card shows.
+  // its version to the history as a removal („Usunięte wpisy” – Przywróć). The record moved by a date change (`moved`): it
+  // stays as it is, the copy's version goes to its history. Decided on the versions the card shows.
   const discard = async () => {
     const shown = c
     setBusy(true)
     try {
       await api.discardConflictCopy(shown.id, { canonical: shown.canonical.mtimeMs, copy: shown.copy.mtimeMs })
-      toast('Kopia usunięta, wpis zostaje usunięty – można go przywrócić w „Usunięte wpisy”.', 'success')
+      toast(
+        shown.canonical.moved ? 'Kopia usunięta, wpis zostaje, jak jest – wersja z kopii jest w jego historii.' : 'Kopia usunięta, wpis zostaje usunięty – można go przywrócić w „Usunięte wpisy”.',
+        'success'
+      )
     } catch (e) {
       toast(errorMessage(e), 'error', 6000)
     } finally {
@@ -260,17 +264,22 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
         {s.mtimeMs ? ` · plik: ${plDateTime(s.mtimeMs, true)}` : ''}
       </div>
       {s.error && <div className="text-[11.5px] text-down">{s.error}</div>}
-      {keep === 'canonical' && copyDiscardable(c) ? (
+      {keep === 'canonical' && copyWithoutOriginal(c) ? (
         <div className="self-start">
           <ConfirmButton
             className="btn"
-            disabled={busy || readOnly}
-            title="Oryginał usunięto – kopia trafi do Kosza, jej wersja do historii („Usunięte wpisy” – Przywróć)."
+            disabled={busy || readOnly || !copyDiscardable(c)}
+            title={
+              copyKeptText(c) ||
+              (c.canonical.moved
+                ? 'Wpis jest w folderze pod inną datą – kopia trafi do Kosza, jej wersja do historii wpisu.'
+                : 'Oryginał usunięto – kopia trafi do Kosza, jej wersja do historii („Usunięte wpisy” – Przywróć).')
+            }
             confirmLabel="Usuń kopię na pewno"
             onConfirm={() => void discard()}
             testId="conflict-discard-copy"
           >
-            Usuń kopię (wpis zostaje usunięty)
+            {c.canonical.moved ? 'Usuń kopię (wpis zostaje, jak jest)' : 'Usuń kopię (wpis zostaje usunięty)'}
           </ConfirmButton>
         </div>
       ) : (

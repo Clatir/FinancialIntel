@@ -25,12 +25,24 @@ export function compareSides(a: ConflictSide, b: ConflictSide): number {
   return Math.sign((a.mtimeMs || 0) - (b.mtimeMs || 0))
 }
 
+/** A copy whose original's file is gone (D112 Q1) – the card offers „Usuń kopię” instead of keeping the original (B45). */
+export function copyWithoutOriginal(c: Pick<ConflictEntry, 'kind' | 'type' | 'canonical'>): boolean {
+  return c.type === 'copy' && c.kind !== 'fi' && c.canonical.missing === true
+}
+
 /**
- * The card offers „Usuń kopię (wpis zostaje usunięty)” (D112 Q1 – review R1 of G2-4): a readable copy whose original is gone
- * (removed, not unreadable – B45), never of the settings (without fi.json the copy is the only settings).
+ * „Usuń kopię” can go (D112 Q1 – review R1 of G2-4): a copy whose original is gone (removed, not unreadable – B45), never of
+ * the settings (without fi.json the copy is the only settings), readable and not of a newer format (review R2 of G2-1).
  */
 export function copyDiscardable(c: Pick<ConflictEntry, 'kind' | 'type' | 'canonical' | 'copy'>): boolean {
-  return c.type === 'copy' && c.kind !== 'fi' && c.canonical.missing === true && c.copy.record != null
+  return copyWithoutOriginal(c) && c.copy.record != null && c.copy.readOnly !== true
+}
+
+/** Why „Usuń kopię” waits on a copy without its original ('' – it can go): the main process says the same. */
+export function copyKeptText(c: Pick<ConflictEntry, 'copy'>): string {
+  if (c.copy.record == null) return 'Kopii nie da się odczytać – nie zostanie usunięta.'
+  if (c.copy.readOnly === true) return 'Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.'
+  return ''
 }
 
 /** The newer side of one conflict; null = equally new (the bulk action keeps the original then). */

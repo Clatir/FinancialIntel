@@ -4,7 +4,8 @@
  * - R1-6: „Kopiuj dalej” in the year's plan (`copyOnward`) – a month whose value changed since keeps it;
  * - R2-12: recovery from a backup (`recoverFromBackup`) – a record, and the settings, changed since stay;
  * - I2-8: duplicates merged (`mergeDuplicates`) – a group whose kept operation changed since stays merged;
- * - R1 (review of G2): „Cofnij” of a deletion of several (`deleteManyWithUndo`) writes first – refused, nothing of it done.
+ * - R1 (review of G2): „Cofnij” of a deletion of several (`deleteManyWithUndo`) writes first – refused, nothing of it done;
+ * - R2 (review of G2-1, T646): „Cofnij” of a deletion brings back the version it kept, not a conflict copy's let go after it.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupDiffItem, BackupPreview, ChangeSet, FolderStatus, RecordEntry, Snapshot } from '@shared/api'
@@ -70,6 +71,7 @@ const month = await import('../../src/renderer/features/month/actions')
 const recover = await import('../../src/renderer/features/settings/recover')
 const merge = await import('../../src/renderer/features/import/duplicateMerge')
 const remote = await import('../../src/renderer/store/remote')
+const actions = await import('../../src/renderer/features/history/actions')
 
 const AT = '2026-10-01T10:00:00.000Z'
 const FOOD = defaultCategoryId(1)
@@ -304,5 +306,34 @@ describe('I2-8: „Cofnij” scalenia duplikatów nie nadpisuje zmian zrobionych
     expect(current(x.keep.id)).toEqual(x.keep)
     expect(dockedOn(dk)).toBe(x.copy.id)
     expect(restored()).toEqual([x.copy.id])
+  })
+})
+
+describe('R2 G2-1 (T646): „Cofnij” usunięcia – wersja tego usunięcia, nie kopii odrzuconej po nim („Usuń kopię”)', () => {
+  /** The record's history after „Usuń kopię”: the copy's version (`fromCopy`) newer than the deletion's own. */
+  const afterDiscard = async (_c: string, id: string) => [
+    { file: `${id}-kopia.json`, savedAt: '2026-10-14T10:05:00.000Z', savedBy: null, reason: 'delete', fromCopy: true, updatedAt: null },
+    { file: `${id}.json`, savedAt: AT, savedBy: null, reason: 'delete', updatedAt: null }
+  ]
+  const files = () => api.historyRestore.mock.calls.map((c) => (c as unknown[])[2])
+
+  it('jednego (deleteWithUndo), kilku (deleteManyWithUndo) i razem z innym (restoreDeleted)', async () => {
+    const a = tx()
+    const b = tx()
+    const c = tx()
+    open({ txs: [a, b, c] })
+    api.historyList.mockImplementation(afterDiscard)
+    try {
+      await actions.deleteWithUndo('transactions', a.id, 'operacja', 'Usunięto: operacja.')
+      undoOf('Usunięto: operacja')()
+      await settle()
+      await actions.deleteManyWithUndo('transactions', [b.id], 'operacje', () => 'Usunięto 1 operację.')
+      undoOf('Usunięto 1 operację')()
+      await settle()
+      await actions.restoreDeleted('transactions', [c.id])
+    } finally {
+      api.historyList.mockImplementation(async (_c: string, id: string) => [{ file: `${id}.json`, savedAt: AT, savedBy: null, reason: 'delete', updatedAt: null }])
+    }
+    expect(files()).toEqual([`${a.id}.json`, `${b.id}.json`, `${c.id}.json`])
   })
 })

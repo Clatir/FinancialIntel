@@ -26,6 +26,8 @@ interface SnapshotFile {
   reason: HistoryReason
   /** A deletion by the import itself (T331) – its file stays `_delete_`: an older version keeps its row's keys out. */
   byImport?: true
+  /** A conflict copy's version let go after the deletion (T646): its reason, not its version – „Cofnij” skips it. */
+  fromCopy?: true
   record: { id?: string; updatedAt?: string; updatedBy?: string | null } & Record<string, unknown>
 }
 
@@ -55,9 +57,10 @@ export class RecordHistory {
   /**
    * Keep `record` (the version about to be replaced or deleted). Never throws: a failed snapshot must not block
    * the save itself (it is reported to the log). Returns the file written (null = none: throttled or failed) – `drop`
-   * takes it back (a delete the disk refused). `byImport` – a deletion by the import itself (T331).
+   * takes it back (a delete the disk refused). `byImport` – a deletion by the import itself (T331); `fromCopy` – a conflict
+   * copy's version let go after the record's deletion (T646).
    */
-  async snapshot(kind: FileKind, record: SnapshotFile['record'], reason: HistoryReason, opts: { byImport?: boolean } = {}): Promise<string | null> {
+  async snapshot(kind: FileKind, record: SnapshotFile['record'], reason: HistoryReason, opts: { byImport?: boolean; fromCopy?: boolean } = {}): Promise<string | null> {
     try {
       const id = String(record.id ?? 'fi')
       const key = `${kind}/${id}`
@@ -70,7 +73,14 @@ export class RecordHistory {
       }
       const dir = this.dir(kind, id)
       const name = `${fileStamp(nowIso)}_${reason}_${randomBytes(2).toString('hex')}.json`
-      const body: SnapshotFile = { savedAt: nowIso, savedBy: this.machineName, reason, ...(opts.byImport ? { byImport: true as const } : {}), record }
+      const body: SnapshotFile = {
+        savedAt: nowIso,
+        savedBy: this.machineName,
+        reason,
+        ...(opts.byImport ? { byImport: true as const } : {}),
+        ...(opts.fromCopy ? { fromCopy: true as const } : {}),
+        record
+      }
       const file = join(dir, name)
       // Never the data folder itself made for it (AP-1): a folder gone fails the version, as any write does.
       await writeFileAtomic(file, `${JSON.stringify(body, null, 2)}\n`, this.root)
@@ -119,6 +129,7 @@ export class RecordHistory {
       savedBy: s.savedBy ?? null,
       reason: s.reason,
       ...(s.byImport === true ? { byImport: true } : {}),
+      ...(s.fromCopy === true ? { fromCopy: true } : {}),
       updatedAt: typeof s.record.updatedAt === 'string' ? s.record.updatedAt : null,
       updatedBy: typeof s.record.updatedBy === 'string' ? s.record.updatedBy : null
     }
@@ -133,6 +144,16 @@ export class RecordHistory {
       if (s) out.push(this.entryOf(name, s))
     }
     return out
+  }
+
+  /** The newest readable version of a record (null – none). */
+  async latest(kind: FileKind, id: string): Promise<HistoryEntry | null> {
+    const dir = this.dir(kind, id)
+    for (const name of (await this.files(dir)).reverse()) {
+      const s = await this.readFile(dir, name)
+      if (s) return this.entryOf(name, s)
+    }
+    return null
   }
 
   /** The stored record of one version; null when the file is gone or unreadable. */

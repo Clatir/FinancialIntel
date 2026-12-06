@@ -2,8 +2,11 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ConflictChangedError, type DataStore } from '../../src/main/datastore/store'
+import { copyDiscardable } from '@shared/conflicts'
+import { deletedBankRows } from '@shared/import/deleted'
 import { serializeRecord } from '@shared/records'
 import type { Transaction } from '@shared/schema'
+import { deletionKept } from '@shared/history'
 import { exists, freshStore, sampleTransaction } from './helpers'
 
 /**
@@ -111,5 +114,99 @@ describe('R1 G2-4 (D112 Q1): kopia z telefonu bez oryginału – usunięcie zatw
     expect(await exists(abs(store, copyRel))).toBe(true)
     expect((await store.historyList('transactions', entry.record.id)).map((e) => e.reason)).toEqual(['delete'])
     expect((await store.snapshot()).conflicts.map((c) => c.id)).toEqual([copyRel])
+  })
+})
+
+/** An operation from the bank (its row's key keeps a deleted one out of the next import – T39). */
+const KEY = 'mbank|2026-03-16|-1100|BIEDRONKA'
+const fromBank = () =>
+  sampleTransaction({ amount: -1100, bank: { format: 'mbank', key: KEY, description: 'ZAKUP', counterparty: 'BIEDRONKA', operation: 'ZAKUP PRZY UŻYCIU KARTY', category: '', pending: false, importedAt: '2026-03-17T08:00:00.000Z' } })
+
+/** The operation deleted here with `reason`, the phone's change of it come as a copy (as `removedHereChangedOnPhone`). */
+async function deletedThenPhone(store: DataStore, reason: 'delete' | 'undo' | 'import') {
+  const { entry } = await store.saveRecord('transactions', fromBank())
+  await store.deleteRecords('transactions', [entry.record.id], reason)
+  const copyRel = entry.relPath.replace(/\.json$/, `-telefon-${STAMP}.json`)
+  await write(store, copyRel, serializeRecord('transactions', { ...entry.record, amount: -1111, updatedAt: '2026-10-21T10:00:00.000Z', updatedBy: 'iPhone' }))
+  const shown = (await store.refresh())!.conflicts.find((c) => c.id === copyRel)!
+  return { id: entry.record.id, copyRel, seen: { canonical: shown.canonical.mtimeMs, copy: shown.copy.mtimeMs } }
+}
+
+describe('R2 G2-1 (T646): „Usuń kopię” zachowuje, kto usunął wpis', () => {
+  it('wpis cofnięty z importem (undo): wersja kopii też „undo” – ponowny import przynosi wiersz (T39)', async () => {
+    const store = await freshStore()
+    const { id, copyRel, seen } = await deletedThenPhone(store, 'undo')
+    await store.discardCopy(copyRel, seen)
+    const deleted = await store.historyDeleted('transactions')
+    expect(deleted.map((d) => [d.id, d.reason, (d.record as Transaction).amount])).toEqual([[id, 'undo', -1111]])
+    expect(deletedBankRows(deleted, [], new Set()).keys.has(KEY)).toBe(false)
+  })
+
+  it('wpis usunięty przez import (byImport): wersja kopii też byImport – nie liczy się jako usunięcie użytkownika', async () => {
+    const store = await freshStore()
+    const { id, copyRel, seen } = await deletedThenPhone(store, 'import')
+    await store.discardCopy(copyRel, seen)
+    const deleted = await store.historyDeleted('transactions')
+    expect(deleted.map((d) => [d.id, d.reason, d.byImport, (d.record as Transaction).amount])).toEqual([[id, 'delete', true, -1111]])
+    // Its key stays out, as the import's deletion keeps it; no row of the user's deletion (AF-1).
+    expect(deletedBankRows(deleted, [], new Set()).rows).toEqual([])
+  })
+
+  it('wpis usunięty przez użytkownika: wersja kopii to usunięcie (klucz zostaje poza importem), ale „Cofnij” tamtego usunięcia jej nie bierze (fromCopy)', async () => {
+    const store = await freshStore()
+    const { id, copyRel, seen } = await deletedThenPhone(store, 'delete')
+    await store.discardCopy(copyRel, seen)
+    const deleted = await store.historyDeleted('transactions')
+    expect(deleted.map((d) => [d.id, d.reason, d.byImport])).toEqual([[id, 'delete', undefined]])
+    expect(deletedBankRows(deleted, [], new Set()).keys.has(KEY)).toBe(true)
+    const versions = await store.historyList('transactions', id)
+    expect(versions.map((e) => [e.reason, e.fromCopy])).toEqual([
+      ['delete', true],
+      ['delete', undefined]
+    ])
+    // What „Cofnij” of the deletion takes (`deletionKept`): the version the deletion kept, not the phone's.
+    expect(deletionKept(versions)?.file).toBe(versions[1]!.file)
+    expect(((await store.historyRead('transactions', id, deletionKept(versions)!.file)) as Transaction).amount).toBe(-1100)
+  })
+})
+
+describe('R2 G2-1: kopia w nowszym formacie – karta to wie (readOnly), „Usuń kopię” nieaktywne', () => {
+  it('kopia czytelna, zapisana przez nowszą wersję: copy.readOnly, copyDiscardable – nie', async () => {
+    const store = await freshStore()
+    const { entry, copyRel } = await removedHereChangedOnPhone(store)
+    await write(store, copyRel, JSON.stringify({ ...entry.record, schemaVersion: 99, extra: 1 }, null, 2))
+    const c = (await store.refresh())!.conflicts.find((x) => x.id === copyRel)!
+    expect(c.copy.readOnly).toBe(true)
+    expect(c.canonical.readOnly).toBeUndefined()
+    expect(copyDiscardable(c)).toBe(false)
+  })
+})
+
+describe('R2 G2-1: kopia bez oryginału, bo wpis przeniesiono zmianą daty (id żywe pod inną ścieżką)', () => {
+  it('karta mówi „przeniesione na komputerze, zmienione na telefonie”, oryginał oznaczony moved', async () => {
+    const store = await freshStore()
+    const { entry } = await store.saveRecord('transactions', sampleTransaction({ amount: -1100 }))
+    const copyRel = entry.relPath.replace(/\.json$/, `-telefon-${STAMP}.json`)
+    await store.saveRecord('transactions', { ...entry.record, date: '2026-03-18' })
+    await write(store, copyRel, serializeRecord('transactions', { ...entry.record, amount: -1111 }))
+    const c = (await store.refresh())!.conflicts.find((x) => x.id === copyRel)!
+    expect(c.source).toBe('przeniesione na komputerze, zmienione na telefonie')
+    expect(c.canonical).toMatchObject({ missing: true, moved: true })
+  })
+
+  it('wpis przeniesiony po pojawieniu się kopii – karta się zmienia; usunięty potem – znowu „usunięte na komputerze”', async () => {
+    const store = await freshStore()
+    const { entry } = await store.saveRecord('transactions', sampleTransaction({ amount: -1100 }))
+    const copyRel = entry.relPath.replace(/\.json$/, `-telefon-${STAMP}.json`)
+    await write(store, copyRel, serializeRecord('transactions', { ...entry.record, amount: -1111 }))
+    expect((await store.refresh())!.conflicts.find((x) => x.id === copyRel)!.canonical.missing).toBeUndefined()
+    const moved = await store.saveRecord('transactions', { ...entry.record, date: '2026-03-18' })
+    const c = (await store.snapshot()).conflicts.find((x) => x.id === copyRel)!
+    expect(c.source).toBe('przeniesione na komputerze, zmienione na telefonie')
+    expect(c.canonical).toMatchObject({ missing: true, moved: true })
+    await store.deleteRecord('transactions', moved.entry.record.id)
+    const after = (await store.snapshot()).conflicts.find((x) => x.id === copyRel)!
+    expect(after.source).toBe('usunięte na komputerze, zmienione na telefonie')
+    expect(after.canonical.moved).toBeUndefined()
   })
 })

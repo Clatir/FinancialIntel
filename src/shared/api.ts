@@ -34,6 +34,10 @@ export interface ConflictSide {
   mtimeMs: number
   /** No file at all (the original of a copy removed – D112 Q1), not one unreadable. */
   missing?: boolean
+  /** No file here, but the record is in the folder at another path (its date changed): the copy is no deletion's. */
+  moved?: boolean
+  /** Read, but written by a newer version of the app: nothing decided on it here (B45). */
+  readOnly?: boolean
 }
 
 export interface ConflictEntry {
@@ -106,6 +110,11 @@ export interface HistoryEntry {
   reason: HistoryReason
   /** A deletion by the import itself (T331: pending ones gone from the bank, copies on another account) – not the user's. */
   byImport?: boolean
+  /**
+   * A conflict copy's version let go after the record's deletion („Usuń kopię”, T646): the deletion's reason and
+   * `byImport` carried over, but not the version that deletion kept – its „Cofnij” brings back the one before.
+   */
+  fromCopy?: boolean
   /** updatedAt / updatedBy of the kept version itself. */
   updatedAt: string | null
   updatedBy: string | null
