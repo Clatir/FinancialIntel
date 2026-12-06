@@ -218,7 +218,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   i prognozy liczy ratę z linii raz.
 - **T652** (06.12.2026, E3-2, D112 Q4) Roczną boję wydatku pomija się w miesiącach średniej z 12 pełnych miesięcy tylko,
   gdy w nich jest jej zapłata (operacja z boi albo dopasowana jak w Radarze, będąca kosztem `costOf`); boi wpływu nigdy
-  (`yearlyInAverage`, `paymentsBetween`).
+  (`yearlyInAverage`, `paymentsBetween`). Zapłaty w średniej szuka też rocznica boi rocznej sprzed jej pierwszej daty (`anniversariesBefore` w
+  `paymentsBetween`) – reguła Radaru, tylko z operacji niewziętych przez terminy; Radar bez zmian.
 - **T653** (06.12.2026, E3-2) Resztka bieżącego miesiąca liczy roczny termin z tego miesiąca i zaległy zawsze.
 - **T654** (06.12.2026, E3-3, E3-4) `monthToDate` – jedna reguła miesiąca w toku do dziś (T421) dla debriefingu, planu
   rocznego, anomalii kategorii, Sankeya; `upToDay` zostaje dla list.
@@ -227,10 +228,12 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `keptSign`); wypływ z banku na „Wpływ” pomijany z licznikiem; wpis ręczny bez zmian (znak za rodzajem).
 - **T657** (06.12.2026, R1-2, D112 Q3) Edytor nie zmienia rodzaju zadokowanej operacji (jak T265): `updateOperation`
   odmawia przed pytaniem F12 i przy „Zmień mimo to”, „Cofnij” zmiany rodzaju też; pole – wyłączone z powodem
-  (`DOCKED_KIND_REFUSAL`).
+  (`DOCKED_KIND_REFUSAL`). „Cofnij” zbiorczej zmiany rodzaju i reguły tytułu (`applyBulk`) zostawia rodzaj operacji zadokowanej od
+  tego czasu (`dockedKindKept`).
 - **T658** (06.12.2026, E1-1) `computeFleet` i `monthAhead` biorą kontenery po id (`containersInOrder`), nigdy
   w kolejności listy okna (doprecyzowanie T346).
 - **T659** (06.12.2026, E1-3) „Ponad linią zanurzenia” w liczbach całkowitych (`overLoadLine`) w silniku, symulacji
   Ładowni i grze; równo na linii – nie „ponad”.
 - **T660** (06.12.2026, E2-5) „Połącz płatności … z tym kontenerem” – toast z „Cofnij” (8 s, T418); ciche łączenie
-  (dodanie kontenera, kreator) bez własnego „Cofnij”.
+  (dodanie kontenera, kreator) bez własnego „Cofnij”. Dodanie jednego kontenera z formularza też z „Cofnij” połączenia (kontener zostaje); `addProposals` – jeden
+  zbiorczy „Cofnij”.
