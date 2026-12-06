@@ -4,11 +4,12 @@
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NewerFileError } from '../../src/main/datastore/store'
+import { ConflictCopyError, NewerFileError } from '../../src/main/datastore/store'
+import { CONFLICT_COPY_MESSAGE } from '@shared/api'
 import { recordRelPath } from '@shared/paths'
 import { serializeRecord } from '@shared/records'
 import { SCHEMA_VERSION } from '@shared/schema'
-import { exists, freshStore, readJson, sampleTransaction } from './helpers'
+import { exists, freshStore, readJson, sampleMonth, sampleTransaction } from './helpers'
 
 const realReadFile = fs.readFile
 const realRm = fs.rm
@@ -307,4 +308,120 @@ describe('G2-1 D-6 (T632): zmiana daty, usunięcie starego pliku pada', () => {
     expect(await exists(join(store.root, ...recordRelPath('transactions', { ...t, date: '2026-03-18' }).split('/')))).toBe(false)
     expect((await store.snapshot()).records.transactions).toEqual([])
   }, 20_000)
+})
+
+describe('G2-1 R1: poprawki po przeglądzie (T630–T632)', () => {
+  it('D-6: odświeżenie folderu między próbą a ponowieniem (wersja z drugiego urządzenia już zachowana jako -zewnetrzna-): ponowienie usuwa stary plik, bez konfliktu', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ date: '2026-03-16', note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    const rel = recordRelPath('transactions', t)
+    const oldAbs = join(store.root, ...rel.split('/'))
+    await writeOutside(store.root, t, { note: 'LAPTOP-EDYCJA' })
+    const moved = { ...t, date: '2026-03-18', note: 'moja-1' }
+    const held = failRemoval(oldAbs)
+    await expect(store.saveRecord('transactions', moved)).rejects.toThrow(/Nie udało się usunąć poprzedniego pliku transactions\/2026\/2026-03-16_.+ po zmianie daty/)
+    held.stop()
+    // Their version is kept beside mine already; the watcher's refresh reads the old file meanwhile.
+    expect((await holding(store.root, 'LAPTOP-EDYCJA')).filter((f) => f.includes('-zewnetrzna-'))).toHaveLength(1)
+    await store.refresh([rel])
+    await store.saveRecord('transactions', moved)
+    expect(await exists(oldAbs)).toBe(false)
+    const snap = await store.snapshot()
+    expect(snap.records.transactions.map((e) => [e.record.date, e.record.note])).toEqual([['2026-03-18', 'moja-1']])
+    expect(snap.conflicts.filter((c) => c.kind === 'transactions' && !c.copy.relPath.includes('-zewnetrzna-'))).toEqual([])
+    expect((await holding(store.root, 'LAPTOP-EDYCJA')).filter((f) => f.includes('-zewnetrzna-'))).toHaveLength(1)
+  }, 20_000)
+
+  it('D-6: stary plik z samym nowym czasem (te same bajty, odświeżony): usunięcie wpisu go sprząta, bez „drugiej kopii”', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ date: '2026-03-16' })
+    await store.saveRecord('transactions', t)
+    const rel = recordRelPath('transactions', t)
+    const oldAbs = join(store.root, ...rel.split('/'))
+    const held = failRemoval(oldAbs)
+    await expect(store.saveRecord('transactions', { ...t, date: '2026-03-18' })).rejects.toThrow(/Nie udało się usunąć poprzedniego pliku/)
+    held.stop()
+    // OneDrive brought the same bytes again (a new file time) and the refresh read it.
+    const later = new Date(Date.now() + 60_000)
+    await fs.utimes(oldAbs, later, later)
+    await store.refresh([rel])
+    await store.deleteRecord('transactions', t.id)
+    expect(await exists(oldAbs)).toBe(false)
+    expect(await exists(join(store.root, ...recordRelPath('transactions', { ...t, date: '2026-03-18' }).split('/')))).toBe(false)
+    expect((await store.snapshot()).records.transactions).toEqual([])
+  }, 20_000)
+
+  it('przywrócenie z kopii zapasowej: nowy plik zapisany, starego nie da się usunąć – rekord „done” (nie „Nie odzyskano”), ostrzeżenie w logu, stary plik sprzątnięty przy następnym działaniu', async () => {
+    const store = await freshStore()
+    const warn = vi.fn()
+    ;(store as unknown as { log: typeof warn }).log = warn
+    const t = sampleTransaction({ date: '2026-03-16', note: 'z-kopii' })
+    await store.saveRecord('transactions', { ...t, date: '2026-03-18', note: 'teraz' })
+    const nowAbs = join(store.root, ...recordRelPath('transactions', { ...t, date: '2026-03-18' }).split('/'))
+    const held = failRemoval(nowAbs)
+    const res = await store.restoreVersions([{ kind: 'transactions', record: t }], null)
+    held.stop()
+    expect(res.failed).toEqual([])
+    expect(res.done).toEqual([t.id])
+    expect(await readJson(join(store.root, ...recordRelPath('transactions', t).split('/')))).toMatchObject({ note: 'z-kopii', date: '2026-03-16' })
+    expect(warn).toHaveBeenCalledWith('warn', expect.stringContaining(recordRelPath('transactions', { ...t, date: '2026-03-18' })), expect.anything())
+    // The old file remembered (D-6): the next deletion removes it first – no „second copy”.
+    await store.deleteRecord('transactions', t.id)
+    expect(await exists(nowAbs)).toBe(false)
+    expect((await store.snapshot()).records.transactions).toEqual([])
+  }, 20_000)
+
+  it('przywrócenie wersji z historii: starego pliku nie da się usunąć – przywrócenie się udaje (bez błędu, bez ponownego zapisu)', async () => {
+    let now = Date.parse('2026-03-16T08:00:00.000Z')
+    const store = await freshStore()
+    ;(store as unknown as { opts: { now: () => string } }).opts.now = () => new Date((now += 11 * 60_000)).toISOString()
+    const t = sampleTransaction({ date: '2026-03-16', note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    await store.saveRecord('transactions', { ...t, date: '2026-03-18', note: 'moja-1' })
+    const versions = await store.historyList('transactions', t.id)
+    const nowAbs = join(store.root, ...recordRelPath('transactions', { ...t, date: '2026-03-18' }).split('/'))
+    const held = failRemoval(nowAbs)
+    await store.historyRestore('transactions', t.id, versions[0]!.file)
+    held.stop()
+    expect(await readJson(join(store.root, ...recordRelPath('transactions', t).split('/')))).toMatchObject({ note: 'moja-0' })
+    expect((await store.historyList('transactions', t.id)).filter((e) => e.reason === 'restore')).toHaveLength(1)
+  }, 20_000)
+
+  it('plan miesiąca: plik na dysku należy już do planu innego komputera (inne id, B46) – zapis go nie nadpisuje, moja wersja czeka jako kopia w Synchronizacji', async () => {
+    const store = await freshStore()
+    const mine = sampleMonth('2026-11', { salary: 300000 })
+    await store.saveRecord('months', mine)
+    const abs = join(store.root, 'months', '2026-11.json')
+    const theirs = sampleMonth('2026-11', { salary: 400000 })
+    await new Promise((r) => setTimeout(r, 20))
+    await fs.writeFile(abs, serializeRecord('months', theirs))
+    const error = await store.saveRecord('months', { ...mine, salary: 310000 }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ConflictCopyError)
+    expect((error as Error).message.startsWith(CONFLICT_COPY_MESSAGE)).toBe(true)
+    expect(await readJson(abs)).toMatchObject({ id: theirs.id, salary: 400000 })
+    expect(await readJson(join(store.root, 'months', '2026-11-TEST-PC.json'))).toMatchObject({ id: mine.id, salary: 310000 })
+    // No copy of theirs named after mine: the month's file is theirs, the copy mine.
+    expect((await fs.readdir(join(store.root, 'months'))).sort()).toEqual(['2026-11-TEST-PC.json', '2026-11.json'])
+    const conflict = (error as ConflictCopyError).change!.conflicts.find((c) => c.kind === 'months')!
+    expect(conflict.copy.relPath).toBe('months/2026-11-TEST-PC.json')
+    // Their plan reaches the window with the refresh (from outside), never with this write as this computer's change.
+    const outside = await store.refresh(['months/2026-11.json'])
+    expect(outside?.origin).toBe('external')
+    expect((await store.snapshot()).records.months.map((e) => [e.record.id, e.record.salary])).toEqual([[theirs.id, 400000]])
+    expect((await store.snapshot()).conflicts.find((c) => c.kind === 'months')).toMatchObject({ copy: { relPath: 'months/2026-11-TEST-PC.json' } })
+  })
+
+  it('wpis z datą: plik na dysku należy już do innego wpisu (inne id) – zapis odmówiony, plik nienadpisany', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'moja-0' })
+    await store.saveRecord('transactions', t)
+    const abs = join(store.root, ...recordRelPath('transactions', t).split('/'))
+    const other = sampleTransaction({ note: 'INNY-WPIS' })
+    await new Promise((r) => setTimeout(r, 20))
+    await fs.writeFile(abs, serializeRecord('transactions', other))
+    await expect(store.saveRecord('transactions', { ...t, note: 'moja-1' })).rejects.toThrow(/zmienił się właśnie na innym urządzeniu – zapis wstrzymany, spróbuj za chwilę/)
+    expect(await readJson(abs)).toMatchObject({ id: other.id, note: 'INNY-WPIS' })
+    expect(await holding(store.root, 'moja-1')).toEqual([])
+  })
 })

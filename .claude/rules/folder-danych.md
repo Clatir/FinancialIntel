@@ -59,8 +59,11 @@ paths:
   (zapis) albo do historii (`keptVersion`), nigdy tylko wersja z pamięci; odczyt, który pada (nie ENOENT), plik nowszej
   wersji albo plik, który przestał być tym wpisem – odmowa (`unavailableText`, `NewerFileError`), autozapis ponowi.
   **Pułapka:** wersji z dysku nie wkładaj w trakcie zapisu do `this.files` – poszłaby do okna jako zmiana tego komputera
-  (`origin` 'local'); pokaże ją odświeżenie. Stary plik po zmianie daty, którego nie dało się usunąć (`removeOld`), czeka
-  w `leftovers` i znika przed następnym zapisem / usunięciem wpisu – tylko niezmieniony od tamtej chwili (B111).
+  (`origin` 'local'); pokaże ją odświeżenie. Plik, który na dysku jest już innym wpisem (inne id) – zapis też odmawia
+  (`OtherRecordError`), plan miesiąca czeka jako kopia `-KOMPUTER.json` (`monthCopy`, B46). Stary plik po zmianie daty,
+  którego nie dało się usunąć (`removeOld`), czeka w `leftovers` z hashem treści z dysku sprzed zapisu i znika przed
+  następnym zapisem / usunięciem wpisu – tylko z tą treścią (czas pliku i odświeżenie bez znaczenia, B111); w
+  przywróceniu wersji (`putVersion`) po udanym zapisie to ostrzeżenie w logu, nie błąd.
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
   dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min

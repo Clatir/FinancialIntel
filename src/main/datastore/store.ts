@@ -117,6 +117,17 @@ export class ConflictChangedError extends Error {
 }
 
 /**
+ * A record's file holds another record now (another computer's plan of the month – B46, not read yet): a write over it
+ * is refused, as a deletion or a restore is (`keptVersion`).
+ */
+class OtherRecordError extends Error {
+  constructor(relPath: string) {
+    super(`Plik ${relPath} zmienił się właśnie na innym urządzeniu – zapis wstrzymany, spróbuj za chwilę.`)
+    this.name = 'OtherRecordError'
+  }
+}
+
+/**
  * The record's file was removed from outside a moment before its write (B49): the write is refused, the window asks.
  * `change` – the removal as a change from outside, for the window at once (a later write's change would carry it as
  * this computer's own).
@@ -422,8 +433,11 @@ export class DataStore {
   private removedOutside = new Set<string>()
   /** Paths whose last read failed (B42) – a write's check of them costs nothing when there are none. */
   private unreadable = new Set<string>()
-  /** Old files of records moved by a date change whose removal failed (D-6), as this store left them – by path. */
-  private leftovers = new Map<string, FileState>()
+  /**
+   * Old files of records moved by a date change whose removal failed (D-6) – by path: the state the write started from
+   * and the hash of the file's content as it was on the disk then (a version from outside kept – a copy, the history).
+   */
+  private leftovers = new Map<string, { state: FileState; hash: string }>()
   private prevKeys: Record<Collection, Map<string, ViewKey>> = Object.fromEntries(COLLECTIONS.map((c) => [c, new Map()])) as Record<Collection, Map<string, ViewKey>>
   private prevMeta = ''
   private readonly mutex = new Mutex()
@@ -1506,14 +1520,19 @@ export class DataStore {
   /**
    * If the file on disk changed behind our back, keep that version as a conflict copy before overwriting – unless it
    * says the same as the version being written or as the one this write started from (only the stamps differ: e.g.
-   * another computer made the same change).
+   * another computer made the same change). Returns the hash of the file's content on the disk (null – gone). A file
+   * that holds another record now (another computer's plan of the month – B46) refuses the write (`OtherRecordError`)
+   * as `keptVersion` refuses a deletion: never written over here, the refresh shows what it is.
    */
-  private async preserveExternalChange(existing: FileState, next: AnyRecord | SettingsFile, target = existing.relPath): Promise<void> {
+  private async preserveExternalChange(existing: FileState, next: AnyRecord | SettingsFile, target = existing.relPath): Promise<string | null> {
     const disk = await this.onDisk(existing, 'zapis wstrzymany')
-    if (!disk) return
+    if (disk === undefined) return existing.hash
+    if (!disk) return null
     const theirs = disk.state.status === 'record' ? disk.state.record : null
-    if (theirs && (sameContent(theirs, next) || (existing.record != null && sameContent(theirs, existing.record)))) return
+    if (theirs && existing.kind !== 'fi' && (theirs as AnyRecord).id !== (existing.record as AnyRecord | null)?.id) throw new OtherRecordError(existing.relPath)
+    if (theirs && (sameContent(theirs, next) || (existing.record != null && sameContent(theirs, existing.record)))) return disk.state.hash
     await this.keepCopy(disk.buf, target)
+    return disk.state.hash
   }
 
   /**
@@ -1546,13 +1565,13 @@ export class DataStore {
    * any more (half written, another month's plan – B46) refuses it: the refresh shows what it is, nothing goes out here
    * as this computer's change.
    */
-  private async keptVersion(state: FileState, waits: string): Promise<AnyRecord | SettingsFile | null> {
+  private async keptVersion(state: FileState, waits: string): Promise<{ record: AnyRecord | SettingsFile | null; hash: string }> {
     const disk = await this.onDisk(state, waits)
-    if (!disk) return state.record
+    if (!disk) return { record: state.record, hash: state.hash }
     const id = (state.record as AnyRecord | null)?.id
     if (disk.state.status !== 'record' || (state.kind !== 'fi' && (disk.state.record as AnyRecord | null)?.id !== id))
       throw new Error(`Plik ${state.relPath} zmienił się właśnie na innym urządzeniu – ${waits}, spróbuj za chwilę.`)
-    return disk.state.record
+    return { record: disk.state.record, hash: disk.state.hash }
   }
 
   /** A read (with the retries) of a file about to be replaced or deleted: null – gone; failed – refused (D-1). */
@@ -1566,17 +1585,16 @@ export class DataStore {
   }
 
   /**
-   * The old file of a record moved by a date change, removed after the new one is written (D-6). A removal that fails
-   * (held longer than the retries) fails the write – the autosave tries again – and is remembered: the next write or
-   * deletion of the record removes it first, so it never stays beside the new file as a duplicate.
+   * The old file of a record moved by a date change, removed after the new one is written (D-6). `hash` – of its content
+   * on the disk before this write (a version from outside there kept – a copy, the history – or the one in memory). A
+   * removal that fails (held longer than the retries) fails the write – the autosave tries again – and is remembered:
+   * the next write or deletion of the record removes it first, so it never stays beside the new file as a duplicate.
    */
-  private async removeOld(state: FileState): Promise<void> {
+  private async removeOld(state: FileState, hash = state.hash): Promise<void> {
     try {
       await removeFile(this.abs(state.relPath))
     } catch (e) {
-      // As it is on disk now (a version from outside there was kept before this write – a copy, the history).
-      const st = await fs.stat(this.abs(state.relPath)).catch(() => null)
-      this.leftovers.set(state.relPath, st ? { ...state, mtimeMs: st.mtimeMs, size: st.size } : state)
+      this.leftovers.set(state.relPath, { state, hash })
       throw new Error(`Nie udało się usunąć poprzedniego pliku ${state.relPath} po zmianie daty (zajęty przez inny program?) – spróbuj ponownie. ${plainError((e as Error).message)}`, { cause: e })
     }
     this.leftovers.delete(state.relPath)
@@ -1584,21 +1602,22 @@ export class DataStore {
   }
 
   /**
-   * The record's old files left by a date change (D-6) removed before its next write or deletion – each only as this
-   * store left it: one changed since (another device wrote there) is a version of its own, never removed here (B111).
+   * The record's old files left by a date change (D-6) removed before its next write or deletion – each only with the
+   * content this store left there (its file time aside: a refresh, OneDrive bringing the same bytes again); one whose
+   * content changed since (another device wrote there) is a version of its own, never removed here (B111).
    */
   private async dropLeftovers(kind: Collection, id: string, waits = 'zapis wstrzymany'): Promise<void> {
     for (const [rel, left] of [...this.leftovers]) {
-      if (left.kind !== kind || (left.record as AnyRecord | null)?.id !== id) continue
-      const st = await this.readOrRefuse(rel, waits, () => fs.stat(this.abs(rel)))
-      const asLeft = this.files.get(rel)?.hash === left.hash
-      if (!st || !asLeft || st.mtimeMs !== left.mtimeMs || st.size !== left.size) {
+      if (left.state.kind !== kind || (left.state.record as AnyRecord | null)?.id !== id) continue
+      const buf = await this.readOrRefuse(rel, waits, () => fs.readFile(this.abs(rel)))
+      if (!buf || sha1(buf) !== left.hash) {
         this.leftovers.delete(rel)
-        // Gone meanwhile: so in memory too.
-        if (!st && asLeft) this.files.delete(rel)
+        // Gone meanwhile: so in memory too (as this store left it – a version read since is the refresh's).
+        const known = this.files.get(rel)?.hash
+        if (!buf && (known === left.hash || known === left.state.hash)) this.files.delete(rel)
         continue
       }
-      await this.removeOld(left)
+      await this.removeOld(left.state, left.hash)
     }
   }
 
@@ -1724,29 +1743,46 @@ export class DataStore {
     if (occupant?.status === 'record' && (occupant.record as AnyRecord).id !== record.id) {
       // The month's file of another record (two computers made the month's plan before syncing – B46): this version
       // waits beside it as a sync copy for the user to pick – never written over it, never retried for ever.
-      if (LAYOUTS[collection] === 'month') {
-        const copyRel = rel.replace(/\.json$/, `-${this.opts.machineName.replace(/[^0-9A-Za-z]+/g, '-') || 'PC'}.json`)
-        await writeFileAtomic(this.abs(copyRel), serializeRecord(collection, record), this.root)
-        const copy = await this.loadFile(copyRel)
-        if (copy) this.files.set(copyRel, copy)
-        throw new ConflictCopyError(copyRel)
-      }
+      if (LAYOUTS[collection] === 'month') await this.monthCopy(collection, rel, record)
       throw new Error(`Plik ${rel} należy do innego wpisu (np. plan tego miesiąca już istnieje).`)
     }
     if (occupant?.status === 'problem') await this.setAsideProblem(occupant)
     await this.keepDuplicate(occupant, existing, collection, record.id)
+    // The hash of the old file's content on the disk before this write (D-6): a removal that fails removes only that later.
+    let onDiskHash = existing?.hash
     if (moved && existing === moved && existing.record && !sameContent(existing.record, record)) {
       // Unreadable a moment after it was read: kept as it was read then – that file is removed below, never without its
       // copy (D-1); gone since – nothing to keep.
       const buf = await withRetry(() => fs.readFile(this.abs(existing.relPath))).catch((e: unknown) => (gone(e) ? null : serializeRecord(collection, existing.record as AnyRecord)))
       if (buf) await this.keepCopy(buf, rel)
-    } else if (existing) await this.preserveExternalChange(existing, record as AnyRecord, rel)
+      if (buf instanceof Uint8Array) onDiskHash = sha1(buf)
+    } else if (existing) {
+      try {
+        onDiskHash = (await this.preserveExternalChange(existing, record as AnyRecord, rel)) ?? existing.hash
+      } catch (e) {
+        // Its month's file holds another computer's plan now (B46, not read yet): this version waits as a sync copy too.
+        if (e instanceof OtherRecordError && LAYOUTS[collection] === 'month' && existing.relPath === rel) await this.monthCopy(collection, rel, record)
+        throw e
+      }
+    }
     if (existing?.record) await this.history.snapshot(collection, existing.record as AnyRecord, 'edit')
     const text = serializeRecord(collection, record)
     const state = await this.writeState(rel, collection, record, text)
     this.removedOutside.delete(removedKey)
-    if (existing && existing.relPath !== rel) await this.removeOld(existing)
+    if (existing && existing.relPath !== rel) await this.removeOld(existing, onDiskHash)
     return state
+  }
+
+  /**
+   * A month's record written as a sync copy beside the month's file of another record (B46) – the user picks in
+   * Synchronizacja; always throws `ConflictCopyError`.
+   */
+  private async monthCopy(collection: Collection, rel: string, record: AnyRecord): Promise<never> {
+    const copyRel = rel.replace(/\.json$/, `-${this.opts.machineName.replace(/[^0-9A-Za-z]+/g, '-') || 'PC'}.json`)
+    await writeFileAtomic(this.abs(copyRel), serializeRecord(collection, record), this.root)
+    const copy = await this.loadFile(copyRel)
+    if (copy) this.files.set(copyRel, copy)
+    throw new ConflictCopyError(copyRel)
   }
 
   /**
@@ -1827,7 +1863,7 @@ export class DataStore {
       throw new Error('Ten wpis ma drugą kopię z innego komputera (ten sam identyfikator) – najpierw rozstrzygnij ją w Synchronizacji, potem usuń.')
     // The version on disk now (D-2) – another device's, not reported yet – is the one kept in the history („Cofnij”,
     // „Usunięte wpisy”), never the one in memory.
-    const current = await this.keptVersion(state, 'usunięcie wstrzymane')
+    const current = (await this.keptVersion(state, 'usunięcie wstrzymane')).record
     // The import's own deletion (T331): a deletion all the same – an older version keeps its row's keys out – marked.
     const kept = reason === 'drop' ? null : await this.history.snapshot(collection, current as AnyRecord, reason === 'import' ? 'delete' : reason, { byImport: reason === 'import' })
     // Without its version in the history a deleted record could never be brought back („Cofnij”, „Usunięte wpisy”), and
@@ -2113,7 +2149,7 @@ export class DataStore {
     // A broken fi.json is moved aside, never overwritten (B107) – as a save of the settings does.
     if (existing?.status === 'problem') await this.setAsideProblem(existing)
     // The version on disk now (D-2) – another device's, not reported yet – is the one kept in the history.
-    const current = existing?.status === 'record' ? await this.keptVersion(existing, 'przywrócenie wstrzymane') : null
+    const current = existing?.status === 'record' ? (await this.keptVersion(existing, 'przywrócenie wstrzymane')).record : null
     if (current) await this.history.snapshot('fi', current as SettingsFile, 'restore')
     await this.writeState(SETTINGS_FILE, 'fi', fi, serializeRecord('fi', fi))
     this.fi = fi
@@ -2133,7 +2169,8 @@ export class DataStore {
     const existing = this.currentState(kind, id)
     if (existing?.readOnly) throw new NewerFileError()
     // The version on disk now (D-2) – another device's, not reported yet – is the one kept in the history.
-    const current = existing ? await this.keptVersion(existing, 'przywrócenie wstrzymane') : null
+    const kept = existing ? await this.keptVersion(existing, 'przywrócenie wstrzymane') : null
+    const current = kept?.record ?? null
     const rel = recordRelPath(kind, record as unknown as Record<string, unknown>)
     const occupant = this.files.get(rel)
     if (occupant?.status === 'record' && (occupant.record as AnyRecord).id !== id) {
@@ -2143,7 +2180,15 @@ export class DataStore {
     await this.keepDuplicate(occupant, existing, kind, id)
     if (current) await this.history.snapshot(kind, current as AnyRecord, 'restore')
     await this.writeState(rel, kind, record, serializeRecord(kind, record))
-    if (existing && existing.relPath !== rel) await this.removeOld(existing)
+    if (existing && existing.relPath !== rel) {
+      try {
+        await this.removeOld(existing, kept?.hash)
+      } catch (e) {
+        // Written: the version is restored – never „not restored”, nor written again by a retry („Cofnij”, a backup's
+        // records). The old file is remembered (D-6): the record's next write or deletion removes it first.
+        this.log?.('warn', `restore: old file not removed ${existing.relPath}`, e)
+      }
+    }
   }
 
   /**
