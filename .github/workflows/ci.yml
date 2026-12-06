@@ -10,11 +10,16 @@ on:
   workflow_dispatch:
 
 # A pull request's newer push cancels its run under way. A push to the default branch never does (T566, RegulatedDay
-# T4364): its run publishes the release and then attaches the .ipa – cut between the two, the release would stay without
-# its .ipa. Its newer run waits (only the latest one waiting is kept).
+# T4364): its run publishes the release – cut while uploading, it would leave a draft (the next run of the same version
+# makes it again – T701). Its newer run waits (only the latest one waiting is kept).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The token reads only (C-6, T704); a job that needs more says so itself (`same-tree` reads artifacts, `verdict` publishes).
+# Every action is pinned to its full commit, the version in the comment – a moved tag changes nothing here.
+permissions:
+  contents: read
 
 # Linux, Windows and the iPhone start together (T566). Windows builds once (`windows-build`) – its unit tests and the next
 # version for the update test beside it, the packaged app's E2E (four parts) and the update test on its build; the iPhone
@@ -34,7 +39,7 @@ jobs:
     outputs:
       tested: ${{ steps.find.outputs.tested }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: github.event_name == 'push'
       - name: Artifact tested-tree-<tree> of a pull request
         id: find
@@ -70,8 +75,8 @@ jobs:
         # 24 = current LTS, 26 = next LTS. Catches dependencies that silently raise the minimum.
         node: ['22.12.0', '24', '26']
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -103,8 +108,8 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -114,7 +119,7 @@ jobs:
       - name: E2E (Playwright)
         timeout-minutes: 20
         run: xvfb-run -a npx playwright test --shard=${{ matrix.shard }}/2
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:
@@ -131,8 +136,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -141,7 +146,7 @@ jobs:
       - name: E2E telefonu
         timeout-minutes: 10
         run: npm run test:e2e:mobile
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:
@@ -151,21 +156,26 @@ jobs:
           retention-days: 3
 
   node-gate:
-    name: Blokada zbyt starego Node (22.11)
+    name: Blokada zbyt starego Node (${{ matrix.node }})
     needs: same-tree
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.11 = without require(esm); 20.19 = with it, still too old (C-5, T703).
+        node: ['20.19.0', '22.11.0']
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: '22.11.0'
-      # Without require(esm) the toolchain fails with a cryptic ERR_REQUIRE_ESM; npm ci must
+          node-version: ${{ matrix.node }}
+      # Below 22.12 the toolchain fails with a cryptic ERR_REQUIRE_ESM or works outside what it supports; npm ci must
       # stop with the Polish instructions from scripts/check-node.mjs instead.
       - name: npm ci stops with instructions
         run: |
-          if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "npm ci should fail on Node 22.11"; exit 1; fi
+          if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "npm ci should fail on Node ${{ matrix.node }}"; exit 1; fi
           grep -q "jest za stary" npm-ci.log
 
   # Windows: pull requests, the default branch (releases) and by hand (a push to a working branch runs no CI at all – T531).
@@ -176,9 +186,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # An outdated system Node.js (like on the user's PC): build-windows.cmd must not depend on it.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '20.12.0'
           cache: npm
@@ -191,7 +201,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # What the tests' jobs and the release take. A re-run of all jobs replaces the first attempt's.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-exe
           path: |
@@ -200,7 +210,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-win-unpacked
           path: release/win-unpacked/
@@ -216,8 +226,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -237,8 +247,8 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -258,7 +268,7 @@ jobs:
           "version=$next" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-next
           path: |
@@ -281,13 +291,13 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: windows-win-unpacked
           path: release/win-unpacked
@@ -302,7 +312,7 @@ jobs:
       - name: Dziennik niestabilnych testów
         if: always()
         run: node scripts/flaky.mjs test-results/e2e-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:
@@ -321,17 +331,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: windows-exe
           path: release
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: windows-next
           path: release-next
@@ -353,7 +363,7 @@ jobs:
       - name: Dziennik niestabilnych testów
         if: always()
         run: node scripts/flaky.mjs test-results/update-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:
@@ -372,8 +382,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -417,14 +427,14 @@ jobs:
           mkdir -p dist/Payload
           cp -R build/ios/Build/Products/Release-iphoneos/App.app dist/Payload/
           (cd dist && zip -qry Financial-Intel.ipa Payload && rm -rf Payload && ls -l)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Financial-Intel-ipa-${{ github.sha }}
           path: dist/Financial-Intel.ipa
           if-no-files-found: error
           overwrite: true
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         continue-on-error: true
         with:
@@ -442,8 +452,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -492,7 +502,7 @@ jobs:
           kill "$launcher" 2>/dev/null || true
           tail -n 40 sim-console.log
           grep -q FI_PHONE_BOOT_OK sim-console.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         continue-on-error: true
         with:
@@ -516,14 +526,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Tree of this run
         id: tree
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "$GITHUB_SHA $tree" > tested-tree.txt
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tested-tree-${{ steps.tree.outputs.tree }}
           path: tested-tree.txt
@@ -535,7 +545,9 @@ jobs:
   # a cancelled run – skipped, it would pass as green; its verdict fails then (scripts/ci-verdict.mjs). The release and the
   # build to try out follow only a passing verdict of every job (the iPhone's too), never in a cancelled run
   # (`success() && !cancelled()`). On Linux: it gathers, checks and publishes; its sums read „<hex>  <name>” – parseChecksums
-  # reads that and Windows' „<hex> *<name>”.
+  # reads that and Windows' „<hex> *<name>”. The release is one `gh release create` with the PC's files, the .ipa of the
+  # same run and the AltStore source (C-2, T701): `releases/latest` never lacks altstore.json, and no .ipa of another
+  # commit gets into it.
   verdict:
     name: Wynik CI i wydanie
     needs: [same-tree, test, e2e, e2e-mobile, node-gate, windows-build, windows-tests, windows-next, windows-smoke, windows-update, ios, ios-sim]
@@ -545,26 +557,35 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The verdict only needs the script and the runner's own Node.js.
-      - uses: actions/checkout@v5
+      # The verdict only needs the script and the runner's own Node.js. No token in .git/config: gh takes GH_TOKEN (C-6).
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: always()
+        with:
+          persist-credentials: false
       - name: Every job passed (tests skipped only for a tree tested in its pull request)
         if: always()
         shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci-verdict.mjs same-tree windows-build ios
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         if: ${{ success() && !cancelled() }}
         with:
           node-version-file: .node-version
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: ${{ success() && !cancelled() }}
         with:
           name: windows-exe
           path: release
+      # The .ipa the `ios` job of this run built – the same commit as the .exe files.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: ${{ success() && !cancelled() && github.event_name == 'push' }}
+        with:
+          name: Financial-Intel-ipa-${{ github.sha }}
+          path: release
       # Every new version on the default branch becomes a GitHub release – the app updates itself from it
-      # (src/shared/update.ts). Bump "version" in package.json and add a CHANGELOG.md section to release.
+      # (src/shared/update.ts), the phone through the AltStore source in it (docs/iphone.md). Bump "version" in
+      # package.json and add a CHANGELOG.md section to release.
       - name: Publish v<version> (once per version)
         if: ${{ success() && !cancelled() && github.event_name == 'push' }}
         shell: bash
@@ -572,22 +593,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./package.json').version")
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "v$version is already published – bump the version in package.json to release a new one."
-            exit 0
+          tag="v$version"
+          names=(Financial-Intel-portable.exe Financial-Intel-Setup.exe Financial-Intel.ipa altstore.json SHA256SUMS.txt)
+          mkdir -p dist
+          cp release/Financial-Intel-portable.exe release/Financial-Intel-Setup.exe release/Financial-Intel.ipa dist/
+          (cd dist && sha256sum Financial-Intel-Setup.exe Financial-Intel-portable.exe Financial-Intel.ipa > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # The AltStore source of this version (its notes without the versions never published: as before T701).
+          node scripts/release-notes.mjs "$version" > notes-altstore.md
+          node scripts/altstore-source.mjs "$version" dist/Financial-Intel.ipa "$GITHUB_REPOSITORY" notes-altstore.md > dist/altstore.json
+          # Published = not a draft and with all its files (RegulatedDay T4840). A cut `gh release create` leaves a draft (no
+          # tag yet: deleted and made again) or, rarely, a release short of a file – then all of them again, from one build,
+          # so the sums match the files beside them; only by the run of the release's own commit (RegulatedDay T4346).
+          if info=$(gh release view "$tag" --json isDraft,assets -q '.isDraft, .assets[].name' 2>/dev/null); then
+            missing=$(for f in "${names[@]}"; do grep -qxF "$f" <<< "$info" || echo "$f"; done)
+            if [ "$(sed -n 1p <<< "$info")" = true ]; then
+              echo "$tag is a draft left by a cut run – deleted and made again."
+              gh release delete "$tag" --yes
+            elif [ -z "$missing" ]; then
+              echo "$tag is already published – bump the version in package.json to release a new one."
+              exit 0
+            else
+              commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" -q .sha)
+              if [ "$commit" = "$GITHUB_SHA" ]; then
+                echo "$tag lacks" $missing "– its files uploaded again."
+                gh release upload "$tag" "${names[@]/#/dist/}" --clobber
+              else
+                echo "::warning::Wydanie $tag (commit $commit) nie ma:" $missing "– ten przebieg zbudował inny commit, nic nie zmieniono. Uruchom ponownie przebieg CI commita $commit."
+              fi
+              exit 0
+            fi
           fi
           # The notes take in the versions never published since the last release (a red CI on main – 1.6.5).
           last=$(gh release view --json tagName -q .tagName 2>/dev/null | sed 's/^v//' || true)
           node scripts/release-notes.mjs "$version" ${last:+--since "$last"} > notes.md
-          mkdir -p dist
-          cp release/Financial-Intel-portable.exe release/Financial-Intel-Setup.exe dist/
-          (cd dist && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt)
           prerelease=""
           case "$version" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "v$version" --target "$GITHUB_SHA" --title "Financial Intel $version" --notes-file notes.md $prerelease \
-            dist/*.exe dist/SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Financial Intel $version" --notes-file notes.md $prerelease \
+            "${names[@]/#/dist/}"
       # A build of a pull request to try out before merging.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ success() && !cancelled() }}
         continue-on-error: true
         with:
@@ -598,35 +642,3 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
-
-  # The .ipa and the AltStore source go to the release the verdict published (once per version). Its condition names both
-  # jobs: a test job skipped for a tested tree (T567) would skip it through `verdict` otherwise.
-  ios-release:
-    name: Wydanie – plik .ipa i źródło AltStore
-    needs: [verdict, ios]
-    if: ${{ !cancelled() && needs.verdict.result == 'success' && needs.ios.result == 'success' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .node-version
-      - uses: actions/download-artifact@v4
-        with:
-          name: Financial-Intel-ipa-${{ github.sha }}
-          path: dist
-      - name: Attach to v<version>
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if ! gh release view "v$version" > /dev/null 2>&1; then echo "v$version not published – nothing to attach."; exit 0; fi
-          if gh release view "v$version" --json assets -q '.assets[].name' | grep -qx 'Financial-Intel.ipa'; then echo "v$version has its .ipa already."; exit 0; fi
-          node scripts/release-notes.mjs "$version" > notes.md
-          node scripts/altstore-source.mjs "$version" dist/Financial-Intel.ipa "$GITHUB_REPOSITORY" notes.md > dist/altstore.json
-          gh release download "v$version" -p SHA256SUMS.txt -D dist --clobber
-          (cd dist && sha256sum Financial-Intel.ipa >> SHA256SUMS.txt && cat SHA256SUMS.txt)
-          gh release upload "v$version" dist/Financial-Intel.ipa dist/altstore.json dist/SHA256SUMS.txt --clobber

@@ -12,6 +12,12 @@ zapisana” – dawny wpis podaje tylko liczbę uwag; „brak zapisu” – wpis
 
 | PR | Wersja / grupa | Rundy (poziom, zakres: uwagi – wagi; poprawione / na później) |
 | --- | --- | --- |
+| #88 | G6 CI, bezpieczeństwo, dokumenty (bez wersji) | R1 xhigh, całość: 10 – important 1; istotne poprawione · R2 xhigh: 11 – important 4; poprawione · R3 (sesja główna): 1, poprawione z testem |
+| #87 | 1.24.5 (G5 telefon: ekrany i start) | R1 xhigh, całość: 8 – important 1 · nit 7; poprawione 8 · R2 xhigh: 9 – important 2 · pre_existing 1 · nit 6; poprawione 9 · R3 xhigh: 5 – important 3 · pre_existing 1 · nit 1; poprawione 3, na później 2 |
+| #86 | 1.24.4 (G4 import) | R1 xhigh, całość: 9 – important 3 · nit 6; poprawione 7 · R2 xhigh: 10 – important 1 · pre_existing 1 · nit 8; poprawione 2, na później 8 |
+| #85 | 1.24.3 (G3 pieniądze) | R1 max, całość: 3 – important 1 · pre_existing 1 · nit 1; poprawione 3 · R2 max: 3 – pre_existing 1 · nit 2; poprawione 1, na później 2 |
+| #84 | 1.24.2 (G2 dane między urządzeniami) | R1 xhigh, całość: 7 – important 2 · pre_existing 3 · nit 2; poprawione 7 · R2 xhigh: 9 – important 3 · pre_existing 2 · nit 4; poprawione 9 · R3 xhigh: 15 – important 4 · pre_existing 3 · nit 8; poprawione 11, na później 4 |
+| #83 | 1.24.1 (G1 pilne) | R1 max, całość: 6 – important 1 · pre_existing 1 · nit 4; poprawione 4, na później 1 · R2 max: 2 – pre_existing 1 · nit 1; poprawione 2 |
 | #81 | 1.24.0 (dokowanie ICTTJ, zapisy w tle) | R1 max, całość: 9 – important 2 · nit 7; poprawione 9 · przegląd całości `src/mobile` R1 xhigh: 9 – important 4 · pre_existing 4 · nit 1; poprawione 9 (T615–T619) |
 | #80 | 1.23.0 (ekrany iD + iE) | R1 high, całość: 8 – important 4 · nit 4; poprawione 8 · R2 – poprawki sprawdzone testami |
 | #79 | 1.22.0 (odporność telefonu) | R1 xhigh, całość: 13 – important 7 · pre_existing 2 · nit 4; poprawione 12, na później 1 · R2 xhigh: 6 important, poprawione · R3 xhigh: 8 important, poprawione |

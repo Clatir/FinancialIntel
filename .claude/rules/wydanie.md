@@ -45,13 +45,19 @@ paths:
   `windows-build`, `.ipa`, werdykt i wydanie (ok. 6 min). PR i bieg ręczny nigdy nie pomijają.
 - Aktualizacje: wzór ICTTJ (GitHub Releases, SHA-256, portable i instalator); repozytorium publiczne (D61), token GitHub
   per komputer w `safeStorage` tylko na wypadek prywatnego.
-- Node do budowania ≥ 22.12, przypięty w `.node-version` (jak ICTTJ, `scripts/check-node.mjs`); `build-windows.cmd` bez
-  wymagań co do Node.
+- Node do budowania ≥ 22.12, przypięty w `.node-version` (jak ICTTJ, `scripts/check-node.mjs` – wersja **i** require(esm),
+  Node 20.19+ też zatrzymany, T703; `node-gate` 20.19 i 22.11); `build-windows.cmd` bez wymagań co do Node.
 
 - Nowa wersja = `version` w `package.json` + sekcja `## X.Y.Z` w `CHANGELOG.md` (notatki pokazywane w aplikacji; CI
   sprawdza `scripts/release-notes.mjs`). CHANGELOG czytaj tylko od góry (Read z `limit: 35`), nigdy całości (D103).
-- Wydanie publikuje `verdict` na `main` dla nowej wersji (z `SHA256SUMS.txt` w formacie Linuksa „<hex>  <nazwa>” –
-  `parseChecksums` czyta też windowsowe „<hex> *<nazwa>”), potem `ios-release` dołącza `.ipa` i `altstore.json`.
+- Wydanie publikuje `verdict` na `main` dla nowej wersji jednym `gh release create` (T701): `.exe`, `.ipa` z `ios` tego
+  samego biegu, `altstore.json` i `SHA256SUMS.txt` (format Linuksa „<hex>  <nazwa>” – `parseChecksums` czyta też
+  windowsowe „<hex> *<nazwa>”). Szkic po przerwanym biegu jest usuwany i tworzony od nowa; brakujące pliki uzupełnia tylko
+  bieg commita tagu. Adres źródła AltStore (`releases/latest/download/altstore.json`) zmienia tylko decyzja D.
+- **Łańcuch dostaw (T704):** `permissions: contents: read` workflow, zapis tylko w jobie, który go potrzebuje;
+  akcje przypięte do pełnego SHA z komentarzem `# vX.Y.Z` (bez gołych tagów); `actions/checkout` w jobie z zapisem –
+  `persist-credentials: false`. Playwright w CI: `forbidOnly` i reporter `tests/playwright-nonempty.ts` (pusty shard =
+  błąd, T700) – pilnuje `ci-shape.test.ts`.
   Czerwony dowolny job na `main` (także iPhone) = brak wydania – po scaleniu sprawdź CI `main`.
 - PR grupy scalam sam (D71), gdy CI jest zielone (job „Wynik CI i wydanie”), nie ma konfliktu ani otwartych uwag i nic
   nie czeka na decyzję użytkownika. Pełna procedura: skill `etap`.

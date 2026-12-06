@@ -11,6 +11,8 @@ export default defineConfig({
   timeout: 30 * 60_000,
   expect: { timeout: 15_000 },
   workers: 1,
+  // Never in CI; there, like every configuration, it would refuse a `test.only` (C-1, T700).
+  forbidOnly: !!process.env.CI,
   reporter: [['list']],
   // One folder per run: several runs of the audit go at once (one per area) and each cleans its own folder at start.
   outputDir: join(LAB, 'test-results', process.env.FI_AUDIT_OUT ?? String(process.pid))

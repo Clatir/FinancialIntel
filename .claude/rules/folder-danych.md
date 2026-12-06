@@ -63,6 +63,15 @@ paths:
   wyjście z aplikacji – w limicie wyjścia (`quitBy`; proces kończy się zaraz potem, usunięcie w tle by nie doszło). Błąd
   heartbeatu nie jest połykany – w logu na początku i końcu serii, seria per folder (zamknięcie ją kończy).
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
+  Kosz (`moveToBin`, `datastore/trash.ts`, T706) nigdy nie przechodzi w usunięcie na stałe: plik chwilowo trzymany –
+  ponowienia, Kosz odmawia (dysk bez Kosza) – plik zostaje, `TrashRefusedError` mówi to sam (`discardCopy` go nie opakowuje).
+  Konflikt: „Zachowaj oryginał” przy odmowie – nic nie zapisane, wersja kopii zostaje w historii (B44; `drop` przy pełnej
+  historii zgubiłby najstarszą) i komunikat to mówi; „Zachowaj kopię” / „Scal” – Kosz zawsze po zapisie (przed nim
+  nieudany zapis zostawiłby wybraną wersję tylko w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
+  (`change`, `settingsWritten`) – `conflictDecision` w main wysyła ją do okna (log raz). Ponowna próba bez nowych migawek
+  (`newestIs`) i bez ponownego zapisu, gdy oryginał ma już wybraną treść (`sameContentAs`) – tylko Kosz.
+- Kanały historii (okno i telefon) wołają `DataStore.history*` – rodzaj tylko kolekcja albo `fi`, id i powód zwykłe
+  (`historyKindOf` / `historyIdOf` / `historyReasonOf`, `HistoryRequestError`, T705); `RecordHistory.dir()` odmawia też.
 - **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt
   z `withRetry`; ten sam `stat` nic nie mówi, gdy plik ma zniknąć – usunięcie, przywrócenie, stary plik zmiany daty – albo
   czas pliku jest zgrubny, `coarseTime`: wtedy też odczyt i hash; tak samo `loadFile` – plik zgłoszony przez obserwatora
@@ -79,7 +88,7 @@ paths:
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
   dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
-  w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`); zmiany z drugiego komputera rozstrzygane paczką –
+  w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`; telefon – po pełnej synchronizacji, `telefon-sync.md`); zmiany z drugiego komputera rozstrzygane paczką –
   okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).
 - Zamykanie: `flushSaves` w rundach, zapisy w tle wstrzymane (`holding`); pytanie o niezapisane podaje przyczynę
   (`unsavedQuestion`), main loguje ją przed pytaniem.

@@ -90,16 +90,16 @@ Claude'a, bez testów użytkownika na telefonie.
 | IP12 | Meldunki – wszystkie (pary przelewów, duplikaty) | 1 h | iC |
 | IP13 | Plan miesiąca – edycja: pensja, koperty, łupy, „pokryj z koperty…”, plan kampanii | 1,5–2 h | iC |
 | IP14 | Radar – edycja: pożyczki, spłaty, boje, „Zaplanuj przelew własny” | 1–1,5 h | iC |
-| IP15 | Dokowanie z ICTTJ (tylko gdy folder danych ICTTJ jest na OneDrive – do decyzji przed iD) | 1,5–2 h | iD |
-| IP16 | Ładownia – pełna | 1,5 h | iD |
-| IP17 | Mapa gwiezdna – pełna | 1 h | iD |
-| IP18 | Dowództwo | 1 h | iE |
-| IP19 | Wywiad | 1,5–2 h | iE |
+| IP15 | Dokowanie z ICTTJ (folder danych ICTTJ na OneDrive wykrywany sam – D109; bez niego dokowanie na PC) – wydane w 1.24.0 | 1,5–2 h | iD |
+| IP16 | Ładownia – pełna – wydane w 1.23.0 | 1,5 h | iD |
+| IP17 | Mapa gwiezdna – pełna – wydane w 1.23.0 | 1 h | iD |
+| IP18 | Dowództwo – wydane w 1.23.0 | 1 h | iE |
+| IP19 | Wywiad – wydane w 1.23.0 | 1,5–2 h | iE |
 | ~~IP20~~ | ~~Raporty z PDF i eksportem~~ – zostają na PC (D92) | – | – |
-| IP21 | Kreator startu (propozycja: bez niego – budżet startuje na PC; do decyzji przed iE) | 1 h | iE |
-| IP22 | Ustawienia (bez folderu i kopii) | 1,5–2,5 h | iE |
+| IP21 | Kreator startu – bez niego, budżet startuje na PC (D109, T594) | 1 h | iE |
+| IP22 | Ustawienia (bez folderu i kopii) – wydane w 1.23.0 | 1,5–2,5 h | iE |
 | ~~IP23~~ | ~~Synchronizacja pełna~~ – zostaje na PC (D92) | – | – |
-| IP24 | Zapisy w tle z telefonu (zamrażanie dni gry, cele ICTTJ) – do decyzji przed iE | 0,5–1 h | iE |
+| IP24 | Zapisy w tle z telefonu (zamrażanie dni gry, cele ICTTJ) – tak (D109), wydane w 1.24.0 | 0,5–1 h | iE |
 
 Ograniczenia iOS (IP-L): L1 bez globalnego skrótu, zasobnika, autostartu, folderu Pobrane i odłączanych paneli; L2
 powiadomienia z danych ostatniego otwarcia; L4 pierwsze pobranie dużego folderu – kilka minut; L5 synchronizacja wymaga
@@ -112,8 +112,8 @@ sieci (bez niej – kopia w telefonie); L6 test na iPhonie po stronie użytkowni
 | iA Okręt w kieszeni | IP0.1–IP0.5, IP1, IP2 | Opus 5.5 · max | 7,5–10,5 h | 11 h | 1.13.0 |
 | iB Wachta | IP3–IP7 – wersja towarzysząca gotowa | Opus 5.5 · max | 2–2,5 h | 3 h | 1.14.0 |
 | iC Dziennik i kurs | IP11–IP14 | Opus 5.5 · max | 5–6,5 h | 7 h | 1.15.0 |
-| iD Ładownia i gwiazdy | IP15–IP17 | Opus 5.5 · max | 4–4,5 h | 5 h | 1.16.0 |
-| iE Dowództwo | IP18, IP19, IP21, IP22, IP24 | Opus 5.5 · max | 5,5–7,5 h | 8 h | 1.17.0 |
+| iD Ładownia i gwiazdy | IP15–IP17 | Opus 5.5 · max | 4–4,5 h | 5 h | 1.23.0 (IP16–IP17), 1.24.0 (IP15) |
+| iE Dowództwo | IP18, IP19, IP21, IP22, IP24 | Opus 5.5 · max | 5,5–7,5 h | 8 h | 1.23.0 (IP18, IP19, IP22), 1.24.0 (IP24); IP21 odpada |
 | | **Razem** | | **24–31,5 h** | **34 h** | |
 
 **iA – gotowe, gdy**

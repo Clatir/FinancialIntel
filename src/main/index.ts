@@ -15,7 +15,7 @@ import type { AnyRecord } from '@shared/records'
 import type { SettingsFile } from '@shared/schema'
 import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateTokenState } from '@shared/update'
 import { ConfigStore, backupDirsAfter, changeTray, earlierBackupDirsOf, publicConfig, type TrayPatch } from './config'
-import { ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
+import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
 import { initLog, log } from './log'
@@ -23,6 +23,7 @@ import { importBackup, listBackups, manualBackup, runBackups, type DataSource } 
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
 import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
 import { describeProgress, untilAborted } from './datastore/progress'
+import { moveToBin } from './datastore/trash'
 import { htmlToPdf } from './export/pdf'
 import { writeXlsx } from './export/xlsx'
 import type { XlsxSheet } from '@shared/export/xlsx'
@@ -385,7 +386,10 @@ function conflictVersions(seen: unknown): ConflictVersions | undefined {
   return typeof sides.canonical === 'number' && typeof sides.copy === 'number' ? { canonical: sides.canonical, copy: sides.copy } : undefined
 }
 
-/** A conflict decided: a side changed meanwhile (AP-27) refuses – the window gets the versions as they are now. */
+/**
+ * A conflict decided: a side changed meanwhile (AP-27) refuses – the window gets the versions as they are now; the kept
+ * version written and a file of the pair refused by the bin (T706) – the window gets the write, the user the bin's word.
+ */
 async function conflictDecision(s: DataStore, decide: () => Promise<ChangeSet | null>): Promise<void> {
   try {
     sendFrom(s, await decide())
@@ -393,19 +397,20 @@ async function conflictDecision(s: DataStore, decide: () => Promise<ChangeSet | 
     if (e instanceof ConflictChangedError) {
       log('info', `konflikt: wersja zmieniła się od pokazanej – decyzja odrzucona (${e.detail})`)
       sendFrom(s, e.change)
+    } else if (e instanceof ConflictBinError) {
+      log('warn', `konflikt: wybrana wersja zapisana, Kosz nie przyjął pliku pary (${e.message})`)
+      sendFrom(s, e.change)
     }
     throw e
   }
 }
 
-async function trash(absPath: string): Promise<void> {
-  try {
-    await shell.trashItem(absPath)
-  } catch {
-    // Removable or network drives may have no recycle bin; a file held for a moment (OneDrive, an antivirus) – retried
-    // (`fs.rm` retries only recursive removals by itself).
-    await withRetry(() => fs.rm(absPath, { force: true }))
-  }
+/**
+ * A problem file or a conflict's copy to the bin (review M-7, T706): a file held for a moment (OneDrive, an antivirus) is tried
+ * again; one the bin never takes (a drive without a bin) stays in the folder with `TrashRefusedError` – never removed for good.
+ */
+function trash(absPath: string): Promise<void> {
+  return moveToBin(absPath, (p) => shell.trashItem(p))
 }
 
 /** The daily backup in progress (one at a time). */
@@ -944,7 +949,8 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
     try {
       return await fn(...(args as A))
     } catch (e) {
-      log('error', channel, e)
+      // A decision written and a file left by the bin is said by `conflictDecision` already (a warning) – not twice.
+      if (!(e instanceof ConflictBinError)) log('error', channel, e)
       throw e
     }
   })

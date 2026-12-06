@@ -20,8 +20,8 @@ paths:
 
 Szczegóły: `telefon-sync.md` (lustro, synchronizacja, logowanie) i `telefon-ekrany.md` (ekrany, dotyk, checklista UX).
 Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.12.2026: 46 potwierdzonych błędów, w tym
-1 critical) – RD przeniósł `src/mobile` z FI @ adfd8dd, więc są w FI prawdopodobnie do dziś. Przed pracą w module sprawdź
-je w kodzie; poprawka zawsze z testem (lista do wdrożenia: `docs/postep.md`, kolejka).
+1 critical) – RD przeniósł `src/mobile` z FI @ adfd8dd. Pułapki 1–5 i 7–9 wdrożone w 1.22.0–1.24.5 (lista kontrolna:
+`telefon-sync.md`); przy zmianie w tej części sprawdź je w kodzie, poprawka zawsze z testem.
 
 - Zasada: renderer komputera bez zmian – telefon dostarcza `window.fi` (`host/host.ts` `PhoneHost` implementuje `FiApi`)
   i ekrany telefonu (`app/`); ekrany komputera dostosowują się przez `CompactContext` (`components/compact.ts`).
@@ -41,13 +41,17 @@ je w kodzie; poprawka zawsze z testem (lista do wdrożenia: `docs/postep.md`, ko
   **Atrapa jest zbyt grzeczna (RD T4373):** pierwsza instalacja na prawdziwym OneDrive padła mimo zielonych testów –
   przed wydaniem nowych ekranów raz skrypt kontrolny na prawdziwym koncie (wzór RD
   `docs/przeglad-telefonu-testy/graph-sprawdz.mjs`: kod urządzenia, odczyty + 2 foldery testowe), wyniki do `docs/iphone.md`.
+  Kod urządzenia wymaga w Entra „Zezwalaj na przepływy klienta publicznego” – tylko na czas skryptu, potem wyłącz;
+  aplikacja (PKCE, `financialintel://auth`) go nie potrzebuje (`docs/iphone.md`, T712).
 - Instalacja i wydanie: `docs/iphone.md`; CI `ios` (`.ipa`, E2E w WebKit), `ios-sim` (start w symulatorze, linia
-  `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj), `ios-release` (`.ipa`, `altstore.json`); kroki z
+  `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj); `.ipa` i `altstore.json` publikuje `verdict` razem z `.exe` (T701); kroki z
   `xcodebuild … | tail` tylko z `shell: bash` (pipefail – inaczej błąd budowy znika w potoku, RD P-43). Plan grup iA–iE
   i pozycje IP… w `docs/plan.md`.
-- **AltStore i wersje (RD D861, D810, P-44):** „Podpis ważny do …” i powiadomienie dzień przed wygaśnięciem; ostrzeżenie
-  „na komputerze nowsza wersja” (RD `PHONE_SUPPORT_FROM`); instrukcja bez „Sideload .ipa” (brak odnowień). Własna
-  aktualizacja ekranów bez AltStore (RD D833) – później, ale zaplanuj `minNative`.
+- **AltStore i wersje (RD D861, D810, P-44) – w FI jeszcze nie ma (sprawdzone w `src/`):** „Podpis ważny do …”
+  i powiadomienia dzień przed wygaśnięciem podpisu (AltStore odnawia go sam, gdy komputer z AltServerem jest w sieci),
+  ostrzeżenia „na komputerze nowsza wersja” (RD `PHONE_SUPPORT_FROM`), `minNative`; ani w kolejce, ani w planie. Gdy
+  wejdą, opisz je tu jako istniejące. Instrukcja bez „Sideload .ipa” (brak odnowień) – `docs/iphone.md`. Własna
+  aktualizacja ekranów bez AltStore (RD D833) – później.
 - Przed wydaniem dużej grupy telefonu – przegląd całości (skill `etap`).
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (sekcje „iA”–„iC”) i rejestry decyzji (D92, D93 w `docs/decyzje.md`, T305–T311 w `docs/decyzje-techniczne*.md`).

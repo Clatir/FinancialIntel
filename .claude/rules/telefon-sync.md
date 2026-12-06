@@ -21,10 +21,10 @@ paths:
   poza `.presence/` (`mirrored` w `sync/engine.ts`).
 - Testy harmonogramu i pierwszej kopii: bramka na delcie, nie czekanie na czas (`testy.md`).
 
-## Pułapki z RegulatedDay – w FI prawdopodobnie do dziś (sprawdź w kodzie, poprawka z testem)
+## Pułapki z RegulatedDay – lista kontrolna (1–5, 7–9 wdrożone 1.22.0–1.24.5; 6 sprawdź w kodzie)
 1. **Martwe połączenie IndexedDB (RD P-1 critical, T4403, T4421):** iOS zabija w tle proces sieciowy WebKit, uchwyt
-   `IDBDatabase` umiera, zapisy znikają, a szybki wpis mówi „zapisano”. FI `vfs/idb.ts`: jedno `openPhoneDb`, bez
-   `onclose`. Wzorzec: wymienialny uchwyt, `onclose` / `UnknownError` → jedno ponowne otwarcie, `onPersistError`,
+   `IDBDatabase` umiera, zapisy znikają, a szybki wpis mówi „zapisano”. FI (`vfs/idb.ts`, 1.22.0): wymienialny uchwyt,
+   `onclose` / `UnknownError` → jedno ponowne otwarcie, `onPersistError`,
    polski `StorageError`, `retry()` po powrocie. Test: atrapa z `dead = true` (RD `tests/mobile/fakeIdb.ts`,
    `idb-reopen.test.ts`).
 2. **Nieudana paczka zapisu IDB (RD P-3, T4400, T4401, T4419):** odrzucone ścieżki wracają do `pending`; `deltaLink`

@@ -11,7 +11,13 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   workers: 1,
   retries: windowsCi ? 1 : 0,
+  // A `test.only` left in a file fails CI, and so does a part (`--shard`) without a single test (C-1, T700).
+  forbidOnly: !!process.env.CI,
   // Locally dots only – a line per test fills Claude's context (T529); CI keeps the full list.
-  reporter: windowsCi ? [['list'], ['json', { outputFile: 'test-results/e2e-report.json' }]] : process.env.CI ? [['list']] : [['dot']],
+  reporter: windowsCi
+    ? [['list'], ['json', { outputFile: 'test-results/e2e-report.json' }], ['./tests/playwright-nonempty.ts']]
+    : process.env.CI
+      ? [['list'], ['./tests/playwright-nonempty.ts']]
+      : [['dot']],
   outputDir: 'test-results'
 })

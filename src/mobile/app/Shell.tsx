@@ -21,6 +21,8 @@ import { Toasts } from '@renderer/components/Toasts'
 import { RemoteChangesDialog } from '@renderer/features/sync/RemoteChangesDialog'
 import { GuardDialog } from '@renderer/features/operations/OperationEditor'
 import { DockingDialog } from '@renderer/features/dock/DockingDialog'
+import { WindowBoundary } from '@renderer/app/WindowBoundary'
+import { WINDOW_GUARDS } from '@renderer/app/windowGuards'
 import { QuickApp } from '@renderer/features/quick/QuickApp'
 import { PAGES } from '@renderer/features/screens/pages'
 import { IconGear, IconInbox } from '@renderer/components/icons'
@@ -339,10 +341,19 @@ export function Shell() {
         </main>
         <BottomNav tab={tab} page={route.page} />
         <QuickSheet />
-        <RemoteChangesDialog />
-        <GuardDialog />
-        <DockingDialog />
-        <Toasts />
+        {/* Each in its own boundary (R2-4, T707): one failing is closed with a toast – never the whole shell's error screen. */}
+        <WindowBoundary {...WINDOW_GUARDS.remote}>
+          <RemoteChangesDialog />
+        </WindowBoundary>
+        <WindowBoundary {...WINDOW_GUARDS.guard} resetKey={tab}>
+          <GuardDialog />
+        </WindowBoundary>
+        <WindowBoundary {...WINDOW_GUARDS.docking}>
+          <DockingDialog />
+        </WindowBoundary>
+        <WindowBoundary {...WINDOW_GUARDS.toasts}>
+          <Toasts />
+        </WindowBoundary>
         {phase === 'ready' && <NoticePlanner />}
       </div>
     </CompactContext.Provider>

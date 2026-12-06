@@ -399,3 +399,71 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   za którą jest więcej (maska; z lewej zza przyklejonej pierwszej kolumny). Tabela z miesiącami w kolumnach
   (`data-scroll-end` – „Wydatki w czasie”) otwiera się przy najnowszym miesiącu i wraca do niego, gdy zmienia się liczba
   kolumn (3 → 12 mies.); przesunięta palcem zostaje.
+- **T700** (06.12.2026, C-1) E2E w CI: `forbidOnly: !!process.env.CI` we wszystkich konfiguracjach Playwright (także
+  `playwright.audyt.config.ts`); w CI reporter `tests/playwright-nonempty.ts` (`onEnd` → `failed`, gdy przebieg albo
+  część `--shard` nie ma ani jednego testu – Playwright kończy pusty shard kodem 0). `--pass-with-no-tests` nigdzie.
+  Pilnuje `ci-shape.test.ts`, reporter – `playwright-nonempty.test.ts`.
+- **T701** (06.12.2026, C-2, RD T4840, T4346) Wydanie jednym `gh release create` w `verdict`: oba `.exe`, `.ipa` z joba
+  `ios` tego samego biegu (artefakt `Financial-Intel-ipa-<sha>`), `altstore.json` i `SHA256SUMS.txt`; job `ios-release`
+  usunięty – `releases/latest` nigdy nie jest bez `altstore.json`, `.ipa` innego commita do wydania nie trafia. Istniejące
+  `v<wersja>`: szkic (przerwany `create`) – usuwany i tworzony od nowa; opublikowane z kompletem – nic; bez pliku – całość
+  ponownie (`--clobber`) tylko, gdy tag wskazuje `GITHUB_SHA`, inaczej ostrzeżenie. Adres źródła AltStore bez zmian
+  (`releases/latest/download/altstore.json`); stałe wydanie `altstore` (RD T4345) zmieniłoby adres – wymaga decyzji D.
+- **T702** (06.12.2026, C-2) `SHA256SUMS.txt` liczone raz z trzech programów (`Setup`, `portable`, `.ipa`) w jednym
+  kroku – bez pobierania i dopisywania (`--clobber`) sum komputera; notatki `altstore.json` jak dotąd (sekcja wersji, bez
+  `--since`). Atrapa `gh` w `ci-shape.test.ts`: nowa wersja, szkic, komplet, brak pliku (ten sam i inny commit).
+- **T703** (06.12.2026, C-5) `scripts/check-node.mjs` wymaga Node ≥ 22.12 (`engines` vitest 5, electron 44,
+  @capacitor/cli) **i** require(esm) niewyłączonego – Node 20.19+ ma require(esm), a i tak jest zatrzymany. `node-gate`
+  w CI: macierz 20.19.0 i 22.11.0. Test `tests/unit/check-node.test.ts` (skrypt na podstawionym `process`). R1 G6: dobra
+  wersja z wyłączonym require(esm) (`--no-experimental-require-module`) – osobny komunikat z wartością `NODE_OPTIONS`.
+- **T704** (06.12.2026, C-6) Łańcuch dostaw CI: `permissions: contents: read` na poziomie workflow (zapis tylko `verdict`,
+  `actions: read` – `same-tree`); każda akcja przypięta do pełnego SHA z komentarzem wersji (te same commity co dotychczasowe
+  tagi: checkout v5.1.0, setup-node v5.0.0, upload-artifact v4.6.2, download-artifact v4.3.0; podbicie = nowy SHA i
+  komentarz); `actions/checkout` w jobie z zapisem z `persist-credentials: false` (gh bierze `GH_TOKEN`).
+- **T705** (06.12.2026, M-1) Kanały historii (`historyList` / `Read` / `Deleted` / `Keep` / `Restore` – okno przez IPC
+  i telefon przez `PhoneHost`) sprawdza `DataStore` przed jakimkolwiek plikiem: rodzaj tylko z `COLLECTIONS` + `fi`
+  (`historyDeleted` – bez `fi`), id `[0-9A-Za-z_-]{1,64}` (też `record.id` w `historyKeep`), powód z listy
+  `HistoryReason` (część nazwy pliku); inaczej `HistoryRequestError` („Odmowa: nieznany rodzaj wpisu w historii.” itd.).
+  `RecordHistory.dir()` i `deleted()` odmawiają tak samo (obrona w głąb; `snapshot` – wersja niezapisana, w logu). Nazwa
+  wersji spoza wzorca – jak dotąd brak wersji (`null`), nie błąd.
+- **T706** (06.12.2026, M-7) Kosz nigdy nie przechodzi w usunięcie na stałe: `moveToBin` (`main/datastore/trash.ts`)
+  ponawia `shell.trashItem` po 250 / 750 / 1500 ms (plik chwilowo trzymany – OneDrive, antywirus), plik, którego już nie
+  ma – nic do przeniesienia; Kosz, który dalej odmawia (dysk sieciowy, wymienny, za długa ścieżka), zostawia plik
+  z `TrashRefusedError`: „Nie udało się przenieść pliku <nazwa> do Kosza – plik został w folderze (dysk bez Kosza albo
+  plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.” `discardCopy` przekazuje go
+  bez opakowania. Bezpieczniej niż „usunięty na stałe” ze słowem: plik problemu (uszkodzony, nowszej wersji) nie ma wersji
+  w historii; na dysku bez Kosza konflikt rozstrzyga się usunięciem kopii w Eksploratorze. R1 G6 (`resolveOne`): „Zachowaj
+  kopię” / „Scal” – Kosz zostaje po zapisie (Kosz przed zapisem: nieudany zapis zostawiłby wybraną wersję tylko w Koszu),
+  odmowa → `ConflictBinError` („Wybrana wersja została zapisana.” + słowo Kosza) ze zmianą zapisu (`settingsWritten`),
+  `conflictDecision` ją wysyła i loguje raz (`handle` jej nie powtarza); pozostałe pliki pary próbowane dalej, w paczce
+  ustawienia idą z jej zmianą, reszta grupy czeka jak po błędzie. R2 G6: „Zachowaj oryginał” przy odmowie zostawia wersję
+  kopii w historii (B44 – `drop` przy 40 wersjach gubił najstarszą, a komunikat każe usunąć kopię w Eksploratorze):
+  „Wersja kopii została zachowana w historii wpisu.” + słowo Kosza. Ponowna próba: wersja równa najnowszej w historii nie
+  jest zapisywana drugi raz (`newestIs`), oryginał z już wybraną treścią (bez stempli – `sameContentAs`) – bez migawki
+  i zapisu, tylko Kosz.
+- **T707** (06.12.2026, R2-4) Globalne części okna poza granicą ekranu – na komputerze pasek nad ekranem, paski
+  komunikatów, paleta, dokowanie, awans, pytanie o zamrożenie, stan w zasobniku, panele mostka w osobnych oknach,
+  ściągawka, zmiany z drugiego komputera, „Zmienić operację?”, toasty; na telefonie te z nich, które ma – każda we własnej
+  `WindowBoundary` (`app/WindowBoundary.tsx`, wpisy `app/windowGuards.ts`). Błąd widoku: zamknięcie w jej sklepie (jak
+  „×” / „Anuluj” / „Później”), toast „<część> zamknięta po błędzie widoku (<przyczyna>). Dane na dysku nie zostały
+  naruszone.” i rysowanie od nowa; część, która pada znowu przed dobrym narysowaniem, zostaje schowana (bez pętli; R2 G6
+  niżej); bez zamknięcia (pasek, paski komunikatów, panele) – schowana, pasek i paski wracają ze
+  zmianą ekranu (`resetKey`). Przycięcie notatki ICTTJ (sam wyzwalacz) – poza krokiem. R1 G6: błąd przy pierwszym
+  rysowaniu to pierwszy błąd (zamknięcie i jedno rysowanie od nowa); zasobnik zamyka `setTrayStatus(null)` (błąd
+  połknięty). R2 G6: „znowu” (po tym rysowaniu, przed dobrym) porzuca kolejkę części (`onGiveUp`, domyślnie `onClose`;
+  „Zmienić operację?” – wszystkie czekające jak „Anuluj”, nic nie czeka do końca sesji – `ASK_WAITING`), jeden toast
+  „<część> do ponownego uruchomienia aplikacji – widok pada znowu (<przyczyna>).”, część schowana. Dobre rysowanie
+  zeruje flagi dopiero znacznik `Drawn` (efekt po efektach części, z timerem kasowanym przy odmontowaniu) – w
+  `componentDidUpdate` błąd w `useEffect` (zasobnik) liczył się jako pierwszy: pętla zamknięć i toastów. R3 G6: część z `resetKey` (pytanie „Zmienić operację?” – ekran / karta telefonu) wraca przy zmianie ekranu, toast mówi „do zmiany ekranu”.
+
+- **T710** (06.12.2026, Z-4–Z-6) Dokumenty zgodne z kodem: CLAUDE.md „Etapy”, `plan.md` (iD / iE wydane w 1.23.0–1.24.0,
+  IP21 odpada), `specyfikacja.md` (kopie 14 / 8 / 5 / 10, `scheduled/` i `imports/`, CI od T531, rozdział o telefonie),
+  reguły: zapisy w tle także z telefonu (`dane.md`, `folder-danych.md`); „Podpis ważny do …”, `minNative` i ostrzeżenie
+  o nowszej wersji opisane jako nieistniejące (`telefon.md`).
+- **T711** (06.12.2026, Z-5) Osłona podwójnego dotknięcia 900 ms (`tapGuard.ts`, T581 / T598) zostaje, zapisana w
+  `telefon-ekrany.md` jako świadome odstępstwo od `useHeldBusy` z RD; zapis dłuższy niż 900 ms nie jest chroniony
+  (czasu zapisu na telefonie nie mierzono).
+- **T712** (06.12.2026, Z-7) `docs/iphone.md`: rejestracja w Entra bez „przepływów klienta publicznego” – logowanie to kod
+  autoryzacji z PKCE i przekierowaniem `financialintel://auth` (`auth.ts`); przełącznik tylko na czas skryptu kontrolnego
+  z kodem urządzenia (Z-2), potem wyłączony (R1 G6, zgodnie z `telefon.md`). Niesprawdzone na prawdziwym Entra – razem
+  z Z-2 (skrypt na prawdziwym OneDrive).
