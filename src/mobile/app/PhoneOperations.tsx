@@ -2,10 +2,10 @@
  * Operacje on the phone (IP3, IP4, IP11): the computers' list as cards – the search, the month, the accounts, the
  * categories and the marks of the list's filter (`features/operations/state.ts`, stored on this phone like on a
  * computer), the sums; a tap opens the computers' editor over the whole screen, „+ Nowa” a new operation in it.
- * „Zaznacz” ticks with a tap and shows the computer's bar of changes (T311); the saved views in the filters' sheet; the
- * visible list's export goes to iOS's sharing.
+ * „Zaznacz” ticks with a tap: the ticked in one line under the list, the computer's bar of changes in a sheet from the
+ * bottom (T311, X-1 – D112 Q8); the saved views in the filters' sheet; the visible list's export goes to iOS's sharing.
  */
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { addMonths, warsawNow } from '@shared/calc/dates'
 import { MARK_LABEL, OPERATION_MARKS, amountTone, marksOf, matchesFilter, narrows, noNarrowing, sortOperations, sumOperations, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
@@ -16,6 +16,8 @@ import { useRecordList } from '@renderer/store/records'
 import { useMinute } from '@renderer/store/fleet'
 import { plnText, signedPln } from '@renderer/components/fields'
 import { Empty, cx } from '@renderer/components/ui'
+import { Modal } from '@renderer/components/Modal'
+import { useFocusTrap } from '@renderer/components/trap'
 import { monthLabel, periodLabel } from '@renderer/lib/format'
 import { useMarkFlags } from '@renderer/features/sensors/state'
 import { useMembers } from '@renderer/features/household/actions'
@@ -93,7 +95,22 @@ function OperationsList() {
   }, [all, deferred, cats, accounts, fi, drafts, flags])
   const sums = useMemo(() => sumOperations(rows), [rows])
   const scrollRef = useRef<HTMLDivElement>(null)
-  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => CARD, overscan: 12 })
+  // The month, the sums, „Zaznacz” and the evening's report scroll away with the list (X-5, T696): the cards start below
+  // them in the same scroll – the virtual list counts from there.
+  const headRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const [listTop, setListTop] = useState(0)
+  useLayoutEffect(() => {
+    const head = headRef.current
+    if (!head) return
+    const measure = () => setListTop(listRef.current?.offsetTop ?? head.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(head)
+    return () => watch.disconnect()
+  }, [])
+  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => CARD, overscan: 12, scrollMargin: listTop })
   const [filters, setFilters] = useState(false)
   // Ticking (F11 on the phone): a tap ticks instead of opening; the computer's bar of changes under the list.
   const [picking, setPicking] = useState(false)
@@ -111,84 +128,126 @@ function OperationsList() {
   const active = filter.accounts.length + filter.categories.length + filter.marks.length + (otherFilters(filter) ? 1 : 0)
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-operations">
-      <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-panel px-3 py-2">
-        <div className="flex items-center gap-2">
-          <input
-            type="search"
-            className="input h-[36px] min-w-0 flex-1 text-[14px]"
-            placeholder="Szukaj: nazwa, notatka, kwota, #tag"
-            value={filter.query}
-            onChange={(e) => setFilter({ query: e.target.value })}
-            data-testid="operations-search"
-          />
-          <button className={cx('btn h-[36px] px-3 text-[13px]', active > 0 && 'border-accent/60 text-accent')} onClick={() => setFilters(true)} data-testid="phone-operations-filters">
-            Filtry{active ? ` · ${active}` : ''}
-          </button>
-          <button className="btn btn-accent h-[36px] px-3 text-[13px]" onClick={() => newOperation()} data-testid="operation-new">
-            + Nowa
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
-          <button className="btn btn-ghost h-[32px] w-[40px] text-[16px]" aria-label="Poprzedni miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, -1) } })} data-testid="operations-prev-month">
-            ‹
-          </button>
-          <button className="btn h-[32px] min-w-0 flex-1 justify-center text-[13px]" onClick={() => setFilter({ period: month ? { kind: 'all' } : { kind: 'month', month: warsawNow().month } })} data-testid="operations-period" title="Cała historia albo bieżący miesiąc">
-            {periodLabel(filter.period)}
-          </button>
-          <button className="btn btn-ghost h-[32px] w-[40px] text-[16px]" aria-label="Następny miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, 1) } })} data-testid="operations-next-month">
-            ›
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] text-muted" data-testid="operations-sums">
-          <span>
-            Operacje <span className="num text-fg-strong">{rows.length}</span>
-          </span>
-          <span>
-            Wpływy <span className="num text-up">{signedPln(sums.inflow)} zł</span>
-          </span>
-          <span>
-            Wydatki <span className="num text-fg-strong" data-testid="operations-outflow">{plnText(-sums.outflow)} zł</span>
-          </span>
-          {shown && (
-            <button className="text-accent underline-offset-2 hover:underline" onClick={showStoredFilter} data-testid="operations-stored-filter">
-              mój filtr
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          <button className={cx('btn h-[30px] px-3 text-[12.5px]', picking && 'border-accent/60 text-accent')} onClick={() => pick(!picking)} aria-pressed={picking} data-testid="phone-operations-pick">
-            {picking ? 'Zakończ zaznaczanie' : 'Zaznacz'}
-          </button>
-          {picking && (
-            <button className="btn h-[30px] px-3 text-[12.5px]" disabled={!tickable.length} onClick={() => tickOperations(tickable, !allTicked)} data-testid="phone-operations-pick-all">
-              {allTicked ? 'żadna' : 'wszystkie'}
-            </button>
-          )}
-          <span className="flex-1" />
-          <ExportVisible rows={rows} view={view} />
-        </div>
+      {/* The search, the filters and „+ Nowa” stay over the list; the rest of the header scrolls with it (X-5). */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-2" data-testid="operations-head">
+        <input
+          type="search"
+          className="input h-[36px] min-w-0 flex-1 text-[14px]"
+          placeholder="Szukaj: nazwa, notatka, kwota, #tag"
+          value={filter.query}
+          onChange={(e) => setFilter({ query: e.target.value })}
+          data-testid="operations-search"
+        />
+        <button className={cx('btn h-[36px] px-3 text-[13px]', active > 0 && 'border-accent/60 text-accent')} onClick={() => setFilters(true)} data-testid="phone-operations-filters">
+          Filtry{active ? ` · ${active}` : ''}
+        </button>
+        <button className="btn btn-accent h-[36px] px-3 text-[13px]" onClick={() => newOperation()} data-testid="operation-new">
+          + Nowa
+        </button>
       </div>
-      {/* The evening's report (F13): „Dopisz”, „Dziś bez wydatków”, „Przypomnij” – the evening notice's tap leads here. */}
-      <EveningReport />
       <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto" data-testid="operations-list">
-        {rows.length === 0 ? (
-          <Empty>{all.length ? 'Brak operacji dla wybranych filtrów.' : 'Brak operacji – dodaj szybkim wpisem albo „+ Nowa”.'}</Empty>
-        ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-            {virtualizer.getVirtualItems().map((v) => {
-              const t = rows[v.index] as Transaction
-              return <Card key={t.id} t={t} top={v.start} view={view} picking={picking} />
-            })}
+        <div ref={headRef}>
+          <div className="flex flex-col gap-2 border-b border-line bg-panel px-3 py-2" data-testid="operations-tools">
+            <div className="flex items-center gap-2">
+              <button className="btn btn-ghost h-[32px] w-[40px] text-[16px]" aria-label="Poprzedni miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, -1) } })} data-testid="operations-prev-month">
+                ‹
+              </button>
+              <button className="btn h-[32px] min-w-0 flex-1 justify-center text-[13px]" onClick={() => setFilter({ period: month ? { kind: 'all' } : { kind: 'month', month: warsawNow().month } })} data-testid="operations-period" title="Cała historia albo bieżący miesiąc">
+                {periodLabel(filter.period)}
+              </button>
+              <button className="btn btn-ghost h-[32px] w-[40px] text-[16px]" aria-label="Następny miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, 1) } })} data-testid="operations-next-month">
+                ›
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] text-muted" data-testid="operations-sums">
+              <span>
+                Operacje <span className="num text-fg-strong">{rows.length}</span>
+              </span>
+              <span>
+                Wpływy <span className="num text-up">{signedPln(sums.inflow)} zł</span>
+              </span>
+              <span>
+                Wydatki <span className="num text-fg-strong" data-testid="operations-outflow">{plnText(-sums.outflow)} zł</span>
+              </span>
+              {shown && (
+                <button className="text-accent underline-offset-2 hover:underline" onClick={showStoredFilter} data-testid="operations-stored-filter">
+                  mój filtr
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <button className={cx('btn h-[30px] px-3 text-[12.5px]', picking && 'border-accent/60 text-accent')} onClick={() => pick(!picking)} aria-pressed={picking} data-testid="phone-operations-pick">
+                {picking ? 'Zakończ zaznaczanie' : 'Zaznacz'}
+              </button>
+              {picking && (
+                <button className="btn h-[30px] px-3 text-[12.5px]" disabled={!tickable.length} onClick={() => tickOperations(tickable, !allTicked)} data-testid="phone-operations-pick-all">
+                  {allTicked ? 'żadna' : 'wszystkie'}
+                </button>
+              )}
+              {/* X-1: while ticking the export steps aside – the header in one row less, the list stays in sight. */}
+              {!picking && (
+                <>
+                  <span className="flex-1" />
+                  <ExportVisible rows={rows} view={view} />
+                </>
+              )}
+            </div>
           </div>
-        )}
-      </div>
-      {picking && (
-        <div className="max-h-[45%] shrink-0 overflow-y-auto" data-testid="phone-bulk">
-          <BulkBar visible={rows} />
+          {/* The evening's report (F13): „Dopisz”, „Dziś bez wydatków”, „Przypomnij” – the evening notice's tap leads here. */}
+          <EveningReport />
         </div>
-      )}
+        <div ref={listRef}>
+          {rows.length === 0 ? (
+            <Empty>{all.length ? 'Brak operacji dla wybranych filtrów.' : 'Brak operacji – dodaj szybkim wpisem albo „+ Nowa”.'}</Empty>
+          ) : (
+            <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+              {virtualizer.getVirtualItems().map((v) => {
+                const t = rows[v.index] as Transaction
+                return <Card key={t.id} t={t} top={v.start - listTop} view={view} picking={picking} />
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+      {picking && <TickedBar visible={rows} />}
       {filters && <FiltersSheet onClose={() => setFilters(false)} />}
     </div>
+  )
+}
+
+/**
+ * X-1 (D112 Q8, T689): the ticked under the list in one line – their count and sum, „Zmień…”; the computer's bar of changes
+ * (category, who finances, account, kind, date, delete, „Odznacz”) in a sheet from the bottom. The list keeps the screen
+ * on a small iPhone (375×667, also at 130 % text) – the bar of fields under it left it one card.
+ */
+function TickedBar({ visible }: { visible: readonly Transaction[] }) {
+  const ticked = useOperationsUi((s) => s.ticked)
+  const [open, setOpen] = useState(false)
+  // Only what the list shows (as the computer's bar): an operation that left it is not counted.
+  const shown = visible.filter((t) => ticked[t.id])
+  const n = shown.length
+  // Nothing ticked any more („Odznacz”, a change that left the list): the sheet goes, the next tick does not reopen it.
+  useEffect(() => {
+    if (!n) setOpen(false)
+  }, [n])
+  if (!n) return null
+  const sum = shown.reduce((s, t) => s + t.amount, 0)
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-2 border-t border-accent/50 bg-raised px-3 py-1" data-testid="phone-bulk">
+        <span className="min-w-0 flex-1 text-[12.5px] leading-tight text-fg-strong" data-testid="phone-bulk-count">
+          Zaznaczone: {n} · <span className="num whitespace-nowrap">{signedPln(sum)} zł</span>
+        </span>
+        <button className="btn btn-accent h-[36px] shrink-0 px-4 text-[13px]" onClick={() => setOpen(true)} data-testid="phone-bulk-open">
+          Zmień…
+        </button>
+      </div>
+      {open && (
+        <Modal title="Zmień zaznaczone" onClose={() => setOpen(false)} testId="phone-bulk-sheet">
+          <BulkBar visible={visible} />
+        </Modal>
+      )}
+    </>
   )
 }
 
@@ -259,10 +318,15 @@ function FiltersSheet({ onClose }: { onClose: () => void }) {
   const accounts = useAccounts().filter((a) => !a.archived || filter.accounts.includes(a.id))
   const mains = cats.mains.filter((c) => !c.archived || filter.categories.includes(c.id))
   const others = otherFilters(filter)
+  // U-7 (T693): a dialog for a screen reader, the focus inside while it is open and back on „Filtry” after.
+  const box = useRef<HTMLDivElement>(null)
+  useFocusTrap(box)
   return (
-    <div className="phone-sheet fixed inset-0 z-40 flex flex-col bg-bg" data-testid="phone-filters">
+    <div ref={box} tabIndex={-1} className="phone-sheet fixed inset-0 z-40 flex flex-col bg-bg outline-none" role="dialog" aria-modal aria-labelledby="phone-filters-title" data-testid="phone-filters">
       <div className="flex h-[48px] shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
-        <span className="flex-1 text-[15px] font-medium text-fg-strong">Filtry operacji</span>
+        <span id="phone-filters-title" className="flex-1 text-[15px] font-medium text-fg-strong">
+          Filtry operacji
+        </span>
         <button
           className="btn h-[36px] px-3 text-[13px]"
           onClick={() => {

@@ -55,7 +55,8 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
   const compact = useContext(CompactContext)
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[11.5px]">
+      {/* The months run left to right: on the phone the table opens at the newest one (`data-scroll-end`, X-8). */}
+      <table className="w-full text-[11.5px]" data-scroll-end="">
         <thead>
           <tr className="text-dim">
             <th className="py-0.5 pr-2 text-left font-normal">Kategoria</th>

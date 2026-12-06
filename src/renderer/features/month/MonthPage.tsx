@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addMonths, warsawNow } from '@shared/calc/dates'
 import { glossaryOf } from '@shared/glossary'
 import { energyAfterLimit, type FleetState } from '@shared/calc/fleet'
@@ -20,7 +20,7 @@ import { navigate, toast } from '../../store/ui'
 import { AmountField, amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
-import { Badge, Empty, Panel, cx } from '../../components/ui'
+import { Badge, CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { Modal } from '../../components/Modal'
 import { IconBack, IconCheck, IconNext } from '../../components/icons'
 import { dayLabel, monthGenLabel, monthLabel, plDate } from '../../lib/format'
@@ -70,6 +70,7 @@ export function MonthPage() {
   const own = plans.find((p) => p.month === month) ?? null
   const goalRecords = useRecordList('goals')
   const [year, setYear] = useState(false)
+  const compact = useContext(CompactContext)
   const [sankeyView, setSankeyView] = useState<SankeyView>('money')
   // The tanks' and the goals' installments, the loot given to the month and the envelopes' extras as the engine took them
   // (N11, F15, F28); a month ahead – as the engine will take them from its state now (AP-11: the tanks catching up within
@@ -114,15 +115,37 @@ export function MonthPage() {
   const ratesSkipped = month <= current && split != null && split.rates.items.length === 0 && goalRecords.some((g) => !g.archived && !g.achievedAt && !!g.deadline)
   if (!fleet || !categories) return <Empty>Wczytywanie…</Empty>
 
+  // The plan's tools and the inherited plan's note: under the title on a computer; on the phone they scroll away with the
+  // content (X-5, T696) – the title and the month's arrows stay, the screen is the plan's.
+  const tools = (
+    <>
+      <button className={cx('btn h-[22px]', year && 'border-accent/60 text-accent')} aria-pressed={year} onClick={() => setYear(!year)} title="Plan kampanii: pensja i koperty na 12 miesięcy roku" data-testid="month-year-toggle">
+        Plan kampanii
+      </button>
+      <span className="text-[11.5px] text-muted" data-testid="month-source">
+        {own ? 'plan tego miesiąca' : plan ? 'plan odziedziczony' : 'brak planu – wpisz pensję'}
+      </span>
+      {/* The plan's earlier versions – also the one set aside when two computers changed it (N18). */}
+      {own && <HistoryButton kind="months" id={own.id} current={own} small />}
+    </>
+  )
+  // A month without a plan of its own uses the latest earlier one (UX-48) – said, with what a change does.
+  const inherited =
+    !own && plan ? (
+      <div className="shrink-0 border-b border-line bg-hover px-4 py-1.5 text-[12px] text-muted" data-testid="month-inherited" data-from={plan.month}>
+        Ten miesiąc korzysta z planu {monthGenLabel(plan.month)} – zmiana pensji albo koperty utworzy własny plan tego miesiąca.
+      </div>
+    ) : null
+
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-month">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2">
         <h1 className="text-[15px] font-medium text-fg-strong">Plan miesiąca</h1>
-        <div className="flex items-center gap-1">
+        <div className={cx('flex items-center gap-1', compact && 'min-w-0 flex-1')}>
           <button className="btn btn-ghost h-[24px] px-1" onClick={() => setMonth(addMonths(month, -1))} title="Poprzedni miesiąc" data-testid="month-prev">
             <IconBack size={14} />
           </button>
-          <span className="w-[150px] text-center text-[13px] text-fg-strong" data-testid="month-label">
+          <span className={cx('text-center text-[13px] text-fg-strong', compact ? 'min-w-0 flex-1' : 'w-[150px]')} data-testid="month-label">
             {monthLabel(month)}
           </span>
           <button className="btn btn-ghost h-[24px] px-1" onClick={() => setMonth(addMonths(month, 1))} title="Następny miesiąc" data-testid="month-next">
@@ -134,23 +157,19 @@ export function MonthPage() {
             </button>
           )}
         </div>
-        <button className={cx('btn h-[22px]', year && 'border-accent/60 text-accent')} aria-pressed={year} onClick={() => setYear(!year)} title="Plan kampanii: pensja i koperty na 12 miesięcy roku" data-testid="month-year-toggle">
-          Plan kampanii
-        </button>
-        <span className="text-[11.5px] text-muted" data-testid="month-source">
-          {own ? 'plan tego miesiąca' : plan ? 'plan odziedziczony' : 'brak planu – wpisz pensję'}
-        </span>
-        {/* The plan's earlier versions – also the one set aside when two computers changed it (N18). */}
-        {own && <HistoryButton kind="months" id={own.id} current={own} small />}
+        {!compact && tools}
       </div>
       <NewerNote show={planNewer} />
-      {/* A month without a plan of its own uses the latest earlier one (UX-48) – said, with what a change does. */}
-      {!own && plan && (
-        <div className="shrink-0 border-b border-line bg-hover px-4 py-1.5 text-[12px] text-muted" data-testid="month-inherited" data-from={plan.month}>
-          Ten miesiąc korzysta z planu {monthGenLabel(plan.month)} – zmiana pensji albo koperty utworzy własny plan tego miesiąca.
-        </div>
-      )}
-      <div className="min-h-0 flex-1 overflow-auto">
+      {!compact && inherited}
+      <div className="min-h-0 flex-1 overflow-auto" data-testid="month-scroll">
+        {compact && (
+          <>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2" data-testid="month-tools">
+              {tools}
+            </div>
+            {inherited}
+          </>
+        )}
         <StartStrip
           steps={startStrip({
             today,

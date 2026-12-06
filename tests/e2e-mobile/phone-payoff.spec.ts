@@ -1,6 +1,7 @@
 // AP-41 (R2, T480): the taken loans' payoff plan on the phone's Radar – the computer's panel on the screen's width (the
 // Radar is the computer's screen, D98 adds nothing phone-only): an overpayment counts, the interest goes to OneDrive.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
@@ -40,7 +41,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.17.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

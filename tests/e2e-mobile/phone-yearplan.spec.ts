@@ -1,7 +1,8 @@
 // U-2 (review 1.24.0, G1-2, T621): the year plan on the phone. „»” (copy onto the rest of the year) is a visible button
 // beside the field – never an overlay: a finger on the field's middle only edits it (a later month's own plan stays),
 // a finger on „»” copies, with „Cofnij”.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
@@ -33,7 +34,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.1-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

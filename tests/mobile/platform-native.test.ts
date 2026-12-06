@@ -8,7 +8,9 @@ const native = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   /** The plugin's own (English) rejection – a build without `FiNative`. */
   reject: null as string | null,
-  registered: [] as string[]
+  registered: [] as string[],
+  /** iOS's delivered notifications removed (review R1 of G5 – signing out). */
+  clearedDelivered: 0
 }))
 
 vi.mock('@capacitor/core', () => ({
@@ -27,7 +29,9 @@ vi.mock('@capacitor/core', () => ({
     }
   }
 }))
-vi.mock('@capacitor/local-notifications', () => ({ LocalNotifications: { addListener: async () => ({ remove: async () => undefined }) } }))
+vi.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: { addListener: async () => ({ remove: async () => undefined }), removeAllDeliveredNotifications: async () => void native.clearedDelivered++ }
+}))
 vi.mock('@capacitor/app', () => ({ App: { addListener: async () => ({ remove: async () => undefined }) } }))
 vi.mock('@capacitor/browser', () => ({ Browser: { open: async () => undefined, close: async () => undefined, addListener: async () => ({ remove: async () => undefined }) } }))
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Filesystem: {} }))
@@ -41,6 +45,7 @@ beforeEach(() => {
   native.keychain = new Map()
   native.reject = null
   native.registered = []
+  native.clearedDelivered = 0
   vi.stubGlobal('window', { __FI_PHONE_TEST__: { version: '1.22.0' }, addEventListener: () => undefined })
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
   vi.stubGlobal('document', { addEventListener: () => undefined })
@@ -78,5 +83,20 @@ describe('pęk kluczy przez FiNative', () => {
     native.isNative = false
     const p = await platform()
     expect(p.secret).toBeUndefined()
+  })
+})
+
+describe('powiadomienia dostarczone (przegląd R1 G5 – wylogowanie)', () => {
+  it('iPhone: clearDelivered zdejmuje wszystkie dostarczone (LocalNotifications.removeAllDeliveredNotifications)', async () => {
+    const p = await platform()
+    await p.notifications.clearDelivered()
+    expect(native.clearedDelivered).toBe(1)
+  })
+
+  it('przeglądarka: clearDelivered nic nie robi', async () => {
+    native.isNative = false
+    const p = await platform()
+    await expect(p.notifications.clearDelivered()).resolves.toBeUndefined()
+    expect(native.clearedDelivered).toBe(0)
   })
 })

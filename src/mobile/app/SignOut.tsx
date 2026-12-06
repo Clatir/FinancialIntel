@@ -4,6 +4,9 @@
  * („Wyloguj – N zmian przepadnie”, the number at that moment; none – „kopia folderu zniknie z telefonu”) with „Anuluj” beside
  * it, the second signs out (a run first sends what it can). More changes left after that run than the question said: asked
  * again with their number. No copy on the phone yet (the first connection) – one touch. A sign-out that fails says its cause.
+ *
+ * U-4 of the review of 1.24.0 (T684): the button stays in its place while it asks (disabled, `aria-expanded`) – the question comes
+ * after it, nothing beside it grows under the finger: a double tap's second touch lands on it, never on „Inny folder”.
  */
 import { useState } from 'react'
 import { plural } from '@shared/format'
@@ -28,22 +31,24 @@ export function SignOutButton({ testId, className, danger, cancel, label = 'Wylo
       setGoing(false)
     }
   }
-  if (asked == null)
-    return (
-      <button
-        className={className}
-        disabled={going}
-        onClick={() => {
-          if (!hasCopy) void out(0)
-          else setAsked(pendingChanges())
-        }}
-        data-testid={testId}
-      >
-        {label}
-      </button>
-    )
+  const trigger = (
+    <button
+      className={className}
+      disabled={going || asked != null}
+      aria-expanded={hasCopy ? asked != null : undefined}
+      onClick={() => {
+        if (!hasCopy) void out(0)
+        else setAsked(pendingChanges())
+      }}
+      data-testid={testId}
+    >
+      {label}
+    </button>
+  )
+  if (asked == null) return trigger
   return (
     <>
+      {trigger}
       <button className={danger} disabled={going} onClick={() => void out(asked)} data-testid={`${testId}-confirm`}>
         {going ? 'Wylogowanie…' : `Wyloguj – ${lostText(asked)}`}
       </button>

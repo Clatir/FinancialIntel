@@ -1,7 +1,8 @@
 // The phone's log and course (iC, IP11–IP14): Operacje – ticking and the change of the ticked, a saved view, the export
 // given to iOS's sharing; Meldunki – pairs of transfers joined, duplicates merged; Plan miesiąca and Radar edited, sent
 // to OneDrive.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 import { pickCategory } from '../e2e/forms'
@@ -51,7 +52,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.15.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {
@@ -77,11 +77,13 @@ test('Operacje: zaznaczone dostają kategorię, widok zapisany, eksport CSV do u
   await connect(page)
   await page.getByTestId('phone-nav-operations').click()
   await expect(page.getByTestId('operation-row')).toHaveCount(2)
-  // Ticking: a tap ticks, the computer's bar of changes under the list.
+  // Ticking: a tap ticks, the ticked in one line under the list; „Zmień…” – the computer's bar of changes in a sheet (X-1).
   await page.getByTestId('phone-operations-pick').click()
   await page.getByTestId('phone-operations-pick-all').click()
   await expect(page.locator('[data-testid="operation-row"][data-ticked="1"]')).toHaveCount(2)
-  const bulk = page.getByTestId('phone-bulk')
+  await expect(page.getByTestId('phone-bulk-count')).toContainText('Zaznaczone: 2')
+  await page.getByTestId('phone-bulk-open').click()
+  const bulk = page.getByTestId('phone-bulk-sheet')
   await expect(bulk.getByTestId('operations-bulk-count')).toContainText('Zaznaczone: 2')
   await pickCategory(bulk, 'operations-bulk-category', FOOD)
   await bulk.getByTestId('operations-bulk-apply').click()

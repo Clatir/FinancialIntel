@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { QuickData, QuickResult, QuickTemplate } from '@shared/api'
 import { addDays, inClockWindow, warsawNow } from '@shared/calc/dates'
 import { energyAfter } from '@shared/calc/fleet'
@@ -15,7 +15,7 @@ import { hashTags, tagKey, withoutHashTags, withTags } from '@shared/calc/tags'
 import { quickPartLines, quickShareAs, quickSurplusInput, restToChoose, senderOwn } from '@shared/calc/quick'
 import { debtShares, evenShares, surplusView, type SurplusAs, type SurplusShare, type SurplusView } from '@shared/calc/household'
 import { AMOUNT_MASK, AmountField, DateField, plnText, setAmountsHidden, TimeField } from '../../components/fields'
-import { LimitHint, Segmented, cx } from '../../components/ui'
+import { CompactContext, LimitHint, Segmented, cx } from '../../components/ui'
 import { ownsEscape } from '../../components/AnchoredList'
 import { IconClose } from '../../components/icons'
 import { api } from '../../lib/api'
@@ -118,9 +118,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /**
  * The quick entry window (spec, „Szybki wpis”): an expense, an income or a purchase a household member finances in a few keys –
  * the amount, the officer's category, the account, the time; today's energy after it before saving; a split receipt;
- * the captain's log from the threshold and the quiet hours' confirmation. Enter saves, Esc closes.
+ * the captain's log from the threshold and the quiet hours' confirmation. Enter saves, Esc closes. On the phone (a sheet –
+ * `CompactContext`, U-3 / X-3, D112 Q9): no words of keys, „Zapisz i następny” a button of the footer.
  */
 export function QuickApp() {
+  const compact = useContext(CompactContext)
   const [data, setData] = useState<QuickData | null>(null)
   const [d, setD] = useState<QuickDraft>(() => blank(null))
   const [lines, setLines] = useState<Line[]>([])
@@ -136,6 +138,16 @@ export function QuickApp() {
   const loanRef = useRef(loan)
   loanRef.current = loan
   const [nightOk, setNightOk] = useState(false)
+  // X-2 (T690): the quiet hours' refusal on the phone shows the log – its block scrolled into sight, the note focused
+  // when empty (the form's end was under a small iPhone's screen, the save looked dead).
+  const logRef = useRef<HTMLDivElement>(null)
+  const logNoteRef = useRef<HTMLInputElement>(null)
+  const [reveal, setReveal] = useState<{ note: boolean } | null>(null)
+  useLayoutEffect(() => {
+    if (!reveal) return
+    if (reveal.note) logNoteRef.current?.focus({ preventScroll: true })
+    logRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [reveal])
   // Sending, or saved and closing (B51): no second save until the window opens again.
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
@@ -547,7 +559,11 @@ export function QuickApp() {
       }
     }
     if (share && !shareComplete(share, d.amount)) return refuse(share.mode === 'percent' ? 'Procenty osób muszą dać razem 100 %.' : 'Kwoty innych osób przekraczają całość.')
-    if (night && (!nightOk || !d.logNote.trim())) return refuse('Cisza nocna: potwierdź zakup i wpisz krótko, dlaczego teraz.')
+    if (night && (!nightOk || !d.logNote.trim())) {
+      refuse('Cisza nocna: potwierdź zakup i wpisz krótko, dlaczego teraz.')
+      if (compact) setReveal({ note: !d.logNote.trim() })
+      return
+    }
     // Others' money in a member's transfer (D81, D102 – `quickPartLines`): debts first, surplus with its chosen kind.
     const parts = d.kind === 'income' && d.household ? quickPartLines(through, shares, shareAs) : []
     // A loan's part (D100): with an amount, within the inflow beside the others' parts.
@@ -562,7 +578,7 @@ export function QuickApp() {
     // „Plan czy impuls” only where the log asks – of my own part (AP-19); Alt+P / Alt+I may be pressed before the amount
     // is known (AP-20).
     void api.quickAdd({ ...d, impulse: asks ? d.impulse : null, folder: data.folder ?? null, splits: d.kind !== 'income' && !share && lines.length > 1 ? lines : [], share: d.kind !== 'income' ? share : null, shares: parts, loanPart } satisfies QuickDraft)
-  }, [busy, data, d, lines, share, night, nightOk, shares, shareAs, through, askRest, payer, money, asks, loan, loanNow])
+  }, [busy, data, d, lines, share, night, nightOk, shares, shareAs, through, askRest, payer, money, asks, loan, loanNow, compact])
 
   // Enter blurs the field first (its value goes into the draft), then saves the draft as rendered after that.
   const saveRef = useRef(save)
@@ -630,6 +646,15 @@ export function QuickApp() {
       window.removeEventListener('keydown', onKey)
     }
   }, [])
+
+  /** „Zapisz i następny” of the phone: as Ctrl+Enter – the field being typed in applies its value first, then the save. */
+  const saveNext = () => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    setTimeout(() => {
+      if (refused.current) refused.current = false
+      else saveRef.current(true)
+    }, 0)
+  }
 
   /** A fresh form (F7: „Wyczyść” of a draft kept from the last opening). */
   const clear = () => {
@@ -704,7 +729,8 @@ export function QuickApp() {
         <span className="flex-1" />
         <button
           className="btn btn-ghost h-[22px] px-1 [-webkit-app-region:no-drag]"
-          title="Zamknij (Esc)"
+          title={compact ? undefined : 'Zamknij (Esc)'}
+          aria-label="Zamknij"
           onClick={() => {
             kept.current.at = Date.now()
             void api.quickClose()
@@ -1066,7 +1092,7 @@ export function QuickApp() {
             </div>
           </Row>
           {(asks || night) && (
-            <div className={cx('flex flex-col gap-1 border-l-2 pl-2', night ? 'border-accent' : 'border-line-strong')} data-testid="quick-log">
+            <div ref={logRef} className={cx('flex flex-col gap-1 border-l-2 pl-2', night ? 'border-accent' : 'border-line-strong')} data-testid="quick-log">
               <span className="label">Dziennik kapitański</span>
               {asks && (
                 <div className="flex items-center gap-2" data-testid="quick-impulse" data-state={d.impulse ?? 'none'}>
@@ -1081,12 +1107,14 @@ export function QuickApp() {
                     ]}
                     aria-label="Plan czy impuls"
                   />
-                  <span className="text-[11px] text-dim" data-testid="quick-impulse-keys">
-                    Alt+P / Alt+I
-                  </span>
+                  {!compact && (
+                    <span className="text-[11px] text-dim" data-testid="quick-impulse-keys">
+                      Alt+P / Alt+I
+                    </span>
+                  )}
                 </div>
               )}
-              <input className="input" value={d.logNote} onChange={(e) => set({ logNote: e.currentTarget.value })} maxLength={500} placeholder={night ? 'Zakup w ciszy nocnej – dlaczego teraz?' : 'Krótko: skąd ten zakup?'} data-testid="quick-log-note" />
+              <input ref={logNoteRef} className="input" value={d.logNote} onChange={(e) => set({ logNote: e.currentTarget.value })} maxLength={500} placeholder={night ? 'Zakup w ciszy nocnej – dlaczego teraz?' : 'Krótko: skąd ten zakup?'} data-testid="quick-log-note" />
               <LimitHint length={d.logNote.length} max={500} />
               {night && (
                 <label className="flex items-center gap-1.5 text-[11.5px] text-muted">
@@ -1099,9 +1127,10 @@ export function QuickApp() {
           {preview && <div className="flex flex-col gap-0.5 border border-line bg-raised px-2 py-1.5 text-[12px] text-muted" data-testid="quick-preview">{preview}</div>}
         </div>
       )}
-      <div className="flex shrink-0 items-center gap-2 border-t border-line px-3 py-2">
+      <div className={cx('flex shrink-0 items-center gap-2 border-t border-line px-3 py-2', compact && 'flex-wrap')}>
         {msg && (
-          <span className={cx('min-w-0 flex-1 truncate text-[11.5px]', msg.ok ? 'text-fg-strong' : msg.info ? 'text-fg' : 'text-accent')} data-testid="quick-message" data-kind={msg.ok ? 'ok' : msg.info ? 'info' : 'refusal'}>
+          // The phone: the whole sentence in its lines above the buttons (X-2 – a refusal cut at „dlac…”).
+          <span className={cx('min-w-0 text-[11.5px]', compact ? 'basis-full break-words leading-snug' : 'flex-1 truncate', msg.ok ? 'text-fg-strong' : msg.info ? 'text-fg' : 'text-accent')} data-testid="quick-message" data-kind={msg.ok ? 'ok' : msg.info ? 'info' : 'refusal'}>
             {msg.text}
             {msg.ok && series > 0 && (
               <span className="text-muted" data-testid="quick-series">
@@ -1112,7 +1141,14 @@ export function QuickApp() {
             )}
           </span>
         )}
-        {!msg && <span className="flex-1 text-[11px] text-dim">Enter – zapisz · Ctrl+Enter – zapisz i następny · Esc – zamknij</span>}
+        {!msg && !compact && <span className="flex-1 text-[11px] text-dim">Enter – zapisz · Ctrl+Enter – zapisz i następny · Esc – zamknij</span>}
+        {compact && <span className="flex-1" />}
+        {/* The phone has no Ctrl+Enter (D112 Q9, T692): the series of receipts (F7) from a button – saved, the sheet stays. */}
+        {compact && (
+          <button className="btn h-[26px]" disabled={!data || busy} onClick={saveNext} data-testid="quick-save-next">
+            Zapisz i następny
+          </button>
+        )}
         <button className="btn btn-accent h-[26px]" disabled={!data || busy} onClick={() => save()} data-testid="quick-save">
           Zapisz
         </button>

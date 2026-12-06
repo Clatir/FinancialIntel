@@ -288,3 +288,114 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   własny tekst – propozycja słowa). Pasek zaznaczonych: słowo ma osobny toast „Zapamiętano słowo …” z „Cofnij” (cofa
   tylko regułę, decyzje zaznaczonych zostają), toast „Ustawiono dla N.” bez dopisku o słowie; odmowa słowa – dalej
   w dopisku.
+- **T680** (06.12.2026, H-1) Start telefonu nie czeka na pierwszą kopię: `startPhone` puszcza przerwaną kopię w tle (`void
+  runFirstSync`), a `main.tsx` montuje ekrany obok startu (jak RD) – po tekście (T578), bez czekania na `startPhone`
+  (`mount(started)`, start nigdy nie odrzuca – porażka to ekran logowania z powodem). Okno (`Shell`) dopiero po końcu startu
+  i odczycie ustawień telefonu (`windowReady`: zgłaszanie użycia, `loadMachinePrefs` – ukryte kwoty od pierwszej klatki);
+  do tego „Uruchamianie…”. Ekran „Pobieranie przerwane” ma też „wyloguj” (bez kopii w toku – od razu).
+- **T681** (06.12.2026, H-4) Wylogowanie po usunięciu logowania: `Ctx.signedOut` (plan okna przed przeładowaniem nic nie
+  planuje – `planNotifications`), `notifications.plan([])` (anuluje wszystkie zaplanowane), z pamięci okna
+  `fi.phone.planned` i `fi.notify.sent` (`NOTICE_*_KEY` w `phone.ts`); porażka – konsola, wylogowanie idzie dalej. R1 G5: plany
+  jeden po drugim (`Ctx.planning`) – `signedOut` przed czekaniem na plan w toku, potem `plan([])` (lista planu w toku nie ląduje
+  po anulowaniu); `planNotifications` daje `false` po wylogowaniu (także gdy nastąpiło w trakcie) – `planAhead` (`notices.ts`) nie
+  zapisuje wtedy śladu; dostarczone też znikają (`notifications.clearDelivered` – natywnie `removeAllDeliveredNotifications`).
+  R2 G5: z `signedOut` okno nic nie pokazuje (`PhoneHost.silence` – `notify` bez `show`); plan w toku, anulowanie i zdjęcie
+  dostarczonych – każde najwyżej `SIGN_OUT_WAIT_MS` (`within`: wtyczka bez odpowiedzi nie trzyma wylogowania); dostarczone
+  zdejmowane jako ostatni krok przed `location.reload()`. R3 G5: czekanie na plan i anulowanie po kolei, każde z własnym
+  limitem; dostarczone zdejmowane też od razu po anulowaniu (zawieszony krok kopii ich nie trzyma); „Wróć” na przerwaną
+  pierwszą kopię po końcu przerwy OneDrive ją wznawia.
+- **T682** (06.12.2026, T-4, D112 Q10) Znak pełnej kopii `fi.phone.copied` (id folderu; tylko nad bazą, nie w pamięci):
+  po udanej pierwszej kopii i przy starcie z pełną kopią (kopie sprzed znaku). Start z bazą, wybrany folder ze znakiem,
+  a w bazie nic z kopii (`leftOver` – ani pliku, ani `lastPull`) – `copyGone`: ekran „Kopia folderu zniknęła”
+  (`copyGoneText`) z „Pobierz ponownie” (dopiero wtedy kopia; znak zdjęty – przerwana idzie dalej jak zwykła), „Inny
+  folder”, „wyloguj”; bez samoczynnego wznowienia. Znak znika z kopią porzuconą celowo (`forgetMirror`, wylogowanie,
+  czyszczenie `DROP_KEY`). R1 G5: start bez logowania (nowy iPhone z kopii zapasowej – wartości telefonu wróciły, pęk kluczy
+  i baza nie) też sprawdza znak – po zalogowaniu ekran „Kopia folderu zniknęła”, nie cichy ekran folderu (pierwsza kopia przy
+  starym znaku przerwana mówiłaby potem „zniknęła”).
+- **T683** (06.12.2026, U-4) „Inny folder” pamięta ekran, z którego przyszedł (`folderBack`: okno albo pierwsza kopia);
+  „Wróć” (`backFromFolder`) bez sieci, nie w trakcie wyboru (`busy`); znika, gdy `chooseFolder` usuwa kopię (inny folder,
+  kopia bez folderu – przed `forgetMirror`), i przy każdej pierwszej kopii. Pierwszy wybór folderu – bez „Wróć”.
+- **T684** (06.12.2026, U-4) `SignOutButton` przy pytaniu zostaje na swoim miejscu (wyłączony, `aria-expanded`), pytanie
+  i „Anuluj” idą za nim – nic obok nie rośnie pod palcem (drugie dotknięcie trafia w wyłączony przycisk, nie w „Inny
+  folder”). Bez `useArmEcho`: potwierdzenie nigdy nie zajmuje miejsca przycisku.
+- **T685** (06.12.2026, S-1) `capacitorHttp` (token: odnowienie w przebiegu, „Zaloguj w Microsoft”) z limitem jak
+  `fetchHttp`: natywnemu HTTP `connectTimeout` i `readTimeout` = `REPLY_MS` (bez nich Capacitor czeka 600 s) i niezależnie
+  od wtyczki własny zegar `REPLY_MS` + 1 s na 4 KiB treści → `TimeoutError` (późna odpowiedź wtyczki bez skutku). Przebieg,
+  „Wyloguj” i „Inny folder” czekają na martwe połączenie najwyżej tyle, co na zapytanie Graph (T574).
+- **T686** (06.12.2026, S-4) Przerwa po porażce (`pauseUntil`, `backoffMs` 10 / 30 / 60 / 120 s) wiąże wyzwalacze
+  automatyczne: takt nie pyta w przerwie ani w trakcie przebiegu, `kick()` planuje przebieg na jej koniec, przebieg
+  poproszony przez takt albo zmianę w trakcie przebiegu idzie po nim tylko, gdy ten się udał (`againPlanned`). Od razu:
+  powrót do przodu (poza `Retry-After` – T687), „Synchronizuj teraz”, tło, wylogowanie, inny folder. `RootGoneError` bez
+  własnego zegara – takt ponawia po przerwie (folder przywrócony z kosza wraca sam). Udany przebieg zeruje przerwy. R1 G5:
+  zaplanowany przebieg (`later`) trzyma wcześniejszy z terminów (kolejne zmiany go nie odsuwają), porażka zastępuje go końcem
+  przerwy; udany przebieg i `resume()` zerują `pauseUntil` / `throttledUntil`, a zmiana czekająca na koniec przerwy (`kicked`)
+  idzie po `debounceMs`. R2 G5: porażka logowania i `RootGoneError` też kasują zaplanowany przebieg (`unplan`).
+- **T687** (06.12.2026, S-4) `Retry-After` w całości: zapytanie czeka w sobie najwyżej `RETRY_WAIT_MAX_S` = 120 s (jak
+  dotąd); dłuższy kończy je od razu (przebieg nie stoi minut na „synchronizuję”), czas niesie `GraphError.retryAfterMs`
+  (429 / 503) – przerwa harmonogramu = dłuższa z przerwy i `Retry-After`, najwyżej `RETRY_AFTER_MAX_MS` = 15 min (nagłówek
+  godzin to usterka – następny przebieg usłyszy, ile czekać); w tym czasie i powrót do przodu czeka (`throttledUntil`).
+  Pierwsza kopia, odczyt ICTTJ i wybór folderu – błąd od razu zamiast 4 × 120 s. `Retry-After` jako data HTTP – jak dotąd
+  pomijany (Graph podaje sekundy). R1 G5: wczesny powrót tylko dla 429 / 503 – inny 5xx z `Retry-After` czeka najwyżej 120 s
+  i ponawia (jak dawniej). Pierwsza kopia z 429 / 503 i czasem (`askedWait`): `PhoneState.throttledUntil` – powrót do przodu
+  i sieć nie pytają przed nim; „Spróbuj ponownie” nieaktywny do tego czasu, obok „OneDrive prosi o przerwę – spróbuj po
+  HH:MM.” (`throttledText`: czas warszawski w górę do pełnej minuty). R2 G5: klient, którego czekań nic nie przerywa (`c.graph`
+  – wybór folderu, `probe` logowania), czeka na jedno zapytanie łącznie najwyżej `SCREEN_WAIT_MAX_S` = 30 s (`maxWaitS`; czekanie
+  ponad limit kończy zapytanie odpowiedzią, jaka przyszła – przerwy bez `Retry-After` 1 + 2 + 4 + 8 s się mieszczą); `withSleep`
+  (Sleeper) – bez limitu sumy. Pierwsza kopia po przerwie wznawia się sama na jej końcu (`planResume`; zegar kasuje nowa kopia
+  i porzucenie – `endFirstRun`: wylogowanie, inny folder; ich odmowa planuje go znowu); ten sam folder wybrany w przerwie – bez
+  zapytania, komunikat przerwy; „Spróbuj ponownie” wraca sam także po zegarze, który odpalił przed czasem (`whenPassed`,
+  `app/until.ts`).
+- **T688** (06.12.2026, T-3) E2E telefonu: `test` z `tests/e2e-mobile/page-errors.ts` – fixture `pageErrors` (`auto`)
+  zbiera `pageerror` od otwarcia strony i na końcu testu żąda pustej listy; specyfikacje nie biorą wartości z
+  `@playwright/test` (`tests/unit/e2e-mobile-errors.test.ts`); mechanizm sprawdza `phone-page-errors.spec.ts`
+  (`test.fail()`: wyjątek w tle, odrzucona obietnica). Tylko `pageerror` – `console.error` aplikacja pisze przy
+  spodziewanych porażkach (brak sieci). Pierwszy pełny przebieg (Chromium) bez błędów strony; WebKit – CI `ios`.
+- **T689** (06.12.2026, X-1, D112 Q8) „Zaznacz” w Operacjach telefonu: pod listą jedna linia `TickedBar`
+  (`PhoneOperations.tsx`, „Zaznaczone: N · suma zł” + „Zmień…”), pasek zmian komputera (`BulkBar`, bez zmian) w arkuszu
+  `Modal` „Zmień zaznaczone” (`phone-bulk-sheet`); arkusz znika, gdy nic nie jest zaznaczone (zmiana zbiorcza czyści
+  zaznaczenie jak na komputerze, „Odznacz”), wybory w nim nie przeżywają zamknięcia. Na czas zaznaczania CSV / Excel
+  schowane (nagłówek o rząd niższy). Pomiar 375×667: lista 70 → 324 px; przy 130 % 0 → 150 px.
+- **T690** (06.12.2026, X-2) Cisza nocna w szybkim wpisie na telefonie: odmowa w stopce w całości (bez `truncate`,
+  własny rząd nad przyciskami), blok „Dziennik kapitański” przewinięty do widoku (`scrollIntoView({ block: 'nearest' })`
+  w `useLayoutEffect` po odmowie), pole notatki z kursorem, gdy jest puste. Komputer bez zmian (`CompactContext`).
+- **T691** (06.12.2026, U-3 / X-3, D112 Q9) Bez słów klawiatury na telefonie: stopka skrótów i „Alt+P / Alt+I” szybkiego
+  wpisu tylko na komputerze, „×” wpisu z `aria-label="Zamknij"` (tytuł z „Esc” tylko na komputerze), Radar „Dotknij dnia”,
+  tytuły Mostka („Meldunki do rozpatrzenia”, „Wywiad”) bez skrótu, toast „zł” – `toggleHideAmounts({ keys: false })`:
+  „Kwoty ukryte – dotknij „•••” na pasku, by je pokazać.”. E2E `phone-g5-3.spec.ts` (`NO_KEYS` z `Alt+`).
+- **T692** (06.12.2026, D112 Q9) „Zapisz i następny” na telefonie: przycisk w stopce arkusza obok „Zapisz”
+  (`quick-save-next`), jak Ctrl+Enter – najpierw `blur` pola w toku, zapis z `andNext` (arkusz zostaje, świeży szkic tego
+  samego konta, dnia, rodzaju i tagów, „Dopisano: N”); odmowa pola wstrzymuje zapis (`refused`).
+- **T693** (06.12.2026, U-7) Dostępność telefonu: `Toggle` w Ustawieniach telefonu z `aria-label` (słowa wiersza), pole
+  godziny raportu wachty – „Godzina raportu wachty”, „zł” na pasku – `aria-label="Ukryj kwoty"`; arkusz filtrów Operacji
+  (`role="dialog"`, `aria-modal`, nazwa z tytułu) i otwarty arkusz szybkiego wpisu („Szybki wpis”; zamknięty – bez roli)
+  z `useFocusTrap` (szybki wpis – tylko otwarty, przez `SheetTrap`). Pole folderu w `Connect.tsx` – `aria-label="Folder
+  danych na OneDrive"` (R1 G5).
+- **T694** (06.12.2026, X-4, D112 Q12) Jedna liczba meldunków na telefonie: `PhoneInboxWatcher` publikuje do
+  `store/inboxCount` liczbę meldunków, które telefon rozpatruje (`isPhoneKind`) – Mostek („N meldunków ›”) i licznik
+  w menu czytają ją stamtąd, ekran mówi tę samą; meldunki komputera tylko w linii „Na komputerze: …” na końcu ekranu.
+- **T695** (06.12.2026, X-6, Q12) Kontrast przygaszonego tekstu na telefonie: `html[data-phone]` w `phone.css` bierze kolory
+  „Wyższego kontrastu” komputera (T259: `--color-dim` `#8a939e`, `--color-muted` `#9aa3ad`, bez większych czcionek) –
+  ≥ 4,5 : 1 na tle, panelu, podniesionym i podświetlonym; samo `dim` ≥ 4,5 musiałoby być jaśniejsze od `muted`
+  (`#7a838e` ma 4,27 na podświetlonym), więc oba, porządek fg > muted > dim zostaje. Komputer bez zmian (`@theme` ICTTJ).
+  Test tokenów `tests/unit/phone-contrast.test.ts` (też z `data-contrast='high'`).
+- **T696** (06.12.2026, X-5, Q12) Nagłówki zwijane przewijaniem na telefonie: w `compact` Plan miesiąca zostawia nad treścią
+  tytuł ze strzałkami miesiąca (etykieta miesiąca elastyczna – jedna linia na 375 px), a „Plan kampanii”, źródło planu,
+  historia i baner planu odziedziczonego są pierwszymi wierszami przewijanej treści (`month-scroll`, `month-tools`).
+  Operacje telefonu: nad listą tylko szukanie, „Filtry” i „+ Nowa”; miesiąc, sumy, „Zaznacz / CSV / Excel” i raport
+  wieczoru przewijają się z listą (`operations-tools` w `operations-list`; lista wirtualna liczy od nich przez
+  `scrollMargin`). Bez JS zwijania – przewinięcie do góry pokazuje wszystko.
+- **T697** (06.12.2026, X-7) Pola dotyku paska telefonu: `.phone-hit` (`phone.css`) – `::after` dobiera brakujące do 44 pt
+  po każdej stronie (`min(0px, (100% − 44px) / 2)`); pigułka synchronizacji i „zł” zostają `data-dense` i wyglądają jak
+  były, pola nie zachodzą na siebie (8 px odstępu).
+- **T698** (06.12.2026, X-9) Wykresy na telefonie: Killzones w `compact` obrócone (dni w poprzek, godziny w dół), komórka
+  46 px (rysowana 44), opisy 11 px; prognoza wieloletnia w `compact` rysowana na 340 px (skala ≥ 1), opisy 11 px, lata
+  co k-ty z ostatnim zawsze, ostatni wyrównany do prawej. Krzywa majątku (lightweight-charts – brak pustego miejsca przed
+  pierwszym słupkiem, etykieta ucinana): puste tygodnie (whitespace, etykiety `''` przez `tickMarkFormatter`) przed
+  pierwszym i tyle samo `rightOffset` za ostatnim – `leadWeeks` z szerokości pola wykresu, ponownie przy zmianie
+  rozmiaru; `data-left-room` dla testu. R1 G5: odczyt pod wykresem na pustych tygodniach przed pierwszym – pierwszy tydzień,
+  nie ostatni (`wealthShown`). R2 G5: tydzień palca tylko z punktami, na których go odczytano (`pointedAt`) – nowe punkty: ostatni.
+- **T699** (06.12.2026, X-8, Q12) Tabele telefonu: `app/tableEdges.ts` (`installTableEdges` w `PhoneApp.mount`) – jeden
+  obserwator `main table`: `data-more` (`left` / `right`) i `--first-col`; `phone.css` wygasza treść przy krawędzi,
+  za którą jest więcej (maska; z lewej zza przyklejonej pierwszej kolumny). Tabela z miesiącami w kolumnach
+  (`data-scroll-end` – „Wydatki w czasie”) otwiera się przy najnowszym miesiącu i wraca do niego, gdy zmienia się liczba
+  kolumn (3 → 12 mies.); przesunięta palcem zostaje.

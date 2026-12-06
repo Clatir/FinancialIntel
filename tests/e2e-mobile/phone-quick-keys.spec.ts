@@ -1,7 +1,8 @@
 // U-1 (review of 1.24.0, T620): the quick entry's sheet is mounted all the time on the phone (`Shell.tsx` – `QuickSheet`)
 // and keeps a draft closed with „×” (T582). Its keys (Enter saves, Esc closes, Alt+P / Alt+I) are its own only while the
 // sheet is open: an Enter in another screen's field never saves the hidden draft, an Esc there is the field's own.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
@@ -28,7 +29,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.1-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

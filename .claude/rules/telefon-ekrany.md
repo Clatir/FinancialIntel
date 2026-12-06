@@ -60,6 +60,22 @@ paths:
   zakrywa pole (U-2, T621): na telefonie (`CompactContext`) to widoczny osobny przycisk obok pola, strefa dotyku bez
   zachodzenia; test `phone-yearplan.spec.ts`. Szerokość kolumny tabeli telefonu wyznacza zawartość (`display:block` na
   `table` wyłącza `table-fixed` i `w-[…]`), nie klasa szerokości.
+- Pasek komputera z wieloma polami (zmiany zbiorcze) na telefonie nie stoi pod listą – zjada ją na 375×667 i przy 130 %:
+  jedna linia (licznik + „Zmień…”), pola w arkuszu `Modal` (X-1, T689). Arkusz własny (nie `Modal`) – `role="dialog"`,
+  `aria-modal`, nazwa i `useFocusTrap` (zamontowany na stałe – pułapka tylko otwarty); przełącznik z `aria-label`; tekst
+  szybkiego wpisu bez skrótów (`NO_KEYS` z `Alt+`), seria – przycisk „Zapisz i następny” (T691–T693).
 - Wiersz listy komputera z częściami o stałej szerokości (data, kwota, odznaki, stan) na telefonie ucina nazwę do zera –
   w `compact` dwie linie: nazwa i kwota, pod nimi dzień, stan i odznaki z zawijaniem (wzór `DeliveryRow` w
   `DockPanel`, 1.24.0); sprawdź zrzutem 390×844, nie tylko `smallTargets` i `fitsWidth`.
+- **Start i ekrany łączenia (1.24.5, T680, T683, T684):** `main.tsx` montuje ekrany obok `startPhone` (`mount(started)`); okno
+  (`Shell`) czeka na koniec startu i ustawienia telefonu (`windowReady` w `PhoneApp`) – nie wołaj `window.fi` przed końcem
+  startu. „Inny folder” → „Wróć” (`folderBack`, `backFromFolder`), także bez sieci. Przycisk, który pyta (jak
+  `SignOutButton`), zostaje na miejscu (wyłączony), pytanie idzie za nim – obok nic nie rośnie pod palcem; E2E
+  `phone-start-folder.spec.ts` (dwa dotknięcia `page.mouse.click` w to samo miejsce). Przycisk wyłączony na czas (przerwa
+  OneDrive) – powód z godziną obok (`aria-describedby`), sam wraca (`useUntil` nad `whenPassed` – zegar przed
+  czasem uzbrajany znowu); E2E z `page.clock` (`fastForward`), oczekiwany czas z `Date.now()` strony w chwili porażki.
+- Czytelność (G5-4, T694–T699): jedna liczba meldunków – telefon publikuje do `store/inboxCount` tylko swoje (`isPhoneKind`);
+  przygaszony tekst – kolory „Wyższego kontrastu” w `html[data-phone]` (test `phone-contrast.test.ts`); mała kontrolka
+  paska – `data-dense` + `.phone-hit` (`::after` do 44 pt); tekst SVG liczy się z rysunkiem (rozmiar × skala `viewBox`) –
+  w `compact` ≥ 11 px; tabela z miesiącami w kolumnach – `data-scroll-end` (otwiera się przy najnowszym, `tableEdges.ts`);
+  nagłówek ekranu na telefonie: stały tylko tytuł / szukanie, reszta w przewijanej treści. E2E `phone-czytelnosc.spec.ts`.

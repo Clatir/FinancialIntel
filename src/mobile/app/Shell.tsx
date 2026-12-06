@@ -4,7 +4,7 @@
  * numbers) in one column; what the phone does not have yet says so. 1.24.0: the docking window (IP15) and the work in the
  * background of a computer in use (IP24 – `PhoneBackground`); the computers' Ustawienia → ICTTJ is „Telefon” here.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { create } from 'zustand'
 import { boot, useData } from '@renderer/store/data'
 import { commitActiveField, navigate, useUi } from '@renderer/store/ui'
@@ -15,6 +15,7 @@ import { initNotifier } from '@renderer/store/notifier'
 import { initIctj } from '@renderer/store/ictj'
 import { toggleHideAmounts, useMachine } from '@renderer/store/machine'
 import { CompactContext, cx } from '@renderer/components/ui'
+import { useFocusTrap } from '@renderer/components/trap'
 import { setAmountsHidden } from '@renderer/components/fields'
 import { Toasts } from '@renderer/components/Toasts'
 import { RemoteChangesDialog } from '@renderer/features/sync/RemoteChangesDialog'
@@ -24,6 +25,7 @@ import { QuickApp } from '@renderer/features/quick/QuickApp'
 import { PAGES } from '@renderer/features/screens/pages'
 import { IconGear, IconInbox } from '@renderer/components/icons'
 import { api } from '@renderer/lib/api'
+import { useInboxCount } from '@renderer/store/inboxCount'
 import { plural } from '@shared/format'
 import { signIn, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
@@ -31,7 +33,7 @@ import { PhoneBridge } from './PhoneBridge'
 import { MemoryOnlyBanner } from './Connect'
 import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
-import { PhoneInbox, PhoneInboxWatcher, usePhoneInbox } from './PhoneInbox'
+import { PhoneInbox, PhoneInboxWatcher } from './PhoneInbox'
 import { PhoneDuplicates } from './PhoneDuplicates'
 import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
@@ -80,7 +82,7 @@ function SyncPill() {
               : 'zsynchronizowano'
   const tone = sync.state === 'error' || sync.state === 'auth' ? 'text-down border-down/40' : sync.state === 'offline' || sync.pending ? 'text-accent border-accent/40' : 'text-muted border-line-strong'
   return (
-    <button data-dense="" className={cx('h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
+    <button data-dense="" className={cx('phone-hit h-[24px] shrink-0 border px-2 text-[11px]', tone)} onClick={() => setPhoneTab('settings')} data-testid="phone-sync" data-state={sync.state} data-pending={sync.pending}>
       {text}
     </button>
   )
@@ -138,7 +140,8 @@ function TopBar() {
         </span>
       </div>
       <SyncPill />
-      <button data-dense="" className={cx('h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts()} title="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
+      {/* U-7: named by its job, not by its „zł” / „•••” (a screen reader read „zł”); the toast without the computer's key (X-3). */}
+      <button data-dense="" className={cx('phone-hit h-[28px] w-[34px] border text-[12px]', hidden ? 'border-accent text-accent' : 'border-line-strong text-muted')} onClick={() => toggleHideAmounts({ keys: false })} title="Ukryj kwoty" aria-label="Ukryj kwoty" data-testid="phone-hide-amounts" aria-pressed={hidden}>
         {hidden ? '•••' : 'zł'}
       </button>
     </header>
@@ -158,7 +161,8 @@ function NavButton({ active, onClick, label, icon, testId, badge = 0 }: { active
 const icon = (page: string) => PAGES.find((p) => p.page === page)?.icon(18)
 
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
-  const reports = usePhoneInbox((s) => s.items.length)
+  // The count Mostek reads (X-4, T694) – published by `PhoneInboxWatcher`.
+  const reports = useInboxCount()
   const more = tab !== 'main' || ['month', 'radar', 'cargo', 'starmap', 'command', 'intel', 'settings'].includes(page)
   return (
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
@@ -228,11 +232,28 @@ function NotOnPhone({ page }: { page: string }) {
 function QuickSheet() {
   const [open, setOpen] = useState(false)
   useEffect(() => phoneHost().quickSheet.on(setOpen), [])
+  const box = useRef<HTMLDivElement>(null)
+  // U-7 (T693): open, a dialog for a screen reader with the focus kept inside; closed, nothing of it (it stays mounted – T582).
   return (
-    <div className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')} data-testid="phone-quick-sheet" data-open={open ? '1' : undefined}>
+    <div
+      ref={box}
+      className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')}
+      role={open ? 'dialog' : undefined}
+      aria-modal={open || undefined}
+      aria-label={open ? 'Szybki wpis' : undefined}
+      data-testid="phone-quick-sheet"
+      data-open={open ? '1' : undefined}
+    >
+      {open && <SheetTrap box={box} />}
       <QuickApp />
     </div>
   )
+}
+
+/** The focus trap of the quick entry's sheet while it is open (the sheet itself is mounted for good). */
+function SheetTrap({ box }: { box: RefObject<HTMLDivElement | null> }) {
+  useFocusTrap(box)
+  return null
 }
 
 export function Shell() {

@@ -1,7 +1,8 @@
 // The phone in a browser the size of an iPhone (T307, IP0.1–IP0.5, IP1, IP2): signing in, the first copy of the folder,
 // Mostek with the computer's numbers, the quick entry going to OneDrive, a computer's change coming in, offline and back,
 // the start from the copy on the phone, the notifications planned ahead.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
@@ -33,7 +34,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.13.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

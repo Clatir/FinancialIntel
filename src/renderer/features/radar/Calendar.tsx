@@ -84,7 +84,7 @@ export function RadarCalendar({ fleet, items }: { fleet: FleetState; items: read
           )
         )}
       </div>
-      {selected ? <DayDetails c={selected} today={fleet.today} /> : <span className="text-[11.5px] text-dim">Kliknij dzień – jego pozycje Radaru i operacje.</span>}
+      {selected ? <DayDetails c={selected} today={fleet.today} /> : <span className="text-[11.5px] text-dim">{compact ? 'Dotknij dnia – jego pozycje Radaru i operacje.' : 'Kliknij dzień – jego pozycje Radaru i operacje.'}</span>}
     </div>
   )
 }

@@ -2,7 +2,8 @@
 // repository (FI_PHONE_SHOTS_DIR, by default /home/claude/shots/id), on the example data of `id-fixture.ts`.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { startPhoneServer, type PhoneServer } from './server'
 import { seedHold } from './id-fixture'
 

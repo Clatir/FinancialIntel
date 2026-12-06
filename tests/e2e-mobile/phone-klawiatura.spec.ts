@@ -2,7 +2,8 @@
 // (shorter by what the keyboard covers – as an iPhone's; the hook's fallback path without the native plugin), the plugin's events are
 // checked by `tests/mobile/keyboard-inset.test.ts`. „Rozmiar tekstu” – the layout narrower by the size, kept on the phone.
 // After `npm run build:mobile:e2e`. Adapted from RegulatedDay tests/e2e-mobile/belka-klawiatura.spec.ts @ eb54cd3.
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
@@ -44,7 +45,6 @@ test.beforeEach(async ({ page }) => {
       vv.dispatchEvent(new Event('resize'))
     }
   })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {
