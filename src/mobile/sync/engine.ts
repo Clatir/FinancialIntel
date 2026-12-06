@@ -24,7 +24,8 @@
  * own (T637–T638); a copy made before 1.22.0 gets its hashes (`base` – T639); a record removed on a computer and changed here
  * stays removed, the change kept as a copy (D112 Q1, as RegulatedDay D885 – T640–T641). The settings (fi.json) gone from OneDrive
  * stay here and are never sent as a new file – the computer's new one is awaited, met as any change made at the same time; gone
- * for `SETTINGS_GONE_MS` – the sync stops with an error (review R2 of G2-4).
+ * for `SETTINGS_GONE_MS` – the sync stops with an error (review R2 of G2-4); known at the start too, gone no more once a new one is
+ * laid here, the error carrying its pull's result and the new file's refusal (review R3 of G2-4).
  */
 import { SETTINGS_FILE, isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
@@ -79,6 +80,16 @@ export function pendingIn(vfs: Vfs): number {
     const rel = relOf(e.path)
     return rel != null && isDataFile(rel)
   }).length
+}
+
+/**
+ * fi.json here with no item there (T640 – review R2 of G2-4): gone from OneDrive, kept here (`dropRemote`), waiting for the
+ * computer's new file – never sent as a new one (the phone never makes fi.json: it comes from OneDrive at the first copy). Another
+ * folder chosen meanwhile says so (review R3 of G2-4 – `unsentText`): its change, or every change once it is gone too long, waits for it.
+ */
+export function settingsWaitingIn(vfs: Vfs): boolean {
+  const e = vfs.get(absOf(SETTINGS_FILE))
+  return e?.data != null && e.meta == null
 }
 
 /**
@@ -202,12 +213,23 @@ export class RootGoneError extends Error {
 /**
  * fi.json gone from OneDrive for `SETTINGS_GONE_MS` and none written there since (T640 – review R2 of G2-4): the phone keeps its
  * settings and sends nothing – a new fi.json from it would meet the computer's own (the folder's settings are the computer's to
- * write again).
+ * write again). A new fi.json there that OneDrive refuses to give (`refused` – review R3 of G2-4): its reason, not „none there”.
  */
 export class SettingsGoneError extends Error {
-  constructor() {
-    super('Na OneDrive nie ma pliku ustawień fi.json – telefon nic nie wysyła, dopóki komputer go nie zapisze. Otwórz Financial Intel na komputerze z tym folderem danych.')
+  /** The new fi.json OneDrive refused to give (`retryDownloads`, asked for again in the next pull). */
+  readonly refused: FailedFile | null
+  /** The pull that failed with it – everything of it written first (review R3 of G2-4): its copies and its files not fetched. */
+  readonly pulled: PullResult | null
+
+  constructor(refused: FailedFile | null = null, pulled: PullResult | null = null) {
+    super(
+      refused
+        ? `Nie udało się pobrać pliku ustawień fi.json: ${refused.message} – telefon nic nie wysyła, dopóki go nie pobierze (spróbuje ponownie sam). Jeśli to nie minie, otwórz Financial Intel na komputerze z tym folderem danych.`
+        : 'Na OneDrive nie ma pliku ustawień fi.json – telefon nic nie wysyła, dopóki komputer go nie zapisze. Otwórz Financial Intel na komputerze z tym folderem danych.'
+    )
     this.name = 'SettingsGoneError'
+    this.refused = refused
+    this.pulled = pulled
   }
 }
 
@@ -263,9 +285,11 @@ export class SyncEngine {
   private fullAt: number | null = null
   /**
    * A pull found fi.json gone from OneDrive for `SETTINGS_GONE_MS` (`SettingsGoneError`): no push sends anything till a pull finds
-   * it there again (T640 – review R2 of G2-4).
+   * it there again (T640 – review R2 of G2-4). Read at the start too (`init` – review R3: the background's push goes before any pull).
    */
   private settingsLost = false
+  /** The new fi.json OneDrive refused to give in the pull that found it gone too long (`SettingsGoneError.refused` – review R3). */
+  private settingsRefused: FailedFile | null = null
 
   constructor(private readonly d: EngineDeps) {
     this.now = d.now ?? (() => new Date())
@@ -274,6 +298,13 @@ export class SyncEngine {
   }
 
   async init(): Promise<void> {
+    // fi.json gone too long before the app started (review R3 of G2-4): the first push – the background's, before any pull – sends
+    // nothing either. The same rule as the pull's (`settingsCheck`); read first – a start failing after it (the phone's storage, its
+    // changes sent all the same – `sendsUnready`) knows it too.
+    const since = Date.parse((await this.d.state.get<string>(GONE_KEY)) ?? '')
+    const now = this.now().getTime()
+    this.settingsLost = this.settingsWaiting() && Number.isFinite(since) && since <= now && now - since >= SETTINGS_GONE_MS
+    this.settingsRefused = null
     await this.normalizeIds()
     this.folders.clear()
     for (const f of await this.d.state.loadFolders()) this.folders.set(f.id, f)
@@ -330,22 +361,20 @@ export class SyncEngine {
     return pendingIn(this.d.vfs)
   }
 
-  /**
-   * fi.json here with no item there (T640 – review R2 of G2-4): gone from OneDrive, kept here (`dropRemote`), waiting for the
-   * computer's new file – never sent as a new one (the phone never makes fi.json: it comes from OneDrive at the first copy).
-   */
+  /** fi.json waiting for the computer's new file (`settingsWaitingIn`). */
   private settingsWaiting(): boolean {
-    const e = this.d.vfs.get(absOf(SETTINGS_FILE))
-    return e?.data != null && e.meta == null
+    return settingsWaitingIn(this.d.vfs)
   }
 
   /**
-   * The end of a pull begun at `started`: fi.json waiting since a pull `SETTINGS_GONE_MS` before it – the sync stops with an error
-   * (`SettingsGoneError`, every push too) till a pull finds it there (T640 – review R2 of G2-4). The time of the first pull that
-   * found it gone is kept (a start of the app counts it on); a clock turned back counts it from now.
+   * The end of a pull begun at `started` (`pulled` – what it did): fi.json waiting since a pull `SETTINGS_GONE_MS` before it – the
+   * sync stops with an error (`SettingsGoneError`, every push too) till a pull finds it there (T640 – review R2 of G2-4). The time of
+   * the first pull that found it gone is kept (a start of the app counts it on); a clock turned back counts it from now. The error
+   * carries the pull's result (review R3 – its copies, its files not fetched) and the new fi.json's refusal, when OneDrive refused it.
    */
-  private async settingsCheck(started: number): Promise<void> {
+  private async settingsCheck(started: number, pulled: PullResult): Promise<void> {
     const kept = (await this.d.state.get<string>(GONE_KEY)) ?? null
+    this.settingsRefused = null
     if (!this.settingsWaiting()) {
       this.settingsLost = false
       if (kept != null) await this.d.state.set(GONE_KEY, undefined)
@@ -358,7 +387,24 @@ export class SyncEngine {
       return
     }
     this.settingsLost = started - since >= SETTINGS_GONE_MS
-    if (this.settingsLost) throw new SettingsGoneError()
+    if (!this.settingsLost) return
+    this.settingsRefused = pulled.failed.find((f) => f.rel === SETTINGS_FILE) ?? null
+    throw new SettingsGoneError(this.settingsRefused, pulled)
+  }
+
+  /**
+   * fi.json laid here with its item there (`takeRemote`): no longer gone – the block and the time it went missing go at once
+   * (review R3 of G2-4), not only at the end of the pull: a pull failing after it would leave them for the next short absence (a
+   * computer replacing the file again) – an error at once. The state refusing: the end of a pull clears it again (`settingsCheck`).
+   */
+  private async settingsFound(): Promise<void> {
+    this.settingsLost = false
+    this.settingsRefused = null
+    try {
+      if ((await this.d.state.get<string>(GONE_KEY)) != null) await this.d.state.set(GONE_KEY, undefined)
+    } catch {
+      /* the end of the next pull clears it */
+    }
   }
 
   private write(rels: string[], fn: () => Promise<void>): Promise<void> {
@@ -400,8 +446,14 @@ export class SyncEngine {
    * lost (`base`, `sent` – T572) – only its item learned, the change goes over it; another one – this phone's version is kept
    * as a copy (a record or the settings) and OneDrive's becomes the file. The copy and OneDrive's version are laid in memory in
    * one turn, their IndexedDB writes awaited after: a change of the file made while a write waits stays a change made here.
+   * fi.json laid: no longer gone (`settingsFound` – review R3 of G2-4).
    */
   private async takeRemote(rel: string, bytes: Uint8Array, meta: RemoteMeta, copies: string[]): Promise<void> {
+    await this.layRemote(rel, bytes, meta, copies)
+    if (rel === SETTINGS_FILE) await this.settingsFound()
+  }
+
+  private async layRemote(rel: string, bytes: Uint8Array, meta: RemoteMeta, copies: string[]): Promise<void> {
     const abs = absOf(rel)
     const e = this.d.vfs.get(abs)
     // Another item had this path (replaced on OneDrive by a new one): the old id no longer leads here.
@@ -736,9 +788,10 @@ export class SyncEngine {
     if (deltaLink) await this.d.state.set('deltaLink', deltaLink)
     if (full) await this.d.state.set(FULL_KEY, this.now().toISOString())
     await this.d.state.set('lastPull', this.now().toISOString())
-    // Everything of this pull kept first: fi.json gone too long fails it only now (review R2 of G2-4).
-    await this.settingsCheck(started)
-    return { changed, copies, failed }
+    // Everything of this pull kept first: fi.json gone too long fails it only now (review R2 of G2-4) – with its result (review R3).
+    const pulled: PullResult = { changed, copies, failed }
+    await this.settingsCheck(started, pulled)
+    return pulled
   }
 
   /**
@@ -751,11 +804,11 @@ export class SyncEngine {
    * folder gone from OneDrive (`RootGoneError` – review R2) stop the push.
    *
    * fi.json with no item there (gone from OneDrive – `settingsWaiting`) is never sent (a new one would meet the computer's own –
-   * review R2 of G2-4): its change waits for the computer's new file; gone too long (`SettingsGoneError` from a pull) – nothing is
-   * sent at all.
+   * review R2 of G2-4): its change waits for the computer's new file; gone too long (`SettingsGoneError` from a pull, or known at the
+   * start – `init`, review R3) – nothing is sent at all.
    */
   async push(): Promise<PushResult> {
-    if (this.settingsLost && this.settingsWaiting()) throw new SettingsGoneError()
+    if (this.settingsLost && this.settingsWaiting()) throw new SettingsGoneError(this.settingsRefused)
     let sent = 0
     let held = 0
     const copies: string[] = []

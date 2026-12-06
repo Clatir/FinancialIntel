@@ -7,7 +7,7 @@ import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
 import { NetworkError } from '../../src/mobile/sync/http'
-import { MIRROR, RootGoneError, SETTINGS_GONE_MS, SettingsGoneError, SyncEngine, mirrored } from '../../src/mobile/sync/engine'
+import { MIRROR, RootGoneError, SETTINGS_GONE_MS, SettingsGoneError, SyncEngine, mirrored, settingsWaitingIn } from '../../src/mobile/sync/engine'
 import { SyncScheduler } from '../../src/mobile/sync/scheduler'
 import type { ChangeSet } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
@@ -709,6 +709,139 @@ describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na ko
     expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
     expect(phoneCopies()).toEqual([])
     expect(gone.pending()).toBe(1)
+  })
+
+  /** The phone's engine over the data store with its clock (`clock` – moved by the test); `timed()` again – a start of the app. */
+  const T0 = new Date('2026-10-21T10:15:00.000Z')
+  let clock = T0
+  const at = (ms: number) => (clock = new Date(T0.getTime() + ms))
+  const timed = () => engineFor(s, async (rels, write) => void (await store.applyExternal(rels, write)), { slept: [], now: () => clock })
+  beforeEach(() => void (clock = T0))
+
+  it('R3 G2-4 pkt 1: fi.json nie wraca przez SETTINGS_GONE_MS, aplikacja startuje ponownie – wysłanie przed pobraniem (zejście w tło) nic nie wysyła', async () => {
+    let phone = await timed()
+    s.drive.remove(FI)
+    await phone.pull()
+    await store.saveRecord('transactions', { ...s.t, amount: -11 })
+    // The app started again past the limit: the first push (the background's, before any pull) is refused as a pull's would be.
+    at(SETTINGS_GONE_MS)
+    phone = await timed()
+    s.drive.log.length = 0
+    await expect(phone.push()).rejects.toBeInstanceOf(SettingsGoneError)
+    const sched = new SyncScheduler(phone, { backoffMs: [3_600_000] })
+    await sched.syncNow(true)
+    expect(sched.status).toMatchObject({ state: 'error', pending: 1, message: new SettingsGoneError().message })
+    await sched.stop()
+    expect(s.drive.log.filter((l) => !l.startsWith('GET '))).toEqual([])
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: s.t.amount })
+    // Control: started again before the limit – the change goes.
+    at(SETTINGS_GONE_MS - 1000)
+    phone = await timed()
+    await phone.push()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -11 })
+  })
+
+  it('R3 G2-4 pkt 2: pobranie, które przyjęło nowy fi.json komputera, pada później – następne krótkie zniknięcie fi.json liczy się od nowa (bez SettingsGoneError)', async () => {
+    const phone = await timed()
+    s.drive.remove(FI)
+    await phone.pull()
+    at(SETTINGS_GONE_MS)
+    await expect(phone.pull()).rejects.toBeInstanceOf(SettingsGoneError)
+    // The computer writes fi.json again; the pull takes it, then fails (the phone's storage refuses its last write).
+    s.drive.put(FI, computerSettings('Komputer'))
+    const set = s.state.set.bind(s.state)
+    let refuse = true
+    s.state.set = async (key, value) => {
+      if (key === 'lastPull' && refuse) {
+        refuse = false
+        throw new Error('IndexedDB: zapis odmówiony')
+      }
+      return set(key, value)
+    }
+    at(SETTINGS_GONE_MS + 60_000)
+    await expect(phone.pull()).rejects.toThrow('IndexedDB')
+    expect(await shipHere()).toBe('Komputer')
+    // The phone's settings changed, the computer replaces fi.json again (its old one seen gone): the push keeps them waiting,
+    // the other changes go – fi.json is there again, the block of before is no more.
+    await settingsChangedHere()
+    s.drive.remove(FI)
+    await phone.push()
+    await store.saveRecord('transactions', { ...s.t, amount: -12 })
+    await phone.push()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -12 })
+    // A pull a moment later: gone a moment, not since the first time.
+    at(SETTINGS_GONE_MS + 120_000)
+    await expect(phone.pull()).resolves.toMatchObject({ copies: [] })
+    await store.saveRecord('transactions', { ...s.t, amount: -13 })
+    await phone.push()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -13 })
+    expect(s.drive.read(FI)).toBeNull()
+  })
+
+  it('R3 G2-4 pkt 3: pobranie kończy się SettingsGoneError – jego kopie i pliki, których nie pobrało, są w stanie synchronizacji', async () => {
+    const phone = await timed()
+    s.drive.remove(FI)
+    await phone.pull()
+    await changedHereRemovedThere()
+    const g = goal()
+    const refused = s.drive.put(`${FOLDER}/${recordRelPath('goals', g)}`, serializeRecord('goals', g))
+    s.drive.failWhen(new RegExp(`^GET /__download/${refused.id}`), 403, 100)
+    at(SETTINGS_GONE_MS)
+    // The scheduler's run: the pull's copy and its file not fetched told with the error (the pull's result in it).
+    const errors: unknown[] = []
+    const pull = phone.pull.bind(phone)
+    phone.pull = (progress) => pull(progress).catch((e: unknown) => Promise.reject((errors.push(e), e)))
+    const sched = new SyncScheduler(phone, { backoffMs: [3_600_000] })
+    await sched.syncNow()
+    await sched.stop()
+    const copyNow = rel.replace(/\.json$/, '-telefon-20261021T102500Z.json')
+    expect(sched.status).toMatchObject({
+      state: 'error',
+      copies: [copyNow],
+      pullFailed: 1,
+      message: `${new SettingsGoneError().message} · Nie udało się pobrać 1 pliku: ${recordRelPath('goals', g)} – OneDrive odmówił dostępu`
+    })
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toBeInstanceOf(SettingsGoneError)
+    expect((errors[0] as SettingsGoneError).pulled).toMatchObject({ copies: [copyNow], failed: [{ rel: recordRelPath('goals', g), message: 'OneDrive odmówił dostępu' }] })
+    expect(local(copyNow)).not.toBeNull()
+  })
+
+  it('R3 G2-4 pkt 5: nowy fi.json jest na OneDrive, ale OneDrive odmawia jego pobrania – SettingsGoneError mówi powód odmowy, nie „nie ma pliku”', async () => {
+    const phone = await timed()
+    s.drive.remove(FI)
+    await phone.pull()
+    const fi = s.drive.put(FI, computerSettings('Komputer'))
+    s.drive.failWhen(new RegExp(`^GET /__download/${fi.id}`), 403, 100)
+    at(60_000)
+    expect((await phone.pull()).failed).toEqual([{ rel: 'fi.json', message: 'OneDrive odmówił dostępu' }])
+    at(SETTINGS_GONE_MS)
+    const gone = (await phone.pull().catch((e: unknown) => e)) as SettingsGoneError
+    expect(gone).toBeInstanceOf(SettingsGoneError)
+    expect(gone.message).toBe(
+      'Nie udało się pobrać pliku ustawień fi.json: OneDrive odmówił dostępu – telefon nic nie wysyła, dopóki go nie pobierze (spróbuje ponownie sam). Jeśli to nie minie, otwórz Financial Intel na komputerze z tym folderem danych.'
+    )
+    // The push and the scheduler say the same (the refusal once – not again as a file not fetched).
+    await expect(phone.push()).rejects.toThrow(gone.message)
+    const sched = new SyncScheduler(phone, { backoffMs: [3_600_000] })
+    await sched.syncNow()
+    expect(sched.status).toMatchObject({ state: 'error', message: gone.message })
+    await sched.stop()
+  })
+
+  it('R3 G2-4 pkt 4: ustawienia czekające na fi.json komputera – widoczne dla wyboru folderu (`settingsWaitingIn`), zmienione czy nie', async () => {
+    expect(settingsWaitingIn(s.vfs)).toBe(false)
+    s.drive.remove(FI)
+    await engine.pull()
+    expect(settingsWaitingIn(s.vfs)).toBe(true)
+    await settingsChangedHere()
+    expect(settingsWaitingIn(s.vfs)).toBe(true)
+    s.drive.put(FI, computerSettings('Komputer'))
+    await engine.pull()
+    expect(settingsWaitingIn(s.vfs)).toBe(false)
+    // Changed here, not sent yet – no waiting.
+    await settingsChangedHere()
+    expect(settingsWaitingIn(s.vfs)).toBe(false)
   })
 
   it('kontrola: obecność telefonu (jego własny plik) usunięta na OneDrive – wraca, bez kopii', async () => {

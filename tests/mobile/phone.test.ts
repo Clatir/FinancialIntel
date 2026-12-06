@@ -863,6 +863,32 @@ describe('przegląd całości telefonu (1.24.0): synchronizacja, folder, start',
     expect(phone.unsentText(5)).toBe('5 zmian nie dotarło na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby je porzucić.')
   })
 
+  it('R3 G2-4 pkt 4: inny folder, a zmiana ustawień czeka na fi.json komputera (zniknął z OneDrive) – odmowa mówi dlaczego, nie „połącz się z siecią”; po nowym fi.json folder się zmienia', async () => {
+    otherFolder()
+    await connect()
+    // The ship renamed here; a computer replaces fi.json – the phone sees the old one gone, the new one not there yet.
+    const fi = createDefaultSettings('2026-01-01T00:00:00.000Z')
+    await fs.promises.writeFile(`${MIRROR}/fi.json`, serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: 'Orzeł' } }))
+    drive.remove(`${FOLDER}/fi.json`)
+    await phone.syncNow()
+    expect(phone.pendingChanges()).toBe(1)
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(false)
+    expect(state().message).toBe(
+      '1 zmiana nie dotarła na OneDrive – folder się nie zmienił. Na OneDrive brakuje pliku ustawień fi.json: zmiana czeka na telefonie, aż komputer zapisze go ponownie (otwórz tam Financial Intel z tym folderem danych) – albo wyloguj się, aby ją porzucić.'
+    )
+    expect(state().folder?.path).toBe(FOLDER)
+    expect(drive.read(`${FOLDER}/fi.json`)).toBeNull()
+    expect(phone.unsentText(3, null, true)).toBe(
+      '3 zmiany nie dotarły na OneDrive – folder się nie zmienił. Na OneDrive brakuje pliku ustawień fi.json: zmiany czekają na telefonie, aż komputer zapisze go ponownie (otwórz tam Financial Intel z tym folderem danych) – albo wyloguj się, aby je porzucić.'
+    )
+    // The computer's new fi.json: the phone's change a copy beside it (sent first), then the folder changes.
+    drive.put(`${FOLDER}/fi.json`, serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: 'Komputer' } }))
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    expect(drive.files(FOLDER).filter((f) => f.startsWith('fi-telefon-'))).toHaveLength(1)
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+  })
+
   it('pkt 6: baza telefonu otwiera się, ale kopia się nie wczytuje – start nie pada: kopia w pamięci (powiedziane), baza nietknięta; następny start z bazą – zmiana jest i idzie', async () => {
     await connect()
     await unsentChange()

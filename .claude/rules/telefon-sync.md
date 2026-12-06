@@ -159,7 +159,12 @@ paths:
   znalazło – `settingsGone` w stanie synchronizacji, liczone też po restarcie): pobranie kończy się `SettingsGoneError`
   (po zapisaniu całego pobrania), `push` odmawia w całości, harmonogram nie wysyła po takim pobraniu (`sendsAnyway`) – stan
   „błąd” z powodem, ponowienia; pierwsze pobranie z `fi.json` znosi blokadę. 412 na `fi.json` i brak pliku – najpierw
-  sprawdzenie folderu danych (`RootGoneError`, nic nie zmienione), potem oczekiwanie jak wyżej.
+  sprawdzenie folderu danych (`RootGoneError`, nic nie zmienione), potem oczekiwanie jak wyżej. R3 G2-4: blokadę zna też
+  `init()` (ta sama reguła – pierwsze wysłanie przy zejściu w tło po restarcie nic nie wysyła); `takeRemote` kładący
+  `fi.json` z `meta` od razu kasuje `settingsGone` i blokadę (`settingsFound` – pobranie padające później nie zostawia
+  starego czasu); błąd niesie wynik pobrania (`pulled` – harmonogram podaje jego kopie i nieudane pobrania) i odmowę
+  pobrania nowego `fi.json` (`refused` – tekst z powodem odmowy zamiast „nie ma pliku”); wybór innego folderu przy
+  czekającym `fi.json` (`settingsWaitingIn`) – odmowa mówi, że zmiany czekają na `fi.json` komputera (`unsentText`).
   Pułapka: każde usunięcie z OneDrive w silniku przez `dropRemote(rel, copies)` i kopie podane magazynowi
   (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
   po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera

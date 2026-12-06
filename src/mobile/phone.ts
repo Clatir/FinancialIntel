@@ -49,7 +49,7 @@ import { IdbSyncPersistence, IdbVfsPersistence, PhoneDb, StorageError } from './
 import { MemorySyncPersistence, type SyncPersistence } from './sync/state'
 import { GraphClient, GraphError, AuthError, Sleeper, idOf, type DriveItem } from './sync/graph'
 import { NetworkError } from './sync/http'
-import { MIRROR, SyncEngine, pendingIn } from './sync/engine'
+import { MIRROR, SyncEngine, pendingIn, settingsWaitingIn } from './sync/engine'
 import { SyncScheduler, type SyncStatus } from './sync/scheduler'
 import { SignInError, TokenSource, authorizeUrl, codeFromRedirect, exchangeCode, pkce, randomString } from './sync/auth'
 import { authStore as keptAuth, settleSecret, type PhoneAuthStore } from './authStore'
@@ -566,8 +566,9 @@ export async function chooseFolder(path: string): Promise<boolean> {
       const unsent = await sendFirst(c)
       if (unsent) {
         // Their sending found the folder open now in ICTTJ's (T626 – review R1 of G1-5): no network helps, they wait for it to move out
-        // – or, ICTTJ's journal in the folder itself, for ICTTJ's data to move out of it (review R2 of G1-5).
-        set({ busy: false, message: unsentText(unsent, c.inside !== inside ? c.found : null) })
+        // – or, ICTTJ's journal in the folder itself, for ICTTJ's data to move out of it (review R2 of G1-5). fi.json gone from OneDrive
+        // (T640): they wait for the computer to write it again (review R3 of G2-4).
+        set({ busy: false, message: unsentText(unsent, c.inside !== inside ? c.found : null, settingsWaitingIn(c.vfs)) })
         return false
       }
     }
@@ -714,11 +715,17 @@ export function leftOverText(n: number): string {
  * Another folder chosen while changes made here did not reach OneDrive (review of the whole phone): the folder stays. `ictj` – their
  * sending found the folder open now in ICT Trade Journal's (T626): no network helps – they wait on a computer for the folder to move out
  * of ICTTJ's (review R1 of G1-5) or, ICTTJ's journal in the folder itself (`inside` false – M-3 a), for ICTTJ's data to move out of it
- * (review R2 of G1-5 – never „removed”: ICTTJ's journal is the user's too).
+ * (review R2 of G1-5 – never „removed”: ICTTJ's journal is the user's too). `settings` – fi.json gone from OneDrive, kept here waiting
+ * for the computer's new one (`settingsWaitingIn`, T640): a change of the settings is never sent as a new fi.json, and once it is gone
+ * too long nothing is – no network helps, the computer writing it does (review R3 of G2-4).
  */
-export function unsentText(n: number, ictj: Pick<IctjOver, 'inside'> | null = null): string {
+export function unsentText(n: number, ictj: Pick<IctjOver, 'inside'> | null = null, settings = false): string {
   const changes = plural(n, 'zmiana nie dotarła', 'zmiany nie dotarły', 'zmian nie dotarło')
   const them = n === 1 ? 'ją' : 'je'
+  if (!ictj && settings) {
+    const wait = n === 1 ? 'zmiana czeka' : 'zmiany czekają'
+    return `${n} ${changes} na OneDrive – folder się nie zmienił. Na OneDrive brakuje pliku ustawień fi.json: ${wait} na telefonie, aż komputer zapisze go ponownie (otwórz tam Financial Intel z tym folderem danych) – albo wyloguj się, aby ${them} porzucić.`
+  }
   if (ictj) {
     const wait = n === 1 ? 'Zmiana czeka' : 'Zmiany czekają'
     const until = ictj.inside
