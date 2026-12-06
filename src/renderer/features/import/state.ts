@@ -44,7 +44,7 @@ import { countLabel } from '../../lib/format'
 import { openingOf } from '@shared/calc/balances'
 import { balanceSchema, HOUSE_MEMBER_ID, MBANK_ACCOUNT_ID, SCHEMA_VERSION, type Balance, type CsvMapping, type HouseholdMember, type ImportBatchSettings, type ImportSettings, type Share, type Transaction } from '@shared/schema'
 import { api, errorMessage } from '../../lib/api'
-import { addRecord, addRecords, deleteRecords, flushSaves, listOf, replaceRecords, saveFirst, unsavedNote, updateSettings, useData } from '../../store/data'
+import { addRecord, addRecords, deleteRecords, flushSaves, holdFolder, listOf, replaceRecords, saveFirst, SWITCHING_MESSAGE, unsavedNote, updateSettings, useData } from '../../store/data'
 import { toast } from '../../store/ui'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { bulkKeeps, choiceFor, fits, linesKey, type Option } from './options'
@@ -348,6 +348,9 @@ function restore(snap: Snapshot): void {
 /** The load of a file running (AP-35): a later one – another file, „Zamknij plik”, another folder – wins over it. */
 let loadSeq = 0
 
+/** An import being written (T635): why another folder waits, and a file opened or dropped meanwhile. */
+const IMPORT_BUSY = 'Trwa import – poczekaj, aż się skończy.'
+
 /** A file's error beside the open one (N12: a wrong file never closes the open one). */
 export function fileError(name: string, error: string): void {
   if (useImport.getState().file) useImport.setState({ error, errorName: name })
@@ -399,7 +402,7 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
     }
     const cur = useImport.getState()
     // An import being written (B93): its session stays until it is done.
-    if (cur.busy) return void toast('Trwa import – poczekaj, aż się skończy.', 'info', 4000)
+    if (cur.busy) return void toast(IMPORT_BUSY, 'info', 4000)
     const prev = cur.file && hasDecisions(cur) ? snapshot(cur) : null
     const { file, accountId, mapping, plan } = analysis
     // Nothing is ticked by itself: pending operations the list no longer shows may only be filtered out of it.
@@ -550,7 +553,7 @@ export function editCsvMapping(): void {
 /** A file dropped on the panel (B94): within the limit of a chosen one, read here – a folder or a file gone is said. */
 export async function dropImportFile(f: File): Promise<void> {
   if (useImport.getState().busy) {
-    toast('Trwa import – poczekaj, aż się skończy.', 'info', 4000)
+    toast(IMPORT_BUSY, 'info', 4000)
     return
   }
   if (f.size > IMPORT_MAX_BYTES) {
@@ -1390,8 +1393,8 @@ function confirmFromStatement(st: Statement, format: MbankFile['format']): Balan
   const now = new Date().toISOString()
   // Its moment of confirming (T383): „Inwentaryzacja” counts the day of the import, not the file's last day.
   const record = balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, confirmedAt: now, date: st.end.date, accountId: st.accountId, kind: 'confirmation', amount: st.end.balance, correctionId: null, note: format === 'csv' ? 'Saldo z pliku banku (CSV)' : 'Saldo z pliku banku (historia rachunku)' })
-  addRecord('balances', record)
-  return record
+  // The folder not taking it (T636): no confirmation – never one shown that is not there.
+  return addRecord('balances', record) ? record : null
 }
 
 /**
@@ -1410,7 +1413,7 @@ function withRepayments(result: ImportResult): ImportResult {
 
 /**
  * The import's batch (F4 „Cofnij import”), written after its records: what it created, changed and deleted, its rules
- * and settings before and after it. Keeps the last ten. Returns its id.
+ * and settings before and after it. Keeps the last ten. Returns its id; null – the folder did not take it (T636).
  */
 function writeBatch(
   f: Omit<BatchFacts, 'id' | 'savedAt' | 'machine' | 'after'> & { membersBefore: readonly HouseholdMember[]; importAfter: ImportSettings; membersAfter: readonly HouseholdMember[] }
@@ -1433,30 +1436,52 @@ function writeBatch(
     before: { ...f.before, inflows: inflowsBefore },
     after: { lastImport: imp.lastImport[f.accountId] ?? null, coveredTo: imp.coveredTo[f.accountId] ?? null, accountNumber: imp.accountNumbers[f.accountId] ?? null, inflows: inflowsAfter }
   })
-  addRecord('imports', batch)
+  if (!addRecord('imports', batch)) return null
   // The oldest beyond ten: no version kept in the history (only this list knows them).
   const drop = batchesToDrop(listOf(useData.getState().records.imports))
   if (drop.length) void deleteRecords('imports', drop, { reason: 'drop' })
   return batch.id
 }
 
+/** Why an import is not done (T636): the folder read only – with its reason. */
+const readOnlyRefusal = (status: { readOnlyReason: string | null }): string => `Folder jest tylko do odczytu${status.readOnlyReason ? ` (${status.readOnlyReason})` : ''} – import niemożliwy.`
+/** The folder changed during an import (I2-1, T636): before its first write – nothing of it anywhere. */
+const FOLDER_LEFT = 'Import przerwany: w trakcie zmienił się folder danych – nic nie zaimportowano.'
+/** … and during its writes: a part of it may be in the folder it began in, nothing more goes to the other one. */
+const FOLDER_LEFT_WRITING = 'Import przerwany: w trakcie zapisu zmienił się folder danych – część importu mogła zostać w poprzednim folderze; otwórz go i sprawdź operacje.'
+
 export async function runImport(): Promise<void> {
   const st = useImport.getState()
   if (!st.file || st.busy) return
   // Another file being read (AP-35): its plan would take the session's place under the import.
   if (st.loading) return void toast(`Trwa wczytywanie pliku „${st.loading.name}” – poczekaj, aż się skończy.`, 'info', 5000)
+  // The file is this folder's (I2-1, T635): never imported while another folder opens, and no other folder opens until
+  // the import ends.
+  const endHold = holdFolder(IMPORT_BUSY)
+  if (!endHold) return void toast(SWITCHING_MESSAGE, 'error', 5000)
+  const dir = useData.getState().status?.dataDir ?? null
+  // After each wait (T636): still the folder the import began in, and no other one opening – else nothing more is
+  // written; what of it already is, said.
+  let writing = false
+  const stay = (): void => {
+    const now = useData.getState()
+    if (now.switching || (now.status?.dataDir ?? null) !== dir) throw new Error(writing ? FOLDER_LEFT_WRITING : FOLDER_LEFT)
+  }
   useImport.setState({ busy: true })
   try {
     const status = useData.getState().status
-    if (status?.readOnly) throw new Error(`Folder jest tylko do odczytu${status.readOnlyReason ? ` (${status.readOnlyReason})` : ''} – import niemożliwy.`)
+    if (status?.readOnly) throw new Error(readOnlyRefusal(status))
     // A shared purchase's percents not summing to 100 % (D83): said before anything is written.
     const choices = [...Object.values(st.choices.themes), ...Object.values(st.choices.groups), ...Object.values(st.choices.rows)]
     if (choices.some((c) => c.kind === 'expense' && c.share && !shareComplete(c.share, null))) throw new Error('Wspólny zakup: procenty osób muszą dać razem 100 % – popraw podział i importuj jeszcze raz.')
     await saveFirst('import')
+    stay()
     // The plan once more against what there is now – the operations deleted meanwhile too (B38) – with the decisions
     // carried over; another one than shown is shown first and imported on the next click.
     const shown = planSignature(useImport.getState().plan)
-    useImport.setState(await deletedBankRows())
+    const deleted = await deletedBankRows()
+    stay()
+    useImport.setState(deleted)
     replanImport()
     const cur = useImport.getState()
     const plan = cur.plan
@@ -1476,17 +1501,25 @@ export async function runImport(): Promise<void> {
     // format's keys remembered only (AF-63) are nothing new either – written, but no backup and no import to take back.
     const changes = result.create.length + result.remove.length > 0 || result.update.some((t) => !keysOnly(txBefore[t.id]?.record, t)) || result.rules !== rulesBefore
     const backup = changes ? await api.importBackup() : ''
+    stay()
+    // The folder read only since (gone, no right to write – T636): nothing written, the file stays open.
+    const statusNow = useData.getState().status
+    if (statusNow?.readOnly) throw new Error(readOnlyRefusal(statusNow))
     // What the import changes, as it was (F4: its batch – „Cofnij import”).
     const updated = result.update.flatMap((t) => (txBefore[t.id] ? [{ before: txBefore[t.id]!.record, after: t as Transaction }] : []))
     const membersBefore = s.fi.settings.household.members
     const imp = s.fi.settings.import
     const number = accountNumberOf(st.file.account)
     const before: ImportBatchSettings = { lastImport: imp.lastImport[acc] ?? null, coveredTo: imp.coveredTo[acc] ?? null, accountNumber: imp.accountNumbers[acc] ?? null, inflows: {} }
-    addRecords('transactions', result.create)
-    replaceRecords('transactions', result.update as Transaction[])
+    // Both refused or both taken (T636): the folder checked just above, nothing changes it in between – no write yet.
+    if (!addRecords('transactions', result.create) || !replaceRecords('transactions', result.update as Transaction[])) throw new Error('Import przerwany: folder nie przyjął zmian – nic nie zaimportowano.')
+    writing = true
+    // What the folder did not take from here on (T636): said instead of „Zaimportowano”.
+    const refused: string[] = []
     // One call for all (W1); a file the disk refused stays – said after the rest is done. Deleted as the import's own
     // (T331): its versions in the history are no deletion of the user's, whether its batch is kept or not.
     const removal = result.remove.length ? await deleteRecords('transactions', result.remove, { reason: 'import' }) : null
+    stay()
     const removed = (removal?.deleted ?? []).flatMap((id) => (txBefore[id] ? [txBefore[id]!.record] : []))
     const client = st.file.client
     const ownName = client && !imp.ownNames.some((n) => n.toLowerCase() === client.toLowerCase()) ? client : null
@@ -1501,7 +1534,7 @@ export async function runImport(): Promise<void> {
     const restored = plan.rows.flatMap((p) => (p.status === 'deleted' && p.other && cur.choices.restoreDeleted[p.key] && createdKey.has(p.key) ? [returnedKey(createdKey.get(p.key)!)] : []))
     // The folder's imports until this one (T332): the check holds with it only when they are as checked.
     const imports = importsMark(useData.getState().fi)
-    updateSettings((f) => ({
+    const settingsTaken = updateSettings((f) => ({
       ...f,
       settings: {
         ...f.settings,
@@ -1523,6 +1556,7 @@ export async function runImport(): Promise<void> {
         }
       }
     }))
+    if (!settingsTaken) refused.push('reguł i ustawień importu')
     // Run with the deleted ones just read: nothing came back with it – no reading of the history at the next opening (T332).
     checkedWithImport(imports)
     // A household member's money the user decided here (zaliczka / przychód): asked once, remembered for them (D80 b) –
@@ -1533,6 +1567,7 @@ export async function runImport(): Promise<void> {
     const importAfter = fiAfter.settings.import
     const membersAfter = fiAfter.settings.household.members
     const note = await unsavedNote()
+    stay()
     // The bank's balances (F5): the budget the same at the end of the file = the balance confirmed by itself.
     const createdByKey = new Map(result.create.map((t) => [t.bank?.key ?? '', t.id]))
     const rowByKey = new Map(plan.rows.map((p) => [p.key, p]))
@@ -1548,7 +1583,9 @@ export async function runImport(): Promise<void> {
       changes || confirmation
         ? writeBatch({ at: now, accountId: acc, fileName: st.fileName ?? '', period: plan.period, counts: result.counts, created: result.create, updated, removed, rulesBefore, rulesAfter: result.rules, before, membersBefore, importAfter, membersAfter, ownName, confirmations: confirmation ? [confirmation.id] : [] })
         : null
+    if ((changes || confirmation) && !batchId) refused.push('paczki „Cofnij import”')
     if (batchId) await flushSaves()
+    stay()
     // The import is done in memory (its records, rules and batch): the folder taking the saves later is said, the file
     // closed with its result all the same (B95 – never a second import of the same rows with no decisions left).
     if (note) toast(`Import: ${note}.`, 'error', 10000)
@@ -1564,26 +1601,38 @@ export async function runImport(): Promise<void> {
       lastDecided: null,
       noProposal: {}
     })
-    toast(
-      `Zaimportowano: ${countLabel(result.counts.created, 'nowa operacja', 'nowe operacje', 'nowych operacji')}; połączone z wpisami: ${result.counts.merged}, rozliczone: ${result.counts.settled}${result.counts.sides ? `, drugie strony przelewów: ${result.counts.sides}` : ''}.`,
-      'success',
-      6000
-    )
+    // „Zaimportowano” only with all of it in memory (T636): a part the folder refused meanwhile (gone, read only) is said.
+    if (refused.length) toast(`Import niepełny: folder przestał przyjmować zmiany w trakcie – operacje z pliku są zaimportowane, ale nie zapisano ${refused.join(' ani ')}.`, 'error', 10000)
+    else
+      toast(
+        `Zaimportowano: ${countLabel(result.counts.created, 'nowa operacja', 'nowe operacje', 'nowych operacji')}; połączone z wpisami: ${result.counts.merged}, rozliczone: ${result.counts.settled}${result.counts.sides ? `, drugie strony przelewów: ${result.counts.sides}` : ''}.`,
+        'success',
+        6000
+      )
   } catch (e) {
     toast(errorMessage(e), 'error', 8000)
   } finally {
+    endHold()
     useImport.setState({ busy: false })
-    // The file still open (the import stopped): planned against what was written meanwhile.
-    replanIfChanged(planInputsNow())
+    // Another folder opened meanwhile (T235, B101 – T636): the file was the old folder's – its session goes as at any
+    // change of the folder; else the file still open (the import stopped) is planned against what was written meanwhile.
+    const dirNow = useData.getState().status?.dataDir ?? null
+    if (dir && dirNow && dirNow !== dir) leaveFolderSession()
+    else replanIfChanged(planInputsNow())
   }
 }
 
 /**
  * Another folder opened (B101): the open file's plan, decisions and deleted rows were the old folder's – the session goes
- * (an import being written finishes on its own).
+ * (an import being written stops at its next check and closes it then – T636).
  */
 useData.subscribe((s, prev) => {
   if (!prev.status || !s.status || s.status.dataDir === prev.status.dataDir || useImport.getState().busy) return
+  leaveFolderSession()
+})
+
+/** The open file's session of a folder no longer open (B101, T235): gone, a file being read for it too. */
+function leaveFolderSession(): void {
   // A file being read for the old folder (AP-35): given up.
   loadSeq++
   cancelAnalysis()
@@ -1611,4 +1660,4 @@ useData.subscribe((s, prev) => {
     noProposal: {},
     done: null
   })
-})
+}

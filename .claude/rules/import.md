@@ -30,6 +30,10 @@ paths:
 - `runImport` (`features/import/state.ts`): tylko do odczytu → zapis zmian → kopia (`backups/pre-import`) → plan od
   nowa → `buildImport` → zapis paczką z rekordem `imports/` (cofnięcie: `shared/import/batch.ts`) → reguły i nazwiska.
   Zmiana tylko kluczy (`keysOnly` – same `altKeys`) to „bez zmian”: bez kopii i paczki (T323).
+  Import trzyma folder (`holdFolder` w `store/data.ts`, T635): `switchFolder` w trakcie odmawia („Trwa import…”), a import
+  nie zaczyna się, gdy zmiana folderu już trwa. Po każdym `await` `stay()` (ten sam `dataDir`, bez `switching`) i wynik
+  każdego zapisu – „Zaimportowano” tylko po przyjętych, inaczej komunikat, czego nie ma; zmiana folderu w trakcie zamyka
+  sesję pliku w `finally` (T636, T235). **Pułapka:** nowe `await` w `runImport` – zaraz po nim `stay()`.
 - Usunięte operacje z banku: `shared/import/deleted.ts` (`deletedBankRows` – klucze z `altKeys`, `DeletedRow` z formatem;
   `returnedOf` – meldunek „Wróciły po usunięciu”, tylko `madeByItsImport`), w oknie `features/import/returned.ts`
   (T320, T324, T330–T332). **Pułapka:** czasów z różnych komputerów (`lastImport`, `importedAt`) nie porównuj „później

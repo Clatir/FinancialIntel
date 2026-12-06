@@ -1059,28 +1059,56 @@ export function monthTooNew(collection: 'game' | 'months', month: string): boole
   return true
 }
 
+/** Work bound to the open folder on its way (an import being written – I2-1, T635): why another folder waits for it. */
+const folderWork = new Map<symbol, string>()
+/** Switches of the folder on their way, from the click to their end – the last writes of this folder too (T635). */
+let switchesOn = 0
+
+/**
+ * Work bound to the open folder from its first read to its last write (an import – I2-1, T635): no other folder opens
+ * until it ends (`switchFolder` refuses with `why`), and it never starts while another folder is opening or this one's
+ * last changes are being written for a switch. Returns its end – call it once, in `finally`; null – a switch on its way,
+ * nothing starts.
+ */
+export function holdFolder(why: string): (() => void) | null {
+  if (switchesOn > 0 || get().switching) return null
+  const token = Symbol(why)
+  folderWork.set(token, why)
+  return () => void folderWork.delete(token)
+}
+
 /**
  * Another folder from Settings (B31): this one's changes are written first, then – while the other one opens – nothing
  * is edited or written: a change never lands in the other folder, nor gets lost when this one closes. A failed or
- * stopped open leaves this folder as it was. `unsaved` = why this folder's changes could not be written: no switch.
+ * stopped open leaves this folder as it was. `unsaved` = why there is no switch: this folder's changes could not be
+ * written, or work bound to it is on its way (an import – T635).
  */
 export async function switchFolder(open: () => Promise<OpenFolderResult>): Promise<OpenFolderResult | { unsaved: string }> {
-  // No background write between this folder's last writes and the switch (T301).
-  return holding(async () => {
-    await flushSaves()
-    // Decisions about another computer's changes, or a failed write: no switch, said why (B108). Changes this version can
-    // never write (B67) stay behind – they would not reach the disk here either.
-    const hold = unsavedHold('zmiana folderu')
-    if (hold) return { unsaved: hold }
-    set({ switching: true })
-    try {
-      const res = await open()
-      if (res.ok) applySnapshot(res.snapshot)
-      return res
-    } finally {
-      set({ switching: false })
-    }
-  })
+  // An import being written (I2-1, T635): its records, rules and batch are this folder's – it ends here first; the
+  // folder's dialog does not open.
+  const busy = [...folderWork.values()][0]
+  if (busy !== undefined) return { unsaved: busy }
+  switchesOn++
+  try {
+    // No background write between this folder's last writes and the switch (T301).
+    return await holding(async () => {
+      await flushSaves()
+      // Decisions about another computer's changes, or a failed write: no switch, said why (B108). Changes this version
+      // can never write (B67) stay behind – they would not reach the disk here either.
+      const hold = unsavedHold('zmiana folderu')
+      if (hold) return { unsaved: hold }
+      set({ switching: true })
+      try {
+        const res = await open()
+        if (res.ok) applySnapshot(res.snapshot)
+        return res
+      } finally {
+        set({ switching: false })
+      }
+    })
+  } finally {
+    switchesOn--
+  }
 }
 
 /** A user's action may write: false – with the one message – in a read-only folder (N2); its success is never shown. */
