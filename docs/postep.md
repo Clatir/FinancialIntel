@@ -8,7 +8,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 **Stan (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.3 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.3 naprawy po przeglądzie). Wpisy G4 (1.24.4) i G5 (1.24.5) – niżej, do
-przeniesienia do archiwum po wydaniu; G6 – bez wersji, kontrakt niżej. Wpisy starszych grup – archiwum
+przeniesienia do archiwum po wydaniu; G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
 `postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
@@ -29,6 +29,21 @@ G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T
 Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).
 
 Wpisy i kontrakty G1–G3 (1.24.1–1.24.3 – wydane): `docs/archiwum/postep-od-1.15.4.md`.
+
+### Grupa G6 – CI, bezpieczeństwo, dokumenty (bez wersji; C-1, C-2, C-5, C-6, M-1, M-7, R2-4, Z-4…Z-7; T700–T712)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · high / xhigh i Sonnet 5.5 · high w 3 drzewach, poprawki R1 i R2 u tych
+  samych wykonawców, R3 w sesji głównej. Bez wersji – wydanie z następną grupą; CHANGELOG bez sekcji (zmiany CI, Kosz
+  i granice okien opisze następna wersja).
+- Testy: `npm test`, typecheck, `check-context`, build, E2E komputera i telefonu (Chromium) – zielone na g6 przed
+  przeniesieniem na poprawki CI G5. Dodatkowo: niestabilny test menu PPM (`u5-fields.spec.ts:101`, PR #86 i #87) –
+  ruch wskaźnika ponawiany, aż kategoria ma fokus.
+- **Przegląd:** R1 xhigh (całość G6): 10 uwag – important 1 · reszta nit / pre_existing; poprawione wszystkie istotne
+  (Kosz po zapisie konfliktu, granica okien bez cichych zamknięć, `check-node` z wyłączonym `require(esm)`, Entra). R2 xhigh
+  (poprawki R1): 11 uwag – important 4; poprawione (wersja kopii zostaje w historii przy odmowie Kosza, granica porzuca
+  kolejkę bez pętli, edytor scalania zamyka się). R3 (poprawki R2, sesja główna): 1 – porzucone „Zmienić operację?” wraca
+  przy zmianie ekranu (`resetKey`), poprawione z testem.
+- **Uwagi na później:** stałe źródło AltStore pod jednym adresem (RD T4345) – opcjonalne, czeka na użytkownika.
 
 ### Grupa 1.24.5 – G5 telefon: ekrany i start (H-1, H-4, T-4, U-4, S-1, S-4, T-3, X-1…X-9, U-3, U-7; D112 Q8–Q10, Q12; T680–T699)
 
