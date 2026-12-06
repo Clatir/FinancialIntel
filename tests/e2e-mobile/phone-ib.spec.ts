@@ -1,7 +1,8 @@
 // The phone's watch (iB, IP3–IP7): Operacje – the list with the search and the month, an operation edited and sent to
 // OneDrive; Meldunki – without a category to Operacje, a balance confirmed in its report, the counter in the menu;
 // Plan miesiąca and Radar on the phone.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addDays, addMonths, daysBetween, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 import { pickCategory } from '../e2e/forms'
@@ -45,7 +46,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.14.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

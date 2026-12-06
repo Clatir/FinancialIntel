@@ -58,11 +58,25 @@ export class GraphError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string
+    message: string,
+    /** OneDrive limiting the requests (429 / 503) asked to wait this long (`Retry-After`) – the scheduler holds its runs (T687). */
+    readonly retryAfterMs: number | null = null
   ) {
     super(message)
     this.name = 'GraphError'
   }
+}
+
+/**
+ * The longest `Retry-After` (s) one request waits for and tries again (T687, review of 1.24.0 S-4): a longer one ends the request at
+ * once – the run fails throttled and its scheduler waits the whole time (`SyncScheduler`), never a run „syncing” for minutes.
+ */
+export const RETRY_WAIT_MAX_S = 120
+
+/** `Retry-After` of an answer in seconds (null – none, or not a number of seconds). */
+function retryAfterOf(res: HttpResponse): number | null {
+  const after = Number(res.headers['retry-after'])
+  return Number.isFinite(after) && after > 0 ? after : null
 }
 
 /**
@@ -91,7 +105,7 @@ export class SleepCut extends Error {
 }
 
 /**
- * The waits of one sync's requests (`Retry-After` up to 120 s, a server's hiccup – review R1): `halt()` ends each one under way
+ * The waits of one sync's requests (`Retry-After` up to `RETRY_WAIT_MAX_S`, a server's hiccup – review R1): `halt()` ends each one under way
  * at once and every new one while halted (`SleepCut` – the request answers as it was refused), `resume()` allows them again. A
  * stopped sync (the background, another folder, signing out) never waits minutes for its run.
  */
@@ -147,7 +161,8 @@ const encodePath = (rel: string) =>
 function errorOf(res: HttpResponse): GraphError {
   const body = res.json as { error?: { code?: string; message?: string } } | undefined
   const code = body?.error?.code ?? `http${res.status}`
-  return new GraphError(res.status, code, body?.error?.message ?? `OneDrive odpowiedział błędem ${res.status}.`)
+  const after = res.status === 429 || res.status === 503 ? retryAfterOf(res) : null
+  return new GraphError(res.status, code, body?.error?.message ?? `OneDrive odpowiedział błędem ${res.status}.`, after == null ? null : after * 1000)
 }
 
 export class GraphClient {
@@ -190,9 +205,11 @@ export class GraphClient {
       if (res.status === 401 && opts.auth !== false) throw new AuthError()
       const retryable = res.status === 429 || res.status === 503 || res.status === 502 || res.status === 504 || res.status === 500
       if (retryable && attempt < this.retries) {
-        const after = Number(res.headers['retry-after'])
+        const after = retryAfterOf(res)
+        // OneDrive asks for longer than a request waits (T687): the answer as it came – the run fails, its scheduler waits it all.
+        if (after != null && after > RETRY_WAIT_MAX_S) return resent ? { ...res, resent } : res
         try {
-          await this.sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 120) * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
+          await this.sleep(after != null ? after * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
         } catch (e) {
           // The sync stopped while it waited: the answer as it came (the run fails with it – throttled, the server's trouble).
           if (e instanceof SleepCut) return res

@@ -4,6 +4,9 @@
  *
  * T574 (adapted from RegulatedDay src/mobile/sync/http.ts @ eb54cd3, its P-14): `fetch` with a limit of time – a connection
  * dead without an error never holds the sync (WebKit's own limit on iOS is endless).
+ *
+ * T685 (review of 1.24.0, S-1): the native HTTP too – the token's requests (a run's renewal, signing in) never wait Capacitor's
+ * 600 s; a run, „Wyloguj” and „Inny folder” wait for a dead connection as long as for Graph's requests.
  */
 
 export interface HttpRequest {
@@ -35,7 +38,7 @@ export class NetworkError extends Error {
 
 const TIMEOUT_TEXT = 'Brak odpowiedzi OneDrive (połączenie zerwane albo bardzo wolne).'
 
-/** A request given up for no answer in time (`fetchHttp`): no connection as any other – the sync waits and tries again. */
+/** A request given up for no answer in time (`fetchHttp`, `capacitorHttp`): no connection as any other – the sync waits and tries again. */
 export class TimeoutError extends NetworkError {
   constructor(message = TIMEOUT_TEXT) {
     super(message)
@@ -63,6 +66,9 @@ function lowerHeaders(h: Headers | Record<string, string> | undefined): Record<s
 }
 
 const isJson = (headers: Record<string, string>) => /json/i.test(headers['content-type'] ?? '')
+
+/** The longest wait for the answer to a request whose body is `sent` bytes long (`REPLY_MS`, a second more per `UPLOAD_BYTES_PER_S`). */
+const replyLimit = (sent: number): number => REPLY_MS + Math.ceil(sent / UPLOAD_BYTES_PER_S) * 1000
 
 /** An answer's body, read while its bytes keep coming: `arm` before each read (no bytes in time – the request is aborted). */
 async function bodyOf(res: Response, arm: () => void): Promise<Uint8Array> {
@@ -102,7 +108,7 @@ export const fetchHttp: Http = async (req) => {
   try {
     let res: Response
     try {
-      arm(REPLY_MS + Math.ceil(sent / UPLOAD_BYTES_PER_S) * 1000)
+      arm(replyLimit(sent))
       res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body as BodyInit | undefined, redirect: 'follow', signal: ctrl.signal })
     } catch (e) {
       if (ctrl.signal.aborted) throw new TimeoutError()
@@ -145,13 +151,17 @@ function fromBase64(b64: string): Uint8Array {
 }
 
 /**
- * The native HTTP of Capacitor (`CapacitorHttp`): bodies go as base64 (`dataType: 'file'` is not used – bytes stay
- * bytes), answers wanted as bytes come as base64 too.
+ * The native HTTP of Capacitor (`CapacitorHttp`): bodies go as base64 with `dataType: 'file'` (bytes stay bytes – decoded by the
+ * native side), answers wanted as bytes come as base64 too.
+ *
+ * T685 (review of 1.24.0, S-1): a limit of time as `fetchHttp`'s – the native side told it (`connectTimeout`, `readTimeout`: no
+ * bytes for `REPLY_MS`; none given – 600 s), and the request given up here too after `REPLY_MS` (a second more per
+ * `UPLOAD_BYTES_PER_S` of the body), whatever the plugin does (a `TimeoutError`; its late answer changes nothing).
  */
 export function capacitorHttp(request: (opts: Record<string, unknown>) => Promise<{ status: number; headers: Record<string, string>; data: unknown }>): Http {
   return async (req) => {
     const headers = { ...(req.headers ?? {}) }
-    const opts: Record<string, unknown> = { url: req.url, method: req.method, headers, responseType: req.responseType === 'bytes' ? 'arraybuffer' : 'text' }
+    const opts: Record<string, unknown> = { url: req.url, method: req.method, headers, responseType: req.responseType === 'bytes' ? 'arraybuffer' : 'text', connectTimeout: REPLY_MS, readTimeout: REPLY_MS }
     if (req.body != null) {
       if (typeof req.body === 'string') opts.data = req.body
       else {
@@ -160,11 +170,21 @@ export function capacitorHttp(request: (opts: Record<string, unknown>) => Promis
         opts.dataType = 'file'
       }
     }
+    const sent = req.body == null ? 0 : req.body.length
+    let timer: ReturnType<typeof setTimeout> | undefined
     let res: { status: number; headers: Record<string, string>; data: unknown }
     try {
-      res = await request(opts)
+      // Given up after the limit: its answer – or its refusal – later is no one's (the race took it: never an unhandled rejection).
+      const asked = request(opts)
+      const limit = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new TimeoutError()), replyLimit(sent))
+      })
+      res = await Promise.race([asked, limit])
     } catch (e) {
+      if (e instanceof TimeoutError) throw e
       throw new NetworkError(e instanceof Error ? `Brak połączenia (${e.message}).` : undefined)
+    } finally {
+      clearTimeout(timer)
     }
     const h = lowerHeaders(res.headers)
     const out: HttpResponse = { status: res.status, headers: h }

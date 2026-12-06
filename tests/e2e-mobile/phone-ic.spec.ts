@@ -1,7 +1,8 @@
 // The phone's log and course (iC, IP11–IP14): Operacje – ticking and the change of the ticked, a saved view, the export
 // given to iOS's sharing; Meldunki – pairs of transfers joined, duplicates merged; Plan miesiąca and Radar edited, sent
 // to OneDrive.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 import { pickCategory } from '../e2e/forms'
@@ -51,7 +52,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.15.0-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

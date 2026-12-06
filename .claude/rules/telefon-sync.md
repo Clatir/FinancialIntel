@@ -59,7 +59,8 @@ paths:
   odmowa 412/409/404/4xx usuwa skrót tego wysłania – poza 412/409 ponowionego po 5xx, T637) – utracone odpowiedzi na PUT nie robią fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
   `idOf` (małe litery – Personal podaje je w dwóch wielkościach; stary stan normalizowany w `init()`, link delty kasowany).
   Plik bez treści (`/content` też odmówił) to błąd pliku (`failed`, `retryDownloads`), nigdy „usunięty”; pełna lista co
-  dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB,
+  dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` i `capacitorHttp` (token – T685: `connectTimeout`,
+  `readTimeout` i własny zegar) mają limit czasu (`REPLY_MS` + 1 s na 4 KiB,
   `TimeoutError`), `scheduler.stop()` czeka na przebieg, a czekanie na `Retry-After` przerywa (`Sleeper` w `graph.ts`,
   `GraphClient.withSleep`). Tło: najpierw wysyłanie, potem pobieranie, potem `stop()`; nieudane pobieranie i tak wysyła
   (poza brakiem sieci, logowania, folderu i 429/503). Push: najpierw zmiany plików, potem usunięcia (nagrobek starej
@@ -169,3 +170,12 @@ paths:
   (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
   po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera
   plik wysłany na nowo).
+
+## Przerwy po porażkach i `Retry-After` (1.24.5, T686–T687)
+
+- Po porażce przerwa (`backoffMs`: 10 / 30 / 60 / 120 s) wiąże takt 30 s i zmianę: takt nie pyta w przerwie ani w trakcie
+  przebiegu, `kick()` planuje przebieg na jej koniec, a przebieg poproszony przez nie w trakcie nieudanego – nie zaraz po nim
+  (`againPlanned`). Od razu pytają tylko prośby wprost: powrót do przodu, „Synchronizuj teraz”, tło, wylogowanie, inny folder.
+- `Retry-After` > `RETRY_WAIT_MAX_S` (120 s) kończy zapytanie od razu; czas niesie `GraphError.retryAfterMs` – przerwa
+  harmonogramu to dłuższa z obu, najwyżej `RETRY_AFTER_MAX_MS` (15 min); wtedy i powrót do przodu czeka (`throttledUntil`).
+  Pułapka: nowy wyzwalacz przebiegu automatyczny – przez `tick` / `later`, nie gołe `syncNow()`.

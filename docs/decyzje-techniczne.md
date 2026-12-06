@@ -288,3 +288,23 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   własny tekst – propozycja słowa). Pasek zaznaczonych: słowo ma osobny toast „Zapamiętano słowo …” z „Cofnij” (cofa
   tylko regułę, decyzje zaznaczonych zostają), toast „Ustawiono dla N.” bez dopisku o słowie; odmowa słowa – dalej
   w dopisku.
+- **T685** (06.12.2026, S-1) `capacitorHttp` (token: odnowienie w przebiegu, „Zaloguj w Microsoft”) z limitem jak
+  `fetchHttp`: natywnemu HTTP `connectTimeout` i `readTimeout` = `REPLY_MS` (bez nich Capacitor czeka 600 s) i niezależnie
+  od wtyczki własny zegar `REPLY_MS` + 1 s na 4 KiB treści → `TimeoutError` (późna odpowiedź wtyczki bez skutku). Przebieg,
+  „Wyloguj” i „Inny folder” czekają na martwe połączenie najwyżej tyle, co na zapytanie Graph (T574).
+- **T686** (06.12.2026, S-4) Przerwa po porażce (`pauseUntil`, `backoffMs` 10 / 30 / 60 / 120 s) wiąże wyzwalacze
+  automatyczne: takt nie pyta w przerwie ani w trakcie przebiegu, `kick()` planuje przebieg na jej koniec, przebieg
+  poproszony przez takt albo zmianę w trakcie przebiegu idzie po nim tylko, gdy ten się udał (`againPlanned`). Od razu:
+  powrót do przodu (poza `Retry-After` – T687), „Synchronizuj teraz”, tło, wylogowanie, inny folder. `RootGoneError` bez
+  własnego zegara – takt ponawia po przerwie (folder przywrócony z kosza wraca sam). Udany przebieg zeruje przerwy.
+- **T687** (06.12.2026, S-4) `Retry-After` w całości: zapytanie czeka w sobie najwyżej `RETRY_WAIT_MAX_S` = 120 s (jak
+  dotąd); dłuższy kończy je od razu (przebieg nie stoi minut na „synchronizuję”), czas niesie `GraphError.retryAfterMs`
+  (429 / 503) – przerwa harmonogramu = dłuższa z przerwy i `Retry-After`, najwyżej `RETRY_AFTER_MAX_MS` = 15 min (nagłówek
+  godzin to usterka – następny przebieg usłyszy, ile czekać); w tym czasie i powrót do przodu czeka (`throttledUntil`).
+  Pierwsza kopia, odczyt ICTTJ i wybór folderu – błąd od razu zamiast 4 × 120 s. `Retry-After` jako data HTTP – jak dotąd
+  pomijany (Graph podaje sekundy).
+- **T688** (06.12.2026, T-3) E2E telefonu: `test` z `tests/e2e-mobile/page-errors.ts` – fixture `pageErrors` (`auto`)
+  zbiera `pageerror` od otwarcia strony i na końcu testu żąda pustej listy; specyfikacje nie biorą wartości z
+  `@playwright/test` (`tests/unit/e2e-mobile-errors.test.ts`); mechanizm sprawdza `phone-page-errors.spec.ts`
+  (`test.fail()`: wyjątek w tle, odrzucona obietnica). Tylko `pageerror` – `console.error` aplikacja pisze przy
+  spodziewanych porażkach (brak sieci). Pierwszy pełny przebieg (Chromium) bez błędów strony; WebKit – CI `ios`.
