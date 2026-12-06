@@ -33,6 +33,9 @@
  * The review of 1.24.0 (H-5, T626): the data folder is never ICT Trade Journal's nor one in it – the choice refused with the computer's
  * words; the folder kept from before checked before the sync's first run while the app is in front (and before a sending with no sync
  * running): found so, nothing is sent (nor pulled), the copy here stays, the sync's line says why.
+ *
+ * The review R1 of G1-5 (T626): a folder found in ICTTJ's forgets the answer „outside” kept (a check asked before it asks again); another
+ * folder refused for the changes left – when their sending found the folder in ICTTJ's, they wait for it to move out (`unsentText`).
  */
 import { create } from 'zustand'
 import { plural } from '@shared/format'
@@ -126,9 +129,15 @@ interface Ctx {
   ictj: PhoneIctj
   /**
    * The data folder found outside ICT Trade Journal's while the app is in front (T626): its id – the sync's runs ask OneDrive again
-   * once the app came back to the front (`foreground`) or another folder is the one (`checkOutside`).
+   * once the app came back to the front (`foreground`) or another folder is the one (`checkOutside`). Only this answer is kept: any
+   * folder found in ICTTJ's forgets it (review R1 of G1-5 – the sync's runs never send on an answer of before).
    */
   outside: string | null
+  /**
+   * The folders found in ICT Trade Journal's, counted (review R1 of G1-5): a check asked before one of them was found never keeps its
+   * answer „outside” (asked again – it may be of before the folder moved); a sending that met one says why its changes wait (`unsentText`).
+   */
+  inside: number
 }
 
 let ctx: Ctx | null = null
@@ -234,7 +243,7 @@ export async function startPhone(host: PhoneHost, platform: Platform): Promise<v
   host.ictjControl = { setDir: (dir) => ictj.setDir(dir) }
   await ictj.load()
   set({ frontAt: Date.now(), pulledAt: null })
-  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, firstSleeper: null, turn: 0, ictj, outside: null }
+  ctx = { host, platform, db, vfs: files, state, tokens, graph, engine: null, scheduler: null, ready: null, firstRun: null, firstSleeper: null, turn: 0, ictj, outside: null, inside: 0 }
   // A change made here goes up after a moment (the scheduler of the folder open now).
   files.onLocalChange(() => ctx?.scheduler?.kick())
   const saved = await auths.get()
@@ -422,16 +431,25 @@ function messageOf(e: unknown): string {
  * with no sync running); `item` – the folder's item just read. The folder gone from OneDrive – nothing to check: the sync says that
  * (`RootGoneError`), asked again next time. The app gone to the background or back while it was asked (`turn` – iOS suspends it in
  * the middle): the folder may have moved meanwhile – asked again, its answer never kept nor acted on.
+ *
+ * The review R1 of G1-5: a folder found in ICTTJ's – whichever (the same one chosen again, refused) – forgets the answer „outside”
+ * kept (else the sync's runs went on sending into it on that answer) and counts (`inside`); a check asked before that – its answer
+ * „outside” may be of before the folder moved: asked again, never kept nor acted on (as with `turn`).
  */
 async function checkOutside(c: Ctx, graph: GraphClient, folder: PhoneFolder, o: { item?: DriveItem; again?: boolean } = {}): Promise<void> {
   const id = idOf(folder.id)
   if (!o.again && c.outside === id) return
   const turn = c.turn
+  const inside = c.inside
   const item = o.item ?? (await graph.item(folder.id))
   if (!item) return
   const found = await ictjOver(graph, item)
-  if (found) throw new InsideIctjError(found)
-  if (turn !== c.turn) return checkOutside(c, graph, folder, { again: true })
+  if (found) {
+    c.outside = null
+    c.inside++
+    throw new InsideIctjError(found)
+  }
+  if (turn !== c.turn || inside !== c.inside) return checkOutside(c, graph, folder, { again: true })
   c.outside = id
 }
 
@@ -517,9 +535,11 @@ export async function chooseFolder(path: string): Promise<boolean> {
     // Another folder: the changes made here go up first (as before signing out – `SIGN_OUT_WAIT_MS` at most); those left keep this
     // folder – never lost unseen (review of the whole phone).
     if (prev && !same) {
+      const inside = c.inside
       const unsent = await sendFirst(c)
       if (unsent) {
-        set({ busy: false, message: unsentText(unsent) })
+        // Their sending found the folder open now in ICTTJ's (T626 – review R1 of G1-5): no network helps, they wait for it to move out.
+        set({ busy: false, message: unsentText(unsent, c.inside !== inside) })
         return false
       }
     }
@@ -662,10 +682,19 @@ export function leftOverText(n: number): string {
   return `Na telefonie została kopia folderu z ${n} ${changes}, a żaden folder nie jest wybrany. Wyloguj się, aby ją usunąć (${n} ${lost}) – potem wybierz folder.`
 }
 
-/** Another folder chosen while changes made here did not reach OneDrive (review of the whole phone): the folder stays. */
-export function unsentText(n: number): string {
+/**
+ * Another folder chosen while changes made here did not reach OneDrive (review of the whole phone): the folder stays. `inside` – their
+ * sending found the folder open now in ICT Trade Journal's (T626): no network helps – they wait for it to move out on a computer
+ * (review R1 of G1-5).
+ */
+export function unsentText(n: number, inside = false): string {
   const changes = plural(n, 'zmiana nie dotarła', 'zmiany nie dotarły', 'zmian nie dotarło')
-  return `${n} ${changes} na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby ${n === 1 ? 'ją' : 'je'} porzucić.`
+  const them = n === 1 ? 'ją' : 'je'
+  if (inside) {
+    const wait = n === 1 ? 'Zmiana czeka' : 'Zmiany czekają'
+    return `${n} ${changes} na OneDrive – folder się nie zmienił. ${wait} na telefonie, aż folder budżetu zostanie przeniesiony poza folder ICT Trade Journal na komputerze – albo wyloguj się, aby ${them} porzucić.`
+  }
+  return `${n} ${changes} na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby ${them} porzucić.`
 }
 
 /**

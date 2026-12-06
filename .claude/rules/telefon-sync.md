@@ -110,7 +110,9 @@ paths:
   inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.
 - Folder danych nigdy w folderze ICTTJ (T626, `ictj.md` – „Granica”): `checkOutside` w `chooseFolder` (po `fi.json`),
   w `beforeRun` przed `init()` (błąd to nie `StorageError` – `sendsUnready` nic nie wysyła) i w `sendOnce`. Pułapka:
-  nowa droga wysyłania poza harmonogramem musi wołać `checkOutside(…, { again: true })` przed `push()`.
+  nowa droga wysyłania poza harmonogramem musi wołać `checkOutside(…, { again: true })` przed `push()`. Pamięć
+  `Ctx.outside` trzyma tylko odpowiedź „poza”: każdy znaleziony folder ICTTJ ją kasuje, a odpowiedź sprawdzenia
+  zaczętego przed nim nie zostaje (licznik `Ctx.inside`, R1 G1-5).
 
 ## Przegląd całości telefonu (1.24.0, T615–T619)
 
@@ -121,7 +123,8 @@ paths:
   (`endFirstRun`: wylogowanie, inny folder) przerywa `Retry-After`. Silnik pierwszej kopii z `apply: host.applyExternal` –
   ten sam folder wybrany ponownie przy otwartym oknie podaje oknu zmiany z komputera.
 - Inny folder: najpierw wysłanie zmian jak przed wylogowaniem (`sendFirst` – `syncWithin` / `sendOnce`, najwyżej
-  `SIGN_OUT_WAIT_MS`); co zostało – odmowa z liczbą (`unsentText`), folder i kopia bez zmian.
+  `SIGN_OUT_WAIT_MS`); co zostało – odmowa z liczbą (`unsentText`), folder i kopia bez zmian; wysyłanie trafiło na folder
+  ICTTJ – `unsentText(n, true)`: zmiany czekają na przeniesienie folderu na komputerze, nie na sieć (R1 G1-5).
 - Start: baza otwarta, ale `Vfs.load` odmówił – lustro w pamięci (`memoryOnly`, pasek), baza nietknięta (nic nie porzucone).
 - `TokenSource.adopt` podbija generację jak `forget` – odnowienie sprzed ponownego logowania nie nadpisuje nowego tokenu ani
   magazynu. „Synchronizuj teraz” – `syncNowText`: „Synchronizacja zakończona.” tylko przy `idle`, inaczej powód stanu.

@@ -66,9 +66,11 @@ paths:
   Telefon: `mobile/ictj/boundary.ts` (`ictjOver` – w górę po `parentReference.id` do folderu z `root`, nigdy po
   `parentReference.path`; tylko GET; błąd inny niż 404 – rzucony, folder nigdy niesprawdzony) – `phone.ts`
   `checkOutside`: wybór folderu odmawia (`InsideIctjError`, nic nie zapisane), przebieg synchronizacji sprawdza w
-  `beforeRun` przed `init()` (raz na pobyt z przodu – `Ctx.outside`, kasowane w `foreground(true)`; zejście w tło albo
-  powrót w trakcie sprawdzania – `turn` – pyta od nowa; znaleziony – przebieg pada przed wysłaniem i pobraniem, stan
-  „error” z komunikatem, kopia zostaje), `sendOnce` zawsze. Komunikat
+  `beforeRun` przed `init()` (raz na pobyt z przodu – `Ctx.outside`, kasowane w `foreground(true)` i przez każdy znaleziony
+  folder ICTTJ, także odmowę wyboru tego samego folderu – R1 G1-5; zejście w tło albo powrót w trakcie sprawdzania – `turn` –
+  albo folder ICTTJ znaleziony w tym czasie – licznik `Ctx.inside` – pyta od nowa; znaleziony – przebieg pada przed
+  wysłaniem i pobraniem, stan „error” z komunikatem, kopia zostaje), `sendOnce` zawsze. Inny folder odmówiony, bo
+  wysyłanie zmian trafiło na folder ICTTJ – `unsentText(n, true)` (czekają na przeniesienie folderu, nie na sieć). Komunikat
   `ictjFolderText` ze ścieżką dziennika (telefon – od głównego folderu OneDrive). Wyszukiwarka i kopia ICTTJ na telefonie
   (`find.ts`, `copy.ts`) nadal po samej nazwie.
 - Testy: `FI_ICTJ_DIR`, `FI_ICTJ_APPDATA`, `FI_ICTJ_LAUNCH=dry`; przykładowy folder ICTTJ tylko zanonimizowany.
