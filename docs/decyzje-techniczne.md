@@ -211,3 +211,26 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   „Cofnij” usunięcia (`deletionKept`) jej nie bierze. Id żywe pod inną ścieżką – `ConflictSide.moved`, „przeniesione na
   komputerze…”, „Usuń kopię (wpis zostaje, jak jest)”; kopia w nowszym formacie – `ConflictSide.readOnly`, przycisk nieaktywny. Rodzaj z najnowszego wpisu 'delete' / 'undo' (`latestRemoval`); bez usunięcia w historii – odmowa
   („Historia usunięcia tego wpisu jeszcze nie dotarła…”).
+- **T650** (06.12.2026, E2-2) Rata pożyczki wziętej płacona z kontenera – jedna reguła z Ładownią: `forEachLoanOperation`
+  czyta wydatek przez `containerPaymentsOf` (wspólną z `paymentsIndex`): linie z kontenerem pożyczki (własnym, inaczej
+  operacji) to jedna płatność na operację, tylko wypływ.
+- **T651** (06.12.2026, E2-2) `containerCostsByMonth` po liniach, koszt netto linii jak `costOf` – `loanCosts` kursu
+  i prognozy liczy ratę z linii raz.
+- **T652** (06.12.2026, E3-2, D112 Q4) Roczną boję wydatku pomija się w miesiącach średniej z 12 pełnych miesięcy tylko,
+  gdy w nich jest jej zapłata (operacja z boi albo dopasowana jak w Radarze, będąca kosztem `costOf`); boi wpływu nigdy
+  (`yearlyInAverage`, `paymentsBetween`).
+- **T653** (06.12.2026, E3-2) Resztka bieżącego miesiąca liczy roczny termin z tego miesiąca i zaległy zawsze.
+- **T654** (06.12.2026, E3-3, E3-4) `monthToDate` – jedna reguła miesiąca w toku do dziś (T421) dla debriefingu, planu
+  rocznego, anomalii kategorii, Sankeya; `upToDay` zostaje dla list.
+- **T655** (06.12.2026, E1-6, D112 Q11) `assumedCostsOf`: „Przyjęte koszty” 0 zł = brak (silnik, kreator, wyrocznia).
+- **T656** (06.12.2026, R1-1, D112 Q2) Zbiorcza zmiana rodzaju zachowuje znak kwoty z banku (`bank` / `counterBank` –
+  `keptSign`); wypływ z banku na „Wpływ” pomijany z licznikiem; wpis ręczny bez zmian (znak za rodzajem).
+- **T657** (06.12.2026, R1-2, D112 Q3) Edytor nie zmienia rodzaju zadokowanej operacji (jak T265): `updateOperation`
+  odmawia przed pytaniem F12 i przy „Zmień mimo to”, „Cofnij” zmiany rodzaju też; pole – wyłączone z powodem
+  (`DOCKED_KIND_REFUSAL`).
+- **T658** (06.12.2026, E1-1) `computeFleet` i `monthAhead` biorą kontenery po id (`containersInOrder`), nigdy
+  w kolejności listy okna (doprecyzowanie T346).
+- **T659** (06.12.2026, E1-3) „Ponad linią zanurzenia” w liczbach całkowitych (`overLoadLine`) w silniku, symulacji
+  Ładowni i grze; równo na linii – nie „ponad”.
+- **T660** (06.12.2026, E2-5) „Połącz płatności … z tym kontenerem” – toast z „Cofnij” (8 s, T418); ciche łączenie
+  (dodanie kontenera, kreator) bez własnego „Cofnij”.
