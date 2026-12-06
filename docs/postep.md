@@ -107,6 +107,20 @@ na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfik
 | G3-3 | R1-1 (Q2: zbiorcza zmiana rodzaju zachowuje znak wpływu, pomija z licznikiem), R1-2 (Q3: edytor odmawia zmiany rodzaju zadokowanej) | `wykonawca-opus` · max | T656–T657 |
 | G3-4 | E1-1 (kolejność kontenerów), E1-3 (porównanie z limitem zanurzenia w groszach), E2-5 („Połącz płatności” z „Cofnij”) | `wykonawca-opus` · max | T658–T660 |
 
+### G4 – import (1.24.4) – kontrakt
+
+Opisy: `docs/przeglad-1.24.0/obszary/I1.md`, `I2.md`; próby `docs/przeglad-1.24.0/proby/I1|I2/*.txt`. Kroki
+w osobnych drzewach od gałęzi g3; styk: `reconcile.ts` tylko w G4-1.
+
+| Krok | Zakres | Wykonawca | T |
+| --- | --- | --- | --- |
+| G4-1 | Najpierw test-wzorzec kluczy wierszy mBanku i `inny_bank.csv` (zamraża klucz, I1-3); I1-3 siatka (Q6: > 50 % wierszy pliku z parą data + kwota + konto wśród istniejących → import staje z pytaniem); I1-2 (Q5: bez przenoszenia między kontami bez pewnego rachunku – druga operacja + „do sprawdzenia” w panelu duplikatów); I2-4 (`inflowKind` w `proposalSig`) | `wykonawca-opus` · xhigh | T665–T669 |
+| G4-2 | I1-1 (wzorzec i klucz kontrahenta w tej samej postaci, test przez `findRule`; T508 do rejestru), I1-4 (flagi `g`/`y` odrzucane, wzorzec łapiący prawie wszystko – ostrzeżenie), I1-5 (niezamknięty cudzysłów – wiersz w pominiętych) | `wykonawca-opus` · xhigh | T670–T673 |
+| G4-3 | I2-3 (błąd odczytu historii usunięć = ostrzeżenie i wstrzymanie, nie „brak usunięć”), I2-5 (zmiana finansującego widoczna w „Zastosuj do historii”), I2-7 (słowa kluczowe z „Cofnij”) | `wykonawca-opus` · xhigh | T674–T677 |
+
+Pułapki: nowy test store'u / czysty moduł renderera → `tsconfig.web.json` `include`/`exclude`; teksty widoczne dla
+użytkownika – po polsku, w duchu istniejących komunikatów importu.
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
