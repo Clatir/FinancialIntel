@@ -69,11 +69,15 @@ export function containerRecord(draft: ContainerDraft, id = newId(), now = new D
   return containerSchema.parse({ ...fromNow(draft), schemaVersion: SCHEMA_VERSION, id, createdAt: now, updatedAt: now })
 }
 
-export function addContainer(draft: ContainerDraft): string | null {
+/**
+ * A container added with its payments linked. One container (the form of the hold) says the link with its own „Cofnij”
+ * (E2-5, T660) – it takes back the link only, the container stays; `addProposals` (`withUndo` false) has one „Cofnij” for all.
+ */
+export function addContainer(draft: ContainerDraft, withUndo = true): string | null {
   if (!canWrite()) return null
   const record = containerRecord(draft)
   addRecord('containers', record)
-  linkPayments(record.id, record.counterparty, true)
+  linkPayments(record.id, record.counterparty, true, withUndo)
   return record.id
 }
 
@@ -87,7 +91,7 @@ export function addProposals(list: readonly RecurringPayment[]): string[] {
   const added: Container[] = []
   for (const p of list) {
     const draft = draftFromPayment(p)
-    const id = addContainer({ ...draft, name: draft.name.trim() })
+    const id = addContainer({ ...draft, name: draft.name.trim() }, false)
     const record = id ? useData.getState().records.containers[id]?.record : undefined
     if (record) added.push(record)
   }
@@ -125,10 +129,11 @@ export function paymentsToLink(counterparty: string, txs: readonly Transaction[]
 /**
  * Link the counterparty's payments to the container: the cargo's (a periodic fee from its tank), no envelope's – the
  * engine counts what is linked. The import links new ones by itself. „Połącz płatności” (not `quiet`) changes many
- * operations at once – its toast has „Cofnij” (E2-5, T660); linking with a container added (its own „Cofnij” –
- * `addProposals`; the start wizard) is said only.
+ * operations at once – its toast has „Cofnij” (E2-5, T660); so has linking with one container added (`quiet`, `withUndo`:
+ * it takes back the link only). Linking with containers added together (`addProposals`: one „Cofnij” for all of them,
+ * links too) and the start wizard (nothing to take back yet) is said only.
  */
-export function linkPayments(containerId: string, counterparty: string, quiet = false): number {
+export function linkPayments(containerId: string, counterparty: string, quiet = false, withUndo = !quiet): number {
   const from = linkFrom()
   if (!from || !canWrite()) return 0
   const records = useData.getState().records
@@ -141,8 +146,8 @@ export function linkPayments(containerId: string, counterparty: string, quiet = 
   const linked = found.map((t) => ({ ...t, containerId }))
   replaceRecords('transactions', linked)
   const text = `Połączono z kontenerem: ${countLabel(found.length, 'płatność', 'płatności', 'płatności')} od ${plDate(from)}.`
-  if (quiet) toast(text, 'info', 3500)
-  else toast(text, 'info', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
+  if (withUndo) toast(text, 'info', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
+  else toast(text, 'info', 3500)
   return found.length
 }
 

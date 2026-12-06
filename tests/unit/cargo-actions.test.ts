@@ -136,7 +136,20 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
     expect([linkedTo(stale), linkedTo(november)]).toEqual([GONE, null])
   })
 
-  it('łączenie przy dodaniu kontenera (cicho – dodanie ma własne „Cofnij”) i brak płatności – bez „Cofnij”', () => {
+  it('próba z przeglądu R1: dodanie jednego kontenera łączy płatności z „Cofnij” – cofa samo połączenie, kontener zostaje', () => {
+    open([september, october])
+    const draft = { ...cargo.emptyDraft(), name: 'Nowy Play', amount: 5000, counterparty: 'PLAY' }
+    const id = cargo.addContainer(draft)!
+    expect([september, october].map(linkedTo)).toEqual([id, id])
+    const shown = toastOf('Połączono z kontenerem: 2 płatności od 01.09.2026.')
+    expect(shown?.action?.label).toBe('Cofnij')
+    shown!.action!.run()
+    expect([september, october].map(linkedTo)).toEqual([null, null])
+    expect(data.useData.getState().records.containers[id]).toBeDefined()
+    expect(texts().some((t) => t.includes('od tego czasu'))).toBe(false)
+  })
+
+  it('łączenie przy dodaniu wielu kontenerów (propozycje – własne „Cofnij” zbiorcze) i brak płatności – bez „Cofnij”', () => {
     open([september])
     expect(cargo.linkPayments(PLAY, 'PLAY', true)).toBe(1)
     expect(toastOf('Połączono z kontenerem: 1 płatność od 01.09.2026.')?.action).toBeUndefined()
