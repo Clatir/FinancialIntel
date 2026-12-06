@@ -305,6 +305,18 @@ export class Vfs {
     return this.queue(p)
   }
 
+  /**
+   * The hash of the content in step with OneDrive kept where an older version never kept it (T639 – a copy made before 1.22.0):
+   * the content and its marks untouched.
+   */
+  setBase(path: string, base: string): Promise<void> {
+    const p = normalizeAbs(path)
+    const e = this.entries.get(p)
+    if (!e) return Promise.resolve()
+    this.entries.set(p, { ...e, base })
+    return this.queue(p)
+  }
+
   /** A path's OneDrive item learned (an echo of our own upload, a rename) without touching the content. */
   setMeta(path: string, meta: RemoteMeta | null): Promise<void> {
     const p = normalizeAbs(path)

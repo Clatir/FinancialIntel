@@ -127,6 +127,9 @@ Od tej chwili aplikacja startuje z kopii w telefonie, także bez sieci.
 - **Konflikt**: gdy plik zmienił się na OneDrive od ostatniej synchronizacji, a telefon ma swoją zmianę, OneDrive
   zachowuje wersję z komputera. Wersja z telefonu trafia obok jako kopia `…-telefon-<czas>.json`. Wybierasz na komputerze
   w **Synchronizacji** („Zachowaj tę” / „Scal…”). Nic nie przepada.
+- Rekord usunięty na komputerze, a zmieniony na telefonie, **nie wraca** (D112): zmiana z telefonu trafia obok jako
+  taka sama kopia, w Synchronizacji bez oryginału („Brak pliku oryginalnego”) – „Zachowaj tę wersję” przy kopii
+  przywraca rekord.
 - Telefon i komputer nie powinny pracować naraz (D2 / D92). Baner na komputerze pokazuje telefon w użyciu.
 
 ## Prywatność

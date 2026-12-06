@@ -19,8 +19,15 @@
  *
  * The review R3 of 1.22.0: a push sends the changes first, the removals after them – none of a data file while a data file's upload
  * was refused in it (`held`; the phone's presence refused holds nothing back); an upload's 404 is that upload's refusal at once.
+ *
+ * 1.24.2 (the review of 1.24.0): an upload OneDrive took and answered 5xx, tried again by the client and refused, is this phone's
+ * own (T637–T638); a copy made before 1.22.0 gets its hashes (`base` – T639); a record removed on a computer and changed here
+ * stays removed, the change kept as a copy (D112 Q1, as RegulatedDay D885 – T640–T641). The settings (fi.json) gone from OneDrive
+ * stay here and are never sent as a new file – the computer's new one is awaited, met as any change made at the same time; gone
+ * for `SETTINGS_GONE_MS` – the sync stops with an error (review R2 of G2-4); known at the start too, gone no more once a new one is
+ * laid here, the error carrying its pull's result and the new file's refusal (review R3 of G2-4).
  */
-import { isIgnoredPath, kindOfDir } from '@shared/paths'
+import { SETTINGS_FILE, isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
 import { FsError, type Vfs, type RemoteMeta, type StoredEntry } from '../vfs/vfs'
 import { GraphError, idOf, isItemError, type DriveItem, type GraphClient } from './graph'
@@ -76,13 +83,26 @@ export function pendingIn(vfs: Vfs): number {
 }
 
 /**
+ * fi.json here with no item there (T640 – review R2 of G2-4): gone from OneDrive, kept here (`dropRemote`), waiting for the
+ * computer's new file – never sent as a new one (the phone never makes fi.json: it comes from OneDrive at the first copy). Another
+ * folder chosen meanwhile says so (review R3 of G2-4 – `unsentText`): its change, or every change once it is gone too long, waits for it.
+ */
+export function settingsWaitingIn(vfs: Vfs): boolean {
+  const e = vfs.get(absOf(SETTINGS_FILE))
+  return e?.data != null && e.meta == null
+}
+
+/**
  * OneDrive's version of a record with a change made here (or removed here) is no other device's change (T572): the same item
  * with the content the change was made on (`base`) or one of this phone's own uploads whose answers were lost (`sent`) – a
- * record made here, no item known yet (its first upload landed, the answer lost): a content it sent. The hash when it is so.
+ * record made here, no item known yet (its first upload landed, the answer lost): a content it sent. The settings (`fi.json`)
+ * whatever the item (T640 – review R2 of G2-4): a computer writes them by replacing the file – a new item there, the old one
+ * seen gone for a moment (`dropRemote`); the content the change was made on is no other device's change in either. The hash
+ * when it is so.
  */
 function ownVersion(rel: string, e: StoredEntry, meta: RemoteMeta, bytes: Uint8Array): string | null {
   if (!isDataFile(rel)) return null
-  const known = e.meta ? (e.meta.id === meta.id ? [e.base, ...sentOf(e)] : []) : [...sentOf(e)]
+  const known = rel === SETTINGS_FILE ? [e.base, ...sentOf(e)] : e.meta ? (e.meta.id === meta.id ? [e.base, ...sentOf(e)] : []) : [...sentOf(e)]
   if (!known.some((h) => h != null)) return null
   const hash = sha1Hex(bytes)
   return known.includes(hash) ? hash : null
@@ -151,6 +171,16 @@ const FULL_KEY = 'lastFull'
  */
 export const FULL_EVERY_MS = 24 * 3_600_000
 
+/**
+ * How long fi.json may be missing on OneDrive before the sync stops with an error (T640 – review R2 of G2-4): a computer writes it
+ * by replacing it – the phone may see the old file gone and the new one not there yet. Counted from the first pull that found it
+ * gone (`GONE_KEY`); a pull begun this long after it that still finds none fails, and so does every push.
+ */
+export const SETTINGS_GONE_MS = 10 * 60_000
+
+/** When the phone first found fi.json gone from OneDrive (ISO, the phone's clock – `SETTINGS_GONE_MS`). */
+const GONE_KEY = 'settingsGone'
+
 interface RetryDownload {
   /** The OneDrive item. */
   id: string
@@ -180,10 +210,33 @@ export class RootGoneError extends Error {
   }
 }
 
+/**
+ * fi.json gone from OneDrive for `SETTINGS_GONE_MS` and none written there since (T640 – review R2 of G2-4): the phone keeps its
+ * settings and sends nothing – a new fi.json from it would meet the computer's own (the folder's settings are the computer's to
+ * write again). A new fi.json there that OneDrive refuses to give (`refused` – review R3 of G2-4): its reason, not „none there”.
+ */
+export class SettingsGoneError extends Error {
+  /** The new fi.json OneDrive refused to give (`retryDownloads`, asked for again in the next pull). */
+  readonly refused: FailedFile | null
+  /** The pull that failed with it – everything of it written first (review R3 of G2-4): its copies and its files not fetched. */
+  readonly pulled: PullResult | null
+
+  constructor(refused: FailedFile | null = null, pulled: PullResult | null = null) {
+    super(
+      refused
+        ? `Nie udało się pobrać pliku ustawień fi.json: ${refused.message} – telefon nic nie wysyła, dopóki go nie pobierze (spróbuje ponownie sam). Jeśli to nie minie, otwórz Financial Intel na komputerze z tym folderem danych.`
+        : 'Na OneDrive nie ma pliku ustawień fi.json – telefon nic nie wysyła, dopóki komputer go nie zapisze. Otwórz Financial Intel na komputerze z tym folderem danych.'
+    )
+    this.name = 'SettingsGoneError'
+    this.refused = refused
+    this.pulled = pulled
+  }
+}
+
 export interface PullResult {
   /** Paths written or removed here (relative to the data folder). */
   changed: string[]
-  /** Copies made of this phone's changes that met the computer's. */
+  /** Copies made of this phone's changes that met the computer's – its change or its removal (D112 Q1). */
   copies: string[]
   /** Files OneDrive refused to give (the rest came; they are asked for again in the next pull – T573). */
   failed: FailedFile[]
@@ -230,6 +283,13 @@ export class SyncEngine {
    * storage refuses never saves it, and the next one would list the whole folder again every 30 s (review R1).
    */
   private fullAt: number | null = null
+  /**
+   * A pull found fi.json gone from OneDrive for `SETTINGS_GONE_MS` (`SettingsGoneError`): no push sends anything till a pull finds
+   * it there again (T640 – review R2 of G2-4). Read at the start too (`init` – review R3: the background's push goes before any pull).
+   */
+  private settingsLost = false
+  /** The new fi.json OneDrive refused to give in the pull that found it gone too long (`SettingsGoneError.refused` – review R3). */
+  private settingsRefused: FailedFile | null = null
 
   constructor(private readonly d: EngineDeps) {
     this.now = d.now ?? (() => new Date())
@@ -238,6 +298,13 @@ export class SyncEngine {
   }
 
   async init(): Promise<void> {
+    // fi.json gone too long before the app started (review R3 of G2-4): the first push – the background's, before any pull – sends
+    // nothing either. The same rule as the pull's (`settingsCheck`); read first – a start failing after it (the phone's storage, its
+    // changes sent all the same – `sendsUnready`) knows it too.
+    const since = Date.parse((await this.d.state.get<string>(GONE_KEY)) ?? '')
+    const now = this.now().getTime()
+    this.settingsLost = this.settingsWaiting() && Number.isFinite(since) && since <= now && now - since >= SETTINGS_GONE_MS
+    this.settingsRefused = null
     await this.normalizeIds()
     this.folders.clear()
     for (const f of await this.d.state.loadFolders()) this.folders.set(f.id, f)
@@ -245,6 +312,12 @@ export class SyncEngine {
     for (const e of this.d.vfs.entriesUnder(MIRROR)) {
       const rel = relOf(e.path)
       if (rel && e.meta) this.byId.set(e.meta.id, rel)
+      // A copy made before 1.22.0 kept no hash of the content (T639 – review of 1.24.0 S-7): without it a version there whose tag
+      // alone changed (a rename there and back) was another device's – a removal made here came back, a change became a copy. A
+      // record or the settings in step with OneDrive (no change here) has OneDrive's content: its hash is the base. Once (memory
+      // at once; its IndexedDB write goes with the next ones, the run's `flushed` waits for it); a change made before the update
+      // keeps none (its base is OneDrive's content, not known here).
+      if (rel && e.meta && e.dirty === 0 && e.data && e.base == null && isDataFile(rel)) void memoryFirst(this.d.vfs.setBase(e.path, sha1Hex(e.data))).catch(() => undefined)
     }
     this.paths.clear()
   }
@@ -288,6 +361,52 @@ export class SyncEngine {
     return pendingIn(this.d.vfs)
   }
 
+  /** fi.json waiting for the computer's new file (`settingsWaitingIn`). */
+  private settingsWaiting(): boolean {
+    return settingsWaitingIn(this.d.vfs)
+  }
+
+  /**
+   * The end of a pull begun at `started` (`pulled` – what it did): fi.json waiting since a pull `SETTINGS_GONE_MS` before it – the
+   * sync stops with an error (`SettingsGoneError`, every push too) till a pull finds it there (T640 – review R2 of G2-4). The time of
+   * the first pull that found it gone is kept (a start of the app counts it on); a clock turned back counts it from now. The error
+   * carries the pull's result (review R3 – its copies, its files not fetched) and the new fi.json's refusal, when OneDrive refused it.
+   */
+  private async settingsCheck(started: number, pulled: PullResult): Promise<void> {
+    const kept = (await this.d.state.get<string>(GONE_KEY)) ?? null
+    this.settingsRefused = null
+    if (!this.settingsWaiting()) {
+      this.settingsLost = false
+      if (kept != null) await this.d.state.set(GONE_KEY, undefined)
+      return
+    }
+    const since = Date.parse(kept ?? '')
+    if (!Number.isFinite(since) || since > started) {
+      this.settingsLost = false
+      await this.d.state.set(GONE_KEY, new Date(started).toISOString())
+      return
+    }
+    this.settingsLost = started - since >= SETTINGS_GONE_MS
+    if (!this.settingsLost) return
+    this.settingsRefused = pulled.failed.find((f) => f.rel === SETTINGS_FILE) ?? null
+    throw new SettingsGoneError(this.settingsRefused, pulled)
+  }
+
+  /**
+   * fi.json laid here with its item there (`takeRemote`): no longer gone – the block and the time it went missing go at once
+   * (review R3 of G2-4), not only at the end of the pull: a pull failing after it would leave them for the next short absence (a
+   * computer replacing the file again) – an error at once. The state refusing: the end of a pull clears it again (`settingsCheck`).
+   */
+  private async settingsFound(): Promise<void> {
+    this.settingsLost = false
+    this.settingsRefused = null
+    try {
+      if ((await this.d.state.get<string>(GONE_KEY)) != null) await this.d.state.set(GONE_KEY, undefined)
+    } catch {
+      /* the end of the next pull clears it */
+    }
+  }
+
   private write(rels: string[], fn: () => Promise<void>): Promise<void> {
     return this.d.apply ? this.d.apply(rels, fn) : fn()
   }
@@ -327,8 +446,14 @@ export class SyncEngine {
    * lost (`base`, `sent` – T572) – only its item learned, the change goes over it; another one – this phone's version is kept
    * as a copy (a record or the settings) and OneDrive's becomes the file. The copy and OneDrive's version are laid in memory in
    * one turn, their IndexedDB writes awaited after: a change of the file made while a write waits stays a change made here.
+   * fi.json laid: no longer gone (`settingsFound` – review R3 of G2-4).
    */
   private async takeRemote(rel: string, bytes: Uint8Array, meta: RemoteMeta, copies: string[]): Promise<void> {
+    await this.layRemote(rel, bytes, meta, copies)
+    if (rel === SETTINGS_FILE) await this.settingsFound()
+  }
+
+  private async layRemote(rel: string, bytes: Uint8Array, meta: RemoteMeta, copies: string[]): Promise<void> {
     const abs = absOf(rel)
     const e = this.d.vfs.get(abs)
     // Another item had this path (replaced on OneDrive by a new one): the old id no longer leads here.
@@ -345,7 +470,10 @@ export class SyncEngine {
         await memoryFirst(this.d.vfs.rebase(abs, meta, own))
         return
       }
-      if (e.data && isDataFile(rel)) {
+      // The settings saved here as they were (their content the one they were taken with – `base`): no change of the user's –
+      // OneDrive's version taken, no copy (T640 – review R2 of G2-4: a computer's new fi.json after the old one was seen gone).
+      const unchanged = rel === SETTINGS_FILE && e.data != null && e.base != null && sha1Hex(e.data) === e.base
+      if (e.data && isDataFile(rel) && !unchanged) {
         const copy = this.copyPath(rel)
         const kept = this.d.vfs.writeFile(absOf(copy), e.data)
         copies.push(copy)
@@ -359,13 +487,46 @@ export class SyncEngine {
     await memoryFirst(this.d.vfs.applyRemote(abs, bytes, meta, baseOf(rel, bytes)))
   }
 
-  /** A file gone from OneDrive: gone here too – unless changed here since (it goes up again as a new file). */
-  private async dropRemote(rel: string): Promise<void> {
+  /**
+   * A file gone from OneDrive: gone here too. A record or the settings changed here since (D112 Q1, T640 – review of 1.24.0 Z-1,
+   * as RegulatedDay D885): the removal stands – this phone's version is kept as a copy beside it (`…-telefon-<czas>.json`, in
+   * `copies`), Synchronizacja on the computer shows it (its original missing) and the choice is made there; the record never goes
+   * up again unseen (a removed duplicate would count again). A change whose content is the version it was made on (`base` –
+   * saved as it was) is none: no copy. The phone's own files (presence) changed here go up again as new files.
+   *
+   * The settings (`fi.json` – review R1 and R2 of G2-4, T640) never go a record's way and never go up as a new file: a computer
+   * writes them by replacing the file (the old item removed, a new one made) – the phone may see the removal alone, and a new
+   * fi.json from it would meet the computer's own (a conflict on the computer, its settings lost). Changed here or not, they stay
+   * in the mirror (a start offline has them) with no item there (`settingsWaiting`) and their `base`: the push never sends them;
+   * the computer's new file meets a change made here as any change made at the same time (`takeRemote` – a copy only when the
+   * phone's content is neither the base nor the computer's); gone for `SETTINGS_GONE_MS` – the sync stops with an error.
+   */
+  private async dropRemote(rel: string, copies: string[]): Promise<void> {
     const abs = absOf(rel)
     const e = this.d.vfs.get(abs)
     if (!e) return
+    if (rel === SETTINGS_FILE && e.data) {
+      if (e.meta && this.byId.get(e.meta.id) === rel) this.byId.delete(e.meta.id)
+      if (e.meta) await memoryFirst(this.d.vfs.setMeta(abs, null))
+      return
+    }
+    if (e.dirty > 0 && e.data && !isDataFile(rel)) {
+      if (e.meta) this.byId.delete(e.meta.id)
+      return memoryFirst(this.d.vfs.setMeta(abs, null))
+    }
+    if (e.dirty > 0 && e.data && sha1Hex(e.data) !== e.base) {
+      const copy = this.copyPath(rel)
+      const kept = this.d.vfs.writeFile(absOf(copy), e.data)
+      // The copy in memory before the record goes (one refused – the record stays changed here, the run fails with it).
+      if (!this.d.vfs.get(absOf(copy))) return memoryFirst(kept)
+      copies.push(copy)
+      if (e.meta) this.byId.delete(e.meta.id)
+      // Laid in one turn, the IndexedDB writes awaited after (RD P-10, as `takeRemote`).
+      await memoryFirst(Promise.all([kept, this.d.vfs.applyRemote(abs, null, null)]).then(() => undefined))
+      return
+    }
     if (e.meta) this.byId.delete(e.meta.id)
-    await memoryFirst(e.dirty > 0 && e.data ? this.d.vfs.setMeta(abs, null) : this.d.vfs.applyRemote(abs, null, null))
+    await memoryFirst(this.d.vfs.applyRemote(abs, null, null))
   }
 
   /**
@@ -391,6 +552,7 @@ export class SyncEngine {
   }
 
   private async pullAll(kept: { folders: boolean }, progress?: (done: number, total: number) => void): Promise<PullResult> {
+    const started = this.now().getTime()
     const saved = (await this.d.state.get<string>('deltaLink')) ?? null
     const keptFull = Date.parse((await this.d.state.get<string>(FULL_KEY)) ?? '')
     const lastFull = Math.max(Number.isFinite(keptFull) ? keptFull : -Infinity, this.fullAt ?? -Infinity)
@@ -556,9 +718,12 @@ export class SyncEngine {
     const dropped = [...removals].filter((rel) => mirrored(rel) || this.d.vfs.get(absOf(rel)))
     for (let i = 0; i < dropped.length; i += BATCH) {
       const batch = dropped.slice(i, i + BATCH)
+      const before = copies.length
       await this.write(batch, async () => {
-        for (const rel of batch) await this.dropRemote(rel)
+        for (const rel of batch) await this.dropRemote(rel, copies)
       })
+      // The copies of changes made here to files removed there (D112 Q1) are read by the store too.
+      if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
       changed.push(...batch)
     }
 
@@ -605,7 +770,7 @@ export class SyncEngine {
           const { rel } = batch[k]!
           // The tags of the version read (written there after the delta listed it – its own, T572).
           if (typeof read === 'object') await this.takeRemote(rel, read.bytes, metaOf(read.item), copies)
-          else if (read === 'gone' && replaced.has(rel)) await this.dropRemote(rel)
+          else if (read === 'gone' && replaced.has(rel)) await this.dropRemote(rel, copies)
         }
       })
       // The copies made in this batch are read by the store too.
@@ -623,7 +788,10 @@ export class SyncEngine {
     if (deltaLink) await this.d.state.set('deltaLink', deltaLink)
     if (full) await this.d.state.set(FULL_KEY, this.now().toISOString())
     await this.d.state.set('lastPull', this.now().toISOString())
-    return { changed, copies, failed }
+    // Everything of this pull kept first: fi.json gone too long fails it only now (review R2 of G2-4) – with its result (review R3).
+    const pulled: PullResult = { changed, copies, failed }
+    await this.settingsCheck(started, pulled)
+    return pulled
   }
 
   /**
@@ -634,8 +802,13 @@ export class SyncEngine {
    * record moved here whose new path was just refused (removed there, the record would be gone from OneDrive) – it waits for the
    * next run (review R2), counted (`held` – review R3). No connection, the sign-in, throttling, the server's trouble and the data
    * folder gone from OneDrive (`RootGoneError` – review R2) stop the push.
+   *
+   * fi.json with no item there (gone from OneDrive – `settingsWaiting`) is never sent (a new one would meet the computer's own –
+   * review R2 of G2-4): its change waits for the computer's new file; gone too long (`SettingsGoneError` from a pull, or known at the
+   * start – `init`, review R3) – nothing is sent at all.
    */
   async push(): Promise<PushResult> {
+    if (this.settingsLost && this.settingsWaiting()) throw new SettingsGoneError(this.settingsRefused)
     let sent = 0
     let held = 0
     const copies: string[] = []
@@ -649,6 +822,7 @@ export class SyncEngine {
         // As it is now (an earlier change's upload took time): a file written again or removed meanwhile goes in its pass.
         const e = this.d.vfs.get(l.path)
         if (!e || e.dirty === 0 || (e.data == null) !== removals) continue
+        if (rel === SETTINGS_FILE && !e.meta) continue
         if (removals && dataRefused && isDataFile(rel)) {
           held++
           continue
@@ -734,10 +908,14 @@ export class SyncEngine {
       void memoryFirst(this.d.vfs.markSynced(abs, e.dirty, meta, hash)).catch(() => undefined)
       return
     }
-    // Refused (412, 409, 404): this upload never landed – the earlier ones whose answers were lost stay what this phone sent.
-    refused()
+    // Refused (412, 409, 404): sent once, this upload never landed – the earlier ones whose answers were lost stay what this phone
+    // sent. Sent again by the client after OneDrive's 5xx (T637–T638, review of 1.24.0 T-1 = S-3): OneDrive may have taken the
+    // first sending and refused the second over the old version – its hash stays among the sent until OneDrive's version is read
+    // (`resolveConflict`): this phone's own – no copy, a change made since goes over it; another device's – a copy (`takeRemote`
+    // clears the list either way); nothing there – out of the list.
+    if (!res.resent || res.status === 404) refused()
     if (res.status === 404) throw new GraphError(404, 'itemNotFound', `Nie udało się wysłać ${rel} – brak folderu na OneDrive.`)
-    await this.resolveConflict(rel, copies, again)
+    await this.resolveConflict(rel, copies, again, refused)
   }
 
   /**
@@ -745,11 +923,33 @@ export class SyncEngine {
    * record's version this phone's own (T572) – the change stays over it and is sent again at once (once – a second refusal
    * waits for the next run).
    */
-  private async resolveConflict(rel: string, copies: string[], again: boolean): Promise<void> {
+  private async resolveConflict(rel: string, copies: string[], again: boolean, refused: () => void): Promise<void> {
     const abs = absOf(rel)
     const remote = await this.d.graph.itemUnder(this.rootId, rel)
     if (!remote) {
-      // Gone there meanwhile: this phone's version goes up as a new file next time.
+      const now = this.d.vfs.get(abs)
+      // Not when the data folder itself went meanwhile (nothing under it is found either): every change waits for it, none taken
+      // for removed – the settings neither (review R2 of G2-4).
+      if (now?.meta && isDataFile(rel) && !(await this.d.graph.item(this.rootId))) throw new RootGoneError()
+      if (now?.meta && rel === SETTINGS_FILE) {
+        // fi.json gone there (a computer replacing it – the pull has not seen its new one yet): this upload never landed; kept here
+        // waiting for the computer's new file, never sent as a new one (`dropRemote`, review R2 of G2-4).
+        refused()
+        await this.dropRemote(rel, copies)
+        return
+      }
+      if (now?.meta && isDataFile(rel)) {
+        // Removed there since it was taken here (a computer removed it, the pull has not said so yet – the push goes first when
+        // the app leaves): as the pull takes a removal (D112 Q1, T641) – a change made here kept as a copy beside it.
+        const before = copies.length
+        await this.write([rel], () => this.dropRemote(rel, copies))
+        if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
+        return
+      }
+      // Never there (made here, gone there meanwhile): this upload never landed – it goes up as a new file next time. An old item's
+      // id leads here no more: its removal in the next delta is no removal of the new file.
+      refused()
+      if (now?.meta && this.byId.get(now.meta.id) === rel) this.byId.delete(now.meta.id)
       await memoryFirst(this.d.vfs.setMeta(abs, null))
       return
     }

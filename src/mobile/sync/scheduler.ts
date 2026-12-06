@@ -23,12 +23,15 @@
  * The review R2 of G1-5 (T626): each push of a run asks `beforePush` right before it (the phone: its data folder still outside ICT
  * Trade Journal's – a run held minutes by OneDrive never sends on its check of before); refused – the run fails with its reason,
  * nothing more sent nor pulled in it.
+ *
+ * The review R3 of G2-4: a pull failing with fi.json gone too long (`SettingsGoneError`) wrote everything first – its copies and the
+ * files it could not fetch are told with the error.
  */
 import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
 import { NetworkError } from './http'
 import { SignInError } from './auth'
-import { RootGoneError, type FailedFile, type SyncEngine } from './engine'
+import { RootGoneError, SettingsGoneError, type FailedFile, type SyncEngine } from './engine'
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'auth' | 'error'
 
@@ -69,8 +72,12 @@ export interface SchedulerOptions {
   sleeper?: Sleeper
 }
 
-/** A failure after which the changes made here still go up (the pull failed, the push could go on). */
-const sendsAnyway = (e: unknown): boolean => !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || isThrottled(e))
+/**
+ * A failure after which the changes made here still go up (the pull failed, the push could go on) – not fi.json gone from OneDrive
+ * too long (`SettingsGoneError`, review R2 of G2-4: nothing is sent till the computer writes it again).
+ */
+const sendsAnyway = (e: unknown): boolean =>
+  !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || e instanceof SettingsGoneError || isThrottled(e))
 
 /** The files a pull could not fetch (or a push could not send), in one line of the status (tried again in the next run). */
 export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wysłać' = 'pobrać'): string | null {
@@ -241,6 +248,11 @@ export class SyncScheduler {
         for (const c of pulled.copies) if (!copies.includes(c)) copies.push(c)
         failed = pulled.failed
       } catch (e) {
+        // fi.json gone too long (review R3 of G2-4): the pull wrote everything first – its copies and its files not fetched are told.
+        if (e instanceof SettingsGoneError && e.pulled) {
+          for (const c of e.pulled.copies) if (!copies.includes(c)) copies.push(c)
+          failed = e.pulled.failed
+        }
         // The pull failed (OneDrive keeps answering 5xx, the phone's storage refuses – T570) or the engine's state was not read
         // for the storage: the changes made here go up anyway; the run still fails with that error – or the push's, when that one
         // found no connection or sign-in or `beforePush` refused it.
@@ -267,6 +279,10 @@ export class SyncScheduler {
       else if (e instanceof RootGoneError) {
         this.set({ state: 'error', ...done, message: e.message })
         return
+      } else if (e instanceof SettingsGoneError) {
+        // With the files its pull could not fetch (review R3 of G2-4) – the new fi.json refused said once, in the error's own words.
+        const others = failed.filter((f) => f.rel !== e.refused?.rel)
+        this.set({ state: 'error', ...done, ...(e.pulled ? { pullFailed: failed.length } : {}), message: [e.message, failedText(others)].filter(Boolean).join(' · ') })
       } else {
         const msg = e instanceof GraphError ? `OneDrive: ${e.message}` : e instanceof Error ? e.message : String(e)
         this.set({ state: 'error', ...done, message: msg })

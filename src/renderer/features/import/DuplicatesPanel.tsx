@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
-import { findDuplicates, mergeDuplicate, type DuplicateGroup } from '@shared/import/duplicates'
+import { findDuplicates, type DuplicateGroup } from '@shared/import/duplicates'
 import { noNarrowing } from '@shared/operationsView'
 import { TX_KIND_LABEL, type Transaction, type TxKind } from '@shared/schema'
 import { errorMessage } from '../../lib/api'
-import { plural } from '../../lib/format'
-import { listOf, replaceRecords, updateRecord, updateSettings, useData, useFolderLocked } from '../../store/data'
+import { listOf, updateSettings, useData, useFolderLocked } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { navigate, toast } from '../../store/ui'
 import { signedPln } from '../../components/fields'
 import { Badge, Panel } from '../../components/ui'
-import { deleteManyWithUndo } from '../history/actions'
 import { selectOperation, showFilter } from '../operations/state'
 import { useAccounts, useCategories } from '../operations/pickers'
+import { mergeDuplicates } from './duplicateMerge'
 import { closeImport, useImport } from './state'
 
 const NO_DISMISSED: Record<string, string> = {}
@@ -138,45 +137,7 @@ export function DuplicatesPanel() {
   const merge = async () => {
     setBusy(true)
     try {
-      const now = new Date().toISOString()
-      const kept: Transaction[] = []
-      const originals: Transaction[] = []
-      const moved: Array<{ id: string; from: string }> = []
-      const ids: string[] = []
-      for (const g of chosen) {
-        const keep = byId[g.keep]
-        const copies = g.remove.map((id) => byId[id]).filter((t): t is Transaction => !!t)
-        if (!keep || !copies.length) continue
-        originals.push(keep)
-        kept.push(mergeDuplicate(keep, copies, g.kind, now))
-        // A copy's docking goes to the kept operation (blocked groups – both docked – are never merged here).
-        for (const d of dockings)
-          if (g.remove.includes(d.transactionId)) {
-            moved.push({ id: d.id, from: d.transactionId })
-            updateRecord('dockings', d.id, (x) => ({ ...x, transactionId: g.keep }))
-          }
-        ids.push(...copies.map((t) => t.id))
-      }
-      // A member's payment that covers a copy (B100, „Pokrywa”): it covers the kept operation now.
-      const gone = new Map(chosen.flatMap((g) => g.remove.map((id) => [id, g.keep] as const)))
-      const keptIds = new Set(kept.map((t) => t.id))
-      for (const t of Object.values(byId)) {
-        if (!t.covers?.some((id) => gone.has(id)) || gone.has(t.id)) continue
-        const covers = [...new Set(t.covers.map((id) => gone.get(id) ?? id))]
-        const at = kept.findIndex((k) => k.id === t.id)
-        if (at >= 0) kept[at] = { ...kept[at]!, covers }
-        else if (!keptIds.has(t.id)) {
-          originals.push(t)
-          kept.push({ ...t, covers, updatedAt: now })
-        }
-      }
-      replaceRecords('transactions', kept)
-      // „Cofnij”: the kept operations as they were, the dockings back on their copies, then the copies themselves.
-      const undo = () => {
-        replaceRecords('transactions', originals)
-        for (const m of moved) updateRecord('dockings', m.id, (x) => ({ ...x, transactionId: m.from }))
-      }
-      await deleteManyWithUndo('transactions', ids, 'duplikaty operacji', (n) => `Scalono duplikaty: usunięto ${n} ${plural(n, 'kopię', 'kopie', 'kopii')}.`, undo)
+      await mergeDuplicates(chosen, byId, dockings)
       setToggled(new Set())
     } catch (e) {
       toast(errorMessage(e), 'error', 8000)

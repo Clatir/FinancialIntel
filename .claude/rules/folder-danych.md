@@ -23,10 +23,20 @@ paths:
 - Proces główny jest jedynym właścicielem folderu (`main/datastore/` – `DataStore` po kolekcjach, wzór ICTTJ); okno
   zapisuje przez IPC paczkami (`saveRecords` / `deleteRecords`), zapis po nieudanym nigdy nie utyka (`settled`).
 - Zapis atomowy, historia `.history/`, konflikt chmury → kopia `-KOMPUTER.json` i scalanie trójstronne (`merge.ts`,
-  `resolveConflict`, `mergeConflict`).
+  `resolveConflict`, `mergeConflict`). Kopia bez oryginału (brak pliku – `ConflictSide.missing`; kopia telefonu: „usunięte
+  na komputerze, zmienione na telefonie”, D112 Q1): „Zachowaj oryginał” dalej odmawia (B45), a `discardCopy` zatwierdza
+  usunięcie – wersja kopii do historii z powodem i `byImport` ostatniego usunięcia w historii (`latestRemoval` – 'delete' /
+  'undo', późniejsza edycja go nie zasłania; 'undo' zostaje 'undo' – import nie pomija wiersza, T39; brak usunięcia –
+  historia jeszcze w drodze – odmowa, nigdy „usunięcie użytkownika”) i `fromCopy` („Cofnij” usunięcia bierze `deletionKept`, nie ją); wpis zostaje w „Usunięte
+  wpisy”; plik do Kosza; bez wersji w historii nic, Kosz odmówił – wersja cofnięta; nigdy `fi`, nieczytelna ani nowszy
+  format (`ConflictSide.readOnly`, `copyDiscardable` – przycisk nieaktywny ze słowem `copyKeptText`). Id żywe pod inną
+  ścieżką (zmiana daty) – `ConflictSide.moved`, „przeniesione na komputerze…”, wersja jako `discarded`, wpis zostaje.
+  **Pułapka:** karta zależy od tego, czy id kopii żyje – `FileMap.copyIds` ustawia `metaDirty` przy zmianie takiego id.
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
-  `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa),
+  `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
+  budżet już działa – `running`, nic nie zapisane, a start z drugiego komputera zamyka kreator ze słowem; `fi.json` z
+  `updatedBy` tego komputera to przywrócenie tutaj – słowo bez drugiego komputera – T51, T633),
   do okna dopiero z odpowiedzią folderu i od razu z rekordami (`apply`, zwykły autozapis z ponowieniem); odmowa nie zmienia
   niczego ani w folderze, ani w oknie. Zapisy w tle wstrzymane od kliknięcia; rekordy startu na tym komputerze
   (`startLeft`, `fi.start.left:`) do zapisu każdego w folderze – czekają na nie zapisy w tle, po ponownym otwarciu baner
@@ -53,10 +63,24 @@ paths:
   wyjście z aplikacji – w limicie wyjścia (`quitBy`; proces kończy się zaraz potem, usunięcie w tle by nie doszło). Błąd
   heartbeatu nie jest połykany – w logu na początku i końcu serii, seria per folder (zamknięcie ją kończy).
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
+- **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt
+  z `withRetry`; ten sam `stat` nic nie mówi, gdy plik ma zniknąć – usunięcie, przywrócenie, stary plik zmiany daty – albo
+  czas pliku jest zgrubny, `coarseTime`: wtedy też odczyt i hash; tak samo `loadFile` – plik zgłoszony przez obserwatora
+  zawsze, pełne sprawdzenie `rescanAll` tylko przy świeżym czasie, `COARSE_RECHECK_MS`, inaczej łamie W21; ta sama treść –
+  ten sam stan, nieudany odczyt – stan bez zmian) – wersja z drugiego urządzenia, której obserwator jeszcze nie zgłosił, idzie do kopii `-zewnetrzna-`
+  (zapis) albo do historii (`keptVersion`), nigdy tylko wersja z pamięci; odczyt, który pada (nie ENOENT), plik nowszej
+  wersji albo plik, który przestał być tym wpisem – odmowa (`unavailableText`, `NewerFileError`), autozapis ponowi.
+  **Pułapka:** wersji z dysku nie wkładaj w trakcie zapisu do `this.files` – poszłaby do okna jako zmiana tego komputera
+  (`origin` 'local'); pokaże ją odświeżenie. Plik, który na dysku jest już innym wpisem (inne id) – zapis też odmawia
+  (`OtherRecordError`), plan miesiąca czeka jako kopia `-KOMPUTER.json` (`monthCopy`, B46). Stary plik po zmianie daty,
+  którego nie dało się usunąć (`removeOld`), czeka w `leftovers` z hashem treści z dysku sprzed zapisu i znika przed
+  następnym zapisem / usunięciem wpisu – tylko z tą treścią (czas pliku i odświeżenie bez znaczenia, B111); w
+  przywróceniu wersji (`putVersion`) po udanym zapisie to ostrzeżenie w logu, nie błąd.
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
   dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
-  w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`); zmiany z drugiego komputera rozstrzygane paczką.
+  w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`); zmiany z drugiego komputera rozstrzygane paczką –
+  okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).
 - Zamykanie: `flushSaves` w rundach, zapisy w tle wstrzymane (`holding`); pytanie o niezapisane podaje przyczynę
   (`unsavedQuestion`), main loguje ją przed pytaniem.
 - Ustawienia komputera w `userData/config.json` (`config.ts`, nie w folderze danych); jedna droga zmian – `changePrefs`

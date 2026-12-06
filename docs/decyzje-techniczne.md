@@ -161,3 +161,53 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T628** (06.12.2026, M-4) ICTTJ rozpoznawany po treści `journal.json` (`src/shared/ictj.ts`) jedną regułą na obu
   urządzeniach: obcy tylko na pewno (bez `schemaVersion` i `settings`, bez `trades` / `payouts` / `forecasts`), w razie
   wątpliwości – ICTTJ; komunikat podaje ścieżkę dziennika.
+- **T630** (06.12.2026, D-1) Zapis przy pliku zmienionym na dysku czyta go z `withRetry` (`onDisk`); odczyt, który pada (nie
+  ENOENT), odmawia zapisu – autozapis ponawia; wersja z drugiego urządzenia nigdy nie jest nadpisana bez kopii. W gałęzi
+  przeniesienia (B49) kopia z wersji przeczytanej chwilę wcześniej. Zapis na plik, który na dysku jest innym wpisem (inne id), odmawia (`OtherRecordError`); plan miesiąca
+  czeka jako kopia `-KOMPUTER.json` (`monthCopy`, droga B46). Ten sam czas i rozmiar nie znaczą „bez zmian”, gdy plik ma zniknąć albo czas jest zgrubny
+  (`coarseTime`) – wtedy `onDisk` porównuje hash treści. Także przy odczycie: `loadFile` (plik zgłoszony przez obserwatora) przy zgrubnym czasie porównuje hash zawsze,
+  `rescanAll` – tylko przy czasie z ostatniej godziny (`COARSE_RECHECK_MS`, W21).
+- **T631** (06.12.2026, D-2) Usunięcie i przywrócenie wersji (rekord i `fi.json`) najpierw sprawdzają dysk (`onDisk` /
+  `keptVersion`), do historii idzie wersja z dysku; plik nowszej wersji – `NewerFileError` także przy zwykłym zapisie. Przywrócenie, które zapisało nowy plik, a nie usunęło starego, jest udane (stary w `leftovers`, ostrzeżenie
+  w logu).
+- **T632** (06.12.2026, D-6) Nieusunięty stary plik po zmianie daty – błąd zapisu (autozapis ponawia) i `leftovers`;
+  usuwany przed następną czynnością na wpisie, tylko gdy od tamtej chwili się nie zmienił (B111). Porównanie po hashu treści z dysku sprzed zapisu (nie `this.files` + mtime).
+- **T633** (06.12.2026, R2-1) Start, który przyszedł z innego komputera, zamyka kreator z komunikatem i usuwa szkic;
+  `finishWizard` i `startOnDisk` odmawiają (`running`), nic nie zapisują, czyszczą pamięć startu (T51). Start w `fi.json` podpisanym przez ten komputer (`updatedBy` = `appInfo.machineName` – przywrócenie z historii
+  lub kopii) zamyka kreator neutralnym tekstem. Podpis tego komputera (także zachowana / scalona kopia w Synchronizacji) – neutralny tekst „Budżet ma już
+  start (działa od …)”.
+- **T634** (06.12.2026, R2-2) Okno zmian z drugiego komputera liczy lokalne zmiany w chwili pokazania (`localEditsOf` =
+  `hadLocalEdits || dirty`); z nimi domyślnie „Scal” (przy usunięciu – zachowaj), bez nich wersja drugiego komputera.
+- **T635** (06.12.2026, I2-1) Import i zmiana folderu wykluczają się (`holdFolder` w `store/data.ts`): w trakcie importu
+  zmiana folderu odmawia z toastem, w trakcie zmiany folderu import się nie zaczyna.
+- **T636** (06.12.2026, I2-1) `runImport` po każdym `await` – `stay()` (folder ten sam, bez przełączania); odmowy zapisów
+  zastępują toast sukcesu; sesja pliku zamykana w `finally`, gdy folder się zmienił (T235 / B101).
+- **T637** (06.12.2026, T-1 = S-3) Telefon: odpowiedź na PUT ponowiony po 5xx ma flagę `resent`; jego odmowa 412 / 409
+  nie robi kopii od razu – `resolveConflict` czyta wersję z OneDrive: własna – bez kopii, cudza – kopia. Po 429 bez flagi.
+- **T638** (06.12.2026, T-1) Skrót ponowionego i odrzuconego PUT zostaje w `sent` do odczytu wersji z OneDrive (przerwany
+  odczyt – następny przebieg). Atrapa Graph: `failAfter` („zapisane, ale błąd”, T-5).
+- **T639** (06.12.2026, S-7) `init()` uzupełnia raz `base = sha1(data)` plikom danych bez skrótu, niezmienionym (`dirty`
+  0) i z `meta` (`Vfs.setBase`) – kopie sprzed 1.22.0.
+- **T640** (06.12.2026, Z-1, D112 Q1) Plik danych zmieniony na telefonie, a usunięty na OneDrive: zmiana zostaje kopią
+  `<nazwa>-telefon-<czas>.json`, rekord znika z lustra; bez kopii, gdy treść równa `base`. Telefon nigdy nie tworzy `fi.json` na OneDrive: zniknięty zostaje w lustrze (`meta` null, `base` / `sent`
+  zostają) i czeka na nowy plik komputera (porównanie `base` i `sent` bez względu na id; treść równa `base` – bez kopii);
+  po `SETTINGS_GONE_MS` (10 min, `settingsGone` w stanie) `SettingsGoneError` – nic nie idzie, aż `fi.json` wróci. Blokadę zna też `init()`; pierwszy `fi.json` z `meta` ją znosi; `SettingsGoneError` niesie wynik pobrania
+  i powód odmowy pobrania; wybór innego folderu przy czekającym `fi.json` odmawia z wyjaśnieniem.
+- **T641** (06.12.2026, Z-1) Wysłanie przed pobraniem przy braku pliku i znanym `meta` – ta sama droga, ale najpierw
+  sprawdzenie folderu danych (`RootGoneError` – nic nie uznane za usunięte). `setMeta(null)` po zniknięciu pliku najpierw usuwa stare id z `byId`.
+- **T642** (06.12.2026, T418) Nowe „Cofnij” przez `store/undo.ts`: `asLeft` (treść bez pieczątek, nie tylko do odczytu,
+  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`). „Cofnij” wielu usunięć: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
+  → `UndoWith.back` tylko dla id, które wróciły. Decyzja raz (w `onUndo()`), `back` bez ponownego `asLeft`; grupa `together` wraca cała – częściowo
+  przywrócone kopie są usuwane ponownie; toast „Przywrócono k z n”.
+- **T643** (06.12.2026, R1-4, R1-6) Połączenie przelewów: cofnięcie całej pary albo nic. „Kopiuj dalej”: cofnięcie po
+  wartości miesiąca, nie po rekordzie planu.
+- **T644** (06.12.2026, R2-12) Odzyskanie z kopii: wpis porównywany z jego wersją z kopii, ustawienia z zapisanymi przez
+  odzyskanie; zmienione zostają.
+- **T645** (06.12.2026, I2-8) Scalenie duplikatów: jednostką grupa (rozstrzyga zachowana operacja), `covers`
+  przemapowane na zachowaną operację, dokowanie wraca tylko niezmienione (`features/import/duplicateMerge.ts`).
+- **T646** (06.12.2026, Z-1, D112 Q1) Kopia konfliktu bez oryginału: „Usuń kopię (wpis zostaje usunięty)” (`discardCopy`) –
+  wersja kopii do historii z powodem `delete` („Usunięte wpisy” – Przywróć), plik do Kosza; nigdy `fi`, kopia nieczytelna
+  ani nowszy format; oryginał, który wrócił – odmowa; „Zachowaj oryginał” dalej odmawia (B45). Wersja kopii idzie z powodem i `byImport` ostatniego wpisu historii rekordu i znakiem `fromCopy`;
+  „Cofnij” usunięcia (`deletionKept`) jej nie bierze. Id żywe pod inną ścieżką – `ConflictSide.moved`, „przeniesione na
+  komputerze…”, „Usuń kopię (wpis zostaje, jak jest)”; kopia w nowszym formacie – `ConflictSide.readOnly`, przycisk nieaktywny. Rodzaj z najnowszego wpisu 'delete' / 'undo' (`latestRemoval`); bez usunięcia w historii – odmowa
+  („Historia usunięcia tego wpisu jeszcze nie dotarła…”).

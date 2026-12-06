@@ -170,9 +170,14 @@ export class GraphClient {
     return /^https?:\/\//.test(pathOrUrl) ? pathOrUrl : `${this.base}${pathOrUrl}`
   }
 
-  /** One request with the token, the waits Graph asks for and one renewal of the token. */
-  async request(method: 'GET' | 'PUT' | 'POST' | 'DELETE', pathOrUrl: string, opts: { body?: Uint8Array | string; headers?: Record<string, string>; bytes?: boolean; auth?: boolean } = {}): Promise<HttpResponse> {
+  /**
+   * One request with the token, the waits Graph asks for and one renewal of the token. `resent` – the answer is to a request sent
+   * again after OneDrive's 5xx: a gateway's 5xx may come after the request was done (T637 – review of 1.24.0 T-1 = S-3), so the
+   * first sending may have landed and a refusal of the second (412, 409) proves nothing of it. A 429 is never done (Graph).
+   */
+  async request(method: 'GET' | 'PUT' | 'POST' | 'DELETE', pathOrUrl: string, opts: { body?: Uint8Array | string; headers?: Record<string, string>; bytes?: boolean; auth?: boolean } = {}): Promise<HttpResponse & { resent?: boolean }> {
     let renewed = false
+    let resent = false
     for (let attempt = 0; ; attempt++) {
       const headers: Record<string, string> = { ...(opts.headers ?? {}) }
       if (opts.auth !== false) headers.Authorization = `Bearer ${await this.o.token()}`
@@ -193,9 +198,10 @@ export class GraphClient {
           if (e instanceof SleepCut) return res
           throw e
         }
+        if (res.status !== 429) resent = true
         continue
       }
-      return res
+      return resent ? { ...res, resent } : res
     }
   }
 
@@ -324,14 +330,15 @@ export class GraphClient {
 
   /**
    * A file written under the folder: replacing the version `ifMatch` (412 = it changed there meanwhile), or new only
-   * (`newOnly` – 409 = a file of the name is there already). Parent folders are made by OneDrive.
+   * (`newOnly` – 409 = a file of the name is there already). Parent folders are made by OneDrive. A refusal `resent` – of the
+   * upload sent again after a 5xx: the first sending may be the version there (T637).
    */
-  async upload(folderId: string, rel: string, data: Uint8Array, opts: { ifMatch?: string | null; newOnly?: boolean } = {}): Promise<{ ok: true; item: DriveItem } | { ok: false; status: 412 | 409 | 404 }> {
+  async upload(folderId: string, rel: string, data: Uint8Array, opts: { ifMatch?: string | null; newOnly?: boolean } = {}): Promise<{ ok: true; item: DriveItem } | { ok: false; status: 412 | 409 | 404; resent?: boolean }> {
     const behavior = opts.newOnly ? 'fail' : 'replace'
     const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream' }
     if (opts.ifMatch) headers['If-Match'] = opts.ifMatch
     const res = await this.request('PUT', `/me/drive/items/${folderId}:/${encodePath(rel)}:/content?@microsoft.graph.conflictBehavior=${behavior}`, { body: data, headers })
-    if (res.status === 412 || res.status === 409 || res.status === 404) return { ok: false, status: res.status }
+    if (res.status === 412 || res.status === 409 || res.status === 404) return res.resent ? { ok: false, status: res.status, resent: true } : { ok: false, status: res.status }
     if (res.status < 200 || res.status >= 300) throw errorOf(res)
     return { ok: true, item: normalItem(res.json as DriveItem) }
   }

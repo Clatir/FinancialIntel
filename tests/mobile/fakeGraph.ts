@@ -5,7 +5,7 @@
 // 2025 (T573, adapted from RegulatedDay tests/mobile/fakeGraph.ts @ eb54cd3). 1.24.0 (T608): the drive's search (names), the
 // items' places (`parentReference.path` – as an item read by its id or path has it), `$select` of a folder's children and a
 // guard of folders nothing may be written in (`guard` – the ICTTJ folder: every request other than GET aimed into it is
-// kept in `writesInto`).
+// kept in `writesInto`). 1.24.2 (T637): a request done and answered with an error (`failAfter`).
 import type { Http, HttpRequest, HttpResponse } from '../../src/mobile/sync/http'
 
 interface FakeItem {
@@ -43,6 +43,7 @@ export class FakeDrive {
   readonly log: string[] = []
   private throttle: { count: number; status: number; retryAfter: number } | null = null
   private fail: Array<{ match: RegExp; status: number; times: number }> = []
+  private after: Array<{ match: RegExp; status: number; times: number; retryAfter: number | null }> = []
   /** No connection at all. */
   offline = false
   /** The access token the API accepts (401 for others). */
@@ -230,6 +231,15 @@ export class FakeDrive {
     this.fail.push({ match, status, times })
   }
 
+  /**
+   * Done, but answered with an error (T-5 of the review of 1.24.0 – the mode RegulatedDay's fake has):
+   * the request matching `match` is served as usual – an upload written, a removal done – and its answer replaced by `status`
+   * (a gateway's 504, a 503 with `Retry-After`), `times` times. What OneDrive does when its gateway times out after the write.
+   */
+  failAfter(match: RegExp, status: number, times = 1, retryAfter: number | null = null): void {
+    this.after.push({ match, status, times, retryAfter })
+  }
+
   // ------------------------------------------------------------------ Graph
 
   /** An item as Graph gives it; `place` – with its parent's path (an item read by its id or its path – not the delta, not the search). */
@@ -277,10 +287,27 @@ export class FakeDrive {
     return this.ok(status, { error: { code, message: code } }, headers)
   }
 
+  /** A request's path as the fake matches it: without the version, decoded, an item's id as the fake keeps it. */
+  private requestPath(req: HttpRequest): string {
+    const url = new URL(req.url)
+    return decodeURIComponent(url.pathname.replace(/^\/v1\.0/, '')).replace(/^(\/me\/drive\/items\/|\/__download\/)([^/:?]+)/, (_, pre: string, id: string) => `${pre}${this.canon(id)}`)
+  }
+
   readonly http: Http = async (req: HttpRequest) => {
+    const res = await this.serve(req)
+    const key = `${req.method} ${this.requestPath(req)}`
+    for (const f of this.after)
+      if (f.times > 0 && f.match.test(key)) {
+        f.times--
+        return this.error(f.status, `fail${f.status}`, f.retryAfter != null ? { 'retry-after': String(f.retryAfter) } : {})
+      }
+    return res
+  }
+
+  private readonly serve: Http = async (req: HttpRequest) => {
     if (this.offline) throw new (await import('../../src/mobile/sync/http')).NetworkError()
     const url = new URL(req.url)
-    const path = decodeURIComponent(url.pathname.replace(/^\/v1\.0/, '')).replace(/^(\/me\/drive\/items\/|\/__download\/)([^/:?]+)/, (_, pre: string, id: string) => `${pre}${this.canon(id)}`)
+    const path = this.requestPath(req)
     this.log.push(`${req.method} ${path}`)
     this.noteWrites(req.method, path, req)
     if (path === '/__token' || path === '/token') return this.tokenEndpoint(req)

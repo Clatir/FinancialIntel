@@ -57,6 +57,40 @@ Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTT
 Gotowe, gdy: test z próby (`docs/przeglad-1.24.0/proby/…`) skopiowany do `tests/` pada na starym kodzie i przechodzi
 na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfikacja/W*.md` (werdykt wygrywa).
 
+### Grupa 1.24.2 – G2 dane między urządzeniami (D-1, D-2, D-6, R2-1, R2-2, I2-1, S-3, S-7, Z-1, T418; D112 Q1; T630–T646)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh równolegle w 5 drzewach (10–15 min każdy) + trzy rundy poprawek
+  po przeglądzie (po 3 wykonawców, 6–15 min). Nowe zachowanie (Q1): „Usuń kopię” przy kopii bez oryginału (T646).
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; każda poprawka z testem czerwonym bez niej (mutacje).
+- **Przegląd:** R1 xhigh (całość G2): 7 uwag – important 2 · pre_existing 3 · nit 2; poprawione 7 (+ luka Q1: komputer
+  nie umiał zatwierdzić usunięcia). R2 xhigh (poprawki R1): 9 uwag – important 3 · pre_existing 2 · nit 4; poprawione 9.
+  R3 xhigh (poprawki R2, bo R2 miała important): 15 uwag – important 4 · pre_existing 3 · nit 8; poprawione 11, na później 4.
+  Dalszych rund nie ma (D103) – zbieżność: uwagi R3 to coraz węższe przypadki („Cofnij” w połowie, zgrubny czas pliku).
+- **Uwagi na później:** „Zachowaj tę wersję” przy kopii `moved` zapisuje pod starą datą (para duplikatów id); „Usuń kopię”
+  przy nagłej zmianie stanu – toast z karty, nie z wyniku; wpłata-kopia duplikatu może wrócić z `covers` usuniętej kopii
+  innej grupy; scalenie, gdy dysk odmówi usunięcia kopii, zostawia ją obok; `RecordHistory.deleted()` patrzy tylko na
+  najnowszy plik (zegar w przód); odmowa pobrania `fi.json` pamiętana tylko w pamięci; `saveGenerated` bez sprawdzenia
+  dysku (D-7); `joinTransfers` przy operacji nowszej wersji; okno wyścigu startu A i B w trakcie zapisu `fi.json`.
+
+### G2 – dane między urządzeniami (1.24.2) – kontrakt
+
+| Krok | Zakres (opisy: `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
+| --- | --- | --- | --- |
+| G2-1 | D-1 (`preserveExternalChange` bez kopii przy błędzie odczytu), D-2, D-6 – folder danych komputera | `wykonawca-opus` · xhigh | T630–T632 |
+| G2-2 | R2-1 (kreator nadpisuje start z innego komputera, T51), R2-2 (tryb „pytaj” – `dirty` w chwili otwarcia okna) | `wykonawca-opus` · xhigh | T633–T634 |
+| G2-3 | I2-1 (przełączenie folderu w trakcie importu, T235 / B101) | `wykonawca-opus` · xhigh | T635–T636 |
+| G2-4 | T-1 = S-3 (ponowiony PUT → fałszywa kopia `-telefon-`; atrapa Graph `failAfter` – T-5), S-7 (kopia bez `base`), Z-1 (D112 Q1: usunięty na komputerze, zmieniony na telefonie → kopia konfliktu jak RD D885) | `wykonawca-opus` · xhigh | T637–T641 |
+| G2-5 | Wzorzec „Cofnij” T418 – Cofnij nie nadpisuje późniejszych zmian: R1-4, R1-6, R2-12, I2-8 | `wykonawca-opus` · xhigh | T642–T645 |
+
+### G3 – pieniądze (1.24.3) – kontrakt
+
+| Krok | Zakres (opisy `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
+| --- | --- | --- | --- |
+| G3-1 | E2-2: rata pożyczki jako linia podzielonego wydatku (`forEachLoanOperation` po liniach) + `containerCostsByMonth` razem | `wykonawca-opus` · max | T650–T651 |
+| G3-2 | E3-2 (D112 Q4: roczna boja pomijana tylko z zapłatą w 12 mies., wpływy nigdy), E3-3, E3-4 (operacje z datą po dziś – T421), E1-6 (Q11: „Przyjęte koszty” 0 = brak) | `wykonawca-opus` · max | T652–T655 |
+| G3-3 | R1-1 (Q2: zbiorcza zmiana rodzaju zachowuje znak wpływu, pomija z licznikiem), R1-2 (Q3: edytor odmawia zmiany rodzaju zadokowanej) | `wykonawca-opus` · max | T656–T657 |
+| G3-4 | E1-1 (kolejność kontenerów), E1-3 (porównanie z limitem zanurzenia w groszach), E2-5 („Połącz płatności” z „Cofnij”) | `wykonawca-opus` · max | T658–T660 |
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty

@@ -3,10 +3,11 @@ import { memo, useCallback, useMemo, useState } from 'react'
 import { useSelection } from '../../lib/selection'
 import type { RecordEntry } from '@shared/api'
 import { diffRecords, fieldLabel, merge3, pathKey, type Side } from '@shared/merge'
+import { defaultRemoteChoice } from '@shared/remoteChanges'
 import type { Collection } from '@shared/paths'
 import type { RecordTypes } from '@shared/records'
 import { recordTitle } from '../../lib/recordTitle'
-import { acceptNewer, newerOf, resolveRemoteMany, useData } from '../../store/data'
+import { acceptNewer, localEditsOf, newerOf, resolveRemoteMany, useData } from '../../store/data'
 import { setRemoteDialog, useRemote, type PendingRemote } from '../../store/remote'
 import { toast } from '../../store/ui'
 import { Modal } from '../../components/Modal'
@@ -79,7 +80,10 @@ function SelectBox({ checked, onChange, label }: { checked: boolean; onChange: (
   return <input type="checkbox" checked={checked} onChange={(e) => onChange(e.currentTarget.checked)} aria-label={label} data-testid="remote-select" />
 }
 
-/** One waiting change; drawn again only when its own props change (W25: callbacks take the change's key). */
+/**
+ * One waiting change; drawn again only when its own props change (W25: callbacks take the change's key) – or its record
+ * in the window: the local edits counted at each drawing (T634), so an edit made after „Później” shows here.
+ */
 const ItemCard = memo(function ItemCard({
   item,
   choice,
@@ -90,7 +94,8 @@ const ItemCard = memo(function ItemCard({
   onSelect
 }: {
   item: PendingRemote
-  choice: Choice
+  /** Chosen by hand; undefined – the default for the local edits now (`defaultRemoteChoice`). */
+  choice: Choice | undefined
   onChoice: (key: string, c: Choice) => void
   fields: Record<string, Side>
   onField: (key: string, field: string, s: Side) => void
@@ -102,9 +107,11 @@ const ItemCard = memo(function ItemCard({
   const names = useDictNames()
   const title = recordTitle(item.collection, mine ?? theirs)
   const machine = machineOf(item)
+  const local = localEditsOf(item)
+  const shown = choice ?? defaultRemoteChoice(local)
   const remoteChanges = useMemo(() => (item.base !== undefined && theirs ? diffRecords(item.base, theirs) : theirs && mine ? diffRecords(mine, theirs) : []), [item.base, theirs, mine])
-  const localChanges = useMemo(() => (item.hadLocalEdits && item.base !== undefined && mine ? diffRecords(item.base, mine) : []), [item, mine])
-  const conflicts = useMemo(() => (theirs && mine && item.hadLocalEdits ? merge3(item.base, mine, theirs).conflicts : []), [item, mine, theirs])
+  const localChanges = useMemo(() => (local && item.base !== undefined && mine ? diffRecords(item.base, mine) : []), [item, mine, local])
+  const conflicts = useMemo(() => (theirs && mine && local ? merge3(item.base, mine, theirs).conflicts : []), [item, mine, theirs, local])
 
   if (item.type === 'removal') {
     return (
@@ -113,14 +120,14 @@ const ItemCard = memo(function ItemCard({
           <SelectBox checked={selected} onChange={(v) => onSelect(item.key, v)} label={`Zaznacz: ${title}`} />
           <span className="text-[12.5px] text-fg-strong">{title}</span>
           <Badge tone="warn">usunięty na innym komputerze</Badge>
-          {item.hadLocalEdits && <Badge tone="accent">masz niezapisane zmiany</Badge>}
+          {local && <Badge tone="accent">masz niezapisane zmiany</Badge>}
           <NewerBadge item={item} machine={machine} />
           <span className="flex-1" />
           <HistoryButton kind={item.collection} id={item.id} current={mine ?? theirs} variant="link" />
         </div>
         <Segmented
           size="sm"
-          value={choice === 'merge' ? 'mine' : choice}
+          value={shown === 'merge' ? 'mine' : shown}
           onChange={(v) => onChoice(item.key, v)}
           options={[
             { value: 'theirs', label: 'Usuń też tutaj' },
@@ -137,7 +144,7 @@ const ItemCard = memo(function ItemCard({
         <SelectBox checked={selected} onChange={(v) => onSelect(item.key, v)} label={`Zaznacz: ${title}`} />
         <span className="text-[12.5px] text-fg-strong">{title}</span>
         <Badge>{machine ? `z komputera ${machine}` : 'z drugiego komputera'}</Badge>
-        {item.hadLocalEdits ? <Badge tone="accent">masz niezapisane zmiany ({localChanges.length})</Badge> : <Badge>bez Twoich zmian</Badge>}
+        {local ? <Badge tone="accent">masz niezapisane zmiany ({localChanges.length})</Badge> : <Badge>bez Twoich zmian</Badge>}
         {conflicts.length > 0 && <Badge tone="warn">to samo pole zmienione po obu stronach: {conflicts.length}</Badge>}
         <NewerBadge item={item} machine={machine} />
         {/* The versions set aside so far – the one dropped here goes there too (N18). */}
@@ -146,10 +153,10 @@ const ItemCard = memo(function ItemCard({
       </div>
       <Segmented
         size="sm"
-        value={choice}
+        value={shown}
         onChange={(v) => onChoice(item.key, v)}
         options={
-          item.hadLocalEdits
+          local
             ? [
                 { value: 'merge', label: 'Scal' },
                 { value: 'mine', label: 'Zachowaj moją' },
@@ -161,7 +168,7 @@ const ItemCard = memo(function ItemCard({
               ]
         }
       />
-      {choice === 'merge' && conflicts.length > 0 && (
+      {shown === 'merge' && conflicts.length > 0 && (
         <div className="border border-accent/40 text-[11.5px]" data-testid="remote-conflicts">
           <div className="grid grid-cols-[170px_1fr_1fr] gap-2 border-b border-line bg-raised px-2 py-1 text-[10.5px] tracking-wide text-muted uppercase">
             <span>Pole</span>
@@ -231,7 +238,8 @@ export function RemoteChangesDialog() {
       left ? 6000 : 3200
     )
   }
-  const choiceOf = (p: PendingRemote): Choice => choices[p.key] ?? (p.hadLocalEdits ? 'merge' : p.type === 'removal' ? 'theirs' : 'theirs')
+  // The local edits counted now (T634): an edit made after „Później” keeps „Scal” (a deletion – kept) as the default.
+  const choiceOf = (p: PendingRemote): Choice => choices[p.key] ?? defaultRemoteChoice(localEditsOf(p))
   const apply = () => {
     // All at once (W25), also the ones not shown yet – with their default choice.
     resolveRemoteMany(pending.map((p) => ({ key: p.key, choice: choiceOf(p), fields: fields[p.key] })))
@@ -291,7 +299,7 @@ export function RemoteChangesDialog() {
             item={p}
             selected={sel.selected.has(p.key)}
             onSelect={sel.toggle}
-            choice={choiceOf(p)}
+            choice={choices[p.key]}
             onChoice={onChoice}
             fields={fields[p.key] ?? NO_FIELDS}
             onField={onField}

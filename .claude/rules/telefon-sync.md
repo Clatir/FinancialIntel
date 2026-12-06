@@ -31,7 +31,7 @@ paths:
    i foldery zapisywane dopiero po `flushed()`; `navigator.storage.persist()` i komunikat „kopia zniknęła” (RD D851).
 3. **Fałszywe kopie `-telefon-…` (RD P-2, T4406, T4407, T4422):** po zgubionej odpowiedzi PUT następny przebieg widzi
    „cudzą” wersję własnego pliku. Wzorzec: skróty `base` / `sent` (SHA-1, `sent` utrwalony przed PUT) – wersja równa
-   jednemu z nich to nie konflikt. Test: PUT z utraconą odpowiedzią.
+   jednemu z nich to nie konflikt. Test: PUT z utraconą odpowiedzią – i PUT zapisany z odpowiedzią 5xx (`failAfter`, T637).
 4. **Prawdziwy OneDrive ≠ atrapa (RD T4373–T4375, P-45, P-46):** id raz wielkimi, raz małymi literami – normalizuj id
    i `parentReference` w `graph.ts`; w delcie bywa brak `downloadUrl` → `GET /items/{id}/content` (przekierowanie);
    błąd pobrania to błąd pliku, nigdy „usunięty”; foldery powtórzone w deltach; przeniesienie poza folder bez wpisu;
@@ -56,7 +56,7 @@ paths:
   zapis odrzucony przez IndexedDB wraca do kolejki (3 próby), `flushed()` odrzuca, gdy coś nie zapisane; silnik zapisuje
   link delty i foldery dopiero po udanym zapisie plików (nieudany pull zapomina w pamięci foldery, których nie zapisał).
   Pliki danych mają `base` (SHA-1 wersji z OneDrive) i `sent` (lista SHA-1 niepotwierdzonych wysłań, najwyżej `MAX_SENT`;
-  odmowa 412/409/404/4xx usuwa skrót tego wysłania) – utracone odpowiedzi na PUT nie robią fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
+  odmowa 412/409/404/4xx usuwa skrót tego wysłania – poza 412/409 ponowionego po 5xx, T637) – utracone odpowiedzi na PUT nie robią fałszywej kopii `-telefon-`. Identyfikatory OneDrive zawsze przez
   `idOf` (małe litery – Personal podaje je w dwóch wielkościach; stary stan normalizowany w `init()`, link delty kasowany).
   Plik bez treści (`/content` też odmówił) to błąd pliku (`failed`, `retryDownloads`), nigdy „usunięty”; pełna lista co
   dobę (`lastFull`, trzymany też w pamięci silnika). `fetchHttp` ma limit czasu (`REPLY_MS` + 1 s na 4 KiB,
@@ -135,3 +135,37 @@ paths:
 - Start: baza otwarta, ale `Vfs.load` odmówił – lustro w pamięci (`memoryOnly`, pasek), baza nietknięta (nic nie porzucone).
 - `TokenSource.adopt` podbija generację jak `forget` – odnowienie sprzed ponownego logowania nie nadpisuje nowego tokenu ani
   magazynu. „Synchronizuj teraz” – `syncNowText`: „Synchronizacja zakończona.” tylko przy `idle`, inaczej powód stanu.
+
+## Dane między urządzeniami (1.24.2, T637–T641)
+
+- PUT przyjęty przez OneDrive z odpowiedzią 5xx klient ponawia (`request` – odpowiedź z `resent` po 5xx, nie po 429);
+  odmowa 412 / 409 takiego wysłania (`upload` → `resent`) nie zdejmuje skrótu z `sent`, dopóki `resolveConflict` nie
+  przeczyta wersji z OneDrive: własna – bez kopii, zmiana z czasu czekania idzie na nią; cudza – kopia; brak pliku –
+  skrót zdjęty. Wysłanie wysłane raz – jak dotąd. Atrapa: `FakeDrive.failAfter(wzorzec, status, razy, retryAfter)` –
+  zapytanie wykonane, odpowiedź błędem (T637–T638).
+- `init()` uzupełnia `base` wpisom sprzed 1.22.0 (`Vfs.setBase`, raz): tylko pliki danych niezmienione tu (`dirty` 0,
+  treść, `meta`); zmiana sprzed aktualizacji zostaje bez `base` (T639).
+- Usunięty na komputerze, zmieniony na telefonie (D112 Q1, jak RD D885 – T640–T641): `dropRemote` – rekord znika
+  z lustra, zmiana telefonu zostaje kopią `<nazwa>-telefon-<czas>.json` (w `copies` wyniku; komputer – Synchronizacja,
+  kopia bez oryginału „Brak pliku oryginalnego”). Delta, pełna lista, usunięty folder i wysłanie przed pobraniem
+  (`resolveConflict`: brak pliku przy znanym `meta`). Bez kopii: treść równa `base` i pliki telefonu (obecność idzie
+  znowu). Komputer zatwierdza usunięcie przyciskiem „Usuń kopię (wpis zostaje usunięty)” (`discardCopy` – `folder-danych.md`).
+- `fi.json` zniknął z OneDrive (R1–R2 G2-4, T640; komputer zapisuje go podmianą – telefon bywa, że widzi samo usunięcie):
+  nigdy droga rekordu i **nigdy nowy plik z telefonu** (spotkałby nowy `fi.json` komputera – konflikt, ustawienia komputera
+  przepadają). Zmieniony czy nie – zostaje w lustrze z `meta` null i swoim `base` (`settingsWaiting`; start bez sieci ma
+  ustawienia); `push` go pomija (`pendingIn` liczy zmianę). Nowy `fi.json` komputera (też podmiana w jednej delcie – nowy
+  element): `ownVersion` ustawień porównuje `base` i `sent` bez względu na id; treść telefonu = `base` – wersja komputera bez
+  kopii; inaczej zwykła kopia `fi-telefon-…`. Brak dłużej niż `SETTINGS_GONE_MS` (10 min od pierwszego pobrania, które go nie
+  znalazło – `settingsGone` w stanie synchronizacji, liczone też po restarcie): pobranie kończy się `SettingsGoneError`
+  (po zapisaniu całego pobrania), `push` odmawia w całości, harmonogram nie wysyła po takim pobraniu (`sendsAnyway`) – stan
+  „błąd” z powodem, ponowienia; pierwsze pobranie z `fi.json` znosi blokadę. 412 na `fi.json` i brak pliku – najpierw
+  sprawdzenie folderu danych (`RootGoneError`, nic nie zmienione), potem oczekiwanie jak wyżej. R3 G2-4: blokadę zna też
+  `init()` (ta sama reguła – pierwsze wysłanie przy zejściu w tło po restarcie nic nie wysyła); `takeRemote` kładący
+  `fi.json` z `meta` od razu kasuje `settingsGone` i blokadę (`settingsFound` – pobranie padające później nie zostawia
+  starego czasu); błąd niesie wynik pobrania (`pulled` – harmonogram podaje jego kopie i nieudane pobrania) i odmowę
+  pobrania nowego `fi.json` (`refused` – tekst z powodem odmowy zamiast „nie ma pliku”); wybór innego folderu przy
+  czekającym `fi.json` (`settingsWaitingIn`) – odmowa mówi, że zmiany czekają na `fi.json` komputera (`unsentText`).
+  Pułapka: każde usunięcie z OneDrive w silniku przez `dropRemote(rel, copies)` i kopie podane magazynowi
+  (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
+  po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera
+  plik wysłany na nowo).

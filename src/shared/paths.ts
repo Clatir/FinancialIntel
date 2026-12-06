@@ -95,11 +95,17 @@ export interface ConflictName {
   source: string
 }
 
+/** The phone's change that met a computer's (T306): OneDrive keeps the computer's, the phone's goes beside it. */
+export const PHONE_COPY_SOURCE = 'zmiana z telefonu w tym samym czasie co na komputerze'
+/** The phone's copy whose original is gone (D112 Q1, T640): removed on a computer, changed on the phone. */
+export const PHONE_REMOVED_SOURCE = 'usunięte na komputerze, zmienione na telefonie'
+/** The phone's copy whose original path is empty, the record moved to another one by a date change (review R2 of G2-1). */
+export const PHONE_MOVED_SOURCE = 'przeniesione na komputerze, zmienione na telefonie'
+
 export function guessConflictSource(remainder: string): string {
   if (/^-zewnetrzna-/.test(remainder)) return 'zmiana z zewnątrz podczas edycji'
   if (/^-uszkodzona-/.test(remainder)) return 'uszkodzony plik odsunięty przy zapisie'
-  // The phone's change that met a computer's (T306): OneDrive keeps the computer's, the phone's goes beside it.
-  if (/^-telefon-/.test(remainder)) return 'zmiana z telefonu w tym samym czasie co na komputerze'
+  if (/^-telefon-/.test(remainder)) return PHONE_COPY_SOURCE
   if (/sync-conflict/i.test(remainder)) return 'Syncthing'
   if (/conflicted copy|kopia powoduj|konflikt/i.test(remainder)) return 'Dropbox'
   if (/^ \(\d+\)$/.test(remainder)) return 'Google Drive / kopia'

@@ -9,8 +9,8 @@ import { balanceSchema, SCHEMA_VERSION, type Balance, type Container, type Month
 import { DEFAULT_QUICK_SHORTCUT } from '@shared/machine'
 import { newId } from '@shared/ids'
 import { api, errorMessage } from '../../lib/api'
-import { monthLabel } from '../../lib/format'
-import { addRecord, canWrite, listOf, saveFirst, unsavedNote, unsavedOf, updateRecord, updateSettings, useData, writeStart, type StartLeft, type StartRecord } from '../../store/data'
+import { monthLabel, plDate } from '../../lib/format'
+import { addRecord, canWrite, listOf, saveFirst, unsavedNote, unsavedOf, updateRecord, updateSettings, useData, writeStart, type StartAnswer, type StartLeft, type StartRecord } from '../../store/data'
 import { setMachinePrefs, useMachine } from '../../store/machine'
 import { setTrayPrefs } from '../../store/tray'
 import { navigate, toast } from '../../store/ui'
@@ -139,16 +139,58 @@ useWizard.subscribe((w) => {
   if (w.active && dir) keepDraft(dir, w)
 })
 
+/** „Uruchom budżet” of this window on its way (`finishWizard`): the start coming to the window is its own. */
+let finishing = false
+
+const leftText = (traces: readonly string[]) => (traces.length ? ` Zostaje w folderze: ${traces.join(', ')}.` : '')
+
+/** The budget started on another computer while the wizard ran here (T51, T633): what is said, and what the wizard left. */
+export function startedElsewhereText(start: string, by: string | null, traces: readonly string[]): string {
+  const where = by ? `na komputerze ${by}` : 'na drugim komputerze'
+  return `Budżet uruchomiono ${where} (działa od ${plDate(start)}) – kreator tutaj zamknięty, jego odpowiedzi nie zostały użyte.${leftText(traces)}`
+}
+
+/**
+ * The start in fi.json stamped by this computer while the wizard ran (T633): brought back from the history or a backup – or
+ * another computer's start in a conflict's copy kept or merged in „Synchronizacja” – a neutral word, no source named.
+ */
+export function startSignedHereText(start: string, traces: readonly string[]): string {
+  return `Budżet ma już start (działa od ${plDate(start)}) – kreator zamknięty, jego odpowiedzi nie zostały użyte.${leftText(traces)}`
+}
+
+/**
+ * A running budget's wizard closed (T51, T633): a start already there never replaced by this one's answers – the draft
+ * goes, the wizard closes with a word (once: closed already – said already). WizardPage shows „Budżet działa od…”.
+ * fi.json stamped by this computer (`updatedBy` – its main process writes the versions brought back: `historyRestore`,
+ * `backupRecover`, their „Cofnij” – and a conflict's copy kept or merged, `resolveConflict` / `mergeConflict`) gets a
+ * neutral word – the start may be another computer's; any other stamp – or one this window cannot tell – is another
+ * computer's start.
+ */
+function closeStartedElsewhere(start: string, by: string | null): void {
+  dropDraft(shownDir())
+  const w = useWizard.getState()
+  if (!w.active) return
+  const me = useData.getState().appInfo?.machineName
+  useWizard.setState(initial())
+  toast(me && by === me ? startSignedHereText(start, w.traces) : startedElsewhereText(start, by, w.traces), 'info', 12_000)
+}
+
 // A folder shown (the start, another folder): its own draft, if the budget is not running yet; a running budget's goes.
+// The start coming while the folder is shown – another computer's or a restore here (not this window's „Uruchom budżet”):
+// the wizard closes.
 useData.subscribe((s, prev) => {
   const dir = s.status?.dataDir
   const shown = s.phase === 'ready' && (prev.phase !== 'ready' || dir !== prev.status?.dataDir)
+  const start = s.fi?.settings.budget.start
   if (shown && dir) {
-    if (s.fi?.settings.budget.start) {
+    if (start) {
       dropDraft(dir)
       if (useWizard.getState().active) useWizard.setState(initial())
     } else useWizard.setState(wizardDraftOf(dir) ?? initial())
-  } else if (dir && s.fi?.settings.budget.start && !prev.fi?.settings.budget.start) dropDraft(dir)
+  } else if (dir && start && !prev.fi?.settings.budget.start) {
+    if (finishing) dropDraft(dir)
+    else closeStartedElsewhere(start, s.fi?.updatedBy ?? null)
+  }
 })
 
 export function startWizard(): void {
@@ -428,6 +470,12 @@ export async function finishWizard(o: StartInput): Promise<boolean> {
     toast(s0.switching ? 'Trwa otwieranie innego folderu – budżetu nie można teraz uruchomić.' : `${s0.status?.readOnlyReason ?? 'Folder jest tylko do odczytu.'} Budżetu nie można uruchomić.`, 'error', 8000)
     return false
   }
+  // The budget runs already (T51, T633 – another computer's start came): never started again from here.
+  const running = s0.fi.settings.budget.start
+  if (running) {
+    closeStartedElsewhere(running, s0.fi.updatedBy ?? null)
+    return false
+  }
   const w = useWizard.getState()
   const { date: today, month } = warsawNow()
   // The cash (D83) has no history of the bank: empty = 0 zł.
@@ -445,6 +493,10 @@ export async function finishWizard(o: StartInput): Promise<boolean> {
   }
   const s = useData.getState()
   if (!s.fi || s.status?.readOnly || s.switching) return notStarted(s.status?.readOnlyReason ?? 'folder jest tylko do odczytu.')
+  if (s.fi.settings.budget.start) {
+    closeStartedElsewhere(s.fi.settings.budget.start, s.fi.updatedBy ?? null)
+    return false
+  }
   // 2. The start's records built and checked – before anything leaves the window.
   let built: BuiltStart
   try {
@@ -453,14 +505,25 @@ export async function finishWizard(o: StartInput): Promise<boolean> {
     return notStarted(`${e instanceof StartRecordError ? e.message : errorMessage(e)}. Nic ze startu nie trafiło do folderu – odpowiedzi kreatora zostają.`)
   }
   // 3. fi.json with the start; 4. once the folder took it – the start's records, with it in the window.
-  const r = await writeStart({
-    update: (f) => startSettings(f, w, o, today, built.tanks),
-    start: today,
-    records: startRecordsOf(built),
-    apply: () => applyStart(built, o, month),
-    limitMs: START_WRITE_MS,
-    slow: () => toast(SLOW_START_TEXT, 'info', 12_000)
-  })
+  finishing = true
+  let r: StartAnswer
+  try {
+    r = await writeStart({
+      update: (f) => startSettings(f, w, o, today, built.tanks),
+      start: today,
+      records: startRecordsOf(built),
+      apply: () => applyStart(built, o, month),
+      limitMs: START_WRITE_MS,
+      slow: () => toast(SLOW_START_TEXT, 'info', 12_000)
+    })
+  } finally {
+    finishing = false
+  }
+  // Another computer's start came on the way (T633): nothing of this one written, the wizard closes.
+  if (r.kind === 'running') {
+    closeStartedElsewhere(r.start, r.by)
+    return false
+  }
   if (r.kind === 'refused') return notStarted(`${r.reason}. Nic ze startu nie trafiło do folderu – odpowiedzi kreatora zostają, ponowne „Uruchom budżet” zacznie od nowa.`)
   if (r.kind === 'elsewhere') {
     toast(ELSEWHERE_TEXT, 'error', 15_000)

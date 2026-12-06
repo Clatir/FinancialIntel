@@ -83,7 +83,12 @@ export async function startPhoneServer(): Promise<PhoneServer> {
   return {
     url,
     drive,
-    close: () => new Promise<void>((r) => server.close(() => r()))
+    // Idle keep-alive sockets of the page would hold `close` until the test times out (seen once in `afterEach`).
+    close: () =>
+      new Promise<void>((r) => {
+        server.close(() => r())
+        server.closeAllConnections()
+      })
   }
 }
 

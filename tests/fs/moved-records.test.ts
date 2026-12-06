@@ -113,13 +113,13 @@ describe('wpis przeniesiony zmianą daty na innym komputerze', () => {
     const { a, b, root } = await twoComputers()
     const first = await a.saveRecord('transactions', entry())
     await b.refresh([first.entry.relPath])
-    // B changes the amount; A has not read it yet and moves the entry with another amount.
-    await b.saveRecord('transactions', { ...first.entry.record, amount: 300 })
+    // B changes the amount (another length – a coarse mtime with the same size would hide the change, T630); A has not read it yet and moves the entry with another amount.
+    await b.saveRecord('transactions', { ...first.entry.record, amount: 30000 })
     const moved = await a.saveRecord('transactions', { ...first.entry.record, date: '2026-10-05', amount: 150 })
     const conflict = moved.change?.conflicts.find((c) => c.type === 'copy')
     expect(conflict?.canonical.relPath).toBe(moved.entry.relPath)
     expect((conflict?.canonical.record as Transaction | null)?.amount).toBe(150)
-    expect((conflict?.copy.record as Transaction).amount).toBe(300)
+    expect((conflict?.copy.record as Transaction).amount).toBe(30000)
     expect(conflict?.copy.relPath.startsWith('transactions/2026/2026-10-05_')).toBe(true)
     expect(newerSide(conflict!)).toBe('canonical')
     expect(await filesOf(root, first.entry.record.id)).toHaveLength(2)
