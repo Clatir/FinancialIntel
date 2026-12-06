@@ -8,6 +8,9 @@
  * - R2 (review of G2-1, T646): „Cofnij” of a deletion brings back the version it kept, not a conflict copy's let go after it.
  * - R2 (review of G2): it brings the records back first, then takes back what the caller changed with them – for those
  *   that came back only (a restore refused midway: the rest stays deleted, never a link to a record that is not there).
+ * - R3 (review of G2): a group of copies comes back whole or not at all; the caller decides once, before the restores;
+ *   whatever stops them, the caller's part runs and the toast says how many came back; a payment back without the
+ *   operation it covered covers nothing that is not there.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupDiffItem, BackupPreview, ChangeSet, FolderStatus, RecordEntry, Snapshot } from '@shared/api'
@@ -48,12 +51,8 @@ const api = {
   deleteRecord: vi.fn(async () => undefined),
   deleteRecords: vi.fn(async (_c: string, ids: string[]) => ids.map((id) => ({ id }))),
   historyKeep: vi.fn(async () => undefined),
-  historyList: vi.fn(async (_c: string, id: string) => [{ file: `${id}.json`, savedAt: AT, savedBy: null, reason: 'delete', updatedAt: null }]),
-  // A restore the disk refuses (a file held by another program): the ids in `refused`.
-  historyRestore: vi.fn(async (_c: string, id: string, _file: string): Promise<SettingsFile | null> => {
-    if (refused.has(id)) throw new Error('Plik jest zajęty przez inny program.')
-    return null
-  }),
+  historyList: vi.fn(async (c: string, id: string) => listed(c, id)),
+  historyRestore: vi.fn(async (c: string, id: string, file: string): Promise<SettingsFile | null> => restore(c, id, file)),
   // The recovered records come as a folder change (as from the main process); the settings written return.
   backupRecover: vi.fn(async (_path: string, picks: Array<{ collection: Collection; id: string }>, settings: boolean) => {
     data.applyChange(change(picks.map((p) => ({ collection: p.collection, record: backup.get(p.id) }))))
@@ -65,6 +64,17 @@ const api = {
   })
 }
 const refused = new Set<string>()
+/** The ids whose deletion kept no version (`historyList` – nothing to bring back). */
+const noHistory = new Set<string>()
+/** The versions the deletions kept: a restore brings one back as a folder change (as from the main process). */
+const versions = new Map<string, unknown>()
+const listed = async (_c: string, id: string) => (noHistory.has(id) ? [] : [{ file: `${id}.json`, savedAt: AT, savedBy: null, reason: 'delete', updatedAt: null }])
+// A restore the disk refuses (a file held by another program): the ids in `refused`.
+const restore = async (c: string, id: string, _file: string): Promise<SettingsFile | null> => {
+  if (refused.has(id)) throw new Error('Plik jest zajęty przez inny program.')
+  if (versions.has(id)) data.applyChange(change([{ collection: c as Collection, record: versions.get(id) }]))
+  return null
+}
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
 vi.stubGlobal('window', { fi: api })
 // Now: 14 October 2026 in Warsaw – October, November and December are this year's months still to come.
@@ -119,6 +129,8 @@ beforeEach(() => {
   backup.clear()
   backupFi = null
   refused.clear()
+  noHistory.clear()
+  versions.clear()
 })
 
 describe('R1-4: „Cofnij” połączenia przelewów nie nadpisuje zmian zrobionych po połączeniu', () => {
@@ -341,7 +353,7 @@ describe('R2 G2-1 (T646): „Cofnij” usunięcia – wersja tego usunięcia, ni
       await settle()
       await actions.restoreDeleted('transactions', [c.id])
     } finally {
-      api.historyList.mockImplementation(async (_c: string, id: string) => [{ file: `${id}.json`, savedAt: AT, savedBy: null, reason: 'delete', updatedAt: null }])
+      api.historyList.mockImplementation(listed)
     }
     expect(files()).toEqual([`${a.id}.json`, `${b.id}.json`, `${c.id}.json`])
   })
@@ -379,7 +391,7 @@ describe('R2 (przegląd G2): „Cofnij” wielu usunięć najpierw przywraca, po
     await settle()
     expect(seen).toEqual([x.keep.id])
     expect(restored()).toEqual([x.copy.id, y.copy.id])
-    expect(texts()).toContain(HELD)
+    expect(texts()).toContain(`Przywrócono 1 z 2: duplikaty operacji. ${HELD}`)
     // The group whose copy came back: as before the merge.
     expect(current(x.keep.id)).toEqual(x.keep)
     expect(dockedOn(dx)).toBe(x.copy.id)
@@ -387,7 +399,6 @@ describe('R2 (przegląd G2): „Cofnij” wielu usunięć najpierw przywraca, po
     expect(current(y.keep.id)).toBe(mergedY)
     expect(dockedOn(dy)).toBe(y.keep.id)
     expect(current(pay.id)?.covers).toEqual([x.copy.id, y.keep.id])
-    expect(texts().some((t) => t.startsWith('Przywrócono'))).toBe(false)
   })
 
   it('łączenie przelewów: druga strona drugiej pary nie wraca – ta para zostaje połączona (pieniądze na drugim koncie nie znikają)', async () => {
@@ -408,7 +419,7 @@ describe('R2 (przegląd G2): „Cofnij” wielu usunięć najpierw przywraca, po
     expect(restored()).toEqual([a.drop.id, b.drop.id])
     expect(current(a.keep.id)).toEqual(a.keep)
     expect(current(b.keep.id)).toBe(joinedB)
-    expect(texts()).toContain(HELD)
+    expect(texts()).toContain(`Przywrócono 1 z 2: przelewy między kontami. ${HELD}`)
   })
 
   it('usunięcie zaznaczonych: druga operacja nie wraca – jej dokowanie zostaje usunięte, wpłata jej nie pokrywa', async () => {
@@ -425,6 +436,138 @@ describe('R2 (przegląd G2): „Cofnij” wielu usunięć najpierw przywraca, po
     await settle()
     expect(restored()).toEqual([a.id, b.id, da.id])
     expect(current(pay.id)?.covers).toEqual([a.id])
-    expect(texts()).toContain(HELD)
+    expect(texts()).toContain(`Przywrócono 1 z 2: operacje. ${HELD}`)
+  })
+})
+
+describe('R3 (przegląd G2): grupa wraca cała albo wcale, decyzja raz przed przywróceniem, przerwanie w połowie mówi, ile wróciło', () => {
+  const HELD = 'Plik jest zajęty przez inny program.'
+  const byIdOf = (txs: Transaction[]) => Object.fromEntries(txs.map((t) => [t.id, t]))
+  /** A kept operation with its copies (each its own bank row) and their group. */
+  const trio = (key: string, n = 2) => {
+    const keep = tx({ categoryId: FOOD, note: 'obiad', amount: -5000 })
+    const copies = Array.from({ length: n }, (_, i) => tx({ amount: -5000, date: '2026-10-15', bank: bankRow(`${key}:${i}`) as never }))
+    const g: DuplicateGroup = { key: `${keep.id}|${copies.map((c) => c.id).join('|')}`, kind: 'manual', keep: keep.id, remove: copies.map((c) => c.id), conflict: false, blocked: null, differs: '' }
+    for (const c of copies) versions.set(c.id, c)
+    return { keep, copies, g }
+  }
+  const pair = (amount: number) => {
+    const keep = tx({ kind: 'transfer', amount: -amount, counterAccountId: XTB_WALLET_ACCOUNT_ID, note: '' })
+    const drop = tx({ kind: 'transfer', amount, accountId: XTB_WALLET_ACCOUNT_ID, counterAccountId: MBANK_ACCOUNT_ID })
+    versions.set(drop.id, drop)
+    return { kind: 'pair' as const, keep, drop }
+  }
+
+  it('scalenie: druga kopia grupy nie wraca (plik zajęty) – pierwsza usunięta znowu, grupa zostaje scalona (wydatek raz); toast mówi, ile wróciło', async () => {
+    const x = trio('mbank:gg')
+    const [c1, c2] = x.copies as [Transaction, Transaction]
+    open({ txs: [x.keep, c1, c2] })
+    await merge.mergeDuplicates([x.g], byIdOf([x.keep, c1, c2]), [])
+    const merged = current(x.keep.id)
+    refused.add(c2.id)
+    undoOf('Scalono duplikaty')()
+    await settle()
+    expect(restored()).toEqual([c1.id, c2.id])
+    // The copy that came back goes again (an ordinary deletion – kept in the history as the merge's own).
+    expect(api.deleteRecords).toHaveBeenLastCalledWith('transactions', [c1.id], undefined)
+    expect(current(c1.id)).toBeUndefined()
+    expect(current(c2.id)).toBeUndefined()
+    expect(current(x.keep.id)).toBe(merged)
+    expect(texts()).toContain(`Przywrócono 0 z 2: duplikaty operacji. ${HELD}`)
+  })
+
+  it('scalenie: kopia bez wersji w historii – reszta jej grupy usunięta znowu, grupa zostaje scalona; druga grupa wraca cała', async () => {
+    const x = trio('mbank:hh')
+    const y = trio('mbank:ii', 1)
+    const [c1, c2] = x.copies as [Transaction, Transaction]
+    const all = [x.keep, c1, c2, y.keep, ...y.copies]
+    open({ txs: all })
+    await merge.mergeDuplicates([x.g, y.g], byIdOf(all), [])
+    const merged = current(x.keep.id)
+    noHistory.add(c2.id)
+    undoOf('Scalono duplikaty')()
+    await settle()
+    expect(restored()).toEqual([c1.id, y.copies[0]!.id])
+    expect(api.deleteRecords).toHaveBeenLastCalledWith('transactions', [c1.id], undefined)
+    expect(current(c1.id)).toBeUndefined()
+    expect(current(x.keep.id)).toBe(merged)
+    // The other group: as before the merge.
+    expect(current(y.keep.id)).toEqual(y.keep)
+    expect(current(y.copies[0]!.id)).toEqual(y.copies[0])
+    expect(texts()).toContain('Przywrócono 1 z 3: duplikaty operacji.')
+  })
+
+  it('zmiana w trakcie przywracania (okno IPC): decyzja zapadła przed – scalenie i połączenie cofnięte, kopia i druga strona nie stoją obok scalonej operacji', async () => {
+    const x = trio('mbank:jj', 1)
+    open({ txs: [x.keep, ...x.copies] })
+    await merge.mergeDuplicates([x.g], byIdOf([x.keep, ...x.copies]), [])
+    api.historyRestore.mockImplementationOnce(async (c: string, id: string, file: string) => {
+      data.updateRecord('transactions', x.keep.id, (r) => ({ ...r, note: 'w trakcie' }))
+      return restore(c, id, file)
+    })
+    undoOf('Scalono duplikaty')()
+    await settle()
+    expect(current(x.copies[0]!.id)).toEqual(x.copies[0])
+    expect(current(x.keep.id)).toEqual(x.keep)
+
+    const p = pair(20000)
+    open({ txs: [p.keep, p.drop] })
+    await transfers.joinTransfers([p as never])
+    api.historyRestore.mockImplementationOnce(async (c: string, id: string, file: string) => {
+      data.updateRecord('transactions', p.keep.id, (r) => ({ ...r, note: 'w trakcie' }))
+      return restore(c, id, file)
+    })
+    undoOf('Przelew połączony')()
+    await settle()
+    expect(current(p.drop.id)).toEqual(p.drop)
+    expect(current(p.keep.id)).toEqual(p.keep)
+  })
+
+  it('odczyt historii pada w połowie (folder zniknął): pary, których druga strona wróciła, cofnięte; reszta połączona; toast z liczbą, bez nieobsłużonego błędu', async () => {
+    const a = pair(5000)
+    const b = pair(7000)
+    open({ txs: [a.keep, a.drop, b.keep, b.drop] })
+    await transfers.joinTransfers([a as never, b as never])
+    const joinedB = current(b.keep.id)
+    api.historyList.mockImplementationOnce(listed).mockImplementationOnce(async () => {
+      throw new Error('Folder danych jest niedostępny.')
+    })
+    undoOf('Połączono 2 przelewy')()
+    await settle()
+    expect(current(a.keep.id)).toEqual(a.keep)
+    expect(current(a.drop.id)).toEqual(a.drop)
+    expect(current(b.keep.id)).toBe(joinedB)
+    expect(current(b.drop.id)).toBeUndefined()
+    expect(texts()).toContain('Przywrócono 1 z 2: przelewy między kontami. Folder danych jest niedostępny.')
+  })
+
+  it('część wywołującego pada: błąd powiedziany, toast przywrócenia i tak – bez nieobsłużonego błędu', async () => {
+    const a = tx()
+    versions.set(a.id, a)
+    open({ txs: [a] })
+    await actions.deleteManyWithUndo('transactions', [a.id], 'operacje', () => 'Usunięto 1 operację.', () => ({
+      back: async () => {
+        throw new Error('Nie udało się cofnąć zmian.')
+      }
+    }))
+    undoOf('Usunięto 1 operację')()
+    await settle()
+    expect(current(a.id)).toEqual(a)
+    expect(texts()).toEqual(expect.arrayContaining(['Nie udało się cofnąć zmian.', 'Przywrócono: operacje.']))
+  })
+
+  it('usunięcie zaznaczonych: wpłata wraca, pokrywana operacja nie (brak wersji w historii) – wpłata nie pokrywa operacji, której nie ma', async () => {
+    const a = tx({ counterparty: 'A' })
+    const other = tx({ counterparty: 'C' })
+    const pay = tx({ kind: 'income', amount: 2000, covers: [a.id, other.id] })
+    open({ txs: [a, other, pay] })
+    await ops.applyBulk(ops.bulkPlanOf([a.id, pay.id], { kind: 'delete' }))
+    versions.set(pay.id, pay)
+    noHistory.add(a.id)
+    undoOf('Usunięto 2 operacje')()
+    await settle()
+    expect(current(a.id)).toBeUndefined()
+    expect(current(pay.id)?.covers).toEqual([other.id])
+    expect(texts()).toContain('Przywrócono 1 z 2: operacje.')
   })
 })

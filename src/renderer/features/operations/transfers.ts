@@ -59,8 +59,9 @@ export const transferIssuesNow = (): TransferIssue[] => transferIssuesOf(listOf(
  * joins – one „Cofnij” for all. A side the disk does not take off (written by a newer version, a file held): its
  * operation as it was – the money never counted twice on the other account. „Cofnij” takes back a pair only while its
  * operation is still as the join left it (T418, T643): one changed since stays joined, its other side stays deleted
- * (never the money twice on the other account) – said (`undoKept`). Its operation goes back only once its other side came
- * back (T642): a restore refused midway – that pair stays joined (never the money gone from the other account).
+ * (never the money twice on the other account) – said (`undoKept`). A pair goes back whole – its operation as before
+ * the join once its other side came back (T642): a restore refused midway – that pair stays joined (never the money gone
+ * from the other account).
  */
 export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void> {
   if (!issues.length || !canWrite()) return
@@ -70,8 +71,10 @@ export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void>
   const joined = new Map(joins.filter((t) => leftNow('transactions', t.id) === t).map((t) => [t.id, t]))
   let gone: ReadonlySet<string> = new Set()
   const still = (i: JoinIssue) => !joined.has(i.keep.id) || asLeft('transactions', i.keep.id, joined.get(i.keep.id))
-  // Decided before anything comes back: the pairs changed since keep their other side deleted. Then the operations of the
-  // pairs whose other side came back – said with the pairs changed since (a refused restore says its own error).
+  // Decided once, before anything comes back: the pairs changed since keep their other side deleted. Then the operations
+  // of the pairs whose other side came back – whatever happened to them in the moment of the restores (the IPC's window;
+  // never a side back next to its operation still joined) – said with the pairs changed since (a refused restore says
+  // its own error).
   const undo = (): UndoWith => {
     const pairs = issues.filter((i) => gone.has(i.drop.id))
     const changed = new Set(pairs.filter((i) => !still(i)))
@@ -80,7 +83,7 @@ export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void>
       back: (came) => {
         const back = undoable(
           pairs.filter((i) => changed.has(i) || came.has(i.drop.id)),
-          (i) => came.has(i.drop.id) && still(i),
+          (i) => !changed.has(i),
           'przelewy'
         )
         replaceRecords('transactions', back.filter((i) => joined.has(i.keep.id)).map((i) => i.keep))

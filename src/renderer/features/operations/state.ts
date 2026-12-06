@@ -774,7 +774,7 @@ export async function applyBulk(read: BulkPlan, what = '', opts: BulkApplyOption
     if (ids.includes(useOperationsUi.getState().selectedId ?? '')) useOperationsUi.setState({ selectedId: null })
     // Their dockings and `covers` references go with them (B15, N-PC-14) and come back with them – of the operations the disk
     // took off only, and at „Cofnij” of those that came back only (T642 – a restore refused midway: never a docking or a
-    // `covers` naming an operation that is not there).
+    // `covers` naming an operation that is not there; a payment deleted with them comes back without those that did not).
     const state = useData.getState()
     const all = listOf(state.records.dockings)
     const allTxs = listOf(state.records.transactions)
@@ -783,16 +783,19 @@ export async function applyBulk(read: BulkPlan, what = '', opts: BulkApplyOption
     const deleted = new Set(
       await deleteManyWithUndo('transactions', ids, 'operacje', (k) => `Usunięto ${k} ${plural(k, 'operację', 'operacje', 'operacji')}${tail}.`, () => ({
         back: async (came) => {
-          if (stripped.length) {
-            const now = useData.getState().records.transactions
-            const back = stripped.flatMap(({ before, after }) => {
-              const cur = now[before.id]?.record
-              if (!cur || !deepEqual(cur.covers, after.covers)) return []
-              const covers = before.covers.filter((id) => after.covers.includes(id) || came.has(id))
-              return deepEqual(covers, after.covers) ? [] : [{ ...cur, covers }]
-            })
-            if (back.length) replaceRecords('transactions', back)
+          const now = useData.getState().records.transactions
+          const here = (id: string) => came.has(id) || !!now[id]
+          const back = stripped.flatMap(({ before, after }) => {
+            const cur = now[before.id]?.record
+            if (!cur || !deepEqual(cur.covers, after.covers)) return []
+            const covers = before.covers.filter((id) => after.covers.includes(id) || came.has(id))
+            return deepEqual(covers, after.covers) ? [] : [{ ...cur, covers }]
+          })
+          for (const id of came) {
+            const cur = now[id]?.record
+            if (cur?.covers.some((c) => !here(c))) back.push({ ...cur, covers: cur.covers.filter(here) })
           }
+          if (back.length) replaceRecords('transactions', back)
           const again = dockings.filter((d) => came.has(d.transactionId)).map((d) => d.id)
           if (again.length) await restoreDeleted('dockings', again)
         }

@@ -59,16 +59,20 @@ export async function restoreDeleted(collection: Collection, ids: readonly strin
 }
 
 /**
- * What a caller of `deleteManyWithUndo` changed with the deletion (a merged record, a moved link), for its „Cofnij” – asked
- * once every change is on the disk, before anything comes back (T418, T642):
+ * What a caller of `deleteManyWithUndo` changed with the deletion (a merged record, a moved link), for its „Cofnij” – decided
+ * once, every change on the disk, before anything comes back (T418, T642, T645); `back` learns only what came back:
  * - `stay` – the ids that stay deleted: what the caller changed with them changed since and stays (the caller says it,
  *   `undoKept`);
- * - `back` – called after the others are restored, with the ids that came back: the caller takes back what it changed with
- *   these only. A restore refused midway (a file held, a newer format) leaves the rest deleted – and what the caller changed
- *   with them as it is (never a link to a record that is not there).
+ * - `together` – ids that come back together or not at all (the copies merged into one record – T645): a group back in
+ *   part (one refused, one with no version left) – those of it that came back are deleted again (an ordinary deletion,
+ *   kept in the history as the first one), never a copy next to the record merged from it;
+ * - `back` – called after the restores whatever stopped them, with the ids that came back (and stay): the caller takes back
+ *   what it changed with these only, as decided – a record changed in the moment of the restores (the IPC's window) is
+ *   taken back all the same. What it changed with the rest stays as it is (never a link to a record that is not there).
  */
 export interface UndoWith {
   stay?: readonly string[]
+  together?: ReadonlyArray<readonly string[]>
   back?: (came: ReadonlySet<string>) => void | Promise<void>
 }
 
@@ -96,30 +100,40 @@ export async function deleteManyWithUndo(collection: Collection, ids: readonly s
           const plan = onUndo?.() ?? {}
           const stay = new Set(plan.stay ?? [])
           const wanted = deleted.filter((id) => !stay.has(id))
-          // The records first: a restore refused midway stops there – those restored before it stay back.
+          // The records first: one refused (a file held, a newer format) or the history unreadable stops there – those
+          // restored before it stay back; one with no version left is skipped.
           const came = new Set<string>()
-          let missing = 0
           let refusal: string | null = null
-          for (const id of wanted) {
-            const last = deletionKept(await api.historyList(collection, id))
-            if (!last) {
-              missing++
-              continue
-            }
-            try {
+          try {
+            for (const id of wanted) {
+              const last = deletionKept(await api.historyList(collection, id))
+              if (!last) continue
               const fi = await api.historyRestore(collection, id, last.file)
               if (fi) adoptSettings(fi)
               came.add(id)
-            } catch (e) {
-              refusal = errorMessage(e)
-              break
             }
+          } catch (e) {
+            refusal = errorMessage(e)
           }
-          // Then what changed with the deletion – for the records that came back only.
-          await plan.back?.(came)
-          if (refusal) return toast(refusal, 'error', 7000)
+          // Then, whatever stopped them: a group back in part goes again, the caller takes back the rest.
+          try {
+            const asked = new Set(wanted)
+            const again = (plan.together ?? []).flatMap((g) => {
+              const tried = g.filter((id) => asked.has(id))
+              return tried.every((id) => came.has(id)) ? [] : tried.filter((id) => came.has(id))
+            })
+            if (again.length) {
+              const gone = await deleteRecords(collection, again)
+              for (const id of gone.deleted) came.delete(id)
+              if (gone.error) toast(gone.error, 'error', 8000)
+            }
+            await plan.back?.(came)
+          } catch (e) {
+            toast(errorMessage(e), 'error', 7000)
+          }
           if (!wanted.length) return
-          toast(missing ? `Przywrócono ${wanted.length - missing} z ${wanted.length}: ${label}.` : `Przywrócono: ${label}.`, missing ? 'error' : 'success', 5000)
+          const all = came.size === wanted.length
+          toast(all ? `Przywrócono: ${label}.` : `Przywrócono ${came.size} z ${wanted.length}: ${label}.${refusal ? ` ${refusal}` : ''}`, all ? 'success' : 'error', all ? 5000 : 7000)
         })()
     })
   if (error) toast(error, 'error', 8000)
