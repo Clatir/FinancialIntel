@@ -488,3 +488,61 @@ describe('G2-1 R2 (T630): ten sam czas pliku i rozmiar nie znaczą „bez zmian�
     expect(await holding(join(store.root, '.history'), '"BBBB"')).toHaveLength(1)
   })
 })
+
+describe('G2-1 R3 (T630): odczyt z dysku – przy zgrubnym czasie pliku ten sam czas i rozmiar nie znaczą „bez zmian”', () => {
+  const noteOf = async (store: Awaited<ReturnType<typeof freshStore>>, id: string) =>
+    (await store.snapshot()).records.transactions.find((e) => e.record.id === id)?.record.note
+
+  it('plik zgłoszony przez obserwatora, czas w pełnych sekundach: wersja z drugiego urządzenia wczytana', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    const { entry } = await store.saveRecord('transactions', t)
+    // The same content read again at a coarse time: nothing changed, nothing goes to the window.
+    await fs.utimes(join(store.root, ...entry.relPath.split('/')), new Date('2026-03-20T10:00:00.000Z'), new Date('2026-03-20T10:00:00.000Z'))
+    await store.refresh([entry.relPath])
+    const files = (store as unknown as { files: Map<string, unknown> }).files
+    const known = files.get(entry.relPath)
+    expect(await store.refresh([entry.relPath])).toBeNull()
+    // The same state kept (the views left alone), not a new one of the same content.
+    expect(files.get(entry.relPath)).toBe(known)
+    await sameStat(store, t, new Date('2026-03-20T10:00:00.000Z'))
+    const change = await store.refresh([entry.relPath])
+    expect(change?.upserts.map((u) => (u.entry.record as Tx).note)).toEqual(['BBBB'])
+    expect(await noteOf(store, t.id)).toBe('BBBB')
+  })
+
+  it('pełne sprawdzenie folderu (obserwator nie zgłosił), świeży czas w pełnych sekundach: wersja z drugiego urządzenia wczytana', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    await store.saveRecord('transactions', t)
+    await sameStat(store, t, new Date(Math.floor(Date.now() / 1000) * 1000 - 1000))
+    await store.refresh()
+    expect(await noteOf(store, t.id)).toBe('BBBB')
+  })
+
+  it('kopia konfliktu o zgrubnym czasie, ponowny odczyt pada – zostaje kopią jak była (nie staje się problemem)', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    const { entry } = await store.saveRecord('transactions', t)
+    const copyRel = entry.relPath.replace(/\.json$/, '-telefon-20261021T101500Z.json')
+    const copyAbs = join(store.root, ...copyRel.split('/'))
+    await fs.writeFile(copyAbs, serializeRecord('transactions', { ...t, note: 'BBBB' }))
+    await fs.utimes(copyAbs, new Date('2026-03-20T10:00:00.000Z'), new Date('2026-03-20T10:00:00.000Z'))
+    await store.refresh()
+    const reads = failReads(copyAbs, 'EIO')
+    await store.refresh([copyRel])
+    expect(reads.failed()).toBe(1)
+    reads.stop()
+    const snap = await store.snapshot()
+    expect([snap.conflicts.map((c) => c.id), snap.problems]).toEqual([[copyRel], []])
+  })
+
+  it('kontrola: czas dokładny (nie zgrubny) i bez zmiany treści – bez nowego odczytu i bez zmiany dla okna', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'AAAA' })
+    const { entry } = await store.saveRecord('transactions', t)
+    expect(await store.refresh([entry.relPath])).toBeNull()
+    expect(await store.refresh()).toBeNull()
+    expect(await noteOf(store, t.id)).toBe('AAAA')
+  })
+})

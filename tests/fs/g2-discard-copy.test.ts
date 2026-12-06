@@ -170,6 +170,62 @@ describe('R2 G2-1 (T646): „Usuń kopię” zachowuje, kto usunął wpis', () =
   })
 })
 
+/** A version of the history written on another computer, its file come by OneDrive (named after its time – after the ones here). */
+async function historyFromOther(store: DataStore, id: string, reason: 'edit' | 'delete', record: object, extra: object = {}) {
+  await new Promise((r) => setTimeout(r, 5))
+  const at = new Date().toISOString()
+  const dir = join(store.root, '.history', 'transactions', id)
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(join(dir, `${at.replace(/[-:.]/g, '')}_${reason}_beef.json`), `${JSON.stringify({ savedAt: at, savedBy: 'INNY-PC', reason, ...extra, record }, null, 2)}\n`)
+  await new Promise((r) => setTimeout(r, 5))
+}
+
+describe('R3 G2-1 (T646): „Usuń kopię” bierze rodzaj z ostatniego usunięcia, nie z ostatniego wpisu historii', () => {
+  it('po „undo” przyszła z drugiego komputera wersja „edit” (zegar do przodu): wersja kopii dalej „undo” – import nie pomija wiersza (T39)', async () => {
+    const store = await freshStore()
+    const { id, copyRel, seen } = await deletedThenPhone(store, 'undo')
+    await historyFromOther(store, id, 'edit', { ...fromBank(), id, note: 'z innego komputera' })
+    await store.discardCopy(copyRel, seen)
+    const versions = await store.historyList('transactions', id)
+    expect(versions.map((e) => [e.reason, e.fromCopy])).toEqual([
+      ['undo', true],
+      ['edit', undefined],
+      ['undo', undefined]
+    ])
+    const deleted = await store.historyDeleted('transactions')
+    expect(deleted.map((d) => [d.id, d.reason, (d.record as Transaction).amount])).toEqual([[id, 'undo', -1111]])
+    expect(deletedBankRows(deleted, [], new Set()).keys.has(KEY)).toBe(false)
+  })
+
+  it.each([
+    ['bez historii', false],
+    ['w historii tylko edycja z drugiego komputera', true]
+  ])('usunięte na drugim komputerze, jego historia jeszcze nie doszła (%s): odmowa, kopia zostaje; gdy dojdzie – usunięcie z jej rodzajem', async (_, withEdit) => {
+    const store = await freshStore()
+    const { entry } = await store.saveRecord('transactions', fromBank())
+    const id = entry.record.id
+    if (withEdit) await historyFromOther(store, id, 'edit', { ...entry.record, note: 'z innego komputera' })
+    // Removed on the other computer: its file gone here, its `.history` not here yet.
+    await fs.rm(abs(store, entry.relPath))
+    const copyRel = entry.relPath.replace(/\.json$/, `-telefon-${STAMP}.json`)
+    await write(store, copyRel, serializeRecord('transactions', { ...entry.record, amount: -1111, updatedAt: '2026-10-21T10:00:00.000Z', updatedBy: 'iPhone' }))
+    const shown = (await store.refresh())!.conflicts.find((c) => c.id === copyRel)!
+    expect(shown.canonical.missing).toBe(true)
+    const seen = { canonical: shown.canonical.mtimeMs, copy: shown.copy.mtimeMs }
+    await expect(store.discardCopy(copyRel, seen)).rejects.toThrow('Historia usunięcia tego wpisu jeszcze nie dotarła (OneDrive może ją jeszcze pobierać) – kopia nie została usunięta, spróbuj za chwilę.')
+    expect(await exists(abs(store, copyRel))).toBe(true)
+    expect((await store.historyList('transactions', id)).map((e) => e.reason)).toEqual(withEdit ? ['edit'] : [])
+    expect((await store.snapshot()).conflicts.map((c) => c.id)).toEqual([copyRel])
+    // The removal's history comes (the import's own): „Usuń kopię” goes through with its kind.
+    await historyFromOther(store, id, 'delete', entry.record, { byImport: true })
+    await store.discardCopy(copyRel, seen)
+    expect(await exists(abs(store, copyRel))).toBe(false)
+    const deleted = await store.historyDeleted('transactions')
+    expect(deleted.map((d) => [d.id, d.reason, d.byImport, d.fromCopy, (d.record as Transaction).amount])).toEqual([[id, 'delete', true, true, -1111]])
+    expect(deletedBankRows(deleted, [], new Set()).rows).toEqual([])
+  })
+})
+
 describe('R2 G2-1: kopia w nowszym formacie – karta to wie (readOnly), „Usuń kopię” nieaktywne', () => {
   it('kopia czytelna, zapisana przez nowszą wersję: copy.readOnly, copyDiscardable – nie', async () => {
     const store = await freshStore()

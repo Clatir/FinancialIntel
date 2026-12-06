@@ -25,8 +25,9 @@ paths:
 - Zapis atomowy, historia `.history/`, konflikt chmury → kopia `-KOMPUTER.json` i scalanie trójstronne (`merge.ts`,
   `resolveConflict`, `mergeConflict`). Kopia bez oryginału (brak pliku – `ConflictSide.missing`; kopia telefonu: „usunięte
   na komputerze, zmienione na telefonie”, D112 Q1): „Zachowaj oryginał” dalej odmawia (B45), a `discardCopy` zatwierdza
-  usunięcie – wersja kopii do historii z powodem i `byImport` ostatniego wpisu historii ('undo' zostaje 'undo' – import
-  nie pomija wiersza, T39) i `fromCopy` („Cofnij” usunięcia bierze `deletionKept`, nie ją); wpis zostaje w „Usunięte
+  usunięcie – wersja kopii do historii z powodem i `byImport` ostatniego usunięcia w historii (`latestRemoval` – 'delete' /
+  'undo', późniejsza edycja go nie zasłania; 'undo' zostaje 'undo' – import nie pomija wiersza, T39; brak usunięcia –
+  historia jeszcze w drodze – odmowa, nigdy „usunięcie użytkownika”) i `fromCopy` („Cofnij” usunięcia bierze `deletionKept`, nie ją); wpis zostaje w „Usunięte
   wpisy”; plik do Kosza; bez wersji w historii nic, Kosz odmówił – wersja cofnięta; nigdy `fi`, nieczytelna ani nowszy
   format (`ConflictSide.readOnly`, `copyDiscardable` – przycisk nieaktywny ze słowem `copyKeptText`). Id żywe pod inną
   ścieżką (zmiana daty) – `ConflictSide.moved`, „przeniesione na komputerze…”, wersja jako `discarded`, wpis zostaje.
@@ -64,7 +65,9 @@ paths:
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
 - **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt
   z `withRetry`; ten sam `stat` nic nie mówi, gdy plik ma zniknąć – usunięcie, przywrócenie, stary plik zmiany daty – albo
-  czas pliku jest zgrubny, `coarseTime`: wtedy też odczyt i hash) – wersja z drugiego urządzenia, której obserwator jeszcze nie zgłosił, idzie do kopii `-zewnetrzna-`
+  czas pliku jest zgrubny, `coarseTime`: wtedy też odczyt i hash; tak samo `loadFile` – plik zgłoszony przez obserwatora
+  zawsze, pełne sprawdzenie `rescanAll` tylko przy świeżym czasie, `COARSE_RECHECK_MS`, inaczej łamie W21; ta sama treść –
+  ten sam stan, nieudany odczyt – stan bez zmian) – wersja z drugiego urządzenia, której obserwator jeszcze nie zgłosił, idzie do kopii `-zewnetrzna-`
   (zapis) albo do historii (`keptVersion`), nigdy tylko wersja z pamięci; odczyt, który pada (nie ENOENT), plik nowszej
   wersji albo plik, który przestał być tym wpisem – odmowa (`unavailableText`, `NewerFileError`), autozapis ponowi.
   **Pułapka:** wersji z dysku nie wkładaj w trakcie zapisu do `this.files` – poszłaby do okna jako zmiana tego komputera

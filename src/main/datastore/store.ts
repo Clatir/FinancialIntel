@@ -400,6 +400,13 @@ const gone = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoEx
  */
 const coarseTime = (ms: number): boolean => ms % 10 === 0
 
+/**
+ * How recent a coarse file time a full check reads again with the same stat (review R3 of G2-1): two versions sharing it
+ * are written within the same second and come within minutes – every file OneDrive brought (whole seconds) read again at
+ * each check (every 5 minutes, a focus) would undo W21. A file the watcher reports is read again whatever its time.
+ */
+const COARSE_RECHECK_MS = 60 * 60_000
+
 /** Collections whose file name ends with `_<id>.json` under a dated path (a date change moves the file). */
 const ID_NAMED = new Set<Collection>(COLLECTIONS.filter((c) => LAYOUTS[c] === 'dated'))
 
@@ -826,13 +833,16 @@ export class DataStore {
       }
       if (!now.isFile()) return null
       const ro = isOsReadOnly(now)
-      if (prev.mtimeMs === now.mtimeMs && prev.size === now.size) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
+      const sameStat = prev.mtimeMs === now.mtimeMs && prev.size === now.size
+      // A coarse time (review R3 of G2-1, T630) – another version may share it: the content is compared.
+      if (sameStat && !coarseTime(now.mtimeMs)) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
       st = now
       try {
         buf = await withRetry(() => fs.readFile(abs))
       } catch (e) {
         // A record read before stays as it was (read again next time – its stamps differ); else a problem read again later.
-        if (prev.status === 'record') return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
+        // The same stat read again only for its coarse time: nothing known changed – it stays as it was too.
+        if (prev.status === 'record' || sameStat) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
         return this.unreadableState(rel, st, e)
       }
     } else {
@@ -849,7 +859,11 @@ export class DataStore {
     }
     const hash = sha1(buf)
     const osReadOnly = isOsReadOnly(st)
-    if (prev && prev.hash === hash) return { ...prev, mtimeMs: st.mtimeMs, size: st.size, osReadOnly }
+    if (prev && prev.hash === hash) {
+      // The same content at the same stat (a coarse time read again): the same state – the views left alone.
+      if (prev.mtimeMs === st.mtimeMs && prev.size === st.size && Boolean(prev.osReadOnly) === osReadOnly) return prev
+      return { ...prev, mtimeMs: st.mtimeMs, size: st.size, osReadOnly }
+    }
     const text = buf.toString('utf8')
 
     const canonical = classifyCanonical(rel)
@@ -1360,15 +1374,18 @@ export class DataStore {
 
   /**
    * Every file of the folder, read again where its stat changed. `listing` (made before the queue's turn): files
-   * whose stat there is the known one are taken as they are; any other – new, changed, gone or written by this
-   * store meanwhile – goes through `loadFile` (stat again, read when changed).
+   * whose stat there is the known one are taken as they are (but at a recent coarse time – `COARSE_RECHECK_MS`); any
+   * other – new, changed, gone or written by this store meanwhile – goes through `loadFile` (stat again, read when changed).
    */
   private async rescanAll(listing?: Map<string, FileStat | null>): Promise<void> {
     const seen = listing ?? new Map((await this.listDataFiles()).map((rel) => [rel, undefined]))
     const check: string[] = []
+    const nowMs = Date.now()
     for (const [rel, st] of seen) {
       const known = this.files.get(rel)
       if (!known || known.readError || !st || known.mtimeMs !== st.mtimeMs || known.size !== st.size || Boolean(known.osReadOnly) !== isOsReadOnly(st)) check.push(rel)
+      // The same stat at a recent coarse time (review R3 of G2-1, T630): read again, the content decides.
+      else if (coarseTime(st.mtimeMs) && Math.abs(nowMs - st.mtimeMs) < COARSE_RECHECK_MS) check.push(rel)
     }
     for (const rel of this.files.keys()) if (!seen.has(rel)) check.push(rel)
     const states = await mapLimit(check, READ_CONCURRENCY, (rel) => this.loadFile(rel))
@@ -2120,7 +2137,9 @@ export class DataStore {
    * (restorable; `discarded` would hide it there) – or, its id still in the folder at another path (a date changed), as a version
    * let go; then the file to the bin. The removal keeps its kind (review R2 of G2-1, T646): taken back with its import ('undo')
    * or the import's own (`byImport`) stays so – never the user's deletion its row's key keeps out of the next import (T39) – and
-   * the version is marked `fromCopy`: „Cofnij” of that deletion brings back the version it kept, never this one. Decided on the
+   * the version is marked `fromCopy`: „Cofnij” of that deletion brings back the version it kept, never this one. The kind is the
+   * newest removal's in the history, whatever came after it; no removal there yet (the other computer's history still on its
+   * way) refuses it (review R3). Decided on the
    * versions the window showed (`asOf`, AP-27): the original back on the disk since refuses it. Never with the original there,
    * never the settings (the copy would be the only ones), never a copy unreadable or of a newer format (B45). No version in the
    * history – nothing let go (B112); the bin refusing – the version taken back (B9).
@@ -2141,10 +2160,12 @@ export class DataStore {
       let kept: string | null
       if (views.records[kind].has(record.id)) kept = await this.history.snapshot(kind, record, 'discarded')
       else {
-        const removal = await this.history.latest(kind, record.id)
-        const undo = removal?.reason === 'undo'
-        const byImport = removal?.reason === 'delete' && removal.byImport === true
-        kept = await this.history.snapshot(kind, record, undo ? 'undo' : 'delete', { byImport, fromCopy: true })
+        // The removal's kind from the history (R3): none there yet – the other computer's `.history` still on its way – refused,
+        // never taken for the user's deletion (its row's key would keep the bank's row out of the next import – T39).
+        const removal = await this.history.latestRemoval(kind, record.id)
+        if (!removal) throw new Error('Historia usunięcia tego wpisu jeszcze nie dotarła (OneDrive może ją jeszcze pobierać) – kopia nie została usunięta, spróbuj za chwilę.')
+        const byImport = removal.reason === 'delete' && removal.byImport === true
+        kept = await this.history.snapshot(kind, record, removal.reason, { byImport, fromCopy: true })
       }
       if (!kept) throw new Error('Nie udało się odłożyć wersji do historii (folder .history niedostępny?) – kopia nie została usunięta. Spróbuj ponownie za chwilę.')
       try {

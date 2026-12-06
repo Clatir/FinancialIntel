@@ -146,12 +146,17 @@ export class RecordHistory {
     return out
   }
 
-  /** The newest readable version of a record (null – none). */
-  async latest(kind: FileKind, id: string): Promise<HistoryEntry | null> {
+  /**
+   * The newest readable removal of a record – a deletion or one taken back with its import ('delete' / 'undo'), null –
+   * none (review R3 of G2-1, T646): a later version of another kind (an edit from a computer whose clock runs ahead) does
+   * not hide it, and no removal is never taken for the user's own deletion.
+   */
+  async latestRemoval(kind: FileKind, id: string): Promise<HistoryEntry | null> {
     const dir = this.dir(kind, id)
     for (const name of (await this.files(dir)).reverse()) {
+      if (!(name.includes('_delete_') || name.includes('_undo_'))) continue
       const s = await this.readFile(dir, name)
-      if (s) return this.entryOf(name, s)
+      if (s && (s.reason === 'delete' || s.reason === 'undo')) return this.entryOf(name, s)
     }
     return null
   }
