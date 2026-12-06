@@ -13,21 +13,17 @@ import { warsawNow } from '../../src/shared/calc/dates'
 const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
 
 let srv: PhoneServer
-let errors: string[]
 
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
   seedReadability(srv.drive)
-  errors = []
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.5-test' })
-  page.on('pageerror', (e) => errors.push(String(e)))
 })
 
 test.afterEach(async () => {
   await srv.close()
-  expect(errors).toEqual([])
 })
 
 async function connect(page: Page): Promise<void> {

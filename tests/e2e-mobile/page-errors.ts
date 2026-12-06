@@ -7,17 +7,22 @@ import { expect, test as base } from '@playwright/test'
 /**
  * WebKit reports a request the page's own reload or navigation cut short („Fetch API cannot load … due to access control checks”, the
  * initiator's stack attached) as a page error, though the app's code took the failure (`NetworkError`) – noise of the engine, not an
- * error of the app: left out in WebKit only (first CI run of T688, PR #87).
+ * error of the app: left out (first CI run of T688, PR #87). Its words are WebKit's own (Chromium says „Failed to fetch”), so the text alone
+ * tells it – looked for in the whole report, the message and its stack (the second CI run: the browser's name and the message alone
+ * did not catch it).
  */
-const WEBKIT_CUT_LOAD = /^Fetch API cannot load .+ due to access control checks\./
+const WEBKIT_CUT_LOAD = /Fetch API cannot load \S+ due to access control checks/
+
+/** A page error that is WebKit's noise of a request cut short – never counted as the app's error. */
+export const engineNoise = (e: Error): boolean => WEBKIT_CUT_LOAD.test(`${String(e)}\n${e.message}\n${e.stack ?? ''}`)
 
 export const test = base.extend<{ pageErrors: string[] }>({
   // Collected from the page's start; the test fails at its end when any came (a test may look at them earlier – `pageErrors`).
   pageErrors: [
-    async ({ page, browserName }, use) => {
+    async ({ page }, use) => {
       const errors: string[] = []
       page.on('pageerror', (e) => {
-        if (browserName === 'webkit' && WEBKIT_CUT_LOAD.test(e.message)) return
+        if (engineNoise(e)) return
         errors.push(e.stack || `${e.name}: ${e.message}`)
       })
       await use(errors)

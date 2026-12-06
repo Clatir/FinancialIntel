@@ -15,7 +15,6 @@ const ACC = '01KDEFACC00000000000000001'
 const GROCERIES = '01KDEFCAT00000000000000101'
 
 let srv: PhoneServer
-let errors: string[]
 /**
  * The download of one file (`held` – its OneDrive id) waits for it: OneDrive slow, the copy not done. One request only – the browser's
  * few connections to the test's one server stay free for the page itself (a reload, its fonts).
@@ -27,7 +26,6 @@ let throttle: number | null
 
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
-  errors = []
   gate = null
   held = null
   throttle = null
@@ -53,13 +51,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.5-test' })
-  page.on('pageerror', (e) => errors.push(String(e)))
 })
 
 test.afterEach(async () => {
   gate = null
   await srv.close()
-  expect(errors).toEqual([])
 })
 
 async function signIn(page: Page): Promise<void> {
