@@ -134,3 +134,26 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `choose` w `inflight`, `save` po `stop()` nic nie robi, znaczniki przez `sameTag`.
 - **T619** (06.12.2026) Nieudane wczytanie kopii z bazy przy starcie – lustro w pamięci; `firstSync` stosuje zmiany do
   sklepu (`applyExternal`); `TokenSource.adopt` podbija generację; „Synchronizuj teraz” zgłasza sukces tylko przy `idle`.
+- **T620** (06.12.2026, U-1) Na telefonie klawisze szybkiego wpisu (Enter, Ctrl+Enter, Esc, Alt+P / Alt+I) i przechwytywanie
+  toastów działają tylko przy otwartym arkuszu – `quickHidden(document)` w `features/quick/sheet.ts`. Szkic po „×” (T582)
+  zostaje; komputer (osobne okno) bez zmian.
+- **T621** (06.12.2026, U-2, D112 Q7) Plan kampanii na telefonie (`CompactContext`): „»” to widoczny osobny przycisk 44×44
+  obok pola (pole min. 72 px), nie nakładka; na komputerze nakładka przy najechaniu.
+- **T622** (06.12.2026, E3-1) `courseInputOf`: boja wpływu cała w swoim miesiącu (zaległa – w bieżącym), dokowana D13
+  w kursie, manewrach i roku 1 prognozy; z reszty koperty planowej (T390) korzysta tylko wydatek. Regresja N3 (`cb8ee7b`).
+- **T623** (06.12.2026, E3-1) Boje w kursie i prognozie osobno – `BuoyFlow { out, in }` (`CourseInput.extras`,
+  `ForecastInput.later`, `addBuoy`), jak `LoanFlow`: w miesiącu najpierw płatności (`low`, `restLow`, `belowMin`), potem
+  wpływy. `short` bez zmian (AF-32); `CourseMonth.extras` – suma ze znakiem tylko do widoku.
+- **T624** (06.12.2026, E2-1) „Rozliczenia od” na datę nie późniejszą (także tę samą): `rebaseOpenings` i `openingIdsOf`
+  pomijają operacje spoza sald jedną regułą (`lateOf` = `HouseholdLedger.late`) – liczą się zaraz po saldach (T159);
+  data późniejsza bierze je do salda (T132). Wcześniej i z powrotem – te same pieniądze.
+- **T625** (06.12.2026, E2-1) `setHouseholdSince`: toast z „Cofnij” przy każdej zmianie („… – salda na start bez zmian.”,
+  gdy kwoty te same); ta sama data nic nie zapisuje; „Cofnij” tylko razem z datą i listą (T418), przywraca `opening.since`.
+- **T626** (06.12.2026, H-5) Telefon sprawdza folder danych i jego rodziców (`parentReference.id`) przy wyborze, w przebiegu
+  synchronizacji (raz na pobyt z przodu, `Ctx.outside`) i przy wysyłaniu; folder w ICTTJ – tekst komputera, nic nie
+  wysłane ani pobrane, kopia zostaje. Nowa droga wysyłania musi wołać `checkOutside`.
+- **T627** (06.12.2026, M-3 a) Komputer odmawia też folderu z dziennikiem ICTTJ obok `fi.json` (otwieranie, podfolder,
+  naprawa `fi.json`, folder kopii); `inspect` zostaje 'data'.
+- **T628** (06.12.2026, M-4) ICTTJ rozpoznawany po treści `journal.json` (`src/shared/ictj.ts`) jedną regułą na obu
+  urządzeniach: obcy tylko na pewno (bez `schemaVersion` i `settings`, bez `trades` / `payouts` / `forecasts`), w razie
+  wątpliwości – ICTTJ; komunikat podaje ścieżkę dziennika.
