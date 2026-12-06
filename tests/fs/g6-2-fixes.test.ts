@@ -1,11 +1,11 @@
 // G6-2 (review 1.24.0): the history's calls take only the folder's kinds (M-1, T705); the bin never turns into a
 // deletion for good (M-7, T706).
-import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { promises as fs, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { HISTORY_DIR, RecordHistory } from '../../src/main/datastore/history'
 import { moveToBin, TrashRefusedError } from '../../src/main/datastore/trash'
-import { DataStore } from '../../src/main/datastore/store'
+import { ConflictBinError, DataStore } from '../../src/main/datastore/store'
 import { serializeRecord } from '@shared/records'
 import { exists, freshStore, sampleTransaction, tempDir } from './helpers'
 
@@ -155,7 +155,8 @@ describe('M-7: Kosz, który pliku nie przyjął – plik zostaje, nigdy usunięt
     expect(error).toBeInstanceOf(TrashRefusedError)
     expect((error as Error).message).toBe(said)
     expect(await exists(join(store.root, ...copyRel.split('/')))).toBe(true)
-    expect((await store.historyList('transactions', entry.record.id)).map((e) => e.reason).filter((r) => r !== 'discarded')).toEqual(['delete'])
+    // Neither refusal left a version behind (R1 of G6): only the deletion's.
+    expect((await store.historyList('transactions', entry.record.id)).map((e) => e.reason)).toEqual(['delete'])
   })
 
   it('DataStore: plik problemu przy Koszu, który odmawia – błąd o tym, plik i problem zostają', async () => {
@@ -167,5 +168,80 @@ describe('M-7: Kosz, który pliku nie przyjął – plik zostaje, nigdy usunięt
     await expect(store.trashFile('goals/smieci.json')).rejects.toThrow(/plik został w folderze/)
     expect(await exists(join(store.root, 'goals', 'smieci.json'))).toBe(true)
     expect((await store.snapshot()).problems.map((p) => p.relPath)).toEqual(['goals/smieci.json'])
+  })
+})
+
+describe('R1 G6: rozstrzygnięcie konfliktu, gdy Kosz odmawia (T706)', () => {
+  const refused = () => Promise.reject(new Error('Failed to move item to trash'))
+  const binText = (name: string) =>
+    `Nie udało się przenieść pliku ${name} do Kosza – plik został w folderze (dysk bez Kosza albo plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.`
+
+  /** An operation saved here and its copy from another computer (-INNY-PC), the bin refusing everything. */
+  async function conflicted() {
+    const base = await freshStore()
+    const store = new DataStore(base.root, { machineName: 'TEST-PC', trash: (p) => moveToBin(p, refused, [0]) })
+    await store.open()
+    const { entry } = await store.saveRecord('transactions', sampleTransaction({ amount: -1100 }))
+    const copyRel = entry.relPath.replace(/\.json$/, '-INNY-PC.json')
+    await fs.writeFile(join(store.root, ...copyRel.split('/')), serializeRecord('transactions', { ...entry.record, amount: -1111 }))
+    await store.refresh()
+    return { store, entry, copyRel, copyAbs: join(store.root, ...copyRel.split('/')), name: copyRel.split('/').at(-1)! }
+  }
+  const reasons = async (store: DataStore, id: string) => (await store.historyList('transactions', id)).map((e) => e.reason)
+
+  it('„Zachowaj oryginał”: nic nie zapisane – wersja kopii zdjęta z historii, kolejne próby nie zostawiają migawek', async () => {
+    const { store, entry, copyRel, copyAbs, name } = await conflicted()
+    const before = await reasons(store, entry.record.id)
+    for (let i = 0; i < 3; i++) await expect(store.resolveConflict(copyRel, 'canonical')).rejects.toThrow(binText(name))
+    expect(await reasons(store, entry.record.id)).toEqual(before)
+    expect(await exists(copyAbs)).toBe(true)
+    expect((await store.snapshot()).conflicts.map((c) => c.id)).toEqual([copyRel])
+  })
+
+  it('„Zachowaj kopię”: wybrana wersja zapisana, jej zmiana idzie do okna razem ze słowem Kosza; kopia zostaje', async () => {
+    const { store, entry, copyRel, copyAbs, name } = await conflicted()
+    const error = await store.resolveConflict(copyRel, 'copy').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ConflictBinError)
+    expect((error as Error).message).toBe(`Wybrana wersja została zapisana. ${binText(name)}`)
+    const change = (error as ConflictBinError).change
+    expect(change?.origin).toBe('local')
+    expect(change?.fi).toBeNull()
+    expect(change?.upserts.map((u) => [u.entry.record.id, (u.entry.record as { amount: number }).amount])).toEqual([[entry.record.id, -1111]])
+    expect(change?.conflicts.map((c) => c.id)).toEqual([copyRel])
+    // The original's version written over is the one in the history; the copy is still in the folder.
+    expect(await reasons(store, entry.record.id)).toEqual(['discarded'])
+    expect(await exists(copyAbs)).toBe(true)
+    // Nothing more to send: the change went with the error.
+    expect((await store.snapshot()).records.transactions.map((e) => e.record.amount)).toEqual([-1111])
+  })
+
+  it('„Scal”: scalona wersja zapisana, zmiana z błędem Kosza', async () => {
+    const { store, entry, copyRel, name } = await conflicted()
+    const error = await store.mergeConflict(copyRel, { ...entry.record, amount: -1105 }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ConflictBinError)
+    expect((error as Error).message).toBe(`Wybrana wersja została zapisana. ${binText(name)}`)
+    expect((error as ConflictBinError).change?.upserts.map((u) => (u.entry.record as { amount: number }).amount)).toEqual([-1105])
+  })
+
+  it('ustawienia (fi.json): kopia zachowana – zmiana niesie ustawienia; wiele naraz – też', async () => {
+    const { store } = await conflicted()
+    const fi = (await store.snapshot()).fi
+    await fs.writeFile(join(store.root, 'fi-LAPTOP.json'), serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: 'Laptop' }, updatedAt: '2026-03-21T10:00:00.000Z' }))
+    const found = (await store.refresh())!.conflicts.find((c) => c.kind === 'fi')!
+    const error = await store.resolveConflict(found.id, 'copy').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ConflictBinError)
+    expect((error as ConflictBinError).change?.fi?.settings.shipName).toBe('Laptop')
+    // Many at once („Zachowaj nowsze”): the settings written before the bin's refusal go out with the batch's change.
+    await fs.writeFile(join(store.root, 'fi-LAPTOP.json'), serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: 'Laptop 2' }, updatedAt: '2026-03-22T10:00:00.000Z' }))
+    const again = (await store.refresh())!.conflicts.find((c) => c.kind === 'fi')!
+    const { results, changes } = await store.resolveConflicts([{ id: again.id, keep: 'copy', group: again.canonical.relPath }])
+    expect(results).toEqual([{ id: again.id, error: `Wybrana wersja została zapisana. ${binText('fi-LAPTOP.json')}` }])
+    expect(changes.map((c) => c.fi?.settings.shipName)).toEqual(['Laptop 2'])
+  })
+
+  it('main: decyzja z odmową Kosza wysyła zmianę do okna (`conflictDecision`)', () => {
+    const main = readFileSync(resolve(__dirname, '../../src/main/index.ts'), 'utf8')
+    const body = main.slice(main.indexOf('async function conflictDecision('), main.indexOf('\n}\n', main.indexOf('async function conflictDecision(')))
+    expect(body).toMatch(/e instanceof ConflictBinError\) \{\n[^\n]*\n\s*sendFrom\(s, e\.change\)\n\s*\}\n\s*throw e/)
   })
 })

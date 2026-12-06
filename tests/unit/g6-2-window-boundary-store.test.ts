@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Delivery } from '@shared/calc/dock'
 
-const api = { historyKeep: vi.fn(), historyList: vi.fn(async () => []), saveRecords: vi.fn(), deleteRecords: vi.fn() }
+const api = { historyKeep: vi.fn(), historyList: vi.fn(async () => []), saveRecords: vi.fn(), deleteRecords: vi.fn(), setTrayStatus: vi.fn(async (_text: string | null) => undefined) }
 const storage = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
 vi.stubGlobal('window', { fi: api })
@@ -29,6 +29,19 @@ function mounted(props: ConstructorParameters<typeof WindowBoundary>[0]): Bounda
   })
   Object.assign(b, { setState })
   b.componentDidMount()
+  return b as Boundary & { setState: typeof setState }
+}
+
+/** A boundary whose first drawing fails (React: the constructor, the error's state, `componentDidMount`, the catch). */
+function failsAtMount(props: ConstructorParameters<typeof WindowBoundary>[0], error: Error): Boundary & { setState: ReturnType<typeof vi.fn> } {
+  const b = new WindowBoundary(props)
+  const setState = vi.fn((s: Partial<Boundary['state']>) => {
+    b.state = { ...b.state, ...s }
+  })
+  Object.assign(b, { setState })
+  b.state = { ...b.state, ...WindowBoundary.getDerivedStateFromError(error) }
+  b.componentDidMount()
+  b.componentDidCatch(error)
   return b as Boundary & { setState: typeof setState }
 }
 
@@ -147,6 +160,65 @@ describe('R2-4: błąd widoku w globalnym oknie zamyka to okno, reszta aplikacji
     ui.toast('dwa', 'success')
     WINDOW_GUARDS.toasts.onClose()
     expect(ui.useUi.getState().toasts).toEqual([])
+  })
+
+  it('R1 G6: błąd już przy pierwszym rysowaniu – zamknięte, narysowane raz od nowa; „znowu” dopiero po tej próbie', () => {
+    ui.setPalette(true)
+    const b = failsAtMount({ ...WINDOW_GUARDS.palette, children: 'paleta' }, new Error('od razu'))
+    expect(ui.useUi.getState().paletteOpen).toBe(false)
+    expect(b.setState).toHaveBeenCalledWith({ error: null })
+    expect(toasts()).toEqual([['error', `Paleta poleceń zamknięta po błędzie widoku (od razu). ${SAFE}`]])
+    // The drawing again fails too: hidden now, said once.
+    fails(b, new Error('od razu'))
+    expect(b.setState).toHaveBeenCalledTimes(1)
+    expect(b.render()).toBeNull()
+    expect(toasts()).toHaveLength(1)
+  })
+
+  it('R1 G6: pada znowu po ponownym rysowaniu – bez drugiego zamknięcia: następne pytanie z kolejki nie znika po cichu', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    guard.askGuard({ id: '01KG62000000000000000000AB', changes: [], bankAmount: -1000, run: first })
+    guard.askGuard({ id: '01KG62000000000000000000AC', changes: [], bankAmount: -2000, run: second })
+    const b = mounted({ ...WINDOW_GUARDS.guard, children: null })
+    fails(b, new Error('boom'))
+    expect(guard.useGuard.getState().asks.map((a) => a.id)).toEqual(['01KG62000000000000000000AC'])
+    // Drawn again with the next question and failing before any good drawing: that question stays in the queue.
+    fails(b, new Error('boom'))
+    expect(guard.useGuard.getState().asks.map((a) => a.id)).toEqual(['01KG62000000000000000000AC'])
+    expect(second).not.toHaveBeenCalled()
+    expect(toasts()).toHaveLength(1)
+    guard.answerGuard(guard.useGuard.getState().asks[0]!.seq, false)
+    // The promotions' queue the same: the next one is not taken without being shown.
+    const big = { key: 'a', kind: 'rank', change: 'up' } as never
+    const next = { key: 'b', kind: 'rank', change: 'up' } as never
+    game.useCelebrations.setState({ queue: [big, next] })
+    const c = mounted({ ...WINDOW_GUARDS.celebration, children: null })
+    fails(c, new Error('boom'))
+    fails(c, new Error('boom'))
+    expect(game.useCelebrations.getState().queue).toEqual([next])
+  })
+
+  it('R1 G6: stan energii w zasobniku po błędzie – podpis ikony wyczyszczony, błąd wywołania połknięty', async () => {
+    // A plain function, not `vi.fn` – a mock's own record of the result would handle the rejection itself.
+    const sent: Array<string | null> = []
+    const unhandled = vi.fn()
+    // Node's own (this file is typed as the window's – no node types).
+    type Listener = (reason: unknown) => void
+    const proc = (globalThis as unknown as { process: { on(event: string, f: Listener): void; off(event: string, f: Listener): void } }).process
+    proc.on('unhandledRejection', unhandled)
+    api.setTrayStatus = ((text: string | null) => {
+      sent.push(text)
+      return Promise.reject(new Error('IPC zamknięte'))
+    }) as never
+    const b = mounted({ ...WINDOW_GUARDS.tray, children: null })
+    fails(b, new Error('boom'))
+    expect(sent).toEqual([null])
+    expect(b.setState).toHaveBeenCalledWith({ error: null })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    proc.off('unhandledRejection', unhandled)
+    expect(unhandled).not.toHaveBeenCalled()
+    expect(toasts()).toEqual([['error', `Stan energii przy ikonie w zasobniku wstrzymany po błędzie widoku (boom). ${SAFE}`]])
   })
 
   it('toast okna komunikatów przeżywa ich zamknięcie (najpierw zamknięcie, potem słowo)', () => {

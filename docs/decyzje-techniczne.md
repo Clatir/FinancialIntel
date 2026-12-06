@@ -414,7 +414,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `--since`). Atrapa `gh` w `ci-shape.test.ts`: nowa wersja, szkic, komplet, brak pliku (ten sam i inny commit).
 - **T703** (06.12.2026, C-5) `scripts/check-node.mjs` wymaga Node ≥ 22.12 (`engines` vitest 5, electron 44,
   @capacitor/cli) **i** require(esm) niewyłączonego – Node 20.19+ ma require(esm), a i tak jest zatrzymany. `node-gate`
-  w CI: macierz 20.19.0 i 22.11.0. Test `tests/unit/check-node.test.ts` (skrypt na podstawionym `process`).
+  w CI: macierz 20.19.0 i 22.11.0. Test `tests/unit/check-node.test.ts` (skrypt na podstawionym `process`). R1 G6: dobra
+  wersja z wyłączonym require(esm) (`--no-experimental-require-module`) – osobny komunikat z wartością `NODE_OPTIONS`.
 - **T704** (06.12.2026, C-6) Łańcuch dostaw CI: `permissions: contents: read` na poziomie workflow (zapis tylko `verdict`,
   `actions: read` – `same-tree`); każda akcja przypięta do pełnego SHA z komentarzem wersji (te same commity co dotychczasowe
   tagi: checkout v5.1.0, setup-node v5.0.0, upload-artifact v4.6.2, download-artifact v4.3.0; podbicie = nowy SHA i
@@ -431,15 +432,21 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   z `TrashRefusedError`: „Nie udało się przenieść pliku <nazwa> do Kosza – plik został w folderze (dysk bez Kosza albo
   plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.” `discardCopy` przekazuje go
   bez opakowania. Bezpieczniej niż „usunięty na stałe” ze słowem: plik problemu (uszkodzony, nowszej wersji) nie ma wersji
-  w historii; na dysku bez Kosza konflikt rozstrzyga się usunięciem kopii w Eksploratorze.
+  w historii; na dysku bez Kosza konflikt rozstrzyga się usunięciem kopii w Eksploratorze. R1 G6 (`resolveOne`): „Zachowaj
+  oryginał” – odmowa Kosza zdejmuje wersję kopii z historii (jak `discardCopy`); „Zachowaj kopię” / „Scal” – Kosz zostaje
+  po zapisie (Kosz przed zapisem: nieudany zapis zostawiłby wybraną wersję tylko w Koszu), odmowa → `ConflictBinError`
+  („Wybrana wersja została zapisana.” + słowo Kosza) ze zmianą zapisu (`settingsWritten`), `conflictDecision` ją wysyła;
+  pozostałe pliki pary próbowane dalej, w paczce ustawienia idą z jej zmianą, reszta grupy czeka jak po błędzie.
 - **T707** (06.12.2026, R2-4) Globalne części okna poza granicą ekranu – na komputerze pasek nad ekranem, paski
   komunikatów, paleta, dokowanie, awans, pytanie o zamrożenie, stan w zasobniku, panele mostka w osobnych oknach,
   ściągawka, zmiany z drugiego komputera, „Zmienić operację?”, toasty; na telefonie te z nich, które ma – każda we własnej
   `WindowBoundary` (`app/WindowBoundary.tsx`, wpisy `app/windowGuards.ts`). Błąd widoku: zamknięcie w jej sklepie (jak
   „×” / „Anuluj” / „Później”), toast „<część> zamknięta po błędzie widoku (<przyczyna>). Dane na dysku nie zostały
   naruszone.” i rysowanie od nowa; część, która pada znowu przed dobrym narysowaniem, zostaje schowana (bez pętli, bez
-  drugiego toastu); bez zamknięcia (pasek, paski komunikatów, zasobnik, panele) – schowana, pasek i paski wracają ze
-  zmianą ekranu (`resetKey`). Przycięcie notatki ICTTJ (sam wyzwalacz) – poza krokiem.
+  drugiego toastu); bez zamknięcia (pasek, paski komunikatów, panele) – schowana, pasek i paski wracają ze
+  zmianą ekranu (`resetKey`). Przycięcie notatki ICTTJ (sam wyzwalacz) – poza krokiem. R1 G6: błąd przy pierwszym
+  rysowaniu to pierwszy błąd (zamknięcie i jedno rysowanie od nowa); „znowu” = po tym rysowaniu, przed dobrym – bez
+  `onClose` (nie zdejmuje następnego pytania / awansu z kolejki); zasobnik zamyka `setTrayStatus(null)` (błąd połknięty).
 - **T710** (06.12.2026, Z-4–Z-6) Dokumenty zgodne z kodem: CLAUDE.md „Etapy”, `plan.md` (iD / iE wydane w 1.23.0–1.24.0,
   IP21 odpada), `specyfikacja.md` (kopie 14 / 8 / 5 / 10, `scheduled/` i `imports/`, CI od T531, rozdział o telefonie),
   reguły: zapisy w tle także z telefonu (`dane.md`, `folder-danych.md`); „Podpis ważny do …”, `minNative` i ostrzeżenie
@@ -448,5 +455,6 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `telefon-ekrany.md` jako świadome odstępstwo od `useHeldBusy` z RD; zapis dłuższy niż 900 ms nie jest chroniony
   (czasu zapisu na telefonie nie mierzono).
 - **T712** (06.12.2026, Z-7) `docs/iphone.md`: rejestracja w Entra bez „przepływów klienta publicznego” – logowanie to kod
-  autoryzacji z PKCE i przekierowaniem `financialintel://auth` (`auth.ts`). Niesprawdzone na prawdziwym Entra – razem
+  autoryzacji z PKCE i przekierowaniem `financialintel://auth` (`auth.ts`); przełącznik tylko na czas skryptu kontrolnego
+  z kodem urządzenia (Z-2), potem wyłączony (R1 G6, zgodnie z `telefon.md`). Niesprawdzone na prawdziwym Entra – razem
   z Z-2 (skrypt na prawdziwym OneDrive).

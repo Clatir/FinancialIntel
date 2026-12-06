@@ -45,8 +45,11 @@ interface State {
 
 export class WindowBoundary extends Component<Props, State> {
   override state: State = { error: null, resetKey: this.props.resetKey }
-  /** The last commit drew the part without an error: one that fails again before such a drawing stays hidden (no loop). */
-  private drawn = false
+  /**
+   * Drawn again after a failure and not drawn well since (R1 of G6): failing now is failing again – hidden, never closed
+   * once more (no loop). A failure of the very first drawing is a first one – closed and drawn again once.
+   */
+  private retried = false
   /** The failure since the last good drawing is said already (once – a part failing again at once is not said twice). */
   private told = false
 
@@ -68,14 +71,15 @@ export class WindowBoundary extends Component<Props, State> {
 
   private mark(): void {
     if (this.state.error) return
-    this.drawn = true
+    this.retried = false
     this.told = false
   }
 
   override componentDidCatch(error: Error): void {
     console.error(`Błąd widoku (${this.props.closed}):`, error)
-    const again = !this.drawn
-    this.drawn = false
+    // Failing again: hidden as it is – its close would take the next of a queue (the next question, promotion) unseen and
+    // unsaid (R1 of G6); the toast said already.
+    if (this.retried) return
     // Closed first: the toasts' own close must not take this toast with it.
     try {
       this.props.onClose?.()
@@ -86,8 +90,11 @@ export class WindowBoundary extends Component<Props, State> {
       this.told = true
       toast(windowErrorText(this.props, error), 'error')
     }
-    // Closed, it draws nothing: drawn again at once – unless it failed again before any good drawing.
-    if (this.props.onClose && !again) this.setState({ error: null })
+    // Closed, it draws nothing: drawn again at once (once – failing before a good drawing is failing again).
+    if (this.props.onClose) {
+      this.retried = true
+      this.setState({ error: null })
+    }
   }
 
   override render(): ReactNode {

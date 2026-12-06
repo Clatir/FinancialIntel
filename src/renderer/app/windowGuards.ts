@@ -3,6 +3,7 @@
  * T707): the computer's window (`App.tsx`) and the phone's (`Shell.tsx`) draw each inside `WindowBoundary` with these.
  */
 import { closeDocking } from '../features/dock/state'
+import { api } from '../lib/api'
 import { dismissFreezeAsk, useCelebrations } from '../store/game'
 import { answerGuard, useGuard } from '../store/guard'
 import { setRemoteDialog } from '../store/remote'
@@ -18,7 +19,8 @@ export const WINDOW_GUARDS = {
   celebration: { closed: 'Okno awansu zamknięte', onClose: () => useCelebrations.setState((s) => ({ queue: s.queue.slice(1) })) },
   // As the dialog's own close: the days keep waiting, no question again while the window lives.
   freeze: { closed: 'Pytanie o dni bez danych z banku zamknięte', onClose: dismissFreezeAsk },
-  tray: { closed: 'Stan energii przy ikonie w zasobniku wstrzymany' },
+  // The icon's tooltip would go on saying an old number: cleared (a failed call – nothing more to do; R1 of G6).
+  tray: { closed: 'Stan energii przy ikonie w zasobniku wstrzymany', onClose: () => void api.setTrayStatus(null).catch(() => undefined) },
   detached: { closed: 'Panele mostka w osobnych oknach wstrzymane' },
   // Its open state lives in it: drawn again, it starts closed.
   shortcuts: { closed: 'Ściągawka skrótów zamknięta', onClose: () => undefined },

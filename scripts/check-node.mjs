@@ -6,13 +6,32 @@
 // (or "Electron failed to install correctly"), so stop early with instructions instead.
 // Plain JS without modern syntax on purpose, so the message itself works on any old Node.
 // Both conditions (C-5, T703): Node ≥ 22.12 – what Vitest 5, Electron 44 and @capacitor/cli ask in their `engines`; Node 20.19+
-// has require(esm) too and still is too old – and require(esm) not turned off (--no-experimental-require-module).
+// has require(esm) too and still is too old – and require(esm) not turned off (--no-experimental-require-module; its own
+// message: a version too old is said first, the flag only when the version is right).
 const parts = process.versions.node.split('.').map(Number)
 const versionOk = parts[0] > 22 || (parts[0] === 22 && parts[1] >= 12)
 const flag = process.features && process.features.require_module
 const requireEsm = flag === undefined || flag === true
 
-if (!versionOk || !requireEsm) {
+// The right version run with require(esm) turned off (R1 of G6): said as such – updating Node would not help.
+if (versionOk && !requireEsm) {
+  const options = process.env && process.env.NODE_OPTIONS
+  console.error(
+    [
+      '',
+      `BŁĄD: Node.js v${process.versions.node} ma wyłączone require(esm) – ładowanie modułów ES przez require(), którego ten projekt potrzebuje.`,
+      'Wyłącza je flaga --no-experimental-require-module, zwykle w zmiennej środowiskowej NODE_OPTIONS' +
+        (options ? ` (teraz: NODE_OPTIONS=${options}).` : ' albo w poleceniu uruchamiającym node.'),
+      '',
+      'Usuń tę flagę: w PowerShell sprawdź `$env:NODE_OPTIONS`, a trwale – Ustawienia systemu → Zmienne środowiskowe.',
+      'Potem zamknij i otwórz terminal i uruchom polecenie ponownie. Wersji Node.js nie trzeba zmieniać.',
+      ''
+    ].join('\n')
+  )
+  process.exit(1)
+}
+
+if (!versionOk) {
   console.error(
     [
       '',

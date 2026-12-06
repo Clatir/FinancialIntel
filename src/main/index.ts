@@ -15,7 +15,7 @@ import type { AnyRecord } from '@shared/records'
 import type { SettingsFile } from '@shared/schema'
 import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateTokenState } from '@shared/update'
 import { ConfigStore, backupDirsAfter, changeTray, earlierBackupDirsOf, publicConfig, type TrayPatch } from './config'
-import { ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
+import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
 import { initLog, log } from './log'
@@ -386,13 +386,19 @@ function conflictVersions(seen: unknown): ConflictVersions | undefined {
   return typeof sides.canonical === 'number' && typeof sides.copy === 'number' ? { canonical: sides.canonical, copy: sides.copy } : undefined
 }
 
-/** A conflict decided: a side changed meanwhile (AP-27) refuses – the window gets the versions as they are now. */
+/**
+ * A conflict decided: a side changed meanwhile (AP-27) refuses – the window gets the versions as they are now; the kept
+ * version written and a file of the pair refused by the bin (T706) – the window gets the write, the user the bin's word.
+ */
 async function conflictDecision(s: DataStore, decide: () => Promise<ChangeSet | null>): Promise<void> {
   try {
     sendFrom(s, await decide())
   } catch (e) {
     if (e instanceof ConflictChangedError) {
       log('info', `konflikt: wersja zmieniła się od pokazanej – decyzja odrzucona (${e.detail})`)
+      sendFrom(s, e.change)
+    } else if (e instanceof ConflictBinError) {
+      log('warn', `konflikt: wybrana wersja zapisana, Kosz nie przyjął pliku pary (${e.message})`)
       sendFrom(s, e.change)
     }
     throw e

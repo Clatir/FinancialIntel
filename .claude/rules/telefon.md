@@ -41,6 +41,8 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
   **Atrapa jest zbyt grzeczna (RD T4373):** pierwsza instalacja na prawdziwym OneDrive padła mimo zielonych testów –
   przed wydaniem nowych ekranów raz skrypt kontrolny na prawdziwym koncie (wzór RD
   `docs/przeglad-telefonu-testy/graph-sprawdz.mjs`: kod urządzenia, odczyty + 2 foldery testowe), wyniki do `docs/iphone.md`.
+  Kod urządzenia wymaga w Entra „Zezwalaj na przepływy klienta publicznego” – tylko na czas skryptu, potem wyłącz;
+  aplikacja (PKCE, `financialintel://auth`) go nie potrzebuje (`docs/iphone.md`, T712).
 - Instalacja i wydanie: `docs/iphone.md`; CI `ios` (`.ipa`, E2E w WebKit), `ios-sim` (start w symulatorze, linia
   `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj); `.ipa` i `altstore.json` publikuje `verdict` razem z `.exe` (T701); kroki z
   `xcodebuild … | tail` tylko z `shell: bash` (pipefail – inaczej błąd budowy znika w potoku, RD P-43). Plan grup iA–iE
