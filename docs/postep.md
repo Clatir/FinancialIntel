@@ -82,6 +82,15 @@ na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfik
 | G2-4 | T-1 = S-3 (ponowiony PUT → fałszywa kopia `-telefon-`; atrapa Graph `failAfter` – T-5), S-7 (kopia bez `base`), Z-1 (D112 Q1: usunięty na komputerze, zmieniony na telefonie → kopia konfliktu jak RD D885) | `wykonawca-opus` · xhigh | T637–T641 |
 | G2-5 | Wzorzec „Cofnij” T418 – Cofnij nie nadpisuje późniejszych zmian: R1-4, R1-6, R2-12, I2-8 | `wykonawca-opus` · xhigh | T642–T645 |
 
+### G3 – pieniądze (1.24.3) – kontrakt
+
+| Krok | Zakres (opisy `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
+| --- | --- | --- | --- |
+| G3-1 | E2-2: rata pożyczki jako linia podzielonego wydatku (`forEachLoanOperation` po liniach) + `containerCostsByMonth` razem | `wykonawca-opus` · max | T650–T651 |
+| G3-2 | E3-2 (D112 Q4: roczna boja pomijana tylko z zapłatą w 12 mies., wpływy nigdy), E3-3, E3-4 (operacje z datą po dziś – T421), E1-6 (Q11: „Przyjęte koszty” 0 = brak) | `wykonawca-opus` · max | T652–T655 |
+| G3-3 | R1-1 (Q2: zbiorcza zmiana rodzaju zachowuje znak wpływu, pomija z licznikiem), R1-2 (Q3: edytor odmawia zmiany rodzaju zadokowanej) | `wykonawca-opus` · max | T656–T657 |
+| G3-4 | E1-1 (kolejność kontenerów), E1-3 (porównanie z limitem zanurzenia w groszach), E2-5 („Połącz płatności” z „Cofnij”) | `wykonawca-opus` · max | T658–T660 |
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
