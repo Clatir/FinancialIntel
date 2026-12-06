@@ -188,13 +188,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T639** (06.12.2026, S-7) `init()` uzupełnia raz `base = sha1(data)` plikom danych bez skrótu, niezmienionym (`dirty`
   0) i z `meta` (`Vfs.setBase`) – kopie sprzed 1.22.0.
 - **T640** (06.12.2026, Z-1, D112 Q1) Plik danych zmieniony na telefonie, a usunięty na OneDrive: zmiana zostaje kopią
-  `<nazwa>-telefon-<czas>.json`, rekord znika z lustra; bez kopii, gdy treść równa `base`. `fi.json` nigdy tą drogą – zostaje w lustrze i idzie jeszcze raz jako nowy plik. Telefon nigdy nie tworzy `fi.json` na OneDrive: zniknięty zostaje w lustrze (`meta` null, `base` / `sent`
+  `<nazwa>-telefon-<czas>.json`, rekord znika z lustra; bez kopii, gdy treść równa `base`. Telefon nigdy nie tworzy `fi.json` na OneDrive: zniknięty zostaje w lustrze (`meta` null, `base` / `sent`
   zostają) i czeka na nowy plik komputera (porównanie `base` i `sent` bez względu na id; treść równa `base` – bez kopii);
   po `SETTINGS_GONE_MS` (10 min, `settingsGone` w stanie) `SettingsGoneError` – nic nie idzie, aż `fi.json` wróci.
 - **T641** (06.12.2026, Z-1) Wysłanie przed pobraniem przy braku pliku i znanym `meta` – ta sama droga, ale najpierw
   sprawdzenie folderu danych (`RootGoneError` – nic nie uznane za usunięte). `setMeta(null)` po zniknięciu pliku najpierw usuwa stare id z `byId`.
 - **T642** (06.12.2026, T418) Nowe „Cofnij” przez `store/undo.ts`: `asLeft` (treść bez pieczątek, nie tylko do odczytu,
-  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`); `deleteManyWithUndo` – `onUndo` zwraca, co zostaje. „Cofnij” wielu usunięć najpierw `saveFirst`, potem `onUndo` i przywrócenie. Dokładnie: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
+  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`) „Cofnij” wielu usunięć: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
   → `UndoWith.back` tylko dla id, które wróciły.
 - **T643** (06.12.2026, R1-4, R1-6) Połączenie przelewów: cofnięcie całej pary albo nic. „Kopiuj dalej”: cofnięcie po
   wartości miesiąca, nie po rekordzie planu.
