@@ -116,6 +116,11 @@ interface ImportSession {
   deletedKeys: ReadonlySet<string>
   /** The ones of them matched without a key (B96 pending, AF-1 booked of the other format): their rows stay out too. */
   deletedRows: readonly DeletedRow[]
+  /**
+   * The history of the deleted could not be read (review I2-3, T674): why. The preview says so, the import waits – the
+   * deleted ones unknown, their rows would come back as new.
+   */
+  deletedUnread: string | null
   plan: ImportPlan | null
   choices: ImportChoices
   /** The search of the categorization (1.2.1). */
@@ -164,6 +169,7 @@ export const useImport = create<ImportSession>(() => ({
   accountId: '',
   deletedKeys: new Set(),
   deletedRows: [],
+  deletedUnread: null,
   plan: null,
   choices: emptyChoices(),
   query: '',
@@ -307,11 +313,42 @@ export function copyNotes(copy: Pick<RowCopy, 'conflict' | 'otherCovers' | 'drop
 /**
  * The operations of the bank the user deleted (their last versions in the history – `shared/import/deleted.ts`): not
  * those taken back with their import (F4, T39: the next import brings their rows); the pending ones (B96) and the booked
- * ones with their format (AF-1) matched without a key too.
+ * ones with their format (AF-1) matched without a key too. The history not readable – why (`deletedUnread`, T674).
  */
-async function deletedBankRows(): Promise<{ deletedKeys: ReadonlySet<string>; deletedRows: readonly DeletedRow[] }> {
-  const { keys, rows } = await readDeletedBank()
-  return { deletedKeys: keys, deletedRows: rows }
+async function deletedBankRows(): Promise<{ deletedKeys: ReadonlySet<string>; deletedRows: readonly DeletedRow[]; deletedUnread: string | null }> {
+  const { keys, rows, unread } = await readDeletedBank()
+  return { deletedKeys: keys, deletedRows: rows, deletedUnread: unread ?? null }
+}
+
+/** What to do when the history of the deleted cannot be read (T674) – the preview's and the import's word. */
+const DELETED_UNREAD_TODO = 'Sprawdź, czy folder danych jest dostępny na tym komputerze (OneDrive włączony, pliki zsynchronizowane)'
+
+/** Why an import waits (review I2-3, T674): the history of the deleted not read – `reason` its error. */
+export const deletedUnreadRefusal = (reason: string): string =>
+  `Import wstrzymany: nie udało się odczytać historii usuniętych operacji (${reason}) – operacje z banku usunięte przez Ciebie wróciłyby jako nowe. ${DELETED_UNREAD_TODO}, i kliknij „Importuj” jeszcze raz.`
+
+/** The preview's warning of the history not read (T674): what it means and what to do. */
+export const deletedUnreadWarning = (reason: string): string =>
+  `Nie udało się odczytać historii usuniętych operacji (${reason}). Bez niej operacje z banku usunięte przez Ciebie wróciłyby z tym plikiem jako nowe – import jest wstrzymany. ${DELETED_UNREAD_TODO}, i odczytaj historię jeszcze raz.`
+
+/** The history read at the import after it was not (T674): the preview changed with the deleted ones – shown first. */
+const DELETED_READ_NOW = 'Historia usuniętych operacji jest już odczytana – podgląd się zmienił (operacje z banku usunięte przez Ciebie zostają poza importem). Sprawdź go i kliknij „Importuj” jeszcze raz.'
+
+/**
+ * „Odczytaj historię jeszcze raz” (review I2-3, T674): the deleted ones read again for the open file and its plan made
+ * with them (the decisions stay) – given up when the file, the folder or an import changed meanwhile.
+ */
+export async function rereadDeletedBank(): Promise<void> {
+  const st = useImport.getState()
+  if (!st.file || st.busy) return
+  const dir = useData.getState().status?.dataDir ?? null
+  const deleted = await deletedBankRows()
+  const now = useImport.getState()
+  if (now.file !== st.file || now.busy || (useData.getState().status?.dataDir ?? null) !== dir) return
+  useImport.setState(deleted)
+  replanImport()
+  if (deleted.deletedUnread) toast(`Nadal nie udało się odczytać historii usuniętych operacji (${deleted.deletedUnread}).`, 'error', 7000)
+  else toast('Historia usuniętych operacji odczytana – podgląd ją uwzględnia.', 'success', 5000)
 }
 
 /** What of a session the user decided (N12): never thrown away without „Cofnij”. */
@@ -333,6 +370,7 @@ type Snapshot = Pick<
   | 'accountId'
   | 'deletedKeys'
   | 'deletedRows'
+  | 'deletedUnread'
   | 'plan'
   | 'planInputs'
   | 'choices'
@@ -344,8 +382,8 @@ type Snapshot = Pick<
 >
 /** The file with its reference too (przegląd R1 2): „Przenieś do Kosza” after „Cofnij” moves the file brought back. */
 function snapshot(s: ImportSession): Snapshot {
-  const { fileName, fileRef, file, bytes, mapping, mappingAccountId, via, accountId, deletedKeys, deletedRows, plan, planInputs, choices, query, selected, accepted, lastDecided, noProposal } = s
-  return { fileName, fileRef, file, bytes, mapping, mappingAccountId, via, accountId, deletedKeys, deletedRows, plan, planInputs, choices, query, selected, accepted, lastDecided, noProposal }
+  const { fileName, fileRef, file, bytes, mapping, mappingAccountId, via, accountId, deletedKeys, deletedRows, deletedUnread, plan, planInputs, choices, query, selected, accepted, lastDecided, noProposal } = s
+  return { fileName, fileRef, file, bytes, mapping, mappingAccountId, via, accountId, deletedKeys, deletedRows, deletedUnread, plan, planInputs, choices, query, selected, accepted, lastDecided, noProposal }
 }
 
 /** The session before an action back, re-planned against the data now (it may have changed meanwhile). */
@@ -391,7 +429,7 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
   const chosen = useImport.getState().accountId
   useImport.setState({ loading: { name, phase: null, done: 0, total: 0 } })
   try {
-    const { deletedKeys, deletedRows } = await deletedBankRows()
+    const { deletedKeys, deletedRows, deletedUnread } = await deletedBankRows()
     const source = mine === loadSeq ? sourceNow() : null
     if (!source) return
     const inputs = planInputsNow()
@@ -430,6 +468,7 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
       accountId,
       deletedKeys,
       deletedRows,
+      deletedUnread,
       plan,
       planInputs: inputs,
       choices: emptyChoices(),
@@ -1499,11 +1538,13 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     stay()
     useImport.setState(deleted)
     replanImport()
+    // The deleted ones unknown (review I2-3, T674): never imported as if none were deleted – nothing written, what to do said.
+    if (deleted.deletedUnread) throw new Error(deletedUnreadRefusal(deleted.deletedUnread))
     const cur = useImport.getState()
     const plan = cur.plan
     const s = useData.getState()
     if (!plan || !s.fi) throw new Error('Brak danych do importu.')
-    if (planSignature(plan) !== shown) throw new Error('Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i kliknij „Importuj” jeszcze raz.')
+    if (planSignature(plan) !== shown) throw new Error(st.deletedUnread ? DELETED_READ_NOW : 'Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i kliknij „Importuj” jeszcze raz.')
     // More than half of the file's rows already in the budget under other keys (I1-3, D112 Q6, T666): a question before
     // anything is written – the backup, the records, the batch.
     const doubt = opts.anyway ? null : reimportSuspicion(plan, listOf(s.records.transactions), cur.choices)
@@ -1670,6 +1711,7 @@ function leaveFolderSession(): void {
     accountId: '',
     deletedKeys: new Set(),
     deletedRows: [],
+    deletedUnread: null,
     plan: null,
     choices: emptyChoices(),
     query: '',

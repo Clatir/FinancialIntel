@@ -9,7 +9,7 @@ import { canWrite, useData, useFolderLocked } from '../../store/data'
 import { toast } from '../../store/ui'
 import { Badge, Panel } from '../../components/ui'
 import { useCategories } from '../operations/pickers'
-import { dismissSimilar, mergeNames, ruleDecisionText, saveKeywordRule } from './rules'
+import { addKeywordRule, dismissSimilar, mergeNames, ruleDecisionText } from './rules'
 import { closeProposal, ownNamesWith, useImport, useImportGroups } from './state'
 
 const NO_RULES: ImportRule[] = []
@@ -142,25 +142,28 @@ export function RuleProposal({ g, choice }: { g: ImportGroup; choice: Choice }) 
     { kind: choice.kind, categoryId: choice.categoryId, refundable: choice.refundable, household: choice.household, memberId: choice.memberId, gift: choice.gift, share: choice.share ?? undefined, counterAccountId: choice.counterAccountId },
     (id) => cats.label(id)
   )
+  // With „Cofnij” (review I2-7, T676): a word clicked by mistake decides this file and the next imports.
   const take = (text: string, rows: number) => {
-    const err = saveKeywordRule({
-      keyword: text,
-      direction: g.direction,
-      kind: choice.kind as TxKind,
-      categoryId: choice.categoryId,
-      refundable: choice.refundable,
-      household: choice.household,
-      memberId: choice.memberId,
-      gift: choice.gift,
-      share: choice.share,
-      counterAccountId: choice.counterAccountId
-    })
+    const err = addKeywordRule(
+      {
+        keyword: text,
+        direction: g.direction,
+        kind: choice.kind as TxKind,
+        categoryId: choice.categoryId,
+        refundable: choice.refundable,
+        household: choice.household,
+        memberId: choice.memberId,
+        gift: choice.gift,
+        share: choice.share,
+        counterAccountId: choice.counterAccountId
+      },
+      `Słowo „${text}” → ${decision}: jeszcze ${operations(rows)} w tym pliku i kolejne importy.`
+    )
     if (err) {
       toast(err, 'error', 5000)
       return
     }
     closeProposal(g.group)
-    toast(`Słowo „${text}” → ${decision}: jeszcze ${operations(rows)} w tym pliku i kolejne importy.`, 'success', 6000)
   }
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-12 text-[11px] text-muted" data-testid="import-proposal">

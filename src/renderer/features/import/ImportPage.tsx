@@ -30,7 +30,7 @@ import { BankTelemetry } from './BankTelemetry'
 import { UndoImportButton } from './RecentImports'
 import { KeywordRules } from './KeywordRules'
 import { mergeSelectedNames, namesToMerge, RuleProposal, SimilarPanel } from './Learning'
-import { keywordOfSearch, saveKeywordRule } from './rules'
+import { addKeywordRule, keywordOfSearch } from './rules'
 import { bulkOptions, bulkResultText, fits, hasCategory, MEMBER_MONEY_TEXT, memberMoneyOf, offersNewMember, type LoanPick, type Option } from './options'
 import { countLabel, plDateTime, plural } from '../../lib/format'
 import { addMemberFromBank, useMembers } from '../household/actions'
@@ -53,6 +53,7 @@ import {
   closeImport,
   copyNotes,
   decideGroup,
+  deletedUnreadWarning,
   decideNewMember,
   dropImportFile,
   editCsvMapping,
@@ -60,6 +61,7 @@ import {
   pickImportFile,
   planInputsNow,
   replanIfChanged,
+  rereadDeletedBank,
   runImport,
   selectImport,
   selectedRowKeys,
@@ -236,6 +238,24 @@ function FilePanel() {
   )
 }
 
+/**
+ * The history of the deleted not read (review I2-3, T674): the deleted operations of the bank unknown – their rows would
+ * come back as new; the import waits, read it again here (or „Importuj” reads it once more).
+ */
+function DeletedUnread() {
+  const reason = useImport((s) => s.deletedUnread)
+  const busy = useImport((s) => s.busy)
+  if (reason == null) return null
+  return (
+    <div className="flex flex-col items-start gap-1 border border-accent/50 px-2 py-1.5 text-[11.5px] text-accent" data-testid="import-deleted-unread">
+      <span>{deletedUnreadWarning(reason)}</span>
+      <button type="button" className="btn h-[22px]" disabled={busy} onClick={() => void rereadDeletedBank()} data-testid="import-deleted-retry">
+        Odczytaj historię jeszcze raz
+      </button>
+    </div>
+  )
+}
+
 function Summary() {
   // What it counts (W17): not the ticks, the search or the proposals.
   const { plan, choices } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices })))
@@ -248,6 +268,7 @@ function Summary() {
   return (
     <Panel title="Podgląd">
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-summary">
+        <DeletedUnread />
         {nothing && known > 0 && (
           <div className="border border-accent/50 px-2 py-1.5 text-[11.5px] text-accent" data-testid="import-already">
             Wszystkie operacje z tego pliku są już w budżecie – ten plik (albo okres) był już zaimportowany.
@@ -968,8 +989,9 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
     let note = ''
     if (asKeyword && keyword && keywordKind && !directions.size) note = ' Słowo kluczowe niezapisane – decyzja nie pasuje do zaznaczonych.'
     else if (asKeyword && keyword && keywordKind) {
-      const err = saveKeywordRule({ keyword, direction: keywordDirection, ...keywordKind, categoryId: keywordKind.kind === 'expense' ? category : null })
-      note = err ? ` Słowo kluczowe: ${err}` : ` Słowo kluczowe „${keyword}” zapamiętane.`
+      // Its own toast with „Cofnij” (review I2-7, T676): the word taken back, the decisions of the ticked stay.
+      const err = addKeywordRule({ keyword, direction: keywordDirection, ...keywordKind, categoryId: keywordKind.kind === 'expense' ? category : null })
+      if (err) note = ` Słowo kluczowe: ${err}`
     }
     setAsKeyword(false)
     const { applied, unfit, kept } = chooseSelected(groups, option, category, option === 'share' ? share : null)
@@ -1326,6 +1348,8 @@ function DonePanel() {
 /** The bar at the bottom of the screen (UX-39): the import button and what comes in without a category stay in sight while the right column is worked on. */
 function ImportBar() {
   const { plan, choices, busy } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices, busy: s.busy })))
+  // The history of the deleted not read (T674): the import waits – „Importuj” reads it once more, said beside it.
+  const deletedUnread = useImport((s) => s.deletedUnread != null)
   const readOnly = useFolderLocked()
   const groups = useImportGroups()
   const counts = useMemo(() => (plan ? previewCounts(plan, choices) : null), [plan, choices])
@@ -1357,6 +1381,11 @@ function ImportBar() {
       >
         {busy ? 'Importuję…' : readOnly ? 'Folder tylko do odczytu' : counts.nothing ? 'Zapisz import (bez zmian)' : `Importuj (${counts.total})`}
       </button>
+      {deletedUnread && (
+        <span className="text-accent" data-testid="import-bar-deleted-unread">
+          import wstrzymany – historia usuniętych operacji nieodczytana (Podgląd)
+        </span>
+      )}
       <span className={left > 0 ? 'text-accent' : 'text-muted'} data-testid="import-bar-undecided">
         bez decyzji: <b className="num">{left}</b>
       </span>

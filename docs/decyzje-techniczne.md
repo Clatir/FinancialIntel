@@ -265,3 +265,17 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T673** (06.12.2026, I1-5) `parseCsvTable`: cudzysłów z początku komórki do końca tekstu albo – po nowej linii –
   „zamknięty” cudzysłowem, po którym komórka się nie kończy, jest niezamknięty: wiersz (komórki przed nim + reszta linii
   jak w pliku) w `unclosed`, odczyt od następnej linii. `parseMbank` i `parseMappedCsv` pomijają go z powodem.
+- **T674** (06.12.2026, I2-3) Historia usuniętych nieczytelna to nigdy „brak usunięć”: `history.deleted` (main) rzuca,
+  gdy folder historii rodzaju albo rekordu albo ostatnia wersja jest, ale nie da się jej teraz odczytać (brak – ENOENT,
+  ENOTDIR, EISDIR – to „nic”; plik nie-JSON dalej pominięty – ponowienie nic nie zmieni); `readDeletedBank` zwraca
+  `unread` (powód), folder nie jest zapamiętany jako sprawdzony. Import: `deletedUnread` w sesji – ostrzeżenie
+  w Podglądzie z „Odczytaj historię jeszcze raz” (`rereadDeletedBank`) i słowo przy „Importuj”; `runImport` czyta
+  historię znowu i bez niej nic nie zapisuje (toast, co zrobić); odczytana dopiero przy imporcie i zmieniony podgląd –
+  pokazany najpierw. „Usunięte wpisy” (Synchronizacja) pokazują wtedy błąd zamiast niepełnej listy.
+- **T675** (06.12.2026, I2-5) „Zastosuj do historii”: wiersz to decyzja przed → po jak tekst reguły (`ruleDecisionText`),
+  z „mój wydatek”, gdy zmienia się finansujący (`ruleChange` w `audit.ts`); podsumowanie przy przycisku liczy zmiany
+  kategorii i finansującego (ten drugi – „zmienia też rozliczenia z domownikami”), toast – „inny finansujący: N”.
+- **T676** (06.12.2026, I2-7) Słowo kluczowe z ekranu importu tylko przez `addKeywordRule` (toast z „Cofnij”, `rulesUndo`;
+  własny tekst – propozycja słowa). Pasek zaznaczonych: słowo ma osobny toast „Zapamiętano słowo …” z „Cofnij” (cofa
+  tylko regułę, decyzje zaznaczonych zostają), toast „Ustawiono dla N.” bez dopisku o słowie; odmowa słowa – dalej
+  w dopisku.

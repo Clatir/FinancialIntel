@@ -5,7 +5,7 @@
  * up to an amount offered when the amounts split them).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { advanceRulesKept, feedAudit, finishAudit, inAuditView, inconsistentCount, startAudit, type RuleAudit } from '@shared/import/audit'
+import { advanceRulesKept, feedAudit, finishAudit, inAuditView, inconsistentCount, ruleChange, startAudit, type RuleAudit } from '@shared/import/audit'
 import { fold } from '@shared/fold'
 import type { Choice } from '@shared/import/reconcile'
 import type { BrandAliases } from '@shared/import/aliases'
@@ -21,7 +21,7 @@ import { useMembers } from '../household/actions'
 import { DecisionFields } from './DecisionFields'
 import { TagsField } from '../../components/TagsField'
 import { useKnownTags } from '../tags/state'
-import { addAmountRule, applyRuleToHistory, choiceOfRule, conditionsText, directionText, editRule, keepAdvanceRule, LOCKED_RULE_TEXT, moveConditionalRule, removeRule, repayingRule, ruleDecisionText } from './rules'
+import { addAmountRule, applyRuleToHistory, choiceOfRule, conditionsText, directionText, editRule, historyChangesText, historyChangeText, keepAdvanceRule, LOCKED_RULE_TEXT, moveConditionalRule, removeRule, repayingRule, ruleDecisionText } from './rules'
 import { restNotOfRule } from './options'
 import { ConditionsEditor } from './ConditionsEditor'
 import { unreadableRule } from '@shared/import/conditions'
@@ -140,6 +140,7 @@ function RuleEditor({ rule, onDone }: { rule: ImportRule; onDone: () => void }) 
 /** The operations a rule catches decided otherwise – and of another kind – with „Zastosuj do historii”. */
 function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudit; label: (id: string | null) => string }) {
   const readOnly = useFolderLocked()
+  const members = useMembers()
   const differ = audit.differ.get(rule.id) ?? []
   const other = audit.otherKind.get(rule.id) ?? []
   const borrower = audit.borrower.get(rule.id) ?? []
@@ -198,16 +199,26 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
         <>
           <span className="text-muted">Operacje tej {rule.mode === 'conditions' ? 'reguły' : 'marki'} z inną kategorią albo innym finansującym niż reguła:</span>
           {differ.slice(0, SHOWN).map(({ before, after }) => (
-            <button key={before.id} type="button" className="flex gap-2 text-left hover:bg-hover" onClick={() => openOperation(before)} title="Otwórz w Operacjach" data-testid="import-rule-differ-row">
+            <button
+              key={before.id}
+              type="button"
+              className="flex gap-2 text-left hover:bg-hover"
+              onClick={() => openOperation(before)}
+              title="Otwórz w Operacjach"
+              data-testid="import-rule-differ-row"
+              // Who finances it changes (review I2-5, T675): the settlements with the household too.
+              data-finance={ruleChange(before, after).finance ? 'changed' : 'same'}
+            >
               <span className="num w-[78px] text-dim">{plDate(before.date)}</span>
               <span className="min-w-0 flex-1 truncate">{before.counterparty}</span>
-              <span className="truncate text-muted">
-                {label(before.categoryId) || 'bez kategorii'} → {label(after.categoryId) || 'bez kategorii'}
-              </span>
+              <span className="truncate text-muted">{historyChangeText(before, after, label, members)}</span>
               <span className="num">{signedPln(before.amount)}</span>
             </button>
           ))}
           {differ.length > SHOWN && <span className="text-dim">i {differ.length - SHOWN} więcej</span>}
+          <span className="text-muted" data-testid="import-rule-differ-summary">
+            {historyChangesText(differ)}
+          </span>
           <button type="button" className="btn h-[24px] self-start" disabled={readOnly} onClick={() => applyRuleToHistory(differ, rule.label || rule.match)} data-testid="import-rule-apply">
             Zastosuj do historii ({differ.length})
           </button>

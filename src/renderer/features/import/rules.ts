@@ -31,7 +31,7 @@ import { READ_ONLY_MESSAGE, SWITCHING_MESSAGE, canWrite, replaceRecords, updateS
 import { toast, undoKept } from '../../store/ui'
 import { countLabel } from '../../lib/format'
 import { plnText } from '../../components/fields'
-import { advanceRuleKey } from '@shared/import/audit'
+import { advanceRuleKey, ruleChange } from '@shared/import/audit'
 import { MEMBER_MONEY_TEXT } from './options'
 import { financeLabelInline } from '@shared/financeWords'
 
@@ -500,6 +500,48 @@ export function addAmountRule(input: { brand: string; label: string; maxAmount: 
 }
 
 /**
+ * An expense's decision in a row of „Zastosuj do historii” (review I2-5, T675): as a rule's (`ruleDecisionText` – who
+ * finances it and its category), „mój wydatek” said too when who finances it changes.
+ */
+function historyDecisionText(t: Transaction, catLabel: (id: string | null) => string, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>>, finance: boolean): string {
+  const share = shareOf(t)
+  const text = ruleDecisionText({ kind: 'expense', categoryId: t.categoryId, refundable: t.refundable, household: false, memberId: t.memberId, gift: t.gift, share: share ?? undefined, counterAccountId: null }, catLabel, members)
+  return finance && !t.refundable && !share ? `mój wydatek · ${text}` : text
+}
+
+/**
+ * A row of „Zastosuj do historii” (review I2-5, T675): the operation's decision before → the rule's – who finances it
+ * shown whenever that changes (before: the category only – „Spożywcze → Spożywcze” for another financer).
+ */
+export function historyChangeText(before: Transaction, after: Transaction, catLabel: (id: string | null) => string, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>> = membersNow()): string {
+  const { finance } = ruleChange(before, after)
+  return `${historyDecisionText(before, catLabel, members, finance)} → ${historyDecisionText(after, catLabel, members, finance)}`
+}
+
+/** How many operations „Zastosuj do historii” gives another category, and how many another financer (T675). */
+function historyCounts(items: ReadonlyArray<{ before: Transaction; after: Transaction }>): { category: number; finance: number } {
+  let category = 0
+  let finance = 0
+  for (const { before, after } of items) {
+    const c = ruleChange(before, after)
+    if (c.category) category++
+    if (c.finance) finance++
+  }
+  return { category, finance }
+}
+
+/**
+ * The summary beside „Zastosuj do historii” (review I2-5, T675): how many get another category, how many another
+ * financer – the latter changes the settlements with the household too, said.
+ */
+export function historyChangesText(items: ReadonlyArray<{ before: Transaction; after: Transaction }>): string {
+  const { category, finance } = historyCounts(items)
+  const parts = [...(category ? [`kategorię: ${category}`] : []), ...(finance ? [`finansującego: ${finance}`] : [])]
+  if (!parts.length) return ''
+  return `Zmieni ${parts.join(', ')}${finance ? ' – zmiana finansującego zmienia też rozliczenia z domownikami' : ''}.`
+}
+
+/**
  * „Zastosuj do historii” (F22): a rule's category and financing for the operations it catches decided otherwise – those
  * not changed since they were counted; „Cofnij” takes back those still as it left them.
  */
@@ -525,7 +567,9 @@ export function applyRuleToHistory(items: ReadonlyArray<{ before: Transaction; a
     )
     undoKept(back.length, now.length - back.length)
   }
-  toast(`Reguła „${label}” zastosowana do historii: ${countLabel(now.length, 'operacja', 'operacje', 'operacji')}.`, 'success', 8000, { label: 'Cofnij', run: undo })
+  // Another financer said (T675): the settlements with the household changed with it.
+  const { finance } = historyCounts(now)
+  toast(`Reguła „${label}” zastosowana do historii: ${countLabel(now.length, 'operacja', 'operacje', 'operacji')}${finance ? ` (inny finansujący: ${finance})` : ''}.`, 'success', 8000, { label: 'Cofnij', run: undo })
 }
 
 /** A keyword rule to save (D75): the words, the direction and the decision. */
@@ -567,14 +611,16 @@ export function keywordRuleRefusal(input: KeywordRuleInput): string | null {
 }
 
 /**
- * „Dodaj” of the keywords' list (UX-24, T535): the keyword saved, with „Cofnij” – the rules it wrote as they were before.
- * Returns an error to show at the field, or null.
+ * „Dodaj” of the keywords' list (UX-24, T535) – and every keyword of the import's screen (review I2-7, T676: a word of
+ * the proposal, the bulk bar's „zapamiętaj jako słowo kluczowe”): the keyword saved, with „Cofnij” – the rules it wrote
+ * as they were before. `said` – the toast's text (the proposal's says what the word decides). Returns an error to show at
+ * the field, or null.
  */
-export function addKeywordRule(input: KeywordRuleInput): string | null {
+export function addKeywordRule(input: KeywordRuleInput, said = `Zapamiętano słowo „${input.keyword.trim()}”.`): string | null {
   const before = rulesNow()
   const err = saveKeywordRule(input)
   if (err) return err
-  toast(`Zapamiętano słowo „${input.keyword.trim()}”.`, 'success', 4500, { label: 'Cofnij', run: rulesUndo(before, rulesNow()) })
+  toast(said, 'success', 4500, { label: 'Cofnij', run: rulesUndo(before, rulesNow()) })
   return null
 }
 

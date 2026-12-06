@@ -35,6 +35,14 @@ interface SnapshotFile {
 type DeletedVersion = HistoryEntry & { id: string; record: SnapshotFile['record'] }
 
 const safeId = (id: string) => id.replace(/[^0-9A-Za-z_-]/g, '')
+/**
+ * A folder or a file of the history not there (never made, gone meanwhile) or no version (a folder named as one) – unlike
+ * one there but not readable now (T674).
+ */
+const notThere = (e: unknown): boolean => {
+  const code = (e as { code?: unknown } | null)?.code
+  return code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR'
+}
 const fileStamp = (iso: string) => iso.replace(/[-:.]/g, '')
 
 export class RecordHistory {
@@ -100,10 +108,15 @@ export class RecordHistory {
     if (file) await fs.rm(file, { force: true }).catch(() => undefined)
   }
 
-  private async files(dir: string): Promise<string[]> {
+  /**
+   * The versions of a record by name, oldest first; a folder not there – none. `strict` (the list of the deleted, I2-3 –
+   * T674): a folder that is there but cannot be read now throws – never „no versions”.
+   */
+  private async files(dir: string, strict = false): Promise<string[]> {
     try {
       return (await fs.readdir(dir)).filter((n) => n.endsWith('.json') && !n.startsWith('.')).sort()
-    } catch {
+    } catch (e) {
+      if (strict && !notThere(e)) throw e
       return []
     }
   }
@@ -113,9 +126,20 @@ export class RecordHistory {
     for (const name of names.slice(0, Math.max(0, names.length - MAX_PER_RECORD))) await removeFile(join(dir, name))
   }
 
-  private async readFile(dir: string, name: string): Promise<SnapshotFile | null> {
+  /**
+   * A version; null – gone, or no version (not JSON – nothing a second read would change). `strict` (the list of the
+   * deleted, T674): a file that is there but cannot be read now (OneDrive offline, a cloud-only file, no rights) throws.
+   */
+  private async readFile(dir: string, name: string, strict = false): Promise<SnapshotFile | null> {
+    let text: string
     try {
-      const parsed = JSON.parse(await fs.readFile(join(dir, name), 'utf8')) as SnapshotFile
+      text = await fs.readFile(join(dir, name), 'utf8')
+    } catch (e) {
+      if (strict && !notThere(e)) throw e
+      return null
+    }
+    try {
+      const parsed = JSON.parse(text) as SnapshotFile
       return parsed && typeof parsed === 'object' && parsed.record && typeof parsed.record === 'object' ? parsed : null
     } catch {
       return null
@@ -170,15 +194,18 @@ export class RecordHistory {
   /**
    * Records of `kind` whose latest version is a deletion and that do not exist any more, newest first – also those taken
    * back with their import (reason 'undo', F4: their versions can be brought back; the import's own rows are not
-   * blocked by them – T39).
+   * blocked by them – T39). A folder or a last version that is there but cannot be read now throws (review I2-3, T674):
+   * „none deleted” would let the import bring the user's deleted rows of the bank back as new ones.
    */
   async deleted(kind: FileKind, existing: ReadonlySet<string>): Promise<DeletedVersion[]> {
     const base = join(this.root, HISTORY_DIR, kind)
     let ids: string[]
     try {
       ids = await fs.readdir(base)
-    } catch {
-      return []
+    } catch (e) {
+      // No history of the kind yet – nothing deleted.
+      if (notThere(e)) return []
+      throw e
     }
     // Several at once (W19): a file of the history on the second computer may come from the cloud first.
     const found = await mapLimit(
@@ -186,12 +213,12 @@ export class RecordHistory {
       HISTORY_READS,
       async (id) => {
         const dir = join(base, id)
-        const last = (await this.files(dir)).at(-1)
+        const last = (await this.files(dir, true)).at(-1)
         if (!last || !(last.includes('_delete_') || last.includes('_undo_'))) return null
         // A file of the history never changes (a new version is a new file): the one read before is the same.
         const known = this.deletedRead.get(`${kind}/${id}`)
         if (known?.file === last) return known.entry
-        const s = await this.readFile(dir, last)
+        const s = await this.readFile(dir, last, true)
         if (!s) return null
         const entry: DeletedVersion = { ...this.entryOf(last, s), id, record: s.record }
         this.deletedRead.set(`${kind}/${id}`, { file: last, entry })

@@ -43,6 +43,9 @@ paths:
   (T320, T324, T330–T332). **Pułapka:** czasów z różnych komputerów (`lastImport`, `importedAt`) nie porównuj „później
   niż” – zegary się różnią; porównuj, czy się zmieniły (`importsMark`, T332) – z dziennikiem `log` (klucz na import;
   scalenie `fi.json` zostawia przy koncie jeden czas) i tylko z tym, co jest w folderze, nigdy z czasem dopisanym tutaj.
+  **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main rzuca przy folderze albo
+  ostatniej wersji, której nie da się teraz odczytać (brak – ENOENT – to „nic”, plik nie-JSON dalej pominięty),
+  `readDeletedBank` daje `unread`, sesja `deletedUnread` (ostrzeżenie w Podglądzie, `rereadDeletedBank`), `runImport` odmawia.
 - „Cofnij import” (`shared/import/batch.ts`, okno `features/import/batches.ts`): „zmienione później przez Ciebie” =
   treść inna niż odcisk z paczki (`createdHashes`, `contentHash`, T415). **Pułapka:** zmiany użytkownika nie rozpoznawaj
   po czasie (`updatedAt` kontra chwila paczki) – zapis w trakcie `flushSaves`, zapis bez paczki i zegary komputerów to
@@ -120,6 +123,9 @@ paths:
   przy koncie gotówki (`ImportPlan.cash`); nowe wejście planu z ustawień dopisz do `PlanInputs` (tu: `accounts`).
 - Nazwy czyszczone `cleanBankName`; klucze sprzed 1.2.3 (`bankName`, `RuleTarget.legacy`) muszą dalej pasować –
   zmiana kluczy nie może osierocić reguł zapisanych w folderach użytkownika.
+- Słowo kluczowe z ekranu importu (propozycja słowa, pasek zaznaczonych) – tylko `addKeywordRule` (toast z „Cofnij”,
+  T676), nigdy `saveKeywordRule` wprost. „Zastosuj do historii” – wiersz i podsumowanie z `historyChangeText` /
+  `historyChangesText` (zmiana finansującego widoczna – `ruleChange`, T675).
 - Łączenie i duplikaty: `looseMatch` (kwota, ±3 dni, podobieństwo kontrahenta), także między kontami; decyzja
   użytkownika („Nie łącz”, `notDuplicates`, `notSimilar`) zawsze wygrywa. **Pułapka:** `notDuplicates` trzyma też
   „zostaw” innych meldunków (`back:`, `correction:`, `transfer:`, `transfer-lone:`, AP-4: `advanceRule:`, `advanceKept:`) –

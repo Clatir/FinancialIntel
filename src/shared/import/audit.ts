@@ -79,7 +79,17 @@ export function withRule(t: Transaction, rule: ImportRule): Transaction {
   return { ...plain, categoryId: rule.categoryId, refundable, memberId: refundable ? (rule.memberId ?? HOUSE_MEMBER_ID) : null, gift: refundable && rule.gift ? true : undefined }
 }
 
-const decisionOf = (t: Transaction) => ({ categoryId: t.categoryId, refundable: t.refundable, memberId: t.refundable ? t.memberId : null, gift: !!t.gift, share: shareOf(t) ?? null })
+/** Who finances an expense, as the audit compares it (D80, D83): a member (their gift), several people – or me. */
+const financeOf = (t: Transaction) => ({ refundable: t.refundable, memberId: t.refundable ? t.memberId : null, gift: !!t.gift, share: shareOf(t) ?? null })
+const decisionOf = (t: Transaction) => ({ categoryId: t.categoryId, ...financeOf(t) })
+
+/**
+ * What a rule applied to an operation of the audit changes (review I2-5, T675): its category, who finances it – or
+ * both (the settlements with the household change with the latter).
+ */
+export function ruleChange(before: Transaction, after: Transaction): { category: boolean; finance: boolean } {
+  return { category: before.categoryId !== after.categoryId, finance: !deepEqual(financeOf(before), financeOf(after)) }
+}
 
 /** An audit being counted: the operations go in by portions (a large folder – the screen stays responsive). */
 export interface AuditRun {
