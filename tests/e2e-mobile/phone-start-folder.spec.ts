@@ -1,6 +1,7 @@
 // The phone's start and its folder (G5-1, the review of 1.24.0): a first copy broken off goes on with its screen (H-1, T680), the copy
 // gone from the phone's storage is said with „Pobierz ponownie” (T-4, D112 Q10, T682), „Inny folder” has its way back – also
-// offline (U-4, T683) – and a double tap on „Wyloguj” never lands on „Inny folder” (U-4, T684).
+// offline (U-4, T683) – and a double tap on „Wyloguj” never lands on „Inny folder” (U-4, T684). The review R1 of G5: the folder's field
+// named „Folder danych na OneDrive”; a first copy OneDrive asked to wait – „Spróbuj ponownie” off with the wait's end beside it.
 import type { Page } from '@playwright/test'
 import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
@@ -20,12 +21,15 @@ let errors: string[]
  */
 let gate: Promise<void> | null
 let held: string | null
+/** The next delta request answered 429 with this `Retry-After` (s) – OneDrive limiting the requests; null – none. */
+let throttle: number | null
 
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
   errors = []
   gate = null
   held = null
+  throttle = null
   const { month } = warsawNow()
   const start = `${addMonths(month, -1)}-01`
   seedDrive(srv.drive, FOLDER, {
@@ -38,6 +42,11 @@ test.beforeEach(async ({ page }) => {
   const real = srv.drive.http
   ;(srv.drive as unknown as { http: Http }).http = async (req: HttpRequest) => {
     if (gate && held && req.url.includes(`/__download/${held}?`)) await gate
+    if (throttle != null && /\/delta/.test(req.url)) {
+      const after = throttle
+      throttle = null
+      return { status: 429, headers: { 'content-type': 'application/json', 'retry-after': String(after) }, json: { error: { code: 'activityLimitReached', message: 'Zbyt wiele zapytań.' } } }
+    }
     return real(req)
   }
   await page.addInitScript((cfg) => {
@@ -56,7 +65,8 @@ async function signIn(page: Page): Promise<void> {
   await page.goto(`${srv.url}/index.html`)
   await page.getByTestId('phone-client-id').fill(CLIENT)
   await page.getByTestId('phone-signin').click()
-  await expect(page.getByTestId('phone-folder')).toHaveValue(FOLDER)
+  // Named for a screen reader (review R1 of G5).
+  await expect(page.getByRole('textbox', { name: 'Folder danych na OneDrive' })).toHaveValue(FOLDER)
 }
 
 async function connect(page: Page): Promise<void> {
@@ -139,4 +149,25 @@ test('U-4: podwójne dotknięcie „Wyloguj” nie trafia w „Inny folder”; �
   await expect(page.getByTestId('phone-settings')).toBeVisible()
   await expect(page.getByTestId('phone-sync-state')).toBeVisible()
   srv.drive.offline = false
+})
+
+test('przegląd R1 G5: pierwsza kopia – OneDrive prosi o przerwę (429, Retry-After): „Spróbuj ponownie” nieaktywny z godziną obok, po niej pobiera', async ({ page }) => {
+  // The page's clock from a whole minute: the wait's end (270 s and the seconds of signing in) said rounded up – 5 minutes on.
+  const t0 = Math.floor(Date.now() / 60_000) * 60_000
+  await page.clock.install({ time: t0 })
+  await signIn(page)
+  throttle = 270
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByRole('heading', { name: 'Pobieranie przerwane' })).toBeVisible()
+  const retry = page.getByTestId('phone-retry')
+  const wait = page.getByTestId('phone-retry-wait')
+  await expect(retry).toBeDisabled()
+  await expect(wait).toHaveText(`OneDrive prosi o przerwę – spróbuj po ${warsawNow(new Date(t0 + 300_000)).time}.`)
+  await expect(retry).toHaveAttribute('aria-describedby', 'phone-retry-wait')
+  // The wait over: the button on, its reason gone; the copy goes on.
+  await page.clock.fastForward(300_000)
+  await expect(retry).toBeEnabled()
+  await expect(wait).toHaveCount(0)
+  await retry.click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible({ timeout: 30_000 })
 })

@@ -5,9 +5,12 @@
  * G5-1 (the review of 1.24.0): the folder's screen reached by „Inny folder” has „Wróć” – also offline (U-4, T683); the first copy
  * broken off offers „Wyloguj” beside „Spróbuj ponownie” and „Inny folder” (H-1, T680); the copy gone from the phone's storage is said,
  * fetched again with „Pobierz ponownie” (T-4, D112 Q10, T682).
+ *
+ * The review R1 of G5: the folder's field named for a screen reader; „Spróbuj ponownie” of a first copy OneDrive asked to wait (429 / 503,
+ * `Retry-After`) is off till the wait's end, its time beside it (`throttledText`).
  */
-import { useState, type ReactNode } from 'react'
-import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, backFromFolder, changeFolder, chooseFolder, copyGoneText, retryFirstSync, signIn, usePhone } from '../phone'
+import { useEffect, useState, type ReactNode } from 'react'
+import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, backFromFolder, changeFolder, chooseFolder, copyGoneText, retryFirstSync, signIn, throttledText, usePhone } from '../phone'
 import { SignOutButton } from './SignOut'
 
 function Frame({ step, title, children }: { step?: string; title: string; children: ReactNode }) {
@@ -127,6 +130,7 @@ export function FolderScreen() {
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
+        aria-label="Folder danych na OneDrive"
         data-testid="phone-folder"
       />
       <div className="flex gap-2">
@@ -166,6 +170,18 @@ function CopyGoneScreen() {
   )
 }
 
+/** True till `until` (ms; null – no wait): the screen is drawn again once it passed. */
+function useUntil(until: number | null): boolean {
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const left = until == null ? 0 : until - Date.now()
+    if (left <= 0) return
+    const timer = setTimeout(() => redraw((n) => n + 1), left)
+    return () => clearTimeout(timer)
+  }, [until])
+  return until != null && Date.now() < until
+}
+
 export function FirstSyncScreen() {
   const gone = usePhone((s) => s.copyGone)
   return gone ? <CopyGoneScreen /> : <FirstCopyScreen />
@@ -178,6 +194,9 @@ function FirstCopyScreen() {
   const busy = usePhone((s) => s.busy)
   // The first copy's failure – or a sign-in's that failed after it (another account).
   const message = usePhone((s) => s.message)
+  // OneDrive asked to wait (review R1 of G5): „Spróbuj ponownie” off till then, the time beside it.
+  const until = usePhone((s) => s.throttledUntil)
+  const waiting = useUntil(until)
   const failed = sync.state === 'error' || sync.state === 'offline' || sync.state === 'auth'
   // The sign-in expired (T576): signing in again goes on with the copy – a retry would fail the same way.
   const auth = sync.state === 'auth'
@@ -213,7 +232,13 @@ function FirstCopyScreen() {
                 {busy ? 'Logowanie…' : 'Zaloguj ponownie'}
               </button>
             ) : (
-              <button className="btn btn-accent h-[44px] flex-1 text-[14px]" onClick={() => void retryFirstSync()} data-testid="phone-retry">
+              <button
+                className="btn btn-accent h-[44px] flex-1 text-[14px]"
+                disabled={waiting}
+                aria-describedby={waiting ? 'phone-retry-wait' : undefined}
+                onClick={() => void retryFirstSync()}
+                data-testid="phone-retry"
+              >
                 Spróbuj ponownie
               </button>
             )}
@@ -221,6 +246,11 @@ function FirstCopyScreen() {
               Inny folder
             </button>
           </div>
+          {waiting && !auth && until != null && (
+            <p id="phone-retry-wait" className="mt-2 text-[13px] leading-snug text-muted" data-testid="phone-retry-wait">
+              {throttledText(until)}
+            </p>
+          )}
           {/* No copy under way now: signing out is at once (H-1, T680 – the copy broken off at a start offers the way out too). */}
           <AccountLine />
         </>

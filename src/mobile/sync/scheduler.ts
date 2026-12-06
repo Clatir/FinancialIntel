@@ -31,6 +31,9 @@
  * (nor a run asked for by them during the failing one); the return to the front, „Synchronizuj teraz”, the background and signing out
  * ask at once. T687: OneDrive's `Retry-After` (429 / 503) is waited for whole – up to `RETRY_AFTER_MAX_MS`, the return to the front
  * too.
+ *
+ * The review R1 of G5: a run planned keeps the earlier of its times (changes one after another never hold it back; a failed run's pause
+ * replaces it); a run that went through and a sign-in again end the pause – a change waiting for its end goes after `debounceMs`.
  */
 import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
@@ -90,8 +93,11 @@ const sendsAnyway = (e: unknown): boolean =>
  */
 export const RETRY_AFTER_MAX_MS = 15 * 60_000
 
-/** The wait OneDrive asked for with the run's error (429 / 503 – `GraphError.retryAfterMs`), at most `RETRY_AFTER_MAX_MS`; 0 – none. */
-const askedWait = (e: unknown): number => (isThrottled(e) && e instanceof GraphError && e.retryAfterMs ? Math.min(e.retryAfterMs, RETRY_AFTER_MAX_MS) : 0)
+/**
+ * The wait OneDrive asked for with the error (429 / 503 – `GraphError.retryAfterMs`), at most `RETRY_AFTER_MAX_MS`; 0 – none. Also the
+ * phone's first copy (review R1 of G5).
+ */
+export const askedWait = (e: unknown): number => (isThrottled(e) && e instanceof GraphError && e.retryAfterMs ? Math.min(e.retryAfterMs, RETRY_AFTER_MAX_MS) : 0)
 
 /** The files a pull could not fetch (or a push could not send), in one line of the status (tried again in the next run). */
 export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wysłać' = 'pobrać'): string | null {
@@ -116,6 +122,10 @@ function note(list: FailedFile[], f: FailedFile): void {
 export class SyncScheduler {
   status: SyncStatus = { state: 'idle', pending: 0, lastSync: null, message: null, progress: null, copies: [], pullFailed: 0 }
   private timer: ReturnType<typeof setTimeout> | null = null
+  /** When the run planned (`timer`) comes (ms since the epoch): a later ask never moves it back (review R1 of G5). */
+  private timerAt = 0
+  /** The run planned is a change's (`kick`): a pause gone (a run through, signed in again) brings it to `debounceMs` (review R1 of G5). */
+  private kicked = false
   private interval: ReturnType<typeof setInterval> | null = null
   private running: Promise<void> | null = null
   private again = false
@@ -169,15 +179,39 @@ export class SyncScheduler {
     void this.syncNow()
   }
 
-  /** A run planned after `ms` (a change's moment, the pause's end) – instead of one planned before. */
+  /**
+   * A run planned after `ms` (a change's moment, the pause's end) – the earlier of it and one planned before (review R1 of G5: changes
+   * one after another never hold the first one's run back). A failed run's pause replaces what was planned (`run`).
+   */
   private later(ms: number): void {
-    if (this.timer) clearTimeout(this.timer)
+    const at = Date.now() + ms
+    if (this.timer && this.timerAt <= at) return
+    this.unplan()
+    this.timerAt = at
     this.timer = setTimeout(() => {
       this.timer = null
+      this.kicked = false
       // A run under way: one after it – only if it went through (else its pause holds and its own run comes at the end).
       if (this.running) this.againPlanned = true
       else void this.syncNow()
     }, ms)
+  }
+
+  /** No run planned any more. */
+  private unplan(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  /**
+   * The pause over (a run went through, signed in again – review R1 of G5): a change waiting for its end goes after `debounceMs`; another
+   * run planned (the pause's end, the end of a wait asked) stays as it was – the tick asks again anyway.
+   */
+  private unpause(): void {
+    this.failures = 0
+    this.pauseUntil = 0
+    this.throttledUntil = 0
+    if (this.kicked && !this.stopped) this.later(this.debounceMs)
   }
 
   /**
@@ -193,8 +227,8 @@ export class SyncScheduler {
     this.sleeper.halt()
     if (this.interval) clearInterval(this.interval)
     this.interval = null
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
+    this.unplan()
+    this.kicked = false
     while (this.running) await this.running.catch(() => undefined)
   }
 
@@ -206,6 +240,7 @@ export class SyncScheduler {
     this.set({ pending: this.engine.pending() })
     if (this.stopped || this.status.state === 'auth') return
     this.later(Math.max(this.debounceMs, this.pauseUntil - Date.now()))
+    this.kicked = true
   }
 
   /**
@@ -308,9 +343,7 @@ export class SyncScheduler {
         throw e
       }
       await push()
-      this.failures = 0
-      this.pauseUntil = 0
-      this.throttledUntil = 0
+      this.unpause()
       const message = [failedText(failed), failedText(unsent, 'wysłać'), heldText(held)].filter(Boolean).join(' · ') || null
       this.set({ state: 'idle', progress: null, lastSync: new Date().toISOString(), pending: this.engine.pending(), copies, message, pullFailed: failed.length })
     } catch (e) {
@@ -339,14 +372,17 @@ export class SyncScheduler {
         const msg = e instanceof GraphError ? `OneDrive: ${e.message}` : e instanceof Error ? e.message : String(e)
         this.set({ state: 'error', ...done, message: msg })
       }
-      if (!this.stopped) this.later(wait)
+      if (this.stopped) return
+      // Its pause holds whatever was planned before (a change's moment not passed yet – review R1 of G5): the run comes at its end.
+      this.unplan()
+      this.later(wait)
     }
   }
 
-  /** Signed in again: the runs resume. */
+  /** Signed in again: the runs resume – the pause of the failures before gone (review R1 of G5). */
   resume(): void {
     if (this.status.state === 'auth') this.set({ state: 'idle', message: null })
-    this.failures = 0
+    this.unpause()
     if (!this.stopped) void this.syncNow()
   }
 }

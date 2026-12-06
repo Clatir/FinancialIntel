@@ -68,8 +68,9 @@ export class GraphError extends Error {
 }
 
 /**
- * The longest `Retry-After` (s) one request waits for and tries again (T687, review of 1.24.0 S-4): a longer one ends the request at
- * once – the run fails throttled and its scheduler waits the whole time (`SyncScheduler`), never a run „syncing” for minutes.
+ * The longest `Retry-After` (s) one request waits for and tries again (T687, review of 1.24.0 S-4): a longer one of 429 / 503 ends the
+ * request at once – the run fails throttled and its scheduler waits the whole time (`SyncScheduler`), never a run „syncing” for minutes;
+ * of another 5xx it is cut to this (review R1 of G5).
  */
 export const RETRY_WAIT_MAX_S = 120
 
@@ -206,10 +207,12 @@ export class GraphClient {
       const retryable = res.status === 429 || res.status === 503 || res.status === 502 || res.status === 504 || res.status === 500
       if (retryable && attempt < this.retries) {
         const after = retryAfterOf(res)
-        // OneDrive asks for longer than a request waits (T687): the answer as it came – the run fails, its scheduler waits it all.
-        if (after != null && after > RETRY_WAIT_MAX_S) return resent ? { ...res, resent } : res
+        // OneDrive limiting the requests (429 / 503) asks for longer than a request waits (T687): the answer as it came – the run fails,
+        // its scheduler waits it all. Another 5xx's `Retry-After` (review R1 of G5) – as before: waited for `RETRY_WAIT_MAX_S` at most, tried
+        // again (its error carries no wait for the scheduler – `errorOf`).
+        if (after != null && after > RETRY_WAIT_MAX_S && (res.status === 429 || res.status === 503)) return resent ? { ...res, resent } : res
         try {
-          await this.sleep(after != null ? after * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
+          await this.sleep(after != null ? Math.min(after, RETRY_WAIT_MAX_S) * 1000 : Math.min(1000 * 2 ** attempt, 30_000))
         } catch (e) {
           // The sync stopped while it waited: the answer as it came (the run fails with it – throttled, the server's trouble).
           if (e instanceof SleepCut) return res

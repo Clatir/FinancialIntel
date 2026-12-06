@@ -416,3 +416,124 @@ describe('S-4: Retry-After OneDrive honorowane w całości', () => {
     await sched.stop()
   })
 })
+
+describe('przegląd R1 G5: Retry-After poza 429 / 503, terminy harmonogramu', () => {
+  it('pkt 3: klient Graph – 500 / 502 / 504 z Retry-After ponad RETRY_WAIT_MAX_S ponawiane jak dawniej (czekanie najwyżej RETRY_WAIT_MAX_S), nie odpowiedź od razu', async () => {
+    for (const status of [500, 502, 504]) {
+      const waits: number[] = []
+      let calls = 0
+      const graph = new GraphClient({
+        http: async (req) => (calls++ === 0 ? answer(status, 300)() : drive.http(req)),
+        token: async () => drive.token,
+        renew: async () => false,
+        base: drive.base,
+        sleep: async (ms) => void waits.push(ms)
+      })
+      await expect(graph.me()).resolves.toBeTruthy()
+      expect(waits).toEqual([RETRY_WAIT_MAX_S * 1000])
+      expect(calls).toBe(2)
+    }
+  })
+
+  it('pkt 3 kontrola: 503 z Retry-After ponad RETRY_WAIT_MAX_S – odpowiedź od razu, błąd niesie czas', async () => {
+    const waits: number[] = []
+    let calls = 0
+    const graph = new GraphClient({
+      http: async (req) => (calls++ === 0 ? answer(503, 300)() : drive.http(req)),
+      token: async () => drive.token,
+      renew: async () => false,
+      base: drive.base,
+      sleep: async (ms) => void waits.push(ms)
+    })
+    const e = await graph.me().catch((x: unknown) => x)
+    expect(waits).toEqual([])
+    expect(calls).toBe(1)
+    expect(e).toMatchObject({ status: 503, retryAfterMs: 300_000 })
+  })
+
+  it('pkt 4: kolejne zmiany nie odsuwają przebiegu – idzie 1,5 s po pierwszej (wcześniejszy termin zostaje)', async () => {
+    const { sched } = await scheduler()
+    sched.start()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(deltas()).toEqual([0])
+    // A change each second (a form saving as the user types).
+    for (let i = 0; i < 3; i++) {
+      await change(`telefon ${i}`)
+      sched.kick()
+      await vi.advanceTimersByTimeAsync(1_000)
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(deltas()).toEqual([0, 1_600, 3_600])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon 2'))
+    await sched.stop()
+  })
+
+  it('pkt 4: zmiana tuż przed porażką przebiegu (jej chwila nie minęła) – przebieg na końcu przerwy, nie w przerwie', async () => {
+    const { sched } = await scheduler({ backoffMs: [60_000] })
+    let release!: () => void
+    deltaHold = new Promise<void>((r) => (release = r))
+    deltaAnswer = answer(500)
+    sched.start()
+    await vi.advanceTimersByTimeAsync(500)
+    await change('telefon')
+    sched.kick()
+    await vi.advanceTimersByTimeAsync(500)
+    // The run fails at 1 s – the change's moment (2 s) not yet passed.
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sched.status.state).toBe('error')
+    deltaAnswer = null
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(deltas()).toEqual([0])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(deltas()).toEqual([0, 61_000])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    await sched.stop()
+  })
+
+  it('pkt 4: udany przebieg („Synchronizuj teraz”) w czasie przerwy – zmiana czekająca na jej koniec idzie po debounceMs, nie po przerwie', async () => {
+    const { sched } = await scheduler({ backoffMs: [60_000] })
+    deltaAnswer = answer(500)
+    sched.start()
+    await vi.advanceTimersByTimeAsync(5_000)
+    deltaAnswer = null
+    let release!: () => void
+    deltaHold = new Promise<void>((r) => (release = r))
+    const user = sched.syncNow()
+    await vi.advanceTimersByTimeAsync(1_000)
+    // A change while the user's run pulls: in the pause – planned for its end (60 s).
+    await change('telefon')
+    sched.kick()
+    await vi.advanceTimersByTimeAsync(1_000)
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    await user
+    expect(sched.status.state).toBe('idle')
+    // The run went through at 7 s: the pause is gone – the change's run 1,5 s later.
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(asked).toEqual([0, 5_000, 8_500])
+    await sched.stop()
+  })
+
+  it('pkt 4: ponowne zalogowanie (resume) zeruje przerwę – zmiana w trakcie jego przebiegu idzie zaraz po nim, nie po przerwie', async () => {
+    const { sched } = await scheduler({ backoffMs: [60_000] })
+    deltaAnswer = () => ({ status: 401, headers: { 'content-type': 'application/json' }, json: { error: { code: 'InvalidAuthenticationToken', message: 'expired' } } })
+    sched.start()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(sched.status.state).toBe('auth')
+    deltaAnswer = null
+    let release!: () => void
+    deltaHold = new Promise<void>((r) => (release = r))
+    sched.resume()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await change('telefon')
+    sched.kick()
+    await vi.advanceTimersByTimeAsync(2_000)
+    release()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(asked).toEqual([0, 100, 3_100])
+    expect(sched.status.state).toBe('idle')
+    await sched.stop()
+  })
+})

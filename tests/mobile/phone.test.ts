@@ -37,6 +37,10 @@ let reload: ReturnType<typeof vi.fn>
 let persist: ReturnType<typeof vi.fn>
 /** The notifications planned ahead given to iOS (H-4 of the review of 1.24.0). */
 let plan: ReturnType<typeof vi.fn<(list: readonly unknown[]) => Promise<void>>>
+/** The notifications iOS showed already removed from its list (review R1 of G5). */
+let clearDelivered: ReturnType<typeof vi.fn<() => Promise<void>>>
+/** Requests to OneDrive matching it (`<method> <url>`) answered 429 with `Retry-After` 300 s, once (review R1 of G5). */
+let throttleMatch: RegExp | null
 /** Requests to OneDrive matching `holdMatch` (`<method> <url>`) wait for `hold`. */
 let hold: Promise<void> | null
 let holdMatch: RegExp
@@ -98,7 +102,7 @@ function platform(): Platform {
           }
         }
       : {}),
-    notifications: { show: async () => undefined, onTap: () => undefined, plan: (list) => plan(list), permission: async () => true },
+    notifications: { show: async () => undefined, onTap: () => undefined, plan: (list) => plan(list), clearDelivered: () => clearDelivered(), permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
     graphHttp: async (req: HttpRequest) => {
@@ -109,6 +113,10 @@ function platform(): Platform {
       }
       if (downloadsOffline && /__download/.test(req.url)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
       if (offlineMatch?.test(`${req.method} ${req.url}`)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
+      if (throttleMatch?.test(`${req.method} ${req.url}`)) {
+        throttleMatch = null
+        return { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '300' }, json: { error: { code: 'activityLimitReached', message: 'Zbyt wiele zapytań' } } }
+      }
       return drive.http(req)
     },
     tokenHttp: async (req: HttpRequest) => {
@@ -185,6 +193,8 @@ beforeEach(() => {
   reload = vi.fn()
   persist = vi.fn(async () => true)
   plan = vi.fn(async () => undefined)
+  clearDelivered = vi.fn(async () => undefined)
+  throttleMatch = null
   online = null
   ;(globalThis as { document?: unknown }).document = { addEventListener: () => undefined, visibilityState: 'visible' }
   ;(globalThis as { location?: unknown }).location = { reload }
@@ -1234,5 +1244,171 @@ describe('G5-1 (przegląd 1.24.0): start z przerwaną kopią, kopia zniknęła, 
     phone.changeFolder()
     expect(await phone.chooseFolder(FOLDER)).toBe(true)
     expect(state()).toMatchObject({ phase: 'ready', folderBack: null })
+  })
+})
+
+describe('przegląd R1 G5: wylogowanie i powiadomienia, pierwsza kopia wstrzymana przez OneDrive, start bez logowania', () => {
+  const NOTICE = { key: 'radar:x', tag: 'radar', title: 'Radar', body: 'OC auta 1 240,00 zł', at: new Date(Date.now() + 86_400_000).toISOString() }
+  /** The window's storage (`fi.phone.planned`, `fi.notify.sent`). */
+  function windowStorage(): Map<string, string> {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+    return storage
+  }
+  /** The window's planner (`app/notices.ts` – its data store reads `window.fi` when loaded). */
+  async function importNotices(): Promise<typeof import('../../src/mobile/app/notices')> {
+    vi.stubGlobal('window', { fi: host })
+    return import('../../src/mobile/app/notices')
+  }
+  /** iOS's plan as the plugin keeps it: a plan of a list waits for `open` (the plugin's `getPending` / `cancel` under way). */
+  function slowPlugin(): { planned: () => readonly unknown[]; open: () => void } {
+    let planned: readonly unknown[] = []
+    let open!: () => void
+    const gate = new Promise<void>((r) => (open = r))
+    plan.mockImplementation(async (list) => {
+      if (list.length) await gate
+      planned = list
+    })
+    return { planned: () => planned, open }
+  }
+
+  it('pkt 1: plan okna rozpoczęty przed wylogowaniem – anulowanie idzie po nim: nic nie zostaje zaplanowane', async () => {
+    await connect()
+    const plugin = slowPlugin()
+    const planning = phone.planNotifications([NOTICE] as never)
+    const out = phone.signOut({})
+    await new Promise((r) => setTimeout(r, 50))
+    // The cancelling waits for the plan under way (one at a time) – never overtaken by it.
+    expect(plan).toHaveBeenCalledTimes(1)
+    plugin.open()
+    expect(await out).toBeNull()
+    expect(await planning).toBe(false)
+    expect(plan).toHaveBeenLastCalledWith([])
+    expect(plugin.planned()).toEqual([])
+  })
+
+  it('pkt 1: plan okna kończy się po wylogowaniu – jego ślad nie wraca do pamięci okna (fi.phone.planned)', async () => {
+    const storage = windowStorage()
+    await connect()
+    const notices = await importNotices()
+    const plugin = slowPlugin()
+    const planning = notices.planAhead([NOTICE] as never)
+    const out = phone.signOut({})
+    await new Promise((r) => setTimeout(r, 50))
+    plugin.open()
+    await out
+    await planning
+    expect(storage.has('fi.phone.planned')).toBe(false)
+    expect(plugin.planned()).toEqual([])
+  })
+
+  it('pkt 1: plan okna po wylogowaniu (przed przeładowaniem) – nic nie planuje i nie udaje sukcesu: ślad nie wraca do pamięci okna', async () => {
+    const storage = windowStorage()
+    await connect()
+    const notices = await importNotices()
+    expect(await phone.signOut({})).toBeNull()
+    const calls = plan.mock.calls.length
+    expect(await phone.planNotifications([NOTICE] as never)).toBe(false)
+    await notices.planAhead([NOTICE] as never)
+    expect(plan.mock.calls.length).toBe(calls)
+    expect(storage.has('fi.phone.planned')).toBe(false)
+  })
+
+  it('pkt 1 kontrola: plan bez wylogowania – zaplanowany i zapamiętany', async () => {
+    const storage = windowStorage()
+    await connect()
+    const notices = await importNotices()
+    await notices.planAhead([NOTICE] as never)
+    expect(plan).toHaveBeenLastCalledWith([NOTICE])
+    expect(JSON.parse(storage.get('fi.phone.planned') ?? '{}')).toHaveProperty('radar:x')
+  })
+
+  it('pkt 2: wylogowanie zdejmuje też powiadomienia już dostarczone (ekran blokady, centrum powiadomień)', async () => {
+    await connect()
+    expect(await phone.signOut({})).toBeNull()
+    expect(clearDelivered).toHaveBeenCalledTimes(1)
+  })
+
+  it('pkt 2 kontrola: wylogowanie odmówione – dostarczone powiadomienia zostają', async () => {
+    await connect()
+    removeFails = 'fi.phone.auth'
+    await expect(phone.signOut({})).rejects.toThrow('Preferences: odmowa')
+    expect(clearDelivered).not.toHaveBeenCalled()
+  })
+
+  it('pkt 2: dostarczone nie znikają (wtyczka odmawia) – wylogowanie idzie dalej', async () => {
+    await connect()
+    clearDelivered.mockRejectedValue(new Error('LocalNotifications: odmowa'))
+    expect(await phone.signOut({})).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('pkt 5: pierwsza kopia – OneDrive prosi o przerwę (429, Retry-After 300 s): ani powrót, ani sieć nie pytają przed jej końcem; po końcu – pytają', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    throttleMatch = /\/delta/
+    const before = Date.now()
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state()).toMatchObject({ phase: 'first-sync', sync: { state: 'error' } })
+    const until = state().throttledUntil!
+    expect(until).toBeGreaterThanOrEqual(before + 300_000)
+    expect(until).toBeLessThanOrEqual(Date.now() + 300_000)
+    drive.log.length = 0
+    front(false)
+    front(true)
+    online!()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(drive.log.filter((l) => /delta|__download/.test(l))).toEqual([])
+    // Its end passed: the network's return asks again – the copy goes on.
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 301_000)
+    online!()
+    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+    expect(state().throttledUntil).toBeNull()
+  })
+
+  it('pkt 5: tekst przy „Spróbuj ponownie” – godzina (warszawska) końca przerwy, w górę do pełnej minuty', () => {
+    expect(phone.throttledText(Date.parse('2026-12-07T09:04:30.000Z'))).toBe('OneDrive prosi o przerwę – spróbuj po 10:05.')
+    expect(phone.throttledText(Date.parse('2026-12-07T09:05:00.000Z'))).toBe('OneDrive prosi o przerwę – spróbuj po 10:05.')
+  })
+
+  it('pkt 5 kontrola: pierwsza kopia przerwana bez Retry-After (brak sieci) – bez przerwy, sieć wznawia od razu', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    offlineMatch = /\/delta/
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state()).toMatchObject({ phase: 'first-sync', sync: { state: 'offline' }, throttledUntil: null })
+    offlineMatch = null
+    online!()
+    await vi.waitFor(() => expect(state().phase).toBe('ready'))
+  })
+
+  it('pkt 8: start bez logowania przy znaku pełnej kopii, a baza wyczyszczona (nowy iPhone z kopii zapasowej) – po zalogowaniu „Kopia folderu zniknęła”, nic nie pobiera po cichu', async () => {
+    await connect()
+    vi.clearAllTimers()
+    // The phone's values came back with the backup (the folder, the mark); the keychain's sign-in and the web app's storage did not.
+    kv.delete('fi.phone.auth')
+    ;(globalThis as { indexedDB?: unknown }).indexedDB = idb = new FakeIdb()
+    await launch()
+    expect(state().phase).toBe('signin')
+    drive.log.length = 0
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    expect(state()).toMatchObject({ phase: 'first-sync', copyGone: true, folder: { path: FOLDER } })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(drive.log.filter((l) => /delta|__download/.test(l))).toEqual([])
+    // „Pobierz ponownie”.
+    expect(await phone.retryFirstSync()).toBe(true)
+    expect(state()).toMatchObject({ phase: 'ready', copyGone: false })
+    expect(await local(REC)).toBe(record('a'))
+  })
+
+  it('pkt 8 kontrola: start bez logowania, kopia w bazie cała – po zalogowaniu folder otwarty jak dotąd', async () => {
+    await connect()
+    vi.clearAllTimers()
+    kv.delete('fi.phone.auth')
+    await launch()
+    expect(state()).toMatchObject({ phase: 'signin', copyGone: false })
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    expect(state()).toMatchObject({ phase: 'ready', copyGone: false })
   })
 })

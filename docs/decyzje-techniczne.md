@@ -295,13 +295,18 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   do tego „Uruchamianie…”. Ekran „Pobieranie przerwane” ma też „wyloguj” (bez kopii w toku – od razu).
 - **T681** (06.12.2026, H-4) Wylogowanie po usunięciu logowania: `Ctx.signedOut` (plan okna przed przeładowaniem nic nie
   planuje – `planNotifications`), `notifications.plan([])` (anuluje wszystkie zaplanowane), z pamięci okna
-  `fi.phone.planned` i `fi.notify.sent` (`NOTICE_*_KEY` w `phone.ts`); porażka – konsola, wylogowanie idzie dalej.
+  `fi.phone.planned` i `fi.notify.sent` (`NOTICE_*_KEY` w `phone.ts`); porażka – konsola, wylogowanie idzie dalej. R1 G5: plany
+  jeden po drugim (`Ctx.planning`) – `signedOut` przed czekaniem na plan w toku, potem `plan([])` (lista planu w toku nie ląduje
+  po anulowaniu); `planNotifications` daje `false` po wylogowaniu (także gdy nastąpiło w trakcie) – `planAhead` (`notices.ts`) nie
+  zapisuje wtedy śladu; dostarczone też znikają (`notifications.clearDelivered` – natywnie `removeAllDeliveredNotifications`).
 - **T682** (06.12.2026, T-4, D112 Q10) Znak pełnej kopii `fi.phone.copied` (id folderu; tylko nad bazą, nie w pamięci):
   po udanej pierwszej kopii i przy starcie z pełną kopią (kopie sprzed znaku). Start z bazą, wybrany folder ze znakiem,
   a w bazie nic z kopii (`leftOver` – ani pliku, ani `lastPull`) – `copyGone`: ekran „Kopia folderu zniknęła”
   (`copyGoneText`) z „Pobierz ponownie” (dopiero wtedy kopia; znak zdjęty – przerwana idzie dalej jak zwykła), „Inny
   folder”, „wyloguj”; bez samoczynnego wznowienia. Znak znika z kopią porzuconą celowo (`forgetMirror`, wylogowanie,
-  czyszczenie `DROP_KEY`).
+  czyszczenie `DROP_KEY`). R1 G5: start bez logowania (nowy iPhone z kopii zapasowej – wartości telefonu wróciły, pęk kluczy
+  i baza nie) też sprawdza znak – po zalogowaniu ekran „Kopia folderu zniknęła”, nie cichy ekran folderu (pierwsza kopia przy
+  starym znaku przerwana mówiłaby potem „zniknęła”).
 - **T683** (06.12.2026, U-4) „Inny folder” pamięta ekran, z którego przyszedł (`folderBack`: okno albo pierwsza kopia);
   „Wróć” (`backFromFolder`) bez sieci, nie w trakcie wyboru (`busy`); znika, gdy `chooseFolder` usuwa kopię (inny folder,
   kopia bez folderu – przed `forgetMirror`), i przy każdej pierwszej kopii. Pierwszy wybór folderu – bez „Wróć”.
@@ -316,13 +321,19 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   automatyczne: takt nie pyta w przerwie ani w trakcie przebiegu, `kick()` planuje przebieg na jej koniec, przebieg
   poproszony przez takt albo zmianę w trakcie przebiegu idzie po nim tylko, gdy ten się udał (`againPlanned`). Od razu:
   powrót do przodu (poza `Retry-After` – T687), „Synchronizuj teraz”, tło, wylogowanie, inny folder. `RootGoneError` bez
-  własnego zegara – takt ponawia po przerwie (folder przywrócony z kosza wraca sam). Udany przebieg zeruje przerwy.
+  własnego zegara – takt ponawia po przerwie (folder przywrócony z kosza wraca sam). Udany przebieg zeruje przerwy. R1 G5:
+  zaplanowany przebieg (`later`) trzyma wcześniejszy z terminów (kolejne zmiany go nie odsuwają), porażka zastępuje go końcem
+  przerwy; udany przebieg i `resume()` zerują `pauseUntil` / `throttledUntil`, a zmiana czekająca na koniec przerwy (`kicked`)
+  idzie po `debounceMs`.
 - **T687** (06.12.2026, S-4) `Retry-After` w całości: zapytanie czeka w sobie najwyżej `RETRY_WAIT_MAX_S` = 120 s (jak
   dotąd); dłuższy kończy je od razu (przebieg nie stoi minut na „synchronizuję”), czas niesie `GraphError.retryAfterMs`
   (429 / 503) – przerwa harmonogramu = dłuższa z przerwy i `Retry-After`, najwyżej `RETRY_AFTER_MAX_MS` = 15 min (nagłówek
   godzin to usterka – następny przebieg usłyszy, ile czekać); w tym czasie i powrót do przodu czeka (`throttledUntil`).
   Pierwsza kopia, odczyt ICTTJ i wybór folderu – błąd od razu zamiast 4 × 120 s. `Retry-After` jako data HTTP – jak dotąd
-  pomijany (Graph podaje sekundy).
+  pomijany (Graph podaje sekundy). R1 G5: wczesny powrót tylko dla 429 / 503 – inny 5xx z `Retry-After` czeka najwyżej 120 s
+  i ponawia (jak dawniej). Pierwsza kopia z 429 / 503 i czasem (`askedWait`): `PhoneState.throttledUntil` – powrót do przodu
+  i sieć nie pytają przed nim; „Spróbuj ponownie” nieaktywny do tego czasu, obok „OneDrive prosi o przerwę – spróbuj po
+  HH:MM.” (`throttledText`: czas warszawski w górę do pełnej minuty).
 - **T688** (06.12.2026, T-3) E2E telefonu: `test` z `tests/e2e-mobile/page-errors.ts` – fixture `pageErrors` (`auto`)
   zbiera `pageerror` od otwarcia strony i na końcu testu żąda pustej listy; specyfikacje nie biorą wartości z
   `@playwright/test` (`tests/unit/e2e-mobile-errors.test.ts`); mechanizm sprawdza `phone-page-errors.spec.ts`
@@ -346,8 +357,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T693** (06.12.2026, U-7) Dostępność telefonu: `Toggle` w Ustawieniach telefonu z `aria-label` (słowa wiersza), pole
   godziny raportu wachty – „Godzina raportu wachty”, „zł” na pasku – `aria-label="Ukryj kwoty"`; arkusz filtrów Operacji
   (`role="dialog"`, `aria-modal`, nazwa z tytułu) i otwarty arkusz szybkiego wpisu („Szybki wpis”; zamknięty – bez roli)
-  z `useFocusTrap` (szybki wpis – tylko otwarty, przez `SheetTrap`). Pole folderu w `Connect.tsx` poza tym krokiem
-  (plik zmienia G5-1).
+  z `useFocusTrap` (szybki wpis – tylko otwarty, przez `SheetTrap`). Pole folderu w `Connect.tsx` – `aria-label="Folder
+  danych na OneDrive"` (R1 G5).
 - **T694** (06.12.2026, X-4, D112 Q12) Jedna liczba meldunków na telefonie: `PhoneInboxWatcher` publikuje do
   `store/inboxCount` liczbę meldunków, które telefon rozpatruje (`isPhoneKind`) – Mostek („N meldunków ›”) i licznik
   w menu czytają ją stamtąd, ekran mówi tę samą; meldunki komputera tylko w linii „Na komputerze: …” na końcu ekranu.
@@ -370,7 +381,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   co k-ty z ostatnim zawsze, ostatni wyrównany do prawej. Krzywa majątku (lightweight-charts – brak pustego miejsca przed
   pierwszym słupkiem, etykieta ucinana): puste tygodnie (whitespace, etykiety `''` przez `tickMarkFormatter`) przed
   pierwszym i tyle samo `rightOffset` za ostatnim – `leadWeeks` z szerokości pola wykresu, ponownie przy zmianie
-  rozmiaru; `data-left-room` dla testu.
+  rozmiaru; `data-left-room` dla testu. R1 G5: odczyt pod wykresem na pustych tygodniach przed pierwszym – pierwszy tydzień,
+  nie ostatni (`wealthShown`).
 - **T699** (06.12.2026, X-8, Q12) Tabele telefonu: `app/tableEdges.ts` (`installTableEdges` w `PhoneApp.mount`) – jeden
   obserwator `main table`: `data-more` (`left` / `right`) i `--first-col`; `phone.css` wygasza treść przy krawędzi,
   za którą jest więcej (maska; z lewej zza przyklejonej pierwszej kolumny). Tabela z miesiącami w kolumnach

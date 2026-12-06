@@ -119,7 +119,7 @@ export function WealthChart({
       chartRef.current = null
     }
   }, [points, marks, net, height, fill, hidden, compact])
-  const shown = compact ? (points.find((p) => p.date === at) ?? points.at(-1)) : undefined
+  const shown = compact ? wealthShown(points, at) : undefined
   const shownNet = compact && shown ? net?.find((p) => p.date === shown.date) : undefined
   return (
     <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
@@ -156,6 +156,16 @@ function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
       {label}
     </span>
   )
+}
+
+/**
+ * The week the phone's readout says: the one under the finger; on the empty weeks before the first (its label's room – T698) the first
+ * (review R1 of G5 – never the latest); none – the latest.
+ */
+export function wealthShown(points: readonly WealthPoint[], at: string | null): WealthPoint | undefined {
+  const first = points[0]
+  if (at != null && first && at < first.date) return first
+  return points.find((p) => p.date === at) ?? points.at(-1)
 }
 
 /** The room of the wealth curve's first (and last) week on the phone: half of its widest axis label (a year at 11 px) and a margin. */

@@ -49,6 +49,23 @@ function rememberPlan(list: readonly PlannedNotice[]): void {
   writeJson(PLANNED_KEY, keepPlanned(readJson(PLANNED_KEY), list, Date.now()))
 }
 
+/**
+ * The plan given to iOS and kept in the window's storage – not once signed out (review R1 of G5: a plan ending after signing out forgot
+ * its trace never writes it back).
+ */
+export function planAhead(list: readonly PlannedNotice[]): Promise<void> {
+  return planNotifications(list).then(
+    (kept) => {
+      if (kept) rememberPlan(list)
+    },
+    (e: unknown) => {
+      // The old plan may be cancelled already: none of it is counted on.
+      rememberPlan([])
+      console.warn('plan notifications', e)
+    }
+  )
+}
+
 /** The planned keys due soon: sent, for the notifier. */
 export function markPlannedDue(now = Date.now()): void {
   const keys = plannedDue(readJson(PLANNED_KEY), now + DUE_AHEAD_MS)
@@ -119,13 +136,7 @@ export function NoticePlanner(): null {
         started: fleet.started
         // Shown in the app already (an early opening's briefing): not again from iOS.
       }).filter((n) => !phoneHost().wasShown(n.key))
-      planNotifications(list)
-        .then(() => rememberPlan(list))
-        .catch((e: unknown) => {
-          // The old plan may be cancelled already: none of it is counted on.
-          rememberPlan([])
-          console.warn('plan notifications', e)
-        })
+      void planAhead(list)
     }, 1500)
     return () => clearTimeout(timer)
   }, [fleet, future, prefs, hidden, quiet, transactions, noSpend, tick])

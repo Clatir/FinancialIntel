@@ -49,7 +49,7 @@ function platform(withSecret = true): Platform {
     version: '1.22.0',
     kv: values(kv),
     ...(withSecret ? { secret: keychainKv() } : {}),
-    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
+    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, clearDelivered: async () => undefined, permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
     graphHttp: (req) => drive.http(req),
