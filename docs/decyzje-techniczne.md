@@ -154,7 +154,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   synchronizacji (raz na pobyt z przodu, `Ctx.outside`) i przy wysyłaniu; folder w ICTTJ – tekst komputera, nic nie
   wysłane ani pobrane, kopia zostaje. Nowa droga wysyłania musi wołać `checkOutside`. Pamięć `Ctx.outside` trzyma tylko
   „poza”; każde znalezisko ICTTJ ją unieważnia, także dla sprawdzeń w toku (`Ctx.inside`); odmowa zmiany folderu przez
-  granicę – osobny tekst `unsentText(n, true)`.
+  granicę – osobny tekst `unsentText(n, Ctx.found)` (folder w ICTTJ albo dziennik ICTTJ w samym folderze). Przebieg pyta
+  od nowa tuż przed wysłaniem (`beforePush` w `SyncScheduler`), gdy od jego sprawdzenia zmieniły się `turn` / `inside`.
 - **T627** (06.12.2026, M-3 a) Komputer odmawia też folderu z dziennikiem ICTTJ obok `fi.json` (otwieranie, podfolder,
   naprawa `fi.json`, folder kopii); `inspect` zostaje 'data'.
 - **T628** (06.12.2026, M-4) ICTTJ rozpoznawany po treści `journal.json` (`src/shared/ictj.ts`) jedną regułą na obu

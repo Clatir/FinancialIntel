@@ -27,6 +27,23 @@ Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy z `.claude/agents/`, g
 G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T699 · G6 (z G5 albo bez wersji) T700–T714.
 Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).
 
+### Grupa 1.24.1 – G1 pilne (U-1, U-2, E3-1, E2-1, H-5 + M-3 a + M-4; D112 Q7; T620–T628, 06.12.2026)
+
+- Zakres: patrz kontrakt niżej. Wykonawcy równolegle w 5 drzewach `/home/claude/wt/g1-N`: U-1 Opus xhigh (12 min), U-2
+  Sonnet high (4 min), E3-1 Opus max (16 min), E2-1 Opus max (18 min), H-5 Opus max (39 min); poprawki R1 (10 + 6 min),
+  R2 (15 min).
+- Testy: `npm test` 263 pliki, typecheck, build, E2E komputera, E2E telefonu (+ `phone-quick-keys`, `phone-yearplan`);
+  każda poprawka z testem czerwonym bez niej (mutacje).
+- **Przegląd:** R1 max (całość G1): 6 uwag – important 1 · pre_existing 1 · nit 4; poprawione 4 (pamięć „poza” po
+  odmowie ICTTJ, „Cofnij” całość albo nic, tekst odmowy przez ICTTJ, asercje testów prognozy, CHANGELOG – wyjątek E3-2),
+  na później 1. R2 max (poprawki R1): 2 uwagi – pre_existing 1 (wysyłka w toku do folderu ICTTJ – granica, poprawione:
+  `beforePush`) · nit 1 (tekst dla dziennika w samym folderze – poprawione). Dalszych rund nie ma (D103).
+- **Uwagi na później:** `ictjSetDir` / `reader.ts:45` mówią „brak pliku journal.json”, gdy plik jest, ale obcy;
+  wyszukiwarka i kopia ICTTJ na telefonie (`find.ts`, `copy.ts`) rozpoznają ICTTJ po samej nazwie; folder przeniesiony do
+  ICTTJ w trakcie samego wysyłania (między PUT) nie jest wykrywany; `quickAdd` w `PhoneHost` bez drugiej osłony
+  `!quickVisible`; sukces zapisu z arkusza na telefonie bez toastu „Szybki wpis” (stopka „Zapisano.”); kolumna planu
+  rocznego na telefonie szersza (134 px), martwe klasy `w-[…]` / `table-fixed` na telefonie.
+
 ### G1 – pilne (1.24.1) – kontrakt
 
 | Krok | Zakres | Wykonawca · przegląd | T |
