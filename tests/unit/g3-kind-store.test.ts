@@ -28,6 +28,7 @@ const ui = await import('../../src/renderer/store/ui')
 const guard = await import('../../src/renderer/store/guard')
 const ops = await import('../../src/renderer/features/operations/state')
 const { applyTitleRule } = await import('../../src/renderer/features/operations/titleRules')
+const { useBulkPreview } = await import('../../src/renderer/features/operations/bulkPreview')
 
 const AT = '2026-10-01T10:00:00.000Z'
 let seq = 0
@@ -206,5 +207,85 @@ describe('R1-2: edytor nie zmienia rodzaju zadokowanej operacji (T657, D112 Q3)'
     // The rule is kept for the next imports (its own toast, with „Cofnij”).
     expect(rules()).toHaveLength(before + 1)
     expect(lastToast().text).toBe('Reguła dla tytułu „ZASILENIE PORTFELA” zapamiętana na przyszłość.')
+  })
+})
+
+describe('R1 przeglądu G3: „Cofnij” zbiorczej zmiany rodzaju zostawia rodzaj zadokowanej od tego czasu (T657)', () => {
+  /** The words of „Cofnij” that left docked ones as they are (`undoKept`'s, the reason – the editor's refusal). */
+  const kept = (back: number, docked: number, changed = 0) =>
+    `${back ? `Cofnięte operacje: ${back}; ` : 'Nic nie cofnięto – '}zadokowane od tego czasu zostają, jak są: ${docked}${changed ? `; zmienione od tego czasu zostają, jak są: ${changed}` : ''}. ${REFUSAL}`
+
+  it('dwie operacje na „XTB”, jedną zadokowano po zmianie: ona zostaje XTB, druga wraca; licznik i powód', async () => {
+    const a = tx({ kind: 'expense', amount: -12000, counterparty: 'XTB' })
+    const b = tx({ kind: 'expense', amount: -8000, counterparty: 'XTB' })
+    load([a, b])
+    ops.tickOperations([a.id, b.id], true)
+    expect(await ops.applyBulk(ops.bulkPlan([a.id, b.id], { kind: 'kind', to: 'trading' }), 'na „XTB (konto tradingowe)”')).toBe(true)
+    const undo = lastToast().action!.run
+    dock('D5', a.id)
+    undo()
+    expect(current(a.id)).toMatchObject({ kind: 'trading', amount: -12000 })
+    expect(current(b.id)).toMatchObject({ kind: 'expense', amount: -8000 })
+    expect(Object.keys(data.useData.getState().records.dockings)).toEqual(['D5'])
+    expect(lastToast()).toMatchObject({ kind: 'info', text: kept(1, 1) })
+  })
+
+  it('jedyna operacja zadokowana po zmianie: odmowa jak w edytorze, rodzaj zostaje', async () => {
+    const t = tx({ kind: 'income', amount: 50000, bank: IN })
+    load([t])
+    ops.tickOperations([t.id], true)
+    await ops.applyBulk(ops.bulkPlan([t.id], { kind: 'kind', to: 'trading' }), 'na „XTB (konto tradingowe)”')
+    const undo = lastToast().action!.run
+    dock('D6', t.id)
+    undo()
+    expect(current(t.id)).toMatchObject({ kind: 'trading', amount: 50000 })
+    expect(lastToast()).toMatchObject({ kind: 'error', text: REFUSAL })
+  })
+
+  it('zadokowane i zmienione od tego czasu – każde policzone osobno; nic nie cofnięto', async () => {
+    const a = tx({ kind: 'expense', amount: -12000 })
+    const b = tx({ kind: 'expense', amount: -8000 })
+    const c = tx({ kind: 'expense', amount: -5000 })
+    load([a, b, c])
+    ops.tickOperations([a.id, b.id, c.id], true)
+    await ops.applyBulk(ops.bulkPlan([a.id, b.id, c.id], { kind: 'kind', to: 'trading' }), 'na „XTB (konto tradingowe)”')
+    const undo = lastToast().action!.run
+    dock('D7', a.id)
+    dock('D8', b.id)
+    data.updateRecord('transactions', c.id, (r) => ({ ...r, kind: 'income', amount: 5000 }))
+    undo()
+    expect([current(a.id).kind, current(b.id).kind, current(c.id).kind]).toEqual(['trading', 'trading', 'income'])
+    expect(lastToast()).toMatchObject({ kind: 'info', text: kept(0, 2, 1) })
+  })
+
+  it('zmiana bez rodzaju (data) – „Cofnij” zadokowanej od tego czasu przywraca jak dotąd', async () => {
+    const t = tx({ kind: 'trading', amount: 300000, accountId: XTB_WALLET_ACCOUNT_ID })
+    load([t])
+    ops.tickOperations([t.id], true)
+    await ops.applyBulk(ops.bulkPlan([t.id], { kind: 'shift', days: 1 }), '')
+    expect(current(t.id).date).toBe('2026-10-15')
+    const undo = lastToast().action!.run
+    dock('D9', t.id)
+    undo()
+    expect(current(t.id)).toMatchObject({ kind: 'trading', date: '2026-10-14' })
+    expect(toasts().map((x) => x.text)).not.toContain(REFUSAL)
+  })
+
+  it('reguła tytułu z historią: „Cofnij” zdejmuje regułę, zadokowana od tego czasu zostaje rodzajem reguły', async () => {
+    const a = tx({ date: '2024-03-01', kind: 'expense', amount: 1000, title: 'Zwrot od ubezpieczyciela' })
+    const b = tx({ date: '2025-03-01', kind: 'expense', amount: 1000, title: 'Zwrot od ubezpieczyciela' })
+    load([a, b])
+    const rules = () => data.useData.getState().fi!.settings.import.rules
+    const before = rules().length
+    applyTitleRule({ keyword: 'ubezpieczyciel', kind: 'income', direction: 'in', updateHistory: true })
+    useBulkPreview.getState().preview!.apply!()
+    await vi.waitFor(() => expect(current(b.id).kind).toBe('income'))
+    const undo = lastToast().action!.run
+    dock('D10', b.id)
+    undo()
+    expect(current(a.id)).toMatchObject({ kind: 'expense', amount: 1000 })
+    expect(current(b.id)).toMatchObject({ kind: 'income', amount: 1000 })
+    expect(rules()).toHaveLength(before)
+    expect(lastToast()).toMatchObject({ kind: 'info', text: kept(1, 1) })
   })
 })

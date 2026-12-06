@@ -296,6 +296,16 @@ function undoneNote(done: number, of: number): void {
 }
 
 /**
+ * A bulk change's „Cofnij” that left operations docked since with their kind (T657): counted apart from those changed
+ * since (`undoKept`'s words), with the editor's reason. One alone, nothing else – the editor's refusal itself.
+ */
+function dockedKindKept(back: number, docked: number, changed: number): void {
+  if (!back && !changed && docked === 1) return toast(DOCKED_KIND_REFUSAL, 'error')
+  const more = changed ? `; zmienione od tego czasu zostają, jak są: ${changed}` : ''
+  toast(`${back ? `Cofnięte operacje: ${back}; ` : 'Nic nie cofnięto – '}zadokowane od tego czasu zostają, jak są: ${docked}${more}. ${DOCKED_KIND_REFUSAL}`, 'info', 8000)
+}
+
+/**
  * Who finances the ticked expenses (D80 g, D83): a household member (not my cost, not the energy's), their gift, several
  * people (each operation's amount split so) or me again. A split receipt keeps its lines (each says it) – skipped, as
  * other kinds of operations; a shared purchase takes the new financing.
@@ -839,6 +849,9 @@ export async function applyBulk(read: BulkPlan, what = '', opts: BulkApplyOption
   const change = plan.change
   const undo = () => {
     const now = useData.getState().records.transactions
+    // Docked since the change (T657): its kind is never taken back – it stays, counted and said (`dockedKindKept`).
+    let docked: ReadonlySet<string> | null = null
+    let refused = 0
     const back = pairs.flatMap(({ before, after, fields }) => {
       // Written by a newer version since (B67): this one never writes it – it stays, counted with the ones changed since.
       if (now[before.id]?.readOnly) return []
@@ -851,6 +864,10 @@ export async function applyBulk(read: BulkPlan, what = '', opts: BulkApplyOption
       }
       const cur = now[before.id]?.record as Record<string, unknown> | undefined
       if (!cur || !fields.every((k) => deepEqual(cur[k], (after as Record<string, unknown>)[k]))) return []
+      if (fields.includes('kind') && (docked ??= dockedIds()).has(before.id)) {
+        refused++
+        return []
+      }
       const out: Record<string, unknown> = { ...cur }
       for (const k of fields) {
         const v = (before as Record<string, unknown>)[k]
@@ -860,7 +877,8 @@ export async function applyBulk(read: BulkPlan, what = '', opts: BulkApplyOption
       return [out as Transaction]
     })
     replaceRecords('transactions', back)
-    undoneNote(back.length, pairs.length)
+    if (refused) dockedKindKept(back.length, refused, pairs.length - back.length - refused)
+    else undoneNote(back.length, pairs.length)
     opts.undoMore?.()
   }
   toast(`${bulkLabel(plan.change)}${what ? ` ${what}` : ''}: ${n} ${plural(n, 'operacja', 'operacje', 'operacji')}${tail}${opts.note ?? ''}.`, 'success', 8000, { label: 'Cofnij', run: undo })
