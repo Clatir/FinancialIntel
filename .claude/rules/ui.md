@@ -26,6 +26,9 @@ paths:
 - Kwoty zawsze przez `plnText` / `signedPln` (maskowanie przy ukrytych kwotach – flaga ustawiana przy każdym renderze,
   nic nie jest memoizowane) i `formatPln`; liczebniki przez `plural` / `countLabel`.
 - Selektory zustand zwracają prymitywy albo istniejące referencje (nowy obiekt w selektorze = pętla renderów).
+- Globalne części okna poza ekranem (okna, paleta, pytania, toasty, pasek – w `App.tsx` i `Shell.tsx` telefonu) każda
+  w `WindowBoundary` z wpisem w `windowGuards.ts` (T707): błąd widoku zamyka ją w jej sklepie (`onClose`) z toastem, bez
+  zamknięcia – ukryta do zmiany `resetKey`. Nowa globalna część – nowy wpis i granica (`g6-2-window-wiring.test.ts`).
 - Długie listy po 100 (`ShowMore`), wiersze w `memo`; okna przez `Modal` (portal ze stosem, Esc zamyka wierzchnie).
   Fokus uwięziony w oknie i wraca po zamknięciu (`useFocusTrap`, T442) – własna nakładka (paleta, F1) też go używa.
 - Usunięcia i zmiany zbiorcze z „Cofnij”; przy ważnych rekordach `HistoryButton`.

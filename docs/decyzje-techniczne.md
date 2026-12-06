@@ -419,3 +419,24 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `actions: read` – `same-tree`); każda akcja przypięta do pełnego SHA z komentarzem wersji (te same commity co dotychczasowe
   tagi: checkout v5.1.0, setup-node v5.0.0, upload-artifact v4.6.2, download-artifact v4.3.0; podbicie = nowy SHA i
   komentarz); `actions/checkout` w jobie z zapisem z `persist-credentials: false` (gh bierze `GH_TOKEN`).
+- **T705** (06.12.2026, M-1) Kanały historii (`historyList` / `Read` / `Deleted` / `Keep` / `Restore` – okno przez IPC
+  i telefon przez `PhoneHost`) sprawdza `DataStore` przed jakimkolwiek plikiem: rodzaj tylko z `COLLECTIONS` + `fi`
+  (`historyDeleted` – bez `fi`), id `[0-9A-Za-z_-]{1,64}` (też `record.id` w `historyKeep`), powód z listy
+  `HistoryReason` (część nazwy pliku); inaczej `HistoryRequestError` („Odmowa: nieznany rodzaj wpisu w historii.” itd.).
+  `RecordHistory.dir()` i `deleted()` odmawiają tak samo (obrona w głąb; `snapshot` – wersja niezapisana, w logu). Nazwa
+  wersji spoza wzorca – jak dotąd brak wersji (`null`), nie błąd.
+- **T706** (06.12.2026, M-7) Kosz nigdy nie przechodzi w usunięcie na stałe: `moveToBin` (`main/datastore/trash.ts`)
+  ponawia `shell.trashItem` po 250 / 750 / 1500 ms (plik chwilowo trzymany – OneDrive, antywirus), plik, którego już nie
+  ma – nic do przeniesienia; Kosz, który dalej odmawia (dysk sieciowy, wymienny, za długa ścieżka), zostawia plik
+  z `TrashRefusedError`: „Nie udało się przenieść pliku <nazwa> do Kosza – plik został w folderze (dysk bez Kosza albo
+  plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.” `discardCopy` przekazuje go
+  bez opakowania. Bezpieczniej niż „usunięty na stałe” ze słowem: plik problemu (uszkodzony, nowszej wersji) nie ma wersji
+  w historii; na dysku bez Kosza konflikt rozstrzyga się usunięciem kopii w Eksploratorze.
+- **T707** (06.12.2026, R2-4) Globalne części okna poza granicą ekranu – na komputerze pasek nad ekranem, paski
+  komunikatów, paleta, dokowanie, awans, pytanie o zamrożenie, stan w zasobniku, panele mostka w osobnych oknach,
+  ściągawka, zmiany z drugiego komputera, „Zmienić operację?”, toasty; na telefonie te z nich, które ma – każda we własnej
+  `WindowBoundary` (`app/WindowBoundary.tsx`, wpisy `app/windowGuards.ts`). Błąd widoku: zamknięcie w jej sklepie (jak
+  „×” / „Anuluj” / „Później”), toast „<część> zamknięta po błędzie widoku (<przyczyna>). Dane na dysku nie zostały
+  naruszone.” i rysowanie od nowa; część, która pada znowu przed dobrym narysowaniem, zostaje schowana (bez pętli, bez
+  drugiego toastu); bez zamknięcia (pasek, paski komunikatów, zasobnik, panele) – schowana, pasek i paski wracają ze
+  zmianą ekranu (`resetKey`). Przycięcie notatki ICTTJ (sam wyzwalacz) – poza krokiem.

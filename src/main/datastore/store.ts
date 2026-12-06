@@ -30,7 +30,8 @@ import { SCHEMA_VERSION, type SettingsFile } from '@shared/schema'
 import { atomicFailure, dataRootOf, mkdirWithin, pathExists, removeFile, sha1, withRetry, writeFileAtomic } from './atomic'
 import { mapLimit, walkFiles } from './fsutil'
 import { ReadTracker, type LoadProgress, type LoadStats } from './progress'
-import { HISTORY_DIR, RecordHistory } from './history'
+import { HISTORY_DIR, historyCollectionOf, historyIdOf, historyKindOf, historyReasonOf, RecordHistory } from './history'
+import { TrashRefusedError } from './trash'
 import { isDataFile } from './backup'
 import type { BackupData } from './restore'
 import { diskSource, writeZipFile, zipFolder, type ZipResult, type ZipSource } from './zip'
@@ -2172,6 +2173,8 @@ export class DataStore {
         await this.opts.trash(this.abs(conflict.copy.relPath))
       } catch (e) {
         await this.history.drop(kept)
+        // The bin's refusal says itself what happened and what to do (M-7, T706) – never inside another sentence.
+        if (e instanceof TrashRefusedError) throw e
         throw new Error(`Nie udało się przenieść kopii ${conflict.copy.relPath} do Kosza (zajęta przez inny program?) – spróbuj ponownie. ${plainError((e as Error).message)}`)
       }
       this.files.delete(conflict.copy.relPath)
@@ -2192,32 +2195,41 @@ export class DataStore {
 
   // ---------------------------------------------------------------- history
 
-  historyList(kind: HistoryKind, id: string): Promise<HistoryEntry[]> {
-    return this.history.list(kind, id)
+  // The history's calls of the window (IPC) and of the phone's api: what they name is checked first (review M-1, T705) –
+  // a kind, an id or a reason that is no plain one of the folder is refused with `HistoryRequestError` (a version's name
+  // that is not a plain one is no version – `RecordHistory.read`).
+
+  async historyList(kind: HistoryKind, id: string): Promise<HistoryEntry[]> {
+    return this.history.list(historyKindOf(kind), historyIdOf(id))
   }
 
-  historyRead(kind: HistoryKind, id: string, file: string): Promise<unknown> {
-    return this.history.read(kind, id, file)
+  async historyRead(kind: HistoryKind, id: string, file: string): Promise<unknown> {
+    return this.history.read(historyKindOf(kind), historyIdOf(id), file)
   }
 
   async historyDeleted(collection: Collection): Promise<Array<HistoryEntry & { id: string; record: unknown }>> {
+    const c = historyCollectionOf(collection)
     // The records there at one moment, under the lock; the history read outside it (W19) – no save waits for it.
-    const existing = await this.mutex.run(async () => new Set(this.buildViews().records[collection].keys()))
-    return this.history.deleted(collection, existing)
+    const existing = await this.mutex.run(async () => new Set(this.buildViews().records[c].keys()))
+    return this.history.deleted(c, existing)
   }
 
   /** Keep a version that is dropped without ever being written (local edits discarded when merging). */
   async historyKeep(kind: HistoryKind, record: unknown, reason: HistoryReason): Promise<void> {
+    const k = historyKindOf(kind)
+    const why = historyReasonOf(reason)
+    historyIdOf(record && typeof record === 'object' ? (record as { id?: unknown }).id : undefined)
     if (this.status().readOnly) return
-    if (!record || typeof record !== 'object') return
-    await this.history.snapshot(kind, record as AnyRecord, reason)
+    await this.history.snapshot(k, record as AnyRecord, why)
   }
 
   /**
    * Make a kept version current again: the current version (if any) is kept first, the old one is written with a
    * new updatedAt at its canonical path (a deleted record comes back).
    */
-  historyRestore(kind: HistoryKind, id: string, file: string): Promise<{ change: ChangeSet | null; fi: SettingsFile | null }> {
+  async historyRestore(kind: HistoryKind, id: string, file: string): Promise<{ change: ChangeSet | null; fi: SettingsFile | null }> {
+    historyKindOf(kind)
+    historyIdOf(id)
     return this.writing(async () => {
       const old = await this.history.read(kind, id, file)
       if (!old) throw new Error('Tej wersji nie ma już w historii (mogła zostać usunięta na innym komputerze).')

@@ -63,6 +63,10 @@ paths:
   wyjście z aplikacji – w limicie wyjścia (`quitBy`; proces kończy się zaraz potem, usunięcie w tle by nie doszło). Błąd
   heartbeatu nie jest połykany – w logu na początku i końcu serii, seria per folder (zamknięcie ją kończy).
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
+  Kosz (`moveToBin`, `datastore/trash.ts`, T706) nigdy nie przechodzi w usunięcie na stałe: plik chwilowo trzymany –
+  ponowienia, Kosz odmawia (dysk bez Kosza) – plik zostaje, `TrashRefusedError` mówi to sam (`discardCopy` go nie opakowuje).
+- Kanały historii (okno i telefon) wołają `DataStore.history*` – rodzaj tylko kolekcja albo `fi`, id i powód zwykłe
+  (`historyKindOf` / `historyIdOf` / `historyReasonOf`, `HistoryRequestError`, T705); `RecordHistory.dir()` odmawia też.
 - **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt
   z `withRetry`; ten sam `stat` nic nie mówi, gdy plik ma zniknąć – usunięcie, przywrócenie, stary plik zmiany daty – albo
   czas pliku jest zgrubny, `coarseTime`: wtedy też odczyt i hash; tak samo `loadFile` – plik zgłoszony przez obserwatora

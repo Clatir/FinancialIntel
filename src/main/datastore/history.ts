@@ -10,7 +10,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { HistoryEntry, HistoryReason } from '@shared/api'
-import type { FileKind } from '@shared/paths'
+import { COLLECTIONS, type Collection, type FileKind } from '@shared/paths'
 import { plainError } from '@shared/plainError'
 import { removeFile, withRetry, writeFileAtomic } from './atomic'
 import { mapLimit } from './fsutil'
@@ -36,6 +36,52 @@ interface SnapshotFile {
 type DeletedVersion = HistoryEntry & { id: string; record: SnapshotFile['record'] }
 
 const safeId = (id: string) => id.replace(/[^0-9A-Za-z_-]/g, '')
+
+/**
+ * A history's call named with what is not the folder's (review M-1, T705): a kind that is no collection nor the settings
+ * (`../transactions` – a path out of `.history/`), an id or a reason that is no plain name. Refused before any file is read
+ * or written – the window's IPC and the phone's api call the history with what they were given.
+ */
+export class HistoryRequestError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'HistoryRequestError'
+  }
+}
+
+const KINDS: ReadonlySet<unknown> = new Set<FileKind>([...COLLECTIONS, 'fi'])
+const COLLECTION_SET: ReadonlySet<unknown> = new Set<Collection>(COLLECTIONS)
+/** The letters `safeId` keeps: no dot, no slash – never a step out of the record's folder. */
+const PLAIN_ID = /^[0-9A-Za-z_-]{1,64}$/
+const VERSION_FILE = /^[0-9A-Za-z_.-]+\.json$/
+const REASONS: Record<HistoryReason, true> = { edit: true, delete: true, restore: true, import: true, merge: true, discarded: true, undo: true }
+
+const UNKNOWN_KIND = 'Odmowa: nieznany rodzaj wpisu w historii.'
+
+/** A kind of the history from outside: a collection or the settings, else refused (M-1). */
+export function historyKindOf(kind: unknown): FileKind {
+  if (!KINDS.has(kind)) throw new HistoryRequestError(UNKNOWN_KIND)
+  return kind as FileKind
+}
+
+/** A collection from outside (the deleted ones – the settings have none), else refused (M-1). */
+export function historyCollectionOf(collection: unknown): Collection {
+  if (!COLLECTION_SET.has(collection)) throw new HistoryRequestError(UNKNOWN_KIND)
+  return collection as Collection
+}
+
+/** A record's id from outside: letters, digits, „_” and „-” only (a ULID, `fi`), else refused (M-1). */
+export function historyIdOf(id: unknown): string {
+  if (typeof id !== 'string' || !PLAIN_ID.test(id)) throw new HistoryRequestError('Odmowa: niepoprawny identyfikator wpisu w historii.')
+  return id
+}
+
+/** Why a version is kept, from outside: one of the reasons, else refused – it is a part of the file's name (M-1). */
+export function historyReasonOf(reason: unknown): HistoryReason {
+  if (typeof reason !== 'string' || !Object.hasOwn(REASONS, reason)) throw new HistoryRequestError('Odmowa: nieznany powód wersji w historii.')
+  return reason as HistoryReason
+}
+
 /**
  * A folder or a file of the history not there (never made, gone meanwhile) or no version (a folder named as one) – unlike
  * one there but not readable now (T674).
@@ -75,8 +121,9 @@ export class RecordHistory {
     private readonly failed?: (e: unknown) => void
   ) {}
 
+  /** A record's folder of versions; a kind not the folder's throws (M-1, T705) – every read and write of a record goes here. */
   private dir(kind: FileKind, id: string): string {
-    return join(this.root, HISTORY_DIR, kind, safeId(id))
+    return join(this.root, HISTORY_DIR, historyKindOf(kind), safeId(id))
   }
 
   /**
@@ -207,7 +254,7 @@ export class RecordHistory {
 
   /** The stored record of one version; null when the file is gone or unreadable. */
   async read(kind: FileKind, id: string, file: string): Promise<SnapshotFile['record'] | null> {
-    if (!/^[0-9A-Za-z_.-]+\.json$/.test(file)) return null
+    if (!VERSION_FILE.test(file)) return null
     return (await this.readFile(this.dir(kind, id), file))?.record ?? null
   }
 
@@ -219,7 +266,7 @@ export class RecordHistory {
    * the user's deleted rows of the bank back as new ones.
    */
   async deleted(kind: FileKind, existing: ReadonlySet<string>): Promise<DeletedVersion[]> {
-    const base = join(this.root, HISTORY_DIR, kind)
+    const base = join(this.root, HISTORY_DIR, historyKindOf(kind))
     const rel = `${HISTORY_DIR}/${kind}`
     let ids: string[]
     try {

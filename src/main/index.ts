@@ -23,6 +23,7 @@ import { importBackup, listBackups, manualBackup, runBackups, type DataSource } 
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
 import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
 import { describeProgress, untilAborted } from './datastore/progress'
+import { moveToBin } from './datastore/trash'
 import { htmlToPdf } from './export/pdf'
 import { writeXlsx } from './export/xlsx'
 import type { XlsxSheet } from '@shared/export/xlsx'
@@ -398,14 +399,12 @@ async function conflictDecision(s: DataStore, decide: () => Promise<ChangeSet | 
   }
 }
 
-async function trash(absPath: string): Promise<void> {
-  try {
-    await shell.trashItem(absPath)
-  } catch {
-    // Removable or network drives may have no recycle bin; a file held for a moment (OneDrive, an antivirus) – retried
-    // (`fs.rm` retries only recursive removals by itself).
-    await withRetry(() => fs.rm(absPath, { force: true }))
-  }
+/**
+ * A problem file or a conflict's copy to the bin (review M-7, T706): a file held for a moment (OneDrive, an antivirus) is tried
+ * again; one the bin never takes (a drive without a bin) stays in the folder with `TrashRefusedError` – never removed for good.
+ */
+function trash(absPath: string): Promise<void> {
+  return moveToBin(absPath, (p) => shell.trashItem(p))
 }
 
 /** The daily backup in progress (one at a time). */

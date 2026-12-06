@@ -48,6 +48,8 @@ import { cx } from '../components/ui'
 import { PageBar } from './PageBar'
 import { Banners } from './Banners'
 import { ErrorBoundary } from './ErrorBoundary'
+import { WindowBoundary } from './WindowBoundary'
+import { WINDOW_GUARDS } from './windowGuards'
 import { ShortcutsHelp } from './ShortcutsHelp'
 import { initPresence } from '../store/presence'
 
@@ -345,8 +347,13 @@ function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) 
     <div className="flex h-full" data-amounts={hideAmounts ? 'hidden' : 'shown'}>
       <SideMenu route={route} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <PageBar />
-        <Banners />
+        {/* Outside the screen's boundary, each part in its own (R2-4, T707): one failing is closed or hidden, said in a toast. */}
+        <WindowBoundary {...WINDOW_GUARDS.pageBar} resetKey={route.page}>
+          <PageBar />
+        </WindowBoundary>
+        <WindowBoundary {...WINDOW_GUARDS.banners} resetKey={route.page}>
+          <Banners />
+        </WindowBoundary>
         {/* isolate: z-indexes inside a page (chart layers) stay under the bar's menus */}
         <main className="isolate min-h-0 flex-1 animate-fade-in" key={route.page}>
           <ErrorBoundary onReset={() => navigate({ page: 'bridge' })} onBridge={route.page === 'bridge'}>
@@ -354,18 +361,38 @@ function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) 
           </ErrorBoundary>
         </main>
       </div>
-      <CommandPalette />
-      <DockingDialog />
-      <GameCelebrations />
+      <WindowBoundary {...WINDOW_GUARDS.palette}>
+        <CommandPalette />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.docking}>
+        <DockingDialog />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.celebration}>
+        <GameCelebrations />
+      </WindowBoundary>
       {/* Days without the bank's data due to freeze (AP-14): asked before they freeze. */}
-      <FreezeQuestion />
-      <TrayStatus />
-      <BridgeDetachHost />
-      <ShortcutsHelp />
-      <RemoteChangesDialog />
+      <WindowBoundary {...WINDOW_GUARDS.freeze}>
+        <FreezeQuestion />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.tray}>
+        <TrayStatus />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.detached}>
+        <BridgeDetachHost />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.shortcuts}>
+        <ShortcutsHelp />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.remote}>
+        <RemoteChangesDialog />
+      </WindowBoundary>
       {/* „Zmienić operację?” – kept when its editor is left (AP-8). */}
-      <GuardDialog />
-      <Toasts />
+      <WindowBoundary {...WINDOW_GUARDS.guard}>
+        <GuardDialog />
+      </WindowBoundary>
+      <WindowBoundary {...WINDOW_GUARDS.toasts}>
+        <Toasts />
+      </WindowBoundary>
     </div>
   )
 }
