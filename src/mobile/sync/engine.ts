@@ -19,6 +19,10 @@
  *
  * The review R3 of 1.22.0: a push sends the changes first, the removals after them – none of a data file while a data file's upload
  * was refused in it (`held`; the phone's presence refused holds nothing back); an upload's 404 is that upload's refusal at once.
+ *
+ * 1.24.2 (the review of 1.24.0): an upload OneDrive took and answered 5xx, tried again by the client and refused, is this phone's
+ * own (T637–T638); a copy made before 1.22.0 gets its hashes (`base` – T639); a record removed on a computer and changed here
+ * stays removed, the change kept as a copy (D112 Q1, as RegulatedDay D885 – T640–T641).
  */
 import { isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
@@ -183,7 +187,7 @@ export class RootGoneError extends Error {
 export interface PullResult {
   /** Paths written or removed here (relative to the data folder). */
   changed: string[]
-  /** Copies made of this phone's changes that met the computer's. */
+  /** Copies made of this phone's changes that met the computer's – its change or its removal (D112 Q1). */
   copies: string[]
   /** Files OneDrive refused to give (the rest came; they are asked for again in the next pull – T573). */
   failed: FailedFile[]
@@ -245,6 +249,12 @@ export class SyncEngine {
     for (const e of this.d.vfs.entriesUnder(MIRROR)) {
       const rel = relOf(e.path)
       if (rel && e.meta) this.byId.set(e.meta.id, rel)
+      // A copy made before 1.22.0 kept no hash of the content (T639 – review of 1.24.0 S-7): without it a version there whose tag
+      // alone changed (a rename there and back) was another device's – a removal made here came back, a change became a copy. A
+      // record or the settings in step with OneDrive (no change here) has OneDrive's content: its hash is the base. Once (memory
+      // at once; its IndexedDB write goes with the next ones, the run's `flushed` waits for it); a change made before the update
+      // keeps none (its base is OneDrive's content, not known here).
+      if (rel && e.meta && e.dirty === 0 && e.data && e.base == null && isDataFile(rel)) void memoryFirst(this.d.vfs.setBase(e.path, sha1Hex(e.data))).catch(() => undefined)
     }
     this.paths.clear()
   }
@@ -359,13 +369,34 @@ export class SyncEngine {
     await memoryFirst(this.d.vfs.applyRemote(abs, bytes, meta, baseOf(rel, bytes)))
   }
 
-  /** A file gone from OneDrive: gone here too – unless changed here since (it goes up again as a new file). */
-  private async dropRemote(rel: string): Promise<void> {
+  /**
+   * A file gone from OneDrive: gone here too. A record or the settings changed here since (D112 Q1, T640 – review of 1.24.0 Z-1,
+   * as RegulatedDay D885): the removal stands – this phone's version is kept as a copy beside it (`…-telefon-<czas>.json`, in
+   * `copies`), Synchronizacja on the computer shows it (its original missing) and the choice is made there; the record never goes
+   * up again unseen (a removed duplicate would count again). A change whose content is the version it was made on (`base` –
+   * saved as it was) is none: no copy. The phone's own files (presence) changed here go up again as new files.
+   */
+  private async dropRemote(rel: string, copies: string[]): Promise<void> {
     const abs = absOf(rel)
     const e = this.d.vfs.get(abs)
     if (!e) return
+    if (e.dirty > 0 && e.data && !isDataFile(rel)) {
+      if (e.meta) this.byId.delete(e.meta.id)
+      return memoryFirst(this.d.vfs.setMeta(abs, null))
+    }
+    if (e.dirty > 0 && e.data && sha1Hex(e.data) !== e.base) {
+      const copy = this.copyPath(rel)
+      const kept = this.d.vfs.writeFile(absOf(copy), e.data)
+      // The copy in memory before the record goes (one refused – the record stays changed here, the run fails with it).
+      if (!this.d.vfs.get(absOf(copy))) return memoryFirst(kept)
+      copies.push(copy)
+      if (e.meta) this.byId.delete(e.meta.id)
+      // Laid in one turn, the IndexedDB writes awaited after (RD P-10, as `takeRemote`).
+      await memoryFirst(Promise.all([kept, this.d.vfs.applyRemote(abs, null, null)]).then(() => undefined))
+      return
+    }
     if (e.meta) this.byId.delete(e.meta.id)
-    await memoryFirst(e.dirty > 0 && e.data ? this.d.vfs.setMeta(abs, null) : this.d.vfs.applyRemote(abs, null, null))
+    await memoryFirst(this.d.vfs.applyRemote(abs, null, null))
   }
 
   /**
@@ -556,9 +587,12 @@ export class SyncEngine {
     const dropped = [...removals].filter((rel) => mirrored(rel) || this.d.vfs.get(absOf(rel)))
     for (let i = 0; i < dropped.length; i += BATCH) {
       const batch = dropped.slice(i, i + BATCH)
+      const before = copies.length
       await this.write(batch, async () => {
-        for (const rel of batch) await this.dropRemote(rel)
+        for (const rel of batch) await this.dropRemote(rel, copies)
       })
+      // The copies of changes made here to files removed there (D112 Q1) are read by the store too.
+      if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
       changed.push(...batch)
     }
 
@@ -605,7 +639,7 @@ export class SyncEngine {
           const { rel } = batch[k]!
           // The tags of the version read (written there after the delta listed it – its own, T572).
           if (typeof read === 'object') await this.takeRemote(rel, read.bytes, metaOf(read.item), copies)
-          else if (read === 'gone' && replaced.has(rel)) await this.dropRemote(rel)
+          else if (read === 'gone' && replaced.has(rel)) await this.dropRemote(rel, copies)
         }
       })
       // The copies made in this batch are read by the store too.
@@ -734,10 +768,14 @@ export class SyncEngine {
       void memoryFirst(this.d.vfs.markSynced(abs, e.dirty, meta, hash)).catch(() => undefined)
       return
     }
-    // Refused (412, 409, 404): this upload never landed – the earlier ones whose answers were lost stay what this phone sent.
-    refused()
+    // Refused (412, 409, 404): sent once, this upload never landed – the earlier ones whose answers were lost stay what this phone
+    // sent. Sent again by the client after OneDrive's 5xx (T637–T638, review of 1.24.0 T-1 = S-3): OneDrive may have taken the
+    // first sending and refused the second over the old version – its hash stays among the sent until OneDrive's version is read
+    // (`resolveConflict`): this phone's own – no copy, a change made since goes over it; another device's – a copy (`takeRemote`
+    // clears the list either way); nothing there – out of the list.
+    if (!res.resent || res.status === 404) refused()
     if (res.status === 404) throw new GraphError(404, 'itemNotFound', `Nie udało się wysłać ${rel} – brak folderu na OneDrive.`)
-    await this.resolveConflict(rel, copies, again)
+    await this.resolveConflict(rel, copies, again, refused)
   }
 
   /**
@@ -745,11 +783,23 @@ export class SyncEngine {
    * record's version this phone's own (T572) – the change stays over it and is sent again at once (once – a second refusal
    * waits for the next run).
    */
-  private async resolveConflict(rel: string, copies: string[], again: boolean): Promise<void> {
+  private async resolveConflict(rel: string, copies: string[], again: boolean, refused: () => void): Promise<void> {
     const abs = absOf(rel)
     const remote = await this.d.graph.itemUnder(this.rootId, rel)
     if (!remote) {
-      // Gone there meanwhile: this phone's version goes up as a new file next time.
+      const now = this.d.vfs.get(abs)
+      if (now?.meta && isDataFile(rel)) {
+        // Removed there since it was taken here (a computer removed it, the pull has not said so yet – the push goes first when
+        // the app leaves): as the pull takes a removal (D112 Q1, T641) – a change made here kept as a copy beside it. Not when the
+        // data folder itself went meanwhile (nothing under it is found either): every change waits for it, none taken for removed.
+        if (!(await this.d.graph.item(this.rootId))) throw new RootGoneError()
+        const before = copies.length
+        await this.write([rel], () => this.dropRemote(rel, copies))
+        if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
+        return
+      }
+      // Never there (made here, gone there meanwhile): this upload never landed – it goes up as a new file next time.
+      refused()
       await memoryFirst(this.d.vfs.setMeta(abs, null))
       return
     }

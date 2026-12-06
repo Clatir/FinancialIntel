@@ -7,11 +7,11 @@ import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
 import { NetworkError } from '../../src/mobile/sync/http'
-import { MIRROR, SyncEngine, mirrored } from '../../src/mobile/sync/engine'
+import { MIRROR, RootGoneError, SyncEngine, mirrored } from '../../src/mobile/sync/engine'
 import type { ChangeSet } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { newId } from '@shared/ids'
-import { recordRelPath } from '@shared/paths'
+import { detectConflictName, recordRelPath } from '@shared/paths'
 import { serializeRecord } from '@shared/records'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, goalSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
 import { FakeDrive } from './fakeGraph'
@@ -287,17 +287,20 @@ describe('telefon: zmiany z telefonu na OneDrive', () => {
     expect((await store.snapshot()).records.transactions.map((e) => e.record.id)).toEqual([s.t.id])
   })
 
-  it('usunięty na komputerze, zmieniony na telefonie: zostaje i wraca na OneDrive jako nowy plik', async () => {
+  it('usunięty na komputerze, zmieniony na telefonie (D112 Q1): nie wraca – zmiana telefonu obok jako kopia (więcej niżej)', async () => {
     await s.engine.pull()
     const store = new DataStore(MIRROR, { machineName: 'iPhone' })
     await store.open()
     const rel = recordRelPath('transactions', s.t)
     await store.saveRecord('transactions', { ...s.t, amount: -11 })
     s.drive.remove(`${FOLDER}/${rel}`)
-    await s.engine.pull()
-    expect(JSON.parse(local(rel)!)).toMatchObject({ amount: -11 })
+    const pulled = await s.engine.pull()
+    const copy = rel.replace(/\.json$/, '-telefon-20261021T101500Z.json')
+    expect(pulled.copies).toEqual([copy])
+    expect(local(rel)).toBeNull()
     await s.engine.push()
-    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -11 })
+    expect(s.drive.read(`${FOLDER}/${rel}`)).toBeNull()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${copy}`)!)).toMatchObject({ id: s.t.id, amount: -11 })
   })
 
   it('obecność telefonu zawsze nadpisuje swój plik; folder nowego roku powstaje, gdy go brak', async () => {
@@ -383,5 +386,148 @@ describe('telefon: sieć i Graph', () => {
     s.drive.log.length = 0
     expect((await engine.pull()).changed).toEqual([])
     expect(s.drive.log.filter((l) => l.includes('__download'))).toEqual([])
+  })
+})
+
+describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na komputerze, zmieniony na telefonie', () => {
+  const STAMP = '20261021T101500Z'
+  let store: DataStore
+  let engine: SyncEngine
+  let rel: string
+  let copy: string
+
+  beforeEach(async () => {
+    await s.engine.pull()
+    store = new DataStore(MIRROR, { machineName: 'iPhone' })
+    await store.open()
+    engine = await engineFor(s, async (rels, write) => void (await store.applyExternal(rels, write)))
+    rel = recordRelPath('transactions', s.t)
+    copy = rel.replace(/\.json$/, `-telefon-${STAMP}.json`)
+  })
+
+  /** The phone (offline): the operation changed. The computer: the operation removed (a duplicate after an import). */
+  const changedHereRemovedThere = async (remove: () => void = () => s.drive.remove(`${FOLDER}/${rel}`)): Promise<void> => {
+    await store.saveRecord('transactions', { ...s.t, amount: -11 })
+    remove()
+  }
+
+  /** What the user sees after the runs: the record stays removed everywhere, the phone's change is a conflict copy beside it. */
+  const removedWithCopy = async (): Promise<void> => {
+    // OneDrive: no record, the copy beside its place – what the computer's Synchronizacja lists (`detectConflictName`).
+    expect(s.drive.read(`${FOLDER}/${rel}`)).toBeNull()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${copy}`)!)).toMatchObject({ id: s.t.id, amount: -11 })
+    expect(detectConflictName(copy)).toMatchObject({ kind: 'transactions', canonicalPath: rel })
+    // The phone: the operation no longer counts; one conflict – the copy without its original (as the computer shows it).
+    const snap = await store.snapshot()
+    expect(snap.records.transactions.map((e) => e.record.id)).not.toContain(s.t.id)
+    expect(snap.conflicts).toHaveLength(1)
+    expect(snap.conflicts[0]).toMatchObject({ type: 'copy', id: copy, canonical: { relPath: rel, record: null, error: 'Brak pliku oryginalnego' } })
+    expect(snap.conflicts[0]!.copy.record).toMatchObject({ id: s.t.id, amount: -11 })
+    expect(engine.pending()).toBe(0)
+    // Nothing comes back with the next runs.
+    const again = await engine.pull()
+    expect(again.copies).toEqual([])
+    expect((await engine.push()).copies).toEqual([])
+    expect(s.drive.read(`${FOLDER}/${rel}`)).toBeNull()
+    expect(local(rel)).toBeNull()
+  }
+
+  it('delta: pobranie robi kopię -telefon- (w wyniku – stan synchronizacji ją mówi), rekord znika z telefonu i nie wraca na OneDrive', async () => {
+    await changedHereRemovedThere()
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([copy])
+    expect(local(rel)).toBeNull()
+    expect(JSON.parse(local(copy)!)).toMatchObject({ amount: -11 })
+    const pushed = await engine.push()
+    expect(pushed.failed).toEqual([])
+    await removedWithCopy()
+  })
+
+  it('pełna lista (link delty wygasł – 410): to samo', async () => {
+    await changedHereRemovedThere()
+    s.drive.expireBefore = Number.MAX_SAFE_INTEGER
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([copy])
+    s.drive.expireBefore = 0
+    await engine.push()
+    await removedWithCopy()
+  })
+
+  it('usunięty cały folder roku: kopia w swoim folderze, rekord nie wraca', async () => {
+    await changedHereRemovedThere(() => s.drive.remove(`${FOLDER}/transactions/2026`))
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([copy])
+    await engine.push()
+    expect(s.drive.files(FOLDER).filter((f) => f.startsWith('transactions/'))).toEqual([copy])
+    await removedWithCopy()
+  })
+
+  it('najpierw wysłanie (zejście w tło – usunięcia jeszcze nie pobrane): odmowa, kopia, rekord nie wraca', async () => {
+    await changedHereRemovedThere()
+    const pushed = await engine.push()
+    expect(pushed.copies).toEqual([copy])
+    expect(s.drive.read(`${FOLDER}/${rel}`)).toBeNull()
+    expect(local(rel)).toBeNull()
+    // The copy goes up with the next run.
+    await engine.pull()
+    await engine.push()
+    await removedWithCopy()
+  })
+
+  it('kontrola: wysłanie odrzucone, a w tym czasie zniknął cały folder danych – nic nie uznane za usunięte, zmiana czeka', async () => {
+    await store.saveRecord('transactions', { ...s.t, amount: -11 })
+    // The computer saves the operation (the upload is refused), then the data folder goes to the bin before the phone looks.
+    s.drive.put(`${FOLDER}/${rel}`, serializeRecord('transactions', { ...s.t, amount: -9, updatedAt: '2026-10-21T09:00:00.000Z' }))
+    const graph = new GraphClient({
+      http: async (req) => {
+        const res = await s.drive.http(req)
+        if (req.method === 'PUT' && res.status === 412 && s.drive.find(FOLDER)) s.drive.remove(FOLDER)
+        return res
+      },
+      token: async () => s.drive.token,
+      renew: async () => false,
+      base: s.drive.base,
+      sleep: async () => undefined
+    })
+    const gone = new SyncEngine({ vfs: s.vfs, graph, state: s.state, rootId: s.rootId, now: () => new Date('2026-10-21T10:15:00.000Z') })
+    await gone.init()
+    await expect(gone.push()).rejects.toBeInstanceOf(RootGoneError)
+    expect(JSON.parse(local(rel)!)).toMatchObject({ amount: -11 })
+    expect(mirrorFiles().filter((f) => f.includes('-telefon-'))).toEqual([])
+    expect(gone.pending()).toBe(1)
+  })
+
+  it('kontrola: zapis tej samej treści na telefonie (nic nie zmienione) – rekord znika bez kopii', async () => {
+    const abs = `${MIRROR}/${rel}`
+    await s.vfs.writeFile(abs, s.vfs.get(abs)!.data!)
+    expect(engine.pending()).toBe(1)
+    s.drive.remove(`${FOLDER}/${rel}`)
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([])
+    await engine.push()
+    expect(s.drive.read(`${FOLDER}/${rel}`)).toBeNull()
+    expect(mirrorFiles().filter((f) => f.includes('-telefon-'))).toEqual([])
+    expect((await store.snapshot()).conflicts).toEqual([])
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('kontrola: niezmieniony na telefonie – znika razem z usunięciem, bez kopii', async () => {
+    s.drive.remove(`${FOLDER}/${rel}`)
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([])
+    expect(local(rel)).toBeNull()
+    expect((await store.snapshot()).records.transactions).toEqual([])
+  })
+
+  it('kontrola: obecność telefonu (jego własny plik) usunięta na OneDrive – wraca, bez kopii', async () => {
+    await s.vfs.mkdir(`${MIRROR}/.presence`, { recursive: true })
+    await s.vfs.writeFile(`${MIRROR}/.presence/iPhone.json`, '{"machine":"iPhone"}')
+    await engine.push()
+    await s.vfs.writeFile(`${MIRROR}/.presence/iPhone.json`, '{"machine":"iPhone","n":2}')
+    s.drive.remove(`${FOLDER}/.presence/iPhone.json`)
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([])
+    await engine.push()
+    expect(s.drive.read(`${FOLDER}/.presence/iPhone.json`)).toBe('{"machine":"iPhone","n":2}')
   })
 })
