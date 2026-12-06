@@ -8,7 +8,7 @@
  */
 import { fold } from '../fold'
 import { cleanBankName, withoutLegalForms } from './names'
-import { parseCsv } from './text'
+import { parseCsvTable, UNCLOSED_QUOTE_TEXT } from './text'
 
 export interface MbankRow {
   /** Line of the file (1-based), for messages. */
@@ -190,7 +190,7 @@ export const PROGRESS_EVERY = 500
  * the rows read of the file's (AP-35).
  */
 export function parseMbank(text: string, progress?: Progress): MbankFile & { format: 'lista' | 'historia' } {
-  const rows = parseCsv(text, ';')
+  const { rows, unclosed } = parseCsvTable(text, ';')
   const firstCell = (r: string[] | undefined) => (r?.[0] ?? '').trim()
   const after = (label: RegExp): string[] | null => {
     const i = rows.findIndex((r) => label.test(firstCell(r)))
@@ -225,6 +225,11 @@ export function parseMbank(text: string, progress?: Progress): MbankFile & { for
     if (r.every((cell) => !cell.trim())) continue
     if (firstCell(r).startsWith('#')) break
     const line = i + 1
+    // A quote never closed (I1-5, T673): this row only – the rows after it are read.
+    if (unclosed.has(i)) {
+      skipped.push({ line, reason: UNCLOSED_QUOTE_TEXT })
+      continue
+    }
     const date = parseBankDate(r[c.date >= 0 ? c.date : c.booking] ?? '')
     const money = parseBankAmount(r[c.amount] ?? '')
     if (!date) {

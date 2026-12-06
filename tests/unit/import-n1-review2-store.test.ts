@@ -412,7 +412,8 @@ describe('przegląd N1 2, 10: podpis planu (B38) obejmuje to, czy kopia ma inną
     pending: false,
     balanceAfter: null
   })
-  const fromMama = (format: MbankFile['format']): MbankFile => ({ format, client: 'JAN KAPITAN', account: null, period: PERIOD, rows: [row(format)], skipped: [] })
+  // The file's account number (G4-1, T667): its rows surely of this bank account – moved, not a second operation (B35).
+  const fromMama = (format: MbankFile['format']): MbankFile => ({ format, client: 'JAN KAPITAN', account: 'eKonto - 11 1111 1111 1111 1111 1111 1111', period: PERIOD, rows: [row(format)], skipped: [] })
   const choices: ImportChoices = { themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {} }
   let seq = 0
   const makeId = () => `01KN2S${String(++seq).padStart(20, '0')}`

@@ -106,7 +106,8 @@ describe('przegląd N1, 2: usunięcie kopii z innego konta (AF-9) nie gubi zakup
   const mama = { id: MAMA, name: 'Mama', bankNames: ['ANNA MAMA'], inflow: 'income' as const, archived: false }
   const family = (over: Partial<ClassifyContext> = {}) => ctx([], { loans: [], members: [...settings.household.members, mama], ...over })
   const PERIOD = { from: '2026-10-19', to: '2026-10-26' }
-  const fromMama = (format: MbankFile['format']) => fileOf([transfer('2026-10-22', 100, 'ANNA MAMA', 'ZA ZAKUPY', format)], format, PERIOD)
+  // The file's account number (G4-1, T667): its rows surely of this bank account – moved, not a second operation (B35).
+  const fromMama = (format: MbankFile['format']) => ({ ...fileOf([transfer('2026-10-22', 100, 'ANNA MAMA', 'ZA ZAKUPY', format)], format, PERIOD), account: 'eKonto - 11 1111 1111 1111 1111 1111 1111' })
   const lidl = tx('2026-10-10', -zl(60), { categoryId: GROCERIES, refundable: true, memberId: MAMA, counterparty: 'Lidl' })
   const rossmann = tx('2026-10-12', -zl(40), { categoryId: GROCERIES, refundable: true, memberId: MAMA, counterparty: 'Rossmann' })
 

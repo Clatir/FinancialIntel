@@ -19,6 +19,7 @@ import { debtShares, evenShares, surplusView } from '../calc/household'
 import { isTwoSided } from '../calc/operations'
 import { shareAmounts, shareSplits, withBankAmount } from '../calc/share'
 import { fold } from '../fold'
+import { plural } from '../format'
 import { deepEqual } from '../merge'
 import { queryAmount } from '../operationsView'
 import { HOUSE_MEMBER_ID, type ImportRule } from '../schema/budget'
@@ -345,7 +346,9 @@ export interface ImportPlan {
 
 /**
  * A proposal as one text: the rows of a brand with another proposal are another group (and theme). A household
- * member asked about (inflow „pytaj”) is a theme of their own (T110, B4): never one with another member's money.
+ * member asked about (inflow „pytaj”) is a theme of their own (T110, B4): never one with another member's money. A
+ * member's money of another purpose (`inflowKind` – rules of conditions telling 50 zł „przychód” from 500 zł „spłata”)
+ * is another group (I2-4, T668): a group shows one decision, and the import writes what it showed.
  */
 export function proposalSig(d: ImportDecision): string {
   if (d.source === 'none') return d.household ? `?${d.kind}:d:${d.memberId ?? '-'}` : `?${d.kind}`
@@ -365,7 +368,10 @@ export function proposalSig(d: ImportDecision): string {
     d.kind === 'loan' ? (d.loanId ?? '') : '',
     // A rule's part repaying a loan (D100): the rows of a loan not open yet have none – another group.
     ...(d.loanPart ? [`${d.loanPart.loanId}=${d.loanPart.amount}`] : []),
-    ...(d.alsoFor?.length ? [`also:${d.alsoFor.map((x) => `${x.memberId}:${x.ask ? '?' : x.advance ? 'a' : 'i'}`).join(',')}/${d.surplusSplit ?? ''}`] : [])
+    ...(d.alsoFor?.length ? [`also:${d.alsoFor.map((x) => `${x.memberId}:${x.ask ? '?' : x.advance ? 'a' : 'i'}`).join(',')}/${d.surplusSplit ?? ''}`] : []),
+    // None written is a repayment (`choiceOf`, `sameChoice`): one group with 'repay' – whose text stays as before (the
+    // groups of `rules-ap45-golden`).
+    ...(d.household && d.inflowKind && d.inflowKind !== 'repay' ? [`in:${d.inflowKind}`] : [])
   ].join(':')
 }
 
@@ -550,6 +556,14 @@ export function planImport(
     for (const t of list) {
       if (used.has(t.id) || otherBankAccount(numbers, accountId, t.accountId)) continue
       const k = keyOn(accountId, t)
+      // A file without its account's number (another bank's CSV – T461, a masked one) says not whose its rows are (I1-2,
+      // D112 Q5, T667): a row of another account imported there is that account's own – two people buy the same ticket
+      // the same day, a poor export writes both rows alike. A second operation here, the pair „do sprawdzenia” in the
+      // duplicates panel (`accountUnsure`); never moved. One of this account the user moved there (its key of this
+      // account) stays theirs. Both accounts' numbers saved and equal (review R1 4) – one bank account for sure, as in
+      // the panel (`findDuplicates`): B35 as with the file's number.
+      const sure = !!numbers?.[accountId] && numbers[accountId] === numbers[t.accountId]
+      if (!fileNumber && !sure && t.accountId !== accountId && k !== t.bank!.key) continue
       // One of this account with its own key is the first pass's.
       if ((t.accountId !== accountId || k !== t.bank!.key) && !here.has(k)) here.set(k, t)
     }
@@ -802,6 +816,50 @@ export function planImport(
     period && file.format === 'lista' ? budget.pending.filter((t) => !used.has(t.id) && !locked(t) && !isSideView(t) && t.date >= period.from && t.date <= period.to) : []
   return { accountId, format: file.format, rows, vanished, period, cash: classifyCtx.cash?.id ?? null }
 }
+
+/** A file whose rows look imported already under other keys (`reimportSuspicion`): `suspect` of its `total` rows. */
+export interface ReimportDoubt {
+  suspect: number
+  total: number
+}
+
+/**
+ * The net under a changed row's key (I1-3, D112 Q6, T666): the bank (or FI's reading of its file) writing the rows of a
+ * period in other words gives each of them another key – the whole period would come in a second time, and nothing else
+ * tells it (the B5 measure is of the other format, the duplicates panel of one key). Rows that come in as new
+ * (`new`, a deleted one brought back; not left out – `skip`) paired with an operation of the bank on the plan's account of
+ * their day and amount that no row of the plan took (each operation once): more than half of the file's rows paired =
+ * the import asks before anything is written. Null – nothing to ask. Hand-typed operations are the plan's joins.
+ */
+export function reimportSuspicion(plan: ImportPlan, existing: readonly Transaction[], choices: Pick<ImportChoices, 'skip' | 'restoreDeleted'>): ReimportDoubt | null {
+  const total = plan.rows.length
+  if (!total) return null
+  // An operation, or its side here of a transfer in one operation (F10) – by its record, never by the view's object (T464).
+  const ref = (t: Transaction) => `${realOf(t).id}|${isSideView(t) ? 'side' : ''}`
+  const taken = new Set<string>()
+  for (const p of plan.rows) if ('tx' in p) taken.add(ref(p.tx))
+  const free = new Map<string, number>()
+  for (const t of budgetedOf(existing, plan.accountId).mine) {
+    if (!t.bank || taken.has(ref(t))) continue
+    const k = `${t.date}|${t.amount}`
+    free.set(k, (free.get(k) ?? 0) + 1)
+  }
+  if (!free.size) return null
+  let suspect = 0
+  for (const p of plan.rows) {
+    if (!(p.status === 'new' || (p.status === 'deleted' && choices.restoreDeleted[p.key])) || choices.skip[p.key]) continue
+    const k = `${p.row.date}|${p.row.amount}`
+    const n = free.get(k) ?? 0
+    if (!n) continue
+    free.set(k, n - 1)
+    suspect++
+  }
+  return suspect * 2 > total ? { suspect, total } : null
+}
+
+/** The import's question of a file that looks imported already (I1-3, D112 Q6). */
+export const reimportQuestion = ({ suspect, total }: ReimportDoubt): string =>
+  `${suspect} z ${total} ${plural(total, 'wiersza', 'wierszy', 'wierszy')} pliku ${plural(suspect, 'wygląda', 'wyglądają', 'wygląda')} na już zaimportowane (ta sama data i kwota na tym koncie) – może bank zmienił opis operacji. Importować mimo to?`
 
 /** Keys of a row (`altKeys`) with more of them, each once, the last 20. */
 const withKeys = (keys: readonly string[] | undefined, more: ReadonlyArray<string | undefined>): string[] => [...new Set([...(keys ?? []), ...more.filter((k): k is string => !!k)])].slice(-20)

@@ -37,6 +37,12 @@ export interface DuplicateGroup {
    * purchase a day apart): shown, not ticked by default.
    */
   ask?: boolean
+  /**
+   * The same row of the bank on accounts not surely of one bank account (I1-2, D112 Q5, T667 – a number of one of them
+   * unknown: another bank's CSV, a masked one): maybe two people's purchases written alike – „do sprawdzenia”, with
+   * `ask` (not ticked by default).
+   */
+  accountUnsure?: boolean
 }
 
 /** The key of a hand-typed operation and its copy (the two ids, sorted). */
@@ -132,7 +138,10 @@ export function findDuplicates(
       const key = rowKey('*', n ? `${k}|${n}` : k)
       for (const t of list) inRowGroups.add(t.id)
       if (dismissed[key]) continue
-      out.push({ key, kind: 'same-row', keep: keep.id, remove: copies.map((t) => t.id), conflict: conflicting(keep, copies), blocked: blockedOf(keep, copies), differs: '' })
+      // On two accounts and a number of one of them unknown (I1-2, D112 Q5, T667): to check, never ticked by itself.
+      const accounts = new Set(list.map((t) => t.accountId))
+      const unsure = accounts.size > 1 && [...accounts].some((a) => !accountNumbers?.[a] || accountNumbers[a] !== accountNumbers[keep.accountId])
+      out.push({ key, kind: 'same-row', keep: keep.id, remove: copies.map((t) => t.id), conflict: conflicting(keep, copies), blocked: blockedOf(keep, copies), differs: '', ...(unsure ? { ask: true, accountUnsure: true } : {}) })
     }
   }
 

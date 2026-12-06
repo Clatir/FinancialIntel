@@ -66,6 +66,8 @@ test('Podobne nazwy i propozycja reguły (D78, 1.2.3): historia rachunku z datam
     await expect(word).toHaveText(['„kurs” · jeszcze 2 operacje'])
     await word.click()
     await expect(page.getByTestId('import-proposal')).toHaveCount(0)
+    // Its toast with „Cofnij” (review I2-7): a word clicked by mistake taken back at once.
+    await expect(page.getByTestId('toast').filter({ hasText: 'Słowo „kurs”' }).getByTestId('toast-action')).toHaveText('Cofnij')
     await expect(brandGroup(page, 'kursyonlinexyz', 'out').getByTestId('import-group-category')).toHaveValue(HOBBY)
     await expect
       .poll(async () => (await importSettings(dataDir)).rules.find((r: { mode: string }) => r.mode === 'keyword'))

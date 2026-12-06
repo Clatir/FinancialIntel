@@ -10,7 +10,7 @@ import { isAtmOperation, isFeeOperation, isReturnOperation, isTransferOperation 
 import { cleanBankName } from './names'
 import { fingerprint, PROGRESS_EVERY, type MbankFile, type MbankRow, type Progress } from './mbank'
 import { opKindOf } from './reconcile'
-import { decodeText, parseCsv, type Rows } from './text'
+import { decodeText, parseCsv, parseCsvTable, UNCLOSED_QUOTE_TEXT, type Rows } from './text'
 
 /** The file's text in the mapping's encoding ('auto' – as mBank's: BOM, UTF-8, else Windows-1250). */
 export function decodeAs(bytes: Uint8Array, encoding: string): string {
@@ -262,7 +262,7 @@ function readRow(r: readonly string[], m: CsvMapping, line: number): { row?: Mba
  * bank added a line above it. `progress` – the rows read of the file's (AP-35).
  */
 export function parseMappedCsv(text: string, m: CsvMapping, progress?: Progress): MbankFile {
-  const rows = parseCsv(text, separatorOf(m))
+  const { rows, unclosed } = parseCsvTable(text, separatorOf(m))
   const at = m.header ? headerRowOf(rows, m) : -1
   const start = m.header ? (at >= 0 ? at : m.skipRows) + 1 : m.skipRows
   const out: MbankRow[] = []
@@ -271,7 +271,8 @@ export function parseMappedCsv(text: string, m: CsvMapping, progress?: Progress)
     if (progress && (i - start) % PROGRESS_EVERY === 0) progress(i - start, rows.length - start)
     const r = rows[i]!
     if (r.every((cell) => !cell.trim())) continue
-    const { row, skip } = readRow(r, m, i + 1)
+    // A quote never closed (I1-5, T673): this row only – the rows after it are read.
+    const { row, skip } = unclosed.has(i) ? { row: undefined, skip: UNCLOSED_QUOTE_TEXT } : readRow(r, m, i + 1)
     if (row) out.push(row)
     else skipped.push({ line: i + 1, reason: skip! })
   }

@@ -154,7 +154,7 @@ describe('słowa kluczowe (D75, pomysł 3)', () => {
 
 describe('reguły po marce i słowach (1.2.1)', () => {
   it('kolejność: dokładna marka, dokładna cała nazwa (reguły sprzed 1.2.1), „zawiera”, Twoje słowo; potem słownik i słowa', () => {
-    const target = { brand: 'dino', raw: 'dino', key: 'dinojeleniagora', name: words('DINO JELENIA GORA 4'), title: [] }
+    const target = { brand: 'dino', raw: 'dino', key: 'dinojeleniagora', name: words('DINO JELENIA GORA 4'), title: [], nameText: 'dino jelenia gora 4', titleText: '' }
     const old = rule({ match: 'dinojeleniagora', categoryId: defaultCategoryId(1, 3) })
     const brandRule = rule({ match: 'dino', categoryId: GROCERIES })
     const contains = rule({ match: 'jelenia', mode: 'contains', categoryId: defaultCategoryId(9, 2) })

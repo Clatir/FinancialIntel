@@ -166,3 +166,47 @@ test('AP-2 (AF-9): plik konta zaimportowany na złe konto – import naprawczy u
     await app.close()
   }
 })
+
+test('G4-1 (I1-3): ten sam okres w innych słowach banku – import staje z pytaniem; „Anuluj” nic nie zapisuje, „Importuj mimo to” importuje', async () => {
+  const { dir, buys, period } = week()
+  const lista = join(dir, 'lista_operacji.csv')
+  // The bank's wording changed (one word more in each row): every row another key.
+  const reworded = join(dir, 'lista_operacji (1).csv')
+  writeFileSync(lista, listaCsv(buys, period))
+  writeFileSync(reworded, listaCsv(buys.map((b) => ({ ...b, name: `${b.name} PL` })), period))
+  const dataDir = join(dir, 'FinancialIntel')
+  const userData = join(dir, 'userData')
+  startedBudget(dataDir)
+  const operations = () => records(dataDir, 'transactions')
+
+  const { app, page, errors } = await launch({ dataDir, userData })
+  try {
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    await page.keyboard.press('Control+3')
+    await importFile(app, page, lista)
+    await page.getByTestId('import-run').click()
+    await importDone(page, userData)
+    await expect.poll(async () => (await operations()).length).toBe(3)
+
+    await importFile(app, page, reworded)
+    await expect(page.getByTestId('import-count-new')).toHaveText('3')
+    await page.getByTestId('import-run').click()
+    const ask = page.getByTestId('import-reimport')
+    await expect(ask).toBeVisible()
+    await expect(page.getByTestId('import-reimport-text')).toContainText('3 z 3 wierszy pliku wyglądają na już zaimportowane')
+    // „Anuluj”: nothing written, the file still open.
+    await page.getByTestId('import-reimport-cancel').click()
+    await expect(ask).toHaveCount(0)
+    await expect(page.getByTestId('import-file')).toBeVisible()
+    expect(await operations()).toHaveLength(3)
+
+    // „Importuj mimo to”: the file as it is.
+    await page.getByTestId('import-run').click()
+    await page.getByTestId('import-reimport-run').click()
+    await importDone(page, userData)
+    await expect.poll(async () => (await operations()).length).toBe(6)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})

@@ -9,7 +9,7 @@ import { create } from 'zustand'
 import { deletedBankRows, madeByItsImport, returnedKey, returnedOf, type Returned } from '@shared/import/deleted'
 import type { DeletedRow } from '@shared/import/reconcile'
 import type { SettingsFile, Transaction } from '@shared/schema'
-import { api } from '../../lib/api'
+import { api, errorMessage } from '../../lib/api'
 import { listOf, updateSettings, useData } from '../../store/data'
 import { toast } from '../../store/ui'
 import { deleteOperation } from '../operations/state'
@@ -19,6 +19,11 @@ export interface DeletedBank {
   keys: ReadonlySet<string>
   /** The ones matched without a key – pending (B96), booked of a format (AF-1). */
   rows: readonly DeletedRow[]
+  /**
+   * The history could not be read (review I2-3, T674): why – the deleted ones unknown, never „none deleted” (their rows
+   * would come back as new): the import waits until it is read, the folder is not kept as checked (T332).
+   */
+  unread?: string
 }
 
 /** The deleted operations of the bank last read, and the folder they are of. */
@@ -90,7 +95,7 @@ export function deletedReadDue(dir: string, mark: string): boolean {
   return seen == null || seen !== mark
 }
 
-/** The deleted operations of the bank of the folder open now, read from its history (none when it cannot be read). */
+/** The deleted operations of the bank of the folder open now, read from its history (`unread` when it cannot be read). */
 export async function readDeletedBank(): Promise<DeletedBank> {
   const before = useData.getState()
   const dir = before.status?.dataDir ?? null
@@ -111,9 +116,9 @@ export async function readDeletedBank(): Promise<DeletedBank> {
       remember(dir, back.length ? null : through)
     }
     return out
-  } catch {
+  } catch (e) {
     if (dir) remember(dir, null)
-    return NONE
+    return { ...NONE, unread: errorMessage(e) }
   }
 }
 

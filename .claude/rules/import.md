@@ -23,13 +23,18 @@ paths:
 # Import z mBanku
 
 ## Przepływ
-- `text.ts` (`decodeText`: BOM UTF-8 / UTF-16, UTF-8, Windows-1250; `parseCsv`; `IMPORT_MAX_BYTES`) → `mbank.ts`
+- `text.ts` (`decodeText`: BOM UTF-8 / UTF-16, UTF-8, Windows-1250; `parseCsv`, `parseCsvTable` – wiersz z niezamkniętym
+  cudzysłowem w `unclosed`, import go pomija z powodem, T673; `IMPORT_MAX_BYTES`) → `mbank.ts`
   (`parseMbank` – „Lista operacji” / „Historia rachunku”, `splitDescription`; klucz wiersza zależy od konta –
   `keyOnAccount`) → `classify.ts` (`classifyRow`, `findRule`) → `reconcile.ts` (`planImport` → known / settle / merge /
   new / deleted / elsewhere; `buildImport`).
 - `runImport` (`features/import/state.ts`): tylko do odczytu → zapis zmian → kopia (`backups/pre-import`) → plan od
   nowa → `buildImport` → zapis paczką z rekordem `imports/` (cofnięcie: `shared/import/batch.ts`) → reguły i nazwiska.
   Zmiana tylko kluczy (`keysOnly` – same `altKeys`) to „bez zmian”: bez kopii i paczki (T323).
+  Ponad połowa wierszy pliku nowych w parze (data, kwota) z niewziętą operacją z banku konta (`reimportSuspicion`) –
+  import staje przed kopią z pytaniem (`reimportAsk`, „Importuj mimo to” = `runImport({ anyway: true })`, T666); pytanie
+  trzyma się treści planu (`reimportAskFits` – `planSignature`, nigdy obiekt planu), inny plan je zdejmuje.
+  **Pułapka:** klucze wierszy zamraża `import-g4-keys.test.ts` (T665) – zmiana klucza tylko z migracją kluczy w folderach.
   Import trzyma folder (`holdFolder` w `store/data.ts`, T635): `switchFolder` w trakcie odmawia („Trwa import…”), a import
   nie zaczyna się, gdy zmiana folderu już trwa. Po każdym `await` `stay()` (ten sam `dataDir`, bez `switching`) i wynik
   każdego zapisu – „Zaimportowano” tylko po przyjętych, inaczej komunikat, czego nie ma; zmiana folderu w trakcie zamyka
@@ -39,12 +44,19 @@ paths:
   (T320, T324, T330–T332). **Pułapka:** czasów z różnych komputerów (`lastImport`, `importedAt`) nie porównuj „później
   niż” – zegary się różnią; porównuj, czy się zmieniły (`importsMark`, T332) – z dziennikiem `log` (klucz na import;
   scalenie `fi.json` zostawia przy koncie jeden czas) i tylko z tym, co jest w folderze, nigdy z czasem dopisanym tutaj.
+  **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main po ponowieniach (`withRetry`)
+  rzuca `HistoryUnreadableError` ze ścieżką `.history/…` przy folderze albo ostatniej wersji, której nie da się odczytać
+  (brak – ENOENT – to „nic”, plik nie-JSON dalej pominięty; pierwszy błąd zatrzymuje resztę odczytów),
+  `readDeletedBank` daje `unread`, sesja `deletedUnread` (ostrzeżenie w Podglądzie, `rereadDeletedBank`), `runImport` odmawia.
 - „Cofnij import” (`shared/import/batch.ts`, okno `features/import/batches.ts`): „zmienione później przez Ciebie” =
   treść inna niż odcisk z paczki (`createdHashes`, `contentHash`, T415). **Pułapka:** zmiany użytkownika nie rozpoznawaj
   po czasie (`updatedAt` kontra chwila paczki) – zapis w trakcie `flushSaves`, zapis bez paczki i zegary komputerów to
   psują; porównuj treść. „Cofnij” cofnięcia nie nadpisuje zmian zrobionych po cofnięciu (`redoneAs`) i odmawia, gdy
   wiersze banku są znowu w budżecie (`redoRefusal` – nigdy dubli).
 - Konto importu po numerze rachunku pliku (`accountForNumber`, T322); jedna operacja i jej kopie – `copies.ts`.
+  B35 (wiersz zaimportowany na inne konto) tylko z pewnym rachunkiem – numer w pliku albo zapisane numery obu kont znane
+  i równe: bez tego (CSV, numer zamaskowany) wiersz innego konta jest jego własny – druga operacja, w panelu duplikatów
+  `accountUnsure` „do sprawdzenia” (T667).
   **Pułapka:** `conflicting` nie porównuje `covers` – usuwana kopia oddaje spłacane zakupy przez `takeUserData` (ta sama
   decyzja albo pieniądze tych samych domowników – `takesCovers`), a kopia, której zakupów operacja tutaj nie przejmie,
   nie jest zaznaczona (`coversOtherwise`, `dropsCovers`; T321, T333).
@@ -70,6 +82,9 @@ paths:
   i konta nie jest spełniony. „O tytule” – `decidedByTitle`, nigdy `mode === 'keyword'` wprost. **Pułapka:** zmiana
   dopasowania reguł jednego warunku – `rules-ap45-golden` (wynik sprzed 1.16.0) musi przejść bez zapisu od nowa.
   Wpisy ręczne: tylko reguły `manual`, podpowiedź do kliknięcia (`manualRuleHint`, `hintChanges` z `hintedOf`).
+  Wzorzec „/…/” (T670–T672): sprawdzany na `nameText` / `titleText` (`patternText` – te same słowa, z których robi go
+  `regexFromRow`) i dalej na kluczach; flagi `g` / `y` pomijane (`lastIndex`); edytor ostrzega (`patternWarning`).
+  **Pułapka:** klucze nazwy nie mają spacji – wzorca nie sprawdzaj tylko na nich; nowe pole `RuleTarget` – też w `matchRule`.
   **Pułapka (przegląd R1 9):** `rule.conditions`, `rule.combine` i `account.csvMapping` mogą być surowe (nowsza wersja)
   – czytaj tylko przez `conditionsOf`, `combineOf`, `readCsvMapping`; nigdy `.catch(undefined)` na polu nowszej wersji.
 - Decyzja zbiorcza nie zmienia pożyczki, PIT-38, XTB ani pieniędzy domownika decyzją innego rodzaju (`bulkKeeps`, T326);
@@ -90,6 +105,7 @@ paths:
   zapisuje głos w `inflowVotes`.
 - Wpłata domownika (AP-4, T351): opcje `household:<osoba>:income|advance|all-income|all-advance`, jedna nazwa wyboru
   (`MEMBER_MONEY_TEXT` – lista, temat, podgląd, reguła). „spłata, reszta jako …” = `inflowKind: 'repay'` + `advance`.
+  Cel inny niż spłata to inna grupa (`proposalSig` – `in:…`, T668).
   Reguła reszty nie zapamiętuje – „spłata” bierze ją z ustawienia osoby (D80 b, `restNotOfRule` w edytorze reguły).
   **Pułapka:** opcja „reszta jako zaliczka” nigdy `inflowKind: 'advance'` (AF-8 – reguła uczyła się omijać dług).
   **Pułapka:** zmiana w liście w obrębie tej samej osoby zostawia linie „w tym za” i części pożyczki (`listChoice` – cel
@@ -110,6 +126,9 @@ paths:
   przy koncie gotówki (`ImportPlan.cash`); nowe wejście planu z ustawień dopisz do `PlanInputs` (tu: `accounts`).
 - Nazwy czyszczone `cleanBankName`; klucze sprzed 1.2.3 (`bankName`, `RuleTarget.legacy`) muszą dalej pasować –
   zmiana kluczy nie może osierocić reguł zapisanych w folderach użytkownika.
+- Słowo kluczowe z ekranu importu (propozycja słowa, pasek zaznaczonych) – tylko `addKeywordRule` (toast z „Cofnij”,
+  T676), nigdy `saveKeywordRule` wprost. „Zastosuj do historii” – wiersz i podsumowanie z `historyChangeText` /
+  `historyChangesText` (zmiana finansującego widoczna – `ruleChange`, T675).
 - Łączenie i duplikaty: `looseMatch` (kwota, ±3 dni, podobieństwo kontrahenta), także między kontami; decyzja
   użytkownika („Nie łącz”, `notDuplicates`, `notSimilar`) zawsze wygrywa. **Pułapka:** `notDuplicates` trzyma też
   „zostaw” innych meldunków (`back:`, `correction:`, `transfer:`, `transfer-lone:`, AP-4: `advanceRule:`, `advanceKept:`) –

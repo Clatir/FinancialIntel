@@ -237,3 +237,54 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T660** (06.12.2026, E2-5) „Połącz płatności … z tym kontenerem” – toast z „Cofnij” (8 s, T418); ciche łączenie
   (kreator, `addProposals`) bez własnego „Cofnij”. Dodanie jednego kontenera z formularza też z „Cofnij” połączenia (kontener zostaje); `addProposals` – jeden
   zbiorczy „Cofnij”.
+- **T665** (06.12.2026, I1-3) Klucze wierszy zamrożone testem-wzorcem (`import-g4-keys.test.ts`: lista, historia mBanku,
+  `inny_bank.csv`, klucz zależny od konta); zmiana klucza tylko z migracją kluczy w folderach, nigdy nowym wzorcem.
+- **T666** (06.12.2026, I1-3, D112 Q6) Siatka pod zmienionym kluczem (`reimportSuspicion`): wiersz, który wejdzie jako nowy
+  (`new`, przywrócony usunięty; bez „Nie importuj”), w parze z operacją z banku tego konta o tej samej dacie i kwocie,
+  niewziętą przez plan (każda raz; wpisy ręczne to złączenia planu); > 50 % wierszy pliku – `runImport` staje przed kopią
+  i zapisem (`reimportAsk` w sklepie, okno „Plik wygląda na już zaimportowany”: „Importuj mimo to” / „Anuluj”), tylko
+  dla pokazanego planu – po treści (`reimportAskFits`: `planSignature`; przeliczenie tej samej treści pytanie zostawia,
+  inny plan je zdejmuje – przegląd R1 5); wyłączone „Importuj mimo to” mówi obok, dlaczego (trwa import, folder).
+- **T667** (06.12.2026, I1-2, D112 Q5) Bez numeru rachunku w pliku (CSV innego banku, numer zamaskowany) B35 nie bierze
+  operacji innego konta zaimportowanej tam – wiersz idzie dalej planem (zwykle nowy); przeniesiona przez użytkownika (klucz
+  tego konta) zostaje „znana”; zapisane numery obu kont znane i równe – rachunek pewny, B35 jak z numerem (przegląd R1 4,
+  ta sama reguła co `accountUnsure`). Panel duplikatów: ten sam wiersz na kontach bez wspólnego znanego numeru – `ask`
+  + `accountUnsure` („do sprawdzenia”, niezaznaczone).
+- **T668** (06.12.2026, I2-4) `proposalSig` z celem wpłaty domownika innym niż spłata (`in:income|advance`); brak i 'repay'
+  – bez zmiany tekstu grupy (`rules-ap45-golden`).
+- **T669** (06.12.2026, I1-2) Testy B35 i AF-9 na plikach z numerem rachunku (wcześniej `account: null` / zamaskowany) –
+  przeniesienie i usuwanie kopii tylko przy pewnym rachunku pliku.
+- **T670** (06.12.2026, I1-1) T508 (1.18.0, dotąd tylko zbiorczo w T495–T518): reguła z warunkami z wiersza –
+  `conditionsFromRow` (kontrahent bez dodatków banku, tytuł do 4 słów, bez nich kwota), przycisk „wzorzec /…/”
+  (`regexFromRow`: słowa, liczby jako `\d+`, flaga `i`), ręczna kolejność reguł warunkowych. Wzorzec kontrahenta
+  i tytułu sprawdzany na `RuleTarget.nameText` / `titleText` (`patternText` – te same słowa, z których powstaje, jedna
+  spacja), dalej też na kluczach i słowach jak dotąd – nic, co pasowało, nie przestaje; zapisane `\s+` zaczynają działać.
+- **T671** (06.12.2026, I1-4) Flagi `g` / `y` wzorca pomijane przy kompilacji (`parseRegexValue`) – bez stanu
+  `lastIndex` między wierszami; zapisany tekst reguły bez zmian.
+- **T672** (06.12.2026, I1-4) `patternWarning` – ostrzeżenie w edytorze, nie odmowa: wzorzec pasuje do każdej z liter
+  a, q, z albo do pustego tekstu / samej spacji razem ze zwykłym tekstem dwóch słów (`/^$/`, `/^\s*$/` – bez ostrzeżenia,
+  przegląd R1 6); wzorzec z błędem (czytany jak dotąd jako zwykły fragment – mówi, jaki).
+  Przy tekście odrzucanym przez zapis (`conditionRefusal`) – tylko odmowa.
+- **T673** (06.12.2026, I1-5) `parseCsvTable`: cudzysłów z początku komórki do końca tekstu albo – po nowej linii –
+  „zamknięty” cudzysłowem, po którym komórka się nie kończy, jest niezamknięty: wiersz (komórki przed nim + reszta linii
+  jak w pliku) w `unclosed`, odczyt od następnej linii. `parseMbank` i `parseMappedCsv` pomijają go z powodem.
+- **T674** (06.12.2026, I2-3) Historia usuniętych nieczytelna to nigdy „brak usunięć”: `history.deleted` (main) rzuca,
+  gdy folder historii rodzaju albo rekordu albo ostatnia wersja jest, ale nie da się jej teraz odczytać (brak – ENOENT,
+  ENOTDIR, EISDIR – to „nic”; plik nie-JSON dalej pominięty – ponowienie nic nie zmieni); `readDeletedBank` zwraca
+  `unread` (powód), folder nie jest zapamiętany jako sprawdzony. Import: `deletedUnread` w sesji – ostrzeżenie
+  w Podglądzie z „Odczytaj historię jeszcze raz” (`rereadDeletedBank`) i słowo przy „Importuj”; `runImport` czyta
+  historię znowu i bez niej nic nie zapisuje (toast, co zrobić); odczytana dopiero przy imporcie i zmieniony podgląd –
+  pokazany najpierw. „Usunięte wpisy” (Synchronizacja) pokazują wtedy błąd zamiast niepełnej listy. Przegląd R1 2–3:
+  ścisłe odczyty z `withRetry` (EPERM / EBUSY / EACCES / EMFILE – błąd dopiero po próbach), pierwszy błąd zatrzymuje
+  pozostałe odczyty (`mapLimit` z sygnałem); błąd (`HistoryUnreadableError`) niesie ścieżkę w folderze danych – ostrzeżenie
+  i toasty: „(…, plik: .history/transactions/<id>/<wersja>.json)” albo „folder: …”, żeby dało się go naprawić lub usunąć.
+  Zostaje wstrzymanie – bez „importuj mimo to”; wyłączone „Odczytaj historię jeszcze raz” mówi obok „Trwa import…”.
+- **T675** (06.12.2026, I2-5) „Zastosuj do historii”: wiersz to decyzja przed → po jak tekst reguły (`ruleDecisionText`),
+  z „mój wydatek”, gdy zmienia się finansujący (`ruleChange` w `audit.ts`); sam podział wspólnego zakupu (te same osoby)
+  – obie strony z kwotami na osobę („wspólnie: ja 12,00 zł, Anna 28,00 zł”), te same kwoty inaczej zapisane – „(inny
+  podział)”, nigdy „X → X” (przegląd R1 1; finansujący porównywany bez kategorii – kwoty także przy zmianie kategorii, R2); podsumowanie przy przycisku liczy zmiany
+  kategorii i finansującego (ten drugi – „zmienia też rozliczenia z domownikami”), toast – „inny finansujący: N”.
+- **T676** (06.12.2026, I2-7) Słowo kluczowe z ekranu importu tylko przez `addKeywordRule` (toast z „Cofnij”, `rulesUndo`;
+  własny tekst – propozycja słowa). Pasek zaznaczonych: słowo ma osobny toast „Zapamiętano słowo …” z „Cofnij” (cofa
+  tylko regułę, decyzje zaznaczonych zostają), toast „Ustawiono dla N.” bez dopisku o słowie; odmowa słowa – dalej
+  w dopisku.

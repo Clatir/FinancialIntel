@@ -103,6 +103,8 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.getByTestId('import-bulk-keyword').check()
     await page.getByTestId('import-bulk-apply').click()
     await expect(group(page, 'Chess.com 800-318-2827').getByTestId('import-group-category')).toHaveValue('01KDEFCAT00000000000000602')
+    // The keyword's own toast with „Cofnij” (review I2-7).
+    await expect(page.getByTestId('toast').filter({ hasText: 'Zapamiętano słowo „chess”' }).getByTestId('toast-action')).toHaveText('Cofnij')
     await page.getByTestId('import-bulk-clear').click()
     await search.fill('toalety')
     await page.getByTestId('import-select-visible').click()
