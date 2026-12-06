@@ -214,15 +214,17 @@ describe('zmiana zaznaczonych operacji naraz (1.7.0, F11)', () => {
     expect(plan.skipped).toBe(1)
   })
 
-  it('na przelew na konto budżetu: jedna operacja dla obu kont; zadokowana zostaje swoim rodzajem; przesunięcie daty – też dzień drugiej strony', () => {
-    const a = tx({ counterparty: 'A', amount: 5000, kind: 'income' })
+  // Przegląd 1.24.0 R1-1 (T656, D112 Q2): the bank's inflow stays an inflow – an incoming transfer, never money out.
+  it('na przelew na konto budżetu: jedna operacja dla obu kont, wpływ z banku zostaje na plus; zadokowana zostaje swoim rodzajem; przesunięcie daty – też dzień drugiej strony', () => {
+    const bank = { format: 'mbank' as const, key: 'k:a', description: 'A', counterparty: 'A', operation: 'PRZELEW WEWNĘTRZNY PRZYCHODZĄCY', category: '', pending: false, importedAt: '2026-10-15T08:00:00.000Z' }
+    const a = tx({ counterparty: 'A', amount: 5000, kind: 'income', bank })
     const docked = tx({ kind: 'trading', amount: 30000 })
     load([a, docked])
     const dockings = { D1: { record: { id: 'D1', transactionId: docked.id } as never, relPath: 'dockings/x.json', readOnly: false } }
     data.useData.setState((s) => ({ records: { ...s.records, dockings } }))
     ops.tickOperations([a.id, docked.id], true)
     const plan = ops.bulkPlan([a.id, docked.id], { kind: 'kind', to: 'transfer', counterAccountId: WALLET })
-    expect(plan.after).toEqual([expect.objectContaining({ id: a.id, kind: 'transfer', amount: -5000, counterAccountId: WALLET, bothSides: true })])
+    expect(plan.after).toEqual([expect.objectContaining({ id: a.id, kind: 'transfer', amount: 5000, counterAccountId: WALLET, bothSides: true, bank })])
     expect(plan.skipped).toBe(1)
     const t = tx({ kind: 'transfer', counterAccountId: WALLET, bothSides: true, counterDate: '2026-10-15' })
     load([t])

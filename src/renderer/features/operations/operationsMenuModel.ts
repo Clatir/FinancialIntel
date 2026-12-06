@@ -105,6 +105,10 @@ export function skipReason(c: BulkChange): string {
     case 'titleRule':
       // The rule's direction (T549): a refund's rule never takes a purchase, an expense's never an inflow.
       return 'zadokowane, przelew na własne konto, podział albo kwota w drugą stronę niż reguła'
+    case 'kind':
+      // The bank's amount keeps its sign (T656): its outflow never becomes an income.
+      if (c.to === 'income') return 'zadokowane albo kwota z banku na minus – wpływ jest zawsze na plus'
+      return 'zadokowane, przelew na własne konto'
     default:
       return 'zadokowane, przelew na własne konto'
   }

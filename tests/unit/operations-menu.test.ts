@@ -327,7 +327,9 @@ describe('powody pominięć w podglądzie', () => {
     expect(skipReason({ kind: 'impulse', to: 'plan' })).toBe('nie wydatek')
     expect(skipReason({ kind: 'explained', on: true })).toBe('nie korekta')
     expect(skipReason({ kind: 'tag', tag: 'x', on: true })).toBe('rodzaj bez tagów albo pełna lista')
-    expect(skipReason({ kind: 'kind', to: 'income' })).toBe('zadokowane, przelew na własne konto')
+    // An outflow of the bank never becomes an income (T656): said with the docked ones.
+    expect(skipReason({ kind: 'kind', to: 'income' })).toBe('zadokowane albo kwota z banku na minus – wpływ jest zawsze na plus')
+    expect(skipReason({ kind: 'kind', to: 'transfer', counterAccountId: null })).toBe('zadokowane, przelew na własne konto')
     expect(skipReason({ kind: 'account', accountId: 'a' })).toBe('zadokowane, przelew na własne konto')
   })
 })

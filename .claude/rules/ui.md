@@ -36,6 +36,10 @@ paths:
   pieniędzy – przez wspólny podgląd (`bulkPreview.ts`), przełącznik – `applyBulk(..., { keepTicked: true })`. Zmiana
   operacji spoza zaznaczenia (reguła tytułu, T535) – `bulkPlanOf` i `openBulkPreview(…, { apply })`; jeden
   `BulkPreviewHost` na ekranie (`OperationsPage`, telefon – `PhoneOperations`), nie w pasku zaznaczonych.
+  Zmiana rodzaju zachowuje znak kwoty z banku (`bank` / `counterBank` – `keptSign`, T656; wypływ z banku na „Wpływ”
+  nie pasuje, wpis ręczny – znak za rodzajem). **Zadokowana zachowuje rodzaj** (T265, w edytorze T657): `updateOperation`
+  odmawia przed pytaniem F12 i przy „Zmień mimo to”, „Cofnij” zmiany rodzaju też (`DOCKED_KIND_REFUSAL`); pole rodzaju
+  w edytorze wyłączone z tym powodem obok.
 - **Kategoria i kontrahent (Z7, T541):** pole kategorii w edytorze, szybkim wpisie, pasku zbiorczym i oknie reguły tytułu
   to `CategoryField` / `CategoryCombobox` (`role="combobox"`, lista `listbox` w portalu `AnchoredList`, `data-value` =
   id), nie `<select>` (import, Ładownia i boje zostają przy `CategorySelect` – setki pól, W17); dane i szukanie –

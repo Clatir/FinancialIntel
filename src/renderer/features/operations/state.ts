@@ -13,7 +13,7 @@ import { shareOf, withShare } from '@shared/calc/share'
 import { stripDeletedCovers } from '@shared/calc/repayments'
 import { deepEqual, sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, TX_KIND_LABEL, TX_KINDS, transactionSchema, type OperationView, type Share, type Transaction, type TxKind } from '@shared/schema'
-import { addRecord, canWrite, deleteRecords, discardDraft, listOf, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
+import { addRecord, canWrite, deleteRecords, discardDraft, listOf, replaceRecords, updateRecord, updateSettings, useData, type RecordMaps } from '../../store/data'
 import { askGuard } from '../../store/guard'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { deliveriesFor, deliveriesOfLists } from '../../store/deliveries'
@@ -400,13 +400,34 @@ export function newOperation(over: Partial<Transaction> = {}): string {
 }
 
 /**
+ * A docked operation keeps its kind (T657, D112 Q3 – as in a bulk change, T265): the docking is about it – the engine
+ * reads it by the kind (XTB's money split by its pool, an income's by its split), another kind leaves it docking nothing
+ * while Mostek still shows the delivery docked. Said where the kind would change, and beside the editor's kind field.
+ */
+export const DOCKED_KIND_REFUSAL = 'Zadokowana operacja zachowuje rodzaj – najpierw wycofaj jej dokowanie (Mostek → Dokowanie).'
+
+/** Does a docking name the operation (any of its records – as the bulk change's `dockedIds`)? */
+export const dockedIn = (dockings: RecordMaps['dockings'] | undefined, id: string): boolean => Object.values(dockings ?? {}).some((e) => e.record.transactionId === id)
+
+/** The edit would change the kind of a docked operation (T657): refused, said – checked again when it is written. */
+function keepsDockedKind(id: string, fn: (r: Transaction) => Transaction): boolean {
+  const { records } = useData.getState()
+  const t = records.transactions[id]?.record
+  if (!t || !dockedIn(records.dockings, id) || fn(t).kind === t.kind) return false
+  toast(DOCKED_KIND_REFUSAL, 'error')
+  return true
+}
+
+/**
  * An edit of an operation in its editor: written at once – or asked first when it changes a confirmed balance or the
  * bank's amount (F12; the question waits in `store/guard.ts` – AP-8). `direct` – a new entry being written (the user's own
  * first writing: nothing to ask). `done` runs once the edit is written: at once or after „Zmień mimo to”. false = not
- * written now.
+ * written now. Another kind of a docked operation is never written (T657): refused before the question, and at
+ * „Zmień mimo to” when it was docked meanwhile.
  */
 export function updateOperation(id: string, fn: (r: Transaction) => Transaction, direct: boolean, done?: () => void): boolean {
   const write = () => {
+    if (keepsDockedKind(id, fn)) return false
     const ok = updateRecord('transactions', id, fn)
     if (ok) done?.()
     return ok
@@ -414,6 +435,7 @@ export function updateOperation(id: string, fn: (r: Transaction) => Transaction,
   const { records } = useData.getState()
   const t = records.transactions[id]?.record
   if (direct || !t) return write()
+  if (keepsDockedKind(id, fn)) return false
   const next = fn(t)
   const changes = confirmedChanges([[t, next]], listOf(records.balances ?? {}))
   // The bank's amount of either side.
@@ -426,7 +448,8 @@ export function updateOperation(id: string, fn: (r: Transaction) => Transaction,
 /**
  * Another kind of an operation (N-PC-4, T362): only an expense is paid from a goal or a container of the cargo – a change
  * that unlinks one says so once it is written (after „Zmień mimo to” too – przegląd N2), with „Cofnij”: the fields the
- * change set, back while the operation still has the new kind; an edit made since stays (`kindUndone`).
+ * change set, back while the operation still has the new kind; an edit made since stays (`kindUndone`). A docked one
+ * keeps its kind (T657 – `updateOperation`); docked since the change, its „Cofnij” is refused the same way.
  */
 export function changeKind(id: string, kind: TxKind, direct: boolean): boolean {
   let before: Transaction | null = null
@@ -451,6 +474,7 @@ export function changeKind(id: string, kind: TxKind, direct: boolean): boolean {
       run: () => {
         const cur = useData.getState().records.transactions[id]?.record
         if (!cur || cur.kind !== made.kind) return undoChanged()
+        if (dockedIn(useData.getState().records.dockings, id)) return toast(DOCKED_KIND_REFUSAL, 'error')
         void updateRecord('transactions', id, (r) => kindUndone(r, was, made))
       }
     })
@@ -567,7 +591,10 @@ export interface BulkPlan {
   before: Transaction[]
   /** …and as it makes them (none for a deletion). */
   after: Transaction[]
-  /** Left as they are: the change does not fit them (a docked one's kind, a transfer onto its own other account). */
+  /**
+   * Left as they are: the change does not fit them (a docked one's kind, a transfer onto its own other account, an
+   * outflow of the bank made an income – T656).
+   */
   skipped: number
   /** Written by a newer version of the app (B67). */
   newer: number

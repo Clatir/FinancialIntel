@@ -1,7 +1,8 @@
 /**
  * Operacje: what a bulk change makes of each ticked operation (F11, D105) – pure, tested in node. The fields go through the
  * same assignments as the editor's (`OperationEditor.tsx`) and fit the operations the editor lets them be set on; no
- * money rule here – the engine reads the fields as it reads them from the editor.
+ * money rule here – the engine reads the fields as it reads them from the editor. Without the editor's question about the
+ * bank's amount (F12), a kind changed keeps that amount's sign (T656 – `keptSign`).
  */
 import { addDays, daysBetween } from '@shared/calc/dates'
 import { withKind } from '@shared/calc/kinds'
@@ -74,6 +75,22 @@ const splitReceipt = (t: Transaction): boolean => t.splits.length > 0 && !shareO
 /** The tags field of the editor: an expense and an income always, another kind once it has tags. */
 const takesTags = (t: Transaction): boolean => t.kind === 'expense' || t.kind === 'income' || tagsOf(t).length > 0
 
+/** The operation's amount is the bank's – its row, or its other side's (as the editor's question about it, F12). */
+const fromBank = (t: Transaction): boolean => !!t.bank || !!t.counterBank
+
+/**
+ * Another kind of an operation whose amount is the bank's (T656, D112 Q2 – T549's rule of the title rule): its sign is a
+ * fact of the statement and stays – an inflow is never made money out, an outflow never money in; `withKind` gives a
+ * transfer, a loan, a tax, XTB and an expense their money out, an income its money in. null – the new kind cannot hold
+ * it (an income is money in only – the editor has no direction for it): the change does not fit. A manual entry's sign
+ * follows its kind, as in the editor (its sign often is just the old kind's).
+ */
+function keptSign(before: Transaction, after: Transaction): Transaction | null {
+  if (!fromBank(before) || Math.sign(after.amount) === Math.sign(before.amount)) return after
+  if (after.kind === 'income') return null
+  return withAmount(after, before.amount)
+}
+
 /** The operation without one of its optional fields (the editor writes `undefined` – the record keeps no such key). */
 function without<K extends 'tags' | 'explained'>(t: Transaction, key: K): Transaction {
   const out = { ...t }
@@ -119,7 +136,8 @@ export function titleRuled(before: Transaction, r: TitleTarget): Transaction {
 /**
  * What a change makes of one operation: the same object – nothing to change (it is as the change leaves it); null – it
  * does not fit (the editor would not let the field be set on it: another kind, the other direction, a split receipt, a
- * docked one's kind, a transfer onto its own other account, no room for one more tag).
+ * docked one's kind, a transfer onto its own other account, no room for one more tag; an outflow of the bank made an
+ * income – T656).
  */
 export function changedBy(t: Transaction, c: BulkChange, docked: ReadonlySet<string> = NONE): Transaction | null {
   switch (c.kind) {
@@ -135,7 +153,9 @@ export function changedBy(t: Transaction, c: BulkChange, docked: ReadonlySet<str
       if (t.kind === c.to && (c.to !== 'transfer' || t.counterAccountId === counter)) return t
       // A docked one keeps its kind (the docking is about it – Mostek → Dokowanie); a transfer never goes to its own account.
       if ((docked.has(t.id) && t.kind !== c.to) || (counter && counter === t.accountId)) return null
-      const k = withKind(t, c.to)
+      // The bank's amount keeps its sign (T656): an outflow of the bank made an income does not fit – counted as skipped.
+      const k = keptSign(t, withKind(t, c.to))
+      if (!k) return null
       if (c.to !== 'transfer') return k
       // Another account: its bank row and day go. A new transfer is one operation for both sides (`withKind` – F10); one
       // of before 1.7.0 stays one side (its other side may be an operation of its own – the inbox joins them).

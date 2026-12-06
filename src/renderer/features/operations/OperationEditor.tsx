@@ -24,7 +24,7 @@ import { AccountSelect, CategoryField, useAccounts } from './pickers'
 import { CounterpartyField } from './CounterpartyField'
 import { SplitMenu } from './SplitMenu'
 import { counterpartyHistory } from './pick'
-import { changeKind as changeOperationKind, deleteOperation, openOperation, newOperation, rememberAccount, showBrand, updateOperation } from './state'
+import { changeKind as changeOperationKind, deleteOperation, DOCKED_KIND_REFUSAL, dockedIn, openOperation, newOperation, rememberAccount, showBrand, updateOperation } from './state'
 import { addOtherSide, joinTransfers, transferEdits, transferIssuesOf, type JoinIssue } from './transfers'
 import { bankNameOf, rememberCategory, ruleFor } from '../import/rules'
 import { hintChanges, hintedOf, manualRuleHint, OFFICER_SOURCE_LABEL, officerHint, ruleHintText, type RuleHint } from '@shared/import/officer'
@@ -97,6 +97,8 @@ export function OperationEditor({ id }: { id: string }) {
   const [foreignOpen, setForeignOpen, clearForeignOpen] = useDraft<{ currency: string } | null>(`operation-foreign:${id}`, () => null)
   // The currency a new amount starts with (a primitive – the editor renders again only when it changes).
   const lastCurrency = useData((s) => lastCurrencyOf(listOf(s.records.transactions)))
+  // A docked one keeps its kind (T657, D112 Q3 – as a bulk change, T265): the other kinds off, the reason beside them.
+  const docked = useData((s) => dockedIn(s.records.dockings, id))
   if (!entry || !orders) return <Empty>Wybierz operację z listy albo dodaj nową (Ctrl+N).</Empty>
   const t = entry.record
   const readOnly = folderReadOnly || entry.readOnly
@@ -257,7 +259,7 @@ export function OperationEditor({ id }: { id: string }) {
             size="sm"
             value={MAIN_KINDS.includes(t.kind) ? t.kind : null}
             onChange={changeKind}
-            options={MAIN_KINDS.map((k) => ({ value: k, label: k === 'trading' ? 'XTB' : TX_KIND_LABEL[k] }))}
+            options={MAIN_KINDS.map((k) => ({ value: k, label: k === 'trading' ? 'XTB' : TX_KIND_LABEL[k], ...(docked && k !== t.kind ? { disabled: true, title: DOCKED_KIND_REFUSAL } : {}) }))}
             aria-label="Rodzaj operacji"
           />
           <select
@@ -267,6 +269,8 @@ export function OperationEditor({ id }: { id: string }) {
               const k = e.currentTarget.value as TxKind | ''
               if (k) changeKind(k)
             }}
+            disabled={docked}
+            title={docked ? DOCKED_KIND_REFUSAL : undefined}
             aria-label="Inny rodzaj"
             data-testid="operation-kind-other"
           >
@@ -278,6 +282,12 @@ export function OperationEditor({ id }: { id: string }) {
             ))}
           </select>
         </div>
+        {/* The kinds off say why beside them (AP-15). */}
+        {docked && (
+          <p className="text-[11.5px] text-muted" data-testid="operation-kind-docked">
+            {DOCKED_KIND_REFUSAL}
+          </p>
+        )}
         {directions && (
           <Segmented
             size="sm"

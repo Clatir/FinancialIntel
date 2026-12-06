@@ -201,3 +201,39 @@ test('N-PC-4: wydatek z Ładowni zmieniony na przelew – komunikat, co odpięto
     await app.close()
   }
 })
+
+// Przegląd 1.24.0 R1-2 (T657, D112 Q3): the editor never changes the kind of a docked operation – as a bulk change
+// (T265); its other kinds are off with the reason beside them (AP-15), until „Wycofaj dokowanie”.
+test('R1-2: zadokowana operacja w edytorze – inne rodzaje wyłączone z powodem obok; bez dokowania – włączone', async () => {
+  const { date: today } = warsawNow()
+  const DOCKED = '01KG3D0CK00000000000000001'
+  const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-g3k-')), 'FinancialIntel')
+  seedFolder(dataDir, {
+    records: {
+      transactions: [
+        { id: DOCKED, date: today, accountId: WALLET, kind: 'trading', amount: zl(3000), counterparty: 'Wypłata zadokowana' },
+        { date: today, accountId: WALLET, kind: 'trading', amount: zl(1000), counterparty: 'Wypłata wolna' }
+      ],
+      dockings: [{ date: today, transactionId: DOCKED }]
+    }
+  })
+  const { app, page, errors } = await launch({ dataDir })
+  try {
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    await page.keyboard.press('Control+2')
+    const kinds = page.getByRole('radiogroup', { name: 'Rodzaj operacji' })
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Wypłata zadokowana' }).click()
+    await expect(page.getByTestId('operation-kind-docked')).toHaveText('Zadokowana operacja zachowuje rodzaj – najpierw wycofaj jej dokowanie (Mostek → Dokowanie).')
+    for (const name of ['Wydatek', 'Wpływ', 'Przelew własny']) await expect(kinds.getByRole('radio', { name })).toBeDisabled()
+    await expect(kinds.getByRole('radio', { name: 'XTB' })).toBeEnabled()
+    await expect(page.getByTestId('operation-kind-other')).toBeDisabled()
+    // Not docked: every kind as before.
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Wypłata wolna' }).click()
+    await expect(page.getByTestId('operation-kind-docked')).toHaveCount(0)
+    await expect(kinds.getByRole('radio', { name: 'Przelew własny' })).toBeEnabled()
+    await expect(page.getByTestId('operation-kind-other')).toBeEnabled()
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
