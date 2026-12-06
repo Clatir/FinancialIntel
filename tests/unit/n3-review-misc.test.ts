@@ -80,7 +80,7 @@ describe('6: boja z kategorią koperty planowej liczona raz w resztce miesiąca 
     expect(f.energy).toBe(0)
     expect(ci.energy).toEqual({ left: 0, needs: zl(500) })
     // The buoy is spent from the envelope: nothing of it apart from its rest.
-    expect(ci.extras.get('2026-11')?.out ?? 0).toBe(0)
+    expect(ci.extras.get('2026-11')).toBeUndefined()
     expect(c.rest).toEqual({ overEnergy: zl(500), short: 0 })
     expect(c.rangeRest).toBeCloseTo((f.shields.amount - zl(500) + f.hull.amount - f.debt) / f.costs.average!)
   })

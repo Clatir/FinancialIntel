@@ -309,7 +309,7 @@ describe('AP-44: wejście prognozy ze stanu silnika', () => {
     // November's too (R2 review 2: the fees' state leaves the loans' containers out – it is not `restNeeds`).
     expect(f.costs.average).toBe(zl(4000))
     expect(ci.loanCosts).toBe(zl(500))
-    expect(ci.extras.get('2026-11')?.out ?? 0).toBe(0)
+    expect(ci.extras.get('2026-11')).toBeUndefined()
     expect(ci.extras.get('2027-03')).toEqual({ out: zl(1200), in: 0 })
     const flow = (m: string) => ci.loanFlows?.get(m)
     expect([flow('2026-11'), flow('2026-12'), flow('2027-11')]).toEqual([0, 0, 0].map(() => ({ out: 0, cargo: zl(500), back: 0 })))

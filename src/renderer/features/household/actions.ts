@@ -324,34 +324,39 @@ export function setHouseholdSince(since: string | null): void {
   }))
   const shown = changed.slice(0, 3).map((m) => `${m.name}: ${openingText(openings!.get(m.id)!)} (było ${openingText(m.opening)})`)
   const set = useData.getState().fi!.settings.household
+  // The balances it set (with the day of their debt – N41: it moves with the start even when the amounts do not):
+  // member id → the balance before and after.
+  const moved = new Map<string, { was: MemberOpening; now: MemberOpening }>()
+  for (const now of set.members) {
+    const was = before.members.find((x) => x.id === now.id)
+    if (was && !sameDatedOpening(was.opening, now.opening)) moved.set(now.id, { was: was.opening, now: now.opening })
+  }
   const text = changed.length
     ? `Saldo na start rozliczeń przeliczone – ${shown.join(', ')}${changed.length > 3 ? ` i ${changed.length - 3} innych` : ''}.`
     : `Rozliczenia od ${since ? plDate(since) : 'startu budżetu'} – salda na start bez zmian.`
   toast(text, 'info', 8000, {
     label: 'Cofnij',
     run: () => {
-      // The balances belong with their start (E2-1): the start or its operations changed since – nothing goes back
-      // (a balance back alone would count the days between twice or not at all).
+      // The balances belong with their start (E2-1): all of it goes back or nothing – the start or its operations
+      // changed since (a balance back alone), or a balance it set changed since, corrected by hand (the start back
+      // without it): either would count the days between twice or not at all.
       const current = useData.getState().fi?.settings.household
-      if (!current || current.since !== set.since || !sameContentAs(current.openingIds, set.openingIds)) return undoKept(0, 1)
-      // The start, its operations and each member's balance still as it set it, with the day of its debt (N41 – it
-      // moves with the start even when the amounts do not); members added or changed since stay (review 3 of N4).
-      let kept = 0
+      const changedSince = (m: HouseholdMember) => {
+        const o = moved.get(m.id)
+        return o != null && !sameDatedOpening(m.opening, o.now)
+      }
+      if (!current || current.since !== set.since || !sameContentAs(current.openingIds, set.openingIds) || current.members.some(changedSince))
+        return undoKept(0, 1)
+      // Back: the start, its operations and the balances it set; the rest of the members' changes since stays (one
+      // added, a name – review 3 of N4).
       updateSettings((f) => {
         const h = f.settings.household
         const members = h.members.map((m) => {
-          const was = before.members.find((x) => x.id === m.id)
-          const now = set.members.find((x) => x.id === m.id)
-          if (!was || !now || sameDatedOpening(was.opening, now.opening)) return m
-          if (!sameDatedOpening(m.opening, now.opening)) {
-            kept++
-            return m
-          }
-          return { ...m, opening: was.opening }
+          const o = moved.get(m.id)
+          return o ? { ...m, opening: o.was } : m
         })
         return { ...f, settings: { ...f.settings, household: { ...h, since: before.since, openingIds: before.openingIds, members } } }
       })
-      if (kept) toast('Część rozliczeń zmieniła się od tego czasu – zostaje, jak jest; reszta cofnięta.', 'info', 7000)
     }
   })
 }

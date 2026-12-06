@@ -224,4 +224,40 @@ describe('E2-1: każda zmiana „Rozliczenia od” z komunikatem i „Cofnij” 
     expect(state()).toMatchObject({ since: '2026-10-12', openingIds: [p.id], opening: { owed: zl(100) }, owed: zl(100) })
     expect(lastToast().text).toBe('Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.')
   })
+
+  it('„Cofnij” po ręcznej poprawce salda na start (300 → 250 zł) nie wraca daty – saldo nowego startu nie łączy się ze starym (nie 550 zł)', () => {
+    const p1 = purchase('2026-10-03')
+    const p2 = purchase('2026-10-08', 200)
+    open([p1, p2])
+    household.setHouseholdSince('2026-10-15')
+    expect(lastToast().text).toBe('Saldo na start rozliczeń przeliczone – Mama: ma oddać 300,00 zł (było 0 zł).')
+    const back = undoAction('Saldo na start rozliczeń przeliczone')
+    // Within the toast's 8 s, corrected by hand (Ustawienia → Domownicy) – the balance on the new start.
+    household.patchMember(MAMA, { opening: { owed: zl(250), deposit: 0, since: null } })
+    const settingsBefore = data.useData.getState().fi
+    back()
+    // Nothing goes back: the start back alone would put 250 zł on 01.10 and count both purchases after it again.
+    expect(state()).toMatchObject({ since: '2026-10-15', openingIds: [p1.id, p2.id].sort(), opening: { owed: zl(250), deposit: 0, since: null }, owed: zl(250) })
+    expect(data.useData.getState().fi).toBe(settingsBefore)
+    expect(lastToast().text).toBe('Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.')
+  })
+
+  it('saldo jednego domownika poprawione ręcznie: „Cofnij” nie cofa też salda drugiego ani daty – całość albo nic', () => {
+    open([purchase('2026-10-03', 300)])
+    const tata = household.addMember('Tata')!
+    data.addRecord('transactions', { ...purchase('2026-10-06', 50), memberId: tata })
+    household.setHouseholdSince('2026-10-15')
+    expect(lastToast().text).toBe('Saldo na start rozliczeń przeliczone – Mama: ma oddać 300,00 zł (było 0 zł), Tata: ma oddać 50,00 zł (było 0 zł).')
+    const back = undoAction('Saldo na start rozliczeń przeliczone')
+    const set = h()
+    household.patchMember(tata, { opening: { owed: zl(40), deposit: 0, since: null } })
+    back()
+    const opening = (id: string) => h().members.find((m) => m.id === id)!.opening
+    expect({ since: h().since, openingIds: h().openingIds }).toEqual({ since: '2026-10-15', openingIds: set.openingIds })
+    // Mama's balance untouched since stays with its start too – a partial undo would mix the two starts.
+    expect(opening(MAMA)).toEqual({ owed: zl(300), deposit: 0, since: '2026-10-03' })
+    expect(opening(tata)).toEqual({ owed: zl(40), deposit: 0, since: null })
+    expect(state()).toMatchObject({ owed: zl(300) })
+    expect(lastToast().text).toBe('Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.')
+  })
 })
