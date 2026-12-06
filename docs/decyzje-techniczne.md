@@ -433,20 +433,28 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.” `discardCopy` przekazuje go
   bez opakowania. Bezpieczniej niż „usunięty na stałe” ze słowem: plik problemu (uszkodzony, nowszej wersji) nie ma wersji
   w historii; na dysku bez Kosza konflikt rozstrzyga się usunięciem kopii w Eksploratorze. R1 G6 (`resolveOne`): „Zachowaj
-  oryginał” – odmowa Kosza zdejmuje wersję kopii z historii (jak `discardCopy`); „Zachowaj kopię” / „Scal” – Kosz zostaje
-  po zapisie (Kosz przed zapisem: nieudany zapis zostawiłby wybraną wersję tylko w Koszu), odmowa → `ConflictBinError`
-  („Wybrana wersja została zapisana.” + słowo Kosza) ze zmianą zapisu (`settingsWritten`), `conflictDecision` ją wysyła;
-  pozostałe pliki pary próbowane dalej, w paczce ustawienia idą z jej zmianą, reszta grupy czeka jak po błędzie.
+  kopię” / „Scal” – Kosz zostaje po zapisie (Kosz przed zapisem: nieudany zapis zostawiłby wybraną wersję tylko w Koszu),
+  odmowa → `ConflictBinError` („Wybrana wersja została zapisana.” + słowo Kosza) ze zmianą zapisu (`settingsWritten`),
+  `conflictDecision` ją wysyła i loguje raz (`handle` jej nie powtarza); pozostałe pliki pary próbowane dalej, w paczce
+  ustawienia idą z jej zmianą, reszta grupy czeka jak po błędzie. R2 G6: „Zachowaj oryginał” przy odmowie zostawia wersję
+  kopii w historii (B44 – `drop` przy 40 wersjach gubił najstarszą, a komunikat każe usunąć kopię w Eksploratorze):
+  „Wersja kopii została zachowana w historii wpisu.” + słowo Kosza. Ponowna próba: wersja równa najnowszej w historii nie
+  jest zapisywana drugi raz (`newestIs`), oryginał z już wybraną treścią (bez stempli – `sameContentAs`) – bez migawki
+  i zapisu, tylko Kosz.
 - **T707** (06.12.2026, R2-4) Globalne części okna poza granicą ekranu – na komputerze pasek nad ekranem, paski
   komunikatów, paleta, dokowanie, awans, pytanie o zamrożenie, stan w zasobniku, panele mostka w osobnych oknach,
   ściągawka, zmiany z drugiego komputera, „Zmienić operację?”, toasty; na telefonie te z nich, które ma – każda we własnej
   `WindowBoundary` (`app/WindowBoundary.tsx`, wpisy `app/windowGuards.ts`). Błąd widoku: zamknięcie w jej sklepie (jak
   „×” / „Anuluj” / „Później”), toast „<część> zamknięta po błędzie widoku (<przyczyna>). Dane na dysku nie zostały
-  naruszone.” i rysowanie od nowa; część, która pada znowu przed dobrym narysowaniem, zostaje schowana (bez pętli, bez
-  drugiego toastu); bez zamknięcia (pasek, paski komunikatów, panele) – schowana, pasek i paski wracają ze
+  naruszone.” i rysowanie od nowa; część, która pada znowu przed dobrym narysowaniem, zostaje schowana (bez pętli; R2 G6
+  niżej); bez zamknięcia (pasek, paski komunikatów, panele) – schowana, pasek i paski wracają ze
   zmianą ekranu (`resetKey`). Przycięcie notatki ICTTJ (sam wyzwalacz) – poza krokiem. R1 G6: błąd przy pierwszym
-  rysowaniu to pierwszy błąd (zamknięcie i jedno rysowanie od nowa); „znowu” = po tym rysowaniu, przed dobrym – bez
-  `onClose` (nie zdejmuje następnego pytania / awansu z kolejki); zasobnik zamyka `setTrayStatus(null)` (błąd połknięty).
+  rysowaniu to pierwszy błąd (zamknięcie i jedno rysowanie od nowa); zasobnik zamyka `setTrayStatus(null)` (błąd
+  połknięty). R2 G6: „znowu” (po tym rysowaniu, przed dobrym) porzuca kolejkę części (`onGiveUp`, domyślnie `onClose`;
+  „Zmienić operację?” – wszystkie czekające jak „Anuluj”, nic nie czeka do końca sesji – `ASK_WAITING`), jeden toast
+  „<część> do ponownego uruchomienia aplikacji – widok pada znowu (<przyczyna>).”, część schowana. Dobre rysowanie
+  zeruje flagi dopiero znacznik `Drawn` (efekt po efektach części, z timerem kasowanym przy odmontowaniu) – w
+  `componentDidUpdate` błąd w `useEffect` (zasobnik) liczył się jako pierwszy: pętla zamknięć i toastów.
 - **T710** (06.12.2026, Z-4–Z-6) Dokumenty zgodne z kodem: CLAUDE.md „Etapy”, `plan.md` (iD / iE wydane w 1.23.0–1.24.0,
   IP21 odpada), `specyfikacja.md` (kopie 14 / 8 / 5 / 10, `scheduled/` i `imports/`, CI od T531, rozdział o telefonie),
   reguły: zapisy w tle także z telefonu (`dane.md`, `folder-danych.md`); „Podpis ważny do …”, `minNative` i ostrzeżenie

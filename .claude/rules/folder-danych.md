@@ -65,9 +65,11 @@ paths:
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
   Kosz (`moveToBin`, `datastore/trash.ts`, T706) nigdy nie przechodzi w usunięcie na stałe: plik chwilowo trzymany –
   ponowienia, Kosz odmawia (dysk bez Kosza) – plik zostaje, `TrashRefusedError` mówi to sam (`discardCopy` go nie opakowuje).
-  Konflikt: „Zachowaj oryginał” przy odmowie – nic nie zapisane, wersja kopii zdjęta z historii; „Zachowaj kopię” / „Scal”
-  – Kosz zawsze po zapisie (przed nim nieudany zapis zostawiłby wybraną wersję tylko w Koszu): odmowa – decyzja zostaje,
-  `ConflictBinError` niesie zmianę (`change`, `settingsWritten`) – `conflictDecision` w main wysyła ją do okna.
+  Konflikt: „Zachowaj oryginał” przy odmowie – nic nie zapisane, wersja kopii zostaje w historii (B44; `drop` przy pełnej
+  historii zgubiłby najstarszą) i komunikat to mówi; „Zachowaj kopię” / „Scal” – Kosz zawsze po zapisie (przed nim
+  nieudany zapis zostawiłby wybraną wersję tylko w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
+  (`change`, `settingsWritten`) – `conflictDecision` w main wysyła ją do okna (log raz). Ponowna próba bez nowych migawek
+  (`newestIs`) i bez ponownego zapisu, gdy oryginał ma już wybraną treść (`sameContentAs`) – tylko Kosz.
 - Kanały historii (okno i telefon) wołają `DataStore.history*` – rodzaj tylko kolekcja albo `fi`, id i powód zwykłe
   (`historyKindOf` / `historyIdOf` / `historyReasonOf`, `HistoryRequestError`, T705); `RecordHistory.dir()` odmawia też.
 - **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt

@@ -3,7 +3,7 @@
 import { promises as fs, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { HISTORY_DIR, RecordHistory } from '../../src/main/datastore/history'
+import { HISTORY_DIR, MAX_PER_RECORD, RecordHistory } from '../../src/main/datastore/history'
 import { moveToBin, TrashRefusedError } from '../../src/main/datastore/trash'
 import { ConflictBinError, DataStore } from '../../src/main/datastore/store'
 import { serializeRecord } from '@shared/records'
@@ -145,7 +145,7 @@ describe('M-7: Kosz, który pliku nie przyjął – plik zostaje, nigdy usunięt
     await store.refresh()
     const name = copyRel.split('/').at(-1)!
     const said = `Nie udało się przenieść pliku ${name} do Kosza – plik został w folderze (dysk bez Kosza albo plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.`
-    await expect(store.resolveConflict(copyRel, 'canonical')).rejects.toThrow(said)
+    await expect(store.resolveConflict(copyRel, 'canonical')).rejects.toThrow(`Wersja kopii została zachowana w historii wpisu. ${said}`)
     expect(await exists(join(store.root, ...copyRel.split('/')))).toBe(true)
     // A copy whose original was removed here: its version taken back, the refusal said once – not inside another sentence.
     await store.deleteRecord('transactions', entry.record.id)
@@ -155,8 +155,9 @@ describe('M-7: Kosz, który pliku nie przyjął – plik zostaje, nigdy usunięt
     expect(error).toBeInstanceOf(TrashRefusedError)
     expect((error as Error).message).toBe(said)
     expect(await exists(join(store.root, ...copyRel.split('/')))).toBe(true)
-    // Neither refusal left a version behind (R1 of G6): only the deletion's.
-    expect((await store.historyList('transactions', entry.record.id)).map((e) => e.reason)).toEqual(['delete'])
+    // „Usuń kopię” refused leaves no version behind; „Zachowaj oryginał” keeps the copy's (R2 of G6 – it is the version
+    // the message says may be deleted in Explorer).
+    expect((await store.historyList('transactions', entry.record.id)).map((e) => e.reason)).toEqual(['delete', 'discarded'])
   })
 
   it('DataStore: plik problemu przy Koszu, który odmawia – błąd o tym, plik i problem zostają', async () => {
@@ -189,14 +190,6 @@ describe('R1 G6: rozstrzygnięcie konfliktu, gdy Kosz odmawia (T706)', () => {
   }
   const reasons = async (store: DataStore, id: string) => (await store.historyList('transactions', id)).map((e) => e.reason)
 
-  it('„Zachowaj oryginał”: nic nie zapisane – wersja kopii zdjęta z historii, kolejne próby nie zostawiają migawek', async () => {
-    const { store, entry, copyRel, copyAbs, name } = await conflicted()
-    const before = await reasons(store, entry.record.id)
-    for (let i = 0; i < 3; i++) await expect(store.resolveConflict(copyRel, 'canonical')).rejects.toThrow(binText(name))
-    expect(await reasons(store, entry.record.id)).toEqual(before)
-    expect(await exists(copyAbs)).toBe(true)
-    expect((await store.snapshot()).conflicts.map((c) => c.id)).toEqual([copyRel])
-  })
 
   it('„Zachowaj kopię”: wybrana wersja zapisana, jej zmiana idzie do okna razem ze słowem Kosza; kopia zostaje', async () => {
     const { store, entry, copyRel, copyAbs, name } = await conflicted()
@@ -243,5 +236,136 @@ describe('R1 G6: rozstrzygnięcie konfliktu, gdy Kosz odmawia (T706)', () => {
     const main = readFileSync(resolve(__dirname, '../../src/main/index.ts'), 'utf8')
     const body = main.slice(main.indexOf('async function conflictDecision('), main.indexOf('\n}\n', main.indexOf('async function conflictDecision(')))
     expect(body).toMatch(/e instanceof ConflictBinError\) \{\n[^\n]*\n\s*sendFrom\(s, e\.change\)\n\s*\}\n\s*throw e/)
+  })
+})
+
+describe('R2 G6: Kosz odmawia przy rozstrzygnięciu – wersja kopii zostaje w historii, ponowna próba bez nowych migawek (T706)', () => {
+  const binText = (name: string) =>
+    `Nie udało się przenieść pliku ${name} do Kosza – plik został w folderze (dysk bez Kosza albo plik zajęty przez inny program). Spróbuj ponownie za chwilę albo usuń go w Eksploratorze.`
+
+  /**
+   * An operation saved here and its copy from another computer (-INNY-PC); the bin refuses while `bin.refuse` (with
+   * `bin.reason` – a refusal of `moveToBin` by default), the clock goes a second a call (no two writes with one stamp).
+   */
+  async function conflicted() {
+    const base = await freshStore()
+    let tick = Date.parse('2026-12-06T10:00:00.000Z')
+    const bin: { refuse: boolean; reason?: () => Promise<void> } = { refuse: true }
+    const store = new DataStore(base.root, {
+      machineName: 'TEST-PC',
+      now: () => new Date((tick += 1000)).toISOString(),
+      trash: (p) => (!bin.refuse ? fs.rm(p, { force: true }) : bin.reason ? bin.reason() : moveToBin(p, () => Promise.reject(new Error('Failed to move item to trash')), [0]))
+    })
+    await store.open()
+    const { entry } = await store.saveRecord('transactions', sampleTransaction({ amount: -1100 }))
+    const copyRel = entry.relPath.replace(/\.json$/, '-INNY-PC.json')
+    const copy = { ...entry.record, amount: -1111, updatedBy: 'INNY-PC' }
+    await fs.writeFile(join(store.root, ...copyRel.split('/')), serializeRecord('transactions', copy))
+    await store.refresh()
+    const abs = (rel: string) => join(store.root, ...rel.split('/'))
+    return { store, entry, copy, copyRel, bin, canonicalAbs: abs(entry.relPath), copyAbs: abs(copyRel), name: copyRel.split('/').at(-1)! }
+  }
+  const versions = async (store: DataStore, id: string) =>
+    Promise.all((await store.historyList('transactions', id)).map(async (e) => [e.reason, (await store.historyRead('transactions', id, e.file)) as { amount: number; note: string }] as const))
+
+  it('„Zachowaj oryginał”: wersja kopii zostaje w historii (B44), komunikat to mówi; kolejne próby nie dokładają migawek', async () => {
+    const { store, entry, copy, copyRel, copyAbs, name, bin } = await conflicted()
+    const said = `Wersja kopii została zachowana w historii wpisu. ${binText(name)}`
+    for (let i = 0; i < 3; i++) await expect(store.resolveConflict(copyRel, 'canonical')).rejects.toThrow(said)
+    const kept = await versions(store, entry.record.id)
+    expect(kept.map(([reason, r]) => [reason, r.amount])).toEqual([['discarded', -1111]])
+    expect(kept[0]![1]).toEqual(copy)
+    expect(await exists(copyAbs)).toBe(true)
+    expect((await store.snapshot()).conflicts.map((c) => c.id)).toEqual([copyRel])
+    // The bin takes it at last: the conflict gone, still the one version of the copy.
+    bin.refuse = false
+    await store.resolveConflict(copyRel, 'canonical')
+    expect(await exists(copyAbs)).toBe(false)
+    expect((await store.snapshot()).conflicts).toEqual([])
+    expect((await versions(store, entry.record.id)).map(([reason, r]) => [reason, r.amount])).toEqual([['discarded', -1111]])
+  })
+
+  it('„Zachowaj oryginał” przy pełnej historii (40 wersji): odmowa Kosza nie gubi wersji – kopia najnowsza, kolejne próby nie wypychają starszych', async () => {
+    const { store, entry, copyRel, name } = await conflicted()
+    const id = entry.record.id
+    const dir = join(store.root, HISTORY_DIR, 'transactions', id)
+    await fs.mkdir(dir, { recursive: true })
+    for (let i = 0; i < MAX_PER_RECORD; i++) {
+      const at = new Date(Date.parse('2026-01-01T00:00:00.000Z') + i * 60_000).toISOString()
+      const body = { savedAt: at, savedBy: 'TEST-PC', reason: 'edit', record: { ...entry.record, note: `v${i}` } }
+      await fs.writeFile(join(dir, `${at.replace(/[-:.]/g, '')}_edit_00${String(i).padStart(2, '0')}.json`), JSON.stringify(body))
+    }
+    for (let i = 0; i < 3; i++) await expect(store.resolveConflict(copyRel, 'canonical')).rejects.toThrow(binText(name))
+    const kept = await versions(store, id)
+    // The copy's version is the newest one; the oldest went to make room for it once (the history's limit), never more.
+    expect(kept).toHaveLength(MAX_PER_RECORD)
+    expect(kept[0]![1].amount).toBe(-1111)
+    expect(kept.slice(1).map(([, r]) => r.note)).toEqual(Array.from({ length: MAX_PER_RECORD - 1 }, (_, i) => `v${MAX_PER_RECORD - 1 - i}`))
+  })
+
+  it('„Zachowaj kopię” ponownie po odmowie Kosza: oryginał ma już wybraną treść – bez migawki i bez ponownego zapisu, tylko Kosz', async () => {
+    const { store, entry, copyRel, canonicalAbs, copyAbs, name, bin } = await conflicted()
+    await expect(store.resolveConflict(copyRel, 'copy')).rejects.toBeInstanceOf(ConflictBinError)
+    const written = await fs.readFile(canonicalAbs, 'utf8')
+    expect(JSON.parse(written)).toMatchObject({ amount: -1111, updatedBy: 'TEST-PC' })
+    for (let i = 0; i < 2; i++) {
+      const error = await store.resolveConflict(copyRel, 'copy').catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(ConflictBinError)
+      expect((error as Error).message).toBe(`Wybrana wersja została zapisana. ${binText(name)}`)
+    }
+    expect(await fs.readFile(canonicalAbs, 'utf8')).toBe(written)
+    // Only the original's version written over at the first try.
+    expect((await versions(store, entry.record.id)).map(([reason, r]) => [reason, r.amount])).toEqual([['discarded', -1100]])
+    bin.refuse = false
+    expect((await store.resolveConflict(copyRel, 'copy'))?.conflicts).toEqual([])
+    expect(await exists(copyAbs)).toBe(false)
+    expect(await fs.readFile(canonicalAbs, 'utf8')).toBe(written)
+    expect((await versions(store, entry.record.id)).map(([reason]) => reason)).toEqual(['discarded'])
+  })
+
+  it('„Scal” ponownie z tą samą scaloną treścią: bez nowych migawek i zapisu; inna treść – zapis jak zawsze', async () => {
+    const { store, entry, copyRel, canonicalAbs } = await conflicted()
+    const merged = { ...entry.record, amount: -1105 }
+    await expect(store.mergeConflict(copyRel, merged)).rejects.toBeInstanceOf(ConflictBinError)
+    const written = await fs.readFile(canonicalAbs, 'utf8')
+    await expect(store.mergeConflict(copyRel, merged)).rejects.toBeInstanceOf(ConflictBinError)
+    expect(await fs.readFile(canonicalAbs, 'utf8')).toBe(written)
+    expect((await versions(store, entry.record.id)).map(([reason, r]) => [reason, r.amount]).sort()).toEqual([['merge', -1100], ['merge', -1111]].sort())
+    // Another merged content is a new decision: written, the version it replaces kept.
+    await expect(store.mergeConflict(copyRel, { ...entry.record, amount: -1107 })).rejects.toBeInstanceOf(ConflictBinError)
+    expect(JSON.parse(await fs.readFile(canonicalAbs, 'utf8'))).toMatchObject({ amount: -1107 })
+    expect((await versions(store, entry.record.id)).map(([, r]) => r.amount).slice(0, 2).sort()).toEqual([-1111, -1105].sort())
+  })
+
+  it('Kosz odrzuca bez powodu (`undefined`): odmowa nadal jest odmową – `ConflictBinError`, kopia w folderze', async () => {
+    const { store, copyRel, copyAbs, bin } = await conflicted()
+    bin.reason = () => Promise.reject(undefined)
+    const error = await store.resolveConflict(copyRel, 'copy').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ConflictBinError)
+    expect((error as ConflictBinError).change?.upserts).toHaveLength(1)
+    expect(await exists(copyAbs)).toBe(true)
+  })
+
+  it('main: odmowa Kosza po zapisie zalogowana raz (ostrzeżenie w `conflictDecision`), nie drugi raz jako błąd w `handle`', () => {
+    const main = readFileSync(resolve(__dirname, '../../src/main/index.ts'), 'utf8')
+    const start = main.indexOf('function handle<')
+    const body = main.slice(start, main.indexOf('\n}\n', start))
+    expect(body).toMatch(/if \(!\(e instanceof ConflictBinError\)\) log\('error', channel, e\)/)
+  })
+})
+
+describe('R2 G6: Synchronizacja po odmowie Kosza (T706)', () => {
+  const sync = () => readFileSync(resolve(__dirname, '../../src/renderer/features/sync/SyncPage.tsx'), 'utf8')
+
+  it('„Scal”: po „Wybrana wersja została zapisana.” edytor scalania się zamyka (wybory już zapisane)', () => {
+    const source = sync()
+    const save = source.slice(source.indexOf('await api.mergeConflict('), source.indexOf('} finally {', source.indexOf('await api.mergeConflict(')))
+    expect(save).toMatch(/catch \(e\) \{\n\s*toast\(errorMessage\(e\), 'error', 6000\)\n(\s*\/\/[^\n]*\n)*\s*if \(isConflictBinError\(e\)\) onClose\(\)\n\s*$/)
+  })
+
+  it('„Zaakceptuj nowsze”: pominięte w grupie – tekst nie mówi, że wersji nie zachowano (mogła być zapisana, a Kosz odmówił)', () => {
+    const source = sync()
+    expect(source).toContain('`Pozostawione bez zmian, bo inna kopia tego samego pliku nie została rozstrzygnięta do końca (powód wyżej): ${untouched}.`')
+    expect(source).not.toContain('nowszej wersji tego pliku nie udało się zachować')
   })
 })

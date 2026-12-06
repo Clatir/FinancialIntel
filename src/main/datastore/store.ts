@@ -2106,11 +2106,15 @@ export class DataStore {
     const copyState = this.files.get(conflict.copy.relPath)
     // The version let go goes to the history first – it syncs to every computer, the bin does not (B44): a version of
     // the record kept – a month's plan of another id (B46) too, never a „deleted” record to bring back over the month.
-    const keepAside = async (state: FileState | undefined, keptId: string, reason: HistoryReason = 'discarded'): Promise<string | null> => {
-      if (state?.status === 'problem' || !state?.record) return null
+    // True – the version is in the history: kept now, or its newest version already (the decision tried again after the
+    // bin's refusal – R2 of G6, T706: no second snapshot of it, none of the older ones pushed out by it).
+    const keepAside = async (state: FileState | undefined, keptId: string, reason: HistoryReason = 'discarded'): Promise<boolean> => {
+      if (state?.status === 'problem' || !state?.record) return false
       const record = state.record as AnyRecord
       const month = conflict.kind !== 'fi' && LAYOUTS[conflict.kind] === 'month'
-      return this.history.snapshot(conflict.kind, month && record.id !== keptId ? { ...record, id: keptId } : record, reason)
+      const version = month && record.id !== keptId ? { ...record, id: keptId } : record
+      if (await this.history.newestIs(conflict.kind, version)) return true
+      return (await this.history.snapshot(conflict.kind, version, reason)) != null
     }
     if (keep === 'canonical') {
       // No original to keep (missing, unreadable): never the only readable version thrown away (B45).
@@ -2119,9 +2123,10 @@ export class DataStore {
       try {
         await this.opts.trash(this.abs(conflict.copy.relPath))
       } catch (e) {
-        // Nothing written, the copy still in the folder (R1 of G6, T706): its version out of the history again, as
-        // `discardCopy` – a refusal tried again leaves no versions behind.
-        await this.history.drop(kept)
+        // Nothing written, the copy still in the folder (R2 of G6, T706): its version stays in the history (B44) – taken
+        // out again, a full history (40) would have lost its oldest version to it; the copy deleted in Explorer, as the
+        // bin's word says, loses nothing then. Tried again: no second snapshot (`keepAside`).
+        if (kept && e instanceof TrashRefusedError) throw new Error(`Wersja kopii została zachowana w historii wpisu. ${e.message}`, { cause: e })
         throw e
       }
       this.files.delete(conflict.copy.relPath)
@@ -2134,32 +2139,42 @@ export class DataStore {
     if (canonicalState?.readOnly || canonicalState?.problemKind === 'too-new') throw new ReadOnlyError('Oryginał zapisała nowsza wersja aplikacji – nie zostanie nadpisany; zaktualizuj aplikację.')
     // Merged: the original's id stays (a month's plan of another id – B46); the copy goes to the history too.
     const source = (merged !== undefined ? { ...(merged as AnyRecord), id: (canonicalState!.record as AnyRecord).id } : copyState.record) as AnyRecord
-    await keepAside(canonicalState, source.id, merged !== undefined ? 'merge' : 'discarded')
-    if (merged !== undefined) await keepAside(copyState, source.id, 'merge')
-    // A broken original is moved aside, never overwritten (B45).
-    if (canonicalState?.status === 'problem') await this.setAsideProblem(canonicalState)
-    // The kept version is rewritten (newest updatedAt) at its canonical path; every other file of the pair goes to the bin.
+    // The kept version (newest updatedAt – written here now, N91: this computer's stamp, as every other write) at its
+    // canonical path; built before anything is kept – a merged one the schema refuses leaves no version behind.
+    let kept: AnyRecord | SettingsFile
     let keptPath: string
     let keptId: string
-    // Written here now (N91): this computer's stamp, as every other write.
     if (conflict.kind === 'fi') {
-      const fi = SCHEMAS.fi.parse({ ...(source as unknown as SettingsFile), ...this.stampNow() })
-      await this.writeState(SETTINGS_FILE, 'fi', fi, serializeRecord('fi', fi))
-      this.fi = fi
-      settingsWritten = true
+      kept = SCHEMAS.fi.parse({ ...(source as unknown as SettingsFile), ...this.stampNow() })
       keptPath = SETTINGS_FILE
-      keptId = fi.id
+      keptId = kept.id
     } else {
       const kind = conflict.kind as Collection
-      const record = (merged !== undefined ? SCHEMAS[kind].parse({ ...source, ...this.stampNow() }) : { ...source, ...this.stampNow() }) as AnyRecord
-      keptPath = recordRelPath(kind, record as unknown as Record<string, unknown>)
-      keptId = record.id
-      await this.writeState(keptPath, kind, record, serializeRecord(kind, record))
+      kept = (merged !== undefined ? SCHEMAS[kind].parse({ ...source, ...this.stampNow() }) : { ...source, ...this.stampNow() }) as AnyRecord
+      keptPath = recordRelPath(kind, kept as unknown as Record<string, unknown>)
+      keptId = kept.id
+    }
+    // Tried again after the bin's refusal (R2 of G6, T706): the original holds the chosen content already (its stamps
+    // aside) – no version kept again, nothing written again; only the bin.
+    const done = keptPath === conflict.canonical.relPath && canonicalState?.status === 'record' && sameContentAs(canonicalState.record, kept)
+    if (!done) {
+      await keepAside(canonicalState, source.id, merged !== undefined ? 'merge' : 'discarded')
+      if (merged !== undefined) await keepAside(copyState, source.id, 'merge')
+      // A broken original is moved aside, never overwritten (B45).
+      if (canonicalState?.status === 'problem') await this.setAsideProblem(canonicalState)
+      if (conflict.kind === 'fi') {
+        const fi = kept as SettingsFile
+        await this.writeState(SETTINGS_FILE, 'fi', fi, serializeRecord('fi', fi))
+        this.fi = fi
+        settingsWritten = true
+      } else await this.writeState(keptPath, conflict.kind, kept as AnyRecord, serializeRecord(conflict.kind, kept as AnyRecord))
     }
     // The bin after the write (R1 of G6, T706): before it, a write failing after the bin took the copy would leave the
     // version to keep only in the bin. A file the bin refuses stays in the folder (the conflict with it); the decision
     // stands and its change goes to the window with the bin's word (`ConflictBinError`), every other file still tried.
-    let refusal: unknown = null
+    // A flag, not the reason: a refusal with no reason (`undefined`) is a refusal all the same.
+    let refused = false
+    let refusal: unknown
     for (const side of [conflict.canonical, conflict.copy]) {
       if (side.relPath === keptPath) continue
       const state = this.files.get(side.relPath)
@@ -2170,11 +2185,12 @@ export class DataStore {
           await this.opts.trash(this.abs(side.relPath))
           this.files.delete(side.relPath)
         } catch (e) {
-          refusal ??= e
+          if (!refused) refusal = e
+          refused = true
         }
       }
     }
-    if (refusal) throw new ConflictBinError(settingsWritten, refusal)
+    if (refused) throw new ConflictBinError(settingsWritten, refusal)
     return settingsWritten
   }
 

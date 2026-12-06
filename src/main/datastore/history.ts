@@ -10,6 +10,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { HistoryEntry, HistoryReason } from '@shared/api'
+import { deepEqual } from '@shared/merge'
 import { COLLECTIONS, type Collection, type FileKind } from '@shared/paths'
 import { plainError } from '@shared/plainError'
 import { removeFile, withRetry, writeFileAtomic } from './atomic'
@@ -170,6 +171,18 @@ export class RecordHistory {
   /** A version kept for an action that did not happen (a delete the disk refused, B9). */
   async drop(file: string | null): Promise<void> {
     if (file) await fs.rm(file, { force: true }).catch(() => undefined)
+  }
+
+  /**
+   * The record's newest version holds exactly `record` (a conflict decided again after the bin's refusal – R2 of G6, T706):
+   * kept already, no second snapshot of it. A history not readable now – false (the version kept again).
+   */
+  async newestIs(kind: FileKind, record: SnapshotFile['record']): Promise<boolean> {
+    const dir = this.dir(kind, String(record.id ?? 'fi'))
+    const last = (await this.files(dir)).at(-1)
+    if (!last) return false
+    const s = await this.readFile(dir, last)
+    return s != null && deepEqual(s.record, record)
   }
 
   /**

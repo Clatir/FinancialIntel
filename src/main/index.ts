@@ -949,7 +949,8 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
     try {
       return await fn(...(args as A))
     } catch (e) {
-      log('error', channel, e)
+      // A decision written and a file left by the bin is said by `conflictDecision` already (a warning) – not twice.
+      if (!(e instanceof ConflictBinError)) log('error', channel, e)
       throw e
     }
   })

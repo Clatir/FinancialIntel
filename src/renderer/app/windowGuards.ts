@@ -1,6 +1,7 @@
 /**
  * The window's global parts outside the screen's boundary and what closes each of them after a rendering error (review R2-4,
- * T707): the computer's window (`App.tsx`) and the phone's (`Shell.tsx`) draw each inside `WindowBoundary` with these.
+ * T707) – and what gives each up when it fails again at once (`onGiveUp`, none – its close; R2 of G6): the computer's
+ * window (`App.tsx`) and the phone's (`Shell.tsx`) draw each inside `WindowBoundary` with these.
  */
 import { closeDocking } from '../features/dock/state'
 import { api } from '../lib/api'
@@ -19,20 +20,31 @@ export const WINDOW_GUARDS = {
   celebration: { closed: 'Okno awansu zamknięte', onClose: () => useCelebrations.setState((s) => ({ queue: s.queue.slice(1) })) },
   // As the dialog's own close: the days keep waiting, no question again while the window lives.
   freeze: { closed: 'Pytanie o dni bez danych z banku zamknięte', onClose: dismissFreezeAsk },
-  // The icon's tooltip would go on saying an old number: cleared (a failed call – nothing more to do; R1 of G6).
-  tray: { closed: 'Stan energii przy ikonie w zasobniku wstrzymany', onClose: () => void api.setTrayStatus(null).catch(() => undefined) },
+  // The icon's tooltip would go on saying an old number: cleared (a failed call – nothing more to do; R1 of G6), then drawn
+  // again – the number said anew; given up, it stays cleared.
+  tray: {
+    closed: 'Stan energii przy ikonie w zasobniku odświeżony',
+    hidden: 'Stan energii przy ikonie w zasobniku wyłączony',
+    onClose: () => void api.setTrayStatus(null).catch(() => undefined)
+  },
   detached: { closed: 'Panele mostka w osobnych oknach wstrzymane' },
   // Its open state lives in it: drawn again, it starts closed.
   shortcuts: { closed: 'Ściągawka skrótów zamknięta', onClose: () => undefined },
   // „Później”: the changes stay waiting – the bar over the screen shows them.
   remote: { closed: 'Okno zmian z drugiego komputera zamknięte', onClose: () => setRemoteDialog(false) },
-  // As „Anuluj” (and Esc): the edit is not made.
+  // As „Anuluj” (and Esc): the edit is not made. Given up (R2 of G6) – every question waiting so: none left unanswered
+  // until the end of the session (the window's close would wait on it – `ASK_WAITING`).
   guard: {
     closed: 'Pytanie „Zmienić operację?” zamknięte',
     after: 'Zmiana operacji nie została wprowadzona.',
+    hidden: 'Pytania „Zmienić operację?” wyłączone',
+    gaveUp: 'Czekające zmiany operacji nie zostały wprowadzone (jak po „Anuluj”).',
     onClose: () => {
       const ask = useGuard.getState().asks[0]
       if (ask) answerGuard(ask.seq, false)
+    },
+    onGiveUp: () => {
+      for (const ask of useGuard.getState().asks) answerGuard(ask.seq, false)
     }
   },
   toasts: {

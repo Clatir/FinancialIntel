@@ -10,7 +10,7 @@ import { plDateTime } from '../../lib/format'
 import { deletedSearchText, recordTitle } from '../../lib/recordTitle'
 import { ChangeList, HistoryButton, useDictNames } from '../history/HistoryDialog'
 import { restoreVersion } from '../history/actions'
-import { api, errorMessage } from '../../lib/api'
+import { api, errorMessage, isConflictBinError } from '../../lib/api'
 import { saveFirst, unsavedOf, useData, useFolderLocked } from '../../store/data'
 import { navigate, toast } from '../../store/ui'
 import { IconFolder, IconSync, IconTrash } from '../../components/icons'
@@ -126,6 +126,9 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
       onClose()
     } catch (e) {
       toast(errorMessage(e), 'error', 6000)
+      // „Wybrana wersja została zapisana.” – only the bin refused a file (R2 of G6): the choices are made, the editor closes
+      // (left open, it would say the original changed meanwhile – by this very merge).
+      if (isConflictBinError(e)) onClose()
     } finally {
       setBusy(false)
     }
@@ -484,7 +487,8 @@ function BulkConflicts({ conflicts, sel, busy, setBusy }: { conflicts: ConflictE
     const parts = [...errors]
     if (plan.changed.length) parts.push(`Zmieniły się w trakcie (np. OneDrive przyniósł nowszą kopię) – nic w nich nie zapisano, sprawdź wersje jeszcze raz i wybierz od nowa: ${plan.changed.length}.`)
     if (plan.mine.length) parts.push(`Nowsza na karcie była kopia, a oryginał ma Twoje zmiany zapisane przed chwilą – żadnej wersji nie odrzucono, wybierz ręcznie: ${plan.mine.length}.`)
-    if (untouched) parts.push(`Pozostawione bez zmian (nowszej wersji tego pliku nie udało się zachować albo zmieniła się w trakcie): ${untouched}.`)
+    // A group's other copies wait after its kept copy failed, changed or was written with a file the bin refused (T706).
+    if (untouched) parts.push(`Pozostawione bez zmian, bo inna kopia tego samego pliku nie została rozstrzygnięta do końca (powód wyżej): ${untouched}.`)
     if (skipped) parts.push(skipped)
     if (errors.size || plan.changed.length || plan.mine.length) toast(`Rozstrzygnięto ${done} z ${ids.length}. ${parts.join(' ')}`, 'error', 8000)
     else toast(`Zaakceptowano nowsze wersje: ${done} – odrzucone są w historii wpisów (i w Koszu).${skipped ? ` ${skipped}` : ''}`, skipped ? 'info' : 'success', skipped ? 6000 : 3200)
