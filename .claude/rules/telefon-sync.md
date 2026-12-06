@@ -148,10 +148,18 @@ paths:
 - Usunięty na komputerze, zmieniony na telefonie (D112 Q1, jak RD D885 – T640–T641): `dropRemote` – rekord znika
   z lustra, zmiana telefonu zostaje kopią `<nazwa>-telefon-<czas>.json` (w `copies` wyniku; komputer – Synchronizacja,
   kopia bez oryginału „Brak pliku oryginalnego”). Delta, pełna lista, usunięty folder i wysłanie przed pobraniem
-  (`resolveConflict`: brak pliku przy znanym `meta`). Bez kopii: treść równa `base`, pliki telefonu (obecność idzie
-  znowu) i ustawienia `fi.json` (R1 G2-4: zostają w lustrze i idą znowu jako nowy plik – start bez sieci ma ustawienia;
-  `fi.json` chwilowo niewidoczny przy podmianie przez komputer – jego nowa wersja spotyka zmianę jako zwykła kopia).
-  Komputer zatwierdza usunięcie przyciskiem „Usuń kopię (wpis zostaje usunięty)” (`discardCopy` – `folder-danych.md`).
+  (`resolveConflict`: brak pliku przy znanym `meta`). Bez kopii: treść równa `base` i pliki telefonu (obecność idzie
+  znowu). Komputer zatwierdza usunięcie przyciskiem „Usuń kopię (wpis zostaje usunięty)” (`discardCopy` – `folder-danych.md`).
+- `fi.json` zniknął z OneDrive (R1–R2 G2-4, T640; komputer zapisuje go podmianą – telefon bywa, że widzi samo usunięcie):
+  nigdy droga rekordu i **nigdy nowy plik z telefonu** (spotkałby nowy `fi.json` komputera – konflikt, ustawienia komputera
+  przepadają). Zmieniony czy nie – zostaje w lustrze z `meta` null i swoim `base` (`settingsWaiting`; start bez sieci ma
+  ustawienia); `push` go pomija (`pendingIn` liczy zmianę). Nowy `fi.json` komputera (też podmiana w jednej delcie – nowy
+  element): `ownVersion` ustawień porównuje `base` i `sent` bez względu na id; treść telefonu = `base` – wersja komputera bez
+  kopii; inaczej zwykła kopia `fi-telefon-…`. Brak dłużej niż `SETTINGS_GONE_MS` (10 min od pierwszego pobrania, które go nie
+  znalazło – `settingsGone` w stanie synchronizacji, liczone też po restarcie): pobranie kończy się `SettingsGoneError`
+  (po zapisaniu całego pobrania), `push` odmawia w całości, harmonogram nie wysyła po takim pobraniu (`sendsAnyway`) – stan
+  „błąd” z powodem, ponowienia; pierwsze pobranie z `fi.json` znosi blokadę. 412 na `fi.json` i brak pliku – najpierw
+  sprawdzenie folderu danych (`RootGoneError`, nic nie zmienione), potem oczekiwanie jak wyżej.
   Pułapka: każde usunięcie z OneDrive w silniku przez `dropRemote(rel, copies)` i kopie podane magazynowi
   (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
   po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera

@@ -7,7 +7,8 @@ import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
 import { NetworkError } from '../../src/mobile/sync/http'
-import { MIRROR, RootGoneError, SyncEngine, mirrored } from '../../src/mobile/sync/engine'
+import { MIRROR, RootGoneError, SETTINGS_GONE_MS, SettingsGoneError, SyncEngine, mirrored } from '../../src/mobile/sync/engine'
+import { SyncScheduler } from '../../src/mobile/sync/scheduler'
 import type { ChangeSet } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { newId } from '@shared/ids'
@@ -42,9 +43,9 @@ interface Setup {
 
 let s: Setup
 
-async function engineFor(o: Pick<Setup, 'drive' | 'vfs' | 'state' | 'rootId'>, apply?: (rels: string[], write: () => Promise<void>) => Promise<void>, hooks: { slept: number[]; renew?: () => Promise<boolean> } = { slept: [] }) {
+async function engineFor(o: Pick<Setup, 'drive' | 'vfs' | 'state' | 'rootId'>, apply?: (rels: string[], write: () => Promise<void>) => Promise<void>, hooks: { slept: number[]; renew?: () => Promise<boolean>; now?: () => Date } = { slept: [] }) {
   const graph = new GraphClient({ http: o.drive.http, token: async () => o.drive.token, renew: hooks.renew ?? (async () => false), base: o.drive.base, sleep: async (ms) => void hooks.slept.push(ms) })
-  const engine = new SyncEngine({ vfs: o.vfs, graph, state: o.state, rootId: o.rootId, apply, now: () => new Date('2026-10-21T10:15:00.000Z') })
+  const engine = new SyncEngine({ vfs: o.vfs, graph, state: o.state, rootId: o.rootId, apply, now: hooks.now ?? (() => new Date('2026-10-21T10:15:00.000Z')) })
   await engine.init()
   return engine
 }
@@ -526,50 +527,188 @@ describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na ko
   }
   const shipOnDrive = () => (JSON.parse(s.drive.read(`${FOLDER}/fi.json`)!) as { settings: { shipName: string } }).settings.shipName
 
-  it('R1 G2-4: ustawienia (fi.json) usunięte na OneDrive, zmienione na telefonie – zostają w lustrze i wracają na OneDrive, bez kopii', async () => {
+  const FI = `${FOLDER}/fi.json`
+  /** The computer's fi.json – the ship named `name` (written by its atomic replacement: a new item there). */
+  const computerSettings = (name: string): string => {
+    const fi = createDefaultSettings(CREATED)
+    return serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: name }, updatedAt: '2026-10-21T10:10:00.000Z' })
+  }
+  const shipHere = async (): Promise<string> => (await store.snapshot()).fi.settings.shipName
+  const phoneCopies = () => mirrorFiles().filter((f) => f.includes('-telefon-'))
+  /** The settings saved here as they were (the content the phone has from OneDrive – its `base`). */
+  const settingsSavedAsTheyWere = async (): Promise<void> => {
+    const abs = `${MIRROR}/fi.json`
+    await s.vfs.writeFile(abs, s.vfs.get(abs)!.data!)
+    expect(engine.pending()).toBe(1)
+  }
+
+  it('R2 G2-4: fi.json usunięty na OneDrive (połowa podmiany przez komputer), zmieniony na telefonie – zostaje w lustrze, nigdy nie idzie jako nowy plik; nowa wersja komputera – zwykła kopia', async () => {
     await settingsChangedHere()
-    s.drive.remove(`${FOLDER}/fi.json`)
+    s.drive.remove(FI)
     const pulled = await engine.pull()
     // Never a record's way: the settings stay here (a start offline has them), no copy `fi-telefon-…`.
     expect(pulled.copies).toEqual([])
-    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
-    expect(mirrorFiles().filter((f) => f.includes('-telefon-'))).toEqual([])
+    expect(await shipHere()).toBe('Orzeł')
     expect(engine.pending()).toBe(1)
-    await engine.push()
-    expect(shipOnDrive()).toBe('Orzeł')
-    expect((await store.snapshot()).conflicts).toEqual([])
-    expect(engine.pending()).toBe(0)
-  })
-
-  it('R1 G2-4: najpierw wysłanie – fi.json chwilowo niewidoczny na OneDrive (podmiana przez komputer): ustawienia zostają; nowa wersja komputera – zwykła kopia', async () => {
-    await settingsChangedHere()
-    // The computer replaces fi.json (its atomic write): the old item gone, the new one not there yet when the phone looks.
-    s.drive.remove(`${FOLDER}/fi.json`)
-    const pushed = await engine.push()
-    expect(pushed.copies).toEqual([])
-    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
-    expect(mirrorFiles().filter((f) => f.includes('-telefon-'))).toEqual([])
-    // The computer's new fi.json lands: the phone's change met it – kept as a copy beside it (as before 1.24.2), the settings here.
-    const fi = (await store.snapshot()).fi
-    s.drive.put(`${FOLDER}/fi.json`, serializeRecord('fi', { ...fi, settings: { ...fi.settings, shipName: 'Komputer' }, updatedAt: '2026-10-21T10:10:00.000Z' }))
-    const pulled = await engine.pull()
-    expect(pulled.copies).toEqual([`fi-telefon-${STAMP}.json`])
-    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Komputer' } })
+    // Never a new fi.json there: it would meet the computer's own new one (a conflict on the computer, its settings lost).
+    for (let i = 0; i < 2; i++) {
+      expect(await engine.push()).toMatchObject({ copies: [], failed: [] })
+      expect((await engine.pull()).copies).toEqual([])
+    }
+    expect(s.drive.read(FI)).toBeNull()
+    expect(engine.pending()).toBe(1)
+    expect(phoneCopies()).toEqual([])
+    // The computer's new fi.json lands: the phone's change meets it as any change made at the same time – a copy beside it.
+    s.drive.put(FI, computerSettings('Komputer'))
+    const again = await engine.pull()
+    expect(again.copies).toEqual([`fi-telefon-${STAMP}.json`])
+    expect(await shipHere()).toBe('Komputer')
+    expect(JSON.parse(local(`fi-telefon-${STAMP}.json`)!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
     await engine.push()
     expect(shipOnDrive()).toBe('Komputer')
+    expect(engine.pending()).toBe(0)
   })
 
-  it('R1 G2-4: najpierw wysłanie – fi.json usunięty na OneDrive: ustawienia zostają i idą jako nowy plik', async () => {
+  it('R2 G2-4: najpierw wysłanie (412 – fi.json niewidoczny przy podmianie przez komputer): ustawienia zostają, następne wysłania ich nie tworzą; nowa wersja komputera – zwykła kopia', async () => {
     await settingsChangedHere()
-    s.drive.remove(`${FOLDER}/fi.json`)
-    const pushed = await engine.push()
-    expect(pushed.copies).toEqual([])
-    expect(local('fi.json')).not.toBeNull()
+    s.drive.remove(FI)
+    expect((await engine.push()).copies).toEqual([])
+    expect(await shipHere()).toBe('Orzeł')
+    expect((await engine.push()).copies).toEqual([])
+    expect(s.drive.read(FI)).toBeNull()
+    expect(phoneCopies()).toEqual([])
+    expect(engine.pending()).toBe(1)
+    s.drive.put(FI, computerSettings('Komputer'))
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([`fi-telefon-${STAMP}.json`])
+    expect(await shipHere()).toBe('Komputer')
     await engine.push()
-    expect(shipOnDrive()).toBe('Orzeł')
-    await engine.pull()
-    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
+    expect(shipOnDrive()).toBe('Komputer')
     expect(engine.pending()).toBe(0)
+  })
+
+  it('R2 G2-4: ustawienia zapisane na telefonie bez zmiany treści (= base) – po zniknięciu fi.json i nowej wersji komputera bez kopii, wersja komputera', async () => {
+    await settingsSavedAsTheyWere()
+    s.drive.remove(FI)
+    await engine.pull()
+    s.drive.put(FI, computerSettings('Komputer'))
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([])
+    expect(phoneCopies()).toEqual([])
+    expect(await shipHere()).toBe('Komputer')
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('R2 G2-4: nowy fi.json komputera z treścią, na której telefon zrobił zmianę (base) – zmiana telefonu idzie na niego, bez kopii', async () => {
+    const before = s.drive.read(FI)!
+    await settingsChangedHere()
+    s.drive.remove(FI)
+    await engine.pull()
+    s.drive.put(FI, before)
+    expect((await engine.pull()).copies).toEqual([])
+    expect((await engine.push()).copies).toEqual([])
+    expect(shipOnDrive()).toBe('Orzeł')
+    expect(phoneCopies()).toEqual([])
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('R2 G2-4: podmiana fi.json w jednej delcie (stary element usunięty, nowy już jest) – treść telefonu = base: bez kopii, wersja komputera', async () => {
+    await settingsSavedAsTheyWere()
+    s.drive.remove(FI)
+    s.drive.put(FI, computerSettings('Komputer'))
+    const pulled = await engine.pull()
+    expect(pulled.copies).toEqual([])
+    expect(phoneCopies()).toEqual([])
+    expect(await shipHere()).toBe('Komputer')
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('R2 G2-4: fi.json niezmieniony na telefonie, usunięty na OneDrive – zostaje w lustrze (start bez sieci ma ustawienia), nic nie wysłane; nowa wersja komputera przyjęta', async () => {
+    s.drive.remove(FI)
+    expect((await engine.pull()).copies).toEqual([])
+    expect(local('fi.json')).not.toBeNull()
+    expect(await shipHere()).toBe('Flagowiec')
+    expect(engine.pending()).toBe(0)
+    await engine.push()
+    expect(s.drive.read(FI)).toBeNull()
+    // A start offline: the data store opens the mirror as it is.
+    expect((await new DataStore(MIRROR, { machineName: 'iPhone' }).open()).fi.settings.shipName).toBe('Flagowiec')
+    s.drive.put(FI, computerSettings('Komputer'))
+    expect((await engine.pull()).copies).toEqual([])
+    expect(await shipHere()).toBe('Komputer')
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('R2 G2-4: fi.json nie wraca przez SETTINGS_GONE_MS (licząc od pierwszego zniknięcia, także po ponownym starcie) – pobranie i wysłanie kończą się błędem, nic nie idzie; po nowej wersji komputera wszystko idzie', async () => {
+    let clock = new Date('2026-10-21T10:15:00.000Z')
+    const timed = () => engineFor(s, async (rels, write) => void (await store.applyExternal(rels, write)), { slept: [], now: () => clock })
+    let phone = await timed()
+    await settingsChangedHere()
+    s.drive.remove(FI)
+    await phone.pull()
+    // Before the limit (the app started again meanwhile): the settings wait, the other changes go.
+    await store.saveRecord('transactions', { ...s.t, amount: -11 })
+    clock = new Date(clock.getTime() + SETTINGS_GONE_MS - 1000)
+    phone = await timed()
+    await phone.pull()
+    await phone.push()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -11 })
+    expect(s.drive.read(FI)).toBeNull()
+    // The limit passed: the pull says it, nothing is sent any more.
+    clock = new Date(clock.getTime() + 1000)
+    await expect(phone.pull()).rejects.toBeInstanceOf(SettingsGoneError)
+    await store.saveRecord('transactions', { ...s.t, amount: -12 })
+    await expect(phone.push()).rejects.toBeInstanceOf(SettingsGoneError)
+    // The scheduler: the run fails with it – no push after the failed pull (its check before a push not even asked).
+    let asked = 0
+    const sched = new SyncScheduler(phone, { backoffMs: [3_600_000], beforePush: async () => void asked++ })
+    s.drive.log.length = 0
+    await sched.syncNow()
+    expect(sched.status).toMatchObject({ state: 'error', pending: 2, message: new SettingsGoneError().message })
+    expect(asked).toBe(0)
+    await sched.syncNow(true)
+    expect(sched.status).toMatchObject({ state: 'error', pending: 2, message: new SettingsGoneError().message })
+    expect(s.drive.log.filter((l) => !l.startsWith('GET '))).toEqual([])
+    expect(s.drive.read(FI)).toBeNull()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -11 })
+    // The computer writes fi.json again: taken (the phone's change a copy beside it), everything goes.
+    s.drive.put(FI, computerSettings('Komputer'))
+    const pulled = await phone.pull()
+    expect(pulled.copies).toHaveLength(1)
+    expect(pulled.copies[0]).toMatch(/^fi-telefon-/)
+    await phone.push()
+    expect(JSON.parse(s.drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ amount: -12 })
+    expect(shipOnDrive()).toBe('Komputer')
+    expect(phone.pending()).toBe(0)
+  })
+
+  it('R2 G2-4: wysłanie fi.json odrzucone (412), a w tym czasie zniknął cały folder danych – RootGoneError, nic nie zmienione (meta i sent zachowane)', async () => {
+    await settingsChangedHere()
+    s.drive.put(FI, computerSettings('Komputer'))
+    const abs = `${MIRROR}/fi.json`
+    const before = s.vfs.get(abs)!
+    const graph = new GraphClient({
+      http: async (req) => {
+        const res = await s.drive.http(req)
+        if (req.method === 'PUT' && req.url.includes('fi.json') && res.status === 412 && s.drive.find(FOLDER)) s.drive.remove(FOLDER)
+        return res
+      },
+      token: async () => s.drive.token,
+      renew: async () => false,
+      base: s.drive.base,
+      sleep: async () => undefined
+    })
+    const gone = new SyncEngine({ vfs: s.vfs, graph, state: s.state, rootId: s.rootId, now: () => new Date('2026-10-21T10:15:00.000Z') })
+    await gone.init()
+    await expect(gone.push()).rejects.toBeInstanceOf(RootGoneError)
+    const after = s.vfs.get(abs)!
+    expect(after.meta).toEqual(before.meta)
+    expect(after.base).toBe(before.base)
+    expect(after.sent ?? []).toEqual(before.sent ?? [])
+    expect(after.dirty).toBeGreaterThan(0)
+    expect(JSON.parse(local('fi.json')!)).toMatchObject({ settings: { shipName: 'Orzeł' } })
+    expect(phoneCopies()).toEqual([])
+    expect(gone.pending()).toBe(1)
   })
 
   it('kontrola: obecność telefonu (jego własny plik) usunięta na OneDrive – wraca, bez kopii', async () => {

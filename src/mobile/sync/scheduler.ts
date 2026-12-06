@@ -28,7 +28,7 @@ import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
 import { NetworkError } from './http'
 import { SignInError } from './auth'
-import { RootGoneError, type FailedFile, type SyncEngine } from './engine'
+import { RootGoneError, SettingsGoneError, type FailedFile, type SyncEngine } from './engine'
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'auth' | 'error'
 
@@ -69,8 +69,12 @@ export interface SchedulerOptions {
   sleeper?: Sleeper
 }
 
-/** A failure after which the changes made here still go up (the pull failed, the push could go on). */
-const sendsAnyway = (e: unknown): boolean => !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || isThrottled(e))
+/**
+ * A failure after which the changes made here still go up (the pull failed, the push could go on) – not fi.json gone from OneDrive
+ * too long (`SettingsGoneError`, review R2 of G2-4: nothing is sent till the computer writes it again).
+ */
+const sendsAnyway = (e: unknown): boolean =>
+  !(e instanceof NetworkError || e instanceof AuthError || e instanceof SignInError || e instanceof RootGoneError || e instanceof SettingsGoneError || isThrottled(e))
 
 /** The files a pull could not fetch (or a push could not send), in one line of the status (tried again in the next run). */
 export function failedText(failed: readonly FailedFile[], verb: 'pobrać' | 'wysłać' = 'pobrać'): string | null {
