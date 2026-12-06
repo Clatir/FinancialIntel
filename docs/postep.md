@@ -84,6 +84,18 @@ w osobnych drzewach od gałęzi g3; styk: `reconcile.ts` tylko w G4-1.
 Pułapki: nowy test store'u / czysty moduł renderera → `tsconfig.web.json` `include`/`exclude`; teksty widoczne dla
 użytkownika – po polsku, w duchu istniejących komunikatów importu.
 
+### G5 – telefon: ekrany i start (1.24.5) – kontrakt
+
+Opisy: `docs/przeglad-1.24.0/obszary/{H,S,U,X,T}.md`. Drzewa od gałęzi grupy (po G4); zrzuty 390×844 przed / po do
+raportu (`/tmp/g5-shots/`); WebKit tylko w CI.
+
+| Krok | Zakres | Wykonawca | T |
+| --- | --- | --- | --- |
+| G5-1 | H-1 (`mount()` przed `startPhone`, pierwsza kopia w tle – jak RD), H-4 (wylogowanie zdejmuje powiadomienia), T-4 (Q10: „kopia zniknęła” z „Pobierz ponownie”, kod + test), U-4 („Inny folder” z „Wróć”, osłona drugiego dotknięcia) | `wykonawca-opus` · xhigh | T680–T684 |
+| G5-2 | S-1 (limit czasu zapytań o token), S-4 (przerwy po porażkach nie omijane taktem i zmianą, `Retry-After` honorowane), T-3 (E2E telefonu padają na błędzie strony) | `wykonawca-opus` · xhigh | T685–T688 |
+| G5-3 | X-1 (Q8: pasek zmian zbiorczych w jednej linii, szczegóły w arkuszu), X-2 (cisza nocna – komunikat w wielu liniach, przewinięcie do pola), U-3 / X-3 (Q9: skróty klawiatury ukryte na telefonie, „Zapisz i następny” w stopce), U-7 (nazwy i role dostępności) | `wykonawca-opus` · high | T689–T693 |
+| G5-4 | X-4…X-9 (Q12: jedna liczba meldunków, kontrast `text-dim` ≥ 4,5 : 1, nagłówki zwijane przy przewijaniu, pola dotyku paska ≥ 44 pt, tabele Wywiadu od najnowszego miesiąca, czytelne opisy wykresów) | `wykonawca-opus` · high | T694–T699 |
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
