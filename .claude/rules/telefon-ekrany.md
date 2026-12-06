@@ -72,7 +72,8 @@ paths:
   startu. „Inny folder” → „Wróć” (`folderBack`, `backFromFolder`), także bez sieci. Przycisk, który pyta (jak
   `SignOutButton`), zostaje na miejscu (wyłączony), pytanie idzie za nim – obok nic nie rośnie pod palcem; E2E
   `phone-start-folder.spec.ts` (dwa dotknięcia `page.mouse.click` w to samo miejsce). Przycisk wyłączony na czas (przerwa
-  OneDrive) – powód z godziną obok (`aria-describedby`), sam wraca (`useUntil`); E2E z `page.clock` (`fastForward`).
+  OneDrive) – powód z godziną obok (`aria-describedby`), sam wraca (`useUntil` nad `whenPassed` – zegar przed
+  czasem uzbrajany znowu); E2E z `page.clock` (`fastForward`), oczekiwany czas z `Date.now()` strony w chwili porażki.
 - Czytelność (G5-4, T694–T699): jedna liczba meldunków – telefon publikuje do `store/inboxCount` tylko swoje (`isPhoneKind`);
   przygaszony tekst – kolory „Wyższego kontrastu” w `html[data-phone]` (test `phone-contrast.test.ts`); mała kontrolka
   paska – `data-dense` + `.phone-hit` (`::after` do 44 pt); tekst SVG liczy się z rysunkiem (rozmiar × skala `viewBox`) –

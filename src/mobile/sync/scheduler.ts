@@ -34,6 +34,8 @@
  *
  * The review R1 of G5: a run planned keeps the earlier of its times (changes one after another never hold it back; a failed run's pause
  * replaces it); a run that went through and a sign-in again end the pause – a change waiting for its end goes after `debounceMs`.
+ *
+ * The review R2 of G5: a run failing with the sign-in or the folder gone leaves no run planned either.
  */
 import { plural } from '@shared/format'
 import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
@@ -357,11 +359,15 @@ export class SyncScheduler {
       // The copies the push after a failed pull made are told all the same.
       const done = { progress: null, pending: this.engine.pending(), ...(copies.length ? { copies } : {}) }
       if (e instanceof AuthError || e instanceof SignInError) {
+        // Nothing planned stays (review R2 of G5): the sign-in again (`resume`) asks at once.
+        this.unplan()
         this.set({ state: 'auth', ...done, message: e.message })
         return
       }
       if (e instanceof NetworkError) this.set({ state: 'offline', ...done, message: 'Brak połączenia – zmiany czekają na telefonie i pójdą, gdy wróci sieć.' })
       else if (e instanceof RootGoneError) {
+        // No run of its own (T686) – nor a change's planned before it ended (review R2 of G5): the tick asks after the pause.
+        this.unplan()
         this.set({ state: 'error', ...done, message: e.message })
         return
       } else if (e instanceof SettingsGoneError) {

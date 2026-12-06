@@ -177,9 +177,11 @@ paths:
 - Po porażce przerwa (`backoffMs`: 10 / 30 / 60 / 120 s) wiąże takt 30 s i zmianę: takt nie pyta w przerwie ani w trakcie
   przebiegu, `kick()` planuje przebieg na jej koniec, a przebieg poproszony przez nie w trakcie nieudanego – nie zaraz po nim
   (`againPlanned`). Od razu pytają tylko prośby wprost: powrót do przodu, „Synchronizuj teraz”, tło, wylogowanie, inny folder.
-- `Retry-After` 429 / 503 > `RETRY_WAIT_MAX_S` (120 s) kończy zapytanie od razu (inny 5xx czeka 120 s i ponawia); czas niesie
-  `GraphError.retryAfterMs` – przerwa harmonogramu to dłuższa z obu, najwyżej `RETRY_AFTER_MAX_MS` (15 min); wtedy i powrót do
-  przodu czeka (`throttledUntil`; pierwsza kopia – `PhoneState.throttledUntil`, „Spróbuj ponownie” nieaktywny z godziną).
+- `Retry-After` 429 / 503 > `RETRY_WAIT_MAX_S` (120 s) kończy zapytanie od razu (inny 5xx czeka 120 s i ponawia; klient bez
+  `Sleeper` – `c.graph`, `probe` – łącznie `SCREEN_WAIT_MAX_S`); czas niesie `GraphError.retryAfterMs` – przerwa harmonogramu
+  to dłuższa z obu, najwyżej `RETRY_AFTER_MAX_MS` (15 min); wtedy i powrót do przodu czeka (`throttledUntil`; pierwsza kopia
+  – `PhoneState.throttledUntil`, „Spróbuj ponownie” nieaktywny z godziną, wznowienie samo na końcu – `planResume`, kasuje
+  `endFirstRun`).
   `later` trzyma wcześniejszy termin, porażka zastępuje go przerwą; udany przebieg i `resume()` zerują przerwę – czekająca
   zmiana po `debounceMs`. Pułapka: nowy wyzwalacz przebiegu automatyczny – przez `tick` / `later`, nie gołe `syncNow()`.
 ## Start, kopia zniknęła, wylogowanie (1.24.5, G5-1 – T680–T684)
@@ -190,5 +192,6 @@ paths:
   (start bez logowania – po zalogowaniu), „Pobierz ponownie”; znak zdejmuje każde celowe porzucenie kopii (`forgetMirror`,
   wylogowanie, `DROP_KEY`) i samo „Pobierz ponownie”. Pułapka: nowa droga czyszczenia kopii musi zdjąć znak – inaczej
   przerwana kopia po niej mówi „zniknęła”.
-- Wylogowanie (po usunięciu logowania): `signedOut`, `plan([])` po planie w toku (łańcuch `Ctx.planning` – każdy plan przez
-  `planNotifications`, po wylogowaniu `false`), `clearDelivered()`, z `localStorage` `NOTICE_PLANNED_KEY` / `NOTICE_SENT_KEY` (T681).
+- Wylogowanie (po usunięciu logowania): `signedOut` i `host.silence()`, `plan([])` po planie w toku (łańcuch `Ctx.planning`
+  – każdy plan przez `planNotifications`, po wylogowaniu `false`; czekanie najwyżej `SIGN_OUT_WAIT_MS`), z `localStorage`
+  `NOTICE_PLANNED_KEY` / `NOTICE_SENT_KEY`, `clearDelivered()` ostatni przed `reload()` (T681).

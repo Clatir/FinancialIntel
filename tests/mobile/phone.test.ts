@@ -39,6 +39,8 @@ let persist: ReturnType<typeof vi.fn>
 let plan: ReturnType<typeof vi.fn<(list: readonly unknown[]) => Promise<void>>>
 /** The notifications iOS showed already removed from its list (review R1 of G5). */
 let clearDelivered: ReturnType<typeof vi.fn<() => Promise<void>>>
+/** A notification shown at once (the window's notifier – review R2 of G5). */
+let show: ReturnType<typeof vi.fn<(n: unknown) => Promise<void>>>
 /** Requests to OneDrive matching it (`<method> <url>`) answered 429 with `Retry-After` 300 s, once (review R1 of G5). */
 let throttleMatch: RegExp | null
 /** Requests to OneDrive matching `holdMatch` (`<method> <url>`) wait for `hold`. */
@@ -102,7 +104,7 @@ function platform(): Platform {
           }
         }
       : {}),
-    notifications: { show: async () => undefined, onTap: () => undefined, plan: (list) => plan(list), clearDelivered: () => clearDelivered(), permission: async () => true },
+    notifications: { show: (n) => show(n), onTap: () => undefined, plan: (list) => plan(list), clearDelivered: () => clearDelivered(), permission: async () => true },
     openUrl: async () => undefined,
     shareFile: async () => true,
     graphHttp: async (req: HttpRequest) => {
@@ -194,6 +196,7 @@ beforeEach(() => {
   persist = vi.fn(async () => true)
   plan = vi.fn(async () => undefined)
   clearDelivered = vi.fn(async () => undefined)
+  show = vi.fn(async () => undefined)
   throttleMatch = null
   online = null
   ;(globalThis as { document?: unknown }).document = { addEventListener: () => undefined, visibilityState: 'visible' }
@@ -1410,5 +1413,146 @@ describe('przegląd R1 G5: wylogowanie i powiadomienia, pierwsza kopia wstrzyman
     expect(state()).toMatchObject({ phase: 'signin', copyGone: false })
     expect(await phone.signIn(CLIENT)).toBe(true)
     expect(state()).toMatchObject({ phase: 'ready', copyGone: false })
+  })
+})
+
+describe('przegląd R2 G5: czekanie bez anulowania, powiadomienia przy wylogowaniu, pierwsza kopia po przerwie OneDrive', () => {
+  const NOTICE = { key: 'radar:x', tag: 'radar', title: 'Radar', body: 'OC auta 1 240,00 zł', at: new Date(Date.now() + 86_400_000).toISOString() }
+  const FAKE = { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] } as Parameters<typeof vi.useFakeTimers>[0]
+  /** The fake clock moved in steps till `done` (or `max` ms) – the requests and the phone's database answer meanwhile. */
+  async function fakeUntil(done: () => boolean, max: number): Promise<boolean> {
+    for (let t = 0; t < max && !done(); t += 500) await vi.advanceTimersByTimeAsync(500)
+    return done()
+  }
+  /** Signed in; the folder's first copy refused by OneDrive (429, `Retry-After` 300 s) – on the fake clock. */
+  async function throttledFirstCopy(): Promise<number> {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    vi.useFakeTimers(FAKE)
+    throttleMatch = /\/delta/
+    expect(await inFakeTime(phone.chooseFolder(FOLDER), 5_000)).toMatchObject({ done: true, value: false })
+    expect(state()).toMatchObject({ phase: 'first-sync', sync: { state: 'error' } })
+    return state().throttledUntil!
+  }
+
+  it('pkt 1: wybór folderu, a OneDrive odpowiada 500 z Retry-After 300 s – odmowa po najwyżej SCREEN_WAIT_MAX_S, nie po 4 × 120 s', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    const { SCREEN_WAIT_MAX_S } = await import('../../src/mobile/sync/graph')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    drive.throttleNext(1000, 300, 500)
+    const out = await inFakeTime(phone.chooseFolder(FOLDER), SCREEN_WAIT_MAX_S * 1000 + 5_000)
+    expect(out).toMatchObject({ done: true, value: false })
+    expect(state()).toMatchObject({ phase: 'folder', busy: false })
+    expect(state().message).toContain('OneDrive')
+  })
+
+  it('pkt 1: logowanie, a OneDrive odpowiada 500 z Retry-After 300 s na „kto się zalogował” – zalogowane po najwyżej SCREEN_WAIT_MAX_S', async () => {
+    await launch()
+    const { SCREEN_WAIT_MAX_S } = await import('../../src/mobile/sync/graph')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    drive.throttleNext(1000, 300, 500)
+    const out = await inFakeTime(phone.signIn(CLIENT), SCREEN_WAIT_MAX_S * 1000 + 5_000)
+    expect(out).toMatchObject({ done: true, value: true })
+    expect(state()).toMatchObject({ phase: 'folder', account: null })
+  })
+
+  it('pkt 2: powiadomienie okna w trakcie wylogowania (logowanie już usunięte) – nic nie pokazuje', async () => {
+    await connect()
+    // A plan under way holds the sign-out right after the sign-in went (one plan at a time – review R1).
+    let open!: () => void
+    const gate = new Promise<void>((r) => (open = r))
+    plan.mockImplementation(async (list) => {
+      if (list.length) await gate
+    })
+    const planning = phone.planNotifications([NOTICE] as never)
+    const out = phone.signOut({})
+    await vi.waitFor(() => expect(kv.has('fi.phone.auth')).toBe(false))
+    await host.api.notify({ title: 'Raport wachty', body: 'Wydano dziś 1 240,00 zł', tag: 'watch', key: 'watch:x' })
+    expect(show).not.toHaveBeenCalled()
+    open()
+    expect(await out).toBeNull()
+    await planning
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it('pkt 2 kontrola: powiadomienie okna bez wylogowania – pokazane', async () => {
+    await connect()
+    await host.api.notify({ title: 'Raport wachty', body: 'Wydano dziś 1 240,00 zł', tag: 'watch', key: 'watch:x' })
+    expect(show).toHaveBeenCalledTimes(1)
+  })
+
+  it('pkt 2: dostarczone zdejmowane na końcu – po wyczyszczeniu folderu i kopii, tuż przed przeładowaniem', async () => {
+    await connect()
+    let seen: { folder: boolean; copy: string | null; reloaded: boolean } | null = null
+    clearDelivered.mockImplementation(async () => {
+      seen = { folder: kv.has('fi.phone.folder'), copy: await local(REC), reloaded: reload.mock.calls.length > 0 }
+    })
+    expect(await phone.signOut({})).toBeNull()
+    expect(seen).toEqual({ folder: false, copy: null, reloaded: false })
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('pkt 4: plan w toku nie odpowiada (wtyczka) – wylogowanie czeka na niego najwyżej SIGN_OUT_WAIT_MS, potem anuluje i tak', async () => {
+    await connect()
+    plan.mockImplementation(async (list) => {
+      if (list.length) await new Promise(() => undefined)
+    })
+    void phone.planNotifications([NOTICE] as never)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    const out = await inFakeTime(phone.signOut({}), phone.SIGN_OUT_WAIT_MS + 5_000)
+    expect(out).toMatchObject({ done: true, value: null })
+    expect(plan).toHaveBeenLastCalledWith([])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('pkt 6: pierwsza kopia wstrzymana przez OneDrive (429, Retry-After 300 s) wznawia się sama po końcu przerwy – bez powrotu i sieci', async () => {
+    const until = await throttledFirstCopy()
+    drive.log.length = 0
+    await vi.advanceTimersByTimeAsync(until - Date.now() - 1_000)
+    expect(drive.log.filter((l) => /delta|__download/.test(l))).toEqual([])
+    expect(await fakeUntil(() => state().phase === 'ready', 20_000)).toBe(true)
+    expect(state().throttledUntil).toBeNull()
+    expect(await local(REC)).toBe(record('a'))
+  })
+
+  it('pkt 6 kontrola: wylogowanie w czasie przerwy kasuje zegar wznowienia – po jej końcu żadna kopia nie rusza', async () => {
+    const until = await throttledFirstCopy()
+    expect(await inFakeTime(phone.signOut({}), 5_000)).toMatchObject({ done: true, value: null })
+    const sync = state().sync
+    drive.log.length = 0
+    await vi.advanceTimersByTimeAsync(until - Date.now() + 10_000)
+    expect(state().sync).toEqual(sync)
+    expect(drive.log).toEqual([])
+  })
+
+  it('pkt 6 kontrola: inny folder w czasie przerwy kasuje zegar wznowienia poprzedniego – kopia nowego folderu jedna, poprzedni nie wraca', async () => {
+    drive.put(`Inny/fi.json`, FI)
+    drive.put(`Inny/goals/g8.json`, record('inny', 'g8'))
+    const until = await throttledFirstCopy()
+    phone.changeFolder()
+    expect(await inFakeTime(phone.chooseFolder('Inny'), 10_000)).toMatchObject({ done: true, value: true })
+    drive.log.length = 0
+    await vi.advanceTimersByTimeAsync(until - Date.now() + 10_000)
+    expect(state()).toMatchObject({ phase: 'ready', folder: { path: 'Inny' } })
+    expect(drive.log.filter((l) => /__download/.test(l))).toEqual([])
+  })
+
+  it('pkt 7: ten sam folder wybrany ponownie w czasie przerwy – OneDrive nie pytany, komunikat przerwy zostaje', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    throttleMatch = /\/delta/
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    const until = state().throttledUntil!
+    phone.changeFolder()
+    drive.log.length = 0
+    expect(await phone.chooseFolder(` ${FOLDER.toLowerCase()}/`)).toBe(false)
+    expect(drive.log).toEqual([])
+    expect(state()).toMatchObject({ phase: 'folder', busy: false, message: phone.throttledText(until), throttledUntil: until })
+    // Its end passed: the same folder is copied.
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 301_000)
+    expect(await phone.chooseFolder(FOLDER)).toBe(true)
+    expect(state().phase).toBe('ready')
   })
 })

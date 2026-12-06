@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useVfs } from '../../src/mobile/node/fs'
 import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
-import { GraphClient, GraphError, RETRY_WAIT_MAX_S } from '../../src/mobile/sync/graph'
+import { GraphClient, GraphError, RETRY_WAIT_MAX_S, SCREEN_WAIT_MAX_S } from '../../src/mobile/sync/graph'
 import { REPLY_MS, TimeoutError, capacitorHttp, type Http, type HttpRequest, type HttpResponse } from '../../src/mobile/sync/http'
 import { TokenSource, exchangeCode, type AuthStore, type SavedAuth } from '../../src/mobile/sync/auth'
 import { MIRROR, RootGoneError, SyncEngine, absOf } from '../../src/mobile/sync/engine'
@@ -534,6 +534,102 @@ describe('przegląd R1 G5: Retry-After poza 429 / 503, terminy harmonogramu', ()
     await vi.advanceTimersByTimeAsync(100)
     expect(asked).toEqual([0, 100, 3_100])
     expect(sched.status.state).toBe('idle')
+    await sched.stop()
+  })
+})
+
+describe('przegląd R2 G5: łączne czekanie zapytania bez przerywalnego snu, plan po porażce logowania i zniknięciu folderu', () => {
+  /** A client over answers of `status` with `Retry-After` `after` (s) – every request; its waits and requests counted. */
+  function failing(status: number, after: number | null, o: { maxWaitS?: number } = {}): { graph: GraphClient; waits: number[]; calls: () => number } {
+    const waits: number[] = []
+    let calls = 0
+    const graph = new GraphClient({
+      http: async () => {
+        calls++
+        return answer(status, after ?? undefined)()
+      },
+      token: async () => drive.token,
+      renew: async () => false,
+      base: drive.base,
+      sleep: async (ms) => void waits.push(ms),
+      ...o
+    })
+    return { graph, waits, calls: () => calls }
+  }
+
+  it('pkt 1: klient bez przerywalnego snu (maxWaitS – wybór folderu, logowanie) – 500 / 502 / 504 z Retry-After ponad RETRY_WAIT_MAX_S: odpowiedź od razu, nie 4 × 120 s', async () => {
+    for (const status of [500, 502, 504]) {
+      const { graph, waits, calls } = failing(status, 300, { maxWaitS: SCREEN_WAIT_MAX_S })
+      expect(await graph.me().catch((x: unknown) => x)).toMatchObject({ status })
+      expect(waits).toEqual([])
+      expect(calls()).toBe(1)
+    }
+  })
+
+  it('pkt 1: czekania jednego zapytania liczą się razem – Retry-After 10 s: trzy czekania (30 s), czwarte ponad limit kończy zapytanie', async () => {
+    const { graph, waits, calls } = failing(500, 10, { maxWaitS: SCREEN_WAIT_MAX_S })
+    expect(await graph.me().catch((x: unknown) => x)).toMatchObject({ status: 500 })
+    expect(waits).toEqual([10_000, 10_000, 10_000])
+    expect(waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(SCREEN_WAIT_MAX_S * 1000)
+    expect(calls()).toBe(4)
+  })
+
+  it('pkt 1 kontrola: przerwy bez Retry-After (1 + 2 + 4 + 8 s) mieszczą się w limicie – cztery ponowienia jak dotąd', async () => {
+    const { graph, waits, calls } = failing(503, null, { maxWaitS: SCREEN_WAIT_MAX_S })
+    expect(await graph.me().catch((x: unknown) => x)).toMatchObject({ status: 503 })
+    expect(waits).toEqual([1_000, 2_000, 4_000, 8_000])
+    expect(calls()).toBe(5)
+  })
+
+  it('pkt 1 kontrola: klient synchronizacji (withSleep – Sleeper przerywa) bez limitu sumy – 500 z Retry-After 300 s czeka RETRY_WAIT_MAX_S i ponawia (jak dotąd)', async () => {
+    const waits: number[] = []
+    let calls = 0
+    const graph = new GraphClient({
+      http: async (req) => (calls++ === 0 ? answer(500, 300)() : drive.http(req)),
+      token: async () => drive.token,
+      renew: async () => false,
+      base: drive.base,
+      maxWaitS: SCREEN_WAIT_MAX_S
+    }).withSleep(async (ms) => void waits.push(ms))
+    await expect(graph.me()).resolves.toBeTruthy()
+    expect(waits).toEqual([RETRY_WAIT_MAX_S * 1000])
+  })
+
+  it('pkt 3: folder danych zniknął (RootGoneError) – zmiana zaplanowana w trakcie przebiegu nie pyta w przerwie; pyta takt po niej', async () => {
+    const { sched } = await scheduler()
+    let release!: () => void
+    deltaHold = new Promise<void>((r) => (release = r))
+    drive.remove(FOLDER)
+    sched.start()
+    await vi.advanceTimersByTimeAsync(500)
+    // A change while the run pulls: its moment (2 s) not passed when the run fails (1 s).
+    await change('telefon')
+    sched.kick()
+    await vi.advanceTimersByTimeAsync(500)
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sched.status.message).toBe(new RootGoneError().message)
+    await vi.advanceTimersByTimeAsync(28_999)
+    expect(deltas()).toEqual([0])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(deltas()).toEqual([0, 30_000])
+    await sched.stop()
+  })
+
+  it('pkt 3: logowanie wygasło (AuthError) – zmiana zaplanowana w trakcie przebiegu nie zostaje w zegarze (został tylko takt)', async () => {
+    const { sched } = await scheduler()
+    let release!: () => void
+    deltaHold = new Promise<void>((r) => (release = r))
+    deltaAnswer = () => ({ status: 401, headers: { 'content-type': 'application/json' }, json: { error: { code: 'InvalidAuthenticationToken', message: 'expired' } } })
+    sched.start()
+    await vi.advanceTimersByTimeAsync(500)
+    await change('telefon')
+    sched.kick()
+    await vi.advanceTimersByTimeAsync(500)
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sched.status.state).toBe('auth')
+    expect(vi.getTimerCount()).toBe(1)
     await sched.stop()
   })
 })

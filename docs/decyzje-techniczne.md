@@ -299,6 +299,9 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   jeden po drugim (`Ctx.planning`) – `signedOut` przed czekaniem na plan w toku, potem `plan([])` (lista planu w toku nie ląduje
   po anulowaniu); `planNotifications` daje `false` po wylogowaniu (także gdy nastąpiło w trakcie) – `planAhead` (`notices.ts`) nie
   zapisuje wtedy śladu; dostarczone też znikają (`notifications.clearDelivered` – natywnie `removeAllDeliveredNotifications`).
+  R2 G5: z `signedOut` okno nic nie pokazuje (`PhoneHost.silence` – `notify` bez `show`); plan w toku, anulowanie i zdjęcie
+  dostarczonych – każde najwyżej `SIGN_OUT_WAIT_MS` (`within`: wtyczka bez odpowiedzi nie trzyma wylogowania); dostarczone
+  zdejmowane jako ostatni krok przed `location.reload()`.
 - **T682** (06.12.2026, T-4, D112 Q10) Znak pełnej kopii `fi.phone.copied` (id folderu; tylko nad bazą, nie w pamięci):
   po udanej pierwszej kopii i przy starcie z pełną kopią (kopie sprzed znaku). Start z bazą, wybrany folder ze znakiem,
   a w bazie nic z kopii (`leftOver` – ani pliku, ani `lastPull`) – `copyGone`: ekran „Kopia folderu zniknęła”
@@ -324,7 +327,7 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   własnego zegara – takt ponawia po przerwie (folder przywrócony z kosza wraca sam). Udany przebieg zeruje przerwy. R1 G5:
   zaplanowany przebieg (`later`) trzyma wcześniejszy z terminów (kolejne zmiany go nie odsuwają), porażka zastępuje go końcem
   przerwy; udany przebieg i `resume()` zerują `pauseUntil` / `throttledUntil`, a zmiana czekająca na koniec przerwy (`kicked`)
-  idzie po `debounceMs`.
+  idzie po `debounceMs`. R2 G5: porażka logowania i `RootGoneError` też kasują zaplanowany przebieg (`unplan`).
 - **T687** (06.12.2026, S-4) `Retry-After` w całości: zapytanie czeka w sobie najwyżej `RETRY_WAIT_MAX_S` = 120 s (jak
   dotąd); dłuższy kończy je od razu (przebieg nie stoi minut na „synchronizuję”), czas niesie `GraphError.retryAfterMs`
   (429 / 503) – przerwa harmonogramu = dłuższa z przerwy i `Retry-After`, najwyżej `RETRY_AFTER_MAX_MS` = 15 min (nagłówek
@@ -333,7 +336,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   pomijany (Graph podaje sekundy). R1 G5: wczesny powrót tylko dla 429 / 503 – inny 5xx z `Retry-After` czeka najwyżej 120 s
   i ponawia (jak dawniej). Pierwsza kopia z 429 / 503 i czasem (`askedWait`): `PhoneState.throttledUntil` – powrót do przodu
   i sieć nie pytają przed nim; „Spróbuj ponownie” nieaktywny do tego czasu, obok „OneDrive prosi o przerwę – spróbuj po
-  HH:MM.” (`throttledText`: czas warszawski w górę do pełnej minuty).
+  HH:MM.” (`throttledText`: czas warszawski w górę do pełnej minuty). R2 G5: klient, którego czekań nic nie przerywa (`c.graph`
+  – wybór folderu, `probe` logowania), czeka na jedno zapytanie łącznie najwyżej `SCREEN_WAIT_MAX_S` = 30 s (`maxWaitS`; czekanie
+  ponad limit kończy zapytanie odpowiedzią, jaka przyszła – przerwy bez `Retry-After` 1 + 2 + 4 + 8 s się mieszczą); `withSleep`
+  (Sleeper) – bez limitu sumy. Pierwsza kopia po przerwie wznawia się sama na jej końcu (`planResume`; zegar kasuje nowa kopia
+  i porzucenie – `endFirstRun`: wylogowanie, inny folder; ich odmowa planuje go znowu); ten sam folder wybrany w przerwie – bez
+  zapytania, komunikat przerwy; „Spróbuj ponownie” wraca sam także po zegarze, który odpalił przed czasem (`whenPassed`,
+  `app/until.ts`).
 - **T688** (06.12.2026, T-3) E2E telefonu: `test` z `tests/e2e-mobile/page-errors.ts` – fixture `pageErrors` (`auto`)
   zbiera `pageerror` od otwarcia strony i na końcu testu żąda pustej listy; specyfikacje nie biorą wartości z
   `@playwright/test` (`tests/unit/e2e-mobile-errors.test.ts`); mechanizm sprawdza `phone-page-errors.spec.ts`
@@ -382,7 +391,7 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   pierwszym słupkiem, etykieta ucinana): puste tygodnie (whitespace, etykiety `''` przez `tickMarkFormatter`) przed
   pierwszym i tyle samo `rightOffset` za ostatnim – `leadWeeks` z szerokości pola wykresu, ponownie przy zmianie
   rozmiaru; `data-left-room` dla testu. R1 G5: odczyt pod wykresem na pustych tygodniach przed pierwszym – pierwszy tydzień,
-  nie ostatni (`wealthShown`).
+  nie ostatni (`wealthShown`). R2 G5: tydzień palca tylko z punktami, na których go odczytano (`pointedAt`) – nowe punkty: ostatni.
 - **T699** (06.12.2026, X-8, Q12) Tabele telefonu: `app/tableEdges.ts` (`installTableEdges` w `PhoneApp.mount`) – jeden
   obserwator `main table`: `data-more` (`left` / `right`) i `--first-col`; `phone.css` wygasza treść przy krawędzi,
   za którą jest więcej (maska; z lewej zza przyklejonej pierwszej kolumny). Tabela z miesiącami w kolumnach

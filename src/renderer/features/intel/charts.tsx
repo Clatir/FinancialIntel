@@ -39,7 +39,8 @@ export function WealthChart({
   // The phone: no hover – a finger on the chart (a long press, a drag along it) moves the crosshair and the readout under
   // the chart says its week; a vertical drag scrolls the screen, never the chart.
   const compact = useContext(CompactContext)
-  const [at, setAt] = useState<string | null>(null)
+  // The finger's week with the line it was read on (review R2 of G5): new points – the chart drawn anew, no finger on it – say the latest.
+  const [pointed, setPointed] = useState<Pointed | null>(null)
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -107,7 +108,7 @@ export function WealthChart({
     if (compact) {
       measure()
       time.subscribeSizeChange(measure)
-      const onMove = (p: { time?: Time }) => setAt(typeof p.time === 'string' ? p.time : null)
+      const onMove = (p: { time?: Time }) => setPointed(typeof p.time === 'string' ? { of: points, time: p.time } : null)
       chart.subscribeCrosshairMove(onMove)
     }
     return () => {
@@ -119,7 +120,7 @@ export function WealthChart({
       chartRef.current = null
     }
   }, [points, marks, net, height, fill, hidden, compact])
-  const shown = compact ? wealthShown(points, at) : undefined
+  const shown = compact ? wealthShown(points, pointedAt(pointed, points)) : undefined
   const shownNet = compact && shown ? net?.find((p) => p.date === shown.date) : undefined
   return (
     <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
@@ -156,6 +157,17 @@ function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
       {label}
     </span>
   )
+}
+
+/** The week under the finger on the phone's wealth chart, with the points of the line it was read on. */
+export interface Pointed {
+  of: readonly WealthPoint[]
+  time: string
+}
+
+/** The finger's week – only on the line it was read on (review R2 of G5: other points – none, the readout says the latest week). */
+export function pointedAt(pointed: Pointed | null, points: readonly WealthPoint[]): string | null {
+  return pointed && pointed.of === points ? pointed.time : null
 }
 
 /**

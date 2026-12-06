@@ -7,11 +7,12 @@
  * fetched again with „Pobierz ponownie” (T-4, D112 Q10, T682).
  *
  * The review R1 of G5: the folder's field named for a screen reader; „Spróbuj ponownie” of a first copy OneDrive asked to wait (429 / 503,
- * `Retry-After`) is off till the wait's end, its time beside it (`throttledText`).
+ * `Retry-After`) is off till the wait's end, its time beside it (`throttledText`). R2: it comes back on also when its timer fired early.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { DEFAULT_FOLDER, MEMORY_ONLY_TEXT, backFromFolder, changeFolder, chooseFolder, copyGoneText, retryFirstSync, signIn, throttledText, usePhone } from '../phone'
 import { SignOutButton } from './SignOut'
+import { whenPassed } from './until'
 
 function Frame({ step, title, children }: { step?: string; title: string; children: ReactNode }) {
   return (
@@ -170,15 +171,13 @@ function CopyGoneScreen() {
   )
 }
 
-/** True till `until` (ms; null – no wait): the screen is drawn again once it passed. */
+/**
+ * True till `until` (ms; null – no wait): the screen is drawn again once it passed – a timer that fired early is armed again (`whenPassed`,
+ * review R2 of G5), never a button left off.
+ */
 function useUntil(until: number | null): boolean {
   const [, redraw] = useState(0)
-  useEffect(() => {
-    const left = until == null ? 0 : until - Date.now()
-    if (left <= 0) return
-    const timer = setTimeout(() => redraw((n) => n + 1), left)
-    return () => clearTimeout(timer)
-  }, [until])
+  useEffect(() => (until == null ? undefined : whenPassed(until, () => redraw((n) => n + 1))), [until])
   return until != null && Date.now() < until
 }
 

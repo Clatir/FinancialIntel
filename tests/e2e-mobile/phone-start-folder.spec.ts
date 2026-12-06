@@ -1,7 +1,8 @@
 // The phone's start and its folder (G5-1, the review of 1.24.0): a first copy broken off goes on with its screen (H-1, T680), the copy
 // gone from the phone's storage is said with „Pobierz ponownie” (T-4, D112 Q10, T682), „Inny folder” has its way back – also
 // offline (U-4, T683) – and a double tap on „Wyloguj” never lands on „Inny folder” (U-4, T684). The review R1 of G5: the folder's field
-// named „Folder danych na OneDrive”; a first copy OneDrive asked to wait – „Spróbuj ponownie” off with the wait's end beside it.
+// named „Folder danych na OneDrive”; a first copy OneDrive asked to wait – „Spróbuj ponownie” off with the wait's end beside it. R2: the
+// end said is of the page's clock at the failure; at the end the copy goes on by itself.
 import type { Page } from '@playwright/test'
 import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
@@ -152,22 +153,31 @@ test('U-4: podwójne dotknięcie „Wyloguj” nie trafia w „Inny folder”; �
 })
 
 test('przegląd R1 G5: pierwsza kopia – OneDrive prosi o przerwę (429, Retry-After): „Spróbuj ponownie” nieaktywny z godziną obok, po niej pobiera', async ({ page }) => {
-  // The page's clock from a whole minute: the wait's end (270 s and the seconds of signing in) said rounded up – 5 minutes on.
-  const t0 = Math.floor(Date.now() / 60_000) * 60_000
-  await page.clock.install({ time: t0 })
+  await page.clock.install()
   await signIn(page)
   throttle = 270
+  // The wait's end said is of the page's clock when the copy failed (review R2 of G5 – not of the test's start: signing in takes seconds):
+  // the failure between these two readings – the time said, rounded up to the full minute, is one of theirs.
+  const pageNow = () => page.evaluate(() => Date.now())
+  const said = (at: number) => `OneDrive prosi o przerwę – spróbuj po ${warsawNow(new Date(Math.ceil((at + 270_000) / 60_000) * 60_000)).time}.`
+  const before = await pageNow()
   await page.getByTestId('phone-folder-connect').click()
   await expect(page.getByRole('heading', { name: 'Pobieranie przerwane' })).toBeVisible()
+  const after = await pageNow()
   const retry = page.getByTestId('phone-retry')
   const wait = page.getByTestId('phone-retry-wait')
   await expect(retry).toBeDisabled()
-  await expect(wait).toHaveText(`OneDrive prosi o przerwę – spróbuj po ${warsawNow(new Date(t0 + 300_000)).time}.`)
+  const texts = [...new Set([said(before), said(after)])]
+  await expect(wait).toHaveText(texts.length === 1 ? texts[0]! : new RegExp(`^(${texts.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`))
   await expect(retry).toHaveAttribute('aria-describedby', 'phone-retry-wait')
-  // The wait over: the button on, its reason gone; the copy goes on.
-  await page.clock.fastForward(300_000)
+  // The wait over: the copy goes on by itself (review R2 of G5 – its screen says so; no return to the app, no network event). It meets no
+  // network now – its own failure says that, the button on, the wait's reason gone; the button goes on with it.
+  srv.drive.offline = true
+  await page.clock.fastForward(after + 270_000 - (await pageNow()) + 1_000)
+  await expect(page.getByTestId('phone-message')).toContainText('Brak połączenia')
   await expect(retry).toBeEnabled()
   await expect(wait).toHaveCount(0)
+  srv.drive.offline = false
   await retry.click()
   await expect(page.getByTestId('page-bridge')).toBeVisible({ timeout: 30_000 })
 })
