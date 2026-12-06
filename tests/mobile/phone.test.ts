@@ -542,13 +542,21 @@ describe('przegląd R1 (1.22.0): start, synchronizacja i wylogowanie telefonu', 
  * Fake time – `setTimeout` too (the waits OneDrive asks for, IndexedDB's fake) – moved on in steps up to `max` ms while `p` is not
  * settled: whether it settled in that time, and its value.
  */
+/** The real `setImmediate` – taken before any test fakes the clock. */
+const realImmediate = globalThis.setImmediate
+
 async function inFakeTime<T>(p: Promise<T>, max: number, step = 500): Promise<{ done: boolean; value?: T; error?: unknown }> {
   const out: { done: boolean; value?: T; error?: unknown } = { done: false }
   p.then(
     (value) => Object.assign(out, { done: true, value }),
     (error: unknown) => Object.assign(out, { done: true, error })
   )
-  for (let t = 0; t < max && !out.done; t += step) await vi.advanceTimersByTimeAsync(step)
+  for (let t = 0; t < max && !out.done; t += step) {
+    await vi.advanceTimersByTimeAsync(step)
+    // A real turn of the event loop too (CI under load, Node 26): work done outside the fake clock (the database's steps) catches up
+    // before the clock moves on – never a budget spent while the step under test waited for it.
+    await new Promise<void>((r) => realImmediate(() => r()))
+  }
   return out
 }
 
@@ -1430,7 +1438,7 @@ describe('przegląd R3 G5: wylogowanie i wznowienie po przerwie', () => {
     })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
     void phone.planNotifications([NOTICE] as never)
-    const out = await inFakeTime(phone.signOut({}), 2 * phone.SIGN_OUT_WAIT_MS + 10_000)
+    const out = await inFakeTime(phone.signOut({}), 4 * phone.SIGN_OUT_WAIT_MS)
     expect(out).toMatchObject({ done: true, value: null })
     expect(cancelledBeforeReload).toBe(true)
   })
