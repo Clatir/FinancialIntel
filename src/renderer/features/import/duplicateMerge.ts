@@ -7,7 +7,7 @@ import type { Docking, Transaction } from '@shared/schema'
 import { plural } from '../../lib/format'
 import { replaceRecords, updateRecord } from '../../store/data'
 import { asLeft, leftNow, undoable } from '../../store/undo'
-import { deleteManyWithUndo } from '../history/actions'
+import { deleteManyWithUndo, type UndoWith } from '../history/actions'
 
 /** One group merged: its kept operation as it was, the ids of its copies, its copies' dockings moved to the kept one. */
 interface Merged {
@@ -21,7 +21,8 @@ interface Merged {
  * payment covering a copy covers it (B100), the copies deleted – one toast with „Cofnij”. „Cofnij” takes back a group
  * only while its kept operation is still as the merge left it (T418, T645): one changed since stays merged – its copies
  * stay deleted and a payment covering one covers its kept operation; a payment changed since stays too – both said
- * (`undoKept`). A docking moved again or undocked since stays as it is.
+ * (`undoKept`). A docking moved again or undocked since stays as it is. A group goes back only once its copies came back
+ * (T642): a restore refused midway – that group stays merged (its dockings, the payments on its kept operation).
  */
 export async function mergeDuplicates(chosen: readonly DuplicateGroup[], byId: Readonly<Record<string, Transaction>>, dockings: readonly Docking[]): Promise<void> {
   const now = new Date().toISOString()
@@ -63,20 +64,30 @@ export async function mergeDuplicates(chosen: readonly DuplicateGroup[], byId: R
   const wrote = new Map(kept.filter((t) => leftNow('transactions', t.id) === t).map((t) => [t.id, t]))
   const docked = new Map(merged.flatMap((m) => m.moved.map((d) => [d.id, leftNow('dockings', d.id)] as const)))
   const as = (t: Transaction) => !wrote.has(t.id) || asLeft('transactions', t.id, wrote.get(t.id))
-  // „Cofnij”: the kept operations as they were, the dockings back on their copies, then the copies themselves – of the
-  // groups still as the merge left them; the copies of the others stay deleted (returned to `deleteManyWithUndo`).
-  const undo = (): string[] => {
-    const stays = new Map(merged.filter((m) => !as(m.original)).flatMap((m) => m.copies.map((id) => [id, m.original.id] as const)))
-    // The payments that covered a copy coming back (the others cover a kept operation – as they should).
-    const touched = payments.filter((t) => wrote.has(t.id) && t.covers.some((id) => gone.has(id) && !stays.has(id)))
-    const back = undoable([...merged.map((m) => m.original), ...touched], as, 'operacje')
-    // Their covers as before the merge – but a copy that stays deleted is covered by its kept operation.
-    const covering = (t: Transaction): Transaction => (t.covers.some((id) => stays.has(id)) ? { ...t, covers: [...new Set(t.covers.map((id) => stays.get(id) ?? id))] } : t)
-    replaceRecords('transactions', back.filter((t) => wrote.has(t.id)).map(covering))
-    for (const m of merged)
-      if (back.includes(m.original))
-        for (const d of m.moved) if (asLeft('dockings', d.id, docked.get(d.id))) updateRecord('dockings', d.id, (x) => ({ ...x, transactionId: d.from }))
-    return [...stays.keys()]
+  // „Cofnij” – decided before anything comes back: the copies of a group changed since stay deleted. Then, of the groups
+  // whose copies came back (or never went – a file the disk refused) and still as the merge left them: the kept operations
+  // as they were, the dockings back on their copies. The others stay merged.
+  let removed: ReadonlySet<string> = new Set()
+  const undo = (): UndoWith => {
+    const changed = new Set(merged.filter((m) => !as(m.original)))
+    return {
+      stay: [...changed].flatMap((m) => m.copies),
+      back: (came) => {
+        // Said: the groups changed since and those whose copies came back (a refused restore says its own error).
+        const tried = merged.filter((m) => changed.has(m) || m.copies.every((id) => came.has(id) || !removed.has(id)))
+        const goes = new Set(tried.filter((m) => !changed.has(m) && as(m.original)).map((m) => m.original))
+        const stays = new Map(merged.filter((m) => !goes.has(m.original)).flatMap((m) => m.copies.map((id) => [id, m.original.id] as const)))
+        // The payments that covered a copy coming back (the others cover a kept operation – as they should).
+        const touched = payments.filter((t) => wrote.has(t.id) && t.covers.some((id) => gone.has(id) && !stays.has(id)))
+        const back = undoable([...tried.map((m) => m.original), ...touched], (t) => goes.has(t) || (touched.includes(t) && as(t)), 'operacje')
+        // Their covers as before the merge – but a copy that stays deleted is covered by its kept operation.
+        const covering = (t: Transaction): Transaction => (t.covers.some((id) => stays.has(id)) ? { ...t, covers: [...new Set(t.covers.map((id) => stays.get(id) ?? id))] } : t)
+        replaceRecords('transactions', back.filter((t) => wrote.has(t.id)).map(covering))
+        for (const m of merged)
+          if (back.includes(m.original))
+            for (const d of m.moved) if (asLeft('dockings', d.id, docked.get(d.id))) updateRecord('dockings', d.id, (x) => ({ ...x, transactionId: d.from }))
+      }
+    }
   }
-  await deleteManyWithUndo('transactions', ids, 'duplikaty operacji', (n) => `Scalono duplikaty: usunięto ${n} ${plural(n, 'kopię', 'kopie', 'kopii')}.`, undo)
+  removed = new Set(await deleteManyWithUndo('transactions', ids, 'duplikaty operacji', (n) => `Scalono duplikaty: usunięto ${n} ${plural(n, 'kopię', 'kopie', 'kopii')}.`, undo))
 }

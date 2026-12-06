@@ -16,7 +16,8 @@ const api = {
   deleteRecord: vi.fn(),
   deleteRecords: vi.fn(),
   historyKeep: vi.fn(),
-  historyList: vi.fn(async () => [] as unknown[])
+  historyList: vi.fn(async () => [] as unknown[]),
+  historyRestore: vi.fn(async () => null)
 }
 const storage = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
@@ -335,8 +336,11 @@ describe('przegląd S: przejście do operacji zdejmuje też filtry 1.7.0 (F18), 
     expect(Object.keys(data.useData.getState().records.transactions).sort()).toEqual([out1.id, out2.id, in2.id].sort())
     const undo = ui.useUi.getState().toasts.find((t) => t.text.startsWith('Przelew połączony'))!.action!.run
     data.updateRecord('transactions', out2.id, (r) => ({ ...r, note: 'później' }))
+    // The deleted side's version kept by its deletion: it comes back first, then its pair's operation (T642).
+    api.historyList.mockResolvedValueOnce([{ file: `${in1.id}.json`, savedAt: '2026-10-14T10:00:00.000Z', savedBy: null, reason: 'delete', updatedAt: null }])
     undo()
     await vi.waitFor(() => expect(current(out1.id)).toEqual(out1))
+    expect(api.historyRestore).toHaveBeenCalledWith('transactions', in1.id, `${in1.id}.json`)
     expect(current(out2.id).note).toBe('później')
     api.deleteRecords.mockReset()
   })

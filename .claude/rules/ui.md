@@ -72,7 +72,8 @@ paths:
   nieodwracalne z aplikacji (Kosz, token, przerwanie kreatora) – `ConfirmButton`, nigdy własny dwuklik. „Cofnij” cofa tylko
   to, co nadal jest jak zostawiło je działanie – zmienione od tego czasu zostaje ze słowem (`undoKept`, T418); nowy
   „Cofnij” – przez `store/undo.ts` (`asLeft` – rekord jak po działaniu, `undoable` – podział i słowo; T642). „Cofnij”
-  wielu usunięć (`deleteManyWithUndo`) najpierw `saveFirst`, potem `onUndo` – odmowa zapisu nie cofa niczego.
+  wielu usunięć (`deleteManyWithUndo`): `saveFirst` (odmowa nie cofa niczego), `UndoWith.stay`, przywrócenie, potem
+  `UndoWith.back` tylko dla id, które wróciły (przywrócenie przerwane w połowie – reszta zostaje usunięta, jej zmiany też).
 - **Teksty (AP-23, T403):** daty tylko `plDate` / `plDateTime` (dd.mm.rrrr – nigdy ISO ani `toLocaleString`), liczby z
   przecinkiem i minusem „−” (`decimalText`, `percentText`; stopa oszczędności `rateText` zawsze z jednym miejscem),
   liczebniki `countLabel` / `salariesText`, imiesłów zgodny z rzeczownikiem. Kody decyzji (D…, T…, B…, F…, AF-…) i „spec”

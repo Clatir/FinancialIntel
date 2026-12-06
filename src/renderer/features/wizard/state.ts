@@ -150,16 +150,20 @@ export function startedElsewhereText(start: string, by: string | null, traces: r
   return `Budżet uruchomiono ${where} (działa od ${plDate(start)}) – kreator tutaj zamknięty, jego odpowiedzi nie zostały użyte.${leftText(traces)}`
 }
 
-/** The start brought back on this computer while the wizard ran (fi.json from the history or a backup – T633): no other's. */
-export function startRestoredText(start: string, traces: readonly string[]): string {
-  return `Budżet ma już start (przywrócone ustawienia, działa od ${plDate(start)}) – kreator zamknięty, jego odpowiedzi nie zostały użyte.${leftText(traces)}`
+/**
+ * The start in fi.json stamped by this computer while the wizard ran (T633): brought back from the history or a backup – or
+ * another computer's start in a conflict's copy kept or merged in „Synchronizacja” – a neutral word, no source named.
+ */
+export function startSignedHereText(start: string, traces: readonly string[]): string {
+  return `Budżet ma już start (działa od ${plDate(start)}) – kreator zamknięty, jego odpowiedzi nie zostały użyte.${leftText(traces)}`
 }
 
 /**
  * A running budget's wizard closed (T51, T633): a start already there never replaced by this one's answers – the draft
  * goes, the wizard closes with a word (once: closed already – said already). WizardPage shows „Budżet działa od…”.
  * fi.json stamped by this computer (`updatedBy` – its main process writes the versions brought back: `historyRestore`,
- * `backupRecover`, their „Cofnij”) is a restore here, said so; any other – or one this window cannot tell – is another
+ * `backupRecover`, their „Cofnij” – and a conflict's copy kept or merged, `resolveConflict` / `mergeConflict`) gets a
+ * neutral word – the start may be another computer's; any other stamp – or one this window cannot tell – is another
  * computer's start.
  */
 function closeStartedElsewhere(start: string, by: string | null): void {
@@ -168,7 +172,7 @@ function closeStartedElsewhere(start: string, by: string | null): void {
   if (!w.active) return
   const me = useData.getState().appInfo?.machineName
   useWizard.setState(initial())
-  toast(me && by === me ? startRestoredText(start, w.traces) : startedElsewhereText(start, by, w.traces), 'info', 12_000)
+  toast(me && by === me ? startSignedHereText(start, w.traces) : startedElsewhereText(start, by, w.traces), 'info', 12_000)
 }
 
 // A folder shown (the start, another folder): its own draft, if the budget is not running yet; a running budget's goes.

@@ -59,14 +59,27 @@ export async function restoreDeleted(collection: Collection, ids: readonly strin
 }
 
 /**
- * Delete several records with one "Cofnij" (e.g. duplicates after an import): the undo writes every change first (a
- * refusal – nothing of it done), then restores each from the version its deletion kept (after `onUndo` – what the caller
- * changed with them, 1.2.1). Deleted with one call (W1); a record whose file the disk refused stays (the error said
- * after), those deleted still get the undo. The ids deleted: the caller takes back what it changed for the others
- * (1.7.0). `onUndo` may return the ids that stay deleted: what the caller changed with them changed since and stays
- * (T418, T642 – the caller says it, `undoKept`).
+ * What a caller of `deleteManyWithUndo` changed with the deletion (a merged record, a moved link), for its „Cofnij” – asked
+ * once every change is on the disk, before anything comes back (T418, T642):
+ * - `stay` – the ids that stay deleted: what the caller changed with them changed since and stays (the caller says it,
+ *   `undoKept`);
+ * - `back` – called after the others are restored, with the ids that came back: the caller takes back what it changed with
+ *   these only. A restore refused midway (a file held, a newer format) leaves the rest deleted – and what the caller changed
+ *   with them as it is (never a link to a record that is not there).
  */
-export async function deleteManyWithUndo(collection: Collection, ids: readonly string[], label: string, text: (n: number) => string, onUndo?: () => readonly string[] | void): Promise<string[]> {
+export interface UndoWith {
+  stay?: readonly string[]
+  back?: (came: ReadonlySet<string>) => void | Promise<void>
+}
+
+/**
+ * Delete several records with one "Cofnij" (e.g. duplicates after an import): the undo writes every change first (a
+ * refusal – nothing of it done), then restores each from the version its deletion kept, then lets the caller take back
+ * what it changed with those that came back (`onUndo` – `UndoWith`; 1.2.1, T642). Deleted with one call (W1); a record
+ * whose file the disk refused stays (the error said after), those deleted still get the undo. The ids deleted: the
+ * caller takes back what it changed for the others (1.7.0).
+ */
+export async function deleteManyWithUndo(collection: Collection, ids: readonly string[], label: string, text: (n: number) => string, onUndo?: () => UndoWith | void): Promise<string[]> {
   const { deleted, error } = await deleteRecords(collection, ids)
   if (deleted.length)
     toast(text(deleted.length), 'success', 10000, {
@@ -74,18 +87,20 @@ export async function deleteManyWithUndo(collection: Collection, ids: readonly s
       run: () =>
         void (async () => {
           // Every change on the disk first: refused (a decision about another computer's change waits, a write failed) –
-          // nothing of the undo done, neither what the caller changed nor the records deleted (all or nothing).
+          // nothing of the undo done, neither what the caller changed nor the records deleted.
           try {
             await saveFirst('cofnięcie')
           } catch (e) {
             return toast(errorMessage(e), 'error', 7000)
           }
-          // What changed with the deletion (a merged record, a moved link) goes back first.
-          const stay = new Set(onUndo?.() ?? [])
-          const back = deleted.filter((id) => !stay.has(id))
-          if (!back.length) return
+          const plan = onUndo?.() ?? {}
+          const stay = new Set(plan.stay ?? [])
+          const wanted = deleted.filter((id) => !stay.has(id))
+          // The records first: a restore refused midway stops there – those restored before it stay back.
+          const came = new Set<string>()
           let missing = 0
-          for (const id of back) {
+          let refusal: string | null = null
+          for (const id of wanted) {
             const last = deletionKept(await api.historyList(collection, id))
             if (!last) {
               missing++
@@ -94,12 +109,17 @@ export async function deleteManyWithUndo(collection: Collection, ids: readonly s
             try {
               const fi = await api.historyRestore(collection, id, last.file)
               if (fi) adoptSettings(fi)
+              came.add(id)
             } catch (e) {
-              toast(errorMessage(e), 'error', 7000)
-              return
+              refusal = errorMessage(e)
+              break
             }
           }
-          toast(missing ? `Przywrócono ${back.length - missing} z ${back.length}: ${label}.` : `Przywrócono: ${label}.`, missing ? 'error' : 'success', 5000)
+          // Then what changed with the deletion – for the records that came back only.
+          await plan.back?.(came)
+          if (refusal) return toast(refusal, 'error', 7000)
+          if (!wanted.length) return
+          toast(missing ? `Przywrócono ${wanted.length - missing} z ${wanted.length}: ${label}.` : `Przywrócono: ${label}.`, missing ? 'error' : 'success', 5000)
         })()
     })
   if (error) toast(error, 'error', 8000)

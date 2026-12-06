@@ -11,7 +11,7 @@ import { canWrite, listOf, replaceRecords, updateRecord, updateSettings, useData
 import { errorMessage } from '../../lib/api'
 import { toast } from '../../store/ui'
 import { asLeft, leftNow, undoable } from '../../store/undo'
-import { deleteManyWithUndo } from '../history/actions'
+import { deleteManyWithUndo, type UndoWith } from '../history/actions'
 
 export type JoinIssue = Extract<TransferIssue, { kind: 'pair' | 'double' }>
 
@@ -59,7 +59,8 @@ export const transferIssuesNow = (): TransferIssue[] => transferIssuesOf(listOf(
  * joins – one „Cofnij” for all. A side the disk does not take off (written by a newer version, a file held): its
  * operation as it was – the money never counted twice on the other account. „Cofnij” takes back a pair only while its
  * operation is still as the join left it (T418, T643): one changed since stays joined, its other side stays deleted
- * (never the money twice on the other account) – said (`undoKept`).
+ * (never the money twice on the other account) – said (`undoKept`). Its operation goes back only once its other side came
+ * back (T642): a restore refused midway – that pair stays joined (never the money gone from the other account).
  */
 export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void> {
   if (!issues.length || !canWrite()) return
@@ -68,11 +69,23 @@ export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void>
   // The operations as the join wrote them (one a newer version wrote is not written – B67 – nothing of it to take back).
   const joined = new Map(joins.filter((t) => leftNow('transactions', t.id) === t).map((t) => [t.id, t]))
   let gone: ReadonlySet<string> = new Set()
-  const undo = () => {
+  const still = (i: JoinIssue) => !joined.has(i.keep.id) || asLeft('transactions', i.keep.id, joined.get(i.keep.id))
+  // Decided before anything comes back: the pairs changed since keep their other side deleted. Then the operations of the
+  // pairs whose other side came back – said with the pairs changed since (a refused restore says its own error).
+  const undo = (): UndoWith => {
     const pairs = issues.filter((i) => gone.has(i.drop.id))
-    const back = undoable(pairs, (i) => !joined.has(i.keep.id) || asLeft('transactions', i.keep.id, joined.get(i.keep.id)), 'przelewy')
-    replaceRecords('transactions', back.filter((i) => joined.has(i.keep.id)).map((i) => i.keep))
-    return pairs.filter((i) => !back.includes(i)).map((i) => i.drop.id)
+    const changed = new Set(pairs.filter((i) => !still(i)))
+    return {
+      stay: [...changed].map((i) => i.drop.id),
+      back: (came) => {
+        const back = undoable(
+          pairs.filter((i) => changed.has(i) || came.has(i.drop.id)),
+          (i) => came.has(i.drop.id) && still(i),
+          'przelewy'
+        )
+        replaceRecords('transactions', back.filter((i) => joined.has(i.keep.id)).map((i) => i.keep))
+      }
+    }
   }
   try {
     gone = new Set(

@@ -171,7 +171,7 @@ describe('R2-1: start budżetu z drugiego komputera w trakcie kreatora (T51, T63
     expect([...storage.keys()].filter((k) => k.startsWith('fi.start.left:'))).toEqual([])
   })
 
-  it('start z przywróconych ustawień tego komputera (historia fi.json, odzyskanie z kopii): kreator zamknięty ze zwykłym słowem, nie „na drugim komputerze”', async () => {
+  it('start w ustawieniach podpisanych przez ten komputer (historia fi.json, odzyskanie z kopii): kreator zamknięty neutralnym słowem, nie „na drugim komputerze”', async () => {
     data.useData.setState({ appInfo: { machineName: 'LAPTOP' } as never })
     wizard.noteTrace('domownik „Ola”')
     // fi.json brought back by this computer's main process (`historyRestore`, `backupRecover`): stamped with its name.
@@ -179,11 +179,20 @@ describe('R2-1: start budżetu z drugiego komputera w trakcie kreatora (T51, T63
     data.adoptSettings({ ...fi, updatedAt: '2026-12-01T10:00:00.000Z', updatedBy: 'LAPTOP', settings: { ...fi.settings, budget: { start: '2026-11-20', initial: { shields: 0, hull: 300_000, goals: {} } } } })
     expect(wizard.useWizard.getState().active).toBe(false)
     expect(draftKeys()).toEqual([])
-    expect(toasts()).toEqual(['Budżet ma już start (przywrócone ustawienia, działa od 20.11.2026) – kreator zamknięty, jego odpowiedzi nie zostały użyte. Zostaje w folderze: domownik „Ola”.'])
+    expect(toasts()).toEqual(['Budżet ma już start (działa od 20.11.2026) – kreator zamknięty, jego odpowiedzi nie zostały użyte. Zostaje w folderze: domownik „Ola”.'])
     // „Uruchom budżet” all the same: refused, nothing written, nothing said again.
     expect(await finish()).toBe(false)
     expect(toasts()).toHaveLength(1)
     expect(api.saveSettings).not.toHaveBeenCalled()
+  })
+
+  it('start z drugiego komputera zachowany albo scalony w Synchronizacji (kopia fi.json, podpis tego komputera): ani „przywrócone ustawienia”, ani „na komputerze LAPTOP”', () => {
+    data.useData.setState({ appInfo: { machineName: 'LAPTOP' } as never })
+    // The conflict's copy of fi.json (the start DESKTOP wrote) kept here: the main process stamps it with this computer.
+    data.applyChange({ upserts: [], removals: [], fi: { ...startedOnB('2026-11-20'), updatedBy: 'LAPTOP' }, problems: [], conflicts: [], status: data.useData.getState().status!, origin: 'local' })
+    expect(wizard.useWizard.getState().active).toBe(false)
+    expect(draftKeys()).toEqual([])
+    expect(toasts()).toEqual(['Budżet ma już start (działa od 20.11.2026) – kreator zamknięty, jego odpowiedzi nie zostały użyte.'])
   })
 
   it('start z drugiego komputera, gdy ten komputer zna swoją nazwę: nadal „na komputerze DESKTOP”', () => {
