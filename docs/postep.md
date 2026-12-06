@@ -20,6 +20,26 @@ klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
   gubi boje wpływów, E2-1 cofnięcie „Rozliczenia od” gubi dług domownika, U-2 „»” w Planie kampanii na telefonie), medium 23.
 - **Następny krok:** sesja napraw (Opus – orkiestrator) zaczyna od grupy G1; Z-2 i Q13–Q14 wymagają użytkownika.
 
+## Naprawy po przeglądzie 1.24.0 (06.12.2026, D108, D112) – kolejka
+
+Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy z `.claude/agents/`, gałąź `claude/project-thread-n04q2i`
+(wymóg środowiska), PR na grupę. Numery z góry: wersje i T – G1 **1.24.1** T620–T629 · G2 **1.24.2** T630–T649 ·
+G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T699 · G6 (z G5 albo bez wersji) T700–T714.
+Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).
+
+### G1 – pilne (1.24.1) – kontrakt
+
+| Krok | Zakres | Wykonawca · przegląd | T |
+| --- | --- | --- | --- |
+| G1-1 | U-1: Enter zapisuje ukryty szkic szybkiego wpisu na telefonie | `wykonawca-opus` · xhigh | T620 |
+| G1-2 | U-2: „»” w Planie kampanii na telefonie – widoczny przycisk obok pola (Q7) | `wykonawca-sonnet` · high, przegląd xhigh | T621 |
+| G1-3 | E3-1: boje wpływów w kursie (+ zalecenie 1 z `obszary/E3.md`: boje wychodzące i przychodzące osobno, wzór `LoanFlow`) | `wykonawca-opus` · max | T622–T623 |
+| G1-4 | E2-1: cofnięcie „Rozliczenia od” na wcześniejszą datę gubi operacje `late`; akcja z toastem i „Cofnij” | `wykonawca-opus` · max | T624–T625 |
+| G1-5 | H-5 + M-3 (a) + M-4: folder FI w folderze ICTTJ – telefon odmawia jak komputer; komputer sprawdza też sam folder; `insideIctj` rozpoznaje ICTTJ pewniej | `wykonawca-opus` · max | T626–T628 |
+
+Gotowe, gdy: test z próby (`docs/przeglad-1.24.0/proby/…`) skopiowany do `tests/` pada na starym kodzie i przechodzi
+na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfikacja/W*.md` (werdykt wygrywa).
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
