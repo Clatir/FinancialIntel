@@ -507,10 +507,17 @@ export function householdBefore(input: Pick<FleetInput, 'settings' | 'balances' 
 }
 
 /**
+ * The operations the ledger counts right after the members' balances at the settlements' start (B14, T159 –
+ * `HouseholdLedger.late`): dated before it, added or changed after the balances were set, so not taken in by them.
+ */
+const lateOf = (input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, today: string): ReadonlySet<string> => new Set(householdOf(input, today).late)
+
+/**
  * The members' opening balances for another settlements' start (B3, D81): each one's balance on the day before it as
  * the ledger counts it now – a later start takes in the operations between the two, an earlier one gives them back and
  * keeps what was typed beyond them (a debt from before the budget); from the budget's start nothing before it counts
- * (1.3.0). null = the same start (nothing to change).
+ * (1.3.0). The operations outside the old balances (`lateOf`) stay outside the earlier ones too (E2-1, T624 – with
+ * `openingIdsOf`). null = the same start (nothing to change).
  */
 export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, today: string, since: string | null): Map<string, MemberOpening> | null {
   const { settings } = input
@@ -531,8 +538,9 @@ export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' |
     }
   } else {
     // The balances as 1.3.0 counted them (from the budget's start, no openings) – the old opening's typed part on top.
-    // The operations the old openings never took in (B14) are not given back: they count after the new start as before.
-    const late = new Set(householdOf(input, today).late)
+    // The operations the old openings never took in (B14) are not given back: they count after the new start as before
+    // – the ones dated before it right after its balances (kept off its list – `openingIdsOf`, E2-1).
+    const late = lateOf(input, today)
     const members = settings.household.members.map((m) => ({ ...m, opening: { owed: 0, deposit: 0 } }))
     const plain = {
       ...input,
@@ -551,14 +559,19 @@ export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' |
 
 /**
  * The operations the members' balances at a settlements' start take in (B14, `settings.household.openingIds`): the
- * household's operations dated from the budget's start to the day before it – set together with the balances.
+ * household's operations dated from the budget's start to the day before it – set together with the balances. A start
+ * not later than the one now keeps off the list the operations its balances never took in (E2-1, T624): `rebaseOpenings`
+ * leaves them out of the new balances, so they count right after them, as before – on the list they would be lost
+ * (a member's debt or advance gone, also after going back to the old day).
  */
 export function openingIdsOf(input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, today: string, since: string | null): string[] {
   const budgetStart = budgetStartOf(input.settings, input.balances ?? [], today)
-  const from = settleFromOf({ household: { ...input.settings.household, since } }, budgetStart)
-  if (!budgetStart || !from || from <= budgetStart) return []
+  const next = settleFromOf({ household: { ...input.settings.household, since } }, budgetStart)
+  if (!budgetStart || !next || next <= budgetStart) return []
+  const from = settleFromOf(input.settings, budgetStart)
+  const late = from && next <= from ? lateOf(input, today) : null
   return input.transactions
-    .filter((t) => t.date >= budgetStart && t.date < from && settlesHousehold(t))
+    .filter((t) => t.date >= budgetStart && t.date < next && settlesHousehold(t) && !late?.has(t.id))
     .map((t) => t.id)
     .sort()
 }

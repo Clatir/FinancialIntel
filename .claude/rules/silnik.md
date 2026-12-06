@@ -34,6 +34,10 @@ paths:
   `household.assignFrom` – brak = zachowanie sprzed wersji albo jednorazowe uzupełnienie (`useHouseholdSinceSeed`),
   null = od startu budżetu / zawsze; `openingIds` – brak = wszystkie operacje. Schemat: `nullable().optional()` – nie
   zamieniaj jednego na drugie.
+- Zmiana „Rozliczenia od” (T132, T159, T624–T625): salda na start (`rebaseOpenings`) i ich lista (`openingIdsOf`) razem,
+  jedną regułą operacji spoza sald (`lateOf` = `HouseholdLedger.late`) – data nie późniejsza niż obecna zostawia je poza
+  saldem i poza listą (liczą się zaraz po saldach). **Pułapka (E2-1):** operacja na liście, której saldo nie obejmuje,
+  znika (dług albo zaliczka domownika). „Cofnij” zmiany wraca salda tylko razem z datą i listą.
 - Start budżetu (T446): najpierw `fi.json` z `budget.start`, salda otwarcia, plan i kontenery startu dopiero po nim (okno
   dostaje start razem z nimi – `writeStart`); na dysku `budget.start` bez sald to stan przejściowy (saldo, którego zapis
   padł; okno zamknięte przed nim – baner „Dokończ”): zapisy w tle czekają, aż rekordy startu są w folderze
