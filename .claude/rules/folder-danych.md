@@ -53,6 +53,13 @@ paths:
   wyjście z aplikacji – w limicie wyjścia (`quitBy`; proces kończy się zaraz potem, usunięcie w tle by nie doszło). Błąd
   heartbeatu nie jest połykany – w logu na początku i końcu serii, seria per folder (zamknięcie ją kończy).
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
+- **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt
+  z `withRetry`) – wersja z drugiego urządzenia, której obserwator jeszcze nie zgłosił, idzie do kopii `-zewnetrzna-`
+  (zapis) albo do historii (`keptVersion`), nigdy tylko wersja z pamięci; odczyt, który pada (nie ENOENT), plik nowszej
+  wersji albo plik, który przestał być tym wpisem – odmowa (`unavailableText`, `NewerFileError`), autozapis ponowi.
+  **Pułapka:** wersji z dysku nie wkładaj w trakcie zapisu do `this.files` – poszłaby do okna jako zmiana tego komputera
+  (`origin` 'local'); pokaże ją odświeżenie. Stary plik po zmianie daty, którego nie dało się usunąć (`removeOld`), czeka
+  w `leftovers` i znika przed następnym zapisem / usunięciem wpisu – tylko niezmieniony od tamtej chwili (B111).
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
   dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
