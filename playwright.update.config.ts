@@ -12,6 +12,10 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['json', { outputFile: 'test-results/update-report.json' }]] : [['list']],
+  // A `test.only` left in a file fails CI, and so does a run without a single test (C-1, T700).
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI
+    ? [['list'], ['json', { outputFile: 'test-results/update-report.json' }], ['./tests/playwright-nonempty.ts']]
+    : [['list']],
   outputDir: 'test-results/update'
 })

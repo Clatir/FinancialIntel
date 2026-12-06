@@ -42,7 +42,7 @@ je w kodzie; poprawka zawsze z testem (lista do wdrożenia: `docs/postep.md`, ko
   przed wydaniem nowych ekranów raz skrypt kontrolny na prawdziwym koncie (wzór RD
   `docs/przeglad-telefonu-testy/graph-sprawdz.mjs`: kod urządzenia, odczyty + 2 foldery testowe), wyniki do `docs/iphone.md`.
 - Instalacja i wydanie: `docs/iphone.md`; CI `ios` (`.ipa`, E2E w WebKit), `ios-sim` (start w symulatorze, linia
-  `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj), `ios-release` (`.ipa`, `altstore.json`); kroki z
+  `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj); `.ipa` i `altstore.json` publikuje `verdict` razem z `.exe` (T701); kroki z
   `xcodebuild … | tail` tylko z `shell: bash` (pipefail – inaczej błąd budowy znika w potoku, RD P-43). Plan grup iA–iE
   i pozycje IP… w `docs/plan.md`.
 - **AltStore i wersje (RD D861, D810, P-44):** „Podpis ważny do …” i powiadomienie dzień przed wygaśnięciem; ostrzeżenie

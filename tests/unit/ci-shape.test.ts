@@ -74,7 +74,7 @@ const ifOf = (block: string): string => /\n {4}if: (.*)\n/.exec(block)?.[1] ?? '
 const LINUX = ['test', 'e2e', 'e2e-mobile', 'node-gate']
 /** Builds and the jobs that gather run also for a tree tested in its pull request; every other job is a test job. */
 const BUILDS = ['windows-build', 'ios']
-const GATHER = ['same-tree', 'verdict', 'tested-tree', 'ios-release']
+const GATHER = ['same-tree', 'verdict', 'tested-tree']
 // The released files' own checks (the packaged app's E2E, the start in the simulator) run for a tested tree too: what
 // users get is this run's build, not the pull request's.
 const RELEASED = ['windows-smoke', 'ios-sim']
@@ -94,7 +94,7 @@ describe('ci.yml – jobs and their order (T566)', () => {
 
   it('Windows and the iPhone do not wait for Linux', () => {
     expect(needsOf(job('windows-build'))).toEqual([])
-    for (const id of JOBS.filter((j) => j.startsWith('windows-') || j.startsWith('ios')).filter((j) => j !== 'ios-release'))
+    for (const id of JOBS.filter((j) => j.startsWith('windows-') || j.startsWith('ios')))
       for (const linux of LINUX) expect(needsOf(job(id)), id).not.toContain(linux)
   })
 
@@ -144,10 +144,10 @@ describe('ci.yml – the verdict, the release and the tested tree (T567)', () =>
     expect(v).toContain('name: Wynik CI i wydanie')
     expect(ifOf(v)).toMatch(/^\$\{\{ always\(\) && /)
     expect(v).toContain('\n    runs-on: ubuntu-latest\n')
-    expect([...needsOf(v)].sort()).toEqual(JOBS.filter((j) => !['verdict', 'tested-tree', 'ios-release'].includes(j)).sort())
+    expect([...needsOf(v)].sort()).toEqual(JOBS.filter((j) => !['verdict', 'tested-tree'].includes(j)).sort())
     // Only what the verdict needs runs in a cancelled run: the checkout and the verdict.
     expect(v.match(/if: always\(\)/g)).toHaveLength(2)
-    expect(v).toMatch(/- uses: actions\/checkout@v5\n {8}if: always\(\)\n/)
+    expect(v).toMatch(/- uses: actions\/checkout@[0-9a-f]{40} # v5[.\d]*\n {8}if: always\(\)\n/)
     const verdict = step(v, 'Every job passed')
     expect(verdict).toContain('if: always()')
     expect(verdict).toContain('NEEDS: ${{ toJSON(needs) }}')
@@ -159,15 +159,20 @@ describe('ci.yml – the verdict, the release and the tested tree (T567)', () =>
     for (const s of steps(v).slice(2)) expect(s).toMatch(/if: \$\{\{ success\(\) && !cancelled\(\)/)
   })
 
-  it('a release is made only by the verdict; the .ipa is attached only after it and its own build', () => {
+  it('a release is made only by the verdict, at once with the .ipa of its own run (C-2, T701)', () => {
     for (const id of JOBS) {
       const block = job(id)
-      if (id !== 'verdict') expect(block, id).not.toContain('gh release create')
-      if (!['verdict', 'ios-release'].includes(id)) expect(block, id).not.toContain('contents: write')
+      if (id !== 'verdict') expect(block, id).not.toContain('gh release')
+      if (id !== 'verdict') expect(block, id).not.toContain('contents: write')
     }
-    const r = job('ios-release')
-    expect(needsOf(r)).toEqual(['verdict', 'ios'])
-    expect(ifOf(r)).toContain("!cancelled() && needs.verdict.result == 'success' && needs.ios.result == 'success' && github.event_name == 'push'")
+    expect(JOBS).not.toContain('ios-release')
+    const v = job('verdict')
+    expect(needsOf(v)).toContain('ios')
+    const ipa = steps(v).find((s) => s.includes('name: Financial-Intel-ipa-${{ github.sha }}'))
+    expect(ipa, 'the .ipa of this run downloaded').toBeDefined()
+    expect(ipa).toContain("if: ${{ success() && !cancelled() && github.event_name == 'push' }}")
+    expect(ipa).toContain('path: release')
+    expect(v.indexOf('name: Financial-Intel-ipa-')).toBeLessThan(v.indexOf('Publish v<version>'))
   })
 
   it('the tested tree is left only after every test and build passed, in a pull request', () => {
@@ -194,7 +199,9 @@ describe('ci.yml – the steps of Linux, Windows and the iPhone (T566, T568, T56
     expect(t).toContain('node scripts/check-code.mjs --self-test')
     expect(t).toContain('run: node scripts/release-notes.mjs > /dev/null')
     expect(t).toContain('run: node scripts/check-context.mjs')
-    expect(job('node-gate')).toContain("node-version: '22.11.0'")
+    // Node 20.19+ has require(esm) and is still too old (C-5, T703): both stop at the gate.
+    expect(job('node-gate')).toContain("node: ['20.19.0', '22.11.0']")
+    expect(job('node-gate')).toContain('node-version: ${{ matrix.node }}')
   })
 
   it("Linux: the computer's E2E in two halves, the phone's E2E in a job of its own, both without retries", () => {
@@ -413,5 +420,160 @@ describe('the step of same-tree against a fake gh and git (T567)', () => {
   itBash('a push to another branch and a run by hand never skip', () => {
     expect(run('push', 'claude/x', { found: '1' }).output).toBe('tested=false\n')
     expect(run('workflow_dispatch', 'main', { found: '1' }).output).toBe('tested=false\n')
+  })
+})
+
+describe('Playwright in CI: no `.only`, no part without tests (C-1, T700)', () => {
+  const CONFIGS = ['playwright.config.ts', 'playwright.mobile.config.ts', 'playwright.update.config.ts', 'playwright.audyt.config.ts']
+  it('every configuration forbids `test.only` in CI', () => {
+    for (const f of CONFIGS) expect(read(f), f).toMatch(/\n {2}forbidOnly: !!process\.env\.CI,\n/)
+  })
+
+  it('every configuration CI runs fails a run (a shard) without a single test', () => {
+    for (const f of CONFIGS.filter((c) => c !== 'playwright.audyt.config.ts')) {
+      expect(read(f), f).toContain("['./tests/playwright-nonempty.ts']")
+      expect(read(f), f).toMatch(/process\.env\.CI\s*\n?\s*\? \[\['list'\]/)
+    }
+    expect(ci).not.toContain('--pass-with-no-tests')
+  })
+})
+
+describe('ci.yml – the supply chain (C-6, T704)', () => {
+  it('the token reads only, unless a job says otherwise', () => {
+    expect(ci.slice(0, ci.indexOf('\njobs:\n'))).toMatch(/\npermissions:\n {2}contents: read\n/)
+  })
+
+  it('every action pinned to a full commit, its version in a comment', () => {
+    const uses = [...ci.matchAll(/^\s*(?:- )?uses: (.*)$/gm)].map((m) => m[1]!)
+    expect(uses.length).toBeGreaterThan(20)
+    for (const u of uses) expect(u).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/)
+    // One version of an action everywhere.
+    const pins = new Map<string, Set<string>>()
+    for (const u of uses) {
+      const [name, rest] = u.split('@') as [string, string]
+      pins.set(name, (pins.get(name) ?? new Set()).add(rest))
+    }
+    for (const [name, set] of pins) expect([...set], name).toHaveLength(1)
+  })
+
+  it('a job that may write keeps no token in .git/config (persist-credentials: false)', () => {
+    for (const id of JOBS) {
+      const block = job(id)
+      if (!block.includes('contents: write')) continue
+      const checkouts = steps(block).filter((s) => /uses: actions\/checkout@/.test(s))
+      expect(checkouts.length, id).toBeGreaterThan(0)
+      for (const c of checkouts) expect(c, id).toMatch(/\n {8}with:\n(?: {10}.*\n)* {10}persist-credentials: false\n/)
+    }
+  })
+})
+
+describe('the step „Publish v<version>” against a fake gh (C-2, T701, RegulatedDay T4840, T4346)', () => {
+  const publish = script(step(job('verdict'), 'Publish v<version> (once per version)'))
+  const probe = spawnSync('bash', ['-c', 'echo "$BASH_VERSION"'], { encoding: 'utf8' })
+  const sums = spawnSync('bash', ['-c', 'command -v sha256sum'], { encoding: 'utf8' })
+  // The step runs on Linux (ubuntu-latest); Git Bash on Windows does not resolve the fake gh on PATH.
+  const itBash = it.skipIf(process.platform === 'win32' || !(probe.status === 0 && /^\d/.test(probe.stdout)) || sums.status !== 0)
+  const SHA = 'a'.repeat(40)
+  const FILES = ['Financial-Intel-portable.exe', 'Financial-Intel-Setup.exe', 'Financial-Intel.ipa', 'altstore.json', 'SHA256SUMS.txt']
+  let work = ''
+  beforeAll(() => {
+    work = mkdtempSync(join(tmpdir(), 'fi-publish-'))
+  })
+  afterAll(() => rmSync(work, { recursive: true, force: true }))
+
+  // `release view <tag>`: none (not found), a draft or a published release with its assets; `api …/commits/<tag>`: the
+  // commit of the tag. `create` and `upload` fail on a file that is not there.
+  const GH = `#!/usr/bin/env bash
+echo "gh $*" >> "$FAKE_LOG"
+if [ "$1" = api ]; then echo "$FAKE_TAG_SHA"; exit 0; fi
+if [ "$1 $2" = "release view" ]; then
+  if [ "$3" = --json ]; then echo v9.9.8; exit 0; fi
+  if [ "$FAKE_RELEASE" = none ]; then echo "release not found" >&2; exit 1; fi
+  if [ "$FAKE_RELEASE" = draft ]; then echo true; else echo false; fi
+  for a in $FAKE_ASSETS; do echo "$a"; done
+  exit 0
+fi
+if [ "$1 $2" = "release create" ] || [ "$1 $2" = "release upload" ]; then
+  for a in "$@"; do case "$a" in dist/*) test -s "$a" || { echo "missing $a" >&2; exit 1; } ;; esac; done
+fi
+exit 0
+`
+
+  function run(release: 'none' | 'draft' | 'published', assets: string[] = [], tagSha = SHA) {
+    const dir = mkdtempSync(join(work, 'run-'))
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    mkdirSync(join(dir, 'scripts'))
+    mkdirSync(join(dir, 'release'))
+    for (const f of ['release-notes.mjs', 'altstore-source.mjs']) writeFileSync(join(dir, 'scripts', f), read('scripts', f))
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: '9.9.9' }))
+    writeFileSync(join(dir, 'CHANGELOG.md'), '# Zmiany\n\n## 9.9.9\n\n- Nowość.\n\n## 9.9.8\n\n- Stare.\n')
+    for (const f of FILES.slice(0, 3)) writeFileSync(join(dir, 'release', f), `${f} of this run`)
+    writeFileSync(join(bin, 'gh'), GH)
+    chmodSync(join(bin, 'gh'), 0o755)
+    const log = join(dir, 'gh.log')
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      GITHUB_SHA: SHA,
+      GITHUB_REPOSITORY: 'Clatir/FinancialIntel',
+      GH_TOKEN: 'x',
+      FAKE_LOG: log,
+      FAKE_RELEASE: release,
+      FAKE_ASSETS: assets.join(' '),
+      FAKE_TAG_SHA: tagSha
+    }
+    const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'
+    env[key] = [bin, dirname(process.execPath), env[key]].join(delimiter)
+    const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', publish], { cwd: dir, env, encoding: 'utf8' })
+    const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
+    const file = (f: string) => (existsSync(join(dir, 'dist', f)) ? readFileSync(join(dir, 'dist', f), 'utf8') : '')
+    return { status: r.status, out: `${r.stdout}${r.stderr}`, calls, file }
+  }
+  const made = (calls: string[]) => calls.filter((c) => c.startsWith('gh release create') || c.startsWith('gh release upload') || c.startsWith('gh release delete'))
+
+  itBash('a new version: one release of this commit with the PC, the .ipa, its sums and the AltStore source', () => {
+    const r = run('none')
+    expect(r.status, r.out).toBe(0)
+    const create = r.calls.filter((c) => c.startsWith('gh release create'))
+    expect(create, r.out).toHaveLength(1)
+    expect(create[0]).toContain(`v9.9.9 --target ${SHA} `)
+    for (const f of FILES) expect(create[0]).toContain(`dist/${f}`)
+    expect(r.calls.filter((c) => c.startsWith('gh release upload') || c.startsWith('gh release delete'))).toEqual([])
+    const sums = r.file('SHA256SUMS.txt')
+    for (const f of FILES.slice(0, 3)) expect(sums).toMatch(new RegExp(`^[0-9a-f]{64}  ${f.replace(/\./g, '\\.')}$`, 'm'))
+    const source = JSON.parse(r.file('altstore.json'))
+    expect(source.apps[0].versions[0].version).toBe('9.9.9')
+    expect(source.apps[0].versions[0].downloadURL).toBe('https://github.com/Clatir/FinancialIntel/releases/download/v9.9.9/Financial-Intel.ipa')
+  })
+
+  itBash('a draft left by a cut `gh release create` is not published: deleted and made again', () => {
+    const r = run('draft', ['Financial-Intel-portable.exe'])
+    expect(r.status, r.out).toBe(0)
+    expect(made(r.calls)).toEqual([expect.stringMatching(/^gh release delete v9\.9\.9 --yes$/), expect.stringMatching(/^gh release create v9\.9\.9 /)])
+  })
+
+  itBash('a published release with every file: nothing changes', () => {
+    const r = run('published', FILES)
+    expect(r.status, r.out).toBe(0)
+    expect(made(r.calls)).toEqual([])
+    expect(r.out).toContain('already published')
+  })
+
+  itBash("a published release short of a file, of this run's commit: its files uploaded again", () => {
+    const r = run('published', FILES.slice(0, 2))
+    expect(r.status, r.out).toBe(0)
+    const m = made(r.calls)
+    expect(m, r.out).toHaveLength(1)
+    expect(m[0]).toMatch(/^gh release upload v9\.9\.9 /)
+    for (const f of FILES) expect(m[0]).toContain(`dist/${f}`)
+    expect(m[0]).toContain('--clobber')
+  })
+
+  itBash("a published release short of a file, of another commit: nothing of this run's build goes to it", () => {
+    const r = run('published', FILES.slice(0, 2), 'b'.repeat(40))
+    expect(r.status, r.out).toBe(0)
+    expect(made(r.calls)).toEqual([])
+    expect(r.out).toContain('::warning::')
+    expect(r.out).toContain('b'.repeat(40))
   })
 })

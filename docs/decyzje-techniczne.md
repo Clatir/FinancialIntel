@@ -399,3 +399,23 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   za którą jest więcej (maska; z lewej zza przyklejonej pierwszej kolumny). Tabela z miesiącami w kolumnach
   (`data-scroll-end` – „Wydatki w czasie”) otwiera się przy najnowszym miesiącu i wraca do niego, gdy zmienia się liczba
   kolumn (3 → 12 mies.); przesunięta palcem zostaje.
+- **T700** (06.12.2026, C-1) E2E w CI: `forbidOnly: !!process.env.CI` we wszystkich konfiguracjach Playwright (także
+  `playwright.audyt.config.ts`); w CI reporter `tests/playwright-nonempty.ts` (`onEnd` → `failed`, gdy przebieg albo
+  część `--shard` nie ma ani jednego testu – Playwright kończy pusty shard kodem 0). `--pass-with-no-tests` nigdzie.
+  Pilnuje `ci-shape.test.ts`, reporter – `playwright-nonempty.test.ts`.
+- **T701** (06.12.2026, C-2, RD T4840, T4346) Wydanie jednym `gh release create` w `verdict`: oba `.exe`, `.ipa` z joba
+  `ios` tego samego biegu (artefakt `Financial-Intel-ipa-<sha>`), `altstore.json` i `SHA256SUMS.txt`; job `ios-release`
+  usunięty – `releases/latest` nigdy nie jest bez `altstore.json`, `.ipa` innego commita do wydania nie trafia. Istniejące
+  `v<wersja>`: szkic (przerwany `create`) – usuwany i tworzony od nowa; opublikowane z kompletem – nic; bez pliku – całość
+  ponownie (`--clobber`) tylko, gdy tag wskazuje `GITHUB_SHA`, inaczej ostrzeżenie. Adres źródła AltStore bez zmian
+  (`releases/latest/download/altstore.json`); stałe wydanie `altstore` (RD T4345) zmieniłoby adres – wymaga decyzji D.
+- **T702** (06.12.2026, C-2) `SHA256SUMS.txt` liczone raz z trzech programów (`Setup`, `portable`, `.ipa`) w jednym
+  kroku – bez pobierania i dopisywania (`--clobber`) sum komputera; notatki `altstore.json` jak dotąd (sekcja wersji, bez
+  `--since`). Atrapa `gh` w `ci-shape.test.ts`: nowa wersja, szkic, komplet, brak pliku (ten sam i inny commit).
+- **T703** (06.12.2026, C-5) `scripts/check-node.mjs` wymaga Node ≥ 22.12 (`engines` vitest 5, electron 44,
+  @capacitor/cli) **i** require(esm) niewyłączonego – Node 20.19+ ma require(esm), a i tak jest zatrzymany. `node-gate`
+  w CI: macierz 20.19.0 i 22.11.0. Test `tests/unit/check-node.test.ts` (skrypt na podstawionym `process`).
+- **T704** (06.12.2026, C-6) Łańcuch dostaw CI: `permissions: contents: read` na poziomie workflow (zapis tylko `verdict`,
+  `actions: read` – `same-tree`); każda akcja przypięta do pełnego SHA z komentarzem wersji (te same commity co dotychczasowe
+  tagi: checkout v5.1.0, setup-node v5.0.0, upload-artifact v4.6.2, download-artifact v4.3.0; podbicie = nowy SHA i
+  komentarz); `actions/checkout` w jobie z zapisem z `persist-credentials: false` (gh bierze `GH_TOKEN`).

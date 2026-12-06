@@ -13,8 +13,12 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   workers: 1,
+  // A `test.only` left in a file fails CI, and so does a run without a single test (C-1, T700).
+  forbidOnly: !!process.env.CI,
   // Locally dots only – a line per test fills Claude's context (T529); CI keeps the full list.
-  reporter: process.env.CI ? [['list']] : [['dot']],
+  reporter: process.env.CI
+    ? [['list'], ['./tests/playwright-nonempty.ts']]
+    : [['dot']],
   outputDir: 'test-results/mobile',
   use: {
     ...devices['iPhone 13'],
