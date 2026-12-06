@@ -12,6 +12,10 @@ zapisana” – dawny wpis podaje tylko liczbę uwag; „brak zapisu” – wpis
 
 | PR | Wersja / grupa | Rundy (poziom, zakres: uwagi – wagi; poprawione / na później) |
 | --- | --- | --- |
+| #81 | 1.24.0 (dokowanie ICTTJ, zapisy w tle) | R1 max, całość: 9 – important 2 · nit 7; poprawione 9 · przegląd całości `src/mobile` R1 xhigh: 9 – important 4 · pre_existing 4 · nit 1; poprawione 9 (T615–T619) |
+| #80 | 1.23.0 (ekrany iD + iE) | R1 high, całość: 8 – important 4 · nit 4; poprawione 8 · R2 – poprawki sprawdzone testami |
+| #79 | 1.22.0 (odporność telefonu) | R1 xhigh, całość: 13 – important 7 · pre_existing 2 · nit 4; poprawione 12, na później 1 · R2 xhigh: 6 important, poprawione · R3 xhigh: 8 important, poprawione |
+| #78 | CI i zasady z RegulatedDay (bez wersji) | R1 high, całość: 6 – important 1 · nit 5; poprawione 4, na później 2 |
 | #76 | Oszczędzanie tokenów 2 (D107, bez wersji) | R1 medium, całość `main...HEAD`: 3 – nit 3; poprawione 2 (`KNOWN_TWICE` z mutacją, ten wiersz), na później 1 (hook na Windows – `.claude/rules/wydanie.md`) |
 
 ## Wstecz – odtworzone z archiwum (30.11.2026)
