@@ -10,7 +10,7 @@ Dane między urządzeniami – poprawki z przeglądu całości po 1.24.0:
 - **Zmiany z drugiego komputera (tryb „pytaj”):** edycja zrobiona po „Później” jest widoczna w oknie i domyślnie scalana, a nie odrzucana.
 - **Import a zmiana folderu:** w trakcie importu folder danych się nie zmienia („Trwa import – poczekaj…”); „Zaimportowano” pojawia się tylko, gdy wszystko zostało zapisane.
 - **iPhone – mniej fałszywych kopii:** wysyłka, której odpowiedź zgubiła się po błędzie serwera, nie tworzy kopii „-telefon-”. Kopie folderu sprzed 1.22.0 dostają tę samą ochronę co nowe.
-- **iPhone – rekord usunięty na komputerze**, a zmieniony na telefonie, nie wraca po cichu: zmiana telefonu zostaje jako kopia konfliktu w Synchronizacji na komputerze.
+- **iPhone – rekord usunięty na komputerze**, a zmieniony na telefonie, nie wraca po cichu: zmiana telefonu zostaje jako kopia konfliktu w Synchronizacji na komputerze („usunięte na komputerze, zmienione na telefonie”): „Usuń kopię” zatwierdza usunięcie, „Zachowaj kopię” przywraca wpis.
 - **„Cofnij”** przy łączeniu przelewów, „Kopiuj dalej” w planie miesiąca, odzyskaniu z kopii i scaleniu duplikatów nie nadpisuje już zmian zrobionych po tej czynności – mówi, co zostaje.
 
 
