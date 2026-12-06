@@ -165,7 +165,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   ENOENT), odmawia zapisu – autozapis ponawia; wersja z drugiego urządzenia nigdy nie jest nadpisana bez kopii. W gałęzi
   przeniesienia (B49) kopia z wersji przeczytanej chwilę wcześniej. Zapis na plik, który na dysku jest innym wpisem (inne id), odmawia (`OtherRecordError`); plan miesiąca
   czeka jako kopia `-KOMPUTER.json` (`monthCopy`, droga B46). Ten sam czas i rozmiar nie znaczą „bez zmian”, gdy plik ma zniknąć albo czas jest zgrubny
-  (`coarseTime`) – wtedy `onDisk` porównuje hash treści.
+  (`coarseTime`) – wtedy `onDisk` porównuje hash treści. Także przy odczycie: `loadFile` (plik zgłoszony przez obserwatora) przy zgrubnym czasie porównuje hash zawsze,
+  `rescanAll` – tylko przy czasie z ostatniej godziny (`COARSE_RECHECK_MS`, W21).
 - **T631** (06.12.2026, D-2) Usunięcie i przywrócenie wersji (rekord i `fi.json`) najpierw sprawdzają dysk (`onDisk` /
   `keptVersion`), do historii idzie wersja z dysku; plik nowszej wersji – `NewerFileError` także przy zwykłym zapisie. Przywrócenie, które zapisało nowy plik, a nie usunęło starego, jest udane (stary w `leftovers`, ostrzeżenie
   w logu).
@@ -190,12 +191,14 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T640** (06.12.2026, Z-1, D112 Q1) Plik danych zmieniony na telefonie, a usunięty na OneDrive: zmiana zostaje kopią
   `<nazwa>-telefon-<czas>.json`, rekord znika z lustra; bez kopii, gdy treść równa `base`. Telefon nigdy nie tworzy `fi.json` na OneDrive: zniknięty zostaje w lustrze (`meta` null, `base` / `sent`
   zostają) i czeka na nowy plik komputera (porównanie `base` i `sent` bez względu na id; treść równa `base` – bez kopii);
-  po `SETTINGS_GONE_MS` (10 min, `settingsGone` w stanie) `SettingsGoneError` – nic nie idzie, aż `fi.json` wróci.
+  po `SETTINGS_GONE_MS` (10 min, `settingsGone` w stanie) `SettingsGoneError` – nic nie idzie, aż `fi.json` wróci. Blokadę zna też `init()`; pierwszy `fi.json` z `meta` ją znosi; `SettingsGoneError` niesie wynik pobrania
+  i powód odmowy pobrania; wybór innego folderu przy czekającym `fi.json` odmawia z wyjaśnieniem.
 - **T641** (06.12.2026, Z-1) Wysłanie przed pobraniem przy braku pliku i znanym `meta` – ta sama droga, ale najpierw
   sprawdzenie folderu danych (`RootGoneError` – nic nie uznane za usunięte). `setMeta(null)` po zniknięciu pliku najpierw usuwa stare id z `byId`.
 - **T642** (06.12.2026, T418) Nowe „Cofnij” przez `store/undo.ts`: `asLeft` (treść bez pieczątek, nie tylko do odczytu,
   brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`). „Cofnij” wielu usunięć: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
-  → `UndoWith.back` tylko dla id, które wróciły.
+  → `UndoWith.back` tylko dla id, które wróciły. Decyzja raz (w `onUndo()`), `back` bez ponownego `asLeft`; grupa `together` wraca cała – częściowo
+  przywrócone kopie są usuwane ponownie; toast „Przywrócono k z n”.
 - **T643** (06.12.2026, R1-4, R1-6) Połączenie przelewów: cofnięcie całej pary albo nic. „Kopiuj dalej”: cofnięcie po
   wartości miesiąca, nie po rekordzie planu.
 - **T644** (06.12.2026, R2-12) Odzyskanie z kopii: wpis porównywany z jego wersją z kopii, ustawienia z zapisanymi przez
@@ -206,4 +209,5 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   wersja kopii do historii z powodem `delete` („Usunięte wpisy” – Przywróć), plik do Kosza; nigdy `fi`, kopia nieczytelna
   ani nowszy format; oryginał, który wrócił – odmowa; „Zachowaj oryginał” dalej odmawia (B45). Wersja kopii idzie z powodem i `byImport` ostatniego wpisu historii rekordu i znakiem `fromCopy`;
   „Cofnij” usunięcia (`deletionKept`) jej nie bierze. Id żywe pod inną ścieżką – `ConflictSide.moved`, „przeniesione na
-  komputerze…”, „Usuń kopię (wpis zostaje, jak jest)”; kopia w nowszym formacie – `ConflictSide.readOnly`, przycisk nieaktywny.
+  komputerze…”, „Usuń kopię (wpis zostaje, jak jest)”; kopia w nowszym formacie – `ConflictSide.readOnly`, przycisk nieaktywny. Rodzaj z najnowszego wpisu 'delete' / 'undo' (`latestRemoval`); bez usunięcia w historii – odmowa
+  („Historia usunięcia tego wpisu jeszcze nie dotarła…”).

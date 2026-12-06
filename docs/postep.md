@@ -57,6 +57,21 @@ Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTT
 Gotowe, gdy: test z próby (`docs/przeglad-1.24.0/proby/…`) skopiowany do `tests/` pada na starym kodzie i przechodzi
 na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfikacja/W*.md` (werdykt wygrywa).
 
+### Grupa 1.24.2 – G2 dane między urządzeniami (D-1, D-2, D-6, R2-1, R2-2, I2-1, S-3, S-7, Z-1, T418; D112 Q1; T630–T646)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · xhigh równolegle w 5 drzewach (10–15 min każdy) + trzy rundy poprawek
+  po przeglądzie (po 3 wykonawców, 6–15 min). Nowe zachowanie (Q1): „Usuń kopię” przy kopii bez oryginału (T646).
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; każda poprawka z testem czerwonym bez niej (mutacje).
+- **Przegląd:** R1 xhigh (całość G2): 7 uwag – important 2 · pre_existing 3 · nit 2; poprawione 7 (+ luka Q1: komputer
+  nie umiał zatwierdzić usunięcia). R2 xhigh (poprawki R1): 9 uwag – important 3 · pre_existing 2 · nit 4; poprawione 9.
+  R3 xhigh (poprawki R2, bo R2 miała important): 15 uwag – important 4 · pre_existing 3 · nit 8; poprawione 11, na później 4.
+  Dalszych rund nie ma (D103) – zbieżność: uwagi R3 to coraz węższe przypadki („Cofnij” w połowie, zgrubny czas pliku).
+- **Uwagi na później:** „Zachowaj tę wersję” przy kopii `moved` zapisuje pod starą datą (para duplikatów id); „Usuń kopię”
+  przy nagłej zmianie stanu – toast z karty, nie z wyniku; wpłata-kopia duplikatu może wrócić z `covers` usuniętej kopii
+  innej grupy; scalenie, gdy dysk odmówi usunięcia kopii, zostawia ją obok; `RecordHistory.deleted()` patrzy tylko na
+  najnowszy plik (zegar w przód); odmowa pobrania `fi.json` pamiętana tylko w pamięci; `saveGenerated` bez sprawdzenia
+  dysku (D-7); `joinTransfers` przy operacji nowszej wersji; okno wyścigu startu A i B w trakcie zapisu `fi.json`.
+
 ### G2 – dane między urządzeniami (1.24.2) – kontrakt
 
 | Krok | Zakres (opisy: `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |
