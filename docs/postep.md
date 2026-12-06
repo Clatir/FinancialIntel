@@ -86,6 +86,16 @@ raportu (`/tmp/g5-shots/`); WebKit tylko w CI.
 | G5-3 | X-1 (Q8: pasek zmian zbiorczych w jednej linii, szczegóły w arkuszu), X-2 (cisza nocna – komunikat w wielu liniach, przewinięcie do pola), U-3 / X-3 (Q9: skróty klawiatury ukryte na telefonie, „Zapisz i następny” w stopce), U-7 (nazwy i role dostępności) | `wykonawca-opus` · high | T689–T693 |
 | G5-4 | X-4…X-9 (Q12: jedna liczba meldunków, kontrast `text-dim` ≥ 4,5 : 1, nagłówki zwijane przy przewijaniu, pola dotyku paska ≥ 44 pt, tabele Wywiadu od najnowszego miesiąca, czytelne opisy wykresów) | `wykonawca-opus` · high | T694–T699 |
 
+### G6 – CI, bezpieczeństwo, dokumenty (bez wersji) – kontrakt
+
+Opisy: `docs/przeglad-1.24.0/obszary/{C,M,R2,Z}.md`. Drzewa od gałęzi G5; PR bez nowej wersji (T531: CI na PR).
+
+| Krok | Zakres | Wykonawca | T |
+| --- | --- | --- | --- |
+| G6-1 | C-1 (`forbidOnly` i pusty shard = błąd we wszystkich konfiguracjach Playwright), C-2 (wydanie: szkic po przerwanym `gh release create`, `.ipa` do wydania tego samego commita, źródło AltStore – wzór RD T4840, T4346, T4345), C-5 (`check-node` ≥ 22), C-6 (akcje przypięte do SHA, `permissions:` workflow, bez tokenu zapisu w `.git/config` jobów wydania) | `wykonawca-opus` · high | T700–T704 |
+| G6-2 | M-1 (kanały historii – `kind` z listy dozwolonych / zod), M-7 (`trash()` bez Kosza – komunikat zgodny z prawdą), R2-4 (`ErrorBoundary` obejmuje globalne okna) | `wykonawca-opus` · xhigh | T705–T709 |
+| G6-3 | Z-4 (CLAUDE.md „Etapy”, `docs/plan.md`, stan), Z-5 (reguły sprzeczne z kodem), Z-6 (`docs/specyfikacja.md`), Z-7 (`docs/iphone.md` – Entra bez „przepływów klienta publicznego”) | `wykonawca-sonnet` · high | T710–T714 |
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
