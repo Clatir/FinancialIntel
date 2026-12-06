@@ -1,5 +1,19 @@
 # Financial Intel – zmiany
 
+## 1.24.2
+
+Dane między urządzeniami – poprawki z przeglądu całości po 1.24.0:
+
+- **Wersja z drugiego urządzenia nie ginie:** gdy plik zmieniony na innym komputerze lub telefonie nie daje się chwilowo odczytać (OneDrive jeszcze go pobiera), zapis, usunięcie i przywrócenie czekają („… wstrzymane, spróbuj za chwilę”) zamiast go nadpisać. Do historii trafia wersja z dysku.
+- **Zmiana daty operacji** nie zostawia już drugiej kopii, gdy stary plik był chwilowo zajęty.
+- **Kreator startu:** gdy budżet uruchomiono w tym czasie na innym komputerze, kreator tutaj się zamyka z komunikatem i niczego nie nadpisuje.
+- **Zmiany z drugiego komputera (tryb „pytaj”):** edycja zrobiona po „Później” jest widoczna w oknie i domyślnie scalana, a nie odrzucana.
+- **Import a zmiana folderu:** w trakcie importu folder danych się nie zmienia („Trwa import – poczekaj…”); „Zaimportowano” pojawia się tylko, gdy wszystko zostało zapisane.
+- **iPhone – mniej fałszywych kopii:** wysyłka, której odpowiedź zgubiła się po błędzie serwera, nie tworzy kopii „-telefon-”. Kopie folderu sprzed 1.22.0 dostają tę samą ochronę co nowe.
+- **iPhone – rekord usunięty na komputerze**, a zmieniony na telefonie, nie wraca po cichu: zmiana telefonu zostaje jako kopia konfliktu w Synchronizacji na komputerze.
+- **„Cofnij”** przy łączeniu przelewów, „Kopiuj dalej” w planie miesiąca, odzyskaniu z kopii i scaleniu duplikatów nie nadpisuje już zmian zrobionych po tej czynności – mówi, co zostaje.
+
+
 ## 1.24.1
 
 Poprawki pilne z przeglądu całości po 1.24.0:
