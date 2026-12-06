@@ -34,6 +34,20 @@ export function occurrences(s: Pick<Scheduled, 'date' | 'yearly'>, from: string,
   return out
 }
 
+/**
+ * A yearly one's anniversaries from `from` to `to` in the years before its first day, in order (a one-off – none): the
+ * days it would have had planned earlier – only to find a payment made before it was planned (`paymentsBetween`).
+ */
+function anniversariesBefore(s: Pick<Scheduled, 'date' | 'yearly'>, from: string, to: string): string[] {
+  if (!s.yearly) return []
+  const out: string[] = []
+  for (let y = Number(from.slice(0, 4)); y < Number(s.date.slice(0, 4)) && y <= Number(to.slice(0, 4)); y++) {
+    const d = dayInYear(s.date, y)
+    if (d >= from && d <= to) out.push(d)
+  }
+  return out
+}
+
 export type DayState = 'ahead' | 'today' | 'late' | 'done' | 'lapsed'
 
 export interface ScheduledDay {
@@ -66,16 +80,16 @@ function sharesWord(own: readonly string[], theirs: readonly string[]): boolean 
 }
 
 /**
- * Each list of operations by day and its ids, once per list (the radar, the briefing and the course read the same one):
+ * Each list of operations by day and by id, once per list (the radar, the briefing and the course read the same one):
  * a match looks at 7 days, never the whole history.
  */
-const indexMemo = new WeakMap<readonly Transaction[], { byDay: Map<string, Transaction[]>; ids: Set<string> }>()
-function indexOf(transactions: readonly Transaction[]): { byDay: Map<string, Transaction[]>; ids: Set<string> } {
+const indexMemo = new WeakMap<readonly Transaction[], { byDay: Map<string, Transaction[]>; byId: Map<string, Transaction> }>()
+function indexOf(transactions: readonly Transaction[]): { byDay: Map<string, Transaction[]>; byId: Map<string, Transaction> } {
   let out = indexMemo.get(transactions)
   if (out) return out
-  out = { byDay: new Map(), ids: new Set() }
+  out = { byDay: new Map(), byId: new Map() }
   for (const t of transactions) {
-    out.ids.add(t.id)
+    out.byId.set(t.id, t)
     const list = out.byDay.get(t.date)
     if (list) list.push(t)
     else out.byDay.set(t.date, [t])
@@ -103,10 +117,19 @@ function usedOf(list: readonly Scheduled[]): Set<string> {
 
 /**
  * `scheduledDays` of the buoys `list` with the operations `made` of all of them (`usedOf` – a buoy without a day in the
- * window still keeps its operation from the others; read only): the days in [from, to] come only from those in `list`.
+ * window still keeps its operation from the others; read only): the days in [from, to] come only from those in `list`
+ * – each one's `dates` (its own days; `anniversariesBefore` – only `paymentsBetween`).
  */
-function daysOf(list: readonly Scheduled[], made: ReadonlySet<string>, transactions: readonly Transaction[], today: string, from: string, to: string): ScheduledDay[] {
-  const { byDay: index, ids } = indexOf(transactions)
+function daysOf(
+  list: readonly Scheduled[],
+  made: ReadonlySet<string>,
+  transactions: readonly Transaction[],
+  today: string,
+  from: string,
+  to: string,
+  dates: (s: Scheduled, from: string, to: string) => string[] = occurrences
+): ScheduledDay[] {
+  const { byDay: index, byId: ids } = indexOf(transactions)
   // The operations matched in this window – beside the ones made from the buoys, never a copy of those (przegląd 3 N3).
   const matched = new Set<string>()
   const out: ScheduledDay[] = []
@@ -122,7 +145,7 @@ function daysOf(list: readonly Scheduled[], made: ReadonlySet<string>, transacti
   }
   const pending: ScheduledDay[] = []
   for (const s of list)
-    for (const date of occurrences(s, from, to)) {
+    for (const date of dates(s, from, to)) {
       const days = daysBetween(today, date)
       const done = doneOf(s, date)
       if (done !== undefined) {
@@ -171,6 +194,40 @@ export const openDays = (days: readonly ScheduledDay[]): ScheduledDay[] => days.
 /** The window the screens look at: the late days (`LAPSE_DAYS` back) and `ahead` days on. */
 export function scheduledWindow(list: readonly Scheduled[], transactions: readonly Transaction[], today: string, ahead: number): ScheduledDay[] {
   return scheduledDays(list, transactions, today, addDays(today, -LAPSE_DAYS - MATCH_DAYS), addDays(today, ahead))
+}
+
+/**
+ * The operations dated from `from` to `to` that paid the buoys' days (T652 – D112 Q4), by the buoy's id: one made from
+ * a day of it („Wykonaj teraz” – dated the day it was made, its day's mark keeps it) or the bank's matched to one (±3 days
+ * – `scheduledDays`, as the Radar closes the day; `list` – all the buoys: one operation, one day). A day ticked off
+ * without an operation is no payment. A yearly one's anniversaries before its first day too (G3 R1 – a buoy made after
+ * its payment, its first day the next term): by the same rule, from the operations none of the days took – they never
+ * take one from a day the Radar has, nor show on the Radar.
+ */
+export function paymentsBetween(list: readonly Scheduled[], transactions: readonly Transaction[], today: string, from: string, to: string): Map<string, Transaction[]> {
+  const { byId } = indexOf(transactions)
+  const out = new Map<string, Transaction[]>()
+  const add = (buoyId: string, txId: string) => {
+    const t = byId.get(txId)
+    if (!t || t.date < from || t.date > to) return
+    const paid = out.get(buoyId)
+    if (!paid) out.set(buoyId, [t])
+    else if (!paid.includes(t)) paid.push(t)
+  }
+  for (const s of list) for (const v of Object.values(s.done)) if (v) add(s.id, v)
+  const wideFrom = addDays(from, -MATCH_DAYS)
+  const wideTo = addDays(to, MATCH_DAYS)
+  // The days as `scheduledDays` has them, then the anniversaries from what is left: an operation made from a buoy or
+  // matched to a day of one is never an anniversary's.
+  const made = usedOf(list)
+  const taken = new Set(made)
+  for (const d of daysOf(list, made, transactions, today, wideFrom, wideTo))
+    if (d.matched && d.txId) {
+      taken.add(d.txId)
+      add(d.scheduled.id, d.txId)
+    }
+  for (const d of daysOf(list, taken, transactions, today, wideFrom, wideTo, anniversariesBefore)) if (d.matched && d.txId) add(d.scheduled.id, d.txId)
+  return out
 }
 
 /**

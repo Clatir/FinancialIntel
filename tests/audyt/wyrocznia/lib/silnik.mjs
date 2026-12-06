@@ -158,7 +158,9 @@ export function historyOf(input, ctx, today) {
     for (let x = addMonths(m, -1); x >= firstFull && out.length < n; x = addMonths(x, -1)) if (withOps.has(x)) out.push(x)
     return out.reverse()
   }
-  const assumed = input.settings.layers?.assumedCosts ?? null
+  // D112 Q11: „Przyjęte koszty” = 0 zł to brak (jak puste pole).
+  const typed = input.settings.layers?.assumedCosts ?? null
+  const assumed = typed != null && typed > 0 ? typed : null
   const avgCosts = (m) => {
     const ms = fullBefore(m)
     if (ms.length < 3) {

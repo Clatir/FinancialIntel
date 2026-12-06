@@ -2,7 +2,7 @@ import { cycleText } from '@shared/calc/cargoWatch'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addDays, daysInMonth, warsawNow } from '@shared/calc/dates'
 import { balanceAt } from '@shared/calc/balances'
-import { amountIn, startMonthSpentOf } from '@shared/calc/fleet'
+import { amountIn, assumedCostsOf, startMonthSpentOf } from '@shared/calc/fleet'
 import { byPriority } from '@shared/calc/goals'
 import { sum } from '@shared/calc/operations'
 import { costsByMonth, firstFullMonth, fullMonthsBefore, monthlyShare, payeeKey, proposeEnvelopes, proposeSalary, recurringPayments } from '@shared/calc/plan'
@@ -100,7 +100,8 @@ export function WizardPage() {
     )
 
   const salary = w.salary ?? salaryProposal?.amount ?? null
-  const usedCosts = costs.months >= 3 ? costs.average : (w.assumedCosts ?? costs.average)
+  // The engine's rule (T655 – D112 Q11): „Średnie koszty” 0 zł is none – the history's average, as the field left empty.
+  const usedCosts = costs.months >= 3 ? costs.average : (assumedCostsOf(w.assumedCosts) ?? costs.average)
   const targets = startTargets(salary, usedCosts, w)
   // An account with its opening balance and the field left empty (B8): what the engine will take at the start – the
   // opening and the operations up to yesterday.

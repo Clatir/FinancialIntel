@@ -6,6 +6,7 @@ import { sameContentAs } from '@shared/merge'
 import { containerSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Container, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast, undoKept } from '../../store/ui'
+import { asLeft, leftNow, undoable } from '../../store/undo'
 import { plnText } from '../../components/fields'
 import { countLabel, monthGenLabel, plDate } from '../../lib/format'
 import { deleteWithUndo } from '../history/actions'
@@ -68,11 +69,15 @@ export function containerRecord(draft: ContainerDraft, id = newId(), now = new D
   return containerSchema.parse({ ...fromNow(draft), schemaVersion: SCHEMA_VERSION, id, createdAt: now, updatedAt: now })
 }
 
-export function addContainer(draft: ContainerDraft): string | null {
+/**
+ * A container added with its payments linked. One container (the form of the hold) says the link with its own „Cofnij”
+ * (E2-5, T660) – it takes back the link only, the container stays; `addProposals` (`withUndo` false) has one „Cofnij” for all.
+ */
+export function addContainer(draft: ContainerDraft, withUndo = true): string | null {
   if (!canWrite()) return null
   const record = containerRecord(draft)
   addRecord('containers', record)
-  linkPayments(record.id, record.counterparty, true)
+  linkPayments(record.id, record.counterparty, true, withUndo)
   return record.id
 }
 
@@ -86,7 +91,7 @@ export function addProposals(list: readonly RecurringPayment[]): string[] {
   const added: Container[] = []
   for (const p of list) {
     const draft = draftFromPayment(p)
-    const id = addContainer({ ...draft, name: draft.name.trim() })
+    const id = addContainer({ ...draft, name: draft.name.trim() }, false)
     const record = id ? useData.getState().records.containers[id]?.record : undefined
     if (record) added.push(record)
   }
@@ -123,17 +128,43 @@ export function paymentsToLink(counterparty: string, txs: readonly Transaction[]
 
 /**
  * Link the counterparty's payments to the container: the cargo's (a periodic fee from its tank), no envelope's – the
- * engine counts what is linked. The import links new ones by itself.
+ * engine counts what is linked. The import links new ones by itself. „Połącz płatności” (not `quiet`) changes many
+ * operations at once – its toast has „Cofnij” (E2-5, T660); so has linking with one container added (`quiet`, `withUndo`:
+ * it takes back the link only). Linking with containers added together (`addProposals`: one „Cofnij” for all of them,
+ * links too) and the start wizard (nothing to take back yet) is said only.
  */
-export function linkPayments(containerId: string, counterparty: string, quiet = false): number {
+export function linkPayments(containerId: string, counterparty: string, quiet = false, withUndo = !quiet): number {
   const from = linkFrom()
   if (!from || !canWrite()) return 0
   const records = useData.getState().records
   // A payment of a container deleted (B58) is not linked: it may join this one.
   const found = unlinkedPayments(listOf(records.transactions), counterparty, from, new Set(Object.keys(records.containers)))
-  if (found.length) replaceRecords('transactions', found.map((t) => ({ ...t, containerId })))
-  if (found.length || !quiet) toast(found.length ? `Połączono z kontenerem: ${countLabel(found.length, 'płatność', 'płatności', 'płatności')} od ${plDate(from)}.` : 'Brak płatności do połączenia.', 'info', 3500)
+  if (!found.length) {
+    if (!quiet) toast('Brak płatności do połączenia.', 'info', 3500)
+    return 0
+  }
+  const linked = found.map((t) => ({ ...t, containerId }))
+  replaceRecords('transactions', linked)
+  const text = `Połączono z kontenerem: ${countLabel(found.length, 'płatność', 'płatności', 'płatności')} od ${plDate(from)}.`
+  if (withUndo) toast(text, 'info', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
+  else toast(text, 'info', 3500)
   return found.length
+}
+
+/**
+ * „Cofnij” of „Połącz płatności” (E2-5, T660 – T418, `store/undo.ts`): the payments still as the link left them go back
+ * to what they were linked to before (none, or a container deleted – B58); one changed since (its note, another
+ * container, a newer version's write) stays as it is – said (`undoable`). Called right after the link is written.
+ */
+function unlinkUndo(before: readonly Transaction[], linked: readonly Transaction[]): () => void {
+  // The operations as the link wrote them (one a newer version wrote is not written – B67: nothing of it to take back).
+  const wrote = linked.filter((t) => leftNow('transactions', t.id) === t)
+  const was = new Map(before.map((t) => [t.id, t.containerId]))
+  return () => {
+    const back = undoable(wrote, (t) => asLeft('transactions', t.id, t), 'płatności')
+    const now = useData.getState().records.transactions
+    replaceRecords('transactions', back.map((t) => ({ ...(now[t.id]?.record ?? t), containerId: was.get(t.id) ?? null })))
+  }
 }
 
 /**

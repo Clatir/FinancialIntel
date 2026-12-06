@@ -11,7 +11,7 @@ import type { BrandAliases } from '../import/aliases'
 import { brandKeyOf } from '../operationsView'
 import { addDays, addMonths, daysBetween, firstDayOf, monthOf } from './dates'
 import type { CategoryIndex } from './operations'
-import { monthSpending, percentile, transactionsOfMonth } from './plan'
+import { monthSpending, monthToDate, percentile } from './plan'
 import { dm } from '../format'
 
 /** The days of operations looked at (older ones were seen already). */
@@ -34,7 +34,7 @@ export interface Anomaly {
   key: string
   /** The operations it is about: one, two for a double charge, none for a category. */
   txIds: string[]
-  /** Its day: the operation's (the later of two), a category's – the month's latest of it. */
+  /** Its day: the operation's (the later of two), a category's – today (its month counted up to it). */
   date: string
   /** The amount (grosze, positive): the purchase, a category's spending in the month. */
   amount: number
@@ -124,10 +124,12 @@ export function anomalies(o: AnomalyInput): Anomaly[] {
       }
     }
   }
-  // (b) A category far above its average of the 3 months before – this month's spending (the cargo's aside).
+  // (b) A category far above its average of the 3 months before – this month's spending up to today (the cargo's aside;
+  // T421 – T654, E3-4: one typed ahead is planned, its signal comes on its day, as the brands' above).
   const month = monthOf(o.today)
-  const now = monthSpending(transactionsOfMonth(o.transactions, month), o.categories, cargo).spent
-  const before = [1, 2, 3].map((n) => monthSpending(transactionsOfMonth(o.transactions, addMonths(month, -n)), o.categories, cargo).spent)
+  const spentIn = (m: string) => monthSpending(monthToDate(o.transactions, m, o.today), o.categories, cargo).spent
+  const now = spentIn(month)
+  const before = [1, 2, 3].map((n) => spentIn(addMonths(month, -n)))
   // Only with the 3 months seen (the history starting before them).
   if (historyFrom && historyFrom <= firstDayOf(addMonths(month, -3)))
     for (const [categoryId, spent] of now) {

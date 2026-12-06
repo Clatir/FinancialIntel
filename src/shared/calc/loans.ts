@@ -14,7 +14,7 @@ import type { HouseholdMember } from '../schema/budget'
 import type { Container, Loan, Transaction } from '../schema/records'
 import { addMonths, daysBetween, daysInMonth } from './dates'
 import { incomeShares, memberName, memberOf, nameIn } from './household'
-import { splitEvenly, sum } from './operations'
+import { containerPaymentsOf, splitEvenly, sum } from './operations'
 
 /** An installment unpaid this many days after its date is overdue (D72). */
 export const OVERDUE_DAYS = 3
@@ -100,8 +100,9 @@ function flowsByLoan(loans: readonly Loan[], transactions: readonly Transaction[
 
 /**
  * Each operation of the loans up to `today` with its loan and its money (signed): the loan's own operations, its
- * container's payments (an installment of a taken loan is the cargo's) and the parts of inflows repaying a given one
- * (D100, `loanParts` – each part apart) – the one reading of them, for the loans' states and the net worth (F24).
+ * container's payments (an installment of a taken loan is the cargo's – money out, by the cargo's one rule
+ * `containerPaymentsOf`: the lines of a split expense with the container, T650) and the parts of inflows repaying a given
+ * one (D100, `loanParts` – each part apart) – the one reading of them, for the loans' states and the net worth (F24).
  */
 export function forEachLoanOperation(
   loans: readonly Loan[],
@@ -114,10 +115,20 @@ export function forEachLoanOperation(
   const given = new Set(loans.filter((l) => l.direction === 'given').map((l) => l.id))
   const loanOfContainer = new Map<string, string>()
   for (const c of containers) if (c.loanId != null && known.has(c.loanId)) loanOfContainer.set(c.id, c.loanId)
+  const ofLoan = (containerId: string | null | undefined): boolean => containerId != null && loanOfContainer.has(containerId)
   for (const t of transactions) {
     if (t.date > today) continue
-    const id = t.kind === 'loan' ? t.loanId : t.kind === 'expense' && t.containerId != null ? loanOfContainer.get(t.containerId) : undefined
-    if (id != null && known.has(id)) each(id, t, t.amount)
+    if (t.kind === 'loan') {
+      if (t.loanId != null && known.has(t.loanId)) each(t.loanId, t, t.amount)
+    } else if (t.kind === 'expense' && (ofLoan(t.containerId) || t.splits.some((s) => ofLoan(s.containerId)))) {
+      // An installment paid from the loan's container (E2-2): what Ładownia counts as its payment – the lines with it (a
+      // line's own container, else the operation's) as one payment, money out; a line with another container is that
+      // one's, never the loan's. A refund of the container's own (money in) pays nothing – a taken loan never counted it.
+      for (const [containerId, paid] of containerPaymentsOf(t)) {
+        const id = loanOfContainer.get(containerId)
+        if (id != null) each(id, t, -paid)
+      }
+    }
     // A part of an inflow (D100): of a given loan only – of another one the engine docks it as income (as an older version).
     for (const x of loanParts(t)) if (given.has(x.loanId)) each(x.loanId, t, x.amount)
   }

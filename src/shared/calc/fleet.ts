@@ -348,11 +348,19 @@ export function rangeMonths(shields: number, hull: number, monthlyCosts: number 
 }
 
 /**
+ * „Przyjęte koszty” (`settings.layers.assumedCosts`) as an assumption of the average costs (D112 Q11 – T655): 0 zł is
+ * none, as the field left empty – the start's wizard counts it so –, never average costs of 0 zł (a hull's target of
+ * 0 zł, full: „wolne do decyzji” and a top-up of XTB let through by the firewall). The engine and the wizard read it.
+ */
+export const assumedCostsOf = (v: number | null | undefined): number | null => (v != null && v > 0 ? v : null)
+
+/**
  * The average monthly costs in `month` (T27 – one rule: the engine's state, the hull's target, the range at each month's
  * end – T388): the covered months before it, at most 12, at their costs (`costsByMonth`); under 3 of them the assumed
- * costs, when set.
+ * costs, when set (`assumedCostsOf` – 0 zł is none).
  */
-export function averageCosts(covered: readonly string[], costsByMonth: ReadonlyMap<string, number>, assumed: number | null, month: string): { average: number | null; months: number; source: 'history' | 'assumed' | null } {
+export function averageCosts(covered: readonly string[], costsByMonth: ReadonlyMap<string, number>, assumedCosts: number | null, month: string): { average: number | null; months: number; source: 'history' | 'assumed' | null } {
+  const assumed = assumedCostsOf(assumedCosts)
   const window = monthsBefore(covered, month, 12)
   const average = window.length ? Math.round(sum(window.map((x) => costsByMonth.get(x) ?? 0)) / window.length) : null
   if (window.length >= 3 || (assumed == null && average != null)) return { average, months: window.length, source: 'history' }
@@ -439,11 +447,19 @@ export const activeIn = (c: Pick<Container, 'archived' | 'from' | 'until'> & { a
 const lifeOver = (c: Pick<Container, 'archived' | 'until'> & { archivedAt?: string | null }, month: string): boolean =>
   (c.until != null && c.until < month) || (c.archived && (archivedMonth(c) ?? '') < month)
 
+/**
+ * The cargo above the load line (E1-3, T659): the fixed costs a month (grosze) against the line's share of the salary in
+ * whole numbers – `monthly × 100 > limit × salary`; the % in floating point took costs exactly at the line as above it
+ * (2 200 of 4 000 zł at 55 %: 55.00000000000001 %). The line is a whole % (its field's); no salary – nothing to compare.
+ */
+export const overLoadLine = (monthly: number, salary: number | null, limitPct: number): boolean => salary != null && salary > 0 && monthly * 100 > limitPct * salary
+
 /** The cargo's mass: fixed costs a month (periodic fees by their monthly share) as a % of the salary; the load line 40%. */
 export function cargoMass(containers: readonly Container[], month: string, salary: number | null, limitPct: number): FleetState['cargo'] {
   const monthly = sum(containers.filter((c) => activeIn(c, month)).map((c) => monthlyWeight(c, month)))
+  // The % only shown; above the line – in whole numbers (T659).
   const pct = salary && salary > 0 ? (monthly / salary) * 100 : null
-  return { monthly, pct, limitPct, over: pct != null && pct > limitPct }
+  return { monthly, pct, limitPct, over: overLoadLine(monthly, salary, limitPct) }
 }
 
 /**
@@ -838,6 +854,19 @@ function sortedOps(list: readonly Transaction[]): readonly Transaction[] {
   if (!sorted) sortedMemo.set(list, (sorted = [...list].sort(opOrder)))
   return sorted
 }
+/** Each list of containers in their order (T658), sorted once: the game counts many days of one list. */
+const containersMemo = new WeakMap<readonly object[], readonly object[]>()
+/**
+ * The containers in the engine's one order (E1-1, T658): by id – a ULID, so as they were added, and the order of their
+ * files a fresh opening reads (`containers/<id>.json`) – never the list's: the window's list puts one brought back by
+ * „Cofnij” or come from OneDrive at its end. When the salary cannot fill every tank, the first takes first (T346) – the
+ * engine and the month's plan (`monthAhead`) the same, in the session and after a restart.
+ */
+export function containersInOrder<C extends Pick<Container, 'id'>>(list: readonly C[]): readonly C[] {
+  let sorted = containersMemo.get(list) as readonly C[] | undefined
+  if (!sorted) containersMemo.set(list, (sorted = [...list].sort((a, b) => order(a.id, b.id))))
+  return sorted
+}
 /** The calendar's event before the operation; the same place – the event (it came first before W27 too). */
 const evFirst = (e: Ev, t: Transaction): boolean => (e.date !== t.date ? e.date < t.date : e.slot !== 3 ? e.slot < 3 : e.rest <= opRest(t))
 
@@ -851,7 +880,8 @@ export function computeFleet(input: FleetInput): FleetState {
   const nowMs = typeof input.now === 'string' ? Date.parse(input.now) : input.now.getTime()
   const { settings } = input
   const cats = categoryIndex(settings.categories)
-  const containers = input.containers ?? []
+  // By id, whatever the list's order (T658): the tanks' turn, the fees' end, the tanks listed.
+  const containers = input.containers ? containersInOrder(input.containers) : []
   const containerIds = new Set(containers.map((c) => c.id))
   const containerById = new Map<string, Container>()
   for (const c of containers) if (!containerById.has(c.id)) containerById.set(c.id, c)

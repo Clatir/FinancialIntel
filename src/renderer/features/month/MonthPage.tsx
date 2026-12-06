@@ -3,7 +3,7 @@ import { addMonths, warsawNow } from '@shared/calc/dates'
 import { glossaryOf } from '@shared/glossary'
 import { energyAfterLimit, type FleetState } from '@shared/calc/fleet'
 import { capNote } from '@shared/calc/why'
-import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, planFor, proposeEnvelopes, proposeSalary, ratesOf, salarySplit, sinkingOf, transactionsOfMonth, type Debriefing } from '@shared/calc/plan'
+import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeEnvelopes, proposeSalary, ratesOf, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
 import { memberName } from '@shared/calc/household'
 import { fuelSummary, rateText } from '@shared/calc/fuel'
 import { categoryIndex } from '@shared/calc/operations'
@@ -102,7 +102,7 @@ export function MonthPage() {
   const sankey = useMemo(() => {
     if (!fleet || !categories || !shownBrief) return null
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, today)
-    const ops = transactionsOfMonth(transactions, month).filter((t) => t.date <= today)
+    const ops = monthToDate(transactions, month, today)
     const cats = categoryIndex(categories)
     return {
       money: monthFlows({ brief: shownBrief, fuel: fuel.month, outside: outsideMoney(ops, month, fleet.incomeContext, shownBrief.financed), label: (id) => cats.label(id) }),

@@ -1,5 +1,20 @@
 # Financial Intel – zmiany
 
+## 1.24.3
+
+Pieniądze – poprawki z przeglądu całości po 1.24.0:
+
+- **Pożyczki:** rata zapłacona częścią podzielonego wydatku spłaca pożyczkę (bez fałszywej „Zaległej raty”), a Kurs liczy ją raz.
+- **Kurs i Prognoza – boje roczne:** roczny wpływ (premia) liczy się zawsze; roczny wydatek jest pomijany jako „już w średniej” tylko wtedy, gdy w 12 miesiącach średniej była jego zapłata. Termin z bieżącego miesiąca liczy się zawsze.
+- **Plan kampanii i anomalie** nie liczą operacji z datą po dziś (koniec fałszywego „ponad limit” i anomalii przed wydatkiem).
+- **„Przyjęte koszty” 0 zł** znaczy „brak” – jak puste pole (koszty z historii).
+- **Zmiana rodzaju wielu operacji** nie odwraca znaku wpływów z banku; wypływ z banku nie staje się „Wpływem” – taki wiersz jest pomijany z licznikiem.
+- **Zadokowana operacja** zachowuje rodzaj – w edytorze inne rodzaje są wyłączone z podpowiedzią „najpierw wycofaj jej dokowanie”.
+- **Liczby stałe:** warstwy i plan miesiąca nie zależą od kolejności kontenerów (te same liczby przed restartem i po nim).
+- **Linia zanurzenia:** koszty dokładnie na linii nie są „ponad” (bez alarmu i naruszenia w grze).
+- **„Połącz płatności z kontenerem”** ma „Cofnij”.
+
+
 ## 1.24.2
 
 Dane między urządzeniami – poprawki z przeglądu całości po 1.24.0:

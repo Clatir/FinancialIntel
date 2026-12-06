@@ -8,7 +8,7 @@ import { envelopeKind, type Category, type EnvelopeKind } from '../schema/budget
 import type { Container, Goal, MonthPlan, Transaction } from '../schema/records'
 import { counterpartyKey } from '../import/classify'
 import { addMonths, dayOfMonth, daysBetween, daysInMonth, firstDayOf, monthOf, monthRange, monthsBetween } from './dates'
-import { activeIn, amountIn, coverMoves, cyclePosition, goalInstallment, monthlyWeight, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
+import { activeIn, amountIn, containersInOrder, coverMoves, cyclePosition, goalInstallment, monthlyWeight, overLoadLine, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
 import { byPriority } from './goals'
 import { coveredMonths, firstFullOf, historyStart, monthsBefore } from './history'
 import { financedBy } from './household'
@@ -57,19 +57,25 @@ const containerCostsMemo = new WeakMap<readonly Transaction[], ReadonlyMap<strin
 
 /**
  * The net costs (`costOf`) of each container's payments month by month – the taken loans' share of the average costs
- * (`courseInputOf`, T486) reads it on every engine run without walking the history again. Shared, never to be changed.
+ * (`courseInputOf`, T486) reads it on every engine run without walking the history again. By the lines (T651, E2-2): each
+ * line of an expense is its container's (the line's own, else the operation's – as `paymentsIndex` reads them), with its
+ * net cost as `costOf` counts it – a line a household member finances or one paid from a goal's money is no cost; so a
+ * loan's installment on one line of a split expense is in the loan's share once, and a line with another container is
+ * never the loan's. Shared, never to be changed.
  */
 export function containerCostsByMonth(transactions: readonly Transaction[]): ReadonlyMap<string, ReadonlyMap<string, number>> {
   const memo = containerCostsMemo.get(transactions)
   if (memo) return memo
   const out = new Map<string, Map<string, number>>()
   for (const t of transactions) {
-    if (t.containerId == null) continue
-    const c = costOf(t)
-    if (!c) continue
-    const m = monthOf(t.date)
-    const by = out.get(t.containerId) ?? out.set(t.containerId, new Map()).get(t.containerId)!
-    by.set(m, (by.get(m) ?? 0) + c)
+    // `costOf`'s operations: an expense not paid from a goal as a whole; another kind with a container – none.
+    if (t.kind !== 'expense' || t.goalId || (t.containerId == null && !t.splits.length)) continue
+    for (const p of partsOf(t)) {
+      if (!p.containerId || p.refundable || p.goalId || !p.amount) continue
+      const m = monthOf(t.date)
+      const by = out.get(p.containerId) ?? out.set(p.containerId, new Map()).get(p.containerId)!
+      by.set(m, (by.get(m) ?? 0) - p.amount)
+    }
   }
   containerCostsMemo.set(transactions, out)
   return out
@@ -92,6 +98,18 @@ export function transactionsOfMonth(transactions: readonly Transaction[], month:
     txMonths.set(transactions, by)
   }
   return by.get(month) ?? []
+}
+
+/**
+ * The operations of `month` dated up to the budget's day `today` (AP-36, T421 – T654): the month in progress counted up
+ * to today, one dated later is planned (the debriefing's „Zaplanowane”), as the balances and the engine see it; a month
+ * past whole, a month ahead none. The one rule of a month's statements – the debriefing, the year's plan, the category
+ * anomaly, the month's Sankey (a list's – the year's review, the fuel balance: `upToDay`). The month's own list when none
+ * is later.
+ */
+export function monthToDate(transactions: readonly Transaction[], month: string, today: string): readonly Transaction[] {
+  const all = transactionsOfMonth(transactions, month)
+  return all.some((t) => t.date > today) ? all.filter((t) => t.date <= today) : all
 }
 
 /** The engine's log by month, its months' ends and its start – once per log (W30, W38). */
@@ -576,7 +594,8 @@ export function monthAhead(o: {
   const paid = new Map<string, Set<string>>()
   for (const t of o.fleet.tanks) if (t.paidDue) paid.set(t.containerId, new Set([t.paidDue]))
   const saved = new Map(o.fleet.goals.map((g) => [g.id, g.amount]))
-  const fees = o.containers.filter((c) => c.cycleMonths > 1)
+  // The engine's order (T658): by id, whatever the list's – the salary short of the tanks, the same fee takes first.
+  const fees = containersInOrder(o.containers).filter((c) => c.cycleMonths > 1)
   const rated = byPriority(o.goals.filter((g) => !g.archived && g.deadline))
   // The fees due in `m` and not paid yet: paid on their day from their tanks (a tank short of it – empty after).
   const payDue = (m: string) => {
@@ -737,9 +756,10 @@ export function debriefing(
   const plan = planFor(input.plans, month)
   const cats = categoryIndex(input.categories)
   const all = transactionsOfMonth(input.transactions, month)
-  // The month up to the budget's day (AP-36, T421): an operation dated later is planned – apart, never in the costs.
-  const later = month >= monthOf(input.today) ? all.filter((t) => t.date > input.today) : []
-  const txs = later.length ? all.filter((t) => t.date <= input.today) : all
+  // The month up to the budget's day (AP-36, T421 – `monthToDate`): an operation dated later is planned – apart, never
+  // in the costs.
+  const txs = monthToDate(input.transactions, month, input.today)
+  const later = txs === all ? [] : all.filter((t) => t.date > input.today)
   const costs = sum(txs.map(costOf))
   // Without the containers (an older caller): every linked payment is the cargo's.
   const { spent, cargo, uncategorized } = monthSpending(txs, cats, input.containers ? new Set(input.containers.map((c) => c.id)) : null)
@@ -895,9 +915,10 @@ export function simulateCargo(
   change: { add?: Pick<Container, 'amount' | 'cycleMonths'> & { schedule?: readonly number[] | null }; drop?: string; amount?: { id: string; to: number } }
 ): CargoSimulation {
   const live = o.containers.filter((c) => activeIn(c, o.month))
+  // As the engine's load line (T659): the % only shown, above the line in whole numbers – a mass exactly at it is not.
   const mass = (monthly: number) => {
     const pct = o.salary && o.salary > 0 ? (monthly / o.salary) * 100 : null
-    return { monthly, pct, over: pct != null && pct > o.limitPct }
+    return { monthly, pct, over: overLoadLine(monthly, o.salary, o.limitPct) }
   }
   const weight = (c: Container) => monthlyWeight(c, o.month)
   const before = sum(live.map(weight))

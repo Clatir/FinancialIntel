@@ -14,7 +14,7 @@ import { addDays, addMonths, dayOfMonth, daysInMonth, firstDayOf, monthOf, warsa
 // The engine reads its paid cycles from here (T393) and this module the calendar from it – a cycle of functions only.
 import { activeIn, amountIn, cyclePosition, followedFrom, nextPaymentOf, nextUnpaidOf, type AmountOf, type CycleOf, type FeeOf } from './fleet'
 import { OVERDUE_DAYS } from './loans'
-import { partsOf } from './operations'
+import { containerPaymentsOf } from './operations'
 
 /** A payment this many days before its due is that due's (a rent paid at the month's end for the next one). */
 export const EARLY_DAYS = 14
@@ -108,9 +108,10 @@ export const byPaymentDay = (a: Pick<Linked, 'date' | 'id'>, b: Pick<Linked, 'da
  * Once per list of the store (its lists stay while the records do). A container's payments – the one rule of which
  * payment pays a fee (T393, T345): Ładownia, the Radar, the briefing, the hold's watch, the engine's paid cycles and the
  * start wizard read only these. An expense's parts linked to the container (the part's own, else the operation's), one
- * payment per operation – their sum, money out. A part paid from a goal or to be refunded by a household member pays it
- * too – the bill is paid (the money is the goal's or the household's: the engine never draws the tank for it). Another kind
- * with a container – an old transfer, loan or XTB operation from before T362 (`withKind`) – never.
+ * payment per operation – their sum, money out (`containerPaymentsOf` – a taken loan's installments read the same, T650).
+ * A part paid from a goal or to be refunded by a household member pays it too – the bill is paid (the money is the goal's
+ * or the household's: the engine never draws the tank for it). Another kind with a container – an old transfer, loan or
+ * XTB operation from before T362 (`withKind`) – never.
  */
 export function paymentsIndex(transactions: readonly Transaction[]): PaymentsIndex {
   let index = indexes.get(transactions)
@@ -118,15 +119,7 @@ export function paymentsIndex(transactions: readonly Transaction[]): PaymentsInd
   index = { byContainer: new Map(), lastBank: new Map() }
   for (const t of transactions) {
     if (t.bank && t.date > (index.lastBank.get(t.accountId) ?? '')) index.lastBank.set(t.accountId, t.date)
-    if (t.kind !== 'expense' || (!t.containerId && !t.splits.length)) continue
-    let byContainer: Map<string, number> | null = null
-    for (const part of partsOf(t)) {
-      if (!part.containerId) continue
-      byContainer ??= new Map()
-      byContainer.set(part.containerId, (byContainer.get(part.containerId) ?? 0) - part.amount)
-    }
-    for (const [containerId, amount] of byContainer ?? []) {
-      if (amount <= 0) continue
+    for (const [containerId, amount] of containerPaymentsOf(t)) {
       const p: Linked = { id: t.id, date: t.date, amount, accountId: t.accountId }
       const list = index.byContainer.get(containerId)
       if (list) list.push(p)

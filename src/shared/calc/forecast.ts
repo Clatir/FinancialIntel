@@ -9,8 +9,8 @@
  * „bez wypłat z XTB”) and the deliveries the scenario assumes; each later year runs the same months' rules from where the
  * year before ended, with that year's assumptions: the income from work × the wages' growth, the costs and the plan's
  * salary (it pays them) × the inflation, the deliveries a year ÷ 12 a month, the one-off expenses in the year's last
- * month from the shields (in today's prices – × the inflation), the buoys in their months (a yearly one every year; out
- * and in apart – `BuoyFlow`, T623).
+ * month from the shields (in today's prices – × the inflation), the buoys in their months (a yearly one every year –
+ * a payment the 12-month average holds already never, `yearlyInAverage`, T652; out and in apart – `BuoyFlow`, T623).
  *
  * T486: the loans by their schedules (the course's `loanFlows`, every year – R2 review 2) – a given loan's installments
  * come back in their months (the receivable falls by them), a taken loan's leave the money in their months every year,
@@ -28,7 +28,7 @@
 import type { Scheduled, Transaction } from '../schema/records'
 import { FORECAST_SCENARIOS, forecastAssumptionsSchema, type ForecastAssumptions, type ForecastScenario, type ForecastSettings } from '../schema/budget'
 import type { CargoStatus } from './cargoStatus'
-import { addBuoy, COURSE_MONTHS, course, courseIncome, feesDue, restEnergy, type BuoyFlow, type Course, type CourseInput, type CourseMonth } from './course'
+import { addBuoy, COURSE_MONTHS, course, courseIncome, feesDue, restEnergy, yearlyInAverage, type BuoyFlow, type Course, type CourseInput, type CourseMonth } from './course'
 import { addMonths, lastDayOf, monthOf } from './dates'
 import type { FleetState } from './fleet'
 import { sum } from './operations'
@@ -126,10 +126,11 @@ export function forecastInputOf(
     if (month > yearEnd && month <= end) addBuoy(later, month, v)
   }
   // The buoys after the course's year (its own come from `courseInputOf`): their open days, a yearly one each year
-  // unless a full 12-month history average holds it already (T276, T497); out and in apart (T623).
-  const fullYearAvg = fleet.costs.source === 'history' && fleet.costs.months >= 12
+  // unless the 12-month history average holds its payment already (`yearlyInAverage` – T276, T497, D112 Q4: T652; the
+  // years spend that average); out and in apart (T623).
+  const inAverage = yearlyInAverage(fleet, r.scheduled, r.transactions)
   for (const d of openDays(scheduledDays(r.scheduled, r.transactions, fleet.today, `${addMonths(yearEnd, 1)}-01`, lastDayOf(end))))
-    if (d.scheduled.amount != null && !(fullYearAvg && d.scheduled.yearly)) add(monthOf(d.date), d.scheduled.amount)
+    if (d.scheduled.amount != null && !inAverage.has(d.scheduled.id)) add(monthOf(d.date), d.scheduled.amount)
   // The loans given still open and their installments back, by month – the receivable falls by them (the money comes back
   // by the course's `loanFlows`; a late one this month, as there).
   const repayments: Array<{ month: string; amount: number }> = []

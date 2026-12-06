@@ -26,7 +26,12 @@ paths:
 ## Niezmienniki
 - Stany warstw nigdy nie są zapisywane – `computeFleet` (`calc/fleet.ts`) liczy je z rekordów deterministycznie.
   Suma warstw = suma sald kont każdego dnia (`layersSum(state) === state.total`) – pilnuje `tests/unit/fleet.test.ts`.
-- Kwoty w groszach (liczby całkowite, PLN); podział z resztą w ostatniej części (`splitEvenly`).
+  **Kolejność list wejścia nie zmienia wyniku:** silnik sortuje sam (operacje `sortedOps`, cele, plany, dokowania),
+  kontenery po id (`containersInOrder`, T658 – pensja mniejsza niż odkładki: pierwszy bierze pierwszy; także
+  `monthAhead`). **Pułapka (E1-1):** lista okna (`listOf`) dopisuje rekord przywrócony „Cofnij” albo z OneDrive na koniec.
+- Kwoty w groszach (liczby całkowite, PLN); podział z resztą w ostatniej części (`splitEvenly`). Próg w procentach
+  porównuj w liczbach całkowitych (linia zanurzenia – `overLoadLine`, T659: 2 200 z 4 000 zł przy 55 % to w ułamku
+  55,00000000000001 %); `pct` tylko do pokazania.
 - Daty warszawskie (`calc/dates.ts`); dni robocze z polskimi świętami (`isWorkingDay`) tylko w `addWorkingDays`.
 - Każda reguła ma test na przykładzie ze specyfikacji; każda poprawka – test, który bez niej pada.
 - Nowe zachowanie wchodzi od dnia przejścia zapisanego w danych (`settings.household.since`, `settings.household.assignFrom`,
@@ -85,8 +90,11 @@ paths:
 - Rata zbiornika (T29) tylko przez `tankWant` – silnik, kreator (`startTanks`) i plan liczą jedną regułą; cykl zapłacony
   (także płatnością sprzed startu – `paidBeforeStart`, T345) nie ma rat, zbiornik zbiera na następny. Cykle zapłacone
   tylko z reguły Ładowni (`paidDuesOf`, T393 – na przełomie płatności sprzed niego), nigdy własną regułą; która płatność
-  płaci opłatę – tylko `paymentsIndex` (Ładownia, silnik, kreator `startPaidDays`; T393 po scaleniu z N2: wydatek, także
-  z celu i do zwrotu, inny rodzaj nigdy), nigdy własny filtr; opłata kreatora – kontener w całości (`startTankItems`,
+  płaci opłatę – tylko `paymentsIndex` / `containerPaymentsOf` (Ładownia, silnik, kreator `startPaidDays`, rata pożyczki
+  wziętej `forEachLoanOperation` – T650; T393 po scaleniu z N2: wydatek, także z celu i do zwrotu, inny rodzaj nigdy),
+  nigdy własny filtr. **Pułapka (E2-2):** samo `t.containerId` gubi linię z kontenerem (rata linią podzielonego wydatku)
+  i liczy całą operację, gdy linia ma inny kontener – kontener czytaj z części (`partsOf`), koszty kontenerów też
+  (`containerCostsByMonth` → `loanCosts`, T651). Opłata kreatora – kontener w całości (`startTankItems`,
   także `variable`). **Pułapka:** płatność z celu / do zwrotu zamyka cykl, ale
   nie bierze ze zbiornika – pieniądze rusza przebieg (`runTx`: cel, księga domowników), cykl – `paymentsIndex`. Miesiąc
   przed silnikiem – `monthAhead` od jego stanu teraz (T346), nigdy rata nominalna; bez pensji pobrane 0, wymagana obok.
@@ -139,9 +147,11 @@ paths:
   R2):** koniec planu („nigdy”) tylko pożyczka po pożyczce – pierwsza otwarta w kolejności, której odsetki nie są mniejsze
   od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts` – własność na losowych zestawach).
 
-- Miesiąc w toku liczony do dziś (AP-36, T421): debriefing, przegląd roczny, bilans paliwa i „Wydatki w czasie” czytają
-  operacje do dnia budżetu (`upToDay`), późniejsze – osobno `planned` („Zaplanowane”); nowe zestawienie miesiąca w toku
-  tak samo – jak salda i silnik.
+- Miesiąc w toku liczony do dziś (AP-36, T421, T654): debriefing, plan roczny, anomalia kategorii i Sankey miesiąca –
+  operacje miesiąca przez `monthToDate` (`calc/plan.ts`), przegląd roczny, bilans paliwa i „Wydatki w czasie” – lista przez `upToDay`;
+  późniejsze – osobno `planned` („Zaplanowane”); nowe zestawienie miesiąca w toku tak samo – jak salda i silnik.
+  **Pułapka (E3-3, E3-4):** samo `transactionsOfMonth` liczy wpisane z góry (fałszywe „ponad limit”, anomalia przed wydatkiem).
+- „Przyjęte koszty” 0 zł = brak (D112 Q11, T655) – tylko przez `assumedCostsOf` (`averageCosts`, kreator), nigdy średnia 0 zł.
 
 - Prognoza wieloletnia (AP-44, T485–T487, `calc/forecast.ts`): rok 1 to `course` z tym samym wejściem (`courseInputOf`) –
   zmiana kursu zmienia prognozę (test „rok 1 = kurs”); lata dalej – założenia scenariusza, boje i harmonogramy pożyczek
@@ -153,7 +163,12 @@ paths:
   Dostawy z ICTTJ – tylko założenie kapitana. **Pułapka (G1, T622–T623):** boje w kursie i prognozie (`extras`, `later`)
   to `BuoyFlow` – `out` / `in` osobno (`addBuoy`, jak `loanFlows`), nigdy jedna suma ze znakiem (najniższy punkt miesiąca
   po wydatku); reszta koperty planowej (T390) płaci tylko wydatek – wpływ z boi cały, dokowany D13
-  (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0).
+  (`Math.min(rest, -amount)` przy wpływie zerował go w 1.15.7–1.24.0). Roczna boja wydatku (T497 zawężona – D112 Q4,
+  T652–T653) poza miesiącami wydającymi średnią z 12 pełnych miesięcy tylko z zapłatą w nich (`yearlyInAverage`: operacja
+  z boi albo dopasowana – `paymentsBetween`, koszt – `costOf`); resztka tego miesiąca liczy ją zawsze; boja wpływu – zawsze.
+  **Pułapka (G3 R1):** boję zakłada się zwykle po zapłacie, z następnym terminem – zapłaty szuka też rocznica sprzed
+  pierwszej daty (`anniversariesBefore`, reguła Radaru, z operacji niewziętych przez terminy; nie w Radarze), inaczej
+  wydatek liczy się dwa razy (średnia i boja).
 
 ## Wydajność
 - Pamięć po rekordzie albo liście w `WeakMap` (`sortedOps`, `partsOf`, `costsByMonth`, `payeeKey`, `pastStates`); wyniki

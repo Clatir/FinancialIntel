@@ -235,7 +235,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
           <span className="text-[11px] text-dim" data-testid="intel-forecast-note">
             Prognoza – nie gwarancja. Założenia: {assumptionsText(assumptions)}. Rok 1 to kurs na 12 miesięcy bez wypłat z XTB (wpływy z pracy – mediana z 12 miesięcy) z
             dostawami scenariusza; od roku 2 wpływy z pracy rosną o wzrost, koszty i pensja planu – o inflację, wydatki jednorazowe w ostatnim miesiącu roku z osłon (w cenach
-            dziś), boje w swoich miesiącach (roczne co roku), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Dostawy z ICTTJ to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
+            dziś), boje w swoich miesiącach (roczne co roku; roczny wydatek zapłacony w 12 miesiącach średniej kosztów już w niej jest), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Dostawy z ICTTJ to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
             Siła floty netto: pieniądze na kontach + należności − dług − braki (rezerwa podatkowa poza nią – PIT-38 w ciągu roku); bez IKE, IKZE, PPK i inwestycji.
           </span>
         </div>
