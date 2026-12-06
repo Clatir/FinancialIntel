@@ -252,3 +252,16 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   – bez zmiany tekstu grupy (`rules-ap45-golden`).
 - **T669** (06.12.2026, I1-2) Testy B35 i AF-9 na plikach z numerem rachunku (wcześniej `account: null` / zamaskowany) –
   przeniesienie i usuwanie kopii tylko przy pewnym rachunku pliku.
+- **T670** (06.12.2026, I1-1) T508 (1.18.0, dotąd tylko zbiorczo w T495–T518): reguła z warunkami z wiersza –
+  `conditionsFromRow` (kontrahent bez dodatków banku, tytuł do 4 słów, bez nich kwota), przycisk „wzorzec /…/”
+  (`regexFromRow`: słowa, liczby jako `\d+`, flaga `i`), ręczna kolejność reguł warunkowych. Wzorzec kontrahenta
+  i tytułu sprawdzany na `RuleTarget.nameText` / `titleText` (`patternText` – te same słowa, z których powstaje, jedna
+  spacja), dalej też na kluczach i słowach jak dotąd – nic, co pasowało, nie przestaje; zapisane `\s+` zaczynają działać.
+- **T671** (06.12.2026, I1-4) Flagi `g` / `y` wzorca pomijane przy kompilacji (`parseRegexValue`) – bez stanu
+  `lastIndex` między wierszami; zapisany tekst reguły bez zmian.
+- **T672** (06.12.2026, I1-4) `patternWarning` – ostrzeżenie w edytorze, nie odmowa: wzorzec pasuje do pustego tekstu,
+  samej spacji albo każdej z liter a, q, z; wzorzec z błędem (czytany jak dotąd jako zwykły fragment – mówi, jaki).
+  Przy tekście odrzucanym przez zapis (`conditionRefusal`) – tylko odmowa.
+- **T673** (06.12.2026, I1-5) `parseCsvTable`: cudzysłów z początku komórki do końca tekstu albo – po nowej linii –
+  „zamknięty” cudzysłowem, po którym komórka się nie kończy, jest niezamknięty: wiersz (komórki przed nim + reszta linii
+  jak w pliku) w `unclosed`, odczyt od następnej linii. `parseMbank` i `parseMappedCsv` pomijają go z powodem.

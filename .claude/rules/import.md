@@ -23,7 +23,8 @@ paths:
 # Import z mBanku
 
 ## Przepływ
-- `text.ts` (`decodeText`: BOM UTF-8 / UTF-16, UTF-8, Windows-1250; `parseCsv`; `IMPORT_MAX_BYTES`) → `mbank.ts`
+- `text.ts` (`decodeText`: BOM UTF-8 / UTF-16, UTF-8, Windows-1250; `parseCsv`, `parseCsvTable` – wiersz z niezamkniętym
+  cudzysłowem w `unclosed`, import go pomija z powodem, T673; `IMPORT_MAX_BYTES`) → `mbank.ts`
   (`parseMbank` – „Lista operacji” / „Historia rachunku”, `splitDescription`; klucz wiersza zależy od konta –
   `keyOnAccount`) → `classify.ts` (`classifyRow`, `findRule`) → `reconcile.ts` (`planImport` → known / settle / merge /
   new / deleted / elsewhere; `buildImport`).
@@ -75,6 +76,9 @@ paths:
   i konta nie jest spełniony. „O tytule” – `decidedByTitle`, nigdy `mode === 'keyword'` wprost. **Pułapka:** zmiana
   dopasowania reguł jednego warunku – `rules-ap45-golden` (wynik sprzed 1.16.0) musi przejść bez zapisu od nowa.
   Wpisy ręczne: tylko reguły `manual`, podpowiedź do kliknięcia (`manualRuleHint`, `hintChanges` z `hintedOf`).
+  Wzorzec „/…/” (T670–T672): sprawdzany na `nameText` / `titleText` (`patternText` – te same słowa, z których robi go
+  `regexFromRow`) i dalej na kluczach; flagi `g` / `y` pomijane (`lastIndex`); edytor ostrzega (`patternWarning`).
+  **Pułapka:** klucze nazwy nie mają spacji – wzorca nie sprawdzaj tylko na nich; nowe pole `RuleTarget` – też w `matchRule`.
   **Pułapka (przegląd R1 9):** `rule.conditions`, `rule.combine` i `account.csvMapping` mogą być surowe (nowsza wersja)
   – czytaj tylko przez `conditionsOf`, `combineOf`, `readCsvMapping`; nigdy `.catch(undefined)` na polu nowszej wersji.
 - Decyzja zbiorcza nie zmienia pożyczki, PIT-38, XTB ani pieniędzy domownika decyzją innego rodzaju (`bulkKeeps`, T326);

@@ -21,6 +21,12 @@ export interface RuleSubject {
   key: string
   /** The title's folded words (`RuleTarget.title`). */
   title: readonly string[]
+  /**
+   * The name and the title as a pattern „/…/” is made of them (`patternText` – `regexFromRow`, I1-1, T670): a pattern
+   * is tried on them too – the keys have no spaces, a pattern of two words („orange\s+polska”) never matched them.
+   */
+  nameText: string
+  titleText: string
 }
 
 export interface RuleFacts {
@@ -47,21 +53,31 @@ function parseRegexValue(value: string | undefined): RegExp | null {
   const m = /^\/(.+)\/([gimsuy]*)$/.exec(value.trim())
   if (!m?.[1]) return null
   try {
-    const flags = m[2]?.includes('i') ? m[2] : `${m[2] ?? ''}i`
-    return new RegExp(m[1], flags)
+    // Without `g` / `y` (I1-4, T671): `test` of such a pattern goes on from its last hit (`lastIndex`) – one pattern
+    // tried on every row of an import matched every other one; a condition asks only „is it there”.
+    const kept = (m[2] ?? '').replace(/[gy]/g, '')
+    return new RegExp(m[1], kept.includes('i') ? kept : `${kept}i`)
   } catch {
     return null
   }
 }
 
+/** The words of a text as a pattern is made of them and tried on them (T670): folded letters and digits without the bank's additions. */
+const patternWords = (text: string): string[] =>
+  fold(cleanBankName(text, { town: false }))
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+
+/** A name or a title as a pattern of it is tried on (`RuleSubject.nameText` / `titleText`): its words, one space between them. */
+export const patternText = (text: string): string => patternWords(text).join(' ')
+
 /**
  * Build a regex pattern `/.../i` from a row's title or counterparty (T508): folded words with numbers generalized to
  * `\d+` so a monthly invoice/transfer („Faktura 11/2026 Netia” → `/faktura\s+\d+\s+\d+\s+netia/i`) matches every month.
+ * The words are those of `patternText` – the pattern matches the row it was made of (I1-1, T670).
  */
 export function regexFromRow(text: string): string {
-  const tokens = fold(cleanBankName(text, { town: false }))
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
+  const tokens = patternWords(text)
   if (!tokens.length) return ''
   const parts = tokens.map((t) => (/^\d+$/.test(t) ? '\\d+' : t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   return `/${parts.join('\\s+')}/i`
@@ -90,19 +106,45 @@ export function conditionsFromRow(
   return out.length ? out : [{ field: 'counterparty', value: '' }]
 }
 
+/** A text written as a pattern „/…/” (any letters after it): one that does not compile is read as a plain fragment (`testOf`). */
+const WRITTEN_AS_PATTERN = /^\/.+\/[a-z]*$/i
+
+/**
+ * What the rule's editor says at a condition of the name or the title (I1-4, T672) – a warning, the rule can be saved:
+ * a pattern that matches an empty text, a lone space or any letter (`/|orlen/`, `/(orlen)?/`, `/\w/`) – almost every
+ * operation holds it; a pattern that does not compile (`/(/i`) – the condition looks for its text as a plain fragment,
+ * as ever (`testOf`), and the warning says which. null – nothing to say. The editor shows it only where the save does
+ * not refuse the text (`conditionRefusal` – a pattern of dots and stars only has no letter or digit of a name).
+ */
+export function patternWarning(c: RuleCondition): string | null {
+  if (c.field !== 'counterparty' && c.field !== 'title') return null
+  const value = (c.value ?? '').trim()
+  if (!WRITTEN_AS_PATTERN.test(value)) return null
+  const where = c.field === 'counterparty' ? 'w nazwie' : 'w tytule'
+  const rx = parseRegexValue(value)
+  if (!rx) {
+    const plain = c.field === 'counterparty' ? counterpartyKey(value) : normalizeKeyword(value)
+    return plain.replace(/[^a-z0-9?]/g, '') ? `Ten wzorzec ma błąd – warunek szuka ${where} zwykłego tekstu „${plain}”.` : null
+  }
+  if (rx.test('') || rx.test(' ') || ['a', 'q', 'z'].every((t) => rx.test(t)))
+    return `Ten wzorzec pasuje do prawie ${c.field === 'counterparty' ? 'każdej nazwy' : 'każdego tytułu'} – warunek spełni prawie każda operacja.`
+  return null
+}
+
 /** The test of one condition, null = a condition this version cannot read (a newer one's, a broken one). */
 function testOf(c: RuleCondition): { test: Test; title: boolean } | null {
   switch (c.field) {
     case 'counterparty': {
       const rx = parseRegexValue(c.value)
-      if (rx) return { test: (s) => rx.test(s.key) || rx.test(s.brand) || rx.test(s.raw), title: false }
+      // The name's words (T670), and the keys as before – a pattern that matched them still does.
+      if (rx) return { test: (s) => rx.test(s.nameText) || rx.test(s.key) || rx.test(s.brand) || rx.test(s.raw), title: false }
       // As a rule „contains”: letters and digits of the name, without the marks and the legal forms.
       const k = counterpartyKey(c.value ?? '')
       return k ? { test: (s) => s.key.includes(k) || s.brand.includes(k) || s.raw.includes(k), title: false } : null
     }
     case 'title': {
       const rx = parseRegexValue(c.value)
-      if (rx) return { test: (s) => rx.test(s.title.join(' ')), title: true }
+      if (rx) return { test: (s) => rx.test(s.titleText) || rx.test(s.title.join(' ')), title: true }
       // As a keyword: whole folded words, the last one may go on („czynsz” = „czynszu”).
       const w = normalizeKeyword(c.value ?? '')
       if (!w.replace(/[^a-z0-9?]/g, '')) return null

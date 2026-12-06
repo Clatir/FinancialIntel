@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react'
 import { combineOf, conditionsOf, MAX_RULE_CONDITIONS, type ImportRule, type Loan, type RuleCondition } from '@shared/schema'
-import { conditionsFromRow, regexFromRow } from '@shared/import/conditions'
+import { conditionsFromRow, patternWarning, regexFromRow } from '@shared/import/conditions'
 import type { Choice } from '@shared/import/reconcile'
 import type { RecordEntry } from '@shared/api'
 import { listOf, useData, useFolderLocked, useLockedReason } from '../../store/data'
@@ -134,6 +134,8 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
       <div className="flex flex-col gap-1 border-l-2 border-line-strong pl-2" data-testid="import-rule-conditions-list">
         {d.conditions.map((c, i) => {
           const why = conditionRefusal(c, accounts)
+          // A pattern that catches almost everything, or one with an error read as a plain text (I1-4, T672): said, not refused.
+          const warning = why ? null : patternWarning(c)
           return (
             <div key={i} className="flex flex-wrap items-center gap-2" data-testid="import-rule-condition" data-field={c.field}>
               {i > 0 && <span className="w-[26px] text-[11px] text-dim">{d.combine === 'any' ? 'lub' : 'i'}</span>}
@@ -197,6 +199,11 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
                 <IconClose size={11} />
               </button>
               {why && <span className="text-[11px] text-dim">{why}</span>}
+              {warning && (
+                <span className="text-[11px] text-warn" data-testid="import-rule-condition-warning">
+                  {warning}
+                </span>
+              )}
               {swapped?.at === i && <span className="text-[11px] text-accent">{swapped.text}</span>}
             </div>
           )

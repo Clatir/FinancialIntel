@@ -16,7 +16,7 @@ import { TX_KINDS, type TxKind } from '../schema/records'
 import type { CategoryIndex } from '../calc/operations'
 import { memberOf, nameIn } from '../calc/household'
 import type { MbankRow } from './mbank'
-import { byTitleOf, compiledOf, goesFirst, holds, unreadableRule, type CompiledRule, type RuleFacts } from './conditions'
+import { byTitleOf, compiledOf, goesFirst, holds, patternText, unreadableRule, type CompiledRule, type RuleFacts } from './conditions'
 
 export { counterpartyKey }
 
@@ -88,6 +88,9 @@ export interface RuleTarget {
   key: string
   name: readonly string[]
   title: readonly string[]
+  /** The name and the title as a pattern of a rule of conditions is tried on them (`patternText`, T670). */
+  nameText: string
+  titleText: string
 }
 
 /**
@@ -279,12 +282,22 @@ function targetOf(o: { counterparty: string; title: string; operation?: string; 
       : undefined
   return {
     brand,
-    target: { brand: key, raw: found.key, ...(legacy ? { legacy } : {}), key: counterpartyKey(name), name: words(cleanBankName(o.counterparty, { town: shop })), title: fee ? [] : words(o.title) }
+    target: {
+      brand: key,
+      raw: found.key,
+      ...(legacy ? { legacy } : {}),
+      key: counterpartyKey(name),
+      name: words(cleanBankName(o.counterparty, { town: shop })),
+      title: fee ? [] : words(o.title),
+      // What a pattern „/…/” of a rule of conditions is tried on – the words it is made of (T670).
+      nameText: patternText(name),
+      titleText: fee ? '' : patternText(o.title)
+    }
   }
 }
 
 /** The rule for one key (exact, then „contains”) – `findRule` without the brand and the words. */
-export const matchRule = (rules: readonly ImportRule[], key: string, direction: Direction): ImportRule | null => findRule(rules, { brand: key, raw: key, key, name: [], title: [] }, direction)
+export const matchRule = (rules: readonly ImportRule[], key: string, direction: Direction): ImportRule | null => findRule(rules, { brand: key, raw: key, key, name: [], title: [], nameText: key, titleText: '' }, direction)
 
 /** The bank's category → the starting category closest to it: a hint shown to the user, not applied by itself (D68). */
 const MBANK_HINTS: Record<string, [number, number]> = {

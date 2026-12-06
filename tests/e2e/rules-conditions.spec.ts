@@ -29,7 +29,11 @@ test('AP-45: reguła z warunkami (kontrahent i kwota) – edytor, import, audyt,
     await page.getByTestId('import-rule-new').click()
     const editor = page.getByTestId('import-rule-conditions')
     await editor.getByTestId('import-rule-conditions-label').fill('Bolt drobne')
+    // A pattern that catches almost everything (I1-4, T672): said at it – a warning, not a refusal.
+    await editor.getByTestId('import-rule-condition-text').fill('/(bolt)?/')
+    await expect(editor.getByTestId('import-rule-condition-warning')).toHaveText('Ten wzorzec pasuje do prawie każdej nazwy – warunek spełni prawie każda operacja.')
     await editor.getByTestId('import-rule-condition-text').fill('bolt')
+    await expect(editor.getByTestId('import-rule-condition-warning')).toHaveCount(0)
     // Nothing to save without a category: said at the button.
     await editor.getByTestId('import-rule-conditions-save').click()
     await expect(editor.getByTestId('import-rule-conditions-error')).toHaveText('Wybierz kategorię.')
