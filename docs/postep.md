@@ -82,6 +82,22 @@ na nowym; opis w `docs/przeglad-1.24.0/obszary/<OBSZAR>.md` i werdykt w `weryfik
 | G2-4 | T-1 = S-3 (ponowiony PUT → fałszywa kopia `-telefon-`; atrapa Graph `failAfter` – T-5), S-7 (kopia bez `base`), Z-1 (D112 Q1: usunięty na komputerze, zmieniony na telefonie → kopia konfliktu jak RD D885) | `wykonawca-opus` · xhigh | T637–T641 |
 | G2-5 | Wzorzec „Cofnij” T418 – Cofnij nie nadpisuje późniejszych zmian: R1-4, R1-6, R2-12, I2-8 | `wykonawca-opus` · xhigh | T642–T645 |
 
+### Grupa 1.24.3 – G3 pieniądze (E2-2, E3-2, E3-3, E3-4, E1-6, R1-1, R1-2, E1-1, E1-3, E2-5; D112 Q2–Q4, Q11; T650–T660)
+
+- Zakres: kontrakt niżej. Wykonawcy Opus 5.5 · max równolegle w 4 drzewach (13–28 min) + poprawki R1 (Opus max 7 min,
+  Opus xhigh 3 min, Sonnet 1,5 min).
+- Testy: `npm test`, typecheck, build, E2E komputera i telefonu; mutacje każdej reguły; próba losowa E1 (300 ziaren) – 0.
+- **Przegląd:** R1 max (całość G3): 3 uwagi – important 1 (boja roczna założona po zapłacie liczona podwójnie – regresja
+  T497) · pre_existing 1 · nit 1; poprawione 3. R2 max (poprawki R1): 3 uwagi – pre_existing 1 · nit 2; poprawione 1
+  (T660 w rejestrze), na później 2.
+- **Uwagi na później:** podgląd zmiany zbiorczej otwarty, gdy dojdzie dokowanie – zapis zmienia rodzaj zadokowanej
+  (`stillAsRead` bez dokowań); „Cofnij” reguły tytułu przy samych zadokowanych mówi „Nic nie cofnięto”, a regułę zdejmuje;
+  `deleteLoan` sprawdza tylko `containerId` operacji (raty na liniach); `drill.ts`, `inflation.ts`, `anomalies.ts`,
+  `isCargoPayment` czytają tylko `t.containerId`; `game.ts` – lista nazw naruszenia `cargo` w kolejności listy; dodanie
+  kontenera z propozycji – toasty info bez „Cofnij” (zbiorcze jest); boje roczne w kategoriach dziennych mogą dublować
+  resztkę puli dziennej; wpływy ze średniej + roczna boja wpływu – możliwe podwójne liczenie (D112 każe nie pomijać);
+  `silnik.md` blisko limitu (197/200 linii).
+
 ### G3 – pieniądze (1.24.3) – kontrakt
 
 | Krok | Zakres (opisy `docs/przeglad-1.24.0/obszary/<X>.md`, werdykty `weryfikacja/W*.md`) | Wykonawca | T |

@@ -235,5 +235,5 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T659** (06.12.2026, E1-3) „Ponad linią zanurzenia” w liczbach całkowitych (`overLoadLine`) w silniku, symulacji
   Ładowni i grze; równo na linii – nie „ponad”.
 - **T660** (06.12.2026, E2-5) „Połącz płatności … z tym kontenerem” – toast z „Cofnij” (8 s, T418); ciche łączenie
-  (dodanie kontenera, kreator) bez własnego „Cofnij”. Dodanie jednego kontenera z formularza też z „Cofnij” połączenia (kontener zostaje); `addProposals` – jeden
+  (kreator, `addProposals`) bez własnego „Cofnij”. Dodanie jednego kontenera z formularza też z „Cofnij” połączenia (kontener zostaje); `addProposals` – jeden
   zbiorczy „Cofnij”.
