@@ -577,7 +577,9 @@ describe('grupa H (1.5.1): pożyczka z Radaru, operacja na innym koncie, niepoł
   it('B35: plik zaimportowany najpierw na złe konto – przy imporcie na właściwe operacje się przenoszą, nie wchodzą drugi raz; przeniesiona przez użytkownika zostaje', () => {
     const f = fixture()
     const rows = f.rows.filter((r) => r.counterparty.startsWith('KOLEO')).slice(0, 2)
-    const file = withRows(f, rows)
+    // The file's account number readable (the fixture's is masked): its rows surely this account's (G4-1, T667 – without it
+    // a row there is that account's own: `import-g4-fixes.test.ts`).
+    const file = { ...withRows(f, rows), account: 'eKonto - 11 1111 1111 1111 1111 1111 1111' }
     const WALLET = `01KXTBW${'0'.repeat(18)}1`
     // Imported onto the wallet by mistake.
     const wrong = buildImport(planImport(file, WALLET, [], ctx()), emptyChoices(), { now: NOW, makeId, rules: [] }).create

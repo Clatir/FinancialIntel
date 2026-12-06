@@ -191,17 +191,20 @@ export function DuplicatesPanel() {
           Ta sama operacja dwa razy: wpis ręczny i jego kopia z banku (±3 dni, ta sama kwota albo prawie ta sama przy podobnej nazwie) albo ten sam wiersz banku
           zaimportowany dwa razy (np. na dwóch komputerach przed synchronizacją – zostaje zadokowana, potem ta z Twoimi danymi: kategorią, notatką, godziną,
           potem nowsza). Zostaje jedna operacja z danymi banku i Twoją kategorią, notatką, godziną; kopie są usuwane – „Cofnij” je odzyskuje. Grupa, w której
-          kopia ma inną decyzję, i możliwy duplikat (jedno wspólne słowo nazwy przy innej kwocie) nie są zaznaczone – sprawdź je.
+          kopia ma inną decyzję, możliwy duplikat (jedno wspólne słowo nazwy przy innej kwocie) i ten sam wiersz na dwóch kontach bez znanego numeru
+          rachunku (dwie osoby mogły kupić to samo) nie są zaznaczone – sprawdź je.
         </p>
         {groups.map((g) => (
-          <div key={g.key} className="flex items-start gap-2 border-l border-line pl-2" data-testid="duplicate-group" data-kind={g.kind} data-conflict={g.conflict} data-ask={g.ask || undefined}>
+          <div key={g.key} className="flex items-start gap-2 border-l border-line pl-2" data-testid="duplicate-group" data-kind={g.kind} data-conflict={g.conflict} data-ask={g.ask || undefined} data-unsure={g.accountUnsure || undefined}>
             <input type="checkbox" className="mt-[3px]" checked={picked(g)} disabled={readOnly || !!blockedOf(g)} onChange={() => toggle(g.key)} aria-label="Scal tę grupę" data-testid="duplicate-pick" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <Badge>{g.kind === 'same-row' ? 'ten sam wiersz banku' : g.kind === 'bank-format' ? 'lista operacji + historia rachunku' : 'wpis ręczny + bank'}</Badge>
                 {g.differs && <span className="text-dim">{DIFFERS[g.differs]}</span>}
                 {g.conflict && <Badge tone="warn">inna decyzja w kopii</Badge>}
-                {g.ask && !g.conflict && <Badge tone="warn">możliwy duplikat – zaznacz, jeśli to ta sama operacja</Badge>}
+                {/* The same row on two accounts of no sure bank account (I1-2, D112 Q5): maybe two people's purchases. */}
+                {g.accountUnsure && <Badge tone="warn">do sprawdzenia – ten sam wiersz na dwóch kontach bez znanego numeru rachunku; zaznacz, jeśli to ta sama operacja</Badge>}
+                {g.ask && !g.conflict && !g.accountUnsure && <Badge tone="warn">możliwy duplikat – zaznacz, jeśli to ta sama operacja</Badge>}
                 {blockedOf(g) && <span className="text-accent">{blockedOf(g)}</span>}
                 <span className="flex-1" />
                 <button type="button" className="text-[11px] text-muted hover:text-fg-strong hover:underline" disabled={readOnly} onClick={() => dismiss(g)} data-testid="duplicate-dismiss">

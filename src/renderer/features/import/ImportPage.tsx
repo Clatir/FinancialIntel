@@ -1,7 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { DecisionSource } from '@shared/import/classify'
-import { choiceOf, importThemes, joins, learnable, movesHere, realOf, removesCopy, searchGroups, type Choice, type ImportGroup, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
+import { choiceOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, searchGroups, type Choice, type ImportGroup, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
 import { TX_KIND_LABEL, type Account, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
 import { memberName } from '@shared/calc/household'
@@ -16,6 +16,7 @@ import { AmountField, plnText, signedPln } from '../../components/fields'
 import { IconChevronDown, IconChevronRight, IconImport, IconSearch } from '../../components/icons'
 import { Columns } from '../../components/layout'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { Modal } from '../../components/Modal'
 import { Badge, Panel, ShowMore, cx } from '../../components/ui'
 import { ConfirmTodayAsk, useConfirmToday } from '../balances/ConfirmToday'
 import { AccountSelect, CategorySelect, useAccounts, useCategories } from '../operations/pickers'
@@ -42,6 +43,7 @@ import {
   acceptGroupHint,
   acceptHints,
   acceptSure,
+  cancelReimport,
   chooseRow,
   chooseSelected,
   chooseTheme,
@@ -1372,6 +1374,47 @@ function ImportBar() {
   )
 }
 
+/**
+ * The import stopped before anything was written (I1-3, D112 Q6): more than half of the file's rows look imported already
+ * under other keys – the bank wrote them in other words. „Importuj mimo to” imports the file as it is; „Anuluj” leaves it
+ * open (its rows may be left out). Asked of the plan shown only (`reimportAsk.plan`).
+ */
+function ReimportDialog() {
+  const ask = useImport((s) => s.reimportAsk)
+  const plan = useImport((s) => s.plan)
+  const busy = useImport((s) => s.busy)
+  const readOnly = useFolderLocked()
+  if (!ask || ask.plan !== plan) return null
+  const run = () => {
+    // An import made while the start wizard runs stays when it is broken off (AP-25), as „Importuj”.
+    const before = useImport.getState().done?.batchId ?? null
+    void runImport({ anyway: true }).then(() => noteImportTrace(before, useImport.getState().done?.batchId ?? null))
+  }
+  return (
+    <Modal
+      title="Plik wygląda na już zaimportowany"
+      width={520}
+      onClose={cancelReimport}
+      testId="import-reimport"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={cancelReimport} data-testid="import-reimport-cancel">
+            Anuluj
+          </button>
+          <button type="button" className="btn btn-accent" disabled={busy || readOnly} onClick={run} data-testid="import-reimport-run">
+            Importuj mimo to
+          </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-1.5 text-[12px]" data-testid="import-reimport-text" data-suspect={ask.doubt.suspect} data-total={ask.doubt.total}>
+        <p>{reimportQuestion(ask.doubt)}</p>
+        <p className="text-dim">„Anuluj” zostawia plik otwarty – wiersze możesz wyłączyć z importu („Nie importuj”). Po imporcie „Cofnij import” cofa cały plik.</p>
+      </div>
+    </Modal>
+  )
+}
+
 export function ImportPage() {
   const plan = useImport((s) => s.plan)
   // While the import is written (B93): no decision, account or file changes – what was chosen is what goes in.
@@ -1438,6 +1481,7 @@ export function ImportPage() {
         </Columns>
       </div>
       <ImportBar />
+      <ReimportDialog />
     </div>
   )
 }

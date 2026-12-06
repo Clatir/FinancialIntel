@@ -30,6 +30,9 @@ paths:
 - `runImport` (`features/import/state.ts`): tylko do odczytu → zapis zmian → kopia (`backups/pre-import`) → plan od
   nowa → `buildImport` → zapis paczką z rekordem `imports/` (cofnięcie: `shared/import/batch.ts`) → reguły i nazwiska.
   Zmiana tylko kluczy (`keysOnly` – same `altKeys`) to „bez zmian”: bez kopii i paczki (T323).
+  Ponad połowa wierszy pliku nowych w parze (data, kwota) z niewziętą operacją z banku konta (`reimportSuspicion`) –
+  import staje przed kopią z pytaniem (`reimportAsk`, „Importuj mimo to” = `runImport({ anyway: true })`, T666).
+  **Pułapka:** klucze wierszy zamraża `import-g4-keys.test.ts` (T665) – zmiana klucza tylko z migracją kluczy w folderach.
   Import trzyma folder (`holdFolder` w `store/data.ts`, T635): `switchFolder` w trakcie odmawia („Trwa import…”), a import
   nie zaczyna się, gdy zmiana folderu już trwa. Po każdym `await` `stay()` (ten sam `dataDir`, bez `switching`) i wynik
   każdego zapisu – „Zaimportowano” tylko po przyjętych, inaczej komunikat, czego nie ma; zmiana folderu w trakcie zamyka
@@ -45,6 +48,8 @@ paths:
   psują; porównuj treść. „Cofnij” cofnięcia nie nadpisuje zmian zrobionych po cofnięciu (`redoneAs`) i odmawia, gdy
   wiersze banku są znowu w budżecie (`redoRefusal` – nigdy dubli).
 - Konto importu po numerze rachunku pliku (`accountForNumber`, T322); jedna operacja i jej kopie – `copies.ts`.
+  B35 (wiersz zaimportowany na inne konto) tylko z numerem rachunku w pliku: bez niego (CSV, numer zamaskowany) wiersz
+  innego konta jest jego własny – druga operacja, w panelu duplikatów `accountUnsure` „do sprawdzenia” (T667).
   **Pułapka:** `conflicting` nie porównuje `covers` – usuwana kopia oddaje spłacane zakupy przez `takeUserData` (ta sama
   decyzja albo pieniądze tych samych domowników – `takesCovers`), a kopia, której zakupów operacja tutaj nie przejmie,
   nie jest zaznaczona (`coversOtherwise`, `dropsCovers`; T321, T333).
@@ -90,6 +95,7 @@ paths:
   zapisuje głos w `inflowVotes`.
 - Wpłata domownika (AP-4, T351): opcje `household:<osoba>:income|advance|all-income|all-advance`, jedna nazwa wyboru
   (`MEMBER_MONEY_TEXT` – lista, temat, podgląd, reguła). „spłata, reszta jako …” = `inflowKind: 'repay'` + `advance`.
+  Cel inny niż spłata to inna grupa (`proposalSig` – `in:…`, T668).
   Reguła reszty nie zapamiętuje – „spłata” bierze ją z ustawienia osoby (D80 b, `restNotOfRule` w edytorze reguły).
   **Pułapka:** opcja „reszta jako zaliczka” nigdy `inflowKind: 'advance'` (AF-8 – reguła uczyła się omijać dług).
   **Pułapka:** zmiana w liście w obrębie tej samej osoby zostawia linie „w tym za” i części pożyczki (`listChoice` – cel

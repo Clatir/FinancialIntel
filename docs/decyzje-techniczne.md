@@ -237,3 +237,18 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T660** (06.12.2026, E2-5) „Połącz płatności … z tym kontenerem” – toast z „Cofnij” (8 s, T418); ciche łączenie
   (kreator, `addProposals`) bez własnego „Cofnij”. Dodanie jednego kontenera z formularza też z „Cofnij” połączenia (kontener zostaje); `addProposals` – jeden
   zbiorczy „Cofnij”.
+- **T665** (06.12.2026, I1-3) Klucze wierszy zamrożone testem-wzorcem (`import-g4-keys.test.ts`: lista, historia mBanku,
+  `inny_bank.csv`, klucz zależny od konta); zmiana klucza tylko z migracją kluczy w folderach, nigdy nowym wzorcem.
+- **T666** (06.12.2026, I1-3, D112 Q6) Siatka pod zmienionym kluczem (`reimportSuspicion`): wiersz, który wejdzie jako nowy
+  (`new`, przywrócony usunięty; bez „Nie importuj”), w parze z operacją z banku tego konta o tej samej dacie i kwocie,
+  niewziętą przez plan (każda raz; wpisy ręczne to złączenia planu); > 50 % wierszy pliku – `runImport` staje przed kopią
+  i zapisem (`reimportAsk` w sklepie, okno „Plik wygląda na już zaimportowany”: „Importuj mimo to” / „Anuluj”), tylko
+  dla pokazanego planu.
+- **T667** (06.12.2026, I1-2, D112 Q5) Bez numeru rachunku w pliku (CSV innego banku, numer zamaskowany) B35 nie bierze
+  operacji innego konta zaimportowanej tam – wiersz idzie dalej planem (zwykle nowy); przeniesiona przez użytkownika (klucz
+  tego konta) zostaje „znana”. Panel duplikatów: ten sam wiersz na kontach bez wspólnego znanego numeru – `ask`
+  + `accountUnsure` („do sprawdzenia”, niezaznaczone).
+- **T668** (06.12.2026, I2-4) `proposalSig` z celem wpłaty domownika innym niż spłata (`in:income|advance`); brak i 'repay'
+  – bez zmiany tekstu grupy (`rules-ap45-golden`).
+- **T669** (06.12.2026, I1-2) Testy B35 i AF-9 na plikach z numerem rachunku (wcześniej `account: null` / zamaskowany) –
+  przeniesienie i usuwanie kopii tylko przy pewnym rachunku pliku.

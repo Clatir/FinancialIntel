@@ -11,6 +11,7 @@ import {
   keysOnly,
   owedWithFile,
   planImport,
+  reimportSuspicion,
   rememberKept,
   remembersByDefault,
   rowShares,
@@ -24,6 +25,7 @@ import {
   type ImportPlan,
   type ImportResult,
   type ImportTheme,
+  type ReimportDoubt,
   type RowCopy,
   type SharePart,
   type SharesSpread
@@ -135,6 +137,12 @@ interface ImportSession {
   accepted: { themes: Record<string, true>; groups: Record<string, true> }
   busy: boolean
   done: ImportDone | null
+  /**
+   * The import stopped before anything was written (I1-3, D112 Q6, T666): more than half of the file's rows look
+   * imported already under other keys – „Importuj mimo to” / „Anuluj”. Asked of `plan` only: another plan (the data
+   * changed, another file) asks again at the next „Importuj”.
+   */
+  reimportAsk: { doubt: ReimportDoubt; plan: ImportPlan } | null
 }
 
 const noSelection = (): ImportSession['selected'] => ({ groups: {}, rows: {} })
@@ -165,7 +173,8 @@ export const useImport = create<ImportSession>(() => ({
   noProposal: {},
   accepted: { themes: {}, groups: {} },
   busy: false,
-  done: null
+  done: null,
+  reimportAsk: null
 }))
 
 /** What a plan reads (as the store keeps it – compared by reference). */
@@ -1450,7 +1459,14 @@ const FOLDER_LEFT = 'Import przerwany: w trakcie zmienił się folder danych –
 /** … and during its writes: a part of it may be in the folder it began in, nothing more goes to the other one. */
 const FOLDER_LEFT_WRITING = 'Import przerwany: w trakcie zapisu zmienił się folder danych – część importu mogła zostać w poprzednim folderze; otwórz go i sprawdź operacje.'
 
-export async function runImport(): Promise<void> {
+/** „Anuluj” of the question of rows already in the budget (I1-3): nothing imported, the file stays open. */
+export const cancelReimport = (): void => useImport.setState({ reimportAsk: null })
+
+/**
+ * The import of the open file. `anyway` – the answer „Importuj mimo to” to the question of rows already in the budget
+ * under other keys (`reimportAsk`, I1-3).
+ */
+export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> {
   const st = useImport.getState()
   if (!st.file || st.busy) return
   // Another file being read (AP-35): its plan would take the session's place under the import.
@@ -1467,7 +1483,7 @@ export async function runImport(): Promise<void> {
     const now = useData.getState()
     if (now.switching || (now.status?.dataDir ?? null) !== dir) throw new Error(writing ? FOLDER_LEFT_WRITING : FOLDER_LEFT)
   }
-  useImport.setState({ busy: true })
+  useImport.setState({ busy: true, reimportAsk: null })
   try {
     const status = useData.getState().status
     if (status?.readOnly) throw new Error(readOnlyRefusal(status))
@@ -1488,6 +1504,10 @@ export async function runImport(): Promise<void> {
     const s = useData.getState()
     if (!plan || !s.fi) throw new Error('Brak danych do importu.')
     if (planSignature(plan) !== shown) throw new Error('Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i kliknij „Importuj” jeszcze raz.')
+    // More than half of the file's rows already in the budget under other keys (I1-3, D112 Q6, T666): a question before
+    // anything is written – the backup, the records, the batch.
+    const doubt = opts.anyway ? null : reimportSuspicion(plan, listOf(s.records.transactions), cur.choices)
+    if (doubt) return void useImport.setState({ reimportAsk: { doubt, plan } })
     const now = new Date().toISOString()
     const acc = st.accountId
     const rulesBefore = s.fi.settings.import.rules
@@ -1658,6 +1678,7 @@ function leaveFolderSession(): void {
     accepted: { themes: {}, groups: {} },
     lastDecided: null,
     noProposal: {},
-    done: null
+    done: null,
+    reimportAsk: null
   })
 }
