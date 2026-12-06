@@ -255,6 +255,10 @@ describe('I2-5: „Zastosuj do historii” mówi o zmianie finansującego (T675)
     expect(rules.historyChangeText(same!.before, same!.after, catLabel, [anna])).toBe(
       'wspólnie: ja 20,00 zł, Anna 20,00 zł · Jedzenie · zakupy spożywcze → wspólnie: ja 20,00 zł, Anna 20,00 zł · Jedzenie · zakupy spożywcze (inny podział)'
     )
+    // Przegląd R2: another split together with another category – the parts shown too (before: names only).
+    const [both] = differOf(rule({ categoryId: HEALTH, refundable: false, memberId: null, share: { mode: 'percent', lines: [line(null, 30), line(ANNA, 70)] } }))
+    expect(ruleChange(both!.before, both!.after)).toEqual({ category: true, finance: true })
+    expect(rules.historyChangeText(both!.before, both!.after, catLabel, [anna])).toMatch(/^wspólnie: ja 20,00 zł, Anna 20,00 zł · Jedzenie.* → wspólnie: ja 12,00 zł, Anna 28,00 zł · /)
   })
 
   it('toast po „Zastosuj do historii” liczy też zmienionych finansujących', () => {

@@ -211,7 +211,7 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
             >
               <span className="num w-[78px] text-dim">{plDate(before.date)}</span>
               <span className="min-w-0 flex-1 truncate">{before.counterparty}</span>
-              <span className="truncate text-muted">{historyChangeText(before, after, label, members)}</span>
+              <span className="truncate text-muted" title={historyChangeText(before, after, label, members)}>{historyChangeText(before, after, label, members)}</span>
               <span className="num">{signedPln(before.amount)}</span>
             </button>
           ))}

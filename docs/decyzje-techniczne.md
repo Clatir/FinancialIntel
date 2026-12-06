@@ -282,7 +282,7 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T675** (06.12.2026, I2-5) „Zastosuj do historii”: wiersz to decyzja przed → po jak tekst reguły (`ruleDecisionText`),
   z „mój wydatek”, gdy zmienia się finansujący (`ruleChange` w `audit.ts`); sam podział wspólnego zakupu (te same osoby)
   – obie strony z kwotami na osobę („wspólnie: ja 12,00 zł, Anna 28,00 zł”), te same kwoty inaczej zapisane – „(inny
-  podział)”, nigdy „X → X” (przegląd R1 1); podsumowanie przy przycisku liczy zmiany
+  podział)”, nigdy „X → X” (przegląd R1 1; finansujący porównywany bez kategorii – kwoty także przy zmianie kategorii, R2); podsumowanie przy przycisku liczy zmiany
   kategorii i finansującego (ten drugi – „zmienia też rozliczenia z domownikami”), toast – „inny finansujący: N”.
 - **T676** (06.12.2026, I2-7) Słowo kluczowe z ekranu importu tylko przez `addKeywordRule` (toast z „Cofnij”, `rulesUndo`;
   własny tekst – propozycja słowa). Pasek zaznaczonych: słowo ma osobny toast „Zapamiętano słowo …” z „Cofnij” (cofa

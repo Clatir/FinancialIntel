@@ -533,10 +533,13 @@ export function historyChangeText(before: Transaction, after: Transaction, catLa
   const { finance } = ruleChange(before, after)
   let from = historyDecisionText(before, catLabel, members, finance)
   let to = historyDecisionText(after, catLabel, members, finance)
-  if (finance && from === to) {
+  // Who finances it compared without the category (review R2): a split changing along with the category shown too.
+  const noCat = (): string => ''
+  const who = (t: Transaction, parts: boolean): string => historyDecisionText(t, noCat, members, finance, parts)
+  if (finance && who(before, false) === who(after, false)) {
     from = historyDecisionText(before, catLabel, members, finance, true)
     to = historyDecisionText(after, catLabel, members, finance, true)
-    if (from === to) to = `${to} (${shareOf(before) || shareOf(after) ? 'inny podział' : 'inny finansujący'})`
+    if (who(before, true) === who(after, true)) to = `${to} (${shareOf(before) || shareOf(after) ? 'inny podział' : 'inny finansujący'})`
   }
   return `${from} → ${to}`
 }
