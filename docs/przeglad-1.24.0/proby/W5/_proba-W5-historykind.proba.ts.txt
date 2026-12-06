@@ -1,0 +1,33 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { newId } from '@shared/ids'
+import { freshStore, sampleTransaction } from './helpers'
+
+describe('W5: M-1 przez DataStore.historyKeep', () => {
+  it('kind "../transactions" z prawdziwymi operacjami roku', async () => {
+    const store = await freshStore()
+    for (let i = 0; i < 60; i++) await store.saveRecord('transactions', sampleTransaction({ id: newId(), date: `2026-03-${String((i % 28) + 1).padStart(2, '0')}`, note: `op-${i}` }))
+    const year = join(store.root, 'transactions', '2026')
+    const before = (await fs.readdir(year)).length
+    await store.historyKeep('../transactions' as never, { id: '2026' }, 'discarded')
+    const after = (await fs.readdir(year)).filter((n) => !n.includes('_discarded_'))
+    const hist = await fs.readdir(join(store.root, '.history')).catch(() => [])
+    console.log('operacji przed:', before, '| po:', after.length, '| .history:', hist)
+    expect(after.length).toBe(before)
+  })
+
+  it('legalny kind: 41 x historyKeep wypiera prawdziwe wersje rekordu (to samo bez "..")', async () => {
+    const store = await freshStore()
+    let now = Date.parse('2026-03-16T08:00:00.000Z')
+    ;(store as unknown as { opts: { now: () => string } }).opts.now = () => new Date((now += 11 * 60_000)).toISOString()
+    const t = sampleTransaction({ note: 'v0' })
+    await store.saveRecord('transactions', t)
+    await store.saveRecord('transactions', { ...t, note: 'v1' })
+    for (let i = 0; i < 41; i++) await store.historyKeep('transactions', { ...t, note: `junk-${i}` }, 'discarded')
+    const list = await store.historyList('transactions', t.id)
+    const real = await Promise.all(list.map((e) => store.historyRead('transactions', t.id, e.file)))
+    console.log('wersji:', list.length, '| z v0:', real.filter((r) => (r as { note?: string })?.note === 'v0').length)
+    expect(real.some((r) => (r as { note?: string })?.note === 'v0')).toBe(true)
+  })
+})

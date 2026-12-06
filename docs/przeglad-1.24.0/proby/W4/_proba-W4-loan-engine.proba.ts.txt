@@ -1,0 +1,70 @@
+// W4 verifier probe (copy – run as tests/unit/_proba-W4-loan-engine.test.ts): E2-2 at the engine's level – what the user
+// sees (Mostek's debt and range, the briefing's „Zaległa rata”, the course's loan flows), beside the reviewer's `loanState`.
+// Result on HEAD 3748d62 (1.24.0): 2 failed (A: debt 124000 ≠ 62000; B: paid 70000 ≠ 62000); the layers' money is equal in A.
+import { describe, expect, it } from 'vitest'
+import { briefing } from '@shared/calc/briefing'
+import { loanFlowsOf } from '@shared/calc/course'
+import { computeFleet, layersSum, type FleetState } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, containerSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Container, type Loan, type Settings, type Transaction } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9W4E200000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+const line = (amount: number, over: Record<string, unknown> = {}) => ({ id: nextId(), amount, categoryId: null, refundable: false, ...over })
+const FEES = defaultCategoryId(2)
+
+describe('W4 / E2-2: rata pożyczki wziętej jako linia paragonu – silnik, odprawa, kurs', () => {
+  const l: Loan = loanSchema.parse({ ...base(), name: 'Pożyczka', direction: 'taken', amount: zl(1200), date: '2026-09-25', schedule: [{ id: nextId(), date: '2026-10-10', amount: zl(620) }, { id: nextId(), date: '2026-11-10', amount: zl(620) }] })
+  const c: Container = containerSchema.parse({ ...base(), name: 'Rata', type: 'installment', amount: zl(620), dueMonth: '2026-10', dueDay: 10, from: '2026-10', until: '2026-11', loanId: l.id })
+  const s0 = createDefaultSettings(AT).settings
+  const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-10-01' }, layers: { ...s0.layers, assumedCosts: zl(3000) } }
+  const run = (transactions: Transaction[]): FleetState => {
+    const f = computeFleet({
+      settings,
+      balances: [balanceSchema.parse({ ...base(), date: '2026-10-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })],
+      months: [monthPlanSchema.parse({ ...base(), month: '2026-10', salary: zl(4000), envelopes: {} })],
+      transactions,
+      containers: [c],
+      loans: [l],
+      now: '2026-10-20T12:00:00+02:00'
+    })
+    expect(layersSum(f)).toBe(f.total)
+    return f
+  }
+  const view = (f: FleetState) => {
+    const s = f.loans.find((x) => x.loan.id === l.id)!
+    const lines = briefing({ fleet: f, containers: [c], imports: [], label: () => '' }).filter((i) => i.kind === 'loan').map((i) => i.text)
+    return { debt: f.debt, range: f.range, paid: s.paid, open: s.open, overdue: s.overdue, shields: f.shields.amount, energy: f.energy, total: f.total, briefing: lines, flows: [...loanFlowsOf(f, [c])] }
+  }
+
+  it('kontrola (dwie operacje: rata z kontenerem 620 zł + prowizja 80 zł) wobec A (jedna operacja 700 zł podzielona na linie)', () => {
+    const control = view(run([tx('2026-10-10', -zl(620), { containerId: c.id }), tx('2026-10-10', -zl(80), { categoryId: FEES })]))
+    const a = view(run([tx('2026-10-10', -zl(700), { categoryId: FEES, splits: [line(-zl(620), { containerId: c.id }), line(-zl(80), { categoryId: FEES })] })]))
+    console.log('E2-2 control', JSON.stringify(control))
+    console.log('E2-2 A      ', JSON.stringify(a))
+    // The money of the layers is the same (the engine reads the lines) – only the loan's state differs.
+    expect([a.shields, a.energy, a.total]).toEqual([control.shields, control.energy, control.total])
+    expect(a.debt).toBe(control.debt)
+    expect(a.briefing).toEqual(control.briefing)
+  })
+
+  it('B: operacja z kontenerem pożyczki, linia 80 zł z innym kontenerem – pożyczka dostaje 700 zł', () => {
+    const other: Container = containerSchema.parse({ ...base(), name: 'Internet', type: 'fixed', amount: zl(80), dueMonth: '2026-10', dueDay: 10 })
+    const f = computeFleet({
+      settings,
+      balances: [balanceSchema.parse({ ...base(), date: '2026-10-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })],
+      months: [monthPlanSchema.parse({ ...base(), month: '2026-10', salary: zl(4000), envelopes: {} })],
+      transactions: [tx('2026-10-10', -zl(700), { containerId: c.id, splits: [line(-zl(620)), line(-zl(80), { containerId: other.id })] })],
+      containers: [c, other],
+      loans: [l],
+      now: '2026-10-20T12:00:00+02:00'
+    })
+    const s = f.loans.find((x) => x.loan.id === l.id)!
+    console.log('E2-2 B', JSON.stringify({ debt: f.debt, paid: s.paid, open: s.open, next: s.next }))
+    expect(s.paid).toBe(zl(620))
+  })
+})

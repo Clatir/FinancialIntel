@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest'
+import { findRule, ruleTargetOf } from '@shared/import/classify'
+import { conditionsFromRow, regexFromRow } from '@shared/import/conditions'
+import { parseCsvAmount, parseMappedCsv } from '@shared/import/csv'
+import { parseMbank } from '@shared/import/mbank'
+import { decodeText, parseCsv } from '@shared/import/text'
+import { importRuleSchema, type ImportRule, type RuleCondition } from '@shared/schema'
+
+const NOW = '2026-12-06T09:00:00.000Z'
+let seq = 0
+const makeId = () => `01K6${String(++seq).padStart(22, '0')}`
+const when = (conditions: RuleCondition[], over: Partial<ImportRule> = {}): ImportRule =>
+  importRuleSchema.parse({ id: makeId(), match: 'reguła', mode: 'conditions', direction: 'out', label: 'Reguła', kind: 'expense', categoryId: null, conditions, combine: 'all', learned: false, hits: 0, updatedAt: NOW, ...over })
+const target = (counterparty: string, title = '') => ruleTargetOf({ counterparty, title }).target
+
+describe('I1 – próby', () => {
+  it('P1: wzorzec /…/ z nazwy kontrahenta (przycisk „wzorzec /…/”, T508) pasuje do tej samej nazwy', () => {
+    for (const name of ['ORANGE POLSKA', 'PGE Dystrybucja 123', 'KAWIARNIA MOKKA']) {
+      const [c] = conditionsFromRow({ counterparty: name }, { regex: true })
+      const rule = when([c!])
+      // eslint-disable-next-line no-console
+      console.log(name, '→', c!.value, '→ key', target(name).key, 'brand', target(name).brand, 'raw', target(name).raw)
+      expect(findRule([rule], target(name), 'out', -5000)?.id, `${name}: ${regexFromRow(name)}`).toBe(rule.id)
+    }
+  })
+
+  it('P1b: każda nazwa osobno i wzorzec z tytułu', () => {
+    const out: Array<[string, string, boolean]> = []
+    for (const name of ['ORANGE POLSKA', 'PGE Dystrybucja 123', 'KAWIARNIA MOKKA', 'NETIA']) {
+      const [c] = conditionsFromRow({ counterparty: name }, { regex: true })
+      const rule = when([c!])
+      out.push([name, c!.value!, findRule([rule], target(name), 'out', -5000)?.id === rule.id])
+    }
+    for (const title of ['Faktura 12/2026 Netia SA', 'Czynsz za 11/2026', 'Opłata 456 za prąd']) {
+      const [c] = conditionsFromRow({ title }, { regex: true })
+      const rule = when([c!])
+      out.push([title, c!.value!, findRule([rule], target('NETIA', title), 'out', -5000)?.id === rule.id])
+    }
+    // eslint-disable-next-line no-console
+    console.log(out)
+  })
+
+  it('P2: wzorzec z flagą g – ta sama reguła na dwóch kolejnych wierszach daje ten sam wynik', () => {
+    const rule = when([{ field: 'title', value: '/czynsz/gi' }])
+    const t = target('SPÓŁDZIELNIA', 'Czynsz za listopad')
+    const results = [1, 2, 3, 4].map(() => findRule([rule], t, 'out', -65000)?.id ?? null)
+    expect(results).toEqual([rule.id, rule.id, rule.id, rule.id])
+  })
+
+  it('P2b: błędny wzorzec „/(/i” (literówka) – reguła nie łapie wszystkiego', () => {
+    const rule = when([{ field: 'counterparty', value: '/(/i' }])
+    const hits = ['BIEDRONKA 1234', 'ORLEN STACJA', 'APTEKA', 'KINO TESTOWE'].filter((n) => findRule([rule], target(n), 'out', -1000)?.id === rule.id)
+    // eslint-disable-next-line no-console
+    console.log('broken regex hits', hits)
+    expect(hits).toEqual([])
+  })
+
+  it('P3: niezamknięty cudzysłów na początku komórki – kolejne wiersze nie znikają bez śladu', () => {
+    const csv = [
+      '#Klient;',
+      'JAN KAPITAN;',
+      '#Data operacji;#Opis operacji;#Kategoria;#Kwota;',
+      '2026-10-01;SKLEP A  ZAKUP PRZY UŻYCIU KARTY;Inne;-1,00 PLN;',
+      '2026-10-02;"SKLEP B  ZAKUP PRZY UŻYCIU KARTY;Inne;-2,00 PLN;',
+      '2026-10-03;SKLEP C  ZAKUP PRZY UŻYCIU KARTY;Inne;-3,00 PLN;',
+      '2026-10-04;SKLEP D  ZAKUP PRZY UŻYCIU KARTY;Inne;-4,00 PLN;',
+      ''
+    ].join('\r\n')
+    const f = parseMbank(csv)
+    // eslint-disable-next-line no-console
+    console.log('rows', f.rows.map((r) => [r.date, r.amount]), 'skipped', f.skipped)
+    // 4 data rows in the file: each one either read or listed as skipped.
+    expect(f.rows.length + f.skipped.length).toBe(4)
+  })
+
+  it('P4: kwota w nawiasach z minusem „(-12,00)” to nadal obciążenie', () => {
+    expect(parseCsvAmount('(-12,00)', ',')?.grosze).toBe(-1200)
+  })
+
+  it('P5 (kontrola): CSV z cudzysłowem i nową linią w komórce, UTF-16 LE z BOM', () => {
+    expect(parseCsv('a;"x\r\ny";b\r\nc;d;e')).toEqual([['a', 'x\r\ny', 'b'], ['c', 'd', 'e']])
+    const text = 'Data;Kwota\r\n2026-10-01;-1,00'
+    const bytes = new Uint8Array([0xff, 0xfe, ...[...text].flatMap((ch) => [ch.charCodeAt(0) & 0xff, ch.charCodeAt(0) >> 8])])
+    expect(decodeText(bytes)).toBe(text)
+  })
+
+  it('P6 (kontrola): uznania i obciążenia z kreską w pustej kolumnie', () => {
+    const m = { separator: ';', encoding: 'auto', skipRows: 0, header: true, headers: ['Data', 'Opis', 'Uznania', 'Obciazenia'], dateFormat: 'RRRR-MM-DD', decimal: ',', columns: { date: 0, description: 1, credit: 2, debit: 3 } } as never
+    const f = parseMappedCsv('Data;Opis;Uznania;Obciazenia\r\n2026-10-01;Sklep;-;12,00\r\n', m)
+    // eslint-disable-next-line no-console
+    console.log('dash', f.rows.map((r) => r.amount), f.skipped)
+  })
+})
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { categoryIndex } from '@shared/calc/operations'
+import { createDefaultSettings } from '@shared/defaults'
+import { findDuplicates } from '@shared/import/duplicates'
+import { buildImport, planImport, type ImportChoices } from '@shared/import/reconcile'
+import { MBANK_ACCOUNT_ID, type Transaction } from '@shared/schema'
+import type { MbankFile } from '@shared/import/mbank'
+
+describe('I1 – próba: ten sam format mBanku, zmieniony opis wiersza', () => {
+  it('P7: drugi plik z tymi samymi operacjami, opis inny o jedno słowo → nowe operacje, panel duplikatów milczy', () => {
+    const FIX = join(__dirname, '..', 'fixtures', 'mbank', 'lista_operacji.csv')
+    const file: MbankFile = parseMbank(decodeText(new Uint8Array(readFileSync(FIX))))
+    const settings = createDefaultSettings('2026-01-01T00:00:00.000Z').settings
+    const ctx = { rules: [], ownNames: ['JAN KAPITAN'], categories: categoryIndex(settings.categories) }
+    const empty = (): ImportChoices => ({ themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {} })
+    let n = 0
+    const makeId = () => `01K7${String(++n).padStart(22, '0')}`
+    const rows = file.rows.filter((r) => !r.pending).slice(0, 20)
+    const first = { ...file, rows }
+    const r1 = buildImport(planImport(first, MBANK_ACCOUNT_ID, [], ctx), empty(), { now: '2026-12-01T10:00:00.000Z', makeId, rules: [] })
+    const existing: Transaction[] = r1.create
+    // The same 20 operations; the bank writes one more word in each description (a changed export layout).
+    const second = { ...file, rows: rows.map((r) => ({ ...r, description: `${r.description} PL` })) }
+    const plan = planImport(second, MBANK_ACCOUNT_ID, existing, ctx)
+    const counts = plan.rows.reduce<Record<string, number>>((m, p) => ({ ...m, [p.status]: (m[p.status] ?? 0) + 1 }), {})
+    const r2 = buildImport(plan, empty(), { now: '2026-12-03T10:00:00.000Z', makeId, rules: [] })
+    const all = [...existing, ...r2.create]
+    const dups = findDuplicates(all, [])
+    // eslint-disable-next-line no-console
+    console.log('plan', counts, 'created', r2.create.length, 'duplicates found', dups.length)
+    expect(r2.create.length).toBe(0)
+  })
+})
+
+describe('I1 – próba: dwa konta CSV (bez numerów rachunków), ten sam zakup na obu', () => {
+  it('P8: import pliku konta B nie przenosi operacji konta A (dwa różne zakupy)', () => {
+    const settings = createDefaultSettings('2026-01-01T00:00:00.000Z').settings
+    const ctx = { rules: [], ownNames: ['JAN KAPITAN'], categories: categoryIndex(settings.categories) }
+    const empty = (): ImportChoices => ({ themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {} })
+    let n = 0
+    const makeId = () => `01K8${String(++n).padStart(22, '0')}`
+    const m = { separator: ';', encoding: 'auto', skipRows: 0, header: true, headers: ['Data', 'Opis', 'Kwota'], dateFormat: 'RRRR-MM-DD', decimal: ',', columns: { date: 0, description: 1, amount: 2 } } as never
+    // The same bus ticket bought the same day by two people, each from their own account (a minimal export: no balance).
+    const csv = 'Data;Opis;Kwota\r\n2026-10-04;MPK BILET KOMUNIKACJI;-4,50\r\n2026-10-05;PIEKARNIA;-9,00\r\n'
+    const A = '01K6ACC0000000000000000001'
+    const B = '01K6ACC0000000000000000002'
+    const fileA = parseMappedCsv(csv, m)
+    const r1 = buildImport(planImport(fileA, A, [], ctx), empty(), { now: '2026-12-01T10:00:00.000Z', makeId, rules: [] })
+    const fileB = parseMappedCsv('Data;Opis;Kwota\r\n2026-10-04;MPK BILET KOMUNIKACJI;-4,50\r\n', m)
+    const plan = planImport(fileB, B, r1.create, ctx)
+    const r2 = buildImport(plan, empty(), { now: '2026-12-02T10:00:00.000Z', makeId, rules: [] })
+    // eslint-disable-next-line no-console
+    console.log(plan.rows.map((p) => [p.status, 'move' in p ? p.move : null]), 'created', r2.create.length, 'moved', r2.update.map((t) => t.accountId === B))
+    const dups = findDuplicates([...r1.create, ...r2.create], [])
+    // eslint-disable-next-line no-console
+    console.log('duplicates (gdyby B dostało własną operację):', findDuplicates([...r1.create, { ...r1.create[0]!, id: '01K8XXXXXXXXXXXXXXXXXXXXXX', accountId: B, bank: { ...r1.create[0]!.bank!, key: plan.rows[0]!.key } }], []).map((g) => g.kind), dups.length)
+    expect(r2.create.length).toBe(1)
+  })
+})

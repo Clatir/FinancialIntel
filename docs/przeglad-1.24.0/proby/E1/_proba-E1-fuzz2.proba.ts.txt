@@ -1,0 +1,36 @@
+// Probe E1: which list's order matters; why the deposit layer differs from the ledger.
+import { describe, expect, it } from 'vitest'
+import { computeFleet, settleFromOf, type FleetInput, type FleetState } from '@shared/calc/fleet'
+import { build, shuffled, view } from './_proba-E1-gen'
+
+describe('E1 próba 2', () => {
+  it('która lista', () => {
+    const lists = ['transactions', 'containers', 'goals', 'months', 'dockings', 'loans', 'balances'] as const
+    const count: Record<string, number> = {}
+    const out: string[] = []
+    for (let seed = 1; seed <= Number(process.env.E1_SEEDS ?? 300); seed++) {
+      const { input, r } = build(seed)
+      const s = computeFleet(input)
+      if (!s.started) continue
+      const a = JSON.stringify(view(s))
+      for (const k of lists) {
+        let differs = false
+        for (let i = 0; i < 4 && !differs; i++) {
+          const again = computeFleet({ ...input, [k]: shuffled((input[k] ?? []) as unknown[], r) } as FleetInput)
+          if (JSON.stringify(view(again)) !== a) {
+            differs = true
+            const va = view(s) as Record<string, unknown>
+            const vb = view(again) as Record<string, unknown>
+            const keys = Object.keys(va).filter((x) => JSON.stringify(va[x]) !== JSON.stringify(vb[x]))
+            out.push(`seed ${seed}: ${k} → ${keys.join(',')}`)
+          }
+        }
+        if (differs) count[k] = (count[k] ?? 0) + 1
+      }
+      if (s.deposit !== s.household.deposit) out.push(`seed ${seed}: deposit ${s.deposit} vs ledger ${s.household.deposit}; start ${s.start} settleFrom ${s.settleFrom} today ${s.today} since ${JSON.stringify(input.settings.household.since)}`)
+    }
+    console.log(JSON.stringify(count))
+    for (const o of out) console.log(o)
+    expect(true).toBe(true)
+  })
+})

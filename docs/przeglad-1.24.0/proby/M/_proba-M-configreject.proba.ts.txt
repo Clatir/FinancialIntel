@@ -1,0 +1,20 @@
+// Probe (review M): config.update of a field outside ONLY_ONCE_SAVED still rejects when config.json cannot be written –
+// main/index.ts calls it with `void` (window bounds at close), so the rejection is unhandled.
+import { mkdirSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { ConfigStore } from '../../src/main/config'
+
+describe('probe M: config.update rejects for window bounds', () => {
+  it('rejects (not ConfigNotSavedError) and keeps the value in memory', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fi-cfg-'))
+    const c = new ConfigStore(dir, 0, 60_000)
+    await c.load()
+    mkdirSync(join(dir, 'config.json')) // the file cannot be replaced now
+    const p = c.update({ window: { width: 800, height: 600, maximized: false } })
+    await expect(p).rejects.toThrow()
+    await expect(p).rejects.not.toHaveProperty('name', 'ConfigNotSavedError')
+    expect(c.get().window).toEqual({ width: 800, height: 600, maximized: false })
+  })
+})

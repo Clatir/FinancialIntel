@@ -1,0 +1,34 @@
+// Probe E1 (review only): „Przyjęte koszty” typed as 0 zł against left empty – the hull's target, „wolne do decyzji”, the firewall.
+import { describe, it } from 'vitest'
+import { computeFleet, layersSum } from '@shared/calc/fleet'
+import { startTargets } from '@shared/calc/start'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Settings } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K0000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const s0 = createDefaultSettings(AT).settings
+
+describe('E1-E', () => {
+  it('assumedCosts 0 vs null', () => {
+    for (const assumedCosts of [0, null]) {
+      const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-09-01' }, layers: { ...s0.layers, assumedCosts } }
+      const f = computeFleet({
+        now: new Date('2026-09-20T10:00:00.000Z'),
+        settings,
+        transactions: [
+          transactionSchema.parse({ ...base(), date: '2026-09-05', accountId: MBANK_ACCOUNT_ID, amount: zl(15000), kind: 'trading' }),
+          transactionSchema.parse({ ...base(), date: '2026-09-10', accountId: MBANK_ACCOUNT_ID, amount: -zl(2000), kind: 'trading' })
+        ],
+        balances: [balanceSchema.parse({ ...base(), date: '2026-09-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(5000) })],
+        months: [monthPlanSchema.parse({ ...base(), month: '2026-09', salary: zl(4000), envelopes: {} })]
+      })
+      console.log(
+        `assumedCosts ${assumedCosts}: costs ${JSON.stringify(f.costs)} hull ${JSON.stringify(f.hull)} shields ${JSON.stringify(f.shields)} range ${f.range} firewall ${JSON.stringify(f.alarms.filter((a) => a.kind === 'firewall'))} sum ok ${layersSum(f) === f.total}; wizard ${JSON.stringify(startTargets(zl(4000), assumedCosts, settings.layers))}`
+      )
+    }
+  })
+})

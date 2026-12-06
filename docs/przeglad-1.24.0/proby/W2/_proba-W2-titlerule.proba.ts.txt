@@ -1,0 +1,53 @@
+// W2: R1-3 – the open operation by the rule: without the history (TitleRuleAction.tsx:160 patch, copied) vs with it (plan).
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecordEntry, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { COLLECTIONS } from '@shared/paths'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Transaction } from '@shared/schema'
+
+const saved = <T,>(r: T): RecordEntry<T> => ({ record: r, relPath: 'x.json', readOnly: false })
+const api = {
+  saveRecord: vi.fn(async (_c: string, r: unknown) => saved(r)),
+  saveRecords: vi.fn(async (_c: string, rs: unknown[]) => rs.map((r) => ({ ok: true, entry: saved(r) }))),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(),
+  deleteRecords: vi.fn(),
+  historyKeep: vi.fn(),
+  historyList: vi.fn(async () => [] as unknown[])
+}
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const { applyTitleRule, titleRulePlan } = await import('../../src/renderer/features/operations/titleRules')
+const { updateOperation } = await import('../../src/renderer/features/operations/state')
+
+const AT = '2026-10-01T10:00:00.000Z'
+const tx = (id: string, over: Partial<Transaction> = {}): Transaction =>
+  transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id, createdAt: AT, updatedAt: AT, date: '2026-10-14', accountId: MBANK_ACCOUNT_ID, amount: -50000, kind: 'expense', title: 'ZASILENIE PORTFELA', containerId: '01K7S0000000000000000000C1', ...over })
+function load(txs: Transaction[]): void {
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  records.transactions = txs.map((t) => ({ record: t, relPath: `transactions/2026/2026-10-14_${t.id}.json`, readOnly: false }))
+  data.applySnapshot({ fi: createDefaultSettings('2026-01-01T00:00:00.000Z'), records, problems: [], conflicts: [], status: { dataDir: '/dane', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }, loadMs: 0 })
+}
+beforeEach(() => storage.clear())
+
+describe('W2: R1-3', () => {
+  it('bez historii: jednostronny przelew z kontenerem; z historią: oba konta, kontener zdjęty', () => {
+    const open = tx('01K7S00000000000000000T001')
+    load([open])
+    const input = { keyword: 'ZASILENIE PORTFELA', kind: 'transfer' as const, direction: null, categoryId: null, counterparty: null, refundable: false, household: false, memberId: null, counterAccountId: XTB_WALLET_ACCOUNT_ID, updateHistory: false }
+    // The component's patchCurrent for „Przelew” (TitleRuleAction.tsx:160), through the editor's patch.
+    const p: Partial<Transaction> = { kind: 'transfer', counterAccountId: XTB_WALLET_ACCOUNT_ID, categoryId: null, refundable: false, memberId: null }
+    const res = applyTitleRule(input, open, () => { updateOperation(open.id, (r) => ({ ...r, ...p }), false); return p })
+    expect(res.ok).toBe(true)
+    const noHistory = data.useData.getState().records.transactions[open.id]!.record
+    expect(noHistory).toMatchObject({ kind: 'transfer', amount: -50000, containerId: '01K7S0000000000000000000C1' })
+    expect(noHistory.bothSides).toBeUndefined()
+    // With the history: the open operation in the plan.
+    load([open])
+    const plan = titleRulePlan({ ...input, updateHistory: true }, open).plan
+    const withHistory = plan.after.find((t) => t.id === open.id)!
+    expect(withHistory).toMatchObject({ kind: 'transfer', amount: -50000, containerId: null, bothSides: true })
+  })
+})

@@ -1,0 +1,31 @@
+// E3 review probe (temporary – removed right after the run): the category anomaly counts operations after today?
+import { describe, expect, it } from 'vitest'
+import { anomalies } from '@shared/calc/anomalies'
+import { categoryIndex } from '@shared/calc/operations'
+import { createDefaultSettings } from '@shared/defaults'
+import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9E3R000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const HOME = defaultCategoryId(2) // Dom
+const tx = (date: string, amount: number) => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, categoryId: HOME })
+const settings = createDefaultSettings(AT).settings
+const TODAY = '2026-11-10'
+
+describe('E3 próba: anomalia kategorii a operacja po dziś', () => {
+  const history = [tx('2026-07-15', -zl(100)), tx('2026-08-10', -zl(100)), tx('2026-09-10', -zl(100)), tx('2026-10-10', -zl(100)), tx('2026-11-05', -zl(100))]
+  const run = (extra: ReturnType<typeof tx>[]) =>
+    anomalies({ transactions: [...history, ...extra], today: TODAY, categories: categoryIndex(settings.categories), orders: { impulseThreshold: 0 } }).filter((a) => a.kind === 'category')
+
+  it('kontrola: ten sam wydatek 500 zł DZIŚ daje anomalię kategorii (próg działa)', () => {
+    expect(run([tx('2026-11-10', -zl(500))]).length).toBe(1)
+  })
+
+  it('wydatek 500 zł zaplanowany na 25.11 (po dziś) nie daje anomalii dziś', () => {
+    // Up to today: 100 zł against an average of 100 zł – no anomaly.
+    expect(run([tx('2026-11-25', -zl(500))])).toEqual([])
+  })
+})

@@ -1,0 +1,12 @@
+// Probe config (review U): the phone's prebuilt e2e bundle (out/mobile) – nothing built, results outside the repo.
+import { defineConfig, devices } from '/home/claude/FinancialIntel/node_modules/@playwright/test/index.mjs'
+export default defineConfig({
+  testDir: '/tmp/przeglad/w1',
+  testMatch: /.*\.probe\.ts$/,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  workers: 1,
+  reporter: [["list"]],
+  outputDir: '/tmp/przeglad/w1/results',
+  use: { ...devices['iPhone 13'], browserName: 'chromium', launchOptions: { executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' }, locale: 'pl-PL', timezoneId: 'Europe/Warsaw' }
+})

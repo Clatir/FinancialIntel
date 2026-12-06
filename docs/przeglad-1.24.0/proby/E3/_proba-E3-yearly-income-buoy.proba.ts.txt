@@ -1,0 +1,49 @@
+// E3 review probe (temporary – removed right after the run): a yearly buoy of money IN with 12 months of history.
+import { describe, expect, it } from 'vitest'
+import { courseInputOf } from '@shared/calc/course'
+import { forecastInputOf } from '@shared/calc/forecast'
+import { computeFleet } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, scheduledSchema, transactionSchema, type Settings } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9E3S000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const HOME = defaultCategoryId(2)
+
+describe('E3 próba: roczna boja wpływu przy 12 miesiącach historii', () => {
+  function setup(amount: number) {
+    const s0 = createDefaultSettings(AT).settings
+    const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-11-01' } }
+    const months = [monthPlanSchema.parse({ ...base(), month: '2026-11', salary: zl(4000), envelopes: {} })]
+    const transactions = []
+    for (let i = 0; i < 14; i++) {
+      const y = 2025 + Math.floor((8 + i) / 12)
+      const m = String(((8 + i) % 12) + 1).padStart(2, '0')
+      transactions.push(transactionSchema.parse({ ...base(), date: `${y}-${m}-05`, accountId: MBANK_ACCOUNT_ID, amount: -zl(3000), categoryId: HOME }))
+      transactions.push(transactionSchema.parse({ ...base(), date: `${y}-${m}-10`, accountId: MBANK_ACCOUNT_ID, kind: 'income', amount: zl(5000), categoryId: null }))
+    }
+    const balances = [balanceSchema.parse({ ...base(), date: '2026-11-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })]
+    const f = computeFleet({ settings, balances, months, transactions, now: '2026-11-04T12:00:00+01:00' })
+    const scheduled = [scheduledSchema.parse({ ...base(), name: 'Premia roczna', date: '2027-03-10', amount, yearly: true })]
+    const ci = courseInputOf(f, { settings, plans: months, goals: [], scheduled, transactions })!
+    const fi = forecastInputOf(f, ci, { scheduled, transactions })
+    return { f, ci, fi }
+  }
+
+  it('warunek: średnia kosztów z historii, co najmniej 12 miesięcy', () => {
+    const { f } = setup(zl(5000))
+    expect(f.costs.source).toBe('history')
+    expect(f.costs.months).toBeGreaterThanOrEqual(12)
+  })
+
+  it('premia roczna +5 000 zł jest w latach dalszych prognozy (marzec 2028)', () => {
+    expect(setup(zl(5000)).fi.later.get('2028-03') ?? 0).toBe(zl(5000))
+  })
+
+  it('kontrola: roczny wydatek −5 000 zł pominięty (jest w średniej kosztów – T497, zgodnie z zamiarem)', () => {
+    expect(setup(-zl(5000)).fi.later.get('2028-03') ?? 0).toBe(0)
+  })
+})

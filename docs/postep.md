@@ -12,6 +12,14 @@ dokowanie z ICTTJ i zapisy w tle + przegląd całości telefonu (PR #81). Wpisy 
 **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive, tabele `YearPlan` / `Payoff`,
 klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
+## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
+
+- Wieloagentowy przegląd komputera i telefonu (16 recenzentów, 6 weryfikatorów, nadzór Fable): **`docs/przeglad-1.24.0.md`**
+  (priorytety, pytania z rekomendacją, podział napraw G1–G6, założenia), szczegóły w `docs/przeglad-1.24.0/`.
+- Wynik po weryfikacji: critical 1 (U-1 – Enter na telefonie zapisuje ukryty szkic szybkiego wpisu), high 3 (E3-1 kurs
+  gubi boje wpływów, E2-1 cofnięcie „Rozliczenia od” gubi dług domownika, U-2 „»” w Planie kampanii na telefonie), medium 23.
+- **Następny krok:** sesja napraw (Opus – orkiestrator) zaczyna od grupy G1; Z-2 i Q13–Q14 wymagają użytkownika.
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty

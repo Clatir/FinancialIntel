@@ -1,0 +1,27 @@
+// PROBE of verifier W6 (review only; run as tests/fs/_proba-W6-pc.test.ts, then deleted). Z-1, the computer's side: a record removed
+// here whose file comes back from OneDrive (sent again by the phone) – a plain record again, no conflict, no problem.
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { recordRelPath } from '@shared/paths'
+import { serializeRecord } from '@shared/records'
+import { freshStore, sampleTransaction, tempDir } from './helpers'
+
+it('W6 · Z-1 (komputer): usunięty tu rekord, którego plik wraca z OneDrive, jest znowu zwykłym rekordem – bez konfliktu i problemu', async () => {
+  const root = join(tempDir(), 'dane')
+  const store = await freshStore(root)
+  const t = sampleTransaction({ amount: -5000 })
+  await store.saveRecord('transactions', t)
+  const rel = recordRelPath('transactions', t)
+  await store.deleteRecord('transactions', t.id)
+  expect((await store.snapshot()).records.transactions).toEqual([])
+  await fs.mkdir(join(root, 'transactions', '2026'), { recursive: true })
+  await fs.writeFile(join(root, rel), serializeRecord('transactions', { ...t, note: 'zmiana na telefonie', updatedBy: 'iPhone', updatedAt: '2026-10-21T10:00:00.000Z' }))
+  const change = await store.refresh([rel])
+  const snap = await store.snapshot()
+  expect(change?.origin).toBe('external')
+  expect(change?.upserts.map((u) => u.entry.record.id)).toEqual([t.id])
+  expect(snap.conflicts).toEqual([])
+  expect(snap.problems).toEqual([])
+  expect(snap.records.transactions.map((e) => e.record.id)).toEqual([t.id])
+})

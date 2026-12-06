@@ -1,0 +1,36 @@
+ RUN  v5.0.3 /home/claude/FinancialIntel
+stdout | tests/unit/_proba-E1-fuzz2.test.ts > E1 próba 2 > która lista
+{"containers":23}
+seed 25: containers → shields,energy,tanks,range
+seed 35: containers → shields,goals,tanks,toDock
+seed 50: containers → tanks
+seed 51: deposit 2114 vs ledger 0; start 2026-07-21 settleFrom 2026-10-13 today 2026-09-17 since "2026-10-13"
+seed 52: containers → shields,energy,tanks,range
+seed 58: containers → shields,hull,alarms
+seed 68: containers → shields,tanks,alarms
+seed 73: containers → shields,energy,tanks,alarms
+seed 109: containers → shields,energy,tanks,range
+seed 144: containers → shields,energy,tanks,range,alarms
+seed 147: containers → tanks
+seed 153: containers → hull,tanks,range,alarms
+seed 164: containers → shields,tanks,alarms
+seed 175: containers → alarms
+seed 179: containers → shields,energy,tanks,loot,alarms
+seed 190: containers → energy,tanks
+seed 193: containers → energy,tanks
+seed 210: deposit 1228 vs ledger 0; start 2026-09-17 settleFrom 2026-10-07 today 2026-10-05 since "2026-10-07"
+seed 230: containers → energy,tanks
+seed 240: containers → shields,tanks,alarms
+seed 242: containers → alarms
+seed 258: containers → shields,energy,tanks,range,alarms
+seed 259: containers → shields,tanks,alarms
+seed 271: containers → hull,energy,tanks,range,alarms
+seed 278: deposit 275846 vs ledger 0; start 2026-08-02 settleFrom 2026-10-11 today 2026-09-16 since "2026-10-11"
+seed 295: containers → energy,loot,alarms
+·stdout | tests/unit/_proba-E1-fuzz3.test.ts > E1 fuzz3 > niezmiennik na wielu ziarnach
+started 3962 / 4000; bad 0
+·
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  01:00:01
+   Duration  11.10s (tests 96%, transform 3%, import 1%)

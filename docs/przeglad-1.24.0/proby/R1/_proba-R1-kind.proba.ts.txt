@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecordEntry, Snapshot } from '@shared/api'
+import { withKind } from '@shared/calc/kinds'
+import { createDefaultSettings } from '@shared/defaults'
+import { COLLECTIONS } from '@shared/paths'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Transaction } from '@shared/schema'
+import { parseAmountInput } from '../../src/renderer/lib/format'
+
+const saved = <T,>(r: T): RecordEntry<T> => ({ record: r, relPath: 'x.json', readOnly: false })
+const api = {
+  saveRecord: vi.fn(async (_c: string, r: unknown) => saved(r)),
+  saveRecords: vi.fn(async (_c: string, rs: unknown[]) => rs.map((r) => ({ ok: true, entry: saved(r) }))),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(),
+  deleteRecords: vi.fn(async (_c: string, ids: string[]) => ids.map((id) => ({ id }))),
+  historyKeep: vi.fn(),
+  historyList: vi.fn(async () => [] as unknown[]),
+  historyRestore: vi.fn(async () => null),
+  rendererStep: vi.fn()
+}
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const ui = await import('../../src/renderer/store/ui')
+const guard = await import('../../src/renderer/store/guard')
+const ops = await import('../../src/renderer/features/operations/state')
+const transfers = await import('../../src/renderer/features/operations/transfers')
+
+let seq = 0
+const nextId = () => `01K7S00000000000000000${String(++seq).padStart(4, '0')}`
+const AT = '2026-10-01T10:00:00.000Z'
+const tx = (over: Partial<Transaction> = {}): Transaction =>
+  transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT, date: '2026-10-14', accountId: MBANK_ACCOUNT_ID, amount: -1000, ...over })
+const bank = { format: 'mbank', key: 'k1', description: 'PRZELEW Z KONTA OSZCZEDNOSCIOWEGO', counterparty: 'JAN KAPITAN', operation: 'PRZELEW WEWNĘTRZNY PRZYCHODZĄCY', category: '', pending: false, importedAt: AT }
+
+function load(txs: Transaction[], dockings: Array<{ id: string; transactionId: string }> = []): void {
+  const fi = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  records.transactions = txs.map((t) => ({ record: t, relPath: `transactions/2026/2026-10-14_${t.id}.json`, readOnly: false }))
+  records.dockings = dockings.map((d) => ({ record: d as never, relPath: `dockings/2026/2026-10-14_${d.id}.json`, readOnly: false }))
+  data.applySnapshot({
+    fi,
+    records,
+    problems: [],
+    conflicts: [],
+    status: { dataDir: '/dane', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null },
+    loadMs: 0
+  })
+}
+const current = (id: string) => data.useData.getState().records.transactions[id]!.record
+
+beforeEach(() => {
+  storage.clear()
+  guard.useGuard.setState({ asks: [] })
+})
+
+describe('R1 próba: zmiana rodzaju a znak kwoty z banku', () => {
+  it('withKind: wpływ z banku +500 zł → przelew / podatek / pożyczka / XTB = −500 zł', () => {
+    const t = tx({ kind: 'income', amount: 50000, bank: bank as never })
+    for (const k of ['transfer', 'tax', 'loan', 'trading'] as const) expect(withKind(t, k).amount).toBe(-50000)
+  })
+
+  it('zmiana zbiorcza „Zmień rodzaj → Przelew (spoza budżetu)” odwraca znak wpływu z banku – bez pytania o kwotę z banku', () => {
+    const t = tx({ kind: 'income', amount: 50000, bank: bank as never })
+    load([t])
+    ops.tickOperations([t.id], true)
+    const plan = ops.bulkPlan([t.id], { kind: 'kind', to: 'transfer', counterAccountId: null })
+    expect(plan.after[0]!.amount).toBe(-50000)
+    expect(plan.after[0]!.bank).toEqual(t.bank)
+  })
+
+  it('edytor: ta sama zmiana pyta tylko „kwota z banku” – po „Zmień mimo to” saldo mBanku −1000 zł względem wyciągu', () => {
+    const t = tx({ kind: 'income', amount: 50000, bank: bank as never })
+    load([t])
+    expect(ops.changeKind(t.id, 'transfer', false)).toBe(false)
+    const ask = guard.useGuard.getState().asks[0]!
+    expect(ask.bankAmount).toBe(50000)
+    guard.answerGuard(ask.seq, true)
+    expect(current(t.id)).toMatchObject({ kind: 'transfer', amount: -50000 })
+  })
+})
+
+describe('R1 próba: zadokowana operacja – edytor a zmiana zbiorcza', () => {
+  it('zmiana zbiorcza rodzaju zadokowanej – pominięta; edytor (changeKind) – zapisuje bez pytania, znak odwrócony', () => {
+    const t = tx({ kind: 'trading', amount: 300000, accountId: XTB_WALLET_ACCOUNT_ID })
+    load([t], [{ id: 'D1', transactionId: t.id }])
+    ops.tickOperations([t.id], true)
+    expect(ops.bulkPlan([t.id], { kind: 'kind', to: 'transfer', counterAccountId: null }).skipped).toBe(1)
+    expect(ops.changeKind(t.id, 'transfer', false)).toBe(true)
+    expect(guard.useGuard.getState().asks).toHaveLength(0)
+    expect(current(t.id)).toMatchObject({ kind: 'transfer', amount: -300000 })
+    expect(Object.keys(data.useData.getState().records.dockings)).toEqual(['D1'])
+  })
+})
+
+describe('R1 próba: „Cofnij” połączenia przelewów nadpisuje późniejszą edycję', () => {
+  it('notatka dopisana po połączeniu ginie po „Cofnij”', async () => {
+    const keep = tx({ kind: 'transfer', amount: -20000, counterAccountId: XTB_WALLET_ACCOUNT_ID, note: '' })
+    const drop = tx({ kind: 'transfer', amount: 20000, accountId: XTB_WALLET_ACCOUNT_ID, counterAccountId: MBANK_ACCOUNT_ID })
+    load([keep, drop])
+    await transfers.joinTransfers([{ kind: 'pair', keep, drop } as never])
+    data.updateRecord('transactions', keep.id, (r) => ({ ...r, note: 'wakacje', amount: -20500 }))
+    const toast = ui.useUi.getState().toasts.find((x) => x.action)!
+    toast.action!.run()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(current(keep.id).note).toBe('')
+    expect(current(keep.id).amount).toBe(-20000)
+  })
+})
+
+describe('R1 próba: parseAmountInput – przypadki brzegowe', () => {
+  it('odmowy i wartości', () => {
+    expect(parseAmountInput('1e3')).toBeUndefined()
+    expect(parseAmountInput('0,005')).toBeUndefined()
+    expect(parseAmountInput('1.200,50')).toBeUndefined()
+    expect(parseAmountInput('1 200,50')).toBe(1200.5)
+    expect(parseAmountInput('1 200,50')).toBe(1200.5)
+    expect(parseAmountInput('−12,5')).toBe(-12.5)
+    expect(parseAmountInput('0,1+0,2')).toBe(0.3)
+    expect(parseAmountInput('10/3')).toBe(3.33)
+    expect(parseAmountInput('3:30')).toBe(0.1)
+    // Beyond ±1e12: clipped with no word (AP-15 asks for one).
+    expect(parseAmountInput('5000000000000')).toBe(1e12)
+    expect(parseAmountInput('99999999999999999999')).toBe(1e12)
+  })
+})

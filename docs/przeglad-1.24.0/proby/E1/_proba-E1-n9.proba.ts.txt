@@ -1,0 +1,36 @@
+// Probe E1 (review only): a periodic fee paid before the start in the start's month – linked on the operation vs on a line.
+import { describe, expect, it } from 'vitest'
+import { computeFleet, layersSum } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, containerSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Settings } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K0000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const s0 = createDefaultSettings(AT).settings
+const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-09-20' } }
+
+describe('E1-N9', () => {
+  it('the first salary after a fee paid before the start', () => {
+    const oc = containerSchema.parse({ ...base(), name: 'OC', amount: zl(1240), cycleMonths: 12, dueMonth: '2026-09', dueDay: 5 })
+    const run = (bill: Record<string, unknown>) => {
+      const f = computeFleet({
+        now: new Date('2026-09-25T10:00:00.000Z'),
+        settings,
+        transactions: [transactionSchema.parse({ ...base(), date: '2026-09-05', accountId: MBANK_ACCOUNT_ID, amount: -zl(1240), kind: 'expense', categoryId: defaultCategoryId(1), ...bill })],
+        balances: [balanceSchema.parse({ ...base(), date: '2026-09-20', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })],
+        months: [monthPlanSchema.parse({ ...base(), month: '2026-09', salary: zl(4000), envelopes: {} })],
+        containers: [oc]
+      })
+      expect(layersSum(f)).toBe(f.total)
+      return { salary: f.salary?.paid, energy: f.energy, shields: f.shields.amount, tank: f.tanks[0]?.amount, paidDue: f.tanks[0]?.paidDue }
+    }
+    const onOperation = run({ containerId: oc.id })
+    const onLine = run({ splits: [{ id: nextId(), amount: -zl(1240), categoryId: defaultCategoryId(1), containerId: oc.id }] })
+    const twoLines = run({ amount: -zl(1340), splits: [{ id: nextId(), amount: -zl(1240), categoryId: defaultCategoryId(1), containerId: oc.id }, { id: nextId(), amount: -zl(100), categoryId: defaultCategoryId(1) }] })
+    console.log('N9 on the operation:', JSON.stringify(onOperation), '\nN9 on its one line:', JSON.stringify(onLine), '\nN9 receipt OC 1 240 + 100 zł other:', JSON.stringify(twoLines))
+    expect(onLine).toEqual(onOperation)
+  })
+})

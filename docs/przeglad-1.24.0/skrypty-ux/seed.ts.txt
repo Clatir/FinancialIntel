@@ -1,0 +1,75 @@
+import { addDays, addMonths, warsawNow } from '/home/claude/FinancialIntel/src/shared/calc/dates'
+import type { FakeDrive } from '/home/claude/FinancialIntel/tests/mobile/fakeGraph'
+import { seedDrive, zl } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+import { INFLOW, PLAN, TRIP, seedIctjDock } from '/home/claude/FinancialIntel/tests/e2e-mobile/dok-fixture'
+
+export const FOLDER = 'FinancialIntel'
+export const MBANK = '01KDEFACC00000000000000001'
+export const WALLET = '01KDEFACC00000000000000002'
+const FOOD = '01KDEFCAT00000000000000100'
+const GROCERIES = '01KDEFCAT00000000000000101'
+const AUTO = '01KDEFCAT00000000000000300'
+const id = (n: number) => `01KPHX${String(n).padStart(20, '0')}`
+export const KIOSK = id(900)
+
+export function seedRich(drive: FakeDrive, o: { ictj?: boolean } = {}): void {
+  const { date: today, month } = warsawNow()
+  const start = `${addMonths(month, -7)}-01`
+  const day = (m: number, d: number) => `${addMonths(month, -m)}-${String(d).padStart(2, '0')}`
+  const dayNow = Number(today.slice(8, 10))
+  const rentDay = dayNow >= 4 ? dayNow - 3 : dayNow + 1
+  const pay = (date: string, counterparty: string, amount: number, more: Record<string, unknown> = {}) => ({ date, accountId: MBANK, kind: 'expense', amount: -zl(amount), counterparty, ...more })
+  const shops = ['Biedronka', 'LIDL SP. Z O.O. SP. K. WARSZAWA UL. BARDZO DLUGA 123/45', 'Żabka Z1234 K.1', 'Carrefour Express Galeria Mokotów Poziom -1', 'Rossmann']
+  const groceries = [] as Array<Record<string, unknown>>
+  let i = 0
+  for (let d = start; d < today; d = addDays(d, 3)) {
+    groceries.push(pay(d, shops[i % shops.length]!, 40 + ((i * 37) % 160) + 0.99, { categoryId: GROCERIES, time: '18:20' }))
+    i++
+  }
+  seedDrive(drive, FOLDER, {
+    settings: (s) => ({
+      ...s,
+      shipName: 'Sokół',
+      budget: { ...s.budget, start },
+      layers: { ...s.layers, assumedCosts: zl(3000) },
+      game: { ...s.game, start: addDays(today, -40) },
+      ictj: { ...s.ictj, forecastId: o.ictj ? PLAN : null }
+    }),
+    records: {
+      balances: [
+        { date: start, accountId: MBANK, kind: 'opening', amount: zl(20000) },
+        { date: start, accountId: WALLET, kind: 'opening', amount: 0 }
+      ],
+      months: [{ month: addMonths(month, -7), salary: zl(8000), envelopes: { [FOOD]: zl(1500), [AUTO]: zl(300) } }],
+      containers: [
+        { id: id(1), name: 'Netflix', amount: zl(43), cycleMonths: 1, dueMonth: addMonths(month, -7), dueDay: 10, counterparty: 'NETFLIX' },
+        { id: id(2), name: 'Siłownia', amount: zl(120), cycleMonths: 1, dueMonth: addMonths(month, -7), dueDay: 5, counterparty: 'CITYFIT' },
+        { id: id(3), name: 'Czynsz i opłaty za mieszkanie', amount: zl(2000), cycleMonths: 1, dueMonth: start.slice(0, 7), dueDay: rentDay, counterparty: 'SPÓŁDZIELNIA', createdAt: new Date().toISOString() },
+        { id: id(4), name: 'OC auta', amount: zl(1240), cycleMonths: 12, dueMonth: addMonths(month, 5), dueDay: 15, categoryId: AUTO }
+      ],
+      transactions: [
+        ...groceries,
+        ...[6, 5, 4, 3].map((m) => pay(day(m, 10), 'NETFLIX', 43, { containerId: id(1) })),
+        ...[2, 1].map((m) => pay(day(m, 10), 'NETFLIX', 49, { containerId: id(1) })),
+        ...[7, 6, 5, 4].map((m) => pay(day(m, 5), 'CITYFIT', 120, { containerId: id(2) })),
+        ...[5, 3, 1].map((m) => pay(day(m, 15), 'WODOCIĄGI', 90)),
+        ...[6, 5, 4, 3, 2, 1].map((m) => ({ date: day(m, 1), accountId: MBANK, kind: 'income', amount: zl(8000), counterparty: 'Pracodawca Spółka Akcyjna', title: 'Wynagrodzenie' })),
+        pay(day(2, 20), 'Media Expert', 12345.67, { note: 'laptop do pracy' }),
+        { date: addDays(start, 2), accountId: MBANK, kind: 'transfer', amount: -zl(200), counterparty: 'Przelew na portfel', counterAccountId: WALLET },
+        { date: addDays(start, 3), accountId: WALLET, kind: 'transfer', amount: zl(200), counterparty: 'Wpływ z mBanku' },
+        pay(addDays(start, 5), 'Lidl', 63.55, { categoryId: GROCERIES }),
+        pay(addDays(start, 5), 'LIDL', 63.55, { bank: { key: 'k1', counterparty: 'LIDL', operation: 'ZAKUP PRZY UŻYCIU KARTY', importedAt: `${today}T10:00:00.000Z` } }),
+        { id: KIOSK, date: today, accountId: MBANK, amount: -zl(18), counterparty: 'Kiosk Ruch', note: 'gazeta' },
+        { date: today, accountId: MBANK, amount: -zl(12), counterparty: 'Kawiarnia Alfa' },
+        { id: INFLOW, date: today, accountId: MBANK, kind: 'trading', amount: zl(1000), counterparty: 'XTB S.A.' }
+      ],
+      goals: [
+        { id: TRIP, name: 'Wakacje', target: zl(3000), priority: 1, source: 'own', activeFrom: `${start}T00:00:00.000Z` },
+        { id: id(12), name: 'Rower', target: zl(1000), priority: 2, source: 'own', activeFrom: `${start}T00:00:00.000Z` },
+        { id: id(13), name: 'Laptop do pracy i nauki', target: zl(5000), priority: 3, source: 'own', activeFrom: `${start}T00:00:00.000Z` }
+      ]
+    }
+  })
+  drive.put(`${FOLDER}/.presence/DOM-PC.json`, JSON.stringify({ machine: 'DOM-PC', lastSeen: new Date().toISOString(), appVersion: '1.24.0', activeAt: null }))
+  if (o.ictj) seedIctjDock(drive)
+}

@@ -1,0 +1,46 @@
+// Probe E2: the engine on a day before the settlements' start with a late household operation (the game rates past days).
+import { describe, expect, it } from 'vitest'
+import { computeFleet, layersSum, type FleetInput, type FleetState } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type Settings, type Transaction } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K1000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const GROCERIES = defaultCategoryId(1, 1)
+const MAMA = `01KMEM${'0'.repeat(19)}1`
+const member = (id: string, name: string, over: Partial<HouseholdMember> = {}): HouseholdMember => ({ id, name, bankNames: [], inflow: 'ask', archived: false, via: null, opening: { owed: 0, deposit: 0 }, ...over })
+const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+
+function settings(since: string, openingIds: string[]): Settings {
+  const s = createDefaultSettings(AT).settings
+  return {
+    ...s,
+    budget: { start: '2026-10-01', initial: { shields: zl(12640), hull: zl(15000), goals: {} } },
+    layers: { ...s.layers, assumedCosts: zl(3650) },
+    household: { since, openingIds, members: [...s.household.members, member(MAMA, 'Mama', { inflow: 'advance' })] }
+  }
+}
+function fleet(transactions: Transaction[], now: string, since: string, openingIds: string[]): FleetState {
+  return computeFleet({
+    settings: settings(since, openingIds),
+    balances: [balanceSchema.parse({ ...base(), date: '2026-10-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(27640) })],
+    months: [monthPlanSchema.parse({ ...base(), month: '2026-10', salary: zl(4000) })],
+    transactions,
+    now
+  } as FleetInput)
+}
+
+describe('proba E2: dzień sprzed startu rozliczeń z operacją „late”', () => {
+  it('zakup „finansuje: Mama” z 12.10 dopisany po ustaleniu sald (rozliczenia od 15.10): stan na 13.10 – suma warstw = salda kont', () => {
+    const t = tx('2026-10-12', -zl(300), { categoryId: GROCERIES, refundable: true, memberId: MAMA })
+    const today = fleet([t], '2026-10-20T12:00:00+02:00', '2026-10-15', [])
+    console.log('today: layers', layersSum(today), 'total', today.total, 'owed', today.receivables.house)
+    expect(layersSum(today)).toBe(today.total)
+    const past = fleet([t], '2026-10-13T23:59:59+02:00', '2026-10-15', [])
+    console.log('13.10: layers', layersSum(past), 'total', past.total, 'shields', past.shields.amount, 'byTx', past.household.byTx.get(t.id), 'log', past.log.filter((e) => e.txId === t.id))
+    expect(layersSum(past)).toBe(past.total)
+  })
+})

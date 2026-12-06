@@ -1,0 +1,63 @@
+// Probe (review U): the year plan's cell on the phone – what does a tap at the field's centre hit?
+// Real Tailwind of the app (renderer/styles/index.css) + the real src/mobile/phone.css, the DOM of YearPlan.tsx Cell (compact).
+import { readFileSync } from 'node:fs'
+import { compile } from '/home/claude/FinancialIntel/node_modules/@tailwindcss/node/dist/index.mjs'
+import { chromium } from '/home/claude/FinancialIntel/node_modules/playwright-core/index.mjs'
+
+const repo = '/home/claude/FinancialIntel'
+const cell = (m) => `
+  <td class="group px-0.5 py-1 text-right align-top" title="t" data-testid="year-cell" data-month="${m}">
+    <div class="relative">
+      <input class="input num text-right h-[20px] w-full min-w-[58px] px-1 text-[11px]" value="3 000,00" aria-label="Pensja ${m}" data-testid="year-cell-input">
+      <button class="absolute -top-[9px] right-0 h-[12px] border border-line bg-raised px-0.5 text-[10px] leading-[10px] text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-accent focus:opacity-100" data-testid="year-cell-copy">»</button>
+    </div>
+    <div class="num text-[10px] text-dim">120,00</div>
+  </td>`
+const months = Array.from({ length: 12 }, (_, i) => `2027-${String(i + 1).padStart(2, '0')}`)
+const body = `
+<main class="min-h-0 flex-1 overflow-y-auto">
+ <section class="flex flex-col border border-line bg-panel"><header class="flex h-[30px] items-center">Plan kampanii</header>
+  <div class="overflow-x-auto">
+   <table class="border-collapse text-[11.5px] w-[1136px] table-fixed" data-testid="year-plan-grid">
+    <thead><tr class="text-[10.5px] text-dim"><th class="w-[120px] py-1 pr-2 text-left font-normal sticky left-0 z-[1] max-w-[120px] bg-panel">pozycja</th>
+     ${months.map((m) => `<th class="px-0.5 py-1 text-right font-normal w-[76px]"><button>${m.slice(5)}</button></th>`).join('')}
+     <th class="py-1 pl-2 text-right font-normal w-[104px]">rok</th></tr></thead>
+    <tbody><tr class="border-t border-line" data-testid="year-row" data-id="salary">
+     <td class="py-1 pr-2 align-top sticky left-0 z-[1] max-w-[120px] bg-panel"><div class="truncate text-fg">Pensja</div></td>
+     ${months.map(cell).join('')}
+     <td class="whitespace-nowrap py-1 pl-2 text-right align-top"><div class="num">36 000,00</div></td>
+    </tr></tbody>
+   </table>
+  </div>
+ </section>
+</main>`
+const candidates = [...new Set([...body.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))]
+const base = `${repo}/src/renderer/styles`
+const tw = await compile(readFileSync(`${base}/index.css`, 'utf8'), { base, onDependency: () => {} })
+const css = tw.build(candidates) + '\n' + readFileSync(`${repo}/src/mobile/phone.css`, 'utf8')
+
+const run = async (phone) => {
+  const browser = await chromium.launch()
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await page.setContent(`<!doctype html><html lang="pl" ${phone ? 'data-phone' : ''}><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><style>${css}</style></head><body>${body}</body></html>`)
+  const out = await page.evaluate(() => {
+    const td = document.querySelectorAll('[data-testid="year-cell"]')[2]
+    const input = td.querySelector('input'), btn = td.querySelector('button')
+    const r = input.getBoundingClientRect(), b = btn.getBoundingClientRect()
+    const hitAt = (x, y) => { const el = document.elementFromPoint(x, y); return el?.getAttribute('data-testid') ?? el?.tagName }
+    // A grid of points over the field: the share that lands on the invisible „»”.
+    let onCopy = 0, n = 0
+    for (let x = r.left + 1; x < r.right - 1; x += 2) for (let y = r.top + 1; y < r.bottom - 1; y += 2) { n++; if (hitAt(x, y) === 'year-cell-copy') onCopy++ }
+    return {
+      input: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
+      copy: [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)],
+      copyOpacity: getComputedStyle(btn).opacity,
+      centreHits: hitAt(r.left + r.width / 2, r.top + r.height / 2),
+      shareOfFieldOnCopy: Math.round((onCopy / n) * 100) + ' %'
+    }
+  })
+  await browser.close()
+  return out
+}
+console.log('computer (no data-phone):', JSON.stringify(await run(false)))
+console.log('phone (html[data-phone]):', JSON.stringify(await run(true)))

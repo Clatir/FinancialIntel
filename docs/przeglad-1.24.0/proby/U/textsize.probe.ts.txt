@@ -1,0 +1,63 @@
+// Probe U-x (review U): „Rozmiar tekstu” 130 % makes the layout 390 / 1,3 = 300 CSS px wide (textSize.ts); the iPhone SE 375 / 1,3
+// = 288. Every screen of „Więcej”: does anything stick out (side scroll), how wide is a name in the bridge's latest operations?
+import { expect, test } from '/home/claude/FinancialIntel/node_modules/@playwright/test/index.mjs'
+import { startPhoneServer, type PhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+import { seedHold } from '/home/claude/FinancialIntel/tests/e2e-mobile/id-fixture'
+
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+
+for (const width of [390, 300, 288]) {
+  test(`szerokość ${width} px`, async ({ page }) => {
+    const srv: PhoneServer = await startPhoneServer()
+    seedHold(srv.drive)
+    await page.setViewportSize({ width, height: Math.round((width * 844) / 390) })
+    await page.addInitScript((cfg) => {
+      window.__FI_PHONE_TEST__ = cfg
+    }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-probe' })
+    await page.goto(`${srv.url}/index.html`)
+    await page.getByTestId('phone-client-id').fill(CLIENT)
+    await page.getByTestId('phone-signin').click()
+    await page.getByTestId('phone-folder-connect').click()
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    await page.waitForTimeout(1500)
+    const report: Record<string, unknown> = {}
+    const side = () =>
+      page.evaluate(() => {
+        const main = document.querySelector('main')!
+        const w = document.documentElement.clientWidth
+        const scrolls = (el: Element) => {
+          for (let p = el.parentElement; p && p !== main; p = p.parentElement) {
+            const ox = getComputedStyle(p).overflowX
+            if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') return true
+          }
+          return false
+        }
+        const wide = [...main.querySelectorAll<HTMLElement>('*')].filter((el) => {
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.right > w + 1 && !scrolls(el) && getComputedStyle(el).position !== 'fixed'
+        })
+        return { scroll: main.scrollWidth - main.clientWidth, wide: wide.slice(0, 4).map((e) => `${e.tagName}.${e.getAttribute('data-testid') ?? e.className.toString().slice(0, 50)}`) }
+      })
+    // The bridge's latest operations: the name's width.
+    report.recentName = await page.evaluate(() => [...document.querySelectorAll('[data-testid="bridge-recent-row"]')].slice(0, 3).map((b) => Math.round((b.children[1] as HTMLElement).getBoundingClientRect().width)))
+    report.bridge = await side()
+    for (const item of ['month', 'radar', 'cargo', 'starmap', 'command', 'intel', 'budget-settings']) {
+      await page.getByTestId('phone-nav-more').click()
+      await page.getByTestId(`phone-more-${item}`).click()
+      await page.waitForTimeout(800)
+      report[item] = await side()
+    }
+    await page.getByTestId('phone-nav-more').click()
+    await page.getByTestId('phone-nav-settings').click()
+    await page.waitForTimeout(500)
+    report.phoneSettings = await side()
+    await page.getByTestId('phone-nav-operations').click()
+    await page.waitForTimeout(500)
+    report.operations = await side()
+    await page.getByTestId('phone-nav-inbox').click()
+    await page.waitForTimeout(500)
+    report.inbox = await side()
+    console.log(width, JSON.stringify(report))
+    await srv.close()
+  })
+}

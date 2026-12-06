@@ -1,0 +1,38 @@
+// Probe E1 (review only): dates the schema lets through (`isoDate` is a regex) though no calendar has them.
+import { describe, expect, it } from 'vitest'
+import { computeFleet, layersSum } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Settings } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K0000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const s0 = createDefaultSettings(AT).settings
+const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-09-01' } }
+
+describe('E1-J: impossible dates', () => {
+  for (const date of ['2026-02-30', '2026-09-31', '2026-13-01', '2026-00-10', '2026-10-00', '0000-00-00', '9999-99-99', '2026-10-32']) {
+    it(`an expense dated ${date}`, { timeout: 20000 }, () => {
+      const parsed = transactionSchema.safeParse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount: -zl(100), kind: 'expense', categoryId: defaultCategoryId(1) })
+      console.log(date, 'schema:', parsed.success)
+      if (!parsed.success) return
+      let out = ''
+      try {
+        const f = computeFleet({
+          now: new Date('2026-11-15T10:00:00.000Z'),
+          settings,
+          transactions: [parsed.data, transactionSchema.parse({ ...base(), date: '2026-10-05', accountId: MBANK_ACCOUNT_ID, amount: zl(10000), kind: 'income' })],
+          balances: [balanceSchema.parse({ ...base(), date: '2026-09-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(5000) })],
+          months: [monthPlanSchema.parse({ ...base(), month: '2026-09', salary: zl(4000), envelopes: { [defaultCategoryId(1)]: zl(1500) } })]
+        })
+        out = `total ${f.total} sum ${layersSum(f)} shields ${f.shields.amount} energy ${f.energy} covered ${f.costs.months} avg ${f.costs.average} log ${f.log.length}`
+        expect(layersSum(f)).toBe(f.total)
+      } catch (e) {
+        out = `THROWS ${(e as Error).message.slice(0, 200)}`
+      }
+      console.log(date, '→', out)
+    })
+  }
+})

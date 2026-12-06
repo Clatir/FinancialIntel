@@ -1,0 +1,15 @@
+// W2: R2-4 – walletOperation itself (the function DockingWindow calls in useMemo while rendering).
+import { describe, expect, it, vi } from 'vitest'
+import { parseIctjPayout } from '@shared/ictj'
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+vi.stubGlobal('window', { fi: {} })
+const { walletOperation } = await import('../../src/renderer/features/dock/actions')
+
+describe('W2: R2-4', () => {
+  it('walletOperation rzuca przy notatce 5001 znaków, 5000 przechodzi', () => {
+    const mk = (n: number) => parseIctjPayout({ schemaVersion: 1, id: '01JCZZZZZZZZZZZZZZZZZZZZZZ', kind: 'withdrawal', date: '2026-12-01', amount: 1500, pool: 'current', note: 'x'.repeat(n) }).entry!
+    const d = (n: number) => ({ entry: mk(n), direction: 'in', amount: 150_000, date: '2026-12-01', transaction: null }) as never
+    expect(() => walletOperation(d(5000), '2026-12-06T10:00:00.000Z')).not.toThrow()
+    expect(() => walletOperation(d(5001), '2026-12-06T10:00:00.000Z')).toThrow(/too_big|5000/)
+  })
+})

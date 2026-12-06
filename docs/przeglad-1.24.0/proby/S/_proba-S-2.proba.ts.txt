@@ -1,0 +1,171 @@
+// PROBA przeglądu obszaru S – plik tymczasowy, usuwany po uruchomieniu. Kopia: /tmp/przeglad/proby/S/.
+// Ten sam scenariusz co tests/mobile/phone.test.ts „pkt 8 kontrola: inny folder w trakcie pierwszej kopii”, ale wartości telefonu
+// (Preferences – most do kodu natywnego) odpowiadają po kilku ms, jak na urządzeniu, a nie w tym samym takcie.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDefaultSettings } from '@shared/defaults'
+import { serializeRecord } from '@shared/records'
+import type * as PhoneModule from '../../src/mobile/phone'
+import type * as FsModule from '../../src/mobile/node/fs'
+import type { PhoneHost } from '../../src/mobile/host/host'
+import type { Platform } from '../../src/mobile/platform'
+import type { HttpRequest } from '../../src/mobile/sync/http'
+import { REDIRECT_URI } from '../../src/mobile/sync/auth'
+import { MIRROR } from '../../src/mobile/sync/engine'
+import { FakeDrive } from './fakeGraph'
+import { FakeIdb } from './fakeIdb'
+
+const FOLDER = 'FinancialIntel'
+const OTHER = 'Inny'
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+const REC = 'goals/g1.json'
+const FI = serializeRecord('fi', createDefaultSettings('2026-01-01T00:00:00.000Z'))
+const record = (note: string, id = 'g1') => `${JSON.stringify({ id, name: note })}\n`
+
+let drive: FakeDrive
+let kv: Map<string, string>
+let phone: typeof PhoneModule
+let fs: typeof FsModule
+let host: PhoneHost
+let hold: Promise<void> | null
+let holdMatch: RegExp
+let heldRequests: number
+/** Each write and removal of the phone's values takes this long (0 – the same turn, as the repo's harness). */
+let kvDelayMs = 0
+
+const pause = (): Promise<void> => (kvDelayMs ? new Promise((r) => setTimeout(r, kvDelayMs)) : Promise.resolve())
+
+function platform(): Platform {
+  return {
+    native: false,
+    version: '1.24.0',
+    kv: {
+      get: async (k) => kv.get(k) ?? null,
+      set: async (k, v) => {
+        await pause()
+        kv.set(k, v)
+      },
+      remove: async (k) => {
+        await pause()
+        kv.delete(k)
+      }
+    },
+    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
+    openUrl: async () => undefined,
+    shareFile: async () => true,
+    graphHttp: async (req: HttpRequest) => {
+      if (hold && holdMatch.test(`${req.method} ${req.url}`)) {
+        heldRequests++
+        await hold
+      }
+      return drive.http(req)
+    },
+    tokenHttp: async (req: HttpRequest) => drive.http(req),
+    graphBase: drive.base,
+    authority: drive.base,
+    signIn: async (url) => `${REDIRECT_URI}?code=code-1&state=${encodeURIComponent(new URL(url).searchParams.get('state') ?? '')}`,
+    onForeground: () => undefined,
+    builtInClientId: CLIENT
+  } as unknown as Platform
+}
+
+function holdRequests(match: RegExp): () => void {
+  let open!: () => void
+  hold = new Promise<void>((r) => (open = r))
+  holdMatch = match
+  return () => {
+    hold = null
+    open()
+  }
+}
+
+const state = () => phone.usePhone.getState()
+const local = async (rel: string) => {
+  try {
+    return String(await fs.promises.readFile(`${MIRROR}/${rel}`, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+async function launch(): Promise<void> {
+  vi.resetModules()
+  phone = await import('../../src/mobile/phone')
+  fs = await import('../../src/mobile/node/fs')
+  const { PhoneHost } = await import('../../src/mobile/host/host')
+  const p = platform()
+  host = new PhoneHost({ version: '1.24.0', kv: p.kv, notifications: p.notifications, openUrl: p.openUrl })
+  await phone.startPhone(host, p)
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  ;(globalThis as { document?: unknown }).document = { addEventListener: () => undefined, visibilityState: 'visible' }
+  ;(globalThis as { location?: unknown }).location = { reload: vi.fn() }
+  ;(globalThis as { indexedDB?: unknown }).indexedDB = new FakeIdb()
+  vi.stubGlobal('navigator', { storage: { persist: vi.fn(async () => true) } })
+  vi.stubGlobal('addEventListener', () => undefined)
+  kv = new Map()
+  hold = null
+  holdMatch = /$^/
+  heldRequests = 0
+  kvDelayMs = 0
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, FI)
+  drive.put(`${FOLDER}/${REC}`, record('a'))
+  for (let i = 2; i <= 6; i++) drive.put(`${FOLDER}/goals/g${i}.json`, record('a', `g${i}`))
+  drive.put(`${OTHER}/fi.json`, FI)
+  drive.put(`${OTHER}/goals/g8.json`, record('inny', 'g8'))
+})
+
+afterEach(async () => {
+  hold = null
+  try {
+    await host?.close()
+  } catch {
+    /* no host */
+  }
+  delete (globalThis as { indexedDB?: unknown }).indexedDB
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+async function otherFolderDuringFirstCopy(): Promise<{ oldDeltas: number; oldRec: string | null; newRec: string | null; folder: string | undefined; phase: string }> {
+  await launch()
+  expect(await phone.signIn(CLIENT)).toBe(true)
+  const rootId = drive.find(FOLDER)!.id
+  const release = holdRequests(/__download/)
+  const first = phone.chooseFolder(FOLDER)
+  await vi.waitFor(() => expect(heldRequests).toBeGreaterThan(0))
+  phone.changeFolder()
+  const choosing = phone.chooseFolder(OTHER)
+  await new Promise((r) => setTimeout(r, 20))
+  release()
+  await first
+  await choosing
+  // Whatever still runs settles.
+  await new Promise((r) => setTimeout(r, 200))
+  return {
+    oldDeltas: drive.log.filter((l) => l.includes(`/items/${rootId}/delta`)).length,
+    oldRec: await local(REC),
+    newRec: await local('goals/g8.json'),
+    folder: state().folder?.path,
+    phase: state().phase
+  }
+}
+
+describe('S-proba 6: inny folder w trakcie pierwszej kopii – porzucona kopia a jej synchronizacja', () => {
+  it('kontrola (wartości telefonu w tym samym takcie – jak atrapa repozytorium): synchronizacja porzuconego folderu nie rusza', async () => {
+    const out = await otherFolderDuringFirstCopy()
+    expect(out).toEqual({ oldDeltas: 1, oldRec: null, newRec: record('inny', 'g8'), folder: OTHER, phase: 'ready' })
+  })
+
+  it('wartości telefonu po 5 ms (most natywny): synchronizacja porzuconego folderu nie rusza i nic z niego nie trafia do kopii nowego', async () => {
+    kvDelayMs = 5
+    const out = await otherFolderDuringFirstCopy()
+    expect(out).toEqual({ oldDeltas: 1, oldRec: null, newRec: record('inny', 'g8'), folder: OTHER, phase: 'ready' })
+  })
+})

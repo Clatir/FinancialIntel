@@ -1,0 +1,60 @@
+// PROBA przeglądu obszaru S – plik tymczasowy, usuwany po uruchomieniu. Kopia: /tmp/przeglad/proby/S/.
+// Zapytanie o token, na które nic nie przychodzi (natywne HTTP Capacitora – bez limitu z aplikacji, domyślnie 600 s):
+// nic ponad warstwą HTTP nie ogranicza czekania – przebieg stoi na „syncing”, stop() nie wraca.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import { TokenSource, type AuthStore, type SavedAuth } from '../../src/mobile/sync/auth'
+import type { Http } from '../../src/mobile/sync/http'
+import { MIRROR, SyncEngine } from '../../src/mobile/sync/engine'
+import { SyncScheduler } from '../../src/mobile/sync/scheduler'
+import { FakeDrive } from './fakeGraph'
+
+const FOLDER = 'FinancialIntel'
+const synced = (p: string) => p.startsWith(`${MIRROR}/`)
+
+let drive: FakeDrive
+let vfs: Vfs
+
+beforeEach(async () => {
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, '{"settings":{}}')
+  vfs = new Vfs(new MemoryPersistence(), { synced })
+  await vfs.load()
+  useVfs(vfs)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('S-proba 9: token – żądanie bez odpowiedzi', () => {
+  it('po 5 minutach przebieg nie stoi już na „syncing”, a stop() wraca (jak dla żądań Graph – T574)', async () => {
+    let saved: SavedAuth | null = { clientId: 'c', refreshToken: 'refresh-1', account: null, accountId: null }
+    const store: AuthStore = { get: async () => saved, set: async (a) => void (saved = a) }
+    let hang = false
+    // The token endpoint over the native HTTP: answers – or never does (a half-open connection; no limit of time given to it).
+    const tokenHttp: Http = (req) => (hang ? new Promise(() => undefined) : drive.http(req))
+    let now = Date.parse('2026-12-06T10:00:00.000Z')
+    const tokens = new TokenSource(tokenHttp, `${drive.base}/token`, store, () => now)
+    const graph = new GraphClient({ http: drive.http, token: () => tokens.token(), renew: () => tokens.renew(), base: drive.base })
+    const engine = new SyncEngine({ vfs, graph, state: new MemorySyncPersistence(), rootId: drive.find(FOLDER)!.id })
+    await engine.init()
+    await engine.pull()
+    // An hour later (the access token expired): the renewal meets a dead connection.
+    now += 3_600_000
+    hang = true
+    vi.useFakeTimers()
+    const sched = new SyncScheduler(engine)
+    sched.start()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    const stateAfter5min = sched.status.state
+    let stopped = false
+    void sched.stop().then(() => (stopped = true))
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(stateAfter5min).not.toBe('syncing')
+    expect(stopped).toBe(true)
+  })
+})

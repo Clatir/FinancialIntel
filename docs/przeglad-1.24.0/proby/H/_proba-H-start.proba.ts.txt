@@ -1,0 +1,307 @@
+// PROBE (review area H) – harness copied from tests/mobile/phone.test.ts; deleted after the run
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDefaultSettings } from '@shared/defaults'
+import { serializeRecord } from '@shared/records'
+import type { ChangeSet } from '@shared/api'
+import type * as PhoneModule from '../../src/mobile/phone'
+import type * as FsModule from '../../src/mobile/node/fs'
+import type { PhoneHost } from '../../src/mobile/host/host'
+import type { Platform } from '../../src/mobile/platform'
+import type { HttpRequest } from '../../src/mobile/sync/http'
+import { REDIRECT_URI } from '../../src/mobile/sync/auth'
+import { MIRROR } from '../../src/mobile/sync/engine'
+import { FakeDrive } from './fakeGraph'
+import { FakeIdb } from './fakeIdb'
+
+const FOLDER = 'FinancialIntel'
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+const REC = 'goals/g1.json'
+const FI = serializeRecord('fi', createDefaultSettings('2026-01-01T00:00:00.000Z'))
+const record = (note: string, id = 'g1') => `${JSON.stringify({ id, name: note })}\n`
+
+let drive: FakeDrive
+let kv: Map<string, string>
+let idb: FakeIdb
+let phone: typeof PhoneModule
+let fs: typeof FsModule
+let host: PhoneHost
+let front: (f: boolean) => void
+let online: (() => void) | null
+let reload: ReturnType<typeof vi.fn>
+let persist: ReturnType<typeof vi.fn>
+/** Requests to OneDrive matching `holdMatch` (`<method> <url>`) wait for `hold`. */
+let hold: Promise<void> | null
+let holdMatch: RegExp
+/** The requests held so far (`hold`) – counted before they wait. */
+let heldRequests: number
+/** Downloads refused as no connection (the network gone mid-way of the first copy). */
+let downloadsOffline: boolean
+/** Requests to OneDrive matching it (`<method> <url>`) refused as no connection. */
+let offlineMatch: RegExp | null
+/** The phone's values refuse to remove this key (Preferences failing). */
+let removeFails: string | null
+/** The phone's values refuse to write this key (review R3). */
+let setFails: string | null
+/** The phone's values refuse to read this key (review R3). */
+let getFails: string | null
+/** The keychain refuses every read and removal (locked – review R3). */
+let secretFails: boolean
+/** The iOS keychain (`Platform.secret`); null – none (the browser). */
+let secret: Map<string, string> | null
+/** The app's starts counted: a restart ends the app before it – its requests to OneDrive find no connection (review R2). */
+let generation = 0
+
+/** The requests of an app a restart ended (`launch`) never reach OneDrive: they would write into the phone's database still. */
+async function alive(gen: number): Promise<void> {
+  if (gen !== generation) throw new (await import('../../src/mobile/sync/http')).NetworkError('aplikacja zamknięta')
+}
+
+function platform(): Platform {
+  const gen = generation
+  return {
+    native: false,
+    version: '1.22.0',
+    kv: {
+      get: async (k) => {
+        if (k === getFails) throw new Error('Preferences: odczyt odmówiony')
+        return kv.get(k) ?? null
+      },
+      set: async (k, v) => {
+        if (k === setFails) throw new Error('Preferences: zapis odmówiony')
+        kv.set(k, v)
+      },
+      remove: async (k) => {
+        if (k === removeFails) throw new Error('Preferences: odmowa')
+        kv.delete(k)
+      }
+    },
+    ...(secret
+      ? {
+          secret: {
+            get: async (k: string) => {
+              if (secretFails) throw new Error('pęk kluczy zablokowany')
+              return secret!.get(k) ?? null
+            },
+            set: async (k: string, v: string) => void secret!.set(k, v),
+            remove: async (k: string) => {
+              if (secretFails) throw new Error('pęk kluczy zablokowany')
+              secret!.delete(k)
+            }
+          }
+        }
+      : {}),
+    notifications: { show: async () => undefined, onTap: () => undefined, plan: async () => undefined, permission: async () => true },
+    openUrl: async () => undefined,
+    shareFile: async () => true,
+    graphHttp: async (req: HttpRequest) => {
+      await alive(gen)
+      if (hold && holdMatch.test(`${req.method} ${req.url}`)) {
+        heldRequests++
+        await hold
+      }
+      if (downloadsOffline && /__download/.test(req.url)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
+      if (offlineMatch?.test(`${req.method} ${req.url}`)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
+      return drive.http(req)
+    },
+    tokenHttp: async (req: HttpRequest) => {
+      await alive(gen)
+      return drive.http(req)
+    },
+    graphBase: drive.base,
+    authority: drive.base,
+    signIn: async (url) => `${REDIRECT_URI}?code=code-1&state=${encodeURIComponent(new URL(url).searchParams.get('state') ?? '')}`,
+    onForeground: (cb) => {
+      front = cb
+    },
+    builtInClientId: CLIENT
+  }
+}
+
+/** A gate for the requests matching `match`; its opening. */
+function holdRequests(match: RegExp): () => void {
+  let open!: () => void
+  hold = new Promise<void>((r) => (open = r))
+  holdMatch = match
+  return () => {
+    hold = null
+    open()
+  }
+}
+
+const state = () => phone.usePhone.getState()
+const settled = () => vi.waitFor(() => expect(state().sync).toMatchObject({ state: 'idle', progress: null }), { timeout: 10_000 })
+const local = async (rel: string) => {
+  try {
+    return String(await fs.promises.readFile(`${MIRROR}/${rel}`, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The app (again – the modules anew, the same IndexedDB and keys: a restart). `before` – after the modules are loaded, before
+ * the start (a module's spy, fake timers).
+ */
+async function launch(before?: () => unknown): Promise<void> {
+  vi.resetModules()
+  phone = await import('../../src/mobile/phone')
+  fs = await import('../../src/mobile/node/fs')
+  const { PhoneHost } = await import('../../src/mobile/host/host')
+  generation++
+  const p = platform()
+  host = new PhoneHost({ version: '1.22.0', kv: p.kv, notifications: p.notifications, openUrl: p.openUrl })
+  await before?.()
+  await phone.startPhone(host, p)
+}
+
+/** Signed in, the folder chosen, its first copy through. */
+async function connect(): Promise<void> {
+  await launch()
+  expect(state().phase).toBe('signin')
+  expect(await phone.signIn(CLIENT)).toBe(true)
+  expect(state().phase).toBe('folder')
+  expect(await phone.chooseFolder(FOLDER)).toBe(true)
+  expect(state().phase).toBe('ready')
+  // The sync of the folder asks regularly (its interval – the only one faked) once its engine is ready.
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+  await settled()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  reload = vi.fn()
+  persist = vi.fn(async () => true)
+  online = null
+  ;(globalThis as { document?: unknown }).document = { addEventListener: () => undefined, visibilityState: 'visible' }
+  ;(globalThis as { location?: unknown }).location = { reload }
+  ;(globalThis as { indexedDB?: unknown }).indexedDB = idb = new FakeIdb()
+  vi.stubGlobal('navigator', { storage: { persist } })
+  vi.stubGlobal('addEventListener', (type: string, fn: () => void) => {
+    if (type === 'online') online = fn
+  })
+  kv = new Map()
+  hold = null
+  holdMatch = /$^/
+  heldRequests = 0
+  downloadsOffline = false
+  offlineMatch = null
+  removeFails = null
+  setFails = null
+  getFails = null
+  secretFails = false
+  secret = null
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, FI)
+  drive.put(`${FOLDER}/${REC}`, record('a'))
+  for (let i = 2; i <= 6; i++) drive.put(`${FOLDER}/goals/g${i}.json`, record('a', `g${i}`))
+})
+
+afterEach(async () => {
+  hold = null
+  try {
+    await host?.close()
+  } catch {
+    /* no host */
+  }
+  delete (globalThis as { indexedDB?: unknown }).indexedDB
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+// ---------------------------------------------------------------- probe tests of area H (review only – deleted after the run)
+import { codeFromRedirect } from '../../src/mobile/sync/auth'
+
+describe('H-1: start z przerwaną pierwszą kopią', () => {
+  async function brokenOff(): Promise<void> {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    downloadsOffline = true
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    await fs.promises.mkdir(MIRROR, { recursive: true })
+    await fs.promises.writeFile(`${MIRROR}/fi.json`, FI)
+    await new Promise((r) => setTimeout(r, 50))
+  }
+
+  it('startPhone wraca, zanim kopia się skończy (main.tsx montuje ekrany dopiero po nim) – dziś czeka na całą kopię', async () => {
+    await brokenOff()
+    downloadsOffline = false
+    // OneDrive slow (a big folder, Retry-After): the downloads of the resumed copy wait.
+    const release = holdRequests(/__download/)
+    let started = false
+    const starting = launch().then(() => {
+      started = true
+    })
+    await vi.waitFor(() => expect(heldRequests).toBeGreaterThan(0))
+    // The phase of the copy's screen is set…
+    expect(state().phase).toBe('first-sync')
+    await new Promise((r) => setTimeout(r, 200))
+    const startedWhileCopying = started
+    release()
+    await starting
+    expect(state().phase).toBe('ready')
+    // …but no screen can show it: the start (and so mount()) waits for the whole copy.
+    expect(startedWhileCopying).toBe(true)
+  })
+})
+
+describe('H-2 (RD A-6): /me nie odpowiada przy ponownym logowaniu', () => {
+  it('kontrola: inne konto przy zachowanym folderze – odmowa', async () => {
+    await connect()
+    drive.userId = 'user-2'
+    expect(await phone.signIn(CLIENT)).toBe(false)
+    expect(state().message).toMatch(/jest na koncie/)
+  })
+
+  it('inne konto, a /me przerwane siecią – logowanie przyjęte bez sprawdzenia konta (dziś przechodzi)', async () => {
+    await connect()
+    drive.userId = 'user-2'
+    offlineMatch = /^GET \S+\/me\?/
+    const ok = await phone.signIn(CLIENT)
+    const saved = JSON.parse(kv.get('fi.phone.auth') ?? 'null') as { accountId?: string; account?: string | null; refreshToken?: string } | null
+    const kept = saved ? { accountId: saved.accountId, account: saved.account, refreshToken: saved.refreshToken } : null
+    // What was stored: the other account's token under the first account's id (the next check compares with user-1).
+    console.info('H-2 stan po logowaniu:', JSON.stringify({ ok, kept, account: state().account, phase: state().phase }))
+    expect(ok).toBe(false)
+  })
+})
+
+describe('H-3 (RD A-5): błąd z adresu czytany przed state', () => {
+  it('obcy adres z error_description i złym state – komunikat powinien mówić o niepasującej odpowiedzi, nie obcy tekst', () => {
+    const foreign = 'financialintel://auth?error=x&error_description=' + encodeURIComponent('Konto zablokowane – zadzwoń pod 000 000 000') + '&state=obcy'
+    let message = ''
+    try {
+      codeFromRedirect(foreign, 'moj-state')
+    } catch (e) {
+      message = (e as Error).message
+    }
+    console.info('H-3 komunikat:', message)
+    expect(message).toMatch(/nie pasuje do tej próby/)
+  })
+})
+
+describe('H-5: folder FI wewnątrz folderu ICTTJ', () => {
+  it('telefon przyjmuje folder FI leżący w folderze ICTTJ i wysyła do niego zmiany (komputer odmawia – insideIctj)', async () => {
+    const NESTED = 'ICT Trade Journal/FinancialIntel'
+    drive.put('ICT Trade Journal/journal.json', '{}\n')
+    drive.put(`${NESTED}/fi.json`, FI)
+    drive.put(`${NESTED}/${REC}`, record('a'))
+    drive.guard('ICT Trade Journal')
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    const ok = await phone.chooseFolder(NESTED)
+    if (ok) {
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+      await settled()
+      await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+      await phone.syncNow()
+      await settled()
+    }
+    console.info('H-5:', JSON.stringify({ ok, phase: state().phase, writesInto: drive.writesInto }))
+    expect(ok).toBe(false)
+    expect(drive.writesInto).toEqual([])
+  })
+})

@@ -1,0 +1,195 @@
+// PROBE of verifier W6 (review only – deleted after the run). Z-1: a record removed on a computer and changed on the phone;
+// T-1 / S-3: what is left after a PUT that landed, answered 5xx and was tried again inside the client.
+import { beforeEach, describe, expect, it } from 'vitest'
+import { DataStore } from '../../src/main/datastore/store'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import type { Http } from '../../src/mobile/sync/http'
+import { MIRROR, SyncEngine } from '../../src/mobile/sync/engine'
+import { createDefaultSettings } from '@shared/defaults'
+import { newId } from '@shared/ids'
+import { detectConflictName, recordRelPath } from '@shared/paths'
+import { serializeRecord } from '@shared/records'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, goalSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
+import { FakeDrive } from './fakeGraph'
+
+const CREATED = '2026-01-01T00:00:00.000Z'
+const FOLDER = 'FinancialIntel'
+const NOW = new Date('2026-10-21T10:15:00.000Z')
+
+const tx = (over: Partial<Transaction> = {}): Transaction =>
+  transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: CREATED, updatedAt: CREATED, updatedBy: 'DOM-PC', date: '2026-03-16', accountId: MBANK_ACCOUNT_ID, amount: -5000, note: '', ...over })
+const goal = (over: Partial<Goal> = {}): Goal => goalSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: CREATED, updatedAt: CREATED, name: 'Wakacje', target: 500000, ...over })
+
+let drive: FakeDrive
+let vfs: Vfs
+let state: MemorySyncPersistence
+let rootId: string
+let store: DataStore
+let t: Transaction
+let rel: string
+
+async function engineFor(opts: { http?: Http; retries?: number } = {}): Promise<SyncEngine> {
+  const graph = new GraphClient({ http: opts.http ?? drive.http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: async () => undefined, retries: opts.retries })
+  const engine = new SyncEngine({ vfs, graph, state, rootId, apply: async (rels, write) => void (await store.applyExternal(rels, write)), now: () => NOW })
+  await engine.init()
+  return engine
+}
+
+const ids = async (): Promise<string[]> => (await store.snapshot()).records.transactions.map((e) => e.record.id)
+const copiesOnDrive = (): string[] => drive.files(FOLDER).filter((f) => f.includes('-telefon-'))
+
+beforeEach(async () => {
+  drive = new FakeDrive()
+  t = tx()
+  rel = recordRelPath('transactions', t)
+  drive.put(`${FOLDER}/fi.json`, serializeRecord('fi', createDefaultSettings(CREATED)))
+  drive.put(`${FOLDER}/${rel}`, serializeRecord('transactions', t))
+  // A second record of the year: its folder stays when the first one goes.
+  const other = tx({ amount: -1 })
+  drive.put(`${FOLDER}/${recordRelPath('transactions', other)}`, serializeRecord('transactions', other))
+  vfs = new Vfs(new MemoryPersistence(), { synced: (p) => p.startsWith(`${MIRROR}/`) })
+  await vfs.load()
+  useVfs(vfs)
+  state = new MemorySyncPersistence()
+  rootId = drive.find(FOLDER)!.id
+  // The first copy without the store, then the phone's store over the mirror (as `PhoneHost`).
+  const first = new SyncEngine({ vfs, graph: new GraphClient({ http: drive.http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: async () => undefined }), state, rootId, now: () => NOW })
+  await first.init()
+  await first.pull()
+  store = new DataStore(MIRROR, { machineName: 'iPhone' })
+  await store.open()
+})
+
+describe('W6 · Z-1: rekord usunięty na komputerze, zmieniony na telefonie', () => {
+  it('delta: rekord wraca na OneDrive pod swoją nazwą – bez kopii -telefon-, bez konfliktu, bez słowa w wyniku', async () => {
+    const engine = await engineFor()
+    // The phone, offline: the category of the operation changed (here: its note).
+    await store.saveRecord('transactions', { ...t, note: 'zmiana na telefonie' })
+    // The computer removes the operation (a duplicate after an import).
+    drive.remove(`${FOLDER}/${rel}`)
+    const pulled = await engine.pull()
+    const pushed = await engine.push()
+    // What a reader of the result (the scheduler, the status line) learns: nothing.
+    expect(pulled.copies).toEqual([])
+    expect(pushed.copies).toEqual([])
+    expect(pushed.failed).toEqual([])
+    // The record is back on OneDrive as a plain record with the phone's change; no copy beside it.
+    expect(JSON.parse(drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ id: t.id, amount: -5000, note: 'zmiana na telefonie' })
+    expect(copiesOnDrive()).toEqual([])
+    // The phone: the record counts, no conflict to say.
+    expect(await ids()).toContain(t.id)
+    expect((await store.snapshot()).conflicts).toEqual([])
+  })
+
+  it('pełna lista (link delty wygasł – 410): to samo – rekord wraca', async () => {
+    const engine = await engineFor()
+    await store.saveRecord('transactions', { ...t, note: 'zmiana na telefonie' })
+    drive.remove(`${FOLDER}/${rel}`)
+    drive.expireBefore = Number.MAX_SAFE_INTEGER
+    await engine.pull()
+    await engine.push()
+    expect(JSON.parse(drive.read(`${FOLDER}/${rel}`)!)).toMatchObject({ note: 'zmiana na telefonie' })
+    expect(copiesOnDrive()).toEqual([])
+  })
+
+  it('usunięty cały folder roku na komputerze: zmieniony rekord odtwarza folder i wraca sam', async () => {
+    const engine = await engineFor()
+    await store.saveRecord('transactions', { ...t, note: 'zmiana na telefonie' })
+    drive.remove(`${FOLDER}/transactions/2026`)
+    await engine.pull()
+    await engine.push()
+    expect(drive.files(FOLDER).filter((f) => f.startsWith('transactions/'))).toEqual([rel])
+    expect(await ids()).toEqual([t.id])
+  })
+
+  it('kontrola: rekord niezmieniony na telefonie znika razem z usunięciem na komputerze', async () => {
+    const engine = await engineFor()
+    drive.remove(`${FOLDER}/${rel}`)
+    await engine.pull()
+    await engine.push()
+    expect(drive.read(`${FOLDER}/${rel}`)).toBeNull()
+    expect(await ids()).not.toContain(t.id)
+  })
+
+  it('kontrola: zapis na telefonie tej samej treści (bez zmiany) nie wskrzesza rekordu', async () => {
+    const engine = await engineFor()
+    // The window saves the record as it is (no field changed): the store writes nothing, so nothing is „changed here”.
+    await store.saveRecord('transactions', { ...t })
+    const dirty = vfs.dirtyEntries().map((e) => e.path)
+    drive.remove(`${FOLDER}/${rel}`)
+    await engine.pull()
+    await engine.push()
+    // Said, not asserted either way: whether an identical save marks the file changed decides whether it comes back.
+    console.info('W6 Z-1 identyczny zapis – pliki zmienione na telefonie:', JSON.stringify(dirty), 'na OneDrive:', drive.read(`${FOLDER}/${rel}`) != null)
+  })
+})
+
+describe('W6 · T-1 / S-3: PUT doszedł, odpowiedź 5xx, ponowienie w kliencie – co zostaje użytkownikowi', () => {
+  /** The first PUT of `name` lands, its answer is a gateway's 504; `meanwhile` runs while the answer is on its way. */
+  const landedThen504 = (name: string, meanwhile: () => Promise<unknown>): Http => {
+    let done = false
+    return async (req) => {
+      const res = await drive.http(req)
+      if (!done && req.method === 'PUT' && req.url.includes(name)) {
+        done = true
+        await meanwhile()
+        return { status: 504, headers: {}, json: { error: { code: 'GatewayTimeout' } } }
+      }
+      return res
+    }
+  }
+
+  it('dziś: rekord cofnięty do pierwszej zmiany (telefon i OneDrive), druga zmiana tylko w kopii -telefon-; kopia idzie na OneDrive, magazyn telefonu liczy konflikt, komputer rozpozna kopię', async () => {
+    const g = goal()
+    const grel = recordRelPath('goals', g)
+    await store.saveRecord('goals', g)
+    await (await engineFor()).push()
+    await store.saveRecord('goals', { ...g, name: 'telefon 1' })
+    const engine = await engineFor({ http: landedThen504(`goals/${g.id}.json`, () => store.saveRecord('goals', { ...g, name: 'telefon 2' })) })
+    const pushed = await engine.push()
+    expect(pushed.copies).toHaveLength(1)
+    const copy = pushed.copies[0]!
+    // The record itself: back at the first change – here and on OneDrive.
+    const snap = await store.snapshot()
+    expect(snap.records.goals.find((e) => e.record.id === g.id)!.record.name).toBe('telefon 1')
+    expect(JSON.parse(drive.read(`${FOLDER}/${grel}`)!).name).toBe('telefon 1')
+    // The later change: kept in the copy; the phone's store counts one conflict (the status line's „konflikty: 1”).
+    expect(snap.conflicts).toHaveLength(1)
+    expect(snap.conflicts[0]).toMatchObject({ type: 'copy', source: 'zmiana z telefonu w tym samym czasie co na komputerze' })
+    expect((snap.conflicts[0]!.copy.record as Goal).name).toBe('telefon 2')
+    // The copy goes up with the next push: the computer's Synchronizacja lists it (the same name's rule – `detectConflictName`).
+    await engine.push()
+    expect(JSON.parse(drive.read(`${FOLDER}/${copy}`)!).name).toBe('telefon 2')
+    expect(detectConflictName(copy)).toMatchObject({ kind: 'goals', canonicalPath: grel, source: 'zmiana z telefonu w tym samym czasie co na komputerze' })
+  })
+
+  it('kierunek poprawki: bez ponowienia PUT w kliencie (retries 0) ten sam przebieg zdarzeń nie robi kopii – skrót `sent` wystarcza', async () => {
+    const g = goal()
+    const grel = recordRelPath('goals', g)
+    await store.saveRecord('goals', g)
+    await (await engineFor()).push()
+    await store.saveRecord('goals', { ...g, name: 'telefon 1' })
+    const engine = await engineFor({ retries: 0, http: landedThen504(`goals/${g.id}.json`, () => store.saveRecord('goals', { ...g, name: 'telefon 2' })) })
+    // The 5xx stops this push (as a lost answer would); the next run sends the later change over the phone's own version.
+    await expect(engine.push()).rejects.toMatchObject({ status: 504 })
+    const again = await engine.push()
+    expect(again.copies).toEqual([])
+    expect(copiesOnDrive()).toEqual([])
+    expect(JSON.parse(drive.read(`${FOLDER}/${grel}`)!).name).toBe('telefon 2')
+    expect((await store.snapshot()).conflicts).toEqual([])
+  })
+
+  it('plan miesiąca (jeden plik na miesiąc, zapisywany przy każdej kopercie): ta sama fałszywa kopia', async () => {
+    const month = { schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: CREATED, updatedAt: CREATED, month: '2026-10', salary: 100000, note: '' }
+    const saved = await store.saveRecord('months', month as never)
+    await (await engineFor()).push()
+    await store.saveRecord('months', { ...saved.entry.record, salary: 200000 } as never)
+    const engine = await engineFor({ http: landedThen504('2026-10.json', () => store.saveRecord('months', { ...saved.entry.record, salary: 300000 } as never)) })
+    const pushed = await engine.push()
+    expect(pushed.copies).toEqual(['months/2026-10-telefon-20261021T101500Z.json'])
+    expect(JSON.parse(drive.read(`${FOLDER}/months/2026-10.json`)!).salary).toBe(200000)
+  })
+})

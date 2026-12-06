@@ -1,0 +1,488 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { startPhoneServer, type PhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+import { FOLDER, KIOSK, seedRich } from './seed'
+
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+let srv: PhoneServer
+let DIR = ''
+const audits: Record<string, unknown> = {}
+
+test.beforeEach(async ({ page }, info) => {
+  DIR = join('/tmp/przeglad/x/shots', info.project.name)
+  mkdirSync(DIR, { recursive: true })
+  srv = await startPhoneServer()
+  await page.addInitScript((cfg) => {
+    ;(window as any).__FI_PHONE_TEST__ = cfg
+  }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-test' })
+  page.on('pageerror', (e) => console.error('pageerror', String(e)))
+})
+test.afterEach(async ({}, info) => {
+  writeFileSync(join(DIR, `audit-${info.title.split(' ')[0]}.json`), JSON.stringify(audits, null, 1))
+  for (const k of Object.keys(audits)) delete audits[k]
+  await srv.close()
+})
+
+async function audit(page: Page) {
+  return page.evaluate(() => {
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const main = document.querySelector('main')
+    const mr = main?.getBoundingClientRect()
+    const vis = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) return false
+      const cs = getComputedStyle(el)
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false
+      return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw
+    }
+    const label = (el: Element) => `${el.tagName.toLowerCase()}[${el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? ''}] "${(el.textContent ?? '').trim().slice(0, 30)}"`
+    const small: string[] = []
+    for (const el of Array.from(document.querySelectorAll('button, a, input, select, textarea, summary, [role=button], [role=tab], [role=radio], [role=switch], [role=checkbox]'))) {
+      if (!vis(el)) continue
+      const r = el.getBoundingClientRect()
+      if (r.width < 43.5 || r.height < 43.5) small.push(`${label(el)} ${Math.round(r.width)}x${Math.round(r.height)}${el.hasAttribute('data-dense') ? ' dense' : ''}`)
+    }
+    const tiny = new Set<string>()
+    const wide: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT)
+    for (let n = walker.nextNode() as Element | null; n; n = walker.nextNode() as Element | null) {
+      if (!vis(n)) continue
+      const hasText = Array.from(n.childNodes).some((c) => c.nodeType === 3 && (c.textContent ?? '').trim().length > 0)
+      if (hasText) {
+        const fs = parseFloat(getComputedStyle(n).fontSize)
+        if (fs < 11) tiny.add(`${fs}px ${label(n)}`)
+      }
+      const r = n.getBoundingClientRect()
+      if (r.right > vw + 1 && r.left < vw) {
+        let p: Element | null = n.parentElement
+        let scrolled = false
+        while (p) {
+          const ox = getComputedStyle(p).overflowX
+          if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') { scrolled = true; break }
+          p = p.parentElement
+        }
+        if (!scrolled) wide.push(`${label(n)} right=${Math.round(r.right)}`)
+      }
+    }
+    const KEYS = /Ctrl|Esc\b|Enter|Shift|Kliknij|kliknij|przeciąg|Przeciąg|dwuklik|Dwuklik|myszk|PPM|najedź|Najedź|F1\b|Alt\+/
+    const keys: string[] = []
+    for (const line of (document.body.innerText ?? '').split('\n')) if (KEYS.test(line)) keys.push(line.trim().slice(0, 140))
+    for (const el of Array.from(document.querySelectorAll('[title]'))) { const t = el.getAttribute('title')!; if (KEYS.test(t) && vis(el)) keys.push(`title(${el.tagName.toLowerCase()}): ${t.slice(0, 120)}`) }
+    return { keys: Array.from(new Set(keys)).slice(0, 12), vw, vh, mainTop: mr ? Math.round(mr.top) : null, mainH: mr ? Math.round(mr.height) : null, mainScrollH: main?.scrollHeight ?? null, docScrollW: document.documentElement.scrollWidth, small: small.slice(0, 40), tiny: Array.from(tiny).slice(0, 25), wide: wide.slice(0, 15) }
+  })
+}
+
+async function snap(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(250)
+  await page.screenshot({ animations: 'disabled', path: join(DIR, `${name}.png`) })
+  audits[name] = await audit(page)
+}
+
+/** The screen from its top, then scrolled by most of a screen until the end (at most `max` shots). */
+async function scrollShots(page: Page, name: string, max = 5): Promise<void> {
+  await snap(page, `${name}-1`)
+  for (let i = 2; i <= max; i++) {
+    const more = await page.evaluate(() => {
+      const root = document.querySelector('main')!
+      const all = [root, ...Array.from(root.querySelectorAll('*'))].filter((e) => e.scrollHeight > e.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > 150)
+      for (const m of all) {
+        const before = m.scrollTop
+        m.scrollTop = before + Math.round(m.clientHeight * 0.85)
+        if (m.scrollTop > before + 5) return true
+      }
+      return false
+    })
+    if (!more) break
+    await snap(page, `${name}-${i}`)
+  }
+  await page.evaluate(() => { const r = document.querySelector('main')!; for (const e of [r, ...Array.from(r.querySelectorAll('*'))]) if (e.scrollTop) e.scrollTop = 0 })
+}
+
+async function connect(page: Page): Promise<void> {
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+}
+const more = async (page: Page, item: string) => {
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId(item).click()
+}
+const step = async (name: string, fn: () => Promise<void>) => {
+  try { await fn() } catch (e) { console.error(`STEP FAILED ${name}: ${String(e).split('\n')[0]}`) }
+}
+
+test('a-polaczenie', async ({ page }) => {
+  seedRich(srv.drive)
+  await page.goto(`${srv.url}/index.html`)
+  await expect(page.getByTestId('phone-signin')).toBeVisible()
+  await snap(page, 'a1-logowanie')
+  await page.getByTestId('phone-signin').click()
+  await snap(page, 'a2-logowanie-puste-id')
+  await page.getByTestId('phone-client-id').fill('zly-identyfikator')
+  await page.getByTestId('phone-signin').click()
+  await snap(page, 'a3-logowanie-zle-id')
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await expect(page.getByTestId('phone-folder')).toBeVisible()
+  await snap(page, 'a4-folder')
+  await page.getByTestId('phone-folder').fill('NieMaTakiego')
+  await page.getByTestId('phone-folder-connect').click()
+  await page.waitForTimeout(1500)
+  await snap(page, 'a5-folder-zly')
+  await step('signout link', async () => {
+    await page.getByTestId('phone-signout').click()
+    await page.waitForTimeout(500)
+    await snap(page, 'a6-folder-po-wyloguj')
+    await page.getByTestId('phone-client-id').fill(CLIENT)
+    await page.getByTestId('phone-signin').click()
+  })
+  await page.getByTestId('phone-folder').fill(FOLDER)
+  srv.drive.offline = true
+  await page.getByTestId('phone-folder-connect').click()
+  await page.waitForTimeout(2500)
+  await snap(page, 'a7-folder-bez-sieci')
+  srv.drive.offline = false
+  await step('retry', async () => {
+    if (await page.getByTestId('phone-retry').isVisible().catch(() => false)) await page.getByTestId('phone-retry').click()
+    else await page.getByTestId('phone-folder-connect').click()
+  })
+  await expect(page.getByTestId('page-bridge')).toBeVisible({ timeout: 30_000 })
+  await snap(page, 'a8-po-polaczeniu')
+})
+
+test('b-mostek-wpis', async ({ page }) => {
+  seedRich(srv.drive)
+  await connect(page)
+  await scrollShots(page, 'b1-mostek', 7)
+  await step('hide amounts', async () => {
+    await page.getByTestId('phone-hide-amounts').click()
+    await snap(page, 'b2-mostek-ukryte-kwoty')
+    await page.getByTestId('phone-hide-amounts').click()
+  })
+  await step('tip', async () => {
+    const t = page.locator('main [title]').first()
+    await t.click({ force: true })
+    await snap(page, 'b3-podpowiedz')
+  })
+  await step('quick', async () => {
+    await page.getByTestId('phone-nav-quick').click()
+    const sheet = page.getByTestId('phone-quick-sheet')
+    await expect(sheet).toHaveAttribute('data-open', '1')
+    await snap(page, 'b4-wpis-pusty')
+    await sheet.getByTestId('quick-save').click()
+    await snap(page, 'b5-wpis-zapis-pusty')
+    await sheet.getByTestId('quick-amount').fill('12,50')
+    await sheet.getByTestId('quick-counterparty').fill('Żabka')
+    await snap(page, 'b6-wpis-wypelniony')
+    await page.evaluate(() => { const s = document.querySelector('[data-testid=phone-quick-sheet]')!; const sc = Array.from(s.querySelectorAll('*')).find((e) => e.scrollHeight > e.clientHeight + 20 && getComputedStyle(e).overflowY !== 'visible'); if (sc) sc.scrollTop = 9999 })
+    await snap(page, 'b7-wpis-dol')
+    await step('foreign', async () => {
+      await sheet.getByTestId('quick-foreign-open').click()
+      await snap(page, 'b8-wpis-waluta')
+    })
+    await sheet.getByTestId('quick-save').click()
+    await page.waitForTimeout(600)
+    await snap(page, 'b9-wpis-po-zapisie')
+    if (await sheet.getByTestId('quick-night-ok').isVisible().catch(() => false)) {
+      await sheet.getByTestId('quick-log-note').fill('test nocny')
+      await sheet.getByTestId('quick-night-ok').check()
+      await sheet.getByTestId('quick-save').click()
+      await page.waitForTimeout(600)
+      await snap(page, 'b9b-wpis-po-zapisie')
+    }
+  })
+})
+
+test('c-operacje', async ({ page }) => {
+  seedRich(srv.drive)
+  await connect(page)
+  await page.getByTestId('phone-nav-operations').click()
+  await expect(page.getByTestId('page-operations')).toBeVisible()
+  await scrollShots(page, 'c1-operacje', 2)
+  await step('prev month', async () => {
+    await page.getByTestId('operations-prev-month').click()
+    await page.getByTestId('operations-prev-month').click()
+    await scrollShots(page, 'c2-operacje-2-mies-temu', 2)
+    await page.getByTestId('operations-next-month').click()
+    await page.getByTestId('operations-next-month').click()
+  })
+  await step('filters', async () => {
+    await page.getByTestId('phone-operations-filters').click()
+    await snap(page, 'c3-filtry')
+    await page.evaluate(() => { const d = document.querySelector('[data-testid=phone-filters]'); const sc = d && [d, ...Array.from(d.querySelectorAll('*'))].find((e) => e.scrollHeight > e.clientHeight + 20); if (sc) sc.scrollTop = 9999 })
+    await snap(page, 'c3b-filtry-dol')
+    await page.getByTestId('phone-filters-done').click()
+  })
+  await step('search', async () => {
+    await page.getByTestId('operations-search').fill('kiosk')
+    await snap(page, 'c4-szukaj')
+    await page.getByTestId('operations-search').fill('zzzz')
+    await snap(page, 'c4b-szukaj-nic')
+    await page.getByTestId('operations-search').fill('')
+  })
+  await step('pick', async () => {
+    await page.getByTestId('phone-operations-pick').click()
+    await page.getByTestId('operation-row').first().click()
+    await page.getByTestId('operation-row').nth(1).click()
+    await snap(page, 'c5-zaznaczanie')
+    await page.getByTestId('phone-operations-pick').click()
+  })
+  await step('editor', async () => {
+    await page.getByTestId('operation-row').filter({ hasText: 'Kiosk' }).first().click()
+    await expect(page.getByTestId('phone-operation')).toBeVisible()
+    await scrollShots(page, 'c6-edycja', 4)
+    await page.getByTestId('phone-operation-back').click()
+  })
+  await step('new', async () => {
+    await page.getByTestId('operation-new').click()
+    await page.waitForTimeout(400)
+    await scrollShots(page, 'c7-nowa', 3)
+  })
+})
+
+test('d-meldunki', async ({ page }) => {
+  seedRich(srv.drive, { ictj: true })
+  await connect(page)
+  await page.waitForTimeout(3000)
+  await page.getByTestId('phone-nav-inbox').click()
+  await expect(page.getByTestId('page-inbox')).toBeVisible()
+  await scrollShots(page, 'd1-meldunki', 4)
+  await step('pairs', async () => {
+    await page.getByRole('button', { name: /Połącz/ }).first().click()
+    await page.waitForTimeout(400)
+    await scrollShots(page, 'd2-pary', 2)
+  })
+  await step('dups', async () => {
+    await page.getByTestId('phone-nav-inbox').click()
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('x')));
+    await page.getByRole('button', { name: /Pokaż i scal/ }).first().click()
+    await page.waitForTimeout(400)
+    await scrollShots(page, 'd3-duplikaty', 2)
+  })
+})
+
+test('e-wiecej-ekrany', async ({ page }) => {
+  seedRich(srv.drive, { ictj: true })
+  await connect(page)
+  await page.getByTestId('phone-nav-more').click()
+  await snap(page, 'e0-wiecej')
+  for (const [item, name, n] of [['phone-more-month', 'e1-plan', 6], ['phone-more-radar', 'e2-radar', 6], ['phone-more-cargo', 'e3-ladownia', 5], ['phone-more-starmap', 'e4-mapa', 5], ['phone-more-command', 'e5-dowodztwo', 7], ['phone-more-intel', 'e6-wywiad', 6]] as const) {
+    await step(name, async () => {
+      await more(page, item)
+      await page.waitForTimeout(700)
+      await scrollShots(page, name, n)
+    })
+  }
+  await step('cargo editor', async () => {
+    await more(page, 'phone-more-cargo')
+    await page.locator('[data-testid="cargo-row"]').first().click()
+    await expect(page.getByTestId('cargo-editor')).toBeVisible()
+    await snap(page, 'e3a-ladownia-edycja')
+    await page.getByTestId('cargo-editor-close').click()
+    await page.getByTestId('cargo-add').click()
+    await snap(page, 'e3b-ladownia-nowy')
+    await page.getByTestId('cargo-new-close').click()
+  })
+  await step('starmap sheets', async () => {
+    await more(page, 'phone-more-starmap')
+    await page.getByTestId('starmap-new-open').click()
+    await snap(page, 'e4a-mapa-nowy-cel')
+    await page.getByTestId('starmap-new-close').click()
+    await page.locator('[data-testid="starmap-goal"]').first().getByTestId('starmap-archive').click()
+    await snap(page, 'e4b-mapa-archiwizacja')
+  })
+})
+
+test('f-wywiad-zakladki', async ({ page }) => {
+  seedRich(srv.drive)
+  await connect(page)
+  await more(page, 'phone-more-intel')
+  await page.waitForTimeout(600)
+  const tabs = await page.locator('[data-testid^="intel-tab-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!))
+  console.log('intel tabs', tabs.join(','))
+  for (const t of tabs) {
+    await step(t, async () => {
+      await page.getByTestId(t).click()
+      await page.waitForTimeout(500)
+      await scrollShots(page, `f-${t}`, 4)
+    })
+  }
+})
+
+test('g-ustawienia', async ({ page }) => {
+  seedRich(srv.drive, { ictj: true })
+  await connect(page)
+  await more(page, 'phone-more-budget-settings')
+  await snap(page, 'g1-ustawienia-okret')
+  for (const t of ['accounts', 'categories', 'layers', 'household']) {
+    await step(t, async () => {
+      await page.getByTestId(`settings-tab-${t}`).click()
+      await page.waitForTimeout(300)
+      await scrollShots(page, `g2-ustawienia-${t}`, 4)
+    })
+  }
+  await more(page, 'phone-nav-settings')
+  await page.waitForTimeout(1500)
+  await scrollShots(page, 'g3-telefon', 5)
+  await step('signout', async () => {
+    await page.getByTestId('phone-signout').scrollIntoViewIfNeeded()
+    await page.getByTestId('phone-signout').click()
+    await snap(page, 'g4-telefon-wyloguj')
+    await page.getByTestId('phone-signout-cancel').click()
+  })
+  await step('text size', async () => {
+    const pick = page.getByTestId('phone-text-size-pick')
+    await pick.scrollIntoViewIfNeeded()
+    await snap(page, 'g5-rozmiar-tekstu')
+    const tag = await pick.evaluate((e) => e.tagName)
+    if (tag === 'SELECT') {
+      const opts = await pick.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))
+      await pick.selectOption(opts[opts.length - 1]!)
+    } else await pick.locator('button, [role=radio]').last().click()
+    await page.waitForTimeout(400)
+    await scrollShots(page, 'g6-telefon-130', 3)
+    await page.getByTestId('phone-nav-bridge').click()
+    await scrollShots(page, 'g7-mostek-130', 4)
+    await page.getByTestId('phone-nav-operations').click()
+    await snap(page, 'g8-operacje-130')
+    await page.getByTestId('phone-nav-quick').click()
+    await snap(page, 'g9-wpis-130')
+    await page.getByTestId('quick-close').click()
+    await more(page, 'phone-more-cargo')
+    await snap(page, 'g10-ladownia-130')
+    await more(page, 'phone-more-month')
+    await snap(page, 'g11-plan-130')
+    await page.getByTestId('phone-nav-more').click()
+    await snap(page, 'g12-wiecej-130')
+  })
+})
+
+test('h-dokowanie', async ({ page }) => {
+  seedRich(srv.drive, { ictj: true })
+  await connect(page)
+  const panel = page.getByTestId('bridge-docking')
+  const rows = panel.getByTestId('docking-row')
+  await expect(rows).toHaveCount(3, { timeout: 30_000 })
+  await panel.scrollIntoViewIfNeeded()
+  await snap(page, 'h1-mostek-dokowanie')
+  await rows.filter({ hasText: '1 000,00' }).click()
+  const sheet = page.getByTestId('docking-dialog')
+  await expect(sheet).toBeVisible()
+  await snap(page, 'h2-arkusz')
+  await step('hull', async () => {
+    const hull = sheet.getByTestId('docking-hull')
+    await hull.click()
+    await hull.fill('100')
+    await hull.press('Enter')
+    await snap(page, 'h3-arkusz-podzial')
+  })
+  await page.getByTestId('docking-dialog-close').click()
+  await step('wallet', async () => {
+    await rows.filter({ hasText: '500,00' }).click()
+    await snap(page, 'h4-arkusz-portfel')
+    await page.getByTestId('docking-dialog-close').click()
+  })
+  await step('fresh', async () => {
+    await rows.filter({ hasText: '300,00' }).click()
+    await page.waitForTimeout(300)
+    await snap(page, 'h5-arkusz-czeka')
+    if (await page.getByTestId('docking-dialog-close').isVisible().catch(() => false)) await page.getByTestId('docking-dialog-close').click()
+  })
+  await page.getByTestId('phone-nav-inbox').click()
+  await snap(page, 'h6-meldunki-dok')
+  await more(page, 'phone-nav-settings')
+  await page.getByTestId('phone-ictj').scrollIntoViewIfNeeded()
+  await snap(page, 'h7-telefon-ictj')
+  await step('change', async () => {
+    await page.getByTestId('phone-ictj-change').click()
+    await snap(page, 'h8-telefon-ictj-zmien')
+  })
+})
+
+test('i-komunikaty', async ({ page }) => {
+  seedRich(srv.drive)
+  await connect(page)
+  // offline
+  srv.drive.offline = true
+  await step('offline entry', async () => {
+    await page.getByTestId('phone-nav-operations').click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Kiosk' }).first().click()
+    const ed = page.getByTestId('phone-operation')
+    await ed.getByTestId('operation-amount').fill('19,50')
+    await ed.getByTestId('operation-amount').press('Tab')
+    await page.getByTestId('phone-operation-back').click()
+  })
+  await more(page, 'phone-nav-settings')
+  await page.getByTestId('phone-sync-now').click()
+  await page.waitForTimeout(1500)
+  await snap(page, 'i1-offline-telefon')
+  await page.getByTestId('phone-nav-bridge').click()
+  await snap(page, 'i2-offline-mostek')
+  // a computer changes the same record meanwhile
+  await step('conflict', async () => {
+    const f = srv.drive.files(FOLDER).find((x) => x.includes(KIOSK))!
+    const rec = JSON.parse(srv.drive.read(`${FOLDER}/${f}`)!)
+    srv.drive.put(`${FOLDER}/${f}`, `${JSON.stringify({ ...rec, amount: -2500, note: 'z komputera', updatedAt: new Date(Date.now() + 1000).toISOString(), updatedBy: 'DOM-PC' }, null, 2)}\n`)
+    srv.drive.offline = false
+    await more(page, 'phone-nav-settings')
+    await page.getByTestId('phone-sync-now').click()
+    await page.waitForTimeout(4000)
+    await snap(page, 'i3-po-konflikcie-telefon')
+    await page.getByTestId('phone-nav-bridge').click()
+    await page.waitForTimeout(500)
+    await snap(page, 'i4-po-konflikcie-mostek')
+    console.log('conflict files', srv.drive.files(FOLDER).filter((x) => x.includes(KIOSK) || /IPHONE|iPhone/.test(x)).join(' | '))
+    console.log('ship line', await page.getByTestId('phone-ship').textContent())
+  })
+  // expired sign-in
+  await step('auth', async () => {
+    srv.drive.offline = true
+    await page.getByTestId('phone-nav-quick').click()
+    const sheet = page.getByTestId('phone-quick-sheet')
+    await sheet.getByTestId('quick-amount').fill('19,99')
+    await sheet.getByTestId('quick-counterparty').fill('Apteka')
+    await sheet.getByTestId('quick-save').click()
+    await page.waitForTimeout(500)
+    if (await sheet.getByTestId('quick-night-ok').isVisible().catch(() => false)) {
+      await sheet.getByTestId('quick-log-note').fill('test')
+      await sheet.getByTestId('quick-night-ok').check()
+      await sheet.getByTestId('quick-save').click()
+    }
+    srv.drive.token = 'token-2'
+    srv.drive.refresh.clear()
+    srv.drive.offline = false
+    await more(page, 'phone-nav-settings')
+    await page.getByTestId('phone-sync-now').click()
+    await expect(page.getByTestId('phone-sync')).toHaveAttribute('data-state', 'auth')
+    await snap(page, 'i5-wygaslo-telefon')
+    await page.getByTestId('phone-nav-bridge').click()
+    await snap(page, 'i6-wygaslo-mostek')
+    srv.drive.userId = 'user-2'
+    await page.getByTestId('phone-signin-again').first().click()
+    await page.waitForTimeout(1500)
+    await snap(page, 'i7-wygaslo-inne-konto')
+  })
+})
+
+test('j-pusty-budzet', async ({ page }) => {
+  // A folder with no budget started: what the phone says.
+  const { seedDrive } = await import('/home/claude/FinancialIntel/tests/e2e-mobile/server')
+  seedDrive(srv.drive, FOLDER, {})
+  await connect(page)
+  await snap(page, 'j1-mostek-bez-budzetu')
+  await page.getByTestId('phone-nav-operations').click()
+  await snap(page, 'j2-operacje-puste')
+  await page.getByTestId('phone-nav-inbox').click()
+  await snap(page, 'j3-meldunki-puste')
+  for (const [item, name] of [['phone-more-month', 'j4-plan'], ['phone-more-cargo', 'j5-ladownia'], ['phone-more-starmap', 'j6-mapa'], ['phone-more-command', 'j7-dowodztwo'], ['phone-more-intel', 'j8-wywiad'], ['phone-more-radar', 'j9-radar']] as const) {
+    await step(name, async () => {
+      await more(page, item)
+      await page.waitForTimeout(400)
+      await snap(page, name)
+    })
+  }
+})

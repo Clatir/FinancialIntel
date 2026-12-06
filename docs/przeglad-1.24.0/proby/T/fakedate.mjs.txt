@@ -1,0 +1,12 @@
+// Shift the clock of a process to FI_FAKE_NOW (ISO) – the time then runs on from it. Probe for date bombs in tests.
+const target = Date.parse(process.env.FI_FAKE_NOW)
+if (Number.isFinite(target)) {
+  const RealDate = Date
+  const offset = target - RealDate.now()
+  const realNow = RealDate.now.bind(RealDate)
+  class FakeDate extends RealDate {
+    constructor(...a) { if (a.length === 0) super(realNow() + offset); else super(...a) }
+    static now() { return realNow() + offset }
+  }
+  globalThis.Date = FakeDate
+}
