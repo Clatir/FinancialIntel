@@ -27,8 +27,9 @@ je w kodzie; poprawka zawsze z testem (lista do wdrożenia: `docs/postep.md`, ko
   i ekrany telefonu (`app/`); ekrany komputera dostosowują się przez `CompactContext` (`components/compact.ts`).
 - Moduły Node telefonu (`node/` – `fs`, `path`, `crypto`) przez aliasy `scripts/mobile-aliases.mjs` (build i projekt
   Vitest `mobile`); magazyn komputera bez zmian nad `MIRROR` (`/fi`).
-- Folder ICTTJ na telefonie (IP15, jeśli będzie): tylko pobieranie `payouts/` i `forecasts/`, nigdy zapis – granica
-  z CLAUDE.md obowiązuje także tu. Test, że `push` plików ICTTJ nie obejmuje. RD P-17 / P-18: kod bez `.history` brał
+- Folder ICTTJ na telefonie (IP15, od 1.24.0 – `ictj.md`, sekcja „Telefon”): tylko pobieranie `payouts/` i `forecasts/`,
+  nigdy zapis – granica z CLAUDE.md obowiązuje także tu; testy, że `push` plików ICTTJ nie obejmuje i że żadne zapytanie
+  nie pisze w folderze ICTTJ (`FakeDrive.guard`). RD P-17 / P-18: kod bez `.history` brał
   brak historii za pustą (przywracał celowo usunięte), sprzątanie załączników zostawiało sieroty.
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
 - **Kod dla iOS 16 (T569):** telefon bundluje `src/renderer`, `src/shared` i część `src/main` z `target: 'safari16'`;

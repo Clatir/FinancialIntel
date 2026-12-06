@@ -153,6 +153,107 @@ export function parseIctjForecast(raw: unknown): { forecast: IctjForecast | null
   return { forecast: { id: f.id, name: f.name, currency: f.currency, goals, updatedAt: f.updatedAt }, schemaVersion: f.schemaVersion }
 }
 
+/** What one scenario's file held (`parseIctjForecast`). */
+export type ParsedForecast = ReturnType<typeof parseIctjForecast>
+
+/** A payout or a scenario is a few kilobytes; anything far bigger is not one (the computer's and the phone's reading). */
+export const ICTJ_MAX_FILE_BYTES = 2 * 1024 * 1024
+
+/** The warning of a read that failed after a good one (B73): the good one stays, with it. */
+export const ICTJ_LAST_READ_FAILED = 'Ostatni odczyt folderu ICTTJ nieudany – FI pokazuje poprzedni:'
+
+/** One file of `payouts/` as read: its path in the folder, the id of its name, what it held – null: not readable. */
+export interface IctjPayoutRead {
+  path: string
+  id: string
+  parsed: ParsedPayout | null
+}
+
+/** One file of `forecasts/` as read – null: not readable. */
+export interface IctjForecastRead {
+  path: string
+  parsed: ParsedForecast | null
+}
+
+/**
+ * One entry per id (B71): an entry moved by a change of its date sits in two files while OneDrive brings the change – the
+ * newer one counts (`updatedAt`, none = oldest), then the one of the smaller path, as ICTTJ itself resolves it.
+ */
+function oneEntryPerId(found: ReadonlyArray<{ entry: IctjEntry; path: string }>): { entries: IctjEntry[]; twice: Array<{ left: string; kept: string }> } {
+  const best = new Map<string, { entry: IctjEntry; path: string }>()
+  // The files left out (the older of each pair) – the warning names them, with the one taken (DO sp. 7).
+  const left: Array<{ id: string; path: string }> = []
+  for (const x of found) {
+    const cur = best.get(x.entry.id)
+    if (!cur) {
+      best.set(x.entry.id, x)
+      continue
+    }
+    const a = x.entry.updatedAt ?? ''
+    const b = cur.entry.updatedAt ?? ''
+    if (a > b || (a === b && x.path < cur.path)) {
+      best.set(x.entry.id, x)
+      left.push({ id: x.entry.id, path: cur.path })
+    } else left.push({ id: x.entry.id, path: x.path })
+  }
+  return { entries: [...best.values()].map((x) => x.entry), twice: left.map((l) => ({ left: l.path, kept: best.get(l.id)!.path })) }
+}
+
+/**
+ * The snapshot of an ICTTJ folder whose files were read (T605): the computer's reader (`main/ictj/reader.ts` – the disk) and
+ * the phone's copy (`mobile/ictj/copy.ts` – OneDrive) give it the same files in the same order (the years and the names
+ * sorted) and get the same entries, scenarios and warnings. `forecastsUnlisted` – the scenarios' folder not listed (its
+ * problem, said as a warning); `complete` – every folder of the payouts listed (B21).
+ */
+export function ictjSnapshotOf(
+  base: { dir: string; readAt: string },
+  payouts: readonly IctjPayoutRead[],
+  forecastFiles: readonly IctjForecastRead[],
+  o: { complete: boolean; forecastsUnlisted?: string | null }
+): IctjSnapshot {
+  const found: Array<{ entry: IctjEntry; path: string }> = []
+  const problems: string[] = []
+  // Read with a remark (DO sp. 7): a pool of a newer ICTTJ – the entry docks the usual way, its file is not left out.
+  const remarks: string[] = []
+  // The payouts not read (their ids from the files' names): no entry of them is deleted (B21).
+  const unread: string[] = []
+  let newest = 0
+  for (const r of payouts) {
+    const p = r.parsed
+    if (!p) {
+      unread.push(r.id)
+      problems.push(`${r.path}: nieczytelny plik`)
+      continue
+    }
+    newest = Math.max(newest, p.schemaVersion)
+    if (p.entry) found.push({ entry: p.entry, path: r.path })
+    else if (p.problem) unread.push(r.id)
+    if (p.problem) (p.entry ? remarks : problems).push(`${r.path}: ${p.problem}`)
+  }
+  // The scenarios not listed: their goals stay as they are (no scenario to follow changes nothing) – a warning.
+  if (o.forecastsUnlisted) problems.push(o.forecastsUnlisted)
+  const forecasts: IctjForecast[] = []
+  for (const r of forecastFiles) {
+    const f = r.parsed
+    if (!f) {
+      problems.push(`${r.path}: nieczytelny plik`)
+      continue
+    }
+    newest = Math.max(newest, f.schemaVersion)
+    if (f.forecast) forecasts.push(f.forecast)
+    else problems.push(`${r.path}: nieczytelny scenariusz`)
+  }
+  const warnings: string[] = []
+  if (newest > ICTJ_KNOWN_SCHEMA) warnings.push(`ICTTJ zapisał dane w nowszym formacie (wersja ${newest}) – FI czyta pola, które zna; zaktualizuj Financial Intel.`)
+  if (problems.length) warnings.push(`Pominięte pliki ICTTJ (${problems.length}): ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? '; …' : ''}`)
+  if (remarks.length) warnings.push(`Wpisy ICTTJ z nieznaną pulą (${remarks.length}) – FI je czyta: ${remarks.slice(0, 3).join('; ')}${remarks.length > 3 ? '; …' : ''}`)
+  const { entries, twice } = oneEntryPerId(found)
+  // The file FI takes and the one it leaves out (DO sp. 7): never only the older one's path after „bierze nowszy”.
+  if (twice.length) warnings.push(`Wpis ICTTJ w dwóch plikach (konflikt do rozstrzygnięcia w ICTTJ → Synchronizacja) – FI bierze nowszy, pomija: ${twice.slice(0, 3).map((t) => `${t.left} (bierze ${t.kept})`).join('; ')}${twice.length > 3 ? '; …' : ''}`)
+  entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  return { dir: base.dir, entries, forecasts, warnings, readAt: base.readAt, status: 'ok', message: null, unread, complete: o.complete }
+}
+
 /** The scenario whose goals FI shows: the one chosen in the settings, else the one changed last in ICTTJ. */
 export function chosenForecast(forecasts: readonly IctjForecast[], chosenId: string | null): IctjForecast | null {
   if (chosenId) return forecasts.find((f) => f.id === chosenId) ?? null

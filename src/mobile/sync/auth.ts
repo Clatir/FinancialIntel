@@ -111,10 +111,20 @@ export function refreshTokens(http: Http, tokenUrl: string, clientId: string, re
 /** Renew this long before the access token expires. */
 const MARGIN_MS = 5 * 60_000
 
-/** The access token for Graph: kept while valid, renewed with the refresh token (the new refresh token kept). */
+/**
+ * The access token for Graph: kept while valid, renewed with the refresh token (the new refresh token kept).
+ *
+ * The review R1 of 1.24.0: signing out (`forget`) ends every renewal begun before it – its answer neither becomes the token nor
+ * writes the store (else a renewal an ICTTJ read began writes the sign-in back after it was removed); a write of the store already
+ * under way is waited for, so the removal comes after it.
+ */
 export class TokenSource {
   private tokens: Tokens | null = null
   private renewing: Promise<boolean> | null = null
+  /** Bumped by `forget` and `adopt`: a renewal of an earlier one changes nothing. */
+  private generation = 0
+  /** The store's write of a renewed refresh token under way (`forget` waits for it). */
+  private writing: Promise<void> | null = null
 
   constructor(
     private readonly http: Http,
@@ -123,8 +133,14 @@ export class TokenSource {
     private readonly now: () => number = Date.now
   ) {}
 
-  /** Signed in now (a code exchanged): kept. */
+  /**
+   * Signed in now (a code exchanged): kept. A renewal begun before (with the sign-in that expired) changes nothing of it – neither the
+   * token nor the store; a write of the store it began is waited for, so this one comes after it (review of the whole phone, 1.24.0).
+   */
   async adopt(clientId: string, tokens: Tokens, account: string | null, accountId: string | null = null): Promise<void> {
+    this.generation++
+    this.renewing = null
+    await this.writing?.catch(() => undefined)
     this.tokens = tokens
     await this.store.set({ clientId, refreshToken: tokens.refreshToken, account, accountId })
   }
@@ -137,26 +153,49 @@ export class TokenSource {
 
   /** A new access token; false = the refresh token no longer works (sign in again). Network and server errors are thrown. */
   renew(): Promise<boolean> {
-    this.renewing ??= (async () => {
+    if (this.renewing) return this.renewing
+    const generation = this.generation
+    // Signed out meanwhile: nothing of this renewal kept – a token only if one came since (none after a sign-out).
+    const stale = (): boolean => generation !== this.generation
+    const run = (async (): Promise<boolean> => {
+      const saved = await this.store.get()
+      if (stale()) return this.tokens != null
+      if (!saved) return false
+      let fresh: Tokens
       try {
-        const saved = await this.store.get()
-        if (!saved) return false
-        try {
-          this.tokens = await refreshTokens(this.http, this.tokenUrl, saved.clientId, saved.refreshToken, this.now())
-        } catch (e) {
-          if (e instanceof SignInError) return false
-          throw e
-        }
-        if (this.tokens.refreshToken !== saved.refreshToken) await this.store.set({ ...saved, refreshToken: this.tokens.refreshToken })
-        return true
-      } finally {
-        this.renewing = null
+        fresh = await refreshTokens(this.http, this.tokenUrl, saved.clientId, saved.refreshToken, this.now())
+      } catch (e) {
+        if (stale()) return this.tokens != null
+        if (e instanceof SignInError) return false
+        throw e
       }
-    })()
-    return this.renewing
+      if (stale()) return this.tokens != null
+      this.tokens = fresh
+      if (fresh.refreshToken !== saved.refreshToken) {
+        const write = this.store.set({ ...saved, refreshToken: fresh.refreshToken })
+        this.writing = write
+        try {
+          await write
+        } finally {
+          if (this.writing === write) this.writing = null
+        }
+      }
+      return true
+    })().finally(() => {
+      if (this.renewing === run) this.renewing = null
+    })
+    this.renewing = run
+    return run
   }
 
-  forget(): void {
+  /**
+   * Signing out (review R1 of 1.24.0): the token gone, every renewal under way stale (a later one starts afresh); done once a
+   * write of the store a renewal began has ended – the sign-in's removal after this is the last write.
+   */
+  async forget(): Promise<void> {
+    this.generation++
     this.tokens = null
+    this.renewing = null
+    await this.writing?.catch(() => undefined)
   }
 }

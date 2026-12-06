@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultSettings } from '@shared/defaults'
 import { serializeRecord } from '@shared/records'
+import type { ChangeSet } from '@shared/api'
 import type * as PhoneModule from '../../src/mobile/phone'
 import type * as FsModule from '../../src/mobile/node/fs'
 import type { PhoneHost } from '../../src/mobile/host/host'
@@ -37,6 +38,8 @@ let persist: ReturnType<typeof vi.fn>
 /** Requests to OneDrive matching `holdMatch` (`<method> <url>`) wait for `hold`. */
 let hold: Promise<void> | null
 let holdMatch: RegExp
+/** The requests held so far (`hold`) – counted before they wait. */
+let heldRequests: number
 /** Downloads refused as no connection (the network gone mid-way of the first copy). */
 let downloadsOffline: boolean
 /** Requests to OneDrive matching it (`<method> <url>`) refused as no connection. */
@@ -98,7 +101,10 @@ function platform(): Platform {
     shareFile: async () => true,
     graphHttp: async (req: HttpRequest) => {
       await alive(gen)
-      if (hold && holdMatch.test(`${req.method} ${req.url}`)) await hold
+      if (hold && holdMatch.test(`${req.method} ${req.url}`)) {
+        heldRequests++
+        await hold
+      }
       if (downloadsOffline && /__download/.test(req.url)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
       if (offlineMatch?.test(`${req.method} ${req.url}`)) throw new (await import('../../src/mobile/sync/http')).NetworkError()
       return drive.http(req)
@@ -185,6 +191,7 @@ beforeEach(() => {
   kv = new Map()
   hold = null
   holdMatch = /$^/
+  heldRequests = 0
   downloadsOffline = false
   offlineMatch = null
   removeFails = null
@@ -774,5 +781,206 @@ describe('przegląd R3 (1.22.0): czyja jest kopia w bazie, wylogowanie przy niec
     await launch()
     expect(state()).toMatchObject({ memoryOnly: true, phase: 'ready' })
     expect(await local(REC)).toBe(record('a'))
+  })
+})
+
+describe('przegląd całości telefonu (1.24.0): synchronizacja, folder, start', () => {
+  it('pkt 1: przebieg nieudany (brak sieci, wygasłe logowanie) – zapisy w tle czekają na następny udany przebieg, nie wracają z samym „trwa” ani po zalogowaniu', async () => {
+    await connect()
+    await vi.waitFor(() => expect(state().pulledAt).not.toBeNull())
+    expect(state().pulledAt!).toBeGreaterThanOrEqual(state().frontAt)
+    drive.offline = true
+    await phone.syncNow()
+    await vi.waitFor(() => expect(state().sync.state).toBe('offline'))
+    expect(state().pulledAt).toBeNull()
+    drive.offline = false
+    // The next run under way: still no copy of now (a computer may have written meanwhile).
+    let release = holdRequests(/\/delta/)
+    let run = phone.syncNow()
+    await vi.waitFor(() => expect(heldRequests).toBe(1))
+    expect(state().sync.state).toBe('syncing')
+    expect(state().pulledAt).toBeNull()
+    release()
+    await run
+    await settled()
+    expect(state().pulledAt!).toBeGreaterThanOrEqual(state().frontAt)
+    // The sign-in expired: the same – also once signed in again (`resume`) until a run went through.
+    drive.token = 'token-2'
+    drive.refresh.clear()
+    await phone.syncNow()
+    await vi.waitFor(() => expect(state().sync.state).toBe('auth'))
+    expect(state().pulledAt).toBeNull()
+    drive.refresh.set('refresh-1', 'token-2')
+    release = holdRequests(/\/delta/)
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    await vi.waitFor(() => expect(heldRequests).toBe(2))
+    expect(state().sync.state).toBe('syncing')
+    expect(state().pulledAt).toBeNull()
+    release()
+    run = phone.syncNow()
+    await run
+    await settled()
+    await vi.waitFor(() => expect(state().pulledAt).not.toBeNull())
+  })
+
+  it('pkt 1: inny folder – czas pobrania synchronizacji poprzedniego folderu nie liczy się dla nowej kopii (zapisy w tle czekają na jej przebieg)', async () => {
+    otherFolder()
+    await connect()
+    await vi.waitFor(() => expect(state().pulledAt).not.toBeNull())
+    const release = holdRequests(/\/delta/)
+    phone.changeFolder()
+    const choosing = phone.chooseFolder(OTHER)
+    await vi.waitFor(() => expect(heldRequests).toBe(1))
+    expect(state().phase).toBe('first-sync')
+    expect(state().pulledAt).toBeNull()
+    release()
+    expect(await choosing).toBe(true)
+    await vi.waitFor(() => expect(state().pulledAt).not.toBeNull())
+  })
+
+  it('pkt 5: inny folder, a zmiana z telefonu nie dociera na OneDrive – najpierw wysyłanie; co zostało – odmowa z liczbą, folder i kopia bez zmian; potem zmiana idzie i folder się zmienia', async () => {
+    otherFolder()
+    await connect()
+    offlineMatch = /^PUT /
+    await fs.promises.writeFile(`${MIRROR}/${REC}`, record('telefon'))
+    phone.changeFolder()
+    expect(await phone.chooseFolder(OTHER)).toBe(false)
+    expect(state().message).toBe('1 zmiana nie dotarła na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby ją porzucić.')
+    expect(state().folder?.path).toBe(FOLDER)
+    expect((JSON.parse(kv.get('fi.phone.folder')!) as { path: string }).path).toBe(FOLDER)
+    expect(await local(REC)).toBe(record('telefon'))
+    expect(drive.files(OTHER)).toEqual(['fi.json', 'goals/g8.json'])
+    offlineMatch = null
+    expect(await phone.chooseFolder(OTHER)).toBe(true)
+    // Sent to the folder it was made in, before its copy went.
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    expect(await local(REC)).toBeNull()
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+  })
+
+  it('pkt 5: tekst odmowy z liczbą', () => {
+    expect(phone.unsentText(2)).toBe('2 zmiany nie dotarły na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby je porzucić.')
+    expect(phone.unsentText(5)).toBe('5 zmian nie dotarło na OneDrive – folder się nie zmienił. Połącz się z siecią i spróbuj ponownie albo wyloguj się, aby je porzucić.')
+  })
+
+  it('pkt 6: baza telefonu otwiera się, ale kopia się nie wczytuje – start nie pada: kopia w pamięci (powiedziane), baza nietknięta; następny start z bazą – zmiana jest i idzie', async () => {
+    await connect()
+    await unsentChange()
+    vi.clearAllTimers()
+    await launch(async () => {
+      const { IdbVfsPersistence } = await import('../../src/mobile/vfs/idb')
+      vi.spyOn(IdbVfsPersistence.prototype, 'load').mockRejectedValueOnce(new Error('UnknownError'))
+    })
+    expect(state()).toMatchObject({ memoryOnly: true, phase: 'ready', folder: { path: FOLDER } })
+    // The folder copied anew into memory: OneDrive's version.
+    expect(await local(REC)).toBe(record('a'))
+    expect(kv.has('fi.phone.dropCopy')).toBe(false)
+    vi.clearAllTimers()
+    await launch()
+    expect(state()).toMatchObject({ memoryOnly: false, phase: 'ready' })
+    expect(await local(REC)).toBe(record('telefon'))
+    await phone.syncNow()
+    await settled()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+  })
+
+  it('pkt 7: ten sam folder wybrany ponownie przy otwartym oknie – zmiana z komputera z pierwszej kopii dochodzi do okna (nie stare dane)', async () => {
+    await connect()
+    const changes: ChangeSet[] = []
+    host.api.onChange((c) => changes.push(c))
+    const res = await host.api.loadCurrent()
+    await host.api.folderShown((res && res.ok ? res.snapshot : null)!.generation!)
+    const fi = JSON.parse(FI) as { settings: { shipName: string } }
+    drive.put(`${FOLDER}/fi.json`, `${JSON.stringify({ ...fi, settings: { ...fi.settings, shipName: 'Orzeł' }, updatedAt: new Date().toISOString(), updatedBy: 'DOM-PC' }, null, 2)}\n`)
+    phone.changeFolder()
+    expect(await phone.chooseFolder(FOLDER)).toBe(true)
+    expect(changes.some((c) => c.fi?.settings.shipName === 'Orzeł')).toBe(true)
+  })
+
+  it('pkt 8: zastąpiony harmonogram nie pisze już stanu – ekran pierwszej kopii nie dostaje stanu starego przebiegu', async () => {
+    await connect()
+    const release = holdRequests(/\/delta/)
+    const running = phone.syncNow()
+    await vi.waitFor(() => expect(state().sync.state).toBe('syncing'))
+    phone.changeFolder()
+    const seen: string[] = []
+    const unsubscribe = phone.usePhone.subscribe((s) => seen.push(`${s.phase} ${s.sync.state}`))
+    const choosing = phone.chooseFolder(FOLDER)
+    await vi.waitFor(() => expect(state().phase).toBe('first-sync'))
+    release()
+    expect(await choosing).toBe(true)
+    await running
+    unsubscribe()
+    expect(seen).toContain('ready idle')
+    expect(seen.filter((s) => s.startsWith('first-sync ') && s !== 'first-sync syncing')).toEqual([])
+  })
+
+  it('pkt 8: ponowienie w trakcie pierwszej kopii z wyboru folderu – jedna pierwsza kopia, nie dwie naraz', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    const release = holdRequests(/\/delta/)
+    const choosing = phone.chooseFolder(FOLDER)
+    await vi.waitFor(() => expect(heldRequests).toBe(1))
+    const again = phone.retryFirstSync()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(heldRequests).toBe(1)
+    release()
+    expect(await choosing).toBe(true)
+    expect(await again).toBe(true)
+    expect(state().phase).toBe('ready')
+  })
+
+  it('pkt 8 kontrola: inny folder w trakcie pierwszej kopii – kopia poprzedniego kończy się, jej synchronizacja nie startuje nad czyszczoną kopią', async () => {
+    otherFolder()
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    const rootId = drive.find(FOLDER)!.id
+    const release = holdRequests(/__download/)
+    const first = phone.chooseFolder(FOLDER)
+    await vi.waitFor(() => expect(heldRequests).toBeGreaterThan(0))
+    phone.changeFolder()
+    const choosing = phone.chooseFolder(OTHER)
+    await new Promise((r) => setTimeout(r, 20))
+    release()
+    expect(await first).toBe(true)
+    expect(await choosing).toBe(true)
+    // Only the first copy asked the former folder's delta – no sync of it ran after.
+    expect(drive.log.filter((l) => l.includes(`/items/${rootId}/delta`))).toHaveLength(1)
+    expect(state()).toMatchObject({ phase: 'ready', folder: { path: OTHER } })
+    expect(await local(REC)).toBeNull()
+    expect(await local('goals/g8.json')).toBe(record('inny', 'g8'))
+  })
+
+  it('uwagi: wylogowanie w trakcie pierwszej kopii, gdy OneDrive ogranicza (Retry-After 120 s) – nie czeka minut', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    const release = holdRequests(/\/delta/)
+    const choosing = phone.chooseFolder(FOLDER)
+    await vi.waitFor(() => expect(heldRequests).toBe(1))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    drive.throttleNext(1000, 120)
+    release()
+    const out = await inFakeTime(phone.signOut({ lose: 0 }), phone.SIGN_OUT_WAIT_MS + 5_000)
+    expect(out).toMatchObject({ done: true, value: null })
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect((await inFakeTime(choosing, 5_000)).value).toBe(false)
+  })
+
+  it('pkt 9: „Synchronizuj teraz” – sukces tylko, gdy przebieg się udał; inaczej powód', async () => {
+    await connect()
+    expect(phone.syncNowText(state().sync)).toEqual({ text: 'Synchronizacja zakończona.', kind: 'success' })
+    drive.offline = true
+    await phone.syncNow()
+    // (A run a change of the phone's presence asked for may follow at once – „trwa”: its end is waited for.)
+    await vi.waitFor(() => expect(state().sync.state).toBe('offline'))
+    expect(phone.syncNowText(state().sync)).toEqual({ text: 'Brak połączenia – zmiany czekają na telefonie i pójdą, gdy wróci sieć.', kind: 'error' })
+    drive.offline = false
+    drive.token = 'token-2'
+    drive.refresh.clear()
+    await phone.syncNow()
+    await vi.waitFor(() => expect(state().sync.state).toBe('auth'))
+    expect(phone.syncNowText(state().sync).kind).toBe('error')
+    expect(phone.syncNowText({ ...state().sync, state: 'error', message: null })).toEqual({ text: 'Synchronizacja nie udała się.', kind: 'error' })
+    expect(phone.syncNowText({ ...state().sync, state: 'syncing', message: null })).toEqual({ text: 'Synchronizacja trwa…', kind: 'info' })
   })
 })

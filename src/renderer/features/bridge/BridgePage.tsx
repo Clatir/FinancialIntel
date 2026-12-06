@@ -358,8 +358,8 @@ export function BridgePage() {
 }
 
 /**
- * The bridge's panels: two columns on a computer; one on the phone (T307) – there without the docking (ICTTJ is read on
- * a computer).
+ * The bridge's panels: two columns on a computer; one on the phone (T307) – the docking too (1.24.0, IP15: from ICTTJ's
+ * folder on OneDrive; without it the panel says the docking is on a computer).
  */
 export function BridgePanels({ single = false }: { single?: boolean }) {
   const fleet = useFleet()
@@ -440,6 +440,7 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
         {monthBar}
         {briefingPanel}
         {statePanel}
+        {fleet.started && docking && <DockPanel />}
         {envelopesPanel}
         {recentPanel}
         <Receivables fleet={fleet} />

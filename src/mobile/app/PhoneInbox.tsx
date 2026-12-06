@@ -3,8 +3,8 @@
  * category, duplicates (their panel – `PhoneDuplicates`), pairs of transfers (joined here), a correction twice, unknown
  * signals, a member's money to assign, purchases to be paid back, returns on their way, balances to confirm (typed here,
  * the computers' check of today's difference), the cargo hold's watch (a new price, a container gone quiet – its sheet in
- * Ładownia); dockings – with the next version, the folder's conflicts – on a computer. The reports are counted once for
- * the menu and the screen.
+ * Ładownia); the deliveries to dock (1.24.0, IP15) while the phone reads ICTTJ's folder on OneDrive (else on a computer);
+ * the folder's conflicts – on a computer. The reports are counted once for the menu and the screen.
  */
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
@@ -14,6 +14,7 @@ import { Empty, Panel } from '@renderer/components/ui'
 import { parseAmountInput, plural } from '@renderer/lib/format'
 import { useFleet } from '@renderer/store/fleet'
 import { useData } from '@renderer/store/data'
+import { useIctj } from '@renderer/store/ictj'
 import { publishInboxCount, stageInboxCount } from '@renderer/store/inboxCount'
 import { DUPLICATES_AFTER_MS, dismissCorrection, openInboxItem, opensPairs, useInbox } from '@renderer/features/inbox/state'
 import { TransferButtons } from '@renderer/features/inbox/InboxPage'
@@ -26,7 +27,12 @@ const zl = (g: number) => `${plnText(g)} zł`
 
 /** What the phone decides – the operation's editor, the list's filter or the report itself – in the inbox's order. */
 const PHONE_KINDS: ReadonlySet<InboxKind> = new Set(['loot', 'fees', 'uncategorized', 'duplicates', 'transfers', 'corrections', 'anomalies', 'repayments', 'refunds', 'returns', 'cargo', 'balances'])
-export const PHONE_INBOX_KINDS: readonly InboxKind[] = INBOX_KINDS.filter((k) => PHONE_KINDS.has(k))
+/**
+ * A report the phone decides now: the deliveries to dock (IP15) only while it reads ICTTJ's folder – without it their pools
+ * are not known here (the docking window would dock them the usual way): on a computer.
+ */
+export const isPhoneKind = (kind: InboxKind, ictjRead: boolean): boolean => PHONE_KINDS.has(kind) || (kind === 'dock' && ictjRead)
+export const PHONE_INBOX_KINDS: readonly InboxKind[] = INBOX_KINDS.filter((k) => isPhoneKind(k, true))
 
 /** The button's words where the computer's words name a screen the phone has not (the duplicates have their own one). */
 const ACTION: Partial<Record<InboxKind, string>> = { duplicates: 'Pokaż i scal' }
@@ -53,15 +59,16 @@ export function PhoneInboxWatcher(): null {
   // and the duplicates' screen count them while they are shown.
   const duplicates = useKnownDuplicateCount()
   const all = useInbox(duplicates, zl)
+  const ictjRead = useIctj((s) => s.snap.status === 'ok')
   // The same count Mostek reads (`store/inboxCount`): on the phone the watcher is the one pass of the inbox (U6, T560).
   stageInboxCount(all.length)
   useEffect(() => publishInboxCount(all.length), [all.length])
   useEffect(() => {
-    const items = all.filter((i) => PHONE_KINDS.has(i.kind))
-    const elsewhere = all.filter((i) => !PHONE_KINDS.has(i.kind))
+    const items = all.filter((i) => isPhoneKind(i.kind, ictjRead))
+    const elsewhere = all.filter((i) => !isPhoneKind(i.kind, ictjRead))
     const now = usePhoneInbox.getState()
     if (signature(items) !== signature(now.items) || signature(elsewhere) !== signature(now.elsewhere)) usePhoneInbox.setState({ items, elsewhere })
-  }, [all])
+  }, [all, ictjRead])
   return null
 }
 

@@ -1,7 +1,8 @@
 /**
  * The phone's window (T307, IP0.3, IP1, IP2): the bar with the ship and the sync, the screen, the menu at the bottom and
  * the quick entry as a sheet over everything. The screens are the computers' renderer (the same stores, the same
- * numbers) in one column; what the phone does not have yet says so.
+ * numbers) in one column; what the phone does not have yet says so. 1.24.0: the docking window (IP15) and the work in the
+ * background of a computer in use (IP24 – `PhoneBackground`); the computers' Ustawienia → ICTTJ is „Telefon” here.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
@@ -18,6 +19,7 @@ import { setAmountsHidden } from '@renderer/components/fields'
 import { Toasts } from '@renderer/components/Toasts'
 import { RemoteChangesDialog } from '@renderer/features/sync/RemoteChangesDialog'
 import { GuardDialog } from '@renderer/features/operations/OperationEditor'
+import { DockingDialog } from '@renderer/features/dock/DockingDialog'
 import { QuickApp } from '@renderer/features/quick/QuickApp'
 import { PAGES } from '@renderer/features/screens/pages'
 import { IconGear, IconInbox } from '@renderer/components/icons'
@@ -37,9 +39,11 @@ import { CargoPage } from '@renderer/features/cargo/CargoPage'
 import { StarMapPage } from '@renderer/features/starmap/StarMapPage'
 import { PhoneBudgetSettings, PhoneCommand, PhoneGlyph, PhoneIntel, PhoneStartNote, PhoneTip } from './PhoneScreens'
 import { NoticePlanner, installPlannedDue } from './notices'
+import { PhoneBackground } from './PhoneBackground'
 
 type PhoneTab = 'main' | 'more' | 'settings'
-export const usePhoneTab = create<{ tab: PhoneTab }>(() => ({ tab: 'main' }))
+/** `focus` – the part of „Telefon” a link opened it for (ICTTJ's folder: the docking's, the star map's). */
+export const usePhoneTab = create<{ tab: PhoneTab; focus: string | null }>(() => ({ tab: 'main', focus: null }))
 
 /** The screens the phone has (the rest says it is on a computer). */
 type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo' | 'starmap' | 'command' | 'intel' | 'settings'
@@ -47,14 +51,14 @@ type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo'
 /** Another tab: the field being typed in saves first (the screen goes without a blur). */
 export function setPhoneTab(tab: PhoneTab): void {
   commitActiveField()
-  usePhoneTab.setState({ tab })
+  usePhoneTab.setState({ tab, focus: null })
 }
 
 export function goPage(page: PhonePage): void {
   commitActiveField()
   // „Operacje” from the menu: the list (an open operation closed, an untouched new one dropped).
   if (page === 'operations') selectOperation(null)
-  usePhoneTab.setState({ tab: 'main' })
+  usePhoneTab.setState({ tab: 'main', focus: null })
   navigate({ page })
 }
 
@@ -236,17 +240,20 @@ export function Shell() {
   const message = useData((s) => s.setupMessage)
   const route = useUi((s) => s.route)
   const tab = usePhoneTab((s) => s.tab)
+  const focus = usePhoneTab((s) => s.focus)
   // The hidden amounts (D30): every amount of the tree renders masked.
   const hideAmounts = useMachine((s) => s.prefs.hideAmounts)
   setAmountsHidden(hideAmounts)
   // A screen opened from elsewhere (a notification's tap, a link): shown, also over the phone's settings. Operacje left:
-  // no operation open there next time (an untouched new one dropped – as on a computer).
+  // no operation open there next time (an untouched new one dropped – as on a computer). The computers' Ustawienia → ICTTJ
+  // (the docking's and the star map's links): the phone's own ICTTJ folder in „Telefon” (IP15).
   useEffect(
     () =>
       useUi.subscribe((s, prev) => {
         if (s.route === prev.route) return
-        usePhoneTab.setState({ tab: 'main' })
         if (prev.route.page === 'operations' && s.route.page !== 'operations') selectOperation(null)
+        const ictj = s.route.page === 'settings' && s.route.tab === 'ictj'
+        usePhoneTab.setState(ictj ? { tab: 'settings', focus: 'ictj' } : { tab: 'main', focus: null })
       }),
     []
   )
@@ -267,7 +274,7 @@ export function Shell() {
         {message ?? 'Folder danych nie jest gotowy.'}
       </div>
     ) : tab === 'settings' ? (
-      <PhoneSettings />
+      <PhoneSettings focus={focus} />
     ) : tab === 'more' ? (
       <MoreScreen />
     ) : route.page === 'bridge' ? (
@@ -302,6 +309,7 @@ export function Shell() {
     <CompactContext.Provider value>
       <div className="phone-safe flex h-full flex-col bg-bg" data-amounts={hideAmounts ? 'hidden' : 'shown'} data-testid="phone-shell">
         {phase === 'ready' && <PhoneInboxWatcher />}
+        {phase === 'ready' && <PhoneBackground />}
         <TopBar />
         <ReloginBanner />
         <MemoryOnlyBanner className="shrink-0 border-b border-down/40 bg-panel px-3 py-2 text-[12px] leading-snug text-down" />
@@ -312,6 +320,7 @@ export function Shell() {
         <QuickSheet />
         <RemoteChangesDialog />
         <GuardDialog />
+        <DockingDialog />
         <Toasts />
         {phase === 'ready' && <NoticePlanner />}
       </div>

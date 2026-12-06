@@ -6,6 +6,8 @@ paths:
   - "src/mobile/phone.ts"
   - "src/mobile/hostRef.ts"
   - "src/mobile/platform.ts"
+  - "src/mobile/ictj/**"
+  - "src/mobile/background.ts"
   - "tests/mobile/**"
 ---
 
@@ -79,7 +81,44 @@ paths:
   znacznika nigdy nie znika po cichu (wybór folderu odmówiony z liczbą – `leftOverText`).
   „Wyloguj” – `SignOutButton` (`app/SignOut.tsx`, potwierdzenie z liczbą zmian, „Anuluj”; bez synchronizacji – jeden
   push tymczasowym silnikiem; czekanie na OneDrive najwyżej `SIGN_OUT_WAIT_MS` – `syncWithin`); kolejność: stop
-  synchronizacji → logowanie (odmowa = nic nie wylogowane, chyba że `signedIn()` mówi, że go nie ma – nieczytelny pęk
+  synchronizacji → stop czytnika ICTTJ (`PhoneIctj.stop` – odczyt w toku skończony) → `TokenSource.forget` (licznik
+  generacji: odnowienie tokenu rozpoczęte wcześniej nic nie zapisuje; zapis już w toku – czeka na niego) → logowanie
+  (odmowa = nic nie wylogowane, czytnik ICTTJ wznowiony – `resume`, chyba że `signedIn()` mówi, że go nie ma – nieczytelny pęk
   kluczy = wciąż zalogowany) → znacznik porzucenia (nie przy lustrze w pamięci) → folder i kopia (porażka = i tak
   restart; bez znacznika folder zostaje, dopóki kopia nie zniknie). Ekran folderu zawsze ma „Wyloguj” (także bez nazwy
   konta). Wygasłe logowanie – pasek `ReloginBanner` nad ekranem (`app/Shell.tsx`).
+
+## Folder ICTTJ i zapisy w tle (1.24.0, IP15, IP24 – T600–T608)
+
+- Kopia folderu ICTTJ (`ictj/`, reguły granicy – `ictj.md`): `PhoneIctj` (`ictj/phoneIctj.ts`) – wybór w wartościach
+  telefonu (`fi.phone.ictj`, kasowany przy wylogowaniu – `forget()` czeka na odczyt i wyszukiwanie w toku), kopia w stanie
+  synchronizacji (`ictjCopy` – znika z nim; po wyczyszczeniu stanu `stateCleared`, zapis tylko, gdy kopia się zmieniła);
+  odczyt tylko po udanym przebiegu synchronizacji aplikacji z przodu (`afterSync`; nie w przebiegu przed zejściem w tło),
+  jeden naraz; odczyt i szukanie wyboru już zmienionego albo po `stop()` nie pytają dalej (`live` → `IctjStopped`) i nic
+  nie zapisują ani nie publikują (`generation`); własny `Sleeper` klienta ICTTJ – `stop()` przerywa `Retry-After`.
+  Migawka do okna: `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt` – ten sam odczyt nie budzi ekranów).
+- Zapisy w tle (IP24 – `PhoneBackground`): zamrażanie dni gry (`useGameAdvance`) i cele scenariusza (`useIctjGoalSync`)
+  tym samym kodem co komputer w użyciu (D86, T199: 3 min po otwarciu, minuta po zmianie z zewnątrz, bez konfliktu gry),
+  tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony
+  bez nieudanych pobrań (`SyncStatus.pullFailed` = 0 – inaczej `pulledAt` bez zmian), synchronizacja działa, a budżet
+  z ICTTJ (`ictjUsed` – także wpływ wpisany ręcznie na Portfel XTB, `isWalletTyped`) – folder ICTTJ przeczytany po
+  powrocie w całości (`okAt` tylko przy `IctjRead.fresh`: każdy plik pobrany, każdy folder wylistowany). Telefon nie startuje gry
+  (`start: false`), dni czekające na dane banku trzyma dla komputera (`importWait: 'hold'` – bez pytania) i nie wybiera
+  scenariusza (`choose: false`). Te same id (miesiące gry, cele z id ICTTJ) i sprawdzenie wersji w `syncIctjGoals` –
+  telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).
+- `FakeDrive` (T608): `search` (z `searchLag`), `$select` w `children`, `guard(ścieżka)` + `writesInto` – każde zapytanie
+  inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.
+
+## Przegląd całości telefonu (1.24.0, T615–T619)
+
+- `pulledAt` znaczy „kopia z teraz” tylko do pierwszej porażki: przebieg `offline` / `error` / `auth` (i nieudany odczyt stanu
+  w `startSync`) oraz `stopSync` go czyszczą – zapisy w tle czekają na następny udany przebieg, nie na sam „syncing” ani
+  `resume()` po zalogowaniu. Zastąpiony harmonogram nie pisze stanu (`onStatus`: `c.scheduler === scheduler`).
+- Pierwsza kopia zawsze przez `runFirstSync` (także z `chooseFolder`) – jedna naraz; ma własny `Sleeper`, a porzucenie
+  (`endFirstRun`: wylogowanie, inny folder) przerywa `Retry-After`. Silnik pierwszej kopii z `apply: host.applyExternal` –
+  ten sam folder wybrany ponownie przy otwartym oknie podaje oknu zmiany z komputera.
+- Inny folder: najpierw wysłanie zmian jak przed wylogowaniem (`sendFirst` – `syncWithin` / `sendOnce`, najwyżej
+  `SIGN_OUT_WAIT_MS`); co zostało – odmowa z liczbą (`unsentText`), folder i kopia bez zmian.
+- Start: baza otwarta, ale `Vfs.load` odmówił – lustro w pamięci (`memoryOnly`, pasek), baza nietknięta (nic nie porzucone).
+- `TokenSource.adopt` podbija generację jak `forget` – odnowienie sprzed ponownego logowania nie nadpisuje nowego tokenu ani
+  magazynu. „Synchronizuj teraz” – `syncNowText`: „Synchronizacja zakończona.” tylko przy `idle`, inaczej powód stanu.

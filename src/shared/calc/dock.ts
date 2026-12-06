@@ -161,7 +161,7 @@ const nothing = (): Flags => ({ wallet: false, missingEntry: false, mismatch: fa
  * An inflow typed on Portfel XTB by hand (B69): no member's money, no parts – what a payout from the trading account
  * typed in the quick entry is. Not docked yet.
  */
-const isWalletTyped = (t: Transaction): boolean =>
+export const isWalletTyped = (t: Transaction): boolean =>
   t.kind === 'income' && t.accountId === XTB_WALLET_ACCOUNT_ID && t.amount > 0 && !t.memberId && !t.advance && !t.splits.length && !t.covers.length
 
 /** The payout an inflow typed on Portfel XTB is (B69): the trading account's operation, as the docking keeps it. */

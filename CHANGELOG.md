@@ -1,5 +1,18 @@
 # Financial Intel – zmiany
 
+## 1.24.0
+
+iPhone – dokowanie z ICT Trade Journal i zapisy w tle:
+
+- **Folder ICTTJ na telefonie:** telefon sam znajduje folder ICT Trade Journal na OneDrive (plik `journal.json`) i tylko go czyta – nigdy nic w nim nie zapisuje. W „Telefon” panel „Folder ICT Trade Journal”: Odczytaj teraz, Szukaj ponownie, Wpisz folder…, Nie używaj.
+- **Dokowanie na telefonie:** panel „Dokowanie” na Mostku, arkusz dokowania z podziałem i skutkiem, wypłata bez pary w mBanku po 3 dniach roboczych → Portfel XTB, meldunek „Dokowanie”, scenariusz ICTTJ na Mapie gwiezdnej. Te same liczby co na komputerze; zadokowanie na obu nie podwaja pieniędzy.
+- **Bez folderu ICTTJ** Mostek mówi „Dokowanie na komputerze…” z przejściem do „Telefon”.
+- **Zapisy w tle:** telefon w użyciu zamraża dni gry i uzupełnia cele ICTTJ jak komputer – dopiero po pełnej synchronizacji (i świeżym odczycie ICTTJ), więc ocena dnia jest ta sama, który sprzęt by jej nie zrobił.
+- Wylogowanie zapomina wybrany folder ICTTJ.
+- **Zmiana folderu danych** z niewysłanymi zmianami najpierw próbuje je wysłać; gdy się nie uda – folder się nie zmienia, a telefon mówi, ile zmian nie dotarło na OneDrive.
+- „Synchronizuj teraz” mówi „Synchronizacja zakończona.” tylko po udanej synchronizacji (inaczej – co się stało).
+
+
 ## 1.23.0
 
 iPhone – nowe ekrany w „Więcej”:

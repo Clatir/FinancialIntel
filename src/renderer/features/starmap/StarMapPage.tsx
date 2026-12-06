@@ -214,8 +214,11 @@ export function StarMapPage() {
             <Panel title="Prognoza ICTTJ">
               <div className="flex flex-col gap-1 text-[12px]">
                 {snap.status !== 'ok' && compact ? (
-                  // ICTTJ's folder is read on a computer (Ustawienia are there too): the goals of the scenario come in the records.
-                  <span className="text-muted">Folder ICTTJ jest odczytywany na komputerze – cele z prognozy (jeśli są) widać na liście.</span>
+                  // The phone not reading ICTTJ's folder (1.24.0, IP15): the goals of the scenario come in the records; the folder
+                  // is chosen in „Telefon” (the shell takes this route there).
+                  <button className="self-start text-left text-muted" onClick={() => navigate({ page: 'settings', tab: 'ictj' })} data-testid="starmap-ictj-phone">
+                    Telefon nie czyta folderu ICTTJ – cele z prognozy (jeśli są) widać na liście. Folder wybierzesz w Telefon → Folder ICT Trade Journal ›
+                  </button>
                 ) : snap.status !== 'ok' ? (
                   <button className="self-start text-left text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'settings', tab: 'ictj' })}>
                     {snap.status === 'off' ? 'Folder ICTTJ niewybrany – Ustawienia → ICTTJ ›' : `ICTTJ: ${snap.message ?? 'niedostępny'} ›`}

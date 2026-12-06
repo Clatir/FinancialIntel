@@ -1,15 +1,19 @@
 /**
- * The phone's own settings (T307): the account and the folder, the sync (what waits, when it last went, a run now), this
- * phone's name for the computers, the hidden amounts and the notifications planned ahead (IP0.4). The sign-in expired: the
- * banner „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a second button here.
+ * The phone's own settings (T307): the account and the folder, the sync (what waits, when it last went, a run now), the
+ * ICT Trade Journal's folder on OneDrive (1.24.0, IP15 – found by the phone, read only; another chosen here), this phone's
+ * name for the computers, the hidden amounts and the notifications planned ahead (IP0.4). The sign-in expired: the banner
+ * „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a second button here.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData } from '@renderer/store/data'
+import { useIctj } from '@renderer/store/ictj'
 import { setMachinePrefs, useMachine } from '@renderer/store/machine'
 import { toast } from '@renderer/store/ui'
 import { Panel, Segmented, cx } from '@renderer/components/ui'
+import { countLabel } from '@renderer/lib/format'
 import type { NotifyPrefs } from '@shared/machine'
-import { changeFolder, phoneVersion, syncNow, usePhone } from '../phone'
+import { changeFolder, phoneIctj, phoneVersion, syncNow, syncNowText, usePhone } from '../phone'
+import { usePhoneIctj } from '../ictj/phoneIctj'
 import { phoneHost } from '../hostRef'
 import { SignOutButton } from './SignOut'
 import { setTextSize, TEXT_SIZES, textSizeOf, useTextSize } from '../textSize'
@@ -45,9 +49,148 @@ function syncText(state: string, pending: number): string {
   return pending ? 'czeka na wysłanie' : 'aktualna'
 }
 
+/** „Synchronizuj teraz” ended: what its run came to (`syncNowText`). */
+function sayDone(): void {
+  const { text, kind } = syncNowText(usePhone.getState().sync)
+  toast(text, kind)
+}
+
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
 
-export function PhoneSettings() {
+/** The ICTTJ folder's line: where it is, or why none is read. */
+function ictjFolderText(mode: string, path: string | null, auto: boolean, searching: boolean): string {
+  if (searching) return 'szukam…'
+  if (mode === 'folder' && path) return auto ? `${path} (znaleziony)` : path
+  if (mode === 'none') return 'nie znaleziono'
+  if (mode === 'off') return 'nie używany'
+  return 'szukam po synchronizacji'
+}
+
+/**
+ * ICT Trade Journal's folder on OneDrive (IP15, D109): what the phone reads – the payouts and the forecasts' scenarios, never
+ * writing there; another folder typed, the search again, „Nie używaj” (the docking on a computer). A second tap repeats
+ * nothing (one read and one search at a time; the same folder chosen again – the same choice).
+ */
+function IctjPanel({ focus }: { focus: boolean }) {
+  const st = usePhoneIctj((s) => s)
+  const snap = useIctj((s) => s.snap)
+  const [typing, setTyping] = useState(false)
+  const [typed, setTyped] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  // Opened from the docking's or the star map's link: the panel in view.
+  useEffect(() => {
+    if (focus) box.current?.scrollIntoView?.({ block: 'start' })
+  }, [focus])
+  // The last read that went through (the window hears of a read only when the folder changed); after a start – the kept one's.
+  const readAt = st.okAt != null ? new Date(st.okAt).toISOString() : snap.readAt
+  const read =
+    snap.status === 'ok'
+      ? `${when(readAt)} · ${countLabel(snap.entries.length, 'wpis', 'wpisy', 'wpisów')}, ${countLabel(snap.forecasts.length, 'scenariusz', 'scenariusze', 'scenariuszy')}`
+      : st.reading
+        ? 'czytam…'
+        : (snap.message ?? '—')
+  const use = async () => {
+    if (await phoneIctj().choose(typed)) {
+      setTyping(false)
+      setTyped('')
+    }
+  }
+  return (
+    <div ref={box} data-testid="phone-ictj">
+      <Panel title="Folder ICT Trade Journal">
+        <Row label="Folder na OneDrive">
+          <span className="max-w-[230px] text-right leading-snug text-fg [overflow-wrap:anywhere]" data-testid="phone-ictj-path">
+            {ictjFolderText(st.mode, st.folder?.path ?? null, st.auto, st.searching)}
+          </span>
+        </Row>
+        {st.mode === 'folder' && (
+          <Row label="Odczyt">
+            <span className={cx('max-w-[230px] text-right leading-snug', snap.status === 'ok' ? 'text-fg' : 'text-down')} data-testid="phone-ictj-state">
+              {read}
+            </span>
+          </Row>
+        )}
+        {st.problem && (
+          <p className="py-2 text-[12px] leading-snug text-down" data-testid="phone-ictj-problem">
+            {st.problem}
+          </p>
+        )}
+        {st.candidates.length > 1 && (
+          <div className="flex flex-col gap-1.5 py-2" data-testid="phone-ictj-candidates">
+            <p className="text-[12px] leading-snug text-muted">Na OneDrive jest kilka folderów ICT Trade Journal – wybierz ten, w którym pracuje ICTTJ:</p>
+            {st.candidates.map((c) => (
+              <button key={c.id} className="btn h-[44px] justify-start px-3 text-left text-[13px]" onClick={() => void phoneIctj().use(c)} data-testid="phone-ictj-candidate">
+                {c.path}
+              </button>
+            ))}
+          </div>
+        )}
+        {typing && (
+          <div className="flex flex-col gap-2 py-2">
+            <label className="label" htmlFor="phone-ictj-input">
+              Folder z plikiem journal.json (ścieżka od głównego folderu OneDrive)
+            </label>
+            <input
+              id="phone-ictj-input"
+              className="input h-[44px] w-full text-[16px]"
+              value={typed}
+              placeholder="np. ICT Trade Journal"
+              autoCapitalize="off"
+              autoCorrect="off"
+              onChange={(e) => setTyped(e.target.value)}
+              data-testid="phone-ictj-input"
+            />
+            <div className="flex gap-2">
+              <button className="btn btn-accent h-[44px] flex-1 justify-center text-[13px]" disabled={!typed.trim()} onClick={() => void use()} data-testid="phone-ictj-use">
+                Użyj
+              </button>
+              <button
+                className="btn h-[44px] flex-1 justify-center text-[13px]"
+                onClick={() => {
+                  setTyping(false)
+                  setTyped('')
+                }}
+              >
+                Anuluj
+              </button>
+            </div>
+          </div>
+        )}
+        {st.message && (
+          <p className="py-2 text-[12px] leading-snug text-down" data-testid="phone-ictj-message">
+            {st.message}
+          </p>
+        )}
+        {/* Two to a row: four words of a button never squeezed into one line of the phone. */}
+        <div className="grid grid-cols-2 gap-2 pt-2" data-testid="phone-ictj-actions">
+          {st.mode === 'folder' && (
+            <button className="btn h-[44px] justify-center text-[13px]" disabled={st.reading} onClick={() => void phoneIctj().refreshNow()} data-testid="phone-ictj-refresh">
+              Odczytaj teraz
+            </button>
+          )}
+          <button className="btn h-[44px] justify-center text-[13px]" disabled={st.searching} onClick={() => void phoneIctj().search()} data-testid="phone-ictj-search">
+            Szukaj ponownie
+          </button>
+          {!typing && (
+            <button className="btn h-[44px] justify-center text-[13px]" onClick={() => setTyping(true)} data-testid="phone-ictj-change">
+              Wpisz folder…
+            </button>
+          )}
+          {st.mode === 'folder' && (
+            <button className="btn h-[44px] justify-center text-[13px]" onClick={() => void phoneIctj().turnOff()} data-testid="phone-ictj-off">
+              Nie używaj
+            </button>
+          )}
+        </div>
+        <p className="pt-2 text-[12px] leading-snug text-muted">
+          Telefon tylko czyta z tego folderu wypłaty i zwroty (payouts) oraz scenariusze prognozy (forecasts) – nic tam nie zapisuje. Bez folderu dokowanie zostaje na komputerze.
+        </p>
+      </Panel>
+    </div>
+  )
+}
+
+export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) {
   const account = usePhone((s) => s.account)
   const folder = usePhone((s) => s.folder)
   const sync = usePhone((s) => s.sync)
@@ -83,7 +226,8 @@ export function PhoneSettings() {
             Konflikty w folderze: {conflicts} – rozstrzygnij je w Synchronizacji na komputerze.
           </p>
         )}
-        <button className="btn mt-2 h-[40px] w-full text-[13px]" onClick={() => void syncNow().then(() => toast('Synchronizacja zakończona.', 'success'))} data-testid="phone-sync-now">
+        {/* Done only when its run went through – else its reason (review of the whole phone, 1.24.0). */}
+        <button className="btn mt-2 h-[40px] w-full text-[13px]" onClick={() => void syncNow().then(() => sayDone())} data-testid="phone-sync-now">
           Synchronizuj teraz
         </button>
       </Panel>
@@ -107,6 +251,7 @@ export function PhoneSettings() {
           />
         </div>
       </Panel>
+      <IctjPanel focus={focus === 'ictj'} />
       <Panel title="Ten telefon">
         <label className="label mb-1 block" htmlFor="phone-machine">
           Nazwa dla komputerów (obecność, „zmienione przez”)

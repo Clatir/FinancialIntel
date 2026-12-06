@@ -100,3 +100,37 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T595** (05.12.2026) Wykres majątku na telefonie: `vertTouchDrag: false`, odczyt tygodnia pod wykresem; Killzones w szerokości.
 - **T598** (05.12.2026) Osłona dotknięć tylko na telefonie; `run` zwracające `false` jej nie zużywa; `useArmEcho` –
   potwierdzenie pojawiające się w miejscu dotkniętego przycisku ignoruje dotknięcia przez `TAP_GUARD_MS`.
+- **T600** (05.12.2026, D109) Folder ICTTJ na telefonie tylko pobierany: osobny `GraphClient` nad `getOnly` (zapytanie
+  inne niż GET odrzucone przed siecią); kopia w stanie synchronizacji (`ictjCopy`), nigdy w lustrze, pushu, obecności ani
+  kopii konfliktu.
+- **T601** (05.12.2026) Wykrywanie (`ictj/find.ts`): `journal.json` w głównym folderze OneDrive albo poziom niżej –
+  wyszukiwanie, potem przegląd folderów; kilka trafień = lista; folder wpisany ręcznie sprawdzany tak samo.
+- **T602** (05.12.2026) Odczyt oszczędny: co 2 min z przodu i po powrocie, `$select`, plik pobierany tylko po zmianie `cTag`.
+- **T603** (05.12.2026) Tylko brak folderu albo pliku = pusto; inny błąd albo usunięty folder – ostatnia dobra migawka
+  z powodem (`ICTJ_LAST_READ_FAILED`).
+- **T604** (05.12.2026) Migawka telefonu do okna przez `PhoneHost.setIctj` (`ictjState` / `onIctj` / `ictjSetDir`).
+- **T605** (05.12.2026) Wspólne `ictjSnapshotOf` dla czytnika komputera i kopii telefonu – te same wpisy i liczby.
+- **T606** (05.12.2026) Zamrażanie dni gry na telefonie kodem komputera (`FreezePolicy`: `start: false`,
+  `importWait: 'hold'`), te same id – bez sprzecznych zapisów.
+- **T607** (05.12.2026, IP24) Bramka zapisów w tle `phoneWritesReady`: przebieg synchronizacji po powrocie do przodu
+  i – gdy budżet używa ICTTJ – świeży odczyt folderu; telefon nie startuje gry i nie wybiera scenariusza.
+- **T608** (05.12.2026) `FakeDrive`: `search`, `$select`, `guard` / `writesInto`; `check-code` – `/` po `)` to dzielenie,
+  chyba że nawias `if` / `while` / `for` / `with` (`hasFlagV`; zastępuje T599).
+- **T609** (05.12.2026) Ekrany dokowania na telefonie: wiersz dostawy w dwóch liniach, osłona dotknięć, odnośniki do „Telefon”.
+- **T610** (05.12.2026) `SyncStatus.pullFailed`; `pulledAt` tylko po przebiegu bez nieudanych pobrań.
+- **T611** (05.12.2026) Wylogowanie: stop synchronizacji → stop czytnika ICTTJ → `tokens.forget()` → logowanie;
+  generacja w `TokenSource` – wcześniejsze odnowienie nic nie zapisuje.
+- **T612** (05.12.2026) Klient ICTTJ z własnym `Sleeper`; `live()` przed każdym zapytaniem i przed zapisem wyniku.
+- **T613** (05.12.2026) `IctjRead.fresh` tylko przy pełnym odczycie (→ `okAt`); kopia do IndexedDB tylko po zmianie.
+- **T614** (05.12.2026) Szukanie pomija nieczytelny folder; `afterSync` tylko z przodu; `ictjUsed` obejmuje wpływ wpisany
+  na Portfel XTB (`isWalletTyped`).
+- **T615** (06.12.2026, D110) `pulledAt` traci ważność przy każdym nieudanym przebiegu i przy `stopSync`; zastąpiony
+  harmonogram nie pisze stanu.
+- **T616** (06.12.2026) Pierwsza kopia tylko przez `runFirstSync`, z własnym `Sleeper`; porzucona (`endFirstRun`) nie czeka
+  na `Retry-After`.
+- **T617** (06.12.2026) Inny folder danych: najpierw wysyłka jak przy wylogowaniu (≤ `SIGN_OUT_WAIT_MS`), gdy coś zostanie –
+  odmowa z liczbą (`unsentText`), folder i kopia bez zmian.
+- **T618** (06.12.2026) ICTTJ na telefonie: trafienia wyszukiwania osłonięte i potwierdzone `itemUnder(…, 'journal.json')`,
+  `choose` w `inflight`, `save` po `stop()` nic nie robi, znaczniki przez `sameTag`.
+- **T619** (06.12.2026) Nieudane wczytanie kopii z bazy przy starcie – lustro w pamięci; `firstSync` stosuje zmiany do
+  sklepu (`applyExternal`); `TokenSource.adopt` podbija generację; „Synchronizuj teraz” zgłasza sukces tylko przy `idle`.

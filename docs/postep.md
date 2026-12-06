@@ -22,6 +22,20 @@ wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczę
 - **Uwagi na później:** `check-code` – `(a+b)/c/v` w kodzie zminifikowanym brane za regex z flagą `v`; `//` w napisie
   ucina resztę linii w sprawdzaniu źródeł.
 
+## Grupa 1.24.0 – dokowanie z ICTTJ i zapisy w tle na telefonie (IP15, IP24; D109; T600–T614, 05.12.2026)
+
+- Zakres: kopia folderu ICTTJ tylko do pobierania (`src/mobile/ictj/` – `getOnly`, wykrywanie `journal.json`, `cTag`),
+  `PhoneHost.ictjState` / `onIctj` / `ictjSetDir`, wspólne `ictjSnapshotOf`, dokowanie na telefonie (panel, arkusz,
+  Portfel XTB, meldunek, scenariusz), zapisy w tle (`background.ts`, `phoneWritesReady`). Wykonawca Opus 5.5 · max
+  (71 min) + poprawki xhigh (18 min).
+- Testy: `npm test` 256 plików / 2609, E2E telefonu 32, E2E komputera ictj / dock; mutacje granicy ICTTJ (plik ICTTJ
+  w lustrze, wysyłka do folderu ICTTJ) – czerwone.
+- **Przegląd:** R1 max (całość): 9 uwag – important 2 · nit 7; poprawione 9. Granica ICTTJ potwierdzona (zero zapisów,
+  żadnych plików ICTTJ w lustrze ani w pushu; te same liczby co komputer).
+- **Przegląd całości telefonu (D110, wzór RD `przeglad-telefonu.md`):** R1 xhigh (całe `src/mobile`): 9 uwag – important 4 ·
+  pre_existing 4 · nit 1; poprawione 9 + 2 z uwag na później (T615–T619). Granica ICTTJ potwierdzona drugi raz.
+- **Uwagi na później:** `endFirstRun` przed `stopSync` w `forgetMirror` / `signOut` (teoretyczny wyścig); sprawdzić na prawdziwym OneDrive wyszukiwanie `journal.json`, `parentReference.path`, `$select` z `cTag`.
+
 ## Grupa 1.23.0 – ekrany iD + iE na telefonie (IP16–IP19, IP21, IP22; T580–T585, T590–T595, T598, 05.12.2026)
 
 - Zakres: Ładownia, Mapa gwiezdna (wykonawca Sonnet 5.5 · high, 25 min), Dowództwo, Wywiad, Ustawienia budżetu, bez
@@ -107,4 +121,4 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | **1.21.3-ci** | CI i zasady z RegulatedDay (D111, T566–T569) – bez wersji | Opus 5.5 | xhigh | 0,5 h | – | – | ✅ PR #78 |
 | **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 2 h | 1.22.0 | – | ✅ PR #79 |
 | **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1,5 h | 1.23.0 | – | 🔄 PR |
-| **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ⏳ |
+| **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | 🔄 PR |

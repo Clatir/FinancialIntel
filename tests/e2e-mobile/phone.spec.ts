@@ -130,6 +130,8 @@ test('zmiana z komputera dochodzi; bez sieci wpis czeka, z siecią idzie; start 
   await openSettings(page)
   await page.getByTestId('phone-sync-now').click()
   await expect(page.getByTestId('phone-sync')).toHaveAttribute('data-state', 'offline')
+  // „Synchronizuj teraz” says why it did not go through – never „Synchronizacja zakończona.” (review of the whole phone, 1.24.0).
+  await expect(page.getByTestId('toast').filter({ hasText: 'Brak połączenia – zmiany czekają na telefonie' })).toBeVisible()
   expect(driveTransactions().some((t) => t.counterparty === 'Kiosk')).toBe(false)
   // Back online: it goes.
   srv.drive.offline = false

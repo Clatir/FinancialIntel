@@ -235,10 +235,28 @@ export class GraphClient {
     return normalItemOrNull(res.json as DriveItem)
   }
 
-  /** The folder's direct children (the folder picker). */
-  async children(folderId: string): Promise<DriveItem[]> {
+  /**
+   * The folder's direct children (the folder picker; the ICTTJ copy – T600). `select` – only these fields of each (a listing
+   * a few times smaller: no download links – `read` asks for one).
+   */
+  async children(folderId: string, select?: readonly string[]): Promise<DriveItem[]> {
     const out: DriveItem[] = []
-    let next: string | undefined = `/me/drive/items/${folderId}/children?$top=200`
+    let next: string | undefined = `/me/drive/items/${folderId}/children?$top=200${select?.length ? `&$select=${select.join(',')}` : ''}`
+    while (next) {
+      const page: { value: DriveItem[]; '@odata.nextLink'?: string } = await this.json('GET', next)
+      out.push(...page.value.map((it) => normalItem(it)))
+      next = page['@odata.nextLink']
+    }
+    return out
+  }
+
+  /**
+   * The drive's items OneDrive's search finds for `q` (names and contents – the caller picks; every page). Adapted from
+   * RegulatedDay src/mobile/sync/graph.ts @ eb54cd3 (its folders' finder): the ICTTJ folder found by its `journal.json` (T601).
+   */
+  async search(q: string): Promise<DriveItem[]> {
+    const out: DriveItem[] = []
+    let next: string | undefined = `/me/drive/root/search(q='${encodeURIComponent(q.replace(/'/g, "''"))}')?$top=200`
     while (next) {
       const page: { value: DriveItem[]; '@odata.nextLink'?: string } = await this.json('GET', next)
       out.push(...page.value.map((it) => normalItem(it)))

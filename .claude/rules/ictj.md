@@ -12,6 +12,9 @@ paths:
   - "tests/unit/ictj-game-goals.test.ts"
   - "tests/e2e/ictj.spec.ts"
   - "src/renderer/features/settings/IctjTab.tsx"
+  - "src/mobile/ictj/**"
+  - "tests/mobile/ictj-*.test.ts"
+  - "tests/e2e-mobile/phone-dok*.ts"
 ---
 
 # ICTTJ: odczyt folderu, dokowanie, cele
@@ -38,6 +41,22 @@ paths:
   dzień dostawy na ekranach – `deliveryDay` (operacja banku); „ostatnia dostawa” tylko zadokowana; „firewall” w tekstach
   tylko z alarmem silnika (`againstFirewall`, T438).
 - Cele ICTTJ: `syncIctjGoals` – rekordy z id ICTTJ; pula Cele najpierw do celów ICTTJ.
+- **Telefon (1.24.0, IP15, D109 – T600–T605, T609):** folder ICTTJ na OneDrive tylko pobierany (`src/mobile/ictj/`):
+  osobny `GraphClient` nad `getOnly` (zapytanie inne niż GET odrzucone przed siecią), kopia w stanie synchronizacji
+  (`ictjCopy`), nigdy w lustrze `/fi` ani w pushu; żadnej obecności ani kopii konfliktu w folderze ICTTJ. Migawka ta sama
+  co na komputerze (`ictjSnapshotOf` w `shared/ictj.ts` – czytnik komputera i kopia telefonu), `calc/dock.ts` bez zmian.
+  Folder sam po pierwszej synchronizacji (`find.ts`: `journal.json` w głównym folderze OneDrive albo poziom niżej –
+  wyszukiwanie, potem przegląd folderów – folder nieczytelny (403/404) pomijany, szukanie przerywa tylko brak sieci,
+  logowania albo limit OneDrive) albo wpisany / wybrany w „Telefon”; odczyt z przebiegiem synchronizacji co
+  2 min i po powrocie do przodu, plik pobierany tylko po zmianie `cTag`. Tylko brak folderu albo pliku = pusto; inny
+  błąd – ostatnia dobra migawka z powodem (także folder usunięty). Bez odczytu: „Dokowanie na komputerze” (Mostek,
+  okno tylko do odczytu, meldunek „na komputerze”, link do „Telefon”). Testy granicy: `tests/mobile/ictj-*.test.ts`
+  (`FakeDrive.guard` / `writesInto`), E2E `phone-dok.spec.ts`.
+- **Telefon – przegląd całości (T618):** trafienie wyszukiwania tylko z czytelnym folderem (błąd inny niż sieć, logowanie,
+  limit – pominięte, `asked`) i z `journal.json` wciąż w nim (`itemUnder` – indeks opóźniony; `FakeDrive.searchStale`).
+  Folder wpisany ręcznie (`choose`) w `inflight` – `stop()` na niego czeka, `live` przed każdym zapytaniem; po `stop()`
+  `save` nic nie zapisuje ani nie pokazuje (także `use`, `turnOff`). Znaczniki plików kopii porównywane `sameTag` silnika
+  (Personal podaje id w znaczniku w dwóch wielkościach liter, T573).
 - Testy: `FI_ICTJ_DIR`, `FI_ICTJ_APPDATA`, `FI_ICTJ_LAUNCH=dry`; przykładowy folder ICTTJ tylko zanonimizowany.
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i `docs/decyzje-techniczne*.md` (T).
