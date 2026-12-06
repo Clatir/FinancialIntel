@@ -118,10 +118,15 @@ test('menu pod prawym przyciskiem: najechana kategoria + Enter zapisuje najechan
     await page.getByTestId('operation-row').filter({ hasText: 'Sklep Alfa' }).click({ button: 'right' })
     await page.getByTestId('operations-menu-category').click()
     await expect(page.getByTestId('operations-menu-category-search')).toBeFocused()
-    const leaf = await page.getByTestId(`operations-menu-category-${MEDS}`).boundingBox()
-    await page.mouse.move(leaf!.x + 20, leaf!.y + leaf!.height / 2)
-    // The hover moves the focus to the item (a render later): Enter only then, as a hand would press it.
-    await expect(page.getByTestId(`operations-menu-category-${MEDS}`)).toBeFocused()
+    // The hover moves the focus to the item (a render later): Enter only then, as a hand would press it. The pointer moves again until it
+    // does – one move measured while the menu still settled (CI under load, PR #86 and #87) lands beside the item and never comes again.
+    const meds = page.getByTestId(`operations-menu-category-${MEDS}`)
+    let nudge = 0
+    await expect(async () => {
+      const leaf = await meds.boundingBox()
+      await page.mouse.move(leaf!.x + 20 + (nudge++ % 3), leaf!.y + leaf!.height / 2)
+      await expect(meds).toBeFocused({ timeout: 1_000 })
+    }).toPass({ timeout: 15_000 })
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('operations-menu')).toHaveCount(0)
     await expect.poll(async () => (await records(dir, 'transactions'))[0]?.categoryId).toBe(MEDS)
