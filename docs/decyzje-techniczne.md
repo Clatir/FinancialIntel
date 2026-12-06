@@ -164,7 +164,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T630** (06.12.2026, D-1) Zapis przy pliku zmienionym na dysku czyta go z `withRetry` (`onDisk`); odczyt, który pada (nie
   ENOENT), odmawia zapisu – autozapis ponawia; wersja z drugiego urządzenia nigdy nie jest nadpisana bez kopii. W gałęzi
   przeniesienia (B49) kopia z wersji przeczytanej chwilę wcześniej. Zapis na plik, który na dysku jest innym wpisem (inne id), odmawia (`OtherRecordError`); plan miesiąca
-  czeka jako kopia `-KOMPUTER.json` (`monthCopy`, droga B46).
+  czeka jako kopia `-KOMPUTER.json` (`monthCopy`, droga B46). Ten sam czas i rozmiar nie znaczą „bez zmian”, gdy plik ma zniknąć albo czas jest zgrubny
+  (`coarseTime`) – wtedy `onDisk` porównuje hash treści.
 - **T631** (06.12.2026, D-2) Usunięcie i przywrócenie wersji (rekord i `fi.json`) najpierw sprawdzają dysk (`onDisk` /
   `keptVersion`), do historii idzie wersja z dysku; plik nowszej wersji – `NewerFileError` także przy zwykłym zapisie. Przywrócenie, które zapisało nowy plik, a nie usunęło starego, jest udane (stary w `leftovers`, ostrzeżenie
   w logu).
@@ -172,7 +173,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   usuwany przed następną czynnością na wpisie, tylko gdy od tamtej chwili się nie zmienił (B111). Porównanie po hashu treści z dysku sprzed zapisu (nie `this.files` + mtime).
 - **T633** (06.12.2026, R2-1) Start, który przyszedł z innego komputera, zamyka kreator z komunikatem i usuwa szkic;
   `finishWizard` i `startOnDisk` odmawiają (`running`), nic nie zapisują, czyszczą pamięć startu (T51). Start w `fi.json` podpisanym przez ten komputer (`updatedBy` = `appInfo.machineName` – przywrócenie z historii
-  lub kopii) zamyka kreator neutralnym tekstem.
+  lub kopii) zamyka kreator neutralnym tekstem. Podpis tego komputera (także zachowana / scalona kopia w Synchronizacji) – neutralny tekst „Budżet ma już
+  start (działa od …)”.
 - **T634** (06.12.2026, R2-2) Okno zmian z drugiego komputera liczy lokalne zmiany w chwili pokazania (`localEditsOf` =
   `hadLocalEdits || dirty`); z nimi domyślnie „Scal” (przy usunięciu – zachowaj), bez nich wersja drugiego komputera.
 - **T635** (06.12.2026, I2-1) Import i zmiana folderu wykluczają się (`holdFolder` w `store/data.ts`): w trakcie importu
@@ -186,11 +188,14 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T639** (06.12.2026, S-7) `init()` uzupełnia raz `base = sha1(data)` plikom danych bez skrótu, niezmienionym (`dirty`
   0) i z `meta` (`Vfs.setBase`) – kopie sprzed 1.22.0.
 - **T640** (06.12.2026, Z-1, D112 Q1) Plik danych zmieniony na telefonie, a usunięty na OneDrive: zmiana zostaje kopią
-  `<nazwa>-telefon-<czas>.json`, rekord znika z lustra; bez kopii, gdy treść równa `base`. `fi.json` nigdy tą drogą – zostaje w lustrze i idzie jeszcze raz jako nowy plik.
+  `<nazwa>-telefon-<czas>.json`, rekord znika z lustra; bez kopii, gdy treść równa `base`. `fi.json` nigdy tą drogą – zostaje w lustrze i idzie jeszcze raz jako nowy plik. Telefon nigdy nie tworzy `fi.json` na OneDrive: zniknięty zostaje w lustrze (`meta` null, `base` / `sent`
+  zostają) i czeka na nowy plik komputera (porównanie `base` i `sent` bez względu na id; treść równa `base` – bez kopii);
+  po `SETTINGS_GONE_MS` (10 min, `settingsGone` w stanie) `SettingsGoneError` – nic nie idzie, aż `fi.json` wróci.
 - **T641** (06.12.2026, Z-1) Wysłanie przed pobraniem przy braku pliku i znanym `meta` – ta sama droga, ale najpierw
   sprawdzenie folderu danych (`RootGoneError` – nic nie uznane za usunięte). `setMeta(null)` po zniknięciu pliku najpierw usuwa stare id z `byId`.
 - **T642** (06.12.2026, T418) Nowe „Cofnij” przez `store/undo.ts`: `asLeft` (treść bez pieczątek, nie tylko do odczytu,
-  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`); `deleteManyWithUndo` – `onUndo` zwraca, co zostaje. „Cofnij” wielu usunięć najpierw `saveFirst`, potem `onUndo` i przywrócenie.
+  brak czekającej zmiany zdalnej), `undoable` (podział i `undoKept`); `deleteManyWithUndo` – `onUndo` zwraca, co zostaje. „Cofnij” wielu usunięć najpierw `saveFirst`, potem `onUndo` i przywrócenie. Dokładnie: `saveFirst` (odmowa nic nie cofa) → `UndoWith.stay` → przywrócenie (stop na pierwszej odmowie)
+  → `UndoWith.back` tylko dla id, które wróciły.
 - **T643** (06.12.2026, R1-4, R1-6) Połączenie przelewów: cofnięcie całej pary albo nic. „Kopiuj dalej”: cofnięcie po
   wartości miesiąca, nie po rekordzie planu.
 - **T644** (06.12.2026, R2-12) Odzyskanie z kopii: wpis porównywany z jego wersją z kopii, ustawienia z zapisanymi przez
@@ -199,4 +204,6 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   przemapowane na zachowaną operację, dokowanie wraca tylko niezmienione (`features/import/duplicateMerge.ts`).
 - **T646** (06.12.2026, Z-1, D112 Q1) Kopia konfliktu bez oryginału: „Usuń kopię (wpis zostaje usunięty)” (`discardCopy`) –
   wersja kopii do historii z powodem `delete` („Usunięte wpisy” – Przywróć), plik do Kosza; nigdy `fi`, kopia nieczytelna
-  ani nowszy format; oryginał, który wrócił – odmowa; „Zachowaj oryginał” dalej odmawia (B45).
+  ani nowszy format; oryginał, który wrócił – odmowa; „Zachowaj oryginał” dalej odmawia (B45). Wersja kopii idzie z powodem i `byImport` ostatniego wpisu historii rekordu i znakiem `fromCopy`;
+  „Cofnij” usunięcia (`deletionKept`) jej nie bierze. Id żywe pod inną ścieżką – `ConflictSide.moved`, „przeniesione na
+  komputerze…”, „Usuń kopię (wpis zostaje, jak jest)”; kopia w nowszym formacie – `ConflictSide.readOnly`, przycisk nieaktywny.
