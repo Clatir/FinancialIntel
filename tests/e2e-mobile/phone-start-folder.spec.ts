@@ -1,7 +1,8 @@
 // The phone's start and its folder (G5-1, the review of 1.24.0): a first copy broken off goes on with its screen (H-1, T680), the copy
 // gone from the phone's storage is said with „Pobierz ponownie” (T-4, D112 Q10, T682), „Inny folder” has its way back – also
 // offline (U-4, T683) – and a double tap on „Wyloguj” never lands on „Inny folder” (U-4, T684).
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import type { Http, HttpRequest } from '../../src/mobile/sync/http'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'

@@ -3,7 +3,8 @@
 // on the example data of `czytelnosc-fixture.ts`.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { startPhoneServer, type PhoneServer } from './server'
 import { seedReadability } from './czytelnosc-fixture'
 

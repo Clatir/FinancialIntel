@@ -4,7 +4,8 @@
 // words of a keyboard on the phone (the quick entry, Radar, the hidden amounts' toast) and „Zapisz i następny” as a button
 // of the sheet's footer; U-7 the names and roles a screen reader says (switches, time fields, „zł”, the sheets as dialogs).
 // After `npm run build:mobile:e2e`.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 import { pickCategory } from '../e2e/forms'
@@ -47,7 +48,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.5-test' })
-  page.on('pageerror', (e) => console.error('pageerror', e))
 })
 
 test.afterEach(async () => {

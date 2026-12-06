@@ -3,7 +3,8 @@
 // search stay); the dimmed texts at least 4.5 : 1; the top bar's pill and „zł” taken by a finger in 44 pt (their look the
 // same); the tables of Wywiad opened at the newest month with a sign that they scroll; the charts' words at least 11 px,
 // the Killzones cells 44 pt, the first label of the wealth curve's axis whole.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './page-errors'
 import { startPhoneServer, type PhoneServer } from './server'
 import { seedReadability } from './czytelnosc-fixture'
 import { monthLabel } from '../../src/renderer/lib/format'
