@@ -66,10 +66,11 @@ Telefon loguje się do OneDrive aplikacją zarejestrowaną na Twoim koncie Micro
 2. Nazwa: „Financial Intel iPhone”. Typy kont: **Tylko osobiste konta Microsoft**.
 3. Identyfikator URI przekierowania: platforma **Klient publiczny/natywny (mobilny i klasyczny)**, adres
    `financialintel://auth`. Zarejestruj.
-4. **Uwierzytelnianie**: „Zezwalaj na przepływy klienta publicznego” → **Tak**. Zapisz.
-5. **Uprawnienia interfejsu API** → Dodaj → Microsoft Graph → **Uprawnienia delegowane**: `Files.ReadWrite`,
-   `offline_access`, `User.Read`. Bez klucza tajnego (nie jest potrzebny).
-6. Skopiuj **Identyfikator aplikacji (klienta)** – to GUID, na przykład `0a1b2c3d-…`. Nie jest tajny.
+4. **Uprawnienia interfejsu API** → Dodaj → Microsoft Graph → **Uprawnienia delegowane**: `Files.ReadWrite`,
+   `offline_access`, `User.Read`. Bez klucza tajnego (nie jest potrzebny). **Nie włączaj** „Zezwalaj na przepływy klienta
+   publicznego” (Uwierzytelnianie) – telefon loguje kodem autoryzacji z PKCE i przekierowaniem `financialintel://auth`,
+   a ten przełącznik dotyczy innych przepływów (kod urządzenia, hasło) i tylko otwiera rejestrację na nadużycia.
+5. Skopiuj **Identyfikator aplikacji (klienta)** – to GUID, na przykład `0a1b2c3d-…`. Nie jest tajny.
 
 Portal może odpowiedzieć, że tworzenie aplikacji poza katalogiem zostało wycofane. Wtedy załóż darmowe konto Azure:
 karta służy tylko do weryfikacji, a konto tworzy katalog. Potem wróć do kroku 1.

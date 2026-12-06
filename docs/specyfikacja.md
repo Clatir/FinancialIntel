@@ -1,6 +1,7 @@
 # Financial Intel – specyfikacja
 
-Stan: 16.10.2026, po wywiadzie i rundach pomocniczych z użytkownikiem. Decyzje źródłowe: `docs/decyzje.md`.
+Opis z 16.10.2026, po wywiadzie i rundach pomocniczych z użytkownikiem; poprawiony wobec kodu 06.12.2026 (1.24.5).
+Stan bieżący, także telefonu: `docs/decyzje.md`, `docs/iphone.md`, `docs/postep.md`. Decyzje źródłowe: `docs/decyzje.md`.
 Wersja do czytania i komentowania: dokument „Financial Intel — specyfikacja” w Claude. Po starcie prac źródłem prawdy
 jest repozytorium (ten plik + `decyzje.md`).
 
@@ -131,7 +132,7 @@ Przykład (test silnika): osłony 8 640 / 12 000 zł, kadłub 15 000 / 21 900 z�
 ## Codzienny rytm
 
 Dzień kończy się dopisaniem wydatków, a import z mBanku co 2–3 dni tylko je uzupełnia i łączy duplikaty. Dzięki temu
-„energia dziś” jest aktualna mimo braku aplikacji na telefon.
+„energia dziś” jest aktualna także bez komputera pod ręką – wydatek dopisujesz z telefonu (od 1.13.0).
 
 **Szybki wpis (globalny skrót, domyślnie Ctrl+Alt+B)**
 - Rodzaj: wydatek, wpływ albo zakup za domownika (kto finansuje); wpływ – opcjonalnie od domownika (reszta ponad to,
@@ -359,9 +360,21 @@ jak w ICTTJ (120–160 ms).
 **Prywatność**
 - Bez blokady i bez szyfrowania: pliki są czytelne, jak w ICTTJ.
 - Tryb ukrycia kwot włączany jednym skrótem maskuje kwoty w oknie i w dymku zasobnika.
-- Sieć służy tylko aktualizacjom (GitHub). Bez telemetrii i bez asystenta AI (D74).
+- Komputer łączy się z siecią tylko po aktualizacje (GitHub); folder ICTTJ i dane czyta lokalnie z OneDrive. Telefon
+  synchronizuje folder przez Microsoft Graph (D92). Bez telemetrii i bez asystenta AI (D74).
 
-**Kopie zapasowe** – codziennie (30 ostatnich), przed każdym importem i przed migracją formatu, do tego kopie ręczne.
+**Kopie zapasowe** – dzienne (14 ostatnich) i tygodniowe (8), przed każdym importem (10) i przed migracją formatu, do
+tego kopie ręczne (5) – `src/main/datastore/backup.ts`.
+
+## Telefon (iPhone, od D92)
+
+Aplikacja Capacitor nad tym samym rendererem i silnikiem co komputer, instalowana przez AltStore (bez App Store);
+czyta i zapisuje ten sam folder danych na OneDrive przez Microsoft Graph i jest dla niego kolejnym komputerem (kopia
+folderu w telefonie, bez sieci działa na niej; zmiana z obu stron – obie wersje, wybór na komputerze). Na telefonie:
+Mostek, szybki wpis, Operacje, Meldunki, Plan miesiąca, Radar, Ładownia, Mapa gwiezdna, Dowództwo, Wywiad, Ustawienia
+budżetu i powiadomienia lokalne, od 1.24.0 także dokowanie z folderu ICTTJ (tylko odczyt) i zapisy w tle. Na komputerze
+zostają: start budżetu, import z mBanku, raporty, kopie zapasowe i pełna Synchronizacja. Szczegóły: `docs/iphone.md`,
+decyzje D92, D108–D110, D112.
 
 ## Dane i synchronizacja
 
@@ -377,6 +390,8 @@ goals/ULID.json                          cel własny albo stan celu z prognozy I
 months/RRRR-MM.json                      plan miesiąca: pensja, koperty, podział łupów
 dockings/RRRR/RRRR-MM-DD_ULID.json       dokowanie: źródło (wpis ICTTJ albo wiersz CSV), konto, podział
 loans/ULID.json                          pożyczka w jedną albo drugą stronę, z harmonogramem
+scheduled/ULID.json                      boja: zaplanowany wydatek, wpływ albo termin
+imports/ULID.json                        paczka importu z banku (do „Cofnij import”)
 balances/RRRR/RRRR-MM-DD_ULID.json       saldo otwarcia albo potwierdzenie salda konta
 game/RRRR-MM.json                        oceny dni, naruszenia, misje, awanse (zamrożone)
 backups/  .history/  .presence/          kopie, poprzednie wersje, obecność komputerów
@@ -415,7 +430,8 @@ pisać od nowa. Decyzje techniczne podejmuje Claude, a użytkownik zatwierdza fu
   przykładzie z tej specyfikacji.
 - Build: electron-builder, instalator NSIS i wersja przenośna (`Financial-Intel-Setup.exe`,
   `Financial-Intel-portable.exe`).
-- CI: GitHub Actions. Linux przy każdym wypchnięciu, Windows tylko dla PR, gałęzi głównej i ręcznie.
+- CI: GitHub Actions tylko dla PR, gałęzi głównej i ręcznie (T531); Linux, Windows i iPhone ruszają razem, werdykt
+  jednym jobem (`.claude/rules/wydanie.md`).
 - Aktualizacje: GitHub Releases z publicznego repozytorium (D61), bez tokena, sprawdzanie sumy SHA-256.
 
 **Moduły do przeniesienia z ICTTJ** (kopiowane i dostosowane, ścieżki względem `src/`)

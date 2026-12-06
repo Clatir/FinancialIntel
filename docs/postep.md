@@ -5,12 +5,13 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (06.12.2026):** **1.24.0 wydane** (06.12.2026, PR #81, z `.ipa`) – praca autonomiczna z 05.12.2026 (D108):
-CI i zasady z RegulatedDay (PR #78), 1.22.0 odporność telefonu (PR #79), 1.23.0 ekrany iD + iE (PR #80), 1.24.0
-dokowanie z ICTTJ i zapisy w tle + przegląd całości telefonu (PR #81). Wpisy tych grup – archiwum `postep-od-1.15.4.md`
-(Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na iPhone'a kompletny (iA–iE).
-**Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive, tabele `YearPlan` / `Payoff`,
-klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
+**Stan (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.3 (praca autonomiczna
+z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
+dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.3 naprawy po przeglądzie). Wpisy G4 (1.24.4) i G5 (1.24.5) – niżej, do
+przeniesienia do archiwum po wydaniu; G6 – bez wersji, kontrakt niżej. Wpisy starszych grup – archiwum
+`postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
+iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
+tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
@@ -18,7 +19,7 @@ klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
   (priorytety, pytania z rekomendacją, podział napraw G1–G6, założenia), szczegóły w `docs/przeglad-1.24.0/`.
 - Wynik po weryfikacji: critical 1 (U-1 – Enter na telefonie zapisuje ukryty szkic szybkiego wpisu), high 3 (E3-1 kurs
   gubi boje wpływów, E2-1 cofnięcie „Rozliczenia od” gubi dług domownika, U-2 „»” w Planie kampanii na telefonie), medium 23.
-- **Następny krok:** sesja napraw (Opus – orkiestrator) zaczyna od grupy G1; Z-2 i Q13–Q14 wymagają użytkownika.
+- **Następny krok:** G6 (CI, bezpieczeństwo, dokumenty); po nim sprawy dla użytkownika – Z-2, Q13, Q14.
 
 ## Naprawy po przeglądzie 1.24.0 (06.12.2026, D108, D112) – kolejka
 

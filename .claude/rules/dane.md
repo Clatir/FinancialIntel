@@ -50,6 +50,7 @@ backups/  .history/  .presence/          kopie ZIP, poprzednie wersje, obecnoś�
   (`NewerFileError`), nigdy nadpisywany.
 - Rekordy pochodne mają stałe id (`fixedId`, `derivedId`) – dwa komputery nie tworzą duplikatów.
 - Zapisy w tle (gra, cele ICTTJ, salda na start) tylko na komputerze „w użyciu” i nie w trakcie zapisu wszystkiego
-  (`writesInBackground`).
+  (`writesInBackground`); od 1.24.0 także telefon (gra i cele ICTTJ, po pełnej synchronizacji – `telefon-sync.md`,
+  „Folder ICTTJ i zapisy w tle”).
 - Nigdy nie commituj danych użytkownika. Przykładowe pliki (CSV z mBanku, folder ICTTJ) tylko zanonimizowane,
   w `tests/fixtures/`.

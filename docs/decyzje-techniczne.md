@@ -440,3 +440,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   naruszone.” i rysowanie od nowa; część, która pada znowu przed dobrym narysowaniem, zostaje schowana (bez pętli, bez
   drugiego toastu); bez zamknięcia (pasek, paski komunikatów, zasobnik, panele) – schowana, pasek i paski wracają ze
   zmianą ekranu (`resetKey`). Przycięcie notatki ICTTJ (sam wyzwalacz) – poza krokiem.
+- **T710** (06.12.2026, Z-4–Z-6) Dokumenty zgodne z kodem: CLAUDE.md „Etapy”, `plan.md` (iD / iE wydane w 1.23.0–1.24.0,
+  IP21 odpada), `specyfikacja.md` (kopie 14 / 8 / 5 / 10, `scheduled/` i `imports/`, CI od T531, rozdział o telefonie),
+  reguły: zapisy w tle także z telefonu (`dane.md`, `folder-danych.md`); „Podpis ważny do …”, `minNative` i ostrzeżenie
+  o nowszej wersji opisane jako nieistniejące (`telefon.md`).
+- **T711** (06.12.2026, Z-5) Osłona podwójnego dotknięcia 900 ms (`tapGuard.ts`, T581 / T598) zostaje, zapisana w
+  `telefon-ekrany.md` jako świadome odstępstwo od `useHeldBusy` z RD; zapis dłuższy niż 900 ms nie jest chroniony
+  (czasu zapisu na telefonie nie mierzono).
+- **T712** (06.12.2026, Z-7) `docs/iphone.md`: rejestracja w Entra bez „przepływów klienta publicznego” – logowanie to kod
+  autoryzacji z PKCE i przekierowaniem `financialintel://auth` (`auth.ts`). Niesprawdzone na prawdziwym Entra – razem
+  z Z-2 (skrypt na prawdziwym OneDrive).

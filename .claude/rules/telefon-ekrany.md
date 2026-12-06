@@ -29,9 +29,12 @@ paths:
 - Na dotyku drugie dotknięcie przychodzi, zanim widok przeczyta zmianę: druga akcja na tym samym rekordzie daje
   „… już nie ma” albo podwójny zapis.
 - Wzorzec RD `src/renderer/lib/busy.ts`: `useBusy` – jedna akcja naraz, przycisk `disabled` w trakcie; `useHeldBusy(seen)`
-  – blokada trwa po akcji, aż przyjdzie nowy odczyt widoku (`seen` – nowy obiekt danych) albo minie limit (≤ 5 s, nigdy
-  na stałe). Odmowy z kodem pokazywane cicho, czerwony dymek zawsze z wpisem w logu. Test: „drugie wywołanie to cisza”
-  (jeden zapis, bez błędu).
+  – blokada trwa po akcji, aż przyjdzie nowy odczyt widoku (≤ 5 s, nigdy na stałe). Odmowy z kodem pokazywane cicho,
+  czerwony dymek zawsze z wpisem w logu. Test: „drugie wywołanie to cisza” (jeden zapis, bez błędu).
+- **FI robi to inaczej (T581, T598):** `lib/tapGuard.ts` – osłona czasowa 900 ms (`TAP_GUARD_MS`; `createTapGuard`,
+  `tapOnce` z kluczem, `isArmEcho` dla potwierdzenia w miejscu przycisku), tylko na telefonie; `busy.ts` w FI nie ma.
+  Zapis dłuższy niż 900 ms nie jest chroniony – drugie dotknięcie przechodzi (RD potrzebował na to `useHeldBusy`,
+  D946–D949); czasu zapisu na telefonie nie mierzono. Nowa akcja pieniężna – przez haki z `lib/useTapGuard.ts`.
 
 ## Klawiatura (RD `telefon-klawiatura.md`, T5240–T5250) – przed ekranami z polami kwot (Ładownia, Dowództwo)
 - `@capacitor/keyboard` z `resize: none`, jeden hak `useKeyboardInset` (zmienna `--kb-inset`), `visualViewport` jako

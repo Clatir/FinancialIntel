@@ -3,7 +3,7 @@
 Osobista aplikacja budżetowa na Windows (Electron). Użytkownik jest kapitanem okrętu, a jego finanse to systemy
 okrętu (osłony, kadłub, energia, ładownia); analizy mówią językiem ICT. Działa offline, na kilku komputerach (nigdy
 jednocześnie), dane w folderze na OneDrive. Od D92 także iPhone (Capacitor, ten sam folder na OneDrive przez Microsoft
-Graph, AltStore; iD–iE wznowione – D108). Trading (konto maklerskie XTB) jest wyłącznie w ICTTJ. Interfejs po polsku,
+Graph, AltStore; iD–iE wydane w 1.23.0–1.24.0 – D108). Trading (konto maklerskie XTB) jest wyłącznie w ICTTJ. Interfejs po polsku,
 terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja: ICT Trade Journal (ICTTJ,
 `Clatir/TradingJournal`) – ten sam autor, stos i wygląd.
 
@@ -101,8 +101,10 @@ node scripts/check-context.mjs   # limity CLAUDE.md, postępu, rejestrów decyzj
 ## Etapy
 - Zakończone: E0–E8 (E9 wypada – D74), 1.2.1–1.12.0, przegląd po 1.4.1, grupy E–V, iPhone iA–iC (1.13.0–1.15.0),
   1.15.1–1.15.4, audyt 1.15.4 (D97, D99), ciągi N1–R2 (1.15.5–1.17.0, D101) i G0–GD (1.17.1–1.18.1), 1.19.0 (D102),
-  1.19.1. Lista z zakresem: archiwa (sekcje „Etapy”, „Kolejka prac”).
-- Otwarte: odbiór zbiorczy 1.15.5–1.19.1 (maszyna wirtualna, sesje „Ty”) – stan w `docs/postep.md`. iPhone iD i iE
-  wznowione (D108, praca autonomiczna) – kolejka w `docs/postep.md`.
-- Odrzucone (D88): F32 flota rezerwowa, F38 paragony i gwarancje, F39 ulgi PIT-37 / PIT-36, F41 wpisy z telefonu,
-  F43 archiwizacja starych lat.
+  1.19.1, CI i zasady z RegulatedDay (D111), iPhone 1.22.0 (odporność), iD–iE (1.23.0 ekrany, 1.24.0 dokowanie z ICTTJ
+  i zapisy w tle; D108–D110), przegląd całości po 1.24.0 i naprawy G1–G5 (1.24.1–1.24.5, D112). Lista z zakresem:
+  archiwa (sekcje „Etapy”, „Kolejka prac”).
+- Otwarte: naprawy G6 (CI, bezpieczeństwo, dokumenty – bez wersji), odbiór zbiorczy 1.15.5–1.19.1 (maszyna wirtualna,
+  sesje „Ty”) i pytania do użytkownika po przeglądzie 1.24.0 (Z-2, Q13, Q14) – stan w `docs/postep.md`.
+- Odrzucone (D88): F32 flota rezerwowa, F38 paragony i gwarancje, F39 ulgi PIT-37 / PIT-36, F41 skrót iOS zapisujący plik
+  (wpisy z telefonu zastąpiła aplikacja – D92), F43 archiwizacja starych lat.
