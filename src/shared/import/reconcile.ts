@@ -560,8 +560,10 @@ export function planImport(
       // D112 Q5, T667): a row of another account imported there is that account's own – two people buy the same ticket
       // the same day, a poor export writes both rows alike. A second operation here, the pair „do sprawdzenia” in the
       // duplicates panel (`accountUnsure`); never moved. One of this account the user moved there (its key of this
-      // account) stays theirs.
-      if (!fileNumber && t.accountId !== accountId && k !== t.bank!.key) continue
+      // account) stays theirs. Both accounts' numbers saved and equal (review R1 4) – one bank account for sure, as in
+      // the panel (`findDuplicates`): B35 as with the file's number.
+      const sure = !!numbers?.[accountId] && numbers[accountId] === numbers[t.accountId]
+      if (!fileNumber && !sure && t.accountId !== accountId && k !== t.bank!.key) continue
       // One of this account with its own key is the first pass's.
       if ((t.accountId !== accountId || k !== t.bank!.key) && !here.has(k)) here.set(k, t)
     }

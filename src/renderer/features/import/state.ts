@@ -395,8 +395,8 @@ function restore(snap: Snapshot): void {
 /** The load of a file running (AP-35): a later one – another file, „Zamknij plik”, another folder – wins over it. */
 let loadSeq = 0
 
-/** An import being written (T635): why another folder waits, and a file opened or dropped meanwhile. */
-const IMPORT_BUSY = 'Trwa import – poczekaj, aż się skończy.'
+/** An import being written (T635): why another folder waits, a file opened or dropped meanwhile, a button off (review R1 7). */
+export const IMPORT_BUSY = 'Trwa import – poczekaj, aż się skończy.'
 
 /** A file's error beside the open one (N12: a wrong file never closes the open one). */
 export function fileError(name: string, error: string): void {
@@ -1500,6 +1500,20 @@ const FOLDER_LEFT_WRITING = 'Import przerwany: w trakcie zapisu zmienił się fo
 
 /** „Anuluj” of the question of rows already in the budget (I1-3): nothing imported, the file stays open. */
 export const cancelReimport = (): void => useImport.setState({ reimportAsk: null })
+
+/**
+ * Is the question of rows already in the budget (`reimportAsk`, T666) still of the plan shown (review R1 5)? The same
+ * plan, or one of the same content (`planSignature`) – a re-plan makes a new object (a save stamping records, the
+ * settings in new objects), and the question went at each of them.
+ */
+export function reimportAskFits(ask: { plan: ImportPlan } | null, plan: ImportPlan | null): boolean {
+  return !!ask && !!plan && (ask.plan === plan || planSignature(ask.plan) === planSignature(plan))
+}
+
+// The plan really other (the data changed, another file, the file closed): its question goes – „Importuj” asks again.
+useImport.subscribe((s, prev) => {
+  if (s.reimportAsk && s.plan !== prev.plan && !reimportAskFits(s.reimportAsk, s.plan)) useImport.setState({ reimportAsk: null })
+})
 
 /**
  * The import of the open file. `anyway` – the answer „Importuj mimo to” to the question of rows already in the budget

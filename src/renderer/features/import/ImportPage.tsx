@@ -7,7 +7,7 @@ import { shareComplete, startShare } from '@shared/calc/share'
 import { memberName } from '@shared/calc/household'
 import { keywordMatcher } from '@shared/import/brands'
 import { noNarrowing } from '@shared/operationsView'
-import { useData, useFolderLocked } from '../../store/data'
+import { useData, useFolderLocked, useLockedReason } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { noteImportTrace, useWizard } from '../wizard/state'
 import { useFleet } from '../../store/fleet'
@@ -58,9 +58,11 @@ import {
   dropImportFile,
   editCsvMapping,
   hintable,
+  IMPORT_BUSY,
   pickImportFile,
   planInputsNow,
   replanIfChanged,
+  reimportAskFits,
   rereadDeletedBank,
   runImport,
   selectImport,
@@ -249,9 +251,17 @@ function DeletedUnread() {
   return (
     <div className="flex flex-col items-start gap-1 border border-accent/50 px-2 py-1.5 text-[11.5px] text-accent" data-testid="import-deleted-unread">
       <span>{deletedUnreadWarning(reason)}</span>
-      <button type="button" className="btn h-[22px]" disabled={busy} onClick={() => void rereadDeletedBank()} data-testid="import-deleted-retry">
-        Odczytaj historię jeszcze raz
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn h-[22px]" disabled={busy} onClick={() => void rereadDeletedBank()} data-testid="import-deleted-retry">
+          Odczytaj historię jeszcze raz
+        </button>
+        {/* Off while the import is written – why said beside it (review R1 7, AP-15). */}
+        {busy && (
+          <span className="text-[11px] text-dim" data-testid="import-deleted-retry-why">
+            {IMPORT_BUSY}
+          </span>
+        )}
+      </div>
     </div>
   )
 }
@@ -1412,8 +1422,11 @@ function ReimportDialog() {
   const ask = useImport((s) => s.reimportAsk)
   const plan = useImport((s) => s.plan)
   const busy = useImport((s) => s.busy)
-  const readOnly = useFolderLocked()
-  if (!ask || ask.plan !== plan) return null
+  const locked = useLockedReason()
+  // By the plan's content (review R1 5): a re-plan of the same content makes a new object – the question stays.
+  if (!ask || !reimportAskFits(ask, plan)) return null
+  // Off while the import is written or the folder takes no changes – why said beside it (review R1 7, AP-15).
+  const why = busy ? IMPORT_BUSY : locked
   const run = () => {
     // An import made while the start wizard runs stays when it is broken off (AP-25), as „Importuj”.
     const before = useImport.getState().done?.batchId ?? null
@@ -1427,10 +1440,15 @@ function ReimportDialog() {
       testId="import-reimport"
       footer={
         <>
+          {why && (
+            <span className="flex-1 text-[11px] text-dim" data-testid="import-reimport-why">
+              {why}
+            </span>
+          )}
           <button type="button" className="btn" onClick={cancelReimport} data-testid="import-reimport-cancel">
             Anuluj
           </button>
-          <button type="button" className="btn btn-accent" disabled={busy || readOnly} onClick={run} data-testid="import-reimport-run">
+          <button type="button" className="btn btn-accent" disabled={!!why} onClick={run} data-testid="import-reimport-run">
             Importuj mimo to
           </button>
         </>

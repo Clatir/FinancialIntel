@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FolderStatus, Snapshot } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { COLLECTIONS } from '@shared/paths'
-import type { SettingsFile } from '@shared/schema'
+import { defaultCategoryId, importRuleSchema, type SettingsFile } from '@shared/schema'
 import { listaCsv, type CsvBuy } from '../e2e/mbank-csv'
 
 // The renderer's stores talk to the main process through window.fi (preload); here it is a mock writing nothing. No
@@ -83,6 +83,41 @@ describe('G4-1 I1-3 (Q6): import staje z pytaniem, gdy plik wygląda na już zai
     expect(s().done).toMatchObject({ counts: { created: 4 } })
     expect(operations()).toHaveLength(8)
     expect(api.importBackup).toHaveBeenCalledTimes(1)
+  })
+
+  it('przegląd R1 5: pytanie zostaje po przeliczeniu podglądu o tej samej treści; plan naprawdę inny – pytanie znika', async () => {
+    open()
+    await state.loadImportFile('lista.csv', bytes(listaCsv(BUYS, PERIOD)))
+    await state.runImport()
+    await state.loadImportFile('lista (1).csv', bytes(listaCsv(BUYS.map((b) => ({ ...b, name: `${b.name} PL` })), PERIOD)))
+    await state.runImport()
+    const ask = s().reimportAsk!
+    expect(ask.plan).toBe(s().plan)
+    // A re-plan of the same content (a save stamping records, the settings in new objects): a new plan object – the
+    // question stays (before: the dialog compared the objects and went at every re-plan).
+    state.replanImport()
+    expect(s().plan).not.toBe(ask.plan)
+    expect(s().reimportAsk).toBe(ask)
+    expect(state.reimportAskFits(s().reimportAsk, s().plan)).toBe(true)
+    // The plan really other (a rule decides a brand now – another group): the question goes; „Importuj” asks again.
+    data.updateSettings((f) => ({
+      ...f,
+      settings: {
+        ...f.settings,
+        import: {
+          ...f.settings.import,
+          rules: [importRuleSchema.parse({ id: '01KG4R1R000000000000000001', match: 'mediaexpert', mode: 'contains', direction: 'out', label: 'Media Expert', kind: 'expense', categoryId: defaultCategoryId(1, 1), learned: false, hits: 0, updatedAt: '2026-12-06T10:00:00.000Z' })]
+        }
+      }
+    }))
+    state.replanImport()
+    expect(state.reimportAskFits(ask, s().plan)).toBe(false)
+    expect(s().reimportAsk).toBeNull()
+    // The file closed: no question left behind for its plan.
+    await state.runImport()
+    expect(s().reimportAsk).not.toBeNull()
+    state.closeImport()
+    expect(s().reimportAsk).toBeNull()
   })
 
   it('wiersze wyłączone z importu („Nie importuj”) się nie liczą – bez pytania', async () => {

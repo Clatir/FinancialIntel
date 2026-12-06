@@ -160,6 +160,31 @@ describe('I2-3: historia usuniętych nieczytelna – nigdy „nic nie usunięto�
   })
 })
 
+describe('przegląd R1 3: nieczytelny plik historii – ostrzeżenie i toast podają jego ścieżkę w folderze danych (T674)', () => {
+  // As the window gets it from the main process (`HistoryUnreadableError` through IPC).
+  const REL = '.history/transactions/01KG43TX000000000000000001/20261201T100000000Z_delete_ab12.json'
+  const remote = () => {
+    throw new Error(`Error invoking remote method 'fi:historyDeleted': HistoryUnreadableError: błąd odczytu lub zapisu na dysku, plik: ${REL}`)
+  }
+
+  it('Podgląd, „Importuj” i „Odczytaj jeszcze raz” mówią, który plik', async () => {
+    open()
+    api.historyDeleted.mockImplementation(async () => remote())
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    expect(s().deletedUnread).toBe(`błąd odczytu lub zapisu na dysku, plik: ${REL}`)
+    expect(state.deletedUnreadWarning(s().deletedUnread!)).toBe(
+      `Nie udało się odczytać historii usuniętych operacji (błąd odczytu lub zapisu na dysku, plik: ${REL}). Bez niej operacje z banku usunięte przez Ciebie wróciłyby z tym plikiem jako nowe – import jest wstrzymany. Sprawdź, czy folder danych jest dostępny na tym komputerze (OneDrive włączony, pliki zsynchronizowane), i odczytaj historię jeszcze raz.`
+    )
+    await state.runImport()
+    expect(api.saveRecords).not.toHaveBeenCalled()
+    expect(lastToast().text).toBe(
+      `Import wstrzymany: nie udało się odczytać historii usuniętych operacji (błąd odczytu lub zapisu na dysku, plik: ${REL}) – operacje z banku usunięte przez Ciebie wróciłyby jako nowe. Sprawdź, czy folder danych jest dostępny na tym komputerze (OneDrive włączony, pliki zsynchronizowane), i kliknij „Importuj” jeszcze raz.`
+    )
+    await state.rereadDeletedBank()
+    expect(lastToast().text).toBe(`Nadal nie udało się odczytać historii usuniętych operacji (błąd odczytu lub zapisu na dysku, plik: ${REL}).`)
+  })
+})
+
 describe('I2-5: „Zastosuj do historii” mówi o zmianie finansującego (T675)', () => {
   const AT = '2026-11-01T10:00:00.000Z'
   const anna: HouseholdMember = { id: ANNA, name: 'Anna', bankNames: [], inflow: 'ask', archived: false, via: null, opening: { owed: 0, deposit: 0 } }
@@ -212,6 +237,24 @@ describe('I2-5: „Zastosuj do historii” mówi o zmianie finansującego (T675)
     // The summary beside „Zastosuj do historii”: how many get another category, how many another financer.
     expect(rules.historyChangesText(items)).toBe('Zmieni kategorię: 1, finansującego: 3 – zmiana finansującego zmienia też rozliczenia z domownikami.')
     expect(rules.historyChangesText(items.filter((i) => i.before.id === mine.id))).toBe('Zmieni kategorię: 1.')
+  })
+
+  it('przegląd R1 1: zmienia się tylko podział wspólnego zakupu – obie strony z kwotami na osobę, nigdy „X → X”', () => {
+    const line = (memberId: string | null, value = 0) => ({ memberId, value, gift: false })
+    const equal = withShare(op(), { mode: 'equal', lines: [line(null), line(ANNA)] })
+    open({ members: [anna], transactions: [equal] })
+    // The rule: 30 % mine, 70 % Anna's – the same people, another split (before: „wspólnie: ja, Anna · …” on both sides).
+    const [item] = differOf(rule({ refundable: false, memberId: null, share: { mode: 'percent', lines: [line(null, 30), line(ANNA, 70)] } }))
+    expect(ruleChange(item!.before, item!.after)).toEqual({ category: false, finance: true })
+    expect(rules.historyChangeText(item!.before, item!.after, catLabel, [anna])).toBe(
+      'wspólnie: ja 20,00 zł, Anna 20,00 zł · Jedzenie · zakupy spożywcze → wspólnie: ja 12,00 zł, Anna 28,00 zł · Jedzenie · zakupy spożywcze'
+    )
+    // The same amounts written another way (equal – 50 % each): still told apart.
+    const [same] = differOf(rule({ refundable: false, memberId: null, share: { mode: 'percent', lines: [line(null, 50), line(ANNA, 50)] } }))
+    expect(ruleChange(same!.before, same!.after)).toEqual({ category: false, finance: true })
+    expect(rules.historyChangeText(same!.before, same!.after, catLabel, [anna])).toBe(
+      'wspólnie: ja 20,00 zł, Anna 20,00 zł · Jedzenie · zakupy spożywcze → wspólnie: ja 20,00 zł, Anna 20,00 zł · Jedzenie · zakupy spożywcze (inny podział)'
+    )
   })
 
   it('toast po „Zastosuj do historii” liczy też zmienionych finansujących', () => {

@@ -24,7 +24,7 @@ import {
 import { ruleDecisionOf, type Choice } from '@shared/import/reconcile'
 import { deepEqual, sameContentAs } from '@shared/merge'
 import { memberName } from '@shared/calc/household'
-import { shareOf } from '@shared/calc/share'
+import { shareAmounts, shareOf } from '@shared/calc/share'
 import { membersNow } from '../household/actions'
 import { shareNames } from '../household/ShareEditor'
 import { READ_ONLY_MESSAGE, SWITCHING_MESSAGE, canWrite, replaceRecords, updateSettings, useData } from '../../store/data'
@@ -500,22 +500,45 @@ export function addAmountRule(input: { brand: string; label: string; maxAmount: 
 }
 
 /**
- * An expense's decision in a row of „Zastosuj do historii” (review I2-5, T675): as a rule's (`ruleDecisionText` – who
- * finances it and its category), „mój wydatek” said too when who finances it changes.
+ * A shared purchase's people with their parts of this operation (review R1 1): „ja 12,00 zł, Anna 28,00 zł” – the names
+ * as `shareNames` says them.
  */
-function historyDecisionText(t: Transaction, catLabel: (id: string | null) => string, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>>, finance: boolean): string {
+function sharePartsText(t: Transaction, share: Share, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>>): string {
+  const amounts = shareAmounts(Math.abs(t.amount), share)
+  return share.lines
+    .map((l, i) => `${l.memberId ? `${members.find((m) => m.id === l.memberId)?.name ?? 'domownik'}${l.gift ? ' (prezent)' : ''}` : 'ja'} ${plnText(amounts[i] ?? 0)} zł`)
+    .join(', ')
+}
+
+/**
+ * An expense's decision in a row of „Zastosuj do historii” (review I2-5, T675): as a rule's (`ruleDecisionText` – who
+ * finances it and its category), „mój wydatek” said too when who finances it changes. `parts` – a shared purchase with
+ * each one's part of the operation (review R1 1: the same people split otherwise).
+ */
+function historyDecisionText(t: Transaction, catLabel: (id: string | null) => string, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>>, finance: boolean, parts = false): string {
   const share = shareOf(t)
-  const text = ruleDecisionText({ kind: 'expense', categoryId: t.categoryId, refundable: t.refundable, household: false, memberId: t.memberId, gift: t.gift, share: share ?? undefined, counterAccountId: null }, catLabel, members)
+  const split = parts && share
+  const text = ruleDecisionText({ kind: 'expense', categoryId: t.categoryId, refundable: t.refundable, household: false, memberId: t.memberId, gift: t.gift, share: split ? undefined : (share ?? undefined), counterAccountId: null }, catLabel, members)
+  if (split) return `wspólnie: ${sharePartsText(t, share, members)} · ${text}`
   return finance && !t.refundable && !share ? `mój wydatek · ${text}` : text
 }
 
 /**
  * A row of „Zastosuj do historii” (review I2-5, T675): the operation's decision before → the rule's – who finances it
- * shown whenever that changes (before: the category only – „Spożywcze → Spożywcze” for another financer).
+ * shown whenever that changes (before: the category only – „Spożywcze → Spożywcze” for another financer). Only the split
+ * of a shared purchase changing (the same people – review R1 1): each one's part of it on both sides; the same parts
+ * written otherwise (equal – 50 % each, hidden amounts) – „(inny podział)”, never one text on both sides.
  */
 export function historyChangeText(before: Transaction, after: Transaction, catLabel: (id: string | null) => string, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>> = membersNow()): string {
   const { finance } = ruleChange(before, after)
-  return `${historyDecisionText(before, catLabel, members, finance)} → ${historyDecisionText(after, catLabel, members, finance)}`
+  let from = historyDecisionText(before, catLabel, members, finance)
+  let to = historyDecisionText(after, catLabel, members, finance)
+  if (finance && from === to) {
+    from = historyDecisionText(before, catLabel, members, finance, true)
+    to = historyDecisionText(after, catLabel, members, finance, true)
+    if (from === to) to = `${to} (${shareOf(before) || shareOf(after) ? 'inny podział' : 'inny finansujący'})`
+  }
+  return `${from} → ${to}`
 }
 
 /** How many operations „Zastosuj do historii” gives another category, and how many another financer (T675). */

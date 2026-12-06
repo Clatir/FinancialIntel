@@ -110,11 +110,18 @@ export function conditionsFromRow(
 const WRITTEN_AS_PATTERN = /^\/.+\/[a-z]*$/i
 
 /**
+ * A plain text of two words: an empty text or a lone space says „almost every operation” only together with it (review
+ * R1 6) – `/(orlen)?/` and `/\s/` catch it (every name, every name of two words), `/^$/` and `/^\s*$/` only empty ones.
+ */
+const PLAIN_TEXT = 'qx zv'
+
+/**
  * What the rule's editor says at a condition of the name or the title (I1-4, T672) – a warning, the rule can be saved:
- * a pattern that matches an empty text, a lone space or any letter (`/|orlen/`, `/(orlen)?/`, `/\w/`) – almost every
- * operation holds it; a pattern that does not compile (`/(/i`) – the condition looks for its text as a plain fragment,
- * as ever (`testOf`), and the warning says which. null – nothing to say. The editor shows it only where the save does
- * not refuse the text (`conditionRefusal` – a pattern of dots and stars only has no letter or digit of a name).
+ * a pattern that matches any letter, or an empty text or a lone space and a plain text too (`/|orlen/`, `/(orlen)?/`,
+ * `/\w/`, `/\s/`) – almost every operation holds it; one of empty texts only (`/^$/`, `/^\s*$/` – review R1 6) says
+ * nothing. A pattern that does not compile (`/(/i`) – the condition looks for its text as a plain fragment, as ever
+ * (`testOf`), and the warning says which. null – nothing to say. The editor shows it only where the save does not
+ * refuse the text (`conditionRefusal` – a pattern of dots and stars only has no letter or digit of a name).
  */
 export function patternWarning(c: RuleCondition): string | null {
   if (c.field !== 'counterparty' && c.field !== 'title') return null
@@ -126,7 +133,7 @@ export function patternWarning(c: RuleCondition): string | null {
     const plain = c.field === 'counterparty' ? counterpartyKey(value) : normalizeKeyword(value)
     return plain.replace(/[^a-z0-9?]/g, '') ? `Ten wzorzec ma błąd – warunek szuka ${where} zwykłego tekstu „${plain}”.` : null
   }
-  if (rx.test('') || rx.test(' ') || ['a', 'q', 'z'].every((t) => rx.test(t)))
+  if (['a', 'q', 'z'].every((t) => rx.test(t)) || ((rx.test('') || rx.test(' ')) && rx.test(PLAIN_TEXT)))
     return `Ten wzorzec pasuje do prawie ${c.field === 'counterparty' ? 'każdej nazwy' : 'każdego tytułu'} – warunek spełni prawie każda operacja.`
   return null
 }

@@ -32,7 +32,8 @@ paths:
   nowa → `buildImport` → zapis paczką z rekordem `imports/` (cofnięcie: `shared/import/batch.ts`) → reguły i nazwiska.
   Zmiana tylko kluczy (`keysOnly` – same `altKeys`) to „bez zmian”: bez kopii i paczki (T323).
   Ponad połowa wierszy pliku nowych w parze (data, kwota) z niewziętą operacją z banku konta (`reimportSuspicion`) –
-  import staje przed kopią z pytaniem (`reimportAsk`, „Importuj mimo to” = `runImport({ anyway: true })`, T666).
+  import staje przed kopią z pytaniem (`reimportAsk`, „Importuj mimo to” = `runImport({ anyway: true })`, T666); pytanie
+  trzyma się treści planu (`reimportAskFits` – `planSignature`, nigdy obiekt planu), inny plan je zdejmuje.
   **Pułapka:** klucze wierszy zamraża `import-g4-keys.test.ts` (T665) – zmiana klucza tylko z migracją kluczy w folderach.
   Import trzyma folder (`holdFolder` w `store/data.ts`, T635): `switchFolder` w trakcie odmawia („Trwa import…”), a import
   nie zaczyna się, gdy zmiana folderu już trwa. Po każdym `await` `stay()` (ten sam `dataDir`, bez `switching`) i wynik
@@ -43,8 +44,9 @@ paths:
   (T320, T324, T330–T332). **Pułapka:** czasów z różnych komputerów (`lastImport`, `importedAt`) nie porównuj „później
   niż” – zegary się różnią; porównuj, czy się zmieniły (`importsMark`, T332) – z dziennikiem `log` (klucz na import;
   scalenie `fi.json` zostawia przy koncie jeden czas) i tylko z tym, co jest w folderze, nigdy z czasem dopisanym tutaj.
-  **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main rzuca przy folderze albo
-  ostatniej wersji, której nie da się teraz odczytać (brak – ENOENT – to „nic”, plik nie-JSON dalej pominięty),
+  **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main po ponowieniach (`withRetry`)
+  rzuca `HistoryUnreadableError` ze ścieżką `.history/…` przy folderze albo ostatniej wersji, której nie da się odczytać
+  (brak – ENOENT – to „nic”, plik nie-JSON dalej pominięty; pierwszy błąd zatrzymuje resztę odczytów),
   `readDeletedBank` daje `unread`, sesja `deletedUnread` (ostrzeżenie w Podglądzie, `rereadDeletedBank`), `runImport` odmawia.
 - „Cofnij import” (`shared/import/batch.ts`, okno `features/import/batches.ts`): „zmienione później przez Ciebie” =
   treść inna niż odcisk z paczki (`createdHashes`, `contentHash`, T415). **Pułapka:** zmiany użytkownika nie rozpoznawaj
@@ -52,8 +54,9 @@ paths:
   psują; porównuj treść. „Cofnij” cofnięcia nie nadpisuje zmian zrobionych po cofnięciu (`redoneAs`) i odmawia, gdy
   wiersze banku są znowu w budżecie (`redoRefusal` – nigdy dubli).
 - Konto importu po numerze rachunku pliku (`accountForNumber`, T322); jedna operacja i jej kopie – `copies.ts`.
-  B35 (wiersz zaimportowany na inne konto) tylko z numerem rachunku w pliku: bez niego (CSV, numer zamaskowany) wiersz
-  innego konta jest jego własny – druga operacja, w panelu duplikatów `accountUnsure` „do sprawdzenia” (T667).
+  B35 (wiersz zaimportowany na inne konto) tylko z pewnym rachunkiem – numer w pliku albo zapisane numery obu kont znane
+  i równe: bez tego (CSV, numer zamaskowany) wiersz innego konta jest jego własny – druga operacja, w panelu duplikatów
+  `accountUnsure` „do sprawdzenia” (T667).
   **Pułapka:** `conflicting` nie porównuje `covers` – usuwana kopia oddaje spłacane zakupy przez `takeUserData` (ta sama
   decyzja albo pieniądze tych samych domowników – `takesCovers`), a kopia, której zakupów operacja tutaj nie przejmie,
   nie jest zaznaczona (`coversOtherwise`, `dropsCovers`; T321, T333).

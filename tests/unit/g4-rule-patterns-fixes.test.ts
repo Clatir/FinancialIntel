@@ -114,6 +114,14 @@ describe('I1-4 – flagi g / y i wzorce, które łapią prawie wszystko (T671, T
     expect(patternWarning({ field: 'amount', min: 0, max: null })).toBeNull()
   })
 
+  it('przegląd R1 6: wzorzec tylko pustego tekstu (`/^$/`, `/^\\s*$/`) – bez ostrzeżenia; pusty razem ze zwykłym tekstem – z nim', () => {
+    for (const value of ['/^$/', '/^\\s*$/', '/^\\s+$/i', '/^(orlen)?$/i', '/^$|orlen/']) expect(patternWarning({ field: 'counterparty', value }), value).toBeNull()
+    expect(patternWarning({ field: 'title', value: '/^$/' })).toBeNull()
+    // Unanchored, the empty match is everywhere; a lone space – in every name of two words.
+    const broad = 'Ten wzorzec pasuje do prawie każdej nazwy – warunek spełni prawie każda operacja.'
+    for (const value of ['/(orlen)?/', '/|orlen/', '/\\s/', '/\\s*/']) expect(patternWarning({ field: 'counterparty', value }), value).toBe(broad)
+  })
+
   it('ostrzeżenie: wzorzec z błędem jest czytany jak zwykły fragment – mówi, jaki', () => {
     expect(patternWarning({ field: 'counterparty', value: '/(/i' })).toBe('Ten wzorzec ma błąd – warunek szuka w nazwie zwykłego tekstu „i”.')
     expect(patternWarning({ field: 'title', value: '/czynsz[/' })).toBe('Ten wzorzec ma błąd – warunek szuka w tytule zwykłego tekstu „czynsz”.')

@@ -167,6 +167,20 @@ describe('G4-1 I1-2 (Q5): ten sam wiersz na dwóch kontach bez numeru rachunku w
     ])
   })
 
+  it('przegląd R1 4: plik bez numeru, ale zapisane numery obu kont znane i równe – rachunek pewny, B35 jak dotąd', () => {
+    const N = '22222222222222222222222222'
+    const fileA = parseMappedCsv('Data;Opis;Kwota\r\n2026-10-04;MPK BILET KOMUNIKACJI;-4,50\r\n', m)
+    const onA = importOnto(fileA, A, [])
+    // Both accounts are one bank account (their numbers known from earlier files): A's row is this account's file
+    // imported there by mistake – moved here, as with the number in the file.
+    const same = planImport(fileA, B, onA.after, ctx({ accountNumbers: { [A]: N, [B]: N } }))
+    expect(same.rows.map((p) => [p.status, p.status === 'elsewhere' && p.move])).toEqual([['elsewhere', true]])
+    // One of them unknown, or another number: not sure – a second operation, never moved.
+    expect(planImport(fileA, B, onA.after, ctx({ accountNumbers: { [A]: N } })).rows.map((p) => p.status)).toEqual(['new'])
+    expect(planImport(fileA, B, onA.after, ctx({ accountNumbers: { [B]: N } })).rows.map((p) => p.status)).toEqual(['new'])
+    expect(planImport(fileA, B, onA.after, ctx({ accountNumbers: { [A]: N, [B]: '33333333333333333333333333' } })).rows.map((p) => p.status)).toEqual(['new'])
+  })
+
   it('panel duplikatów: ten sam wiersz na kontach jednego znanego rachunku – zaznaczony jak dotąd (bez „do sprawdzenia”)', () => {
     const f = lista()
     const rows = f.rows.filter((r) => r.counterparty.startsWith('KOLEO')).slice(0, 1)

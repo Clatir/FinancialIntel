@@ -11,7 +11,8 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { HistoryEntry, HistoryReason } from '@shared/api'
 import type { FileKind } from '@shared/paths'
-import { removeFile, writeFileAtomic } from './atomic'
+import { plainError } from '@shared/plainError'
+import { removeFile, withRetry, writeFileAtomic } from './atomic'
 import { mapLimit } from './fsutil'
 
 export const HISTORY_DIR = '.history'
@@ -44,6 +45,22 @@ const notThere = (e: unknown): boolean => {
   return code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR'
 }
 const fileStamp = (iso: string) => iso.replace(/[-:.]/g, '')
+
+/**
+ * A folder or a file of the history that is there but cannot be read now, even after a few tries (review I2-3, T674;
+ * review R1 2–3): the deleted ones are not known. Its path within the data folder (`.history/…`, always with „/”) is
+ * said – one that stays so can be found, repaired or removed; the system's reason in Polish (the window shows the text).
+ */
+export class HistoryUnreadableError extends Error {
+  constructor(
+    readonly relPath: string,
+    folder: boolean,
+    cause: unknown
+  ) {
+    super(`${plainError(cause instanceof Error ? cause.message : String(cause))}, ${folder ? 'folder' : 'plik'}: ${relPath}`, { cause })
+    this.name = 'HistoryUnreadableError'
+  }
+}
 
 export class RecordHistory {
   private lastSnapshot = new Map<string, number>()
@@ -109,14 +126,16 @@ export class RecordHistory {
   }
 
   /**
-   * The versions of a record by name, oldest first; a folder not there – none. `strict` (the list of the deleted, I2-3 –
-   * T674): a folder that is there but cannot be read now throws – never „no versions”.
+   * The versions of a record by name, oldest first; a folder not there – none. `strictAs` (the list of the deleted, I2-3 –
+   * T674) – the folder's path in the data folder: one that is there but cannot be read even after a few tries (a
+   * passing lock of OneDrive or an antivirus – `withRetry`, review R1 2) throws with it – never „no versions”.
    */
-  private async files(dir: string, strict = false): Promise<string[]> {
+  private async files(dir: string, strictAs?: string): Promise<string[]> {
     try {
-      return (await fs.readdir(dir)).filter((n) => n.endsWith('.json') && !n.startsWith('.')).sort()
+      const names = strictAs == null ? await fs.readdir(dir) : await withRetry(() => fs.readdir(dir))
+      return names.filter((n) => n.endsWith('.json') && !n.startsWith('.')).sort()
     } catch (e) {
-      if (strict && !notThere(e)) throw e
+      if (strictAs != null && !notThere(e)) throw new HistoryUnreadableError(strictAs, true, e)
       return []
     }
   }
@@ -127,15 +146,16 @@ export class RecordHistory {
   }
 
   /**
-   * A version; null – gone, or no version (not JSON – nothing a second read would change). `strict` (the list of the
-   * deleted, T674): a file that is there but cannot be read now (OneDrive offline, a cloud-only file, no rights) throws.
+   * A version; null – gone, or no version (not JSON – nothing a second read would change). `strictAs` (the list of the
+   * deleted, T674) – the file's path in the data folder: one that is there but cannot be read even after a few tries
+   * (OneDrive offline, a cloud-only file, no rights; review R1 2) throws with it.
    */
-  private async readFile(dir: string, name: string, strict = false): Promise<SnapshotFile | null> {
+  private async readFile(dir: string, name: string, strictAs?: string): Promise<SnapshotFile | null> {
     let text: string
     try {
-      text = await fs.readFile(join(dir, name), 'utf8')
+      text = strictAs == null ? await fs.readFile(join(dir, name), 'utf8') : await withRetry(() => fs.readFile(join(dir, name), 'utf8'))
     } catch (e) {
-      if (strict && !notThere(e)) throw e
+      if (strictAs != null && !notThere(e)) throw new HistoryUnreadableError(strictAs, false, e)
       return null
     }
     try {
@@ -194,36 +214,46 @@ export class RecordHistory {
   /**
    * Records of `kind` whose latest version is a deletion and that do not exist any more, newest first – also those taken
    * back with their import (reason 'undo', F4: their versions can be brought back; the import's own rows are not
-   * blocked by them – T39). A folder or a last version that is there but cannot be read now throws (review I2-3, T674):
-   * „none deleted” would let the import bring the user's deleted rows of the bank back as new ones.
+   * blocked by them – T39). A folder or a last version that is there but cannot be read even after a few tries throws
+   * `HistoryUnreadableError` with its path (review I2-3, T674; review R1 2–3): „none deleted” would let the import bring
+   * the user's deleted rows of the bank back as new ones.
    */
   async deleted(kind: FileKind, existing: ReadonlySet<string>): Promise<DeletedVersion[]> {
     const base = join(this.root, HISTORY_DIR, kind)
+    const rel = `${HISTORY_DIR}/${kind}`
     let ids: string[]
     try {
-      ids = await fs.readdir(base)
+      ids = await withRetry(() => fs.readdir(base))
     } catch (e) {
       // No history of the kind yet – nothing deleted.
       if (notThere(e)) return []
-      throw e
+      throw new HistoryUnreadableError(rel, true, e)
     }
+    // The first error gives the list up (review R1 2): the other readers start no more folders.
+    const stop = new AbortController()
     // Several at once (W19): a file of the history on the second computer may come from the cloud first.
     const found = await mapLimit(
       ids.filter((id) => !existing.has(id)),
       HISTORY_READS,
       async (id) => {
-        const dir = join(base, id)
-        const last = (await this.files(dir, true)).at(-1)
-        if (!last || !(last.includes('_delete_') || last.includes('_undo_'))) return null
-        // A file of the history never changes (a new version is a new file): the one read before is the same.
-        const known = this.deletedRead.get(`${kind}/${id}`)
-        if (known?.file === last) return known.entry
-        const s = await this.readFile(dir, last, true)
-        if (!s) return null
-        const entry: DeletedVersion = { ...this.entryOf(last, s), id, record: s.record }
-        this.deletedRead.set(`${kind}/${id}`, { file: last, entry })
-        return entry
-      }
+        try {
+          const dir = join(base, id)
+          const last = (await this.files(dir, `${rel}/${id}`)).at(-1)
+          if (!last || !(last.includes('_delete_') || last.includes('_undo_'))) return null
+          // A file of the history never changes (a new version is a new file): the one read before is the same.
+          const known = this.deletedRead.get(`${kind}/${id}`)
+          if (known?.file === last) return known.entry
+          const s = await this.readFile(dir, last, `${rel}/${id}/${last}`)
+          if (!s) return null
+          const entry: DeletedVersion = { ...this.entryOf(last, s), id, record: s.record }
+          this.deletedRead.set(`${kind}/${id}`, { file: last, entry })
+          return entry
+        } catch (e) {
+          stop.abort(e)
+          throw e
+        }
+      },
+      stop.signal
     )
     return found.filter((x) => x != null).sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))
   }
