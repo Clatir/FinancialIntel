@@ -1,0 +1,224 @@
+// PROBA przeglądu obszaru S (synchronizacja telefonu) – plik tymczasowy, usuwany po uruchomieniu. Kopia: /tmp/przeglad/proby/S/.
+// Każdy test opisuje zachowanie oczekiwane; „pada dziś” = potwierdzenie znaleziska.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import { capacitorHttp, type Http, type HttpRequest, type HttpResponse } from '../../src/mobile/sync/http'
+import { MIRROR, RootGoneError, SyncEngine, absOf } from '../../src/mobile/sync/engine'
+import { SyncScheduler } from '../../src/mobile/sync/scheduler'
+import { FakeDrive } from './fakeGraph'
+
+const FOLDER = 'FinancialIntel'
+const REC = 'goals/g1.json'
+const TX = 'transactions/2026/2026-03-16_T1.json'
+const record = (note: string) => `${JSON.stringify({ id: 'g1', name: note })}\n`
+const synced = (p: string) => p.startsWith(`${MIRROR}/`)
+const dec = new TextDecoder()
+
+let drive: FakeDrive
+let vfs: Vfs
+let state: MemorySyncPersistence
+/** Changes an answer of the fake OneDrive (null – as it is). */
+let alter: ((req: HttpRequest, res: HttpResponse) => HttpResponse) | null
+/** Called instead of the fake (null – the fake answers). */
+let instead: ((req: HttpRequest) => Promise<HttpResponse> | null) | null
+let log: string[]
+
+const http: Http = async (req) => {
+  const u = new URL(req.url)
+  log.push(`${req.method} ${u.pathname.replace(/^\/v1\.0/, '')}`)
+  const own = instead?.(req)
+  if (own) return own
+  const res = await drive.http(req)
+  return alter ? alter(req, res) : res
+}
+
+function engineOf(opts: { sleep?: (ms: number) => Promise<void>; retries?: number; now?: () => Date } = {}): SyncEngine {
+  const graph = new GraphClient({ http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: opts.sleep ?? (async () => undefined), retries: opts.retries })
+  return new SyncEngine({ vfs, graph, state, rootId: drive.find(FOLDER)!.id, now: opts.now ?? (() => new Date('2026-10-21T10:15:00.000Z')) })
+}
+
+const local = (rel: string): string | null => {
+  const e = vfs.get(absOf(rel))
+  return e?.data ? dec.decode(e.data) : null
+}
+const mirror = (): string[] =>
+  vfs
+    .files()
+    .map((p) => p.slice(MIRROR.length + 1))
+    .sort()
+
+beforeEach(async () => {
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, '{"settings":{}}')
+  drive.put(`${FOLDER}/${REC}`, record('a'))
+  drive.put(`${FOLDER}/${TX}`, '{"id":"T1","amount":-100}\n')
+  vfs = new Vfs(new MemoryPersistence(), { synced })
+  await vfs.load()
+  useVfs(vfs)
+  state = new MemorySyncPersistence()
+  alter = null
+  instead = null
+  log = []
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('S-proba 1: zapytania o token (natywne HTTP Capacitora) bez limitu czasu', () => {
+  it('capacitorHttp podaje natywnemu HTTP connectTimeout i readTimeout (domyślnie Capacitor czeka 600 s)', async () => {
+    let seen: Record<string, unknown> | null = null
+    const native = capacitorHttp(async (opts) => {
+      seen = opts
+      return { status: 200, headers: { 'content-type': 'application/json' }, data: '{}' }
+    })
+    await native({ method: 'POST', url: 'https://login.example/token', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token' })
+    expect(Object.keys(seen!).sort()).toEqual(expect.arrayContaining(['connectTimeout', 'readTimeout']))
+  })
+})
+
+describe('S-proba 2: plik, którego folderu silnik nie umie umiejscowić (RD P-8)', () => {
+  /** The delta's item of the transaction with a parent the engine has never seen. */
+  const strayParent = (req: HttpRequest, res: HttpResponse): HttpResponse => {
+    if (!/\/delta$/.test(new URL(req.url).pathname)) return res
+    const page = res.json as { value?: Array<Record<string, unknown>> }
+    if (!Array.isArray(page?.value)) return res
+    const value = page.value.map((it) => (it.name === TX.slice(TX.lastIndexOf('/') + 1) ? { ...it, parentReference: { id: 'NIEZNANY-FOLDER', driveId: 'drive' } } : it))
+    return { ...res, json: { ...page, value } }
+  }
+
+  it('pełna lista: plik bez znanego folderu nie znika z lustra', async () => {
+    const first = engineOf()
+    await first.init()
+    await first.pull()
+    expect(mirror()).toContain(TX)
+    // The next day's whole listing gives the file under a folder the engine cannot place.
+    await state.set('lastFull', undefined)
+    const next = engineOf()
+    await next.init()
+    alter = strayParent
+    const res = await next.pull()
+    expect(res.changed).not.toContain(TX)
+    expect(mirror()).toContain(TX)
+  })
+
+  it('delta: zmiana pliku bez znanego folderu nie przepada razem z linkiem delty', async () => {
+    const engine = engineOf()
+    await engine.init()
+    await engine.pull()
+    drive.put(`${FOLDER}/${TX}`, '{"id":"T1","amount":-250}\n')
+    alter = strayParent
+    await engine.pull()
+    alter = null
+    await engine.pull()
+    expect(local(TX)).toBe(drive.read(`${FOLDER}/${TX}`))
+  })
+})
+
+describe('S-proba 3: PUT przyjęty przez OneDrive, odpowiedź 503, ponowienie wewnątrz klienta', () => {
+  it('zmiana tego samego rekordu w czasie czekania na ponowienie nie robi kopii -telefon-', async () => {
+    const editWhileWaiting = async (): Promise<void> => {
+      // The user corrects the same record while the client waits before trying the upload again.
+      await vfs.writeFile(absOf(REC), record('telefon-2'))
+    }
+    let waited = 0
+    const engine = engineOf({
+      sleep: async () => {
+        if (waited++ === 0) await editWhileWaiting()
+      }
+    })
+    await engine.init()
+    await engine.pull()
+    await vfs.writeFile(absOf(REC), record('telefon-1'))
+    let lost = false
+    instead = (req) => {
+      if (req.method !== 'PUT' || lost) return null
+      lost = true
+      // OneDrive takes the upload, the answer is a gateway's 503.
+      return drive.http(req).then(() => ({ status: 503, headers: { 'content-type': 'application/json' }, json: { error: { code: 'serviceNotAvailable', message: 'busy' } } }))
+    }
+    const res = await engine.push()
+    expect(waited).toBeGreaterThan(0)
+    expect(res.copies).toEqual([])
+    expect(mirror().filter((p) => p.includes('-telefon-'))).toEqual([])
+    // The later edit is the one that stays (here or already on OneDrive).
+    expect(local(REC)).toBe(record('telefon-2'))
+  })
+
+  it('kontrola: bez zmiany w czasie czekania ponowienie nie robi kopii', async () => {
+    const engine = engineOf()
+    await engine.init()
+    await engine.pull()
+    await vfs.writeFile(absOf(REC), record('telefon-1'))
+    let lost = false
+    instead = (req) => {
+      if (req.method !== 'PUT' || lost) return null
+      lost = true
+      return drive.http(req).then(() => ({ status: 503, headers: { 'content-type': 'application/json' }, json: { error: { code: 'serviceNotAvailable', message: 'busy' } } }))
+    }
+    const res = await engine.push()
+    expect(res.copies).toEqual([])
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon-1'))
+    expect(vfs.dirtyEntries()).toEqual([])
+  })
+})
+
+describe('S-proba 4: przerwy po porażkach (backoff) a stały takt 30 s', () => {
+  it('pięć minut awarii OneDrive: przebiegów tyle, ile wynika z przerw 10 / 30 / 60 / 120 s', async () => {
+    const engine = engineOf({ retries: 0 })
+    await engine.init()
+    await engine.pull()
+    vi.useFakeTimers()
+    instead = (req) => (/\/delta$/.test(new URL(req.url).pathname) ? Promise.resolve({ status: 500, headers: { 'content-type': 'application/json' }, json: { error: { code: 'generalException', message: 'boom' } } }) : null)
+    log = []
+    const sched = new SyncScheduler(engine)
+    sched.start()
+    await vi.advanceTimersByTimeAsync(300_000)
+    const runs = log.filter((l) => /\/delta$/.test(l)).length
+    await sched.stop()
+    // Backoff alone: 0, 10, 40, 100, 220 s – five runs.
+    expect(runs).toBeLessThanOrEqual(5)
+  })
+
+  it('zmiana zrobiona w czasie przerwy po porażce nie skraca przerwy do 1,5 s', async () => {
+    const engine = engineOf({ retries: 0 })
+    await engine.init()
+    await engine.pull()
+    vi.useFakeTimers()
+    instead = (req) => (/\/delta$/.test(new URL(req.url).pathname) ? Promise.resolve({ status: 429, headers: { 'content-type': 'application/json', 'retry-after': '300' }, json: { error: { code: 'activityLimitReached', message: 'slow down' } } }) : null)
+    log = []
+    const sched = new SyncScheduler(engine, { intervalMs: 3_600_000, backoffMs: [120_000] })
+    sched.start()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(sched.status.state).toBe('error')
+    const before = log.filter((l) => /\/delta$/.test(l)).length
+    sched.kick()
+    await vi.advanceTimersByTimeAsync(2_000)
+    const after = log.filter((l) => /\/delta$/.test(l)).length
+    await sched.stop()
+    expect(after).toBe(before)
+  })
+})
+
+describe('S-proba 5: folder danych usunięty na OneDrive, na telefonie nic do wysłania', () => {
+  it('stan mówi po polsku, że folderu nie ma, i nie ponawia w kółko', async () => {
+    const engine = engineOf({ retries: 0 })
+    await engine.init()
+    await engine.pull()
+    drive.remove(FOLDER)
+    vi.useFakeTimers()
+    log = []
+    const sched = new SyncScheduler(engine)
+    sched.start()
+    await vi.advanceTimersByTimeAsync(100)
+    const first = { ...sched.status }
+    await vi.advanceTimersByTimeAsync(120_000)
+    const runs = log.filter((l) => /\/delta$/.test(l)).length
+    await sched.stop()
+    expect(first.message).toBe(new RootGoneError().message)
+    expect(runs).toBe(1)
+  })
+})

@@ -9,6 +9,14 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 wpis grupy – archiwum `postep-od-1.15.4.md`, Grep „Grupa 1.21.2”). Oszczędzanie tokenów 2 (D107) scalone (PR #76).
 **Od 05.12.2026 praca autonomiczna (D108):** iPhone iD / iE wznowione, przed nimi lekcje i CI z RegulatedDay – kolejka niżej.
 
+## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
+
+- Wieloagentowy przegląd komputera i telefonu (16 recenzentów, 6 weryfikatorów, nadzór Fable): **`docs/przeglad-1.24.0.md`**
+  (priorytety, pytania z rekomendacją, podział napraw G1–G6, założenia), szczegóły w `docs/przeglad-1.24.0/`.
+- Wynik po weryfikacji: critical 1 (U-1 – Enter na telefonie zapisuje ukryty szkic szybkiego wpisu), high 3 (E3-1 kurs
+  gubi boje wpływów, E2-1 cofnięcie „Rozliczenia od” gubi dług domownika, U-2 „»” w Planie kampanii na telefonie), medium 23.
+- **Następny krok:** sesja napraw (Opus – orkiestrator) zaczyna od grupy G1; Z-2 i Q13–Q14 wymagają użytkownika.
+
 ## CI i zasady z RegulatedDay (D108–D111, T566–T569, 05.12.2026) – bez wersji
 
 - Zakres: `ci.yml` przebudowany (T566–T568), `scripts/ci-verdict.mjs`, `flaky.mjs`, `check-code.mjs` (z RD @ eb54cd3),

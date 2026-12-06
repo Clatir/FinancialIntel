@@ -1,0 +1,110 @@
+// PROBA przeglądu obszaru S – plik tymczasowy, usuwany po uruchomieniu. Kopia: /tmp/przeglad/proby/S/.
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import type { Http, HttpRequest } from '../../src/mobile/sync/http'
+import { MIRROR, SyncEngine, absOf } from '../../src/mobile/sync/engine'
+import { SyncScheduler } from '../../src/mobile/sync/scheduler'
+import { FakeDrive } from './fakeGraph'
+
+const FOLDER = 'FinancialIntel'
+const REC = 'goals/g1.json'
+const record = (note: string) => `${JSON.stringify({ id: 'g1', name: note })}\n`
+const synced = (p: string) => p.startsWith(`${MIRROR}/`)
+
+let drive: FakeDrive
+let vfs: Vfs
+let log: string[]
+let deltaHold: Promise<void> | null
+
+const kind = (req: HttpRequest): string => {
+  const u = new URL(req.url)
+  if (/\/delta$/.test(u.pathname)) return 'pull'
+  if (req.method === 'PUT') return 'push'
+  return 'other'
+}
+
+const http: Http = async (req) => {
+  const k = kind(req)
+  if (k !== 'other') log.push(k)
+  if (k === 'pull' && deltaHold) {
+    const hold = deltaHold
+    deltaHold = null
+    await hold
+  }
+  return drive.http(req)
+}
+
+async function engineOf(): Promise<SyncEngine> {
+  const graph = new GraphClient({ http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: async () => undefined })
+  const engine = new SyncEngine({ vfs, graph, state: new MemorySyncPersistence(), rootId: drive.find(FOLDER)!.id })
+  await engine.init()
+  await engine.pull()
+  return engine
+}
+
+beforeEach(async () => {
+  drive = new FakeDrive()
+  drive.put(`${FOLDER}/fi.json`, '{"settings":{}}')
+  drive.put(`${FOLDER}/${REC}`, record('a'))
+  vfs = new Vfs(new MemoryPersistence(), { synced })
+  await vfs.load()
+  useVfs(vfs)
+  log = []
+  deltaHold = null
+})
+
+describe('S-proba 7: zejście w tło w czasie przebiegu (RD P-13)', () => {
+  it('syncNow(true) wołane, gdy przebieg stoi na liście zmian: zmiana idzie na OneDrive, zanim lista wróci', async () => {
+    const sched = new SyncScheduler(await engineOf(), { backoffMs: [3_600_000] })
+    let release!: () => void
+    deltaHold = new Promise<void>((r) => (release = r))
+    log = []
+    // The run of the return to the front (or the day's whole listing) waits for OneDrive's list.
+    const running = sched.syncNow()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(log).toEqual(['pull'])
+    // The user saves a record and leaves the app.
+    await vfs.writeFile(absOf(REC), record('telefon'))
+    const background = sched.syncNow(true)
+    await new Promise((r) => setTimeout(r, 50))
+    const sentBeforeListCame = log.includes('push')
+    release()
+    await running
+    await background
+    expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
+    expect(sentBeforeListCame).toBe(true)
+  })
+})
+
+describe('S-proba 8: wpis lustra sprzed 1.22.0 (bez `base`) – usunięcie po zmianie samego eTag (RD P-7)', () => {
+  const renameThereAndBack = (): void => {
+    // The item's eTag changes, its content (cTag) does not – as a rename there and back on OneDrive.
+    drive.rename(`${FOLDER}/${REC}`, `${FOLDER}/goals/g1x.json`)
+    drive.rename(`${FOLDER}/goals/g1x.json`, `${FOLDER}/${REC}`)
+  }
+
+  it('kontrola: wpis z `base` – usunięcie z telefonu dochodzi mimo zmiany samego eTag', async () => {
+    const engine = await engineOf()
+    renameThereAndBack()
+    await vfs.unlink(absOf(REC))
+    await engine.push()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBeNull()
+    expect(vfs.get(absOf(REC))?.data ?? null).toBeNull()
+  })
+
+  it('wpis bez `base` (kopia sprzed 1.22.0): usunięcie z telefonu też dochodzi', async () => {
+    const engine = await engineOf()
+    // The mirror's entry as a build before 1.22.0 kept it: the content and the item, no hash of the content.
+    const e = vfs.get(absOf(REC))!
+    await vfs.applyRemote(absOf(REC), e.data!, e.meta!)
+    expect(vfs.get(absOf(REC))!.base ?? null).toBeNull()
+    renameThereAndBack()
+    await vfs.unlink(absOf(REC))
+    await engine.push()
+    expect(drive.read(`${FOLDER}/${REC}`)).toBeNull()
+    expect(vfs.get(absOf(REC))?.data ?? null).toBeNull()
+  })
+})

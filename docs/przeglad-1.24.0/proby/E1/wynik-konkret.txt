@@ -1,0 +1,200 @@
+ RUN  v5.0.3 /home/claude/FinancialIntel
+stdout | tests/unit/_proba-E1-pary.test.ts > E1-K > the pairs do not depend on the order of the operations list
+K [x, y]: 1:current 2:tax | [y, x]: 1:tax 2:current
+xstdout | tests/unit/_proba-E1-n9.test.ts > E1-N9 > the first salary after a fee paid before the start
+N9 on the operation: {"salary":400000,"energy":400000,"shields":1600000,"tank":0,"paidDue":"2026-09"} 
+N9 on its one line: {"salary":276000,"energy":276000,"shields":1724000,"tank":0,"paidDue":"2026-09"} 
+N9 receipt OC 1 240 + 100 zł other: {"salary":266000,"energy":266000,"shields":1734000,"tank":0,"paidDue":"2026-09"}
+xstdout | tests/unit/_proba-E1-konkret.test.ts > E1-A: the order of `containers` changes the layers > September: the first fee of the list takes its whole installment, the second the rest
+A wrzesień [OC, Mieszkanie]: {"shields":0,"hull":0,"energy":0,"loot":0,"tanks":{"OC":24799,"Mieszkanie":25201},"alarms":["salary-partial:2026-09-01:350000","shields-below-min:2026-09-15:400000"]}
+A wrzesień [Mieszkanie, OC]: {"shields":0,"hull":0,"energy":0,"loot":0,"tanks":{"Mieszkanie":50000,"OC":0},"alarms":["salary-partial:2026-09-01:350000","shields-below-min:2026-09-15:400000"]}
+A wrzesień want [OC, Mieszkanie]: [["OC",24799],["Mieszkanie",60000]] salary: {"fromShields":50000,"fromHull":0,"paid":50000,"alarm":"red"}
+A wrzesień want [Mieszkanie, OC]: [["Mieszkanie",60000],["OC",24799]] salary: {"fromShields":50000,"fromHull":0,"paid":50000,"alarm":"red"}
+stdout | tests/unit/_proba-E1-konkret.test.ts > E1-A: the order of `containers` changes the layers > November: the month’s energy differs too
+A listopad [OC, Mieszkanie]: {"shields":600000,"hull":0,"energy":259536,"loot":0,"tanks":{"OC":57864,"Mieszkanie":132600},"alarms":["salary-partial:2026-09-01:350000","salary-partial:2026-10-01:400000"]}
+A listopad [Mieszkanie, OC]: {"shields":600000,"hull":0,"energy":263668,"loot":0,"tanks":{"Mieszkanie":145000,"OC":41332},"alarms":["salary-partial:2026-09-01:350000","salary-partial:2026-10-01:400000"]}
+stdout | tests/unit/_proba-E1-konkret.test.ts > E1-B: one expense with two lines of the same periodic fee – the log keeps the last line only > moves.tanks of the operation = what the tank lost
+B moves of the bill: {"tanks":{"01K00000000000000000000015":-50000}} tank now: 0 Σ log tanks: 70000
+stdout | tests/unit/_proba-E1-konkret.test.ts > E1-D: the load line exactly at its limit > fixed costs exactly at the limit are not „over”
+D
+7%: monthly 35000 of 500000 → pct 7.000000000000001 over=true
+14%: monthly 70000 of 500000 → pct 14.000000000000002 over=true
+28%: monthly 140000 of 500000 → pct 28.000000000000004 over=true
+40%: monthly 200000 of 500000 → pct 40 over=false
+55%: monthly 275000 of 500000 → pct 55.00000000000001 over=true
+56%: monthly 280000 of 500000 → pct 56.00000000000001 over=true
+57%: monthly 285000 of 500000 → pct 56.99999999999999 over=false
+58%: monthly 290000 of 500000 → pct 57.99999999999999 over=false
+stdout | tests/unit/_proba-E1-konkret.test.ts > E1-E: the wizard’s targets against the engine’s at average costs 0 > startTargets and the engine agree on the hull’s target
+E engine hull target: 0 costs: {"average":0,"months":0,"source":"assumed"} wizard hull target: null free: undefined shields: 3000000
+stdout | tests/unit/_proba-E1-konkret.test.ts > E1-G: an ICTTJ payout under half a grosz > parseIctjPayout
+G
+0.004 → 0 (ok)
+0.005 → 1 (ok)
+0.01 → 1 (ok)
+1.005 → 100 (ok)
+1234.565 → 123457 (ok)
+0.30000000000000004 → 30 (ok)
+1000000000000 → 100000000000000 (ok)
+stdout | tests/unit/_proba-E1-konkret.test.ts > E1-T: month and year turns at Warsaw midnight, DST days > the budget’s day follows Warsaw, the sum holds on each side of midnight
+T
+2026-10-24T21:59:59.999Z → today 2026-10-24 month 2026-10 sum ok true energy 400000 shields 1600000 daysLeft 8
+2026-10-24T22:00:00.000Z → today 2026-10-25 month 2026-10 sum ok true energy 390000 shields 1600000 daysLeft 7
+2026-10-25T00:59:59.999Z → today 2026-10-25 month 2026-10 sum ok true energy 390000 shields 1600000 daysLeft 7
+2026-10-25T01:00:00.000Z → today 2026-10-25 month 2026-10 sum ok true energy 390000 shields 1600000 daysLeft 7
+2026-10-25T22:59:59.999Z → today 2026-10-25 month 2026-10 sum ok true energy 390000 shields 1600000 daysLeft 7
+2026-10-25T23:00:00.000Z → today 2026-10-26 month 2026-10 sum ok true energy 390000 shields 1600000 daysLeft 6
+2026-10-31T22:59:59.999Z → today 2026-10-31 month 2026-10 sum ok true energy 390000 shields 1600000 daysLeft 1
+2026-10-31T23:00:00.000Z → today 2026-11-01 month 2026-11 sum ok true energy 400000 shields 1200000 daysLeft 30
+2026-12-31T22:59:59.999Z → today 2026-12-31 month 2026-12 sum ok true energy 395000 shields 1590000 daysLeft 1
+2026-12-31T23:00:00.000Z → today 2027-01-01 month 2027-01 sum ok true energy 393000 shields 1190000 daysLeft 31
+2027-03-27T22:59:59.999Z → today 2027-03-27 month 2027-03 sum ok true energy 400000 shields 1578000 daysLeft 5
+2027-03-27T23:00:00.000Z → today 2027-03-28 month 2027-03 sum ok true energy 400000 shields 1578000 daysLeft 4
+2027-03-28T21:59:59.999Z → today 2027-03-28 month 2027-03 sum ok true energy 400000 shields 1578000 daysLeft 4
+2027-03-28T22:00:00.000Z → today 2027-03-29 month 2027-03 sum ok true energy 400000 shields 1578000 daysLeft 3
+xxxxxx·stdout | tests/unit/_proba-E1-koszty0.test.ts > E1-E > assumedCosts 0 vs null
+assumedCosts 0: costs {"average":0,"months":0,"source":"assumed"} hull {"amount":0,"target":0} shields {"amount":1400000,"target":1200000,"free":200000,"over":200000,"min":400000} range null firewall [] sum ok true; wizard {"shields":1200000,"hull":null}
+assumedCosts null: costs {"average":null,"months":0,"source":null} hull {"amount":0,"target":null} shields {"amount":1400000,"target":1200000,"free":0,"over":200000,"min":400000} range null firewall [{"kind":"firewall","level":"red","date":"2026-09-10","amount":200000,"txId":"01K00000000000000000000006"}] sum ok true; wizard {"shields":1200000,"hull":null}
+·
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |node| tests/unit/_proba-E1-konkret.test.ts > E1-A: the order of `containers` changes the layers > September: the first fee of the list takes its whole installment, the second the rest
+AssertionError: expected { shields: +0, hull: +0, …(4) } to deeply equal { shields: +0, hull: +0, …(4) }
+- Expected
++ Received
+@@ -6,9 +6,9 @@
+    "energy": 0,
+    "hull": 0,
+    "loot": 0,
+    "shields": 0,
+    "tanks": {
+-     "Mieszkanie": 50000,
+-     "OC": 0,
++     "Mieszkanie": 25201,
++     "OC": 24799,
+    },
+  }
+ ❯ tests/unit/_proba-E1-konkret.test.ts:53:21
+     51|     expect(layersSum(a)).toBe(a.total)
+     52|     expect(layersSum(b)).toBe(b.total)
+     53|     expect(view(a)).toEqual(view(b))
+       |                     ^
+     54|   })
+     55|   it('November: the month’s energy differs too', () => {
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-konkret.test.ts > E1-A: the order of `containers` changes the layers > November: the month’s energy differs too
+AssertionError: expected { shields: 600000, hull: +0, …(4) } to deeply equal { shields: 600000, hull: +0, …(4) }
+- Expected
++ Received
+  {
+    "alarms": [
+      "salary-partial:2026-09-01:350000",
+      "salary-partial:2026-10-01:400000",
+    ],
+-   "energy": 263668,
++   "energy": 259536,
+    "hull": 0,
+    "loot": 0,
+    "shields": 600000,
+    "tanks": {
+-     "Mieszkanie": 145000,
+-     "OC": 41332,
++     "Mieszkanie": 132600,
++     "OC": 57864,
+    },
+  }
+ ❯ tests/unit/_proba-E1-konkret.test.ts:60:21
+     58|     console.log('A listopad [OC, Mieszkanie]:', JSON.stringify(view(a)…
+     59|     console.log('A listopad [Mieszkanie, OC]:', JSON.stringify(view(b)…
+     60|     expect(view(a)).toEqual(view(b))
+       |                     ^
+     61|   })
+     62| })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-konkret.test.ts > E1-B: one expense with two lines of the same periodic fee – the log keeps the last line only > moves.tanks of the operation = what the tank lost
+AssertionError: expected 70000 to be +0 // Object.is equality
+- Expected
++ Received
+- 0
++ 70000
+ ❯ tests/unit/_proba-E1-konkret.test.ts:87:21
+     85|     console.log('B moves of the bill:', JSON.stringify(ev?.moves), 'ta…
+     86|     expect(layersSum(f)).toBe(f.total)
+     87|     expect(tankLog).toBe(tankNow)
+       |                     ^
+     88|   })
+     89| })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-konkret.test.ts > E1-D: the load line exactly at its limit > fixed costs exactly at the limit are not „over”
+AssertionError: limit 7: expected true to be false // Object.is equality
+- Expected
++ Received
+- false
++ true
+ ❯ tests/unit/_proba-E1-konkret.test.ts:105:79
+    103|       const salary = zl(5000)
+    104|       const c = containerSchema.parse({ ...base(), name: 'Czynsz', amo…
+    105|       expect(cargoMass([c], '2026-10', salary, limit).over, `limit ${l…
+       |                                                                               ^
+    106|     }
+    107|   })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-konkret.test.ts > E1-E: the wizard’s targets against the engine’s at average costs 0 > startTargets and the engine agree on the hull’s target
+AssertionError: expected +0 to be null // Object.is equality
+- Expected:
+null
++ Received:
+0
+ ❯ tests/unit/_proba-E1-konkret.test.ts:116:27
+    114|     const w = startTargets(zl(4000), 0, s.layers)
+    115|     console.log('E engine hull target:', f.hull.target, 'costs:', JSON…
+    116|     expect(f.hull.target).toBe(w.hull)
+       |                           ^
+    117|   })
+    118| })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-konkret.test.ts > E1-G: an ICTTJ payout under half a grosz > parseIctjPayout
+AssertionError: expected false to be true // Object.is equality
+- Expected
++ Received
+- true
++ false
+ ❯ tests/unit/_proba-E1-konkret.test.ts:129:57
+    127|     console.log('G\n' + rows.join('\n'))
+    128|     const tiny = parseIctjPayout({ schemaVersion: 1, id, kind: 'withdr…
+    129|     expect(tiny.entry == null || tiny.entry.amount > 0).toBe(true)
+       |                                                         ^
+    130|   })
+    131| })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-n9.test.ts > E1-N9 > the first salary after a fee paid before the start
+AssertionError: expected { Object (salary, energy, ...) } to deeply equal { Object (salary, energy, ...) }
+- Expected
++ Received
+  {
+-   "energy": 400000,
++   "energy": 276000,
+    "paidDue": "2026-09",
+-   "salary": 400000,
+-   "shields": 1600000,
++   "salary": 276000,
++   "shields": 1724000,
+    "tank": 0,
+  }
+ ❯ tests/unit/_proba-E1-n9.test.ts:34:20
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+ FAIL  |node| tests/unit/_proba-E1-pary.test.ts > E1-K > the pairs do not depend on the order of the operations list
+AssertionError: expected '1:current 2:tax' to be '1:tax 2:current' // Object.is equality
+Expected: "1:tax 2:current"
+Received: "1:current 2:tax"
+ ❯ tests/unit/_proba-E1-pary.test.ts:21:15
+     19|     const b = run([y, x])
+     20|     console.log('K [x, y]:', a, '| [y, x]:', b)
+     21|     expect(a).toBe(b)
+       |               ^
+     22|   })
+     23| })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+ Test Files  3 failed | 1 passed (4)
+      Tests  8 failed | 2 passed (10)
+   Start at  00:58:51
+   Duration  813ms (transform 59%, import 26%, tests 14%, worker 1%)

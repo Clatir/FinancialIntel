@@ -1,0 +1,3 @@
+// Probe: FI's own playwright.config.ts (CI options as they are), only testDir points at the probe's tests.
+import base from '/home/claude/FinancialIntel/playwright.config.ts'
+export default { ...base, testDir: './tests', outputDir: './test-results' }

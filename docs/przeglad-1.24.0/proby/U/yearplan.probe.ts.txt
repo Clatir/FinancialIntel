@@ -1,0 +1,52 @@
+// Probe U-2 (review U): Plan miesiąca → Plan kampanii on the phone – the invisible „»” (opacity 0, grown to 44×44 by
+// `html[data-phone] button`) lies over the month's amount field: a tap at the field's centre is the „»”.
+import { expect, test } from '/home/claude/FinancialIntel/node_modules/@playwright/test/index.mjs'
+import { addMonths, warsawNow } from '/home/claude/FinancialIntel/src/shared/calc/dates'
+import { startPhoneServer, seedDrive, zl, type PhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+
+const FOLDER = 'FinancialIntel'
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+const ACC = '01KDEFACC00000000000000001'
+const FOOD = '01KDEFCAT00000000000000100'
+let srv: PhoneServer
+
+test('Plan kampanii: środek pola kwoty to niewidoczny „»”', async ({ page }) => {
+  srv = await startPhoneServer()
+  const { month } = warsawNow()
+  const start = `${addMonths(month, -1)}-01`
+  seedDrive(srv.drive, FOLDER, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start } }),
+    records: {
+      balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(5000) }],
+      months: [{ month: addMonths(month, -1), salary: zl(3000), envelopes: { [FOOD]: zl(800) } }]
+    }
+  })
+  await page.addInitScript((cfg) => {
+    window.__FI_PHONE_TEST__ = cfg
+  }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-probe' })
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId('phone-more-month').click()
+  await page.getByTestId('month-year-toggle').click()
+  const cell = page.locator(`[data-testid="year-row"][data-id="salary"] [data-testid="year-cell"][data-month="${month}"]`)
+  await cell.scrollIntoViewIfNeeded()
+  const out = await cell.evaluate((td) => {
+    const input = td.querySelector('[data-testid="year-cell-input"]')!.getBoundingClientRect()
+    const copy = td.querySelector('[data-testid="year-cell-copy"]') as HTMLElement
+    const b = copy.getBoundingClientRect()
+    const at = (x: number, y: number) => document.elementFromPoint(x, y)?.getAttribute('data-testid')
+    let on = 0, n = 0
+    for (let x = input.left + 1; x < input.right - 1; x += 2) for (let y = input.top + 1; y < input.bottom - 1; y += 2) { n++; if (at(x, y) === 'year-cell-copy') on++ }
+    return { input: [input.width, input.height].map(Math.round), copy: [b.width, b.height].map(Math.round), opacity: getComputedStyle(copy).opacity, centre: at(input.left + input.width / 2, input.top + input.height / 2), share: Math.round((on / n) * 100) }
+  })
+  console.log(JSON.stringify(out))
+  // What a finger's tap on the field does: Playwright's actionability says who takes it.
+  const err = await cell.getByTestId('year-cell-input').click({ timeout: 3000 }).then(() => null, (e: Error) => e.message.split('\n').find((l) => l.includes('intercepts')) ?? e.message.split('\n')[0])
+  console.log('click on the field:', err)
+  await srv.close()
+  expect(out.centre).toBe('year-cell-input')
+})

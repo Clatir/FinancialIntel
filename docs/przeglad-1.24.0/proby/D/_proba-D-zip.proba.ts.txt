@@ -1,0 +1,53 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import yazl from 'yazl'
+import { describe, expect, it } from 'vitest'
+import { extractZip, readBackupZip } from '../../src/main/datastore/restore'
+import { exists, tempDir } from './helpers'
+
+async function zipOf(file: string, entries: Record<string, string>, renames: Array<[string, string]> = []): Promise<string> {
+  const zip = new yazl.ZipFile()
+  for (const [name, text] of Object.entries(entries)) zip.addBuffer(Buffer.from(text, 'utf8'), name)
+  zip.end()
+  const chunks: Buffer[] = []
+  for await (const c of zip.outputStream) chunks.push(c as Buffer)
+  let bytes = Buffer.concat(chunks)
+  for (const [from, to] of renames) bytes = Buffer.from(bytes.toString('latin1').split(from).join(to), 'latin1')
+  await fs.writeFile(file, bytes)
+  return file
+}
+
+async function tree(dir: string): Promise<string[]> {
+  const out: string[] = []
+  const walk = async (d: string) => {
+    for (const e of await fs.readdir(d, { withFileTypes: true }).catch(() => [])) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) await walk(p)
+      else out.push(p.slice(dir.length + 1))
+    }
+  }
+  await walk(dir)
+  return out.sort()
+}
+
+describe('PROBA D: zip-slip', () => {
+  const cases: Array<[string, string, string]> = [
+    ['bezwzględna /', 'goals/aaaaaaaa/x.json', '/tmp/zly-D-abs/x.json'.padEnd('goals/aaaaaaaa/x.json'.length, 'x').slice(0, 'goals/aaaaaaaa/x.json'.length)],
+    ['dysk C:', 'goals/aaaa/x.json', 'C:/goals/a/x.json'],
+    ['backslash ..', 'goals/aaaa/x.json', 'goals\\..\\..\\.json'],
+    ['.. w środku', 'goals/aa/bb/x.json', 'goals/../../x.json']
+  ]
+  for (const [name, from, to] of cases)
+    it(`D-Z ${name}`, async () => {
+      expect(to.length).toBe(from.length)
+      const dir = tempDir()
+      const z = await zipOf(join(dir, 'k.zip'), { 'fi.json': '{}', [from]: '{}' }, [[from, to]])
+      const out = join(dir, 'sub', 'out')
+      const res = await extractZip(z, out).then((n) => `rozpakowano ${n}`, (e) => `odrzucono: ${(e as Error).message}`)
+      const all = await tree(dir)
+      console.log(`D-Z ${name}:`, res, '| pliki:', all)
+      expect(all.filter((f) => !f.startsWith('sub/out/') && f !== 'k.zip')).toEqual([])
+      expect(await exists('/tmp/zly-D-abs')).toBe(false)
+      await readBackupZip(z).then(() => undefined, () => undefined)
+    })
+})

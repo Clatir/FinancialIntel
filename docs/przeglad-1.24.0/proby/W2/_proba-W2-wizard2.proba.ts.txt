@@ -1,0 +1,57 @@
+// W2: R2-1 extended – the other computer's opening balance and plan overwritten as well; the probe as a real external change.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecordEntry, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
+import { COLLECTIONS } from '@shared/paths'
+import { balanceSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, XTB_WALLET_ACCOUNT_ID } from '@shared/schema'
+
+const saved = <T,>(r: T): RecordEntry<T> => ({ record: r, relPath: 'x.json', readOnly: false })
+const tray = { closeToTray: true, launchAtLogin: false, autostartAsked: true, notified: false, loginSupported: false }
+const api = {
+  saveRecord: vi.fn(async (_c: string, r: unknown) => saved(r)),
+  saveRecords: vi.fn(async (_c: string, rs: Array<{ id: string }>) => rs.map((r) => ({ id: r.id, entry: saved(r) }))),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(),
+  deleteRecords: vi.fn(),
+  historyKeep: vi.fn(),
+  folderShown: vi.fn(async () => undefined),
+  trayPrefs: vi.fn(async () => tray),
+  setTrayPrefs: vi.fn(async () => tray),
+  setMachinePrefs: vi.fn(async () => DEFAULT_MACHINE_PREFS)
+}
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const wizard = await import('../../src/renderer/features/wizard/state')
+
+const status = { dataDir: '/dane', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+beforeEach(() => {
+  storage.clear()
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  data.applySnapshot({ fi: createDefaultSettings('2026-01-01T00:00:00.000Z'), records, problems: [], conflicts: [], status, loadMs: 0 })
+  wizard.startWizard()
+  // Typed on this computer days ago: mBank 10 000 zł.
+  wizard.patchWizard({ balances: { [MBANK_ACCOUNT_ID]: 1_000_000, [XTB_WALLET_ACCOUNT_ID]: 0 }, salary: 500_000, step: 6 })
+})
+
+describe('W2: start z drugiego komputera (R2-1)', () => {
+  it('saldo otwarcia drugiego komputera też nadpisane; kreator nie wie o starcie', async () => {
+    const fi = data.useData.getState().fi!
+    const other = { ...fi, updatedAt: '2026-12-01T10:00:00.000Z', updatedBy: 'DESKTOP', settings: { ...fi.settings, budget: { start: '2026-11-20', initial: { shields: 0, hull: 300_000, goals: {} } } } }
+    const at = '2026-11-20T09:00:00.000Z'
+    const openingB = balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: '01KB0000000000000000000001', createdAt: at, updatedAt: at, updatedBy: 'DESKTOP', date: '2026-11-20', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: 1_234_500 })
+    data.applyChange({ upserts: [{ collection: 'balances', entry: { record: openingB, relPath: 'balances/2026/2026-11-20_x.json', readOnly: false } }], removals: [], fi: other as never, problems: [], conflicts: [], status: data.useData.getState().status!, origin: 'external' } as never)
+    expect(data.useData.getState().fi?.settings.budget.start).toBe('2026-11-20')
+    expect(data.useData.getState().records.balances[openingB.id]?.record.amount).toBe(1_234_500)
+    expect(wizard.useWizard.getState().active).toBe(true)
+    const ok = await wizard.finishWizard({ salary: 500_000, hull: 0, goals: {}, tanks: {}, envelopes: {} })
+    const b = data.useData.getState().records.balances[openingB.id]?.record
+    // Report what happened (assert today's behaviour).
+    expect(ok).toBe(true)
+    expect(data.useData.getState().fi?.settings.budget.start).not.toBe('2026-11-20')
+    expect(b?.amount).toBe(1_000_000)
+    expect(b?.date).not.toBe('2026-11-20')
+  })
+})

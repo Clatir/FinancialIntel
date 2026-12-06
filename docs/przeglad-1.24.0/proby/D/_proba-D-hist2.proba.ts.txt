@@ -1,0 +1,32 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { DataStore } from '../../src/main/datastore/store'
+import { createDefaultSettings } from '@shared/defaults'
+import { CREATED, sampleTransaction, tempDir } from './helpers'
+
+describe('PROBA D: lista usuniętych po „Usuń też tutaj” z lokalnymi zmianami', () => {
+  it('D-H2: usunięcie na A, na B niezapisane zmiany odrzucone do historii (historyKeep „discarded”) – wpis ma zostać na liście usuniętych', async () => {
+    const root = join(tempDir(), 'dane')
+    await DataStore.initialize(root, createDefaultSettings(CREATED))
+    let real = Date.parse('2026-03-16T10:00:00.000Z')
+    const now = () => new Date(real).toISOString()
+    const a = new DataStore(root, { machineName: 'A-PC', now })
+    const b = new DataStore(root, { machineName: 'B-PC', now })
+    await a.open()
+    await b.open()
+    const t = sampleTransaction({ note: 'v0', bank: { format: 'mbank', key: 'KLUCZ-1', description: '', counterparty: 'Sklep', operation: '', category: '', pending: false, importedAt: CREATED } })
+    await a.saveRecord('transactions', t)
+    await b.refresh()
+    real += 60_000
+    await a.deleteRecord('transactions', t.id) // A: usunięte przez użytkownika (T39)
+    real += 30_000
+    await b.refresh() // B dostaje usunięcie; okno B ma niezapisane zmiany → pytanie → „Usuń też tutaj”
+    await b.historyKeep('transactions', { ...t, note: 'niezapisane zmiany z B' }, 'discarded') // store/data.ts:479
+    const names = (await fs.readdir(join(root, '.history', 'transactions', t.id))).sort()
+    const deletedB = await b.historyDeleted('transactions')
+    const deletedA = await a.historyDeleted('transactions')
+    console.log('D-H2 pliki historii:', names.map((n) => n.replace(/_[0-9a-f]{4}\.json$/, '')), '| usunięte wg B:', deletedB.length, '| wg A:', deletedA.length)
+    expect(deletedB.map((d) => d.id)).toEqual([t.id])
+  })
+})

@@ -1,0 +1,26 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { FolderWatcher } from '../../src/main/datastore/watch'
+import { tempDir } from './helpers'
+
+describe('PROBA D: watcher – debounce bez górnej granicy', () => {
+  it('D-W: strumień zdarzeń co 100 ms przez 2 s (debounce 300 ms) – pierwsze zgłoszenie dopiero po końcu strumienia', async () => {
+    const root = tempDir()
+    await fs.mkdir(join(root, 'transactions', '2026'), { recursive: true })
+    const t0 = Date.now()
+    const at: number[] = []
+    const w = new FolderWatcher(root, () => at.push(Date.now() - t0), { debounceMs: 300, pollMs: 600_000 })
+    w.start()
+    await w.ready()
+    for (let i = 0; i < 20; i++) {
+      await fs.writeFile(join(root, 'transactions', '2026', `f${i}.json`), '{}')
+      await new Promise((r) => setTimeout(r, 100))
+    }
+    const streamEnd = Date.now() - t0
+    await new Promise((r) => setTimeout(r, 600))
+    w.stop()
+    console.log('D-W koniec strumienia po', streamEnd, 'ms | zgłoszenia po [ms]:', at)
+    expect(at[0]!).toBeLessThan(1000)
+  })
+})

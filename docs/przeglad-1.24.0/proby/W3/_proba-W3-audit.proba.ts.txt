@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { categoryIndex } from '@shared/calc/operations'
+import { createDefaultSettings } from '@shared/defaults'
+import { auditRules } from '@shared/import/audit'
+import { parseMbank, type MbankFile } from '@shared/import/mbank'
+import { buildImport, planImport, type ImportChoices } from '@shared/import/reconcile'
+import { decodeText } from '@shared/import/text'
+import { defaultCategoryId, HOUSE_MEMBER_ID, importRuleSchema, MBANK_ACCOUNT_ID, type ImportRule } from '@shared/schema'
+
+// Verifier W3 probe of I2-5: the audit's „differ” of a rule that changes only the financing – the same category shown.
+const FIXTURE = join(__dirname, '..', 'fixtures', 'mbank', 'lista_operacji.csv')
+const settings = createDefaultSettings('2026-01-01T00:00:00.000Z').settings
+const FUEL = defaultCategoryId(3, 1)
+let seq = 0
+const makeId = () => `01K9${String(++seq).padStart(22, '0')}`
+const NOW = '2026-10-17T09:00:00.000Z'
+const empty = (): ImportChoices => ({ themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {} })
+describe('W3 – I2-5', () => {
+  it('reguła różni się od historii tylko finansującym: „differ” z tą samą kategorią przed i po', () => {
+    const f: MbankFile = parseMbank(decodeText(new Uint8Array(readFileSync(FIXTURE))))
+    const row = f.rows.find((r) => r.counterparty === 'Orlen')!
+    const own: ImportRule = importRuleSchema.parse({ id: makeId(), match: 'orlen', mode: 'exact', direction: 'out', label: 'Orlen', kind: 'expense', categoryId: FUEL, learned: true, hits: 1, updatedAt: NOW })
+    const ctx = { rules: [own], ownNames: ['JAN KAPITAN'], categories: categoryIndex(settings.categories) }
+    const made = buildImport(planImport({ ...f, rows: [row] }, MBANK_ACCOUNT_ID, [], ctx), empty(), { now: NOW, makeId, rules: [own] }).create
+    const financed = { ...own, refundable: true, memberId: HOUSE_MEMBER_ID }
+    const d = auditRules([financed], made, {}).differ.get(financed.id) ?? []
+    expect(d).toHaveLength(1)
+    expect([d[0]!.before.categoryId, d[0]!.after.categoryId]).toEqual([FUEL, FUEL])
+    expect([d[0]!.before.refundable, d[0]!.after.refundable]).toEqual([false, true])
+  })
+})

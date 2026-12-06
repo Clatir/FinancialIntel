@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FolderStatus, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { COLLECTIONS } from '@shared/paths'
+import type { SettingsFile } from '@shared/schema'
+import { listaCsv } from '../e2e/mbank-csv'
+
+// Verifier W3 probe of I2-2: „Cofnij” of the toast clicked while saveFirst waits for a write (before the plan check).
+let releaseWrite: (() => void) | null = null
+const api = {
+  saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
+  saveRecords: vi.fn(async (_c: string, records: Array<{ id: string }>) => records.map((record) => ({ id: record.id, entry: { record, relPath: `${record.id}.json`, readOnly: false } }))),
+  saveSettings: vi.fn(async (f: SettingsFile) => f),
+  deleteRecord: vi.fn(async () => undefined),
+  deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
+  historyKeep: vi.fn(async () => undefined),
+  historyDeleted: vi.fn(async (): Promise<unknown[]> => []),
+  importBackup: vi.fn(async () => 'C:\\b\\pre-import.zip'),
+  folderShown: vi.fn(async () => undefined)
+}
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const state = await import('../../src/renderer/features/import/state')
+const ui = await import('../../src/renderer/store/ui')
+const enc = (s: string) => new TextEncoder().encode(s)
+const P = { from: '2026-11-01', to: '2026-11-30' }
+const FILE_A = enc(listaCsv([{ date: '2026-11-03', amount: 10, name: 'PIEKARNIA A' }, { date: '2026-11-04', amount: 20, name: 'KIOSK A' }], P))
+const FILE_B = enc(listaCsv([{ date: '2026-11-05', amount: 30, name: 'APTEKA B' }], P))
+function open(): void {
+  const fi: SettingsFile = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  const status: FolderStatus = { dataDir: '/dane-w3r', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+  data.applySnapshot({ fi, records, problems: [], conflicts: [], status, loadMs: 0 })
+}
+const s = () => state.useImport.getState()
+const ops = () => data.listOf(data.useData.getState().records.transactions)
+beforeEach(() => {
+  vi.clearAllMocks()
+  state.closeImport()
+})
+describe('W3 – I2-2 wcześniej w runImport', () => {
+  it('„Cofnij” w trakcie saveFirst: import zapisuje plik A (z jego decyzjami) jako import pliku B', async () => {
+    open()
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    const keyA = s().plan!.rows[0]!.key
+    state.setSkip([keyA], true)
+    await state.loadImportFile('B.csv', FILE_B, 'ref-B')
+    const undo = ui.useUi.getState().toasts.find((t) => t.action?.label === 'Cofnij')!
+    api.saveSettings.mockImplementationOnce((f: SettingsFile) => new Promise<SettingsFile>((r) => (releaseWrite = () => r(f))))
+    data.updateSettings((f) => ({ ...f, settings: { ...f.settings, import: { ...f.settings.import, ownNames: ['X'] } } }))
+    const run = state.runImport()
+    for (let i = 0; i < 200 && !releaseWrite; i++) await new Promise((r) => setTimeout(r, 0))
+    undo.action!.run()
+    releaseWrite!()
+    await run
+    const batch = data.listOf(data.useData.getState().records.imports)[0]
+    expect(ops().map((t) => t.counterparty)).toEqual(['KIOSK A'])
+    expect(batch?.fileName).toBe('B.csv')
+  })
+})

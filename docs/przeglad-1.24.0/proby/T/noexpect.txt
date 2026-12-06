@@ -1,0 +1,2 @@
+tests/unit/wyrocznia-ap32.test.ts:120: 'T340 (AP-3): przeniesienie środków celu w swojej chwili – dostawa przyjęta później dopełnia cel tylko do kwot
+tests/unit/wyrocznia-ap32.test.ts:191: 'T355 (D100): część wpływu spłacająca pożyczkę udzieloną – stan pożyczki, osłony i nadwyżka jako przychód'

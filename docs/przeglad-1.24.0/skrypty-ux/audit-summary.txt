@@ -1,0 +1,211 @@
+===== p390
+-- keys
+   title(button): Meldunki do rozpatrzenia (Ctrl+Shift+M)   @ a8-po-polaczeniu,b1-mostek-1,b2-mostek-ukryte-kwoty +13
+   title(button): Cała historia, struktura i drawdown – Wywiad (Ctrl+9)   @ b1-mostek-3,b1-mostek-4,j1-mostek-bez-budzetu 
+   Kwoty ukryte (Ctrl+$ pokazuje).   @ b2-mostek-ukryte-kwoty,b3-podpowiedz,b4-wpis-pusty +5
+   Enter – zapisz · Ctrl+Enter – zapisz i następny · Esc – zamknij   @ b4-wpis-pusty,g9-wpis-130 
+   title(button): Zamknij (Esc)   @ b4-wpis-pusty,b5-wpis-zapis-pusty,b6-wpis-wypelniony +4
+-- wide
+-- tiny
+   9px text[] "06"   @ f-intel-tab-spending-2 
+   9px text[] "07"   @ f-intel-tab-spending-2 
+   9px text[] "08"   @ f-intel-tab-spending-2 
+   9px text[] "09"   @ f-intel-tab-spending-2 
+   9px text[] "10"   @ f-intel-tab-spending-2 
+   9px text[] "11"   @ f-intel-tab-spending-2 
+   9px text[] "12"   @ f-intel-tab-spending-2 
+   9px text[] "13"   @ f-intel-tab-spending-2 
+   9px text[] "14"   @ f-intel-tab-spending-2 
+   9px text[] "15"   @ f-intel-tab-spending-2 
+   9px text[] "16"   @ f-intel-tab-spending-2 
+   9px text[] "17"   @ f-intel-tab-spending-2 
+   9px text[] "18"   @ f-intel-tab-spending-2 
+   9px text[] "19"   @ f-intel-tab-spending-2 
+   9px text[] "20"   @ f-intel-tab-spending-2 
+   9px text[] "21"   @ f-intel-tab-spending-2 
+   9px text[] "22"   @ f-intel-tab-spending-2 
+   9.5px text[] "pon"   @ f-intel-tab-spending-2 
+   9.5px text[] "wt"   @ f-intel-tab-spending-2 
+   9.5px text[] "śr"   @ f-intel-tab-spending-2 
+   9.5px text[] "czw"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9.5px text[] "pt"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9.5px text[] "sob"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9.5px text[] "nd"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9.5px text[] "0 zł"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "100 tys."   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "200 tys."   @ f-intel-tab-forecasts-2 
+   9.5px text[] "300 tys."   @ f-intel-tab-forecasts-2 
+   9.5px text[] "400 tys."   @ f-intel-tab-forecasts-2 
+   9.5px text[] "dziś"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "2027"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "2028"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "2029"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "2030"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+   9.5px text[] "2031"   @ f-intel-tab-forecasts-2,f-intel-tab-forecasts-3 
+-- small
+   button[phone-sync] "zsynchronizowano" 116x24 dense   @ a8-po-polaczeniu,b1-mostek-1,b1-mostek-2 +112
+   button[phone-hide-amounts] "zł" 34x28 dense   @ a8-po-polaczeniu,b1-mostek-1,b1-mostek-2 +117
+   button[phone-hide-amounts] "•••" 34x28 dense   @ b2-mostek-ukryte-kwoty 
+   input[quick-night-ok] "" 22x22   @ b4-wpis-pusty,b5-wpis-zapis-pusty,b6-wpis-wypelniony +3
+   button[phone-sync] "1 do wysłania" 87x24 dense   @ b9b-wpis-po-zapisie 
+   input[phone-filter-account-mBank] "" 22x22   @ c3-filtry 
+   input[phone-filter-account-Portfel XTB] "" 22x22   @ c3-filtry 
+   input[phone-filter-account-Gotówka] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-none] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Jedzenie] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Dom] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Auto] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Zwierzęta] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Zdrowie] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Rozrywka i hobby] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Subskrypcje i łączność] "" 22x22   @ c3-filtry,c3b-filtry-dol 
+   input[phone-filter-category-Osobiste] "" 22x22   @ c3-filtry,c3b-filtry-dol 
+   input[phone-filter-category-Prezenty i inne] "" 22x22   @ c3-filtry,c3b-filtry-dol 
+   input[phone-filter-category-Gotówka] "" 22x22   @ c3-filtry,c3b-filtry-dol 
+   input[phone-filter-mark-refundable] "" 22x22   @ c3-filtry,c3b-filtry-dol 
+   input[phone-filter-mark-owed] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-partlyRepaid] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-repaid] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-impulse] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-plan] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-night] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-split] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-uncategorized] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-bank] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-pending] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-manual] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-anomaly] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-awaiting] "" 22x22   @ c3b-filtry-dol 
+   input[operation-tick] "" 22x22   @ c5-zaznaczanie,c5-zaznaczanie,c5-zaznaczanie +1
+   input[inbox-pair-tick] "" 22x22   @ d2-pary-1,d2-pary-2 
+   input[cargo-show-archived] "" 22x22   @ e3-ladownia-1,e3a-ladownia-edycja,e3b-ladownia-nowy +2
+   input[cargo-proposals-pick-all] "" 22x22   @ e3-ladownia-2 
+   input[cargo-proposal-pick] "" 22x22   @ e3-ladownia-2 
+   button[] "" 38x22   @ e3a-ladownia-edycja,e3b-ladownia-nowy,g2-ustawienia-accounts-1 +4
+   input[starmap-money-shields] "" 22x22   @ e4b-mapa-archiwizacja 
+   input[starmap-money-goal] "" 22x22   @ e4b-mapa-archiwizacja 
+   input[starmap-money-stay] "" 22x22   @ e4b-mapa-archiwizacja 
+   rect[killzone-cell] "pon 18:00–19:00 · 8 zak. · 971" 17x30   @ f-intel-tab-spending-2 
+   rect[killzone-cell] "wt 18:00–19:00 · 7 zak. · 878," 17x30   @ f-intel-tab-spending-2 
+   rect[killzone-cell] "śr 18:00–19:00 · 7 zak. · 840," 17x30   @ f-intel-tab-spending-2 
+   rect[killzone-cell] "czw 18:00–19:00 · 8 zak. · 947" 17x30   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   rect[killzone-cell] "pt 18:00–19:00 · 8 zak. · 995," 17x30   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   rect[killzone-cell] "sob 18:00–19:00 · 7 zak. · 779" 17x30   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   rect[killzone-cell] "nd 18:00–19:00 · 7 zak. · 741," 17x30   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   button[] "" 26x22   @ g2-ustawienia-layers-2,g2-ustawienia-layers-3 
+   button[phone-pref-hide] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-pref-hide-start] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-notify-briefing] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +2
+   button[phone-notify-evening] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-notify-radar] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-notify-loans] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-notify-plans] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-notify-overrun] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-sync] "offline · 1 czeka" 98x24 dense   @ i1-offline-telefon,i2-offline-mostek 
+   button[phone-sync] "zaloguj ponownie" 109x24 dense   @ i5-wygaslo-telefon,i6-wygaslo-mostek,i7-wygaslo-inne-konto 
+-- doc wider {}
+===== p375
+-- keys
+   title(button): Meldunki do rozpatrzenia (Ctrl+Shift+M)   @ a8-po-polaczeniu,b1-mostek-1,b2-mostek-ukryte-kwoty +13
+   title(button): Cała historia, struktura i drawdown – Wywiad (Ctrl+9)   @ b1-mostek-4,b1-mostek-5,j1-mostek-bez-budzetu 
+   Kwoty ukryte (Ctrl+$ pokazuje).   @ b2-mostek-ukryte-kwoty,b3-podpowiedz,b4-wpis-pusty +5
+   Enter – zapisz · Ctrl+Enter – zapisz i następny · Esc – zamknij   @ b4-wpis-pusty,g9-wpis-130 
+   title(button): Zamknij (Esc)   @ b4-wpis-pusty,b5-wpis-zapis-pusty,b6-wpis-wypelniony +4
+-- wide
+-- tiny
+   9px text[] "06"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "07"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "08"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "09"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "10"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "11"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "12"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "13"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "14"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "15"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "16"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "17"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "18"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "19"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "20"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "21"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9px text[] "22"   @ f-intel-tab-spending-2,f-intel-tab-spending-3 
+   9.5px text[] "pon"   @ f-intel-tab-spending-3 
+   9.5px text[] "wt"   @ f-intel-tab-spending-3 
+   9.5px text[] "śr"   @ f-intel-tab-spending-3 
+   9.5px text[] "czw"   @ f-intel-tab-spending-3 
+   9.5px text[] "pt"   @ f-intel-tab-spending-3 
+   9.5px text[] "sob"   @ f-intel-tab-spending-3 
+   9.5px text[] "nd"   @ f-intel-tab-spending-3 
+   9.5px text[] "0 zł"   @ f-intel-tab-forecasts-3 
+   9.5px text[] "100 tys."   @ f-intel-tab-forecasts-3 
+   9.5px text[] "200 tys."   @ f-intel-tab-forecasts-3 
+   9.5px text[] "300 tys."   @ f-intel-tab-forecasts-3 
+   9.5px text[] "400 tys."   @ f-intel-tab-forecasts-3 
+   9.5px text[] "dziś"   @ f-intel-tab-forecasts-3 
+   9.5px text[] "2027"   @ f-intel-tab-forecasts-3 
+   9.5px text[] "2028"   @ f-intel-tab-forecasts-3 
+   9.5px text[] "2029"   @ f-intel-tab-forecasts-3 
+   9.5px text[] "2030"   @ f-intel-tab-forecasts-3 
+   9.5px text[] "2031"   @ f-intel-tab-forecasts-3 
+-- small
+   button[phone-sync] "zsynchronizowano" 116x24 dense   @ a8-po-polaczeniu,b1-mostek-1,b1-mostek-2 +128
+   button[phone-hide-amounts] "zł" 34x28 dense   @ a8-po-polaczeniu,b1-mostek-1,b1-mostek-2 +133
+   button[phone-hide-amounts] "•••" 34x28 dense   @ b2-mostek-ukryte-kwoty 
+   input[quick-night-ok] "" 22x22   @ b7-wpis-dol,b8-wpis-waluta,b9-wpis-po-zapisie 
+   button[phone-sync] "1 do wysłania" 87x24 dense   @ b9b-wpis-po-zapisie 
+   input[phone-filter-account-mBank] "" 22x22   @ c3-filtry 
+   input[phone-filter-account-Portfel XTB] "" 22x22   @ c3-filtry 
+   input[phone-filter-account-Gotówka] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-none] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Jedzenie] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Dom] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Auto] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Zwierzęta] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Zdrowie] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Rozrywka i hobby] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Subskrypcje i łączność] "" 22x22   @ c3-filtry 
+   input[phone-filter-category-Osobiste] "" 22x22   @ c3-filtry 
+   input[phone-filter-mark-refundable] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-owed] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-partlyRepaid] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-repaid] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-impulse] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-plan] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-night] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-split] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-uncategorized] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-bank] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-pending] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-manual] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-anomaly] "" 22x22   @ c3b-filtry-dol 
+   input[phone-filter-mark-awaiting] "" 22x22   @ c3b-filtry-dol 
+   input[operation-tick] "" 22x22   @ c5-zaznaczanie,c5-zaznaczanie,c5-zaznaczanie +1
+   input[inbox-pair-tick] "" 22x22   @ d2-pary-1,d2-pary-2 
+   input[cargo-show-archived] "" 22x22   @ e3-ladownia-1,e3a-ladownia-edycja,e3b-ladownia-nowy +2
+   input[cargo-proposals-pick-all] "" 22x22   @ e3-ladownia-2,e3-ladownia-3 
+   input[cargo-proposal-pick] "" 22x22   @ e3-ladownia-2,e3-ladownia-3 
+   button[] "" 38x22   @ e3a-ladownia-edycja,e3b-ladownia-nowy,g2-ustawienia-accounts-1 +7
+   input[starmap-money-shields] "" 22x22   @ e4b-mapa-archiwizacja 
+   input[starmap-money-goal] "" 22x22   @ e4b-mapa-archiwizacja 
+   input[starmap-money-stay] "" 22x22   @ e4b-mapa-archiwizacja 
+   rect[killzone-cell] "pon 18:00–19:00 · 8 zak. · 971" 17x30   @ f-intel-tab-spending-3 
+   rect[killzone-cell] "wt 18:00–19:00 · 7 zak. · 878," 17x30   @ f-intel-tab-spending-3 
+   rect[killzone-cell] "śr 18:00–19:00 · 7 zak. · 840," 17x30   @ f-intel-tab-spending-3 
+   rect[killzone-cell] "czw 18:00–19:00 · 8 zak. · 947" 17x30   @ f-intel-tab-spending-3 
+   rect[killzone-cell] "pt 18:00–19:00 · 8 zak. · 995," 17x30   @ f-intel-tab-spending-3 
+   rect[killzone-cell] "sob 18:00–19:00 · 7 zak. · 779" 17x30   @ f-intel-tab-spending-3 
+   rect[killzone-cell] "nd 18:00–19:00 · 7 zak. · 741," 17x30   @ f-intel-tab-spending-3 
+   button[] "" 25x22   @ g2-ustawienia-layers-2,g2-ustawienia-layers-3,g2-ustawienia-layers-4 
+   button[phone-pref-hide] "" 62x35   @ g3-telefon-2,g3-telefon-3,g5-rozmiar-tekstu +1
+   button[phone-pref-hide-start] "" 62x35   @ g3-telefon-2,g3-telefon-3,g3-telefon-4 +2
+   button[phone-notify-briefing] "" 62x35   @ g3-telefon-3,g3-telefon-4,g5-rozmiar-tekstu +2
+   button[phone-notify-evening] "" 62x35   @ g3-telefon-3,g3-telefon-4,g5-rozmiar-tekstu +2
+   button[phone-notify-radar] "" 62x35   @ g3-telefon-3,g3-telefon-4,g5-rozmiar-tekstu +2
+   button[phone-notify-loans] "" 62x35   @ g3-telefon-3,g3-telefon-4,g5-rozmiar-tekstu +2
+   button[phone-notify-plans] "" 62x35   @ g3-telefon-3,g3-telefon-4,g5-rozmiar-tekstu +2
+   button[phone-notify-overrun] "" 62x35   @ g3-telefon-3,g3-telefon-4,g6-telefon-130-2 +1
+   button[phone-sync] "offline · 1 czeka" 98x24 dense   @ i1-offline-telefon,i2-offline-mostek 
+   button[phone-sync] "zaloguj ponownie" 109x24 dense   @ i5-wygaslo-telefon,i6-wygaslo-mostek,i7-wygaslo-inne-konto 
+-- doc wider {}
+-- main {"a1-logowanie":"null+null","a2-logowanie-puste-id":"null+null","a3-logowanie-zle-id":"null+null","a4-folder":"null+null","a5-folder-zly":"null+null","a6-folder-po-wyloguj":"null+null","a7-folder-bez-sieci":"null+null","a8-po-polaczeniu":"46+567","b1-mostek-1":"46+567","b1-mostek-2":"46+567","b1-mostek-3":"46+567","b1-mostek-4":"46+567","b1-mostek-5":"46+567","b2-mostek-ukryte-kwoty":"46+567","b3-podpowiedz":"46+567","b4-wpis-pusty":"46+567","b5-wpis-zapis-pusty":"46+567","b6-wpis-wypelniony":"46+567","b7-wpis-dol":"46+567","b8-wpis-waluta":"46+567","b9-wpis-po-zapisie":"46+567","b9b-wpis-po-zapisie":"46+567","c1-operacje-1":"46+567","c2-operacje-2-mies-temu-1":"46+567","c2-operacje-2-mies-temu-2":"46+567","c3-filtry":"46+567","c3b-filtry-dol":"46+567","c4-szukaj":"46+567","c4b-szukaj-nic":"46+567","c5-zaznaczanie":"46+567","c6-edycja-1":"46+567","c6-edycja-2":"46+567","c6-edycja-3":"46+567","c7-nowa-1":"46+567","c7-nowa-2":"46+567","c7-nowa-3":"46+567","d1-meldunki-1":"46+567","d1-meldunki-2":"46+567","d1-meldunki-3":"46+567","d1-meldunki-4":"46+567","d2-pary-1":"46+567","d2-pary-2":"46+567","e0-wiecej":"46+567","e1-plan-1":"46+567","e1-plan-2":"46+567","e1-plan-3":"46+567","e1-plan-4":"46+567","e1-plan-5":"46+567","e1-plan-6":"46+567","e2-radar-1":"46+567","e2-radar-2":"46+567","e2-radar-3":"46+567","e2-radar-4":"46+567","e2-radar-5":"46+567","e2-radar-6":"46+567","e3-ladownia-1":"46+567","e3-ladownia-2":"46+567","e3-ladownia-3":"46+567","e4-mapa-1":"46+567","e4-mapa-2":"46+567","e4-mapa-3":"46+567","e5-dowodztwo-1":"46+567","e5-dowodztwo-2":"46+567","e5-dowodztwo-3":"46+567","e5-dowodztwo-4":"46+567","e6-wywiad-1":"46+567","e6-wywiad-2":"46+567","e6-wywiad-3":"46+567","e6-wywiad-4":"46+567","e3a-ladownia-edycja":"46+567","e3b-ladownia-nowy":"46+567","e4a-mapa-nowy-cel":"46+567","e4b-mapa-archiwizacja":"46+567","f-intel-tab-structure-1":"46+567","f-intel-tab-structure-2":"46+567","f-intel-tab-structure-3":"46+567","f-intel-tab-structure-4":"46+567","f-intel-tab-spending-1":"46+567","f-intel-tab-spending-2":"46+567","f-intel-tab-spending-3":"46+567","f-intel-tab-spending-4":"46+567","f-intel-tab-forecasts-1":"46+567","f-intel-tab-forecasts-2":"46+567","f-intel-tab-forecasts-3":"46+567","f-intel-tab-forecasts-4":"46+567","f-intel-tab-log-1":"46+567","g1-ustawienia-okret":"46+567","g2-ustawienia-accounts-1":"46+567","g2-ustawienia-accounts-2":"46+567","g2-ustawienia-accounts-3":"46+567","g2-ustawienia-accounts-4":"46+567","g2-ustawienia-categories-1":"46+567","g2-ustawienia-categories-2":"46+567","g2-ustawienia-categories-3":"46+567","g2-ustawienia-categories-4":"46+567","g2-ustawienia-layers-1":"46+567","g2-ustawienia-layers-2":"46+567","g2-ustawienia-layers-3":"46+567","g2-ustawienia-layers-4":"46+567","g2-ustawienia-household-1":"46+567","g2-ustawienia-household-2":"46+567","g2-ustawienia-household-3":"46+567","g3-telefon-1":"46+567","g3-telefon-2":"46+567","g3-telefon-3":"46+567","g3-telefon-4":"46+567","g4-telefon-wyloguj":"46+567","g5-rozmiar-tekstu":"46+567","g6-telefon-130-1":"46+412","g6-telefon-130-2":"46+412","g6-telefon-130-3":"46+412","g7-mostek-130-1":"46+412","g7-mostek-130-2":"46+412","g7-mostek-130-3":"46+412","g7-mostek-130-4":"46+412","g8-operacje-130":"46+412","g9-wpis-130":"46+412","g10-ladownia-130":"46+412","g11-plan-130":"46+412","g12-wiecej-130":"46+412","h1-mostek-dokowanie":"46+567","h2-arkusz":"46+567","h3-arkusz-podzial":"46+567","h4-arkusz-portfel":"46+567","h5-arkusz-czeka":"46+567","h6-meldunki-dok":"46+567","h7-telefon-ictj":"46+567","h8-telefon-ictj-zmien":"46+567","i1-offline-telefon":"46+567","i2-offline-mostek":"46+567","i3-po-konflikcie-telefon":"46+567","i4-po-konflikcie-mostek":"46+567","i5-wygaslo-telefon":"107+506","i6-wygaslo-mostek":"107+506","i7-wygaslo-inne-konto":"179+434","j1-mostek-bez-budzetu":"46+567","j2-operacje-puste":"46+567","j3-meldunki-puste":"46+567","j4-plan":"46+567","j5-ladownia":"46+567","j6-mapa":"46+567","j7-dowodztwo":"46+567","j8-wywiad":"46+567","j9-radar":"46+567"}

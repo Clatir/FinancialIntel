@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FolderStatus, Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { COLLECTIONS } from '@shared/paths'
+import type { ImportRule, SettingsFile } from '@shared/schema'
+import { listaCsv } from '../e2e/mbank-csv'
+
+// Probe of review I2 (06.12.2026): races of runImport with what happens during its awaits.
+let release: (() => void) | null = null
+const api = {
+  saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
+  saveRecords: vi.fn(async (_c: string, records: Array<{ id: string }>) => records.map((record) => ({ id: record.id, entry: { record, relPath: `${record.id}.json`, readOnly: false } }))),
+  saveSettings: vi.fn(async (f: SettingsFile) => f),
+  deleteRecord: vi.fn(async () => undefined),
+  deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
+  historyKeep: vi.fn(async () => undefined),
+  historyDeleted: vi.fn(async (): Promise<unknown[]> => []),
+  // The backup of the whole folder takes a while (a ZIP of thousands of files on OneDrive).
+  importBackup: vi.fn(() => new Promise<string>((r) => (release = () => r('C:\\b\\pre-import.zip')))),
+  folderShown: vi.fn(async () => undefined)
+}
+vi.stubGlobal('window', { fi: api })
+const data = await import('../../src/renderer/store/data')
+const state = await import('../../src/renderer/features/import/state')
+const ui = await import('../../src/renderer/store/ui')
+
+const enc = (s: string) => new TextEncoder().encode(s)
+const P = { from: '2026-11-01', to: '2026-11-30' }
+const FILE_A = enc(listaCsv([{ date: '2026-11-03', amount: 10, name: 'PIEKARNIA A' }, { date: '2026-11-04', amount: 20, name: 'KIOSK A' }], P))
+const FILE_B = enc(listaCsv([{ date: '2026-11-05', amount: 30, name: 'APTEKA B' }], P))
+
+let folder = 0
+function open(rules: ImportRule[] = []): void {
+  const fi: SettingsFile = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
+  const status: FolderStatus = { dataDir: `/dane-i2-${++folder}`, available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+  data.applySnapshot({ fi: { ...fi, settings: { ...fi.settings, import: { ...fi.settings.import, rules } } }, records, problems: [], conflicts: [], status, loadMs: 0 })
+}
+const s = () => state.useImport.getState()
+const ops = () => data.listOf(data.useData.getState().records.transactions)
+const tick = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+}
+async function untilBackup(): Promise<void> {
+  for (let i = 0; i < 200 && !release; i++) await new Promise((r) => setTimeout(r, 0))
+  expect(release).not.toBeNull()
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  release = null
+  state.closeImport()
+})
+
+describe('I2 – próby', () => {
+  it('I2-a: „Cofnij” z toastu (poprzedni plik) w trakcie importu – decyzje pliku A giną, a „Przenieś do Kosza” wskazuje plik A', async () => {
+    open()
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    const keyA = s().plan!.rows[0]!.key
+    state.setSkip([keyA], true)
+    await state.loadImportFile('B.csv', FILE_B, 'ref-B')
+    const undo = ui.useUi.getState().toasts.find((t) => t.action?.label === 'Cofnij')
+    expect(undo).toBeDefined()
+    const run = state.runImport()
+    await untilBackup()
+    // The user clicks „Cofnij” of the toast (10 s) while „Importuję…” – e.g. thinking it stops the import.
+    undo!.action!.run()
+    expect(s().fileName).toBe('A.csv')
+    release!()
+    await run
+    // B is imported (its one operation) …
+    expect(ops().map((t) => t.counterparty)).toEqual(['APTEKA B'])
+    expect(s().done).not.toBeNull()
+    // … but the session says A: its decisions gone without a word, and the trash button would move A's file.
+    expect(s().choices.skip[keyA]).toBeUndefined()
+    expect(s().file).toBeNull()
+    expect(s().fileName).toBe('A.csv')
+    expect(s().fileRef).toBe('ref-A')
+  })
+
+  it('I2-b: folder zmieniony w trakcie kopii przed importem – operacje i reguły starego folderu lądują w nowym', async () => {
+    open()
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    // A decision of the old folder remembered as a rule.
+    const g = state.useImport.getState().plan!.rows[0]!
+    expect(g.status).toBe('new')
+    const run = state.runImport()
+    await untilBackup()
+    // Another folder opened meanwhile (Ustawienia → folder danych; `switchFolder` does not look at the import).
+    const ruleOfB: ImportRule = { id: 'rule-b', match: 'zabka', mode: 'exact', direction: 'out', label: 'Żabka', kind: 'expense', categoryId: null, refundable: false, household: false, memberId: null, counterAccountId: null, learned: false, hits: 3, updatedAt: '2026-11-01T00:00:00.000Z' } as ImportRule
+    open([ruleOfB])
+    const dirB = data.useData.getState().status!.dataDir
+    release!()
+    await run
+    await tick()
+    expect(data.useData.getState().status!.dataDir).toBe(dirB)
+    // The old folder's file went into the new folder …
+    expect(ops().map((t) => t.counterparty).sort()).toEqual(['KIOSK A', 'PIEKARNIA A'])
+    // … and the new folder's rules were replaced by the old folder's (`rules: result.rules`).
+    expect(data.useData.getState().fi!.settings.import.rules.some((r) => r.id === 'rule-b')).toBe(false)
+  })
+
+  it('I2-c: folder w trakcie przełączania (switching) po kopii – nic nie zapisane, a toast „Zaimportowano” i plik zamknięty', async () => {
+    open()
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    const run = state.runImport()
+    await untilBackup()
+    data.useData.setState({ switching: true })
+    release!()
+    await run
+    data.useData.setState({ switching: false })
+    expect(ops()).toHaveLength(0)
+    expect(data.listOf(data.useData.getState().records.imports)).toHaveLength(0)
+    expect(s().file).toBeNull()
+    expect(s().done?.batchId).toBeTruthy()
+    expect(ui.useUi.getState().toasts.some((t) => t.kind === 'success' && t.text.startsWith('Zaimportowano: 2 nowe operacje'))).toBe(true)
+  })
+
+  it('I2-d: historia usuniętych nieczytelna – usunięta operacja wraca jako nowa, bez słowa', async () => {
+    open()
+    api.importBackup.mockImplementation(async () => 'C:\\b\\pre-import.zip')
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    await state.runImport()
+    const del = ops().find((t) => t.counterparty === 'PIEKARNIA A')!
+    await data.deleteRecords('transactions', [del.id])
+    // The history as the main process gives it: the deleted version.
+    api.historyDeleted.mockImplementation(async () => [{ id: del.id, savedAt: '2026-12-01T10:00:00.000Z', reason: 'delete', file: 'x_delete_.json', record: del }])
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    expect(s().plan!.rows.filter((p) => p.status === 'deleted')).toHaveLength(1)
+    state.closeImport()
+    // The same, the history not readable now (OneDrive offline, a cloud-only file, a locked folder): no error, no word.
+    api.historyDeleted.mockImplementation(async () => {
+      throw new Error('EIO: cloud file provider is not running')
+    })
+    await state.loadImportFile('A.csv', FILE_A, 'ref-A')
+    expect(s().error).toBeNull()
+    expect(s().plan!.rows.filter((p) => p.status === 'deleted')).toHaveLength(0)
+    expect(s().plan!.rows.filter((p) => p.status === 'new')).toHaveLength(1)
+    await state.runImport()
+    expect(ops().map((t) => t.counterparty).sort()).toEqual(['KIOSK A', 'PIEKARNIA A'])
+  })
+})

@@ -1,0 +1,22 @@
+// For each source file, list exported names that appear in no test file (tests/unit, fs, mobile, e2e, e2e-mobile).
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+const root = process.argv[2]
+const dirs = ['src/shared/calc', 'src/shared/import', 'src/shared', 'src/main/datastore', 'src/mobile/sync', 'src/mobile/vfs', 'src/mobile/ictj']
+const testDirs = ['tests/unit', 'tests/fs', 'tests/mobile', 'tests/e2e', 'tests/e2e-mobile']
+const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
+const tests = testDirs.flatMap((d) => walk(join(root, d))).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(f, 'utf8')).join('\n')
+for (const d of dirs) {
+  for (const f of readdirSync(join(root, d))) {
+    const p = join(root, d, f)
+    if (!f.endsWith('.ts') || statSync(p).isDirectory()) continue
+    const src = readFileSync(p, 'utf8')
+    const names = new Set()
+    for (const m of src.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|class|interface|type|enum)\s+([A-Za-z0-9_$]+)/g)) names.add(m[1])
+    const kinds = {}
+    for (const m of src.matchAll(/export\s+(?:async\s+)?(function\*?|const|let|class|interface|type|enum)\s+([A-Za-z0-9_$]+)/g)) kinds[m[2]] = m[1]
+    const missing = [...names].filter((n) => kinds[n] !== 'interface' && kinds[n] !== 'type' && !new RegExp(`\\b${n.replace(/\$/g, '\\$')}\\b`).test(tests))
+    const total = [...names].filter((n) => kinds[n] !== 'interface' && kinds[n] !== 'type').length
+    if (missing.length) console.log(`${d}/${f} (${missing.length}/${total}): ${missing.join(', ')}`)
+  }
+}

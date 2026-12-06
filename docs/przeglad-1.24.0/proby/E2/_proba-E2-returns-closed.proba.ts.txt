@@ -1,0 +1,23 @@
+// Probe E2 (review only, never committed): a purchase whose awaited return was closed by hand still takes the refund of
+// a later purchase of the same shop – the later one stays „waiting” and turns „late”.
+import { describe, expect, it } from 'vitest'
+import { awaitedReturns } from '@shared/calc/returns'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K3000000000000000000${String(++seq).padStart(4, '0')}`
+const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction =>
+  transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT, date, accountId: MBANK_ACCOUNT_ID, amount, counterparty: 'ALLEGRO', ...over })
+
+describe('PROBA E2: zwrot w drodze – zakup zamknięty ręcznie zabiera zwrot późniejszego zakupu', () => {
+  it('A (01.10) zamknięty ręcznie, B (10.10) czeka; zwrot 15.10 jest zwrotem B', () => {
+    const a = tx('2026-10-01', -zl(249), { awaitReturn: { amount: zl(249), until: '2026-10-15', closedAt: '2026-10-05T10:00:00.000Z' } })
+    const b = tx('2026-10-10', -zl(249), { awaitReturn: { amount: zl(249), until: '2026-10-24', closedAt: null } })
+    const refund = tx('2026-10-15', zl(249), { kind: 'expense' })
+    const list = awaitedReturns([a, b, refund], '2026-10-30')
+    console.log(list.map((r) => ({ purchase: r.tx.date, state: r.state, days: r.days, refund: r.refund?.date ?? null })))
+    expect(list.find((r) => r.tx.id === b.id)!.state).toBe('arrived')
+  })
+})

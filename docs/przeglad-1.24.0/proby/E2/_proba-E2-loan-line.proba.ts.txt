@@ -1,0 +1,45 @@
+// Probe E2 (review only, never committed): a taken loan's installment paid as ONE LINE of a split receipt
+// (N-PC-13: the line has the loan's container) – the cargo counts the line (paymentsIndex), the loan's state does not.
+import { describe, expect, it } from 'vitest'
+import { paymentsIndex } from '@shared/calc/cargoStatus'
+import { debtOf, loanState, loanStates } from '@shared/calc/loans'
+import { containerSchema, loanSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Container, type Loan, type Transaction } from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K2000000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+const loan = (over: Partial<Loan> & Pick<Loan, 'direction' | 'amount'>): Loan => loanSchema.parse({ ...base(), name: 'Pożyczka', date: '2026-09-01', ...over })
+const line = (amount: number, over: Record<string, unknown> = {}) => ({ id: nextId(), amount, categoryId: null, refundable: false, ...over })
+
+describe('PROBA E2: rata pożyczki wziętej jako linia podzielonego wydatku', () => {
+  const l = loan({ direction: 'taken', amount: zl(1200), schedule: [{ id: nextId(), date: '2026-10-10', amount: zl(620) }, { id: nextId(), date: '2026-11-10', amount: zl(620) }] })
+  const c: Container = containerSchema.parse({ ...base(), name: 'Rata', type: 'installment', amount: zl(620), dueMonth: '2026-10', dueDay: 10, from: '2026-10', until: '2026-11', loanId: l.id })
+  const other: Container = containerSchema.parse({ ...base(), name: 'Internet', type: 'fixed', amount: zl(80), dueMonth: '2026-10', dueDay: 10 })
+
+  it('kontrola: cała operacja z kontenerem pożyczki – rata policzona', () => {
+    const whole = tx('2026-10-10', -zl(620), { containerId: c.id })
+    expect(loanState(l, [whole], [c], '2026-10-20').paid).toBe(zl(620))
+  })
+
+  it('A: jeden przelew 700 zł = rata 620 zł (linia z kontenerem pożyczki) + 80 zł prowizji (linia bez kontenera)', () => {
+    const t = tx('2026-10-10', -zl(700), { splits: [line(-zl(620), { containerId: c.id }), line(-zl(80))] })
+    // The cargo's one rule (T393) sees the installment on its line:
+    const idx = paymentsIndex([t]).byContainer
+    console.log('A paymentsIndex(c):', JSON.stringify(idx.get(c.id) ?? null))
+    const s = loanState(l, [t], [c], '2026-10-20')
+    console.log('A loanState:', JSON.stringify({ paid: s.paid, open: s.open, next: s.next, left: s.left }), 'debt:', debtOf(loanStates([l], [t], [c], '2026-10-20')))
+    expect(s.paid).toBe(zl(620))
+  })
+
+  it('B: operacja z kontenerem pożyczki, ale jedna linia ma inny kontener – pożyczka liczy całą kwotę', () => {
+    const t = tx('2026-10-10', -zl(700), { containerId: c.id, splits: [line(-zl(620)), line(-zl(80), { containerId: other.id })] })
+    const idx = paymentsIndex([t]).byContainer
+    console.log('B paymentsIndex(c):', JSON.stringify(idx.get(c.id) ?? null), 'other:', JSON.stringify(idx.get(other.id) ?? null))
+    const s = loanState(l, [t], [c, other], '2026-10-20')
+    console.log('B loanState:', JSON.stringify({ paid: s.paid, open: s.open }))
+    expect(s.paid).toBe(zl(620))
+  })
+})

@@ -1,0 +1,42 @@
+// Probe (review T): IndexedDB as the spec has it – a failed request fires `error` at the request, bubbling to the
+// transaction's `onerror` while `transaction.error` is still null; only then the transaction aborts with the request's error.
+import { expect, it } from 'vitest'
+import { IdbVfsPersistence, PhoneDb } from '../../src/mobile/vfs/idb'
+
+function dbFailingWith(name: string): IDBDatabase {
+  const err = Object.assign(new Error(name), { name })
+  return {
+    onclose: null,
+    close: () => undefined,
+    transaction: () => {
+      const tx: Record<string, unknown> = { error: null, onerror: null, onabort: null, oncomplete: null }
+      tx.objectStore = () => ({
+        put: () => {
+          setTimeout(() => {
+            // The request's error event bubbles to the transaction first (tx.error not set yet)…
+            ;(tx.onerror as ((ev: unknown) => void) | null)?.({ target: { error: err } })
+            // …then the transaction aborts with that error.
+            tx.error = err
+            ;(tx.onabort as (() => void) | null)?.()
+          }, 0)
+          return {}
+        },
+        delete: () => ({})
+      })
+      return tx
+    }
+  } as unknown as IDBDatabase
+}
+
+const entry = { path: '/fi/a.json', data: new TextEncoder().encode('a'), mtimeMs: 1, dirty: 1, meta: null }
+
+it('QuotaExceededError z żądania: komunikat „Brak miejsca”', async () => {
+  await expect(new IdbVfsPersistence(new PhoneDb(dbFailingWith('QuotaExceededError'))).write([entry], [])).rejects.toMatchObject({ message: expect.stringMatching(/Brak miejsca/) })
+})
+
+it('UnknownError (połączenie utracone) z żądania zapisu: rozpoznane – jedno ponowne otwarcie', async () => {
+  let reopened = 0
+  const handle = new PhoneDb(dbFailingWith('UnknownError'), async () => (reopened++, dbFailingWith('UnknownError')))
+  await expect(new IdbVfsPersistence(handle).write([entry], [])).rejects.toMatchObject({ name: 'StorageError' })
+  expect(reopened).toBe(1)
+})

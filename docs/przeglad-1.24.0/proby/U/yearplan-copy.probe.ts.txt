@@ -1,0 +1,54 @@
+// Probe U-2b (review U): a tap at the centre of a year plan's field (to type a new value) copies the month's value onto the
+// rest of the year instead – a later month's own plan (July's salary 9000) overwritten.
+import { expect, test } from '/home/claude/FinancialIntel/node_modules/@playwright/test/index.mjs'
+import { addMonths, warsawNow } from '/home/claude/FinancialIntel/src/shared/calc/dates'
+import { startPhoneServer, seedDrive, zl, type PhoneServer } from '/home/claude/FinancialIntel/tests/e2e-mobile/server'
+
+const FOLDER = 'FinancialIntel'
+const CLIENT = '0a1b2c3d-1111-2222-3333-444455556666'
+const ACC = '01KDEFACC00000000000000001'
+const FOOD = '01KDEFCAT00000000000000100'
+let srv: PhoneServer
+
+test('Plan kampanii: dotknięcie pola marca nadpisuje własny plan lipca', async ({ page }) => {
+  srv = await startPhoneServer()
+  const { month } = warsawNow()
+  const next = String(Number(month.slice(0, 4)) + 1)
+  const start = `${addMonths(month, -1)}-01`
+  seedDrive(srv.drive, FOLDER, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start } }),
+    records: {
+      balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(5000) }],
+      months: [
+        { month: addMonths(month, -1), salary: zl(3000), envelopes: { [FOOD]: zl(800) } },
+        { month: `${next}-03`, salary: zl(3000), envelopes: { [FOOD]: zl(800) } },
+        { month: `${next}-07`, salary: zl(9000), envelopes: { [FOOD]: zl(800) } }
+      ]
+    }
+  })
+  await page.addInitScript((cfg) => {
+    window.__FI_PHONE_TEST__ = cfg
+  }, { graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.24.0-probe' })
+  await page.goto(`${srv.url}/index.html`)
+  await page.getByTestId('phone-client-id').fill(CLIENT)
+  await page.getByTestId('phone-signin').click()
+  await page.getByTestId('phone-folder-connect').click()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId('phone-more-month').click()
+  await page.getByTestId('month-year-toggle').click()
+  await page.getByTestId('year-plan-next').click()
+  const cell = page.locator(`[data-testid="year-row"][data-id="salary"] [data-testid="year-cell"][data-month="${next}-03"]`)
+  await cell.scrollIntoViewIfNeeded()
+  const input = cell.getByTestId('year-cell-input')
+  const box = (await input.boundingBox())!
+  // A finger on the field's centre (to type March's new salary).
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  await page.waitForTimeout(3000)
+  const july = () => (JSON.parse(srv.drive.files(FOLDER).filter((f) => f.startsWith('months/')).map((f) => srv.drive.read(`${FOLDER}/${f}`)!).find((t) => t.includes(`"${next}-07"`)) ?? '{}') as { salary?: number }).salary
+  const toasts = await page.getByTestId('toast').allInnerTexts()
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+  console.log(JSON.stringify({ julySalary: july(), toasts, focused }))
+  await srv.close()
+  expect(july()).toBe(zl(9000))
+})
