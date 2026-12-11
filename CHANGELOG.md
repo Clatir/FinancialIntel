@@ -1,5 +1,16 @@
 # Financial Intel – zmiany
 
+## 1.26.0
+
+Wykresy w nowym wyglądzie:
+
+- **Wszystkie wykresy w jednym stylu:** zielona linia głównej wartości, szare tło porównawcze, cienka siatka, napisy zawsze tej samej wielkości (także po rozwinięciu panelu), jasny i ciemny tryb.
+- **Krzywa majątku:** spadek od szczytu jako pole na wykresie zamiast słupków, kropki nowych szczytów, podpis największego spadku; po najechaniu tydzień i kwota. Krótsze objaśnienie (reszta pod „?”).
+- **Pulpit:** naprawiony mały wykres majątku (oś pokazywała ujemne kwoty, linia była płaska) – teraz kwota, zmiana i mały wykres.
+- **Prognoza wieloletnia:** miesiąc po miesiącu, bazowy na zielono, rozpiętość scenariuszy, nazwy i kwoty na końcach linii oraz znacznik zakupu celu z kwotą – widać, dlaczego scenariusze się przecinają (cel kupiony w różnych latach).
+- **Kiedy wydajesz najwięcej:** pięć odcieni zieleni; na iPhonie pory dnia (06–09, 09–12…) zamiast pojedynczych godzin.
+- **Prognoza zasięgu i Przepływ miesiąca:** kolory 6a, „0 zł” zaznaczone, to, co zostało, na zielono.
+
 ## 1.25.0
 
 Nowy wygląd i zwykłe nazwy:

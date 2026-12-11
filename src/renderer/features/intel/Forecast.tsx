@@ -514,10 +514,10 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
             {captions.map((c) =>
               c.lines.map((l, k) => (
                 <g key={`${c.marker.month}-${k}`} data-testid="intel-forecast-purchase" data-month={c.marker.month}>
-                  <text x={c.side === 'start' ? c.x + 6 : c.x - 6} y={face.top + 10 + (c.row + k) * 30} fontSize={face.font} fill={colors.fg} fontWeight={600} textAnchor={c.side} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">
+                  <text x={c.side === 'start' ? c.x + 6 : c.x - 6} y={face.top + 10 + (c.row + k) * 36} fontSize={face.font} fill={colors.fg} fontWeight={600} textAnchor={c.side} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">
                     {l.title}
                   </text>
-                  <text x={c.side === 'start' ? c.x + 6 : c.x - 6} y={face.top + 25 + (c.row + k) * 30} fontSize={face.font} fill={colors.text} textAnchor={c.side} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round" className="num">
+                  <text x={c.side === 'start' ? c.x + 6 : c.x - 6} y={face.top + 24 + (c.row + k) * 36} fontSize={face.font} fill={colors.text} textAnchor={c.side} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round" className="num">
                     {l.amount}
                   </text>
                 </g>
