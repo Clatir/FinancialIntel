@@ -1,6 +1,6 @@
 // W1 of the look 6a (1.25.0, D114, T742–T745): the window's mode – `data-theme` on <html> from this computer's choice and
-// the system's (a change of either applied at once), the charts' colours from the tokens and the wealth chart restyled by
-// `applyOptions` (never drawn anew) when the mode changes.
+// the system's (a change of either applied at once), the charts' colours from the tokens (D118: the SVG charts read them by
+// `useChartColors()` – a change of the mode draws them again with the new values, nothing to restyle).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MACHINE_PREFS, patchMachinePrefs, type MachinePrefs } from '@shared/machine'
 import { THEME_TOKENS } from '@shared/theme'
@@ -38,7 +38,6 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, r
 const machine = await import('../../src/renderer/store/machine')
 const { useThemeStore } = await import('../../src/renderer/store/theme')
 const { CHART_COLORS, chartColors } = await import('../../src/renderer/lib/theme')
-const { restyleWealthChart, wealthChartOptions } = await import('../../src/renderer/features/intel/charts')
 
 const theme = () => useThemeStore.getState().theme
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -91,49 +90,24 @@ describe('tryb okna (D114): data-theme z wyboru komputera i systemu', () => {
   })
 })
 
-describe('kolory wykresów z tokenów (T744)', () => {
-  it('każdy tryb ma swój zestaw – tło panelu, napisy przygaszone, linia główna w kolorze tekstu, CHoCH w akcencie, drawdown z koloru minusa', () => {
+describe('kolory wykresów z tokenów (T744, D118)', () => {
+  it('każdy tryb ma swój zestaw: seria = akcent, wypełnienie α 0,08, tło porównawcze = tekst przygaszony, pole spadku = minus α 0,13, linia szczytu α 0,45', () => {
     for (const t of ['light', 'dark'] as const) {
       const c = chartColors(t)
       const k = THEME_TOKENS[t]
       expect(c).toBe(CHART_COLORS[t])
-      expect(c).toMatchObject({ background: k.panel, text: k.muted, line: k.fg, second: k.muted, choch: k.accent, bos: k.muted, border: k.line })
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(k.down.slice(i, i + 2), 16))
-      expect(c.drawdown).toBe(`rgba(${r}, ${g}, ${b}, 0.55)`)
+      const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')
+      expect(c).toMatchObject({ background: k.panel, text: k.muted, grid: k.line, series: k.accent, context: k.muted, crosshair: k.dim })
+      expect(c.fill).toBe(`rgba(${rgb(k.accent)}, 0.08)`)
+      expect(c.drawdownField).toBe(`rgba(${rgb(k.down)}, 0.13)`)
+      expect(c.peakLine).toBe(`rgba(${rgb(k.down)}, 0.45)`)
     }
     expect(chartColors('light').background).not.toBe(chartColors('dark').background)
   })
 
-  it('zmiana trybu przemalowuje krzywą majątku przez applyOptions – wykres, serie, linie cen i znaczniki – bez rysowania od nowa', () => {
-    const calls: Array<[string, unknown]> = []
-    const part = (name: string) => ({ applyOptions: (o: unknown) => calls.push([name, o]) })
-    const marks = [
-      { date: '2026-10-04', direction: 'up' as const, kind: 'choch' as const, level: 100_00 },
-      { date: '2026-10-11', direction: 'down' as const, kind: 'bos' as const, level: 90_00 }
-    ]
-    const handles = {
-      chart: part('chart'),
-      line: part('line'),
-      second: part('second'),
-      drawdown: part('drawdown'),
-      priceLines: [part('price')],
-      markers: { setMarkers: (m: unknown) => calls.push(['markers', m]) },
-      marks
-    }
-    const dark = chartColors('dark')
-    restyleWealthChart(handles, dark)
-    const of = (name: string) => calls.filter(([n]) => n === name).map(([, o]) => o)
-    expect(of('chart')).toEqual([wealthChartOptions(dark)])
-    expect(wealthChartOptions(dark)).toMatchObject({ layout: { background: { color: THEME_TOKENS.dark.panel }, textColor: THEME_TOKENS.dark.muted }, grid: { vertLines: { color: dark.grid } } })
-    expect(of('line')).toEqual([{ color: dark.line }])
-    expect(of('second')).toEqual([{ color: dark.second }])
-    expect(of('drawdown')).toEqual([{ color: dark.drawdown }])
-    expect(of('price')).toEqual([{ color: dark.priceLine }])
-    expect((of('markers')[0] as Array<{ color: string }>).map((m) => m.color)).toEqual([dark.choch, dark.bos])
-    // Without the second line (no net worth) – the rest all the same.
-    calls.length = 0
-    restyleWealthChart({ ...handles, second: null }, chartColors('light'))
-    expect(of('second')).toEqual([])
-    expect(of('line')).toEqual([{ color: THEME_TOKENS.light.fg }])
+  it('rampa 5 kroków: jasny od #EEF4EF do akcentu #1F6B4A, ciemny od #1F2622 do akcentu #6CC497', () => {
+    expect(chartColors('light').ramp).toEqual(['#EEF4EF', '#CFE3D6', '#9DC7AE', '#5E9E7D', '#1F6B4A'])
+    expect(chartColors('dark').ramp).toEqual(['#1F2622', '#244231', '#2F6346', '#46905F', '#6CC497'])
+    for (const t of ['light', 'dark'] as const) expect(chartColors(t).ramp.at(-1)).toBe(THEME_TOKENS[t].accent)
   })
 })

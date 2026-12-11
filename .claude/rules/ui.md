@@ -10,8 +10,9 @@ paths:
   `w1-theme.test.ts`). Klasy bez zmian nazw (`bg-panel`, `text-muted`, `text-up`…) plus `tint`, `side`, `selected`,
   `on-accent` (tekst na `bg-accent`). Tryb (D114): `data-theme` na `html` z `prefs.theme` komputera („Systemowy” według
   systemu) – `installLook` przed pierwszym `render()`; proces główny ustawia `nativeTheme.themeSource` i tło okien.
-  Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`, zmiana
-  trybu – `applyOptions`, bez rysowania od nowa); hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście.
+  Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`); wykresy
+  to własne SVG (`components/chart/`: skale, osie, `useChartSize`; D118) – szerokość z `ResizeObserver`, napisy w px (12, telefon 11), nigdy
+  `viewBox` skalujący tekst; hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście.
   Inter 400 / 600 (bez 500 – `font-semibold`), liczby `.num` z cyframi tabelarycznymi; bez gradientów i cieni; fokus
   2 px akcentem z odstępem 2 px; promienie 8 px (przyciski, pola), 6 px (`chip`), 4 px (`kbd`); animacje ≤ 160 ms.
   Kontrast tekstu ≥ 4,5 : 1 na każdej powierzchni w obu trybach (test). E2E: Playwright emuluje „light” – „Systemowy”

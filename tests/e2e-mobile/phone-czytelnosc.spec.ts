@@ -230,19 +230,21 @@ test('X-8: tabela „Wydatki w czasie” otwarta przy bieżącym miesiącu, znak
 
 test('X-9: opisy wykresów co najmniej 11 px, pola Killzones 44 pt, pierwsza etykieta osi krzywej majątku cała', async ({ page }) => {
   await connect(page)
-  // Mostek: the wealth curve's first week stands far enough from the left edge for its label (lightweight-charts clips it).
+  // Mostek (D118): the small chart has no axis words; the edge dates under it are the page's.
   const bridgeChart = page.getByTestId('bridge-wealth-chart')
   await bridgeChart.scrollIntoViewIfNeeded()
-  await expect.poll(async () => Number(await bridgeChart.getAttribute('data-left-room'))).toBeGreaterThanOrEqual(14)
-  // …and not more: the curve still fills the chart.
-  expect(Number(await bridgeChart.getAttribute('data-left-room'))).toBeLessThanOrEqual(40)
+  await expect.poll(async () => Number(await bridgeChart.getAttribute('data-points'))).toBeGreaterThan(2)
   expect(await tinySvgTexts(page, '[data-testid="page-bridge"]')).toEqual([])
 
   await openMore(page, 'intel')
+  // The curve's first month label stands whole inside the chart (never cut at its left edge, nor beyond the right one).
   const intelChart = page.getByTestId('intel-wealth-chart')
-  await expect.poll(async () => Number(await intelChart.getAttribute('data-left-room'))).toBeGreaterThanOrEqual(14)
-  // …and not more: the curve still fills the chart.
-  expect(Number(await intelChart.getAttribute('data-left-room'))).toBeLessThanOrEqual(40)
+  await expect(intelChart.getByTestId('intel-wealth-month').first()).toBeVisible()
+  const chartBox = (await intelChart.boundingBox())!
+  const monthBoxes = await intelChart.getByTestId('intel-wealth-month').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [r.left, r.right]))
+  expect(monthBoxes.length).toBeGreaterThan(1)
+  expect(monthBoxes[0]![0]).toBeGreaterThanOrEqual(chartBox.x - 0.5)
+  expect(monthBoxes.at(-1)![1]).toBeLessThanOrEqual(chartBox.x + chartBox.width + 0.5)
   await page.getByTestId('intel-tab-spending').click()
   await expect(page.getByTestId('intel-killzones')).toBeVisible()
   expect(await tinySvgTexts(page, '[data-testid="page-intel"]')).toEqual([])

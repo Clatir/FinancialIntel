@@ -27,6 +27,7 @@ import { AmountField, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, NumberField, Panel, Segmented, cx } from '../../components/ui'
 import { updateSettings, useData } from '../../store/data'
 import { useRecordList } from '../../store/records'
+import { niceStep } from '../../components/chart/scale'
 import { useChartColors } from '../../store/theme'
 import { toast } from '../../store/ui'
 import { useCargoStatuses } from '../cargo/status'
@@ -384,13 +385,6 @@ const LINE: Record<ForecastScenario, { color: 'line' | 'second' | 'between'; wid
   cautious: { color: 'second', width: 1.5, dash: '5 3' },
   base: { color: 'line', width: 2 },
   optimistic: { color: 'between', width: 1.5, dash: '1.5 3' }
-}
-
-/** A step of the axis: 1, 2, 2,5 or 5 × 10ⁿ grosze, about `count` of them over the span. */
-function niceStep(span: number, count: number): number {
-  const raw = Math.max(1, span / count)
-  const pow = 10 ** Math.floor(Math.log10(raw))
-  return ([1, 2, 2.5, 5, 10].find((k) => k * pow >= raw) ?? 10) * pow
 }
 
 /** The axis' amount, short: „120 tys.”, „1,2 mln”, „800 zł”; hidden amounts – the mask. */

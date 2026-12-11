@@ -1,13 +1,13 @@
 /**
- * The colours drawn by script (W1 of 6a, T744): the charts – lightweight-charts takes its colours as values, an SVG drawn by
- * React as attributes – from the tokens of the mode (`@shared/theme`), never written by hand in a screen. One object per
- * mode (the same reference every time: a dependency of an effect, a value of a selector). The PDF's paper is its own.
+ * The colours drawn by script (W1 of 6a, T744; chart variant A, D118): the charts' SVG attributes from the tokens of the
+ * mode (`@shared/theme`), never written by hand in a screen. One object per mode (the same reference every time: a
+ * dependency of an effect, a value of a selector). The PDF's paper is its own.
  */
 import { THEME_TOKENS, type Theme } from '@shared/theme'
 
 export { THEME_TOKENS, type Theme }
 
-/** `#RRGGBB` with an alpha – lightweight-charts and SVG take it as `rgba(…)`. */
+/** `#RRGGBB` with an alpha – an SVG attribute `rgba(…)`. */
 export function alpha(hex: string, a: number): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   return `rgba(${r}, ${g}, ${b}, ${a})`
@@ -19,30 +19,37 @@ export function mix(a: string, b: string, t: number): string {
   return `#${[1, 3, 5].map((i) => Math.round(ch(a, i) * (1 - t) + ch(b, i) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`
 }
 
+/** The 5 steps of the intensity ramp (the cells of „Kiedy wydajesz”), from the selected row's surface to the accent (D118). */
+export const RAMP: Readonly<Record<Theme, readonly string[]>> = {
+  light: ['#EEF4EF', '#CFE3D6', '#9DC7AE', '#5E9E7D', '#1F6B4A'],
+  dark: ['#1F2622', '#244231', '#2F6346', '#46905F', '#6CC497']
+}
+
 export interface ChartColors {
-  /** The chart's ground (the panel's). */
+  /** The chart's ground (the panel's): the ring round a point. */
   background: string
   /** The axes' words. */
   text: string
-  /** The grid – faint (the selected row's surface). */
+  /** The grid – 1 px, solid (the line's colour). */
   grid: string
-  /** The axes' and the panes' borders. */
-  border: string
-  borderHover: string
+  /** The line under the pointer. */
   crosshair: string
-  crosshairLabel: string
-  /** The main line (the wealth, the base scenario). */
+  /** The main series: the accent; its wash under the line (α 0,08). */
+  series: string
+  fill: string
+  /** The background series (the other line, the other scenarios): the muted text's colour. */
+  context: string
+  /** The drop from the peak: the field between the line and the running peak (down α 0,13) and the peak's line (α 0,45). */
+  drawdownField: string
+  peakLine: string
+  /** The 5 steps of the ramp, the faintest first. */
+  ramp: readonly string[]
+  /** The main line of the forecast (until W2: the text's colour). */
   line: string
   /** The second line (dashed) and a cautious scenario. */
   second: string
   /** Between the two (the optimistic scenario – dotted). */
   between: string
-  bos: string
-  choch: string
-  /** The levels of the last breaks (dotted). */
-  priceLine: string
-  /** The drawdown's bars. */
-  drawdown: string
   /** The zero line of an axis with minus values. */
   zero: string
   /** The killzones: the cells' colour at the cost's intensity, an empty cell and its edge, the dearest's outline. */
@@ -65,18 +72,17 @@ function chartColorsOf(theme: Theme): ChartColors {
   return {
     background: k.panel,
     text: k.muted,
-    grid: k.selected,
-    border: k.line,
-    borderHover: k.lineStrong,
+    grid: k.line,
     crosshair: k.dim,
-    crosshairLabel: k.muted,
+    series: k.accent,
+    fill: alpha(k.accent, 0.08),
+    context: k.muted,
+    drawdownField: alpha(k.down, 0.13),
+    peakLine: alpha(k.down, 0.45),
+    ramp: RAMP[theme],
     line: k.fg,
     second: k.muted,
     between: mix(k.fg, k.muted, 0.5),
-    bos: k.muted,
-    choch: k.accent,
-    priceLine: k.lineStrong,
-    drawdown: alpha(k.down, 0.55),
     zero: k.dim,
     heat: k.accent,
     empty: k.bg,

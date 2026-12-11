@@ -21,7 +21,7 @@ import { AMOUNT_MASK, amountsHidden, plnText, signedPln } from '../../components
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
 import { IconChevronRight } from '../../components/icons'
-import { CompactContext, Empty, Panel, cx } from '../../components/ui'
+import { CompactContext, Empty, Panel, cx, usePanelFill } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
 import { KEYS } from '../../components/shortcuts'
 import { useAccounts, useCategories } from '../operations/pickers'
@@ -38,7 +38,7 @@ import { useAnomalies, useReturns } from '../sensors/state'
 import { useFuture } from '../radar/future'
 import { useIctj } from '../../store/ictj'
 import { useMembers } from '../household/actions'
-import { WealthChart } from '../intel/charts'
+import { WealthMini } from '../intel/charts'
 import { useWealth } from '../intel/wealth'
 import { CAP_REASON, capNote, deliveryWhy, energyWhy, rangeWhy, targetsWhy, type WhyLine } from '@shared/calc/why'
 import { glossaryOf } from '@shared/glossary'
@@ -300,20 +300,29 @@ function BridgeWealth({ today }: { today: string }) {
 /** The panel's content – computed only while it is shown (a collapsed or hidden panel renders nothing inside). */
 function BridgeWealthChart({ today }: { today: string }) {
   const wealth = useWealth(today)
-  const shown = useMemo(() => {
-    const points = wealth.points.slice(-(BRIDGE_WEEKS + 1))
-    const from = points[0]?.date ?? ''
-    // The structure of the whole history – a break is the same break on the shorter chart.
-    return { points, marks: wealth.marks.filter((m) => m.date >= from) }
-  }, [wealth])
-  const last = shown.points.at(-1)
-  if (shown.points.length < 3 || !last) return <Empty>Za mało danych – krzywa pojawi się po dwóch tygodniach historii.</Empty>
+  const fill = usePanelFill()
+  const points = useMemo(() => wealth.points.slice(-(BRIDGE_WEEKS + 1)), [wealth])
+  const first = points[0]
+  const last = points.at(-1)
+  if (points.length < 3 || !first || !last) return <Empty>Za mało danych – krzywa pojawi się po dwóch tygodniach historii.</Empty>
+  const change = last.value - first.value
+  // D118 (the mock's mini card): the amount and the change above a small chart without axes; the structure and the drop from the
+  // peak are Analizy's.
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
-      <span className="text-muted">
-        Na kontach budżetu <span className="num text-fg-strong">{zl(last.value)}</span> · ostatnie {BRIDGE_WEEKS} tygodni, koniec każdego tygodnia
-      </span>
-      <WealthChart points={shown.points} marks={shown.marks} height={170} testId="bridge-wealth-chart" />
+    <div className={cx('flex flex-col gap-2', fill && 'min-h-0 flex-1')}>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[12px] text-muted">Na kontach budżetu</span>
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="num text-[20px] font-semibold text-fg-strong" data-testid="bridge-wealth-amount">
+            {zl(last.value)}
+          </span>
+          <span className={cx('num text-[13px] font-semibold', change < 0 ? 'text-down' : 'text-accent')} data-testid="bridge-wealth-change">
+            {signedPln(change)} zł
+          </span>
+          <span className="text-[13px] text-muted">od {dayLabel(first.date)}</span>
+        </div>
+      </div>
+      <WealthMini points={points} testId="bridge-wealth-chart" />
     </div>
   )
 }

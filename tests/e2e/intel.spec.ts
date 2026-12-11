@@ -42,7 +42,23 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await openIntel(page, 'structure')
     await expect.poll(async () => Number(await page.getByTestId('intel-wealth-chart').getAttribute('data-points'))).toBeGreaterThan(10)
-    await expect(page.getByTestId('intel-wealth-legend')).toContainText('przerywana')
+    // D118: the legend names the lines (the second one muted, not dashed); no list of events, no „Struktura” and „Szczyt”.
+    await expect(page.getByTestId('intel-wealth-legend')).toContainText('Rezerwy netto')
+    await expect(page.getByTestId('intel-wealth-legend')).toContainText('spadek od szczytu')
+    await expect(page.getByTestId('intel-marks')).toHaveCount(0)
+    await expect(page.getByTestId('intel-trend')).toHaveCount(0)
+    await expect(page.getByTestId('intel-wealth-change')).toContainText('zł')
+    await expect(page.getByTestId('intel-wealth-drop-max')).toBeVisible()
+    // The SVG chart: the first month's label stands whole inside the chart, the axis' words are 12 px, the hover says a week.
+    const chartBox = (await page.getByTestId('intel-wealth-chart').boundingBox())!
+    const firstMonth = (await page.getByTestId('intel-wealth-month').first().boundingBox())!
+    expect(firstMonth.x).toBeGreaterThanOrEqual(chartBox.x - 0.5)
+    expect(await page.getByTestId('intel-wealth-chart').locator('svg text').first().evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).fontSize)).toBe('12px')
+    await page.mouse.move(chartBox.x + chartBox.width * 0.4, chartBox.y + chartBox.height * 0.4)
+    await expect(page.getByTestId('intel-wealth-bubble')).toContainText('tydzień do')
+    await expect(page.getByTestId('intel-wealth-cursor')).toHaveCount(1)
+    await page.mouse.move(5, 5)
+    await expect(page.getByTestId('intel-wealth-bubble')).toHaveCount(0)
     await intelTab(page, 'spending')
     await expect(page.getByTestId('killzone-cell').first()).toBeVisible()
     await expect(page.getByTestId('intel-killzones-legend')).toBeVisible()

@@ -61,7 +61,6 @@
     "electron": "^44.5.1",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
-    "lightweight-charts": "^5.2.1",
     "luxon": "^3.7.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
