@@ -12,6 +12,42 @@ dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 �
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
+## Grupa 1.26.0 – wykresy w stylu 6a (D118, T780–T799) – w toku
+
+**Przed grupą.** (1) Użytkownik 11.12: wszystkie wykresy „nieprofesjonalne, jak przeportowane ze starego wyglądu”;
+wybrał wariant A „Jedna zieleń” (D118). Wzór: `/mnt/project-files/redesign/wykresy/` – `propozycja-wykresow.md`,
+`zrzuty/wykresy-A-*.png`, `html/wykresy-A-*.html`, generator `gen_wykresy.py` (geometria i kolory); obecny stan: `przed/`.
+(2) Rozstrzygnięte wg rekomendacji (autonomia): lista zdarzeń pod krzywą majątku znika – kropki nowych szczytów na linii
+i podpis największego spadku; bez przełącznika „bez zakupów celów”. (3) Nic do przygotowania. (4) Tabela niżej.
+Gałąź `claude/project-thread-sle161` (wymóg środowiska), jedna wersja **1.26.0**, jedno CI.
+
+| Krok | Zakres | Wykonawca · przegląd | T | Czas |
+| --- | --- | --- | --- | --- |
+| W1 | Tokeny wykresów + prymitywy SVG (`components/chart/`), Majątek: Pulpit (naprawa osi) i Analizy → Struktura, telefon (odczyt palcem) | `wykonawca-sonnet` high · R1 high | T780–T787 | 1,5 h |
+| W2 | Prognoza wieloletnia (miesiące, znaczniki zakupów, podpisy końców), Kiedy wydajesz (rampa, telefon – pory dnia), Prognoza zasięgu, Przepływ (kolory) | `wykonawca-sonnet` high · R1 high | T788–T795 | 1,5 h |
+| W3 | Testy, `/code-review` high, zrzuty przed/po, CHANGELOG, wersja, PR | sesja główna Opus 5.5 · high | T796–T799 | 1 h |
+
+### Kontrakt W1–W2 (zasady wspólne)
+- **Bez lightweight-charts w tych wykresach** (zostaje w `package.json`, jeśli coś jeszcze go używa; inaczej usuń).
+  Własne SVG: szerokość z `ResizeObserver` (hook `useChartWidth`), napisy w px – **12 px** komputer, **11 px** telefon,
+  nigdy `viewBox` skalujący tekst.
+- Kolory tylko z tokenów 6a (`lib/theme.ts` `THEME_TOKENS`, `ChartColors`): seria główna `accent` 2 px + wypełnienie
+  `accent` α 0,08; tło porównawcze `muted` 1,5 px; spadek od szczytu – pole `down` α 0,13 między linią a biegnącym
+  szczytem + linia szczytu `down` α 0,45; siatka `line` 1 px ciągła; rampa 5 kroków od `selected` do `accent`
+  (jasny: #EEF4EF #CFE3D6 #9DC7AE #5E9E7D #1F6B4A; ciemny: #1F2622 #244231 #2F6346 #46905F #6CC497); punkty r 3,5–4 z
+  obwódką 2 px w kolorze panelu; znacznik (zakup) `muted` 1,5 px przerywany 6/4. Napisy zawsze `fg` / `muted`, nigdy
+  kolor serii. Zmiana trybu (D114) – kolory z `useChartColors()` bez rysowania od nowa nie są już potrzebne (SVG).
+- Ukryte kwoty (Ctrl+$): osie i podpisy `•••`, kształt zostaje (jak dziś).
+- Najechanie (komputer): pionowa linia + dymek data i kwota; telefon: palec na wykresie (pointer events, `touch-action:
+  pan-y`) – odczyt pod wykresem jak dziś (`intel-wealth-readout`).
+- Dostępność: `role="img"` + `aria-label`; tabela obok zostaje (Prognoza – tabela lat; Majątek – fakty nad wykresem).
+- Zachowaj `data-testid` używane w testach (`intel-wealth-chart`, `bridge-wealth-chart`, `intel-forecast-chart`,
+  `intel-forecast-line` + `data-scenario`, `killzone-cell`, `intel-killzones`, `intel-range-*`, Sankey) i atrybuty
+  `data-points`, `data-years`; usunięte (`intel-marks`, `data-left-room`, legenda glifów) – testy dostosuj, nie usuwaj
+  sprawdzeń treści bez zamiennika.
+- Tekst pod wykresem: jedno zdanie; resztę objaśnień do `hint` panelu (`components/Panel.tsx:61`, „?” przy tytule).
+- Panel rozwinięty / odłączony (`usePanelFill()`): wykres wypełnia wysokość, napisy nadal w px.
+
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
 - Wieloagentowy przegląd komputera i telefonu (16 recenzentów, 6 weryfikatorów, nadzór Fable): **`docs/przeglad-1.24.0.md`**
