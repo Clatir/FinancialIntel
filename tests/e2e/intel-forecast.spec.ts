@@ -158,3 +158,74 @@ test('R2 przegląd: scenariusz nieczytelny zostaje w pliku i jest nazwany; „do
     await app.close()
   }
 })
+
+test('W2 (D118): prognoza wieloletnia – punkty miesięczne, zakup celu jako znacznik, podpisy końców, najechanie, ukryte kwoty', async () => {
+  const { month } = warsawNow()
+  const first = addMonths(month, -3)
+  const ended = monthRange(first, addMonths(month, -1))
+  const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-forecast-w2-')), 'FinancialIntel')
+  const buy = addMonths(month, 20)
+  seedFolder(dataDir, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start: `${first}-01`, initial: { shields: 0, hull: zl(10000), goals: {} } } }),
+    records: {
+      balances: [{ date: `${first}-01`, accountId: MBANK, kind: 'opening', amount: zl(30000) }],
+      months: [{ month: first, salary: zl(4000), envelopes: {} }],
+      goals: [{ id: '01KSEEDGA0000000000000000A', name: 'Samochód', target: zl(6000), priority: 1, source: 'own', deadline: buy, activeFrom: `${first}-01T00:00:00.000Z` }],
+      transactions: ended.flatMap((m) => [
+        { date: `${m}-10`, accountId: MBANK, kind: 'income', amount: zl(5000), counterparty: 'Pracodawca', categoryId: null },
+        { date: `${m}-15`, accountId: MBANK, kind: 'expense', amount: -zl(3000), counterparty: 'Sklep', categoryId: FOOD }
+      ])
+    }
+  })
+  const { app, page, errors } = await launch({ dataDir })
+  try {
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    await openIntel(page, 'forecasts')
+    const panel = page.getByTestId('intel-forecast')
+    const chart = panel.getByTestId('intel-forecast-chart')
+    await expect(panel.getByTestId('intel-forecast-line')).toHaveCount(3)
+    // An SVG of the box's own size (no viewBox that scales the words), 12 px words, a point a month.
+    const svg = chart.locator('svg').first()
+    expect(await svg.getAttribute('viewBox')).toBeNull()
+    expect(await svg.locator('text').first().evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).fontSize)).toBe('12px')
+    const base = panel.locator('[data-testid="intel-forecast-line"][data-scenario="base"]')
+    expect(((await base.getAttribute('d')) ?? '').split('L')).toHaveLength(61)
+    // The facts above, the short legend and the one sentence under the chart; the long note stays below the assumptions.
+    await expect(panel.getByTestId('intel-forecast-now')).toContainText('zł')
+    await expect(panel.getByTestId('intel-forecast-legend')).toContainText('rozpiętość scenariuszy')
+    await expect(panel.getByTestId('intel-forecast-caption-note')).toHaveText('Zakup celu obniża rezerwy netto w miesiącu zakupu.')
+    await expect(panel.getByTestId('intel-forecast-note')).toContainText('Prognoza – nie gwarancja.')
+    // The goal's purchase: a dashed line in its month and the goal's name with its amount.
+    const marker = panel.locator('[data-testid="intel-forecast-marker"][data-main="true"]')
+    await expect(marker).toHaveCount(1)
+    await expect(marker).toHaveAttribute('data-month', buy)
+    await expect(marker).toHaveAttribute('stroke-dasharray', '6 4')
+    await expect(panel.getByTestId('intel-forecast-purchase')).toContainText('zakup: Samochód')
+    await expect(panel.getByTestId('intel-forecast-purchase')).toContainText('−6 000,00 zł')
+    // The ends named (the computer): three scenarios.
+    await expect(panel.getByTestId('intel-forecast-end-label')).toHaveCount(3)
+    // Hover: the line and the bubble with the month and the base's amount; in the purchase's month – its name.
+    await svg.scrollIntoViewIfNeeded()
+    const box = (await svg.boundingBox())!
+    const markerX = (await marker.boundingBox())!.x
+    await page.mouse.move(markerX + 1, box.y + box.height * 0.5)
+    await expect(panel.getByTestId('intel-forecast-bubble')).toContainText('bazowy')
+    await expect(panel.getByTestId('intel-forecast-bubble')).toContainText('zakup: Samochód')
+    await expect(panel.getByTestId('intel-forecast-cursor')).toHaveAttribute('data-month', buy)
+    await page.mouse.move(box.x + 2, box.y + box.height * 0.5)
+    await expect(panel.getByTestId('intel-forecast-cursor')).toHaveAttribute('data-month', 'now')
+    await expect(panel.getByTestId('intel-forecast-bubble')).toContainText('dziś')
+    await page.mouse.move(5, 5)
+    await expect(panel.getByTestId('intel-forecast-bubble')).toHaveCount(0)
+    // Ctrl+$: the axis, the ends' amounts and the purchase's amount are masked; the shape stays.
+    await page.keyboard.press('Control+Shift+Digit4')
+    await expect(panel.getByTestId('intel-forecast-purchase')).toContainText('•••')
+    await expect(panel.getByTestId('intel-forecast-purchase')).not.toContainText('6 000')
+    await expect(panel.getByTestId('intel-forecast-end-label').first()).toContainText('•••')
+    await expect(marker).toHaveCount(1)
+    await page.keyboard.press('Control+Shift+Digit4')
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})

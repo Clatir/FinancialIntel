@@ -105,6 +105,16 @@ describe('kolory wykresów z tokenów (T744, D118)', () => {
     expect(chartColors('light').background).not.toBe(chartColors('dark').background)
   })
 
+  it('W2: pasmo scenariuszy = akcent α 0,10, kreski lat = linia mocna, pusta komórka mapy = wiersz wybrany, osłona napisów = panel', () => {
+    for (const t of ['light', 'dark'] as const) {
+      const c = chartColors(t)
+      const k = THEME_TOKENS[t]
+      const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')
+      expect(c.wash).toBe(`rgba(${rgb(k.accent)}, 0.1)`)
+      expect(c).toMatchObject({ tick: k.lineStrong, empty: k.selected, halo: k.panel })
+    }
+  })
+
   it('rampa 5 kroków: jasny od #EEF4EF do akcentu #1F6B4A, ciemny od #1F2622 do akcentu #6CC497', () => {
     expect(chartColors('light').ramp).toEqual(['#EEF4EF', '#CFE3D6', '#9DC7AE', '#5E9E7D', '#1F6B4A'])
     expect(chartColors('dark').ramp).toEqual(['#1F2622', '#244231', '#2F6346', '#46905F', '#6CC497'])

@@ -44,21 +44,15 @@ export interface ChartColors {
   peakLine: string
   /** The 5 steps of the ramp, the faintest first. */
   ramp: readonly string[]
-  /** The main line of the forecast (until W2: the text's colour). */
-  line: string
-  /** The second line (dashed) and a cautious scenario. */
-  second: string
-  /** Between the two (the optimistic scenario – dotted). */
-  between: string
+  /** The wash between the scenarios' lowest and highest line (the accent α 0,10). */
+  wash: string
+  /** The strokes at the years' boundaries on an axis (the strong line's colour). */
+  tick: string
   /** The zero line of an axis with minus values. */
   zero: string
-  /** The killzones: the cells' colour at the cost's intensity, an empty cell and its edge, the dearest's outline. */
-  heat: string
+  /** An empty cell of the killzone map (the selected row's surface – D118). */
   empty: string
-  emptyEdge: string
-  top: string
-  /** The Sankey: the bands and the bars (neutral), the labels' halo. */
-  band: string
+  /** The labels' halo: the panel's colour round a word drawn over a line. */
   halo: string
   up: string
   down: string
@@ -80,15 +74,10 @@ function chartColorsOf(theme: Theme): ChartColors {
     drawdownField: alpha(k.down, 0.13),
     peakLine: alpha(k.down, 0.45),
     ramp: RAMP[theme],
-    line: k.fg,
-    second: k.muted,
-    between: mix(k.fg, k.muted, 0.5),
+    wash: alpha(k.accent, 0.1),
+    tick: k.lineStrong,
     zero: k.dim,
-    heat: k.accent,
-    empty: k.bg,
-    emptyEdge: k.line,
-    top: k.fg,
-    band: k.muted,
+    empty: k.selected,
     halo: k.panel,
     up: k.up,
     down: k.down,
@@ -102,8 +91,20 @@ export const CHART_COLORS: Readonly<Record<Theme, Readonly<ChartColors>>> = { li
 
 export const chartColors = (theme: Theme): Readonly<ChartColors> => CHART_COLORS[theme]
 
-/** The debriefing's PDF (light paper, D73) – the same in both modes. */
-export const PAPER_SANKEY = { band: '#9aa3ad', bandOpacity: 0.35, bar: '#5f6873', text: '#1d232a', muted: '#5f6873', up: '#1f9e6c', down: '#d63c50', halo: '#ffffff' }
+/** The debriefing's PDF (light paper, D73) – the same in both modes, the light mode's colours of the Sankey (D118). */
+export const PAPER_SANKEY = {
+  band: '#5C655E',
+  bandOpacity: 0.16,
+  bar: '#5C655E',
+  source: '#1F6B4A',
+  surplus: '#1F6B4A',
+  surplusOpacity: 0.28,
+  text: '#1E2A22',
+  muted: '#5C655E',
+  up: '#1F6B4A',
+  down: '#B4441E',
+  halo: '#FFFFFF'
+}
 
 /** The system's dark mode now (`prefers-color-scheme`); no media queries (a test) – light. */
 export function systemDark(): boolean {

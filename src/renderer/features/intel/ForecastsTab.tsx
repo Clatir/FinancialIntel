@@ -11,7 +11,7 @@ import { openDays, scheduledDays } from '@shared/calc/scheduled'
 import { rangeText } from '@shared/format'
 import { plnText } from '../../components/fields'
 import { Columns } from '../../components/layout'
-import { Panel } from '../../components/ui'
+import { Panel, cx } from '../../components/ui'
 import { monthGenLabel, monthLabel } from '../../lib/format'
 import { useRecordList } from '../../store/records'
 import { CoursePanel, ManeuverPanel, useCourseInput } from './Course'
@@ -58,42 +58,43 @@ export function ForecastsTab({ fleet }: { fleet: FleetState }) {
         <div className="flex min-w-0 flex-col">
           <Panel title="Prognoza zasięgu" testId="intel-range">
             <div className="flex flex-col gap-1.5 text-[12px]">
-              <span className="text-fg-strong" data-testid="intel-range-text">
-                {forecast.emptyIn == null ? 'Brak średnich kosztów – prognoza po pierwszym pełnym miesiącu.' : `Bez żadnej wypłaty pieniędzy starczy na ${rangeText(forecast.emptyIn)} (${monthLabel(forecast.emptyMonth!)}).`}
+              <span className="text-muted" data-testid="intel-range-text">
+                {forecast.emptyIn == null ? (
+                  'Brak średnich kosztów – prognoza po pierwszym pełnym miesiącu.'
+                ) : (
+                  <>
+                    Bez żadnej wypłaty starczy na <b className="font-semibold text-fg-strong">{rangeText(forecast.emptyIn)}</b> (do {monthGenLabel(forecast.emptyMonth!)}).
+                  </>
+                )}
               </span>
               {forecast.plansEmpty !== undefined && (
                 <span className="text-[12px] text-muted" data-testid="intel-range-plans">
                   Z pozycjami planowanymi (zaplanowane wydatki i wpływy): {forecast.plansEmpty ? `do ${monthGenLabel(forecast.plansEmpty)}` : 'starczy dłużej niż prognoza'} – druga kreska w każdym miesiącu.
                 </span>
               )}
-              {forecast.points.map((p) => (
-                <div key={p.month} className="flex items-center gap-2 text-[12px]">
-                  <span className="w-[70px] text-dim">
-                    {monthLabel(p.month).slice(0, 3)} {p.month.slice(2, 4)}
-                  </span>
-                  <div className="flex flex-1 flex-col gap-[2px]">
-                    <div className="h-1 overflow-hidden rounded-sm bg-line">
-                      <div
-                        className="h-full bg-accent"
-                        style={{
-                          width: `${forecast.points[0]!.fuel ? (p.fuel / forecast.points[0]!.fuel) * 100 : 0}%`
-                        }}
-                      />
-                    </div>
-                    {p.withPlans != null && (
-                      <div className="h-1 overflow-hidden rounded-sm bg-line" title={`Z pozycjami planowanymi: ${zl(p.withPlans)}`}>
-                        <div
-                          className="h-full bg-fg-strong"
-                          style={{
-                            width: `${forecast.points[0]!.fuel ? Math.min(100, (p.withPlans / forecast.points[0]!.fuel) * 100) : 0}%`
-                          }}
-                        />
+              {forecast.points.map((p) => {
+                const all = forecast.points[0]!.fuel
+                return (
+                  <div key={p.month} className="grid grid-cols-[52px_minmax(0,1fr)_96px] items-center gap-3 py-[3px] text-[13px]" data-testid="intel-range-row" data-month={p.month}>
+                    <span className="text-muted">
+                      {monthLabel(p.month).slice(0, 3)} {p.month.slice(2, 4)}
+                    </span>
+                    <div className="flex flex-col gap-[3px]">
+                      <div className="h-2 overflow-hidden rounded-[4px] bg-selected">
+                        <div className="h-full rounded-[4px] bg-accent" style={{ width: `${all ? Math.min(100, (Math.max(0, p.fuel) / all) * 100) : 0}%` }} data-testid="intel-range-bar" />
                       </div>
-                    )}
+                      {p.withPlans != null && (
+                        <div className="h-[3px] overflow-hidden rounded-[2px] bg-selected" title={`Z pozycjami planowanymi: ${zl(p.withPlans)}`}>
+                          <div className="h-full bg-muted" style={{ width: `${all ? Math.min(100, (Math.max(0, p.withPlans) / all) * 100) : 0}%` }} />
+                        </div>
+                      )}
+                    </div>
+                    <span className={cx('num text-right', p.fuel > 0 ? 'text-fg' : 'font-semibold text-down')} data-testid="intel-range-amount">
+                      {p.fuel > 0 ? zl(p.fuel) : '0 zł'}
+                    </span>
                   </div>
-                  <span className="num w-[90px] text-right">{plnText(p.fuel)}</span>
-                </div>
-              ))}
+                )
+              })}
               <span className="text-[12px] text-dim">Bufor płynności (na pensje) i fundusz awaryjny pomniejszone o dług, wydawane po średnich kosztach netto.</span>
             </div>
           </Panel>

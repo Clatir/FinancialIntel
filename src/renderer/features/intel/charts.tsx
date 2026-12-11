@@ -8,12 +8,14 @@ import type { KillzoneCell, StructureMark, WealthPoint } from '@shared/calc/inte
 import { axisAmount, monthTicks } from '../../components/chart/axis'
 import { ChartBubble, ChartDot, ChartGrid } from '../../components/chart/primitives'
 import { bubbleSide, linePath, linearScale, nearestIndex } from '../../components/chart/scale'
-import { useChartSize } from '../../components/chart/useChartSize'
+import { useChartSize, useChartWidth } from '../../components/chart/useChartSize'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, cx, usePanelFill } from '../../components/ui'
 import { plDate } from '../../lib/format'
-import { alpha, type ChartColors } from '../../lib/theme'
-import { useChartColors, useTheme } from '../../store/theme'
+import type { ChartColors } from '../../lib/theme'
+import { useChartColors } from '../../store/theme'
+import { selectionKey } from './killzoneDrill'
+import { cellText, dayParts, DAY_SHORT, partCells, rampSteps, type HeatCell } from './killzoneGeometry'
 import { captionSide, WEALTH_BOX, wealthGeometry, type WealthGeometry } from './wealthGeometry'
 
 const zl = (g: number) => `${plnText(g)} zł`
@@ -276,124 +278,143 @@ export function wealthShown(points: readonly WealthPoint[], at: string | null): 
   return points.find((p) => p.date === at) ?? points.at(-1)
 }
 
-const DAYS = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']
-const LEFT = 34
-const TOP = 18
-/**
- * The phone's map (X-9, T698): the days across, the hours down – every cell 44 pt for a finger, its words 11 px; 338 px
- * wide (no gap after the last day) – inside its card (6a, T766: 16 px from the screen's edges, 8 px inside) on 390 pt.
- */
-const PHONE = { left: 18, top: 18, cell: 46, font: 11 }
+/** The computer's map: the hour columns 12 px words, rows 22 px, a gap of 2 px, corners 4 px (the mock's `heat_card`). */
+const MAP = { desktop: { label: 34, head: 20, row: 22, font: 12 }, phone: { label: 36, head: 22, row: 46, font: 11 } } as const
 
-/** Weekday × hour of the purchases with a time (when one spends the most): the costs in the accent's intensity, details on hover. */
+/**
+ * When one spends the most – weekday × hour of the purchases with a time (W2 of the charts 6a, D118): the cells on a ramp of five
+ * greens by the quartile of their cost (the dearest the darkest, an empty one the colour of a selected row), the dearest named
+ * under the map. The computer: the hours across (06–22); the phone: the parts of the day down (06–09 … 21–24) × the 7 days
+ * across, every cell 44 px high for a finger – a tap on a part chooses all its hours. Details on hover (a `title`).
+ */
 export function KillzoneMap({
   cells,
   selected,
   onCell
 }: {
   cells: ReadonlyMap<string, KillzoneCell>
-  /** The chosen cell's key (`weekday:hour`), outlined. */
+  /** The chosen cell's key (`weekday:hour`, a part of the day `weekday:first-last`), outlined. */
   selected?: string | null
-  /** A cell with purchases opened (UX-74): its operations are listed beside the map. */
-  onCell?: (weekday: number, hour: number) => void
+  /** A cell with purchases opened (UX-74): its operations are listed beside the map – the hours `hour` … `lastHour`. */
+  onCell?: (weekday: number, hour: number, lastHour: number) => void
 }) {
-  // The phone: the whole map in the screen's width – turned (the days across, the hours down) so that every cell is a
-  // finger's 44 pt (X-9, T698); a computer: the hours across.
   const compact = useContext(CompactContext)
   const colors = useChartColors()
-  const theme = useTheme()
-  const list = [...cells.values()]
-  const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
-  const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22
-  const hours = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
-  const max = Math.max(1, ...list.map((c) => c.cost))
-  const top = list.sort((a, b) => b.cost - a.cost)[0]
   const hidden = amountsHidden()
-  // The grid: the hours' axis and the days' axis, where each one's cell starts.
-  const g = compact
-    ? { left: PHONE.left, top: PHONE.top, w: PHONE.cell, h: PHONE.cell, font: PHONE.font, at: (di: number, i: number) => ({ x: PHONE.left + di * PHONE.cell, y: PHONE.top + i * PHONE.cell }) }
-    : { left: LEFT, top: TOP, w: 26, h: 20, font: 9, at: (di: number, i: number) => ({ x: LEFT + i * 26, y: TOP + di * 20 }) }
-  const W = compact ? g.left + 7 * g.w - 2 : g.left + hours.length * g.w
-  const H = compact ? g.top + hours.length * g.h : g.top + 7 * g.h
+  const ref = useRef<HTMLDivElement>(null)
+  const width = useChartWidth(ref)
+  const face = compact ? MAP.phone : MAP.desktop
+  const list = useMemo(() => [...cells.values()], [cells])
+  const model = useMemo(() => {
+    // The columns / rows of the map: the hours (the night's too when there were purchases in it), or the parts of the day.
+    const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
+    const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22
+    const rows: ReadonlyArray<readonly [number, number]> = compact ? dayParts(list) : Array.from({ length: hi - lo + 1 }, (_, i) => [lo + i, lo + i + 1] as const)
+    const heat = compact ? partCells(cells, rows) : new Map([...cells].map(([, c]) => [`${c.weekday}:${c.hour}`, { weekday: c.weekday, from: c.hour, to: c.hour + 1, cost: c.cost, count: c.count }]))
+    const filled = [...heat.values()]
+    const steps = rampSteps(filled.map((c) => c.cost))
+    const step = new Map(filled.map((c, i) => [`${c.weekday}:${c.from}`, steps[i]!]))
+    const top = filled.reduce<HeatCell | null>((a, c) => (!a || c.cost > a.cost ? c : a), null)
+    return { rows, heat, step, top }
+  }, [list, cells, compact])
+  const { rows, heat, step, top } = model
   const hh = (h: number) => String(h).padStart(2, '0')
+  // The grid: a cell's pitch (its width / height with the 2 px gap) and where it starts.
+  const cols = compact ? 7 : rows.length
+  const pitchX = width > face.label ? (width - face.label) / cols : 0
+  const pitchY = face.row
+  const H = face.head + (compact ? rows.length : 7) * pitchY
+  const cellAt = (d: number, k: number) => (compact ? { x: face.label + d * pitchX, y: face.head + k * pitchY } : { x: face.label + k * pitchX, y: face.head + d * pitchY })
+  const topText = top ? cellText(top.weekday, top.from, top.to) : ''
+  const open = (weekday: number, from: number, to: number) => onCell?.(weekday, from, to - 1)
   return (
     <>
-      <div className="overflow-x-auto">
-        <svg width={W} height={H} role="img" aria-label="Kiedy wydajesz najwięcej" data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'}>
-          {hours.map((h, i) =>
-            compact ? (
-              <text key={h} x={0} y={g.top + i * g.h + g.h / 2 + 4} fontSize={g.font} fill={colors.text} className="num">
-                {hh(h)}
-              </text>
-            ) : (
-              <text key={h} x={g.left + i * g.w + g.w / 2} y={11} fontSize="12" fill={colors.text} textAnchor="middle" className="num">
-                {hh(h)}
-              </text>
-            )
-          )}
-          {DAYS.map((d, di) => (
-            <g key={d}>
-              {compact ? (
-                <text x={g.left + di * g.w + (g.w - 2) / 2} y={12} fontSize={g.font} fill={colors.text} textAnchor="middle">
-                  {d}
-                </text>
-              ) : (
-                <text x={0} y={TOP + di * g.h + g.h / 2 + 4} fontSize="12" fill={colors.text}>
-                  {d}
-                </text>
-              )}
-              {hours.map((h, i) => {
-                const c = cells.get(`${di + 1}:${h}`)
-                const k = c ? 0.2 + 0.8 * (c.cost / max) : 0
-                const { x, y } = g.at(di, i)
+      <div ref={ref} className="w-full">
+        {pitchX > 0 && (
+          <svg width={width} height={H} role="img" aria-label={`Kiedy wydajesz najwięcej${top ? ` – najwięcej: ${topText}` : ''}`} data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'} style={{ fontSize: face.font }}>
+            {compact
+              ? DAY_SHORT.map((d, di) => (
+                  <text key={d} x={cellAt(di, 0).x + (pitchX - 2) / 2} y={13} fontSize={face.font} fill={colors.text} textAnchor="middle">
+                    {d}
+                  </text>
+                ))
+              : rows.map(([h], i) =>
+                  i % 2 === 0 ? (
+                    <text key={h} x={cellAt(0, i).x + (pitchX - 2) / 2} y={11} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num">
+                      {hh(h)}
+                    </text>
+                  ) : null
+                )}
+            {compact
+              ? rows.map(([a, b], k) => (
+                  <text key={a} x={0} y={cellAt(0, k).y + (pitchY - 2) / 2 + 4} fontSize={face.font} fill={colors.text} className="num">
+                    {hh(a)}–{hh(b)}
+                  </text>
+                ))
+              : DAY_SHORT.map((d, di) => (
+                  <text key={d} x={0} y={cellAt(di, 0).y + (pitchY - 2) / 2 + 4} fontSize={face.font} fill={colors.text}>
+                    {d}
+                  </text>
+                ))}
+            {DAY_SHORT.map((d, di) =>
+              rows.map(([a, b], k) => {
+                const c = heat.get(`${di + 1}:${a}`)
+                const { x, y } = cellAt(di, k)
+                const key = selectionKey(di + 1, a, b - 1)
+                const fillColor = c ? colors.ramp[step.get(`${di + 1}:${a}`) ?? 0]! : colors.empty
                 return (
-                  <rect
-                    key={h}
-                    x={x}
-                    y={y}
-                    width={g.w - 2}
-                    height={g.h - 2}
-                    fill={c ? alpha(colors.heat, Number(k.toFixed(2))) : colors.empty}
-                    stroke={selected === `${di + 1}:${h}` ? colors.accent : c && top && c === top ? colors.top : c ? 'none' : colors.emptyEdge}
-                    strokeWidth={selected === `${di + 1}:${h}` ? 2 : 1}
-                    data-testid={c ? 'killzone-cell' : undefined}
-                    data-weekday={c ? di + 1 : undefined}
-                    data-hour={c ? h : undefined}
-                    className={c && onCell ? 'cursor-pointer' : undefined}
-                    role={c && onCell ? 'button' : undefined}
-                    tabIndex={c && onCell ? 0 : undefined}
-                    onClick={c && onCell ? () => onCell(di + 1, h) : undefined}
-                    onKeyDown={
-                      c && onCell
-                        ? (e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault()
-                              onCell(di + 1, h)
+                  <g key={`${di}:${a}`}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={pitchX - 2}
+                      height={pitchY - 2}
+                      rx={compact ? 6 : 4}
+                      fill={fillColor}
+                      data-testid={c ? 'killzone-cell' : undefined}
+                      data-weekday={c ? di + 1 : undefined}
+                      data-hour={c ? a : undefined}
+                      data-hours={c && compact ? `${a}-${b - 1}` : undefined}
+                      className={c && onCell ? 'cursor-pointer' : undefined}
+                      role={c && onCell ? 'button' : undefined}
+                      tabIndex={c && onCell ? 0 : undefined}
+                      aria-label={c ? `${d} ${hh(a)}:00–${hh(b)}:00 · ${c.count} zak. · ${hidden ? AMOUNT_MASK : zl(c.cost)}` : undefined}
+                      onClick={c && onCell ? () => open(di + 1, a, b) : undefined}
+                      onKeyDown={
+                        c && onCell
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                open(di + 1, a, b)
+                              }
                             }
-                          }
-                        : undefined
-                    }
-                  >
-                    <title>{c ? `${d} ${hh(h)}:00–${hh(h + 1)}:00 · ${c.count} zak. · ${hidden ? '•••' : zl(c.cost)}` : `${d} ${hh(h)}:00 · bez zakupów`}</title>
-                  </rect>
+                          : undefined
+                      }
+                    >
+                      <title>{c ? `${d} ${hh(a)}:00–${hh(b)}:00 · ${c.count} zak. · ${hidden ? AMOUNT_MASK : zl(c.cost)}` : `${d} ${hh(a)}:00–${hh(b)}:00 · bez zakupów`}</title>
+                    </rect>
+                    {selected === key && <rect x={x + 1} y={y + 1} width={pitchX - 4} height={pitchY - 4} rx={compact ? 5 : 3} fill="none" stroke={colors.fg} strokeWidth={2} pointerEvents="none" data-testid="killzone-selected" />}
+                  </g>
                 )
-              })}
-            </g>
-          ))}
-        </svg>
+              })
+            )}
+          </svg>
+        )}
       </div>
-      {/* The scale (UX-42): the intensity is the cost of the cell, the outline marks the dearest. */}
+      {/* The scale (UX-42): the ramp from less to more, the dearest cell named. */}
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="intel-killzones-legend">
         <span>mniej</span>
-        <svg width="60" height="8" aria-hidden="true">
-          {[0.2, 0.4, 0.6, 0.8, 1].map((k, i) => (
-            <rect key={k} x={i * 12} y={0} width={11} height={8} fill={alpha(colors.heat, k)} />
+        <svg width="88" height="10" aria-hidden="true">
+          {colors.ramp.map((c, i) => (
+            <rect key={c} x={i * 18} y={0} width={16} height={10} rx={3} fill={c} />
           ))}
         </svg>
-        {/* The dearest's outline is the text's colour: white in the dark mode, dark in the light one. */}
-        <span>
-          więcej – do {hidden ? '•••' : zl(list.length ? max : 0)} w komórce; {theme === 'dark' ? 'biały' : 'ciemny'} obrys – najdroższa
-        </span>
+        <span>więcej</span>
+        {top && (
+          <span className="ml-auto text-fg" data-testid="intel-killzones-top">
+            najwięcej: {topText}
+          </span>
+        )}
       </div>
     </>
   )

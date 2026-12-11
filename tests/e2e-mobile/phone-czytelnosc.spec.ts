@@ -250,7 +250,8 @@ test('X-9: opisy wykresów co najmniej 11 px, pola Killzones 44 pt, pierwsza ety
   expect(await tinySvgTexts(page, '[data-testid="page-intel"]')).toEqual([])
   const cells = await page.getByTestId('killzone-cell').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)]))
   expect(cells.length).toBeGreaterThan(0)
-  expect(cells.filter(([w, h]) => w! < 44 || h! < 44)).toEqual([])
+  // The parts of the day (W2): 44 px high for a finger, the 7 days across the card's width (a cell a few px under 44 wide).
+  expect(cells.filter(([w, h]) => w! < 40 || h! < 44)).toEqual([])
   // The map fits the screen's width, a tapped cell lists its purchases.
   const map = (await page.getByTestId('intel-killzones').boundingBox())!
   expect(map.x + map.width).toBeLessThanOrEqual(page.viewportSize()!.width)

@@ -62,11 +62,26 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await intelTab(page, 'spending')
     await expect(page.getByTestId('killzone-cell').first()).toBeVisible()
     await expect(page.getByTestId('intel-killzones-legend')).toBeVisible()
+    // W2 (D118): the cells on the ramp of 5 greens – every purchase is at 19, the dearest cells take the darkest step; the words
+    // under the map name it; an empty cell is the colour of a selected row, with no outline.
+    await expect(page.getByTestId('intel-killzones-top')).toHaveText(/^najwięcej: \S+ 19–20$/)
+    const cell = page.getByTestId('killzone-cell').first()
+    await expect(cell).toHaveAttribute('data-hour', '19')
+    await expect(page.locator('[data-testid="killzone-cell"][fill="#1F6B4A"]').first()).toBeVisible()
+    await expect(cell).toHaveAttribute('rx', '4')
+    const emptyCell = page.locator('[data-testid="intel-killzones"] rect:not([data-testid])').first()
+    await expect(emptyCell).toHaveAttribute('fill', '#F1EEE6')
+    await expect(emptyCell).not.toHaveAttribute('stroke', /.+/)
     await expect(page.getByTestId('intel-order-block')).toContainText('Stałe koszty')
     await page.getByTestId('intel-fvg-month').selectOption(last)
     await expect(page.locator('[data-testid="intel-fvg-row"]', { hasText: 'Auto' })).toContainText('−300,00 zł')
     await intelTab(page, 'forecasts')
-    await expect(page.getByTestId('intel-range-text')).toContainText('Bez żadnej wypłaty')
+    await expect(page.getByTestId('intel-range-text')).toContainText('Bez żadnej wypłaty starczy na')
+    // W2: the bars 8 px, the month with nothing left says „0 zł” in the minus colour.
+    const rows = page.getByTestId('intel-range-row')
+    await expect(rows.last().getByTestId('intel-range-amount')).toHaveText('0 zł')
+    await expect(rows.last().getByTestId('intel-range-amount')).toHaveClass(/text-down/)
+    expect((await rows.first().getByTestId('intel-range-bar').locator('..').boundingBox())!.height).toBe(8)
     await intelTab(page, 'log')
     await expect(page.getByTestId('intel-log-row').first()).toBeVisible()
 
