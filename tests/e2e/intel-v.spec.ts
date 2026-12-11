@@ -273,7 +273,7 @@ test('„Skąd ta liczba?” i słowniczek (1.10.0, F29), osobista inflacja z CP
     const lines = page.getByTestId('bridge-energy-lines').getByTestId('why-line')
     await expect(lines.last()).toContainText('Na dziś')
     await expect(lines.last()).toContainText(energy)
-    await expect(page.getByTestId('bridge-energy-lines')).toContainText('Koperty codzienne w tym miesiącu (plan i łupy)')
+    await expect(page.getByTestId('bridge-energy-lines')).toContainText('Koperty codzienne w tym miesiącu (plan i nadwyżka)')
     // The range and the layers' targets.
     await page.getByTestId('state-range-why').click()
     await expect(page.getByTestId('state-range-lines')).toContainText('Rezerwy netto (bez nowych wypłat)')

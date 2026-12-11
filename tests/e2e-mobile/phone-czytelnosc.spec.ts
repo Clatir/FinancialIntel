@@ -94,7 +94,7 @@ test('X-4: Mostek, menu i Meldunki mówią tę samą liczbę meldunków – doko
   await badge.click()
   await expect(page.getByTestId('inbox-count')).toHaveText(new RegExp(`^${n} `))
   await expect(page.getByTestId('inbox-item')).toHaveCount(n)
-  await expect(page.getByTestId('inbox-elsewhere')).toContainText('Na komputerze: 1 meldunek (dokowanie)')
+  await expect(page.getByTestId('inbox-elsewhere')).toContainText('Na komputerze: 1 powiadomienie (podział wpływu)')
   await page.getByTestId('phone-nav-bridge').click()
   await expect(page.getByTestId('briefing-reports')).toHaveAttribute('data-count', String(n))
 })

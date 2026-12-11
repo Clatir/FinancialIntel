@@ -47,7 +47,7 @@ test('AP-44: prognoza wieloletnia – scenariusze, założenia zapisane w fi.jso
     await expect(panel.getByTestId('intel-forecast-chart')).toHaveAttribute('data-years', '5')
     await expect(panel.getByTestId('intel-forecast-line')).toHaveCount(3)
     const note = panel.getByTestId('intel-forecast-note')
-    await expect(note).toContainText('Prognoza – nie gwarancja. Założenia: ostrożny – wpływy z pracy 0,0%/rok, koszty +5,0%/rok, dostawy z ICTTJ bez dostaw')
+    await expect(note).toContainText('Prognoza – nie gwarancja. Założenia: ostrożny – wpływy z pracy 0,0%/rok, koszty +5,0%/rok, wpływy z XTB bez wpływów z XTB')
     await expect(note).toContainText('nie czyta wyników tradingu')
     await expect(note).toContainText('bez IKE, IKZE, PPK i inwestycji')
     await expect(panel.getByTestId('intel-forecast-short')).toContainText('nie')
