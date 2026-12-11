@@ -40,7 +40,7 @@ paths:
   kolor stanu: `warn` ostrzeżenie, `down` błąd i przekroczenie, akcent tylko wpływ / wybór / akcja; zasłona okna – `scrim`;
   zakładki ekranu jak „Wszystkie / Do uzupełnienia” (`bg-selected` z białą pigułką); długa tabela w panelu chowa kolumny
   kontenerowym `@[640px]:` zamiast ściskać nazwę.
-- Metafora zawsze z prawdziwą nazwą i kwotą obok („Osłony · bufor 8 640 zł”).
+- Zwykłe nazwy pojęć (D113, D117; tabela w `docs/specyfikacja.md`, „Nazwy”) – bez metafor gry i terminów ICT; pilnuje `tests/unit/no-game-words.test.ts`.
 - Nowy wpis jest szkicem do pierwszej edycji; opuszczenie ekranu nigdy nie gubi zmian. Sklepy w `store/` (zustand,
   autozapis jak ICTTJ), ekrany w `features/<ekran>/`.
 
@@ -120,5 +120,5 @@ paths:
   liczebniki `countLabel` / `salariesText`, imiesłów zgodny z rzeczownikiem. Kody decyzji (D…, T…, B…, F…, AF-…) i „spec”
   tylko w komentarzach (`tests/unit/ui-no-codes.test.ts` pada na każdym w tekście); numer wersji („przed 1.7.0”) też –
   tekst mówi, co się zmieniło („zapisany dawniej …”, UX-67). Błąd systemu, JSON, ZIP i zod
-  przechodzi przez `plainError` (`errorMessage` w oknie robi to sam); nowy termin ICT – do `ICT_GLOSSARY`, nowa linia
+  przechodzi przez `plainError` (`errorMessage` w oknie robi to sam); nowe pojęcie – do `GLOSSARY` (zwykła nazwa, D117), nowa linia
   Stanu okrętu – dymek z `glossaryOf`.

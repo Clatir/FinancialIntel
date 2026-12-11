@@ -1,5 +1,19 @@
 # Financial Intel – zmiany
 
+## 1.25.0
+
+Nowy wygląd i zwykłe nazwy:
+
+- **Nowy wygląd:** spokojny, jasny układ z zielonym akcentem i pismem Inter, menu po lewej i pasek u góry ekranu z miesiącem, szukaniem (Ctrl+K) i przyciskiem „Nowa operacja”. Jasny i ciemny tryb – domyślnie według systemu, do zmiany w Ustawieniach → Wygląd i prywatność („Systemowy / Jasny / Ciemny”); iPhone według systemu.
+- **Pulpit:** pas „Na dziś zostało” z trzema liczbami, koperty jako kafle, „Do zrobienia”, stan budżetu, konta i ostatnie operacje.
+- **Operacje:** cztery liczby nad listą, baner i przełącznik „Do uzupełnienia”, przyciski „Wybierz kategorię” i „Podziel wpływ” w wierszu.
+- **Zwykłe nazwy zamiast metafor:** Pulpit (Mostek), Bufor płynności (Osłony), Fundusz awaryjny (Kadłub), Budżet miesiąca i „Na dziś” (Energia), Stałe koszty (Ładownia), Cele (Mapa gwiezdna), Nadchodzące (Radar), Podział wpływu (Dokowanie), Powiadomienia (Meldunki), Analizy (Wywiad), podsumowanie dnia, tygodnia i miesiąca.
+- **Bez języka ICT:** Ocena dnia (dobry / spokojny / trudny), „Kiedy wydajesz najwięcej”, „Plan a wykonanie”, tempo wydatków, „Następny cel do zasilenia”, „Plan czy impuls”. Połączenie z ICTTJ działa jak dotąd.
+- **Bez gry:** ekran Dowództwo, stopnie, klasy, misje, osiągnięcia i ekrany awansu zniknęły. Ostrzeżenia zostają: przekroczona koperta, bufor poniżej minimum, dopłata do XTB przy niepełnym buforze lub funduszu, zakup w nocy – limity są w Ustawieniach → Rezerwy i limity. Zapisane dane gry zostają nietknięte.
+- **iPhone:** duży tytuł, „+” u góry, zakładki Pulpit, Operacje, Plan, Cele i Więcej, operacje pogrupowane po dniach.
+- Panele z nową nazwą mogą raz wrócić do domyślnego zwinięcia i wysokości.
+
+
 ## 1.24.5
 
 iPhone – ekrany i start, poprawki z przeglądu całości po 1.24.0:

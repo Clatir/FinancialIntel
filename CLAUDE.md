@@ -1,11 +1,12 @@
 # Financial Intel – ustalenia projektu
 
-Osobista aplikacja budżetowa na Windows (Electron). Użytkownik jest kapitanem okrętu, a jego finanse to systemy
-okrętu (osłony, kadłub, energia, ładownia); analizy mówią językiem ICT. Działa offline, na kilku komputerach (nigdy
-jednocześnie), dane w folderze na OneDrive. Od D92 także iPhone (Capacitor, ten sam folder na OneDrive przez Microsoft
-Graph, AltStore; iD–iE wydane w 1.23.0–1.24.0 – D108). Trading (konto maklerskie XTB) jest wyłącznie w ICTTJ. Interfejs po polsku,
-terminy ICT po angielsku, komentarze w kodzie po angielsku. Siostrzana aplikacja: ICT Trade Journal (ICTTJ,
-`Clatir/TradingJournal`) – ten sam autor, stos i wygląd.
+Osobista aplikacja budżetowa na Windows (Electron): zwykłe nazwy pojęć (bufor płynności, fundusz awaryjny, budżet
+miesiąca, stałe koszty), bez metafor gry i bez języka ICT (D113, D117), własny wygląd 6a (D116). Działa offline, na kilku
+komputerach (nigdy jednocześnie), dane w folderze na OneDrive. Od D92 także iPhone (Capacitor, ten sam folder na OneDrive
+przez Microsoft Graph, AltStore; iD–iE wydane w 1.23.0–1.24.0 – D108). Trading (konto maklerskie XTB) jest wyłącznie
+w ICTTJ. Interfejs po polsku, komentarze w kodzie po angielsku; identyfikatory w kodzie zostają po staremu (`fleet`,
+`cargo`, `radar`… – T715). Siostrzana aplikacja: ICT Trade Journal (ICTTJ, `Clatir/TradingJournal`) – ten sam autor
+i stos, inny wygląd.
 
 ## Zasada współpracy
 - Przed zadaniem podaj model i thinking; **przed każdym etapem tabela prac** (D96): krok, zakres, model i thinking –

@@ -474,3 +474,78 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   nietknięte – zgodność ze starszą wersją na innym komputerze).
 - **T716** (11.12.2026, D113) Menu bez Dowództwa: kolejność ekranów i skróty Ctrl+1…0 jak dotąd (Ctrl+8 wolne); Cele
   i Nadchodzące zostają osobnymi ekranami do grupy 2 (6a łączy je w „Rezerwy”) – w grupie 1 tylko nazwy.
+- **T717** (11.12.2026, D113) Nazwa budżetu: zapisana domyślna „Flagowiec” (`DEFAULT_SHIP_NAME`) zostaje w rekordzie,
+  ekrany pokazują ją jako „Mój budżet” (`budgetNameOf` w `schema/settings.ts`); kreator zapisuje nazwę wyświetlaną.
+- **T728** (D113, B3) Dowództwo usunięte: `'command'` znika z `Page` i `PhonePage`, nieznana strona (`isPage`) trafia na
+  Pulpit (`resolveRoute`, wstecz, dalej); Ctrl+8 wolne.
+- **T729** `store/game.ts` usunięty – nic nie ocenia ani nie zamraża dni, nie pisze `game/*.json` ani `settings.game.start`
+  (komputer i telefon); pliki gry są czytane, synchronizowane i kopiowane. `calc/game.ts` z testami zostaje.
+- **T730** Progi gry ukryte; `settings.game.seriousEnvelopePct` zostaje jako „Alert koperty od … % ponad limit”,
+  `settings.game.noSpend` dla „Dziś bez wydatków”; bez migracji.
+- **T731** Zakładka `layers` – „Rezerwy i limity” (panele „Warstwy budżetu”, „Limity i ostrzeżenia”), `general` –
+  „Ogólne”; identyfikatory zakładek bez zmian.
+- **T732** Klasa okrętu znika z ekranów (kafel – „Średnie koszty”); `shipClass`, `SHIP_CLASS_LABEL` w silniku zostają.
+- **T733** Ostrzeżenia budżetu zostają (źródła: `fleet.ts`, `notify.ts`, `briefing.ts`, `inbox.ts`, `isNight`), bez
+  „naruszeń”; ekrany awansu usunięte, dźwięk `promotion` ukryty, klucz w `config.json` zostaje.
+- **T734** Raporty bez sekcji gry; kolekcja `game` w Synchronizacji i odzyskiwaniu – „Gra (wyłączona)”.
+- **T735** „Nazwa okrętu” → „Nazwa budżetu” (pole `shipName` bez zmian); menu i telefon bez „okręt ”.
+- **T740** (D114–D116, W1) Tokeny 6a w jednej tabeli `@shared/theme` (`THEME_TOKENS`, `HIGH_CONTRAST_TOKENS`); jasne
+  w `@theme static`, ciemne pod `:root[data-theme='dark']`; zgodność i kontrast ≥ 4,5 : 1 pilnuje `w1-theme.test.ts`.
+- **T741** Klasy Tailwinda bez zmian nazw: panel / raised = surface, hover = selected, muted = text-2, up = accent,
+  down = negative; `dim` i `warn` (ochra) własne, ≥ 4,5 : 1 także na tint; nowe `side`, `selected`, `tint`, `on-accent`.
+- **T742** Tryb: `prefs.theme` (`system | light | dark`) w config.json komputera, addytywnie; `installLook` ustawia
+  `data-theme` i nasłuchuje systemu; telefon zawsze `system`.
+- **T743** Bez migotania: proces główny ustawia `nativeTheme.themeSource` przed pierwszym oknem i przy zmianie;
+  `backgroundColor` okien z tokenów; bez localStorage i nowego IPC. E2E: Playwright emuluje „light” – `emulateMedia`.
+- **T744** Kolory rysowane skryptem tylko z `lib/theme.ts`; krzywa majątku przy zmianie trybu `restyleWealthChart`
+  (`applyOptions`, bez rysowania od nowa); PDF na papierze; test na hex / `rgb(` poza `lib/theme.ts`.
+- **T745** Fonty: tylko Inter 400 / 600; `font-medium` → `font-semibold`; `--font-mono` = Inter, `.num` tabelaryczne;
+  JetBrains Mono usunięty.
+- **T746** Klasy bazowe: fokus 2 px akcentem z odstępem 2 px, promienie 8 / 6 / 4 px, `.btn-accent` = główny przycisk,
+  animacje ≤ 160 ms.
+- **T747** iPhone według systemu: `Info.plist` bez `UIUserInterfaceStyle`, `capacitor.config.json` bez
+  `backgroundColor`, dwa `theme-color` z `media`.
+- **T748** (W2) Menu boczne 224 px na `side`, wiersze 32 px, bez podtytułów (opis i skrót w `title`), wybrany wiersz na
+  powierzchni z linią 1 px; Import pod kreską z Powiadomieniami, Synchronizacją, Ustawieniami i ICTTJ; na dole stan
+  zapisu i menu „Folder i synchronizacja” (`account-menu`).
+- **T749** Pasek ekranu `PageHeader` / `PageBar` dla każdej trasy: tytuł 20 px, data i „dzień N z M”, ‹ miesiąc ›
+  (Operacje z okresu listy, inne przez `useHeaderMonth`), „Układ”, szukaj z Ctrl+K, „Nowa operacja”; ekran nie rysuje
+  własnego tytułu.
+- **T750** Komponenty: `Panel` jako karta (linia 1 px, 8 px, tytuł 16 px), odstęp 24 px między panelami przez CSS,
+  `Columns` z bokami 32 px; `.label` bez wersalików; `Modal` z `scrim`; baza pisma 14 / 13 / 12 px.
+- **T751** Ostrzeżenia w `warn`, akcent tylko dla wpływu, wyboru i głównej akcji.
+- **T752** (W3) Pulpit: pasek dnia `bridge-day` („Na dziś zostało” i trzy liczby; `tomorrowAllowance`).
+- **T753** Panele Pulpitu: „Do zrobienia (N)” (nazwa układu „Podsumowanie dnia”), Stan budżetu, nowy panel „Konta”;
+  tytuł i „Nowa operacja” daje pasek.
+- **T754** Koperty jako kafle (pasek 4 px bez znaczników, tempo słowami w `warn`); „Plan a wykonanie”, „Plan czy impuls”.
+- **T755** Operacje: lista wirtualna (wiersz 45 px, bez stronicowania), cztery liczby, baner i przełącznik „Do
+  uzupełnienia” (`isUncategorized`), przyciski „Wybierz kategorię” / „Podziel wpływ” w wierszu.
+- **T756** Plan miesiąca: miesiąc przez `useHeaderMonth`, wiersz „Razem”, podpowiedź przykrycia otwiera `CoverDialog`.
+- **T757** Zasady ekranów: kontrolki 32 px, pismo 12 / 13 / 14 px, bez wersalików, kolory kwot jak w 6a.
+- **T758** (W4) Pozostałe ekrany bez własnego tytułu; narzędzia dawnego wiersza tytułu w pasku treści `px-8 pb-4`.
+- **T759** Kolor stanu: `warn` ostrzeżenie, `down` błąd i przekroczenie, akcent – wpływ, wybór, akcja, link.
+- **T760** Nic poniżej 12 px (wyjątek: Sankey 10,5 / 11 px – układ liczony w `sankeyLayout` i w PDF).
+- **T761** Wykresy z `useChartColors`; znaczniki krzywej majątku same strzałki, nazwy w legendzie („Nowy szczyt”,
+  „Zmiana kierunku”).
+- **T762** Teksty ICT w ekranach zastąpione (D117); nazwy paneli w układzie zmienione razem z tytułami (jednorazowy
+  powrót do domyślnego zwinięcia i wysokości).
+- **T763** Tabele w panelach chowają kolumny pomocnicze zapytaniem kontenerowym `@[640px]:`; Ustawienia – menu 224 px.
+- **T764** (W5) Telefon: pasek 44 pt (nazwa, synchronizacja, „zł”, „+” = szybki wpis), duży tytuł `CompactTitle`
+  przewijany z ekranem.
+- **T765** Zakładki telefonu: Pulpit, Operacje, Plan, Cele, Więcej (`app/tabs.ts`); Powiadomienia w „Więcej” z licznikiem
+  na „Więcej”; „Cele”, nie „Rezerwy” – ekran pokazuje cele.
+- **T766** Karta na telefonie 16 px od krawędzi; wykresy o stałej szerokości liczone na 324 px treści.
+- **T767** Pulpit telefonu: pasek dnia, miesiąc, kafle kopert, Do zrobienia z chevronem, Podział wpływu, ostatnie
+  operacje, Stan budżetu, Konta.
+- **T768** Operacje telefonu grupowane po dniach (`opsDays.ts`, wirtualizer liczy operacje), przełącznik „Do
+  uzupełnienia”.
+- **T769** Plan telefonu: przyklejony ‹ miesiąc › pod tytułem; `month-current` w obu trybach.
+- **T770** (D117, B5) `ICT_GLOSSARY`, `ictOf` usunięte; odpowiedniki jako zwykłe wpisy `GLOSSARY`; F1 – jeden słownik.
+- **T771** `BIAS_LABEL` = dobry / spokojny / trudny (klucze `bullish` / `neutral` / `bearish` bez zmian); `silverBullet`
+  usunięty.
+- **T772** Pule ICTTJ w tekstach: „Dopłata do konta maklerskiego”, „Nadwyżka z konta maklerskiego”; klucze i odczyt bez
+  zmian; nagłówek „Dziennik” w eksporcie operacji zostaje (arkusze czytane po kolumnach).
+- **T773** Strażnik `tests/unit/no-game-words.test.ts`: literały i tekst JSX w `src/renderer`, `src/mobile` i wybranych
+  modułach `src/shared`, bez komentarzy i kluczy; poza skanem `calc/game.ts`; etykiety rekordów wyłączonej gry na
+  wąskiej liście wyjątków.
+- **T774** Strażnik ma test mutacji (wstawione słowo wykrywane).
