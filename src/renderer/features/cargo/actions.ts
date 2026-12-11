@@ -344,7 +344,7 @@ export function archiveContainer(c: Container, archived: boolean): void {
 export async function deleteContainer(c: Container): Promise<boolean> {
   const linked = listOf(useData.getState().records.transactions).filter((t) => t.containerId === c.id)
   const ids = linked.map((t) => t.id)
-  const ok = await deleteWithUndo('containers', c.id, c.name, `Usunięto stałą opłatę „${c.name}”${ids.length ? ` – jego płatności (${ids.length}) liczą się teraz jak zwykłe wydatki` : ''}.`, undefined, async () => {
+  const ok = await deleteWithUndo('containers', c.id, c.name, `Usunięto stałą opłatę „${c.name}”${ids.length ? ` – jej płatności (${ids.length}) liczą się teraz jak zwykłe wydatki` : ''}.`, undefined, async () => {
     const now = useData.getState().records.transactions
     const back = ids.map((id) => now[id]?.record).filter((t): t is Transaction => !!t && t.containerId == null)
     if (back.length) replaceRecords('transactions', back.map((t) => ({ ...t, containerId: c.id })))

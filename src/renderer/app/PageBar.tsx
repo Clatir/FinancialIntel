@@ -1,7 +1,8 @@
 // adapted from ICTTJ src/renderer/app/TopBar.tsx @ 84a8339
-import { addMonths, warsawNow } from '@shared/calc/dates'
+import { addMonths } from '@shared/calc/dates'
 import { PAGE_LABELS } from '@shared/panels'
 import { useData } from '../store/data'
+import { useToday } from '../store/fleet'
 import { setPalette, useUi } from '../store/ui'
 import { newOperation, setFilter, useOperationsUi } from '../features/operations/state'
 import { pageDef } from '../features/screens/pages'
@@ -64,7 +65,8 @@ export function PageBar() {
   const title = def?.label ?? PAGE_LABELS[page] ?? page
   // The start wizard has no panels to show or hide (N61): no „Układ” there.
   const wizard = page === 'wizard'
-  const today = warsawNow().date
+  // Ticking (the review after 6a): the date under the title moves on at midnight with the window open.
+  const today = useToday()
   return (
     <PageHeader title={title} subtitle={def ? `${longDateLabel(today)} · ${dayOfMonthLabel(today)}` : undefined} month={month}>
       <HiddenAmounts />

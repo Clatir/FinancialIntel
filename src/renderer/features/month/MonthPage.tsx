@@ -560,12 +560,12 @@ function EnvelopesPanel({ month, current, fleet, brief, readOnly, covering, onCo
   const cats = useCategories()
   const rows = month === current ? fleet.envelopes : (brief?.envelopes ?? [])
   const outside = brief?.outside ?? []
+  // The phone (6a, T769): the tiles fill the card to its edges, „Razem” and the spending without an envelope under them.
+  const compact = useContext(CompactContext)
   if (month > current) return null
   // „Razem” (6a): what the envelopes took of their limits together.
   const spent = rows.reduce((a, e) => a + e.spent, 0)
   const limit = rows.reduce((a, e) => a + e.limit, 0)
-  // The phone (6a, T769): the tiles fill the card to its edges, „Razem” and the spending without an envelope under them.
-  const compact = useContext(CompactContext)
   return (
     <Panel title="Koperty" hint={glossaryOf('Koperty')} testId="month-envelopes" bodyClassName={compact ? 'p-0' : undefined}>
       {!rows.length ? (

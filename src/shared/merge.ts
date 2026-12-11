@@ -217,7 +217,7 @@ const LABELS: Record<string, string> = {
   counterparty: 'Kontrahent',
   title: 'Tytuł',
   impulse: 'Plan czy impuls',
-  logNote: 'Plan czy impuls',
+  logNote: 'Plan czy impuls – notatka',
   repaid: 'Zwrot należności (dawny zapis)',
   counterAccountId: 'Konto docelowe',
   bothSides: 'Przelew dla obu kont',

@@ -19,6 +19,7 @@ import { Empty, cx } from '@renderer/components/ui'
 import { Modal } from '@renderer/components/Modal'
 import { useFocusTrap } from '@renderer/components/trap'
 import { periodLabel } from '@renderer/lib/format'
+import { AMOUNT_TONE_CLASS } from '@renderer/lib/amountTone'
 import { CompactTitle } from '@renderer/components/PageHeader'
 import { IconBack, IconNext, IconSearch } from '@renderer/components/icons'
 import { useMarkFlags } from '@renderer/features/sensors/state'
@@ -37,7 +38,7 @@ const CARD = 58
 /** A day's header over its first row and the room after its card's last one (6a, T768). */
 const DAY_HEAD = 32
 const DAY_GAP = 12
-const TONE = { up: 'text-up', plain: 'text-fg-strong', muted: 'text-muted', accent: 'text-accent' } as const
+const TONE = AMOUNT_TONE_CLASS
 
 const toggle = <T,>(list: readonly T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 

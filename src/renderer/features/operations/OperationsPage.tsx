@@ -29,6 +29,7 @@ import { PaneEdge, usePaneWidth } from '../../components/layout'
 import { Popover } from '../../components/Popover'
 import { Badge, Kbd, cx } from '../../components/ui'
 import { WEEKDAY_PL, periodLabel, plDate, plural } from '../../lib/format'
+import { AMOUNT_TONE_CLASS } from '../../lib/amountTone'
 import { OperationEditor } from './OperationEditor'
 import { operationRowText } from './rowText'
 import { CategoryField, useAccounts, useCategories } from './pickers'
@@ -105,7 +106,7 @@ function rowKey(e: ReactKeyboardEvent<HTMLDivElement>, id: string, getOrder: () 
   }
 }
 
-const TONE_CLASS = { up: 'text-up', plain: 'text-fg-strong', muted: 'text-muted', accent: 'text-warn' } as const
+const TONE_CLASS = AMOUNT_TONE_CLASS
 
 /**
  * The period of the list as a menu (6a): the month's moves ‹ › are the page bar's (`PageBar` – while the period is a month);

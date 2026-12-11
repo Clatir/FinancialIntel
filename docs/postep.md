@@ -5,7 +5,7 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (11.12.2026):** w toku grupa 1 – bez metafor gry (1.25.0, kontrakt niżej). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
+**Stan (11.12.2026):** grupy 1 i 2 (bez metafor gry i ICT, wygląd 6a) jednym ciągiem – wersja 1.25.0, PR do scalenia. **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
 `postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
@@ -97,6 +97,16 @@ wydaniem na GitHubie), jedna wersja (1.25.0). 12:41: równolegle, ale jakość p
 **Język ICT też znika (D117, prośba 11.12 13:49):** odpowiedniki w D117 (`docs/decyzje.md`). Krok B5 (`src/shared`,
 `ICT_GLOSSARY`, wywołania `ictOf`, F1 `ShortcutsHelp`, testy) – `wykonawca-sonnet`, T770–T774; W3 i W4 zmieniają terminy
 ICT w swoich plikach ekranów. „Dziennik zakupów” (wcześniejszy wybór) → „Plan czy impuls”.
+
+**Wynik ciągu (11.12.2026):** B1–B5 i W1–W5 scalone na gałęzi; testy: `npm test` 302 pliki / 3137, E2E komputera
+181/181 (po przebudowie z wersją 1.25.0), E2E telefonu 60/60, typecheck, `check-context`, build. Wykonawcy: 3× Sonnet
+(B2), Opus xhigh (B3, W1, W5), Sonnet (W2, W3, W4, B5, B4 – spec). Czas faktyczny ok. 4 h.
+- **Przegląd:** R1 high (całość main...HEAD): 6 uwag – important 1 · nit 5; poprawione 6 (korekta w kolorze wpływu
+  na telefonie i Pulpicie – wspólna mapa `AMOUNT_TONE_CLASS`, test; hooki przed wczesnym `return`; dwie etykiety
+  „Plan czy impuls” w konfliktach – test; data w pasku po północy – `useToday`; „jej płatności”; margines wieczornego
+  dopisania na telefonie). R2 – poprawki sprawdzone w sesji (testy powiązane i telefon zielone).
+- **Uwagi na później:** `tests/audyt/**` (poza CI) ma stare teksty i testidy; nagłówek „Dziennik” w eksporcie
+  operacji (T772); na prawdziwym iPhonie: bezpieczne obszary, tryb ciemny według systemu, przyklejone nagłówki.
 
 Zasady: `data-testid` i teksty bez zmian (poza D113 / D117); nazwy klas Tailwinda zostają (zmieniają się wartości); bez cieni,
 gradientów, wersalików, emoji; fokus 2 px akcentem; animacje 120–160 ms z `prefers-reduced-motion`; kontrast tekstu

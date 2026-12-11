@@ -16,6 +16,7 @@ import { useRecordList } from '../../store/records'
 import { focusRecord, navigate } from '../../store/ui'
 import { openBankFile, useNewBankFiles } from '../../store/bankFiles'
 import { api } from '../../lib/api'
+import { AMOUNT_TONE_CLASS } from '../../lib/amountTone'
 import { AMOUNT_MASK, amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
@@ -360,11 +361,11 @@ function StripStat({ label, value, testId }: { label: string; value: ReactNode; 
  */
 function DayStrip({ fleet }: { fleet: BridgeFleet }) {
   const [why, setWhy] = useState(false)
+  // The phone (6a): the hero figure over the three others in one row.
+  const compact = useContext(CompactContext)
   if (!fleet.started) return null
   const d = fleet.daily
   const tomorrow = tomorrowAllowance(fleet)
-  // The phone (6a): the hero figure over the three others in one row.
-  const compact = useContext(CompactContext)
   return (
     <section aria-label="Na dziś" className={cx('flex flex-col gap-3 rounded-lg bg-tint', compact ? 'p-4' : 'px-6 py-5')} data-testid="bridge-day">
       <div className={cx('grid items-end', compact ? 'grid-cols-3 gap-x-3 gap-y-3' : 'grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] gap-x-6 gap-y-3 max-[900px]:grid-cols-2')}>
@@ -454,7 +455,7 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
         <div className="-my-1 flex flex-col text-[14px]">
           {recent.map((t) => {
             const tone = amountTone(t)
-            const toneClass = tone === 'up' ? 'text-up' : tone === 'muted' ? 'text-muted' : tone === 'accent' ? 'text-accent' : 'text-fg'
+            const toneClass = tone === 'plain' ? 'text-fg' : AMOUNT_TONE_CLASS[tone]
             const open = () => {
               showFilter({ period: { kind: 'month', month: t.date.slice(0, 7) }, ...noNarrowing() })
               navigate({ page: 'operations' })
