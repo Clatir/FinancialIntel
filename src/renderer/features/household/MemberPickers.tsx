@@ -64,7 +64,7 @@ export function FinancerSelect({
         onChange(id ? { refundable: true, memberId: id, gift: how === 'gift' ? true : undefined } : { refundable: false, memberId: null, gift: undefined })
       }}
       aria-label="Kto finansuje"
-      title="Wydatek, który finansuje domownik: nie zjada energii i nie jest Twoim kosztem – najpierw z jego zaliczki, resztę pożyczają osłony (ma oddać); prezent – nikt nic nie jest winien, resztę pokrywają osłony"
+      title="Wydatek, który finansuje domownik: nie obciąża budżetu i nie jest Twoim kosztem – najpierw z jego zaliczki, resztę pożycza bufor (ma oddać); prezent – nikt nic nie jest winien, resztę pokrywa bufor"
       data-testid={testId}
     >
       <option value="">{compact ? 'ja' : back ? '— ja (mój zakup) —' : '— ja (mój wydatek) —'}</option>
@@ -93,9 +93,9 @@ export function FinancedNote({ t }: { t: Transaction }) {
       {flows.map((f) => {
         const parts = [
           f.fromDeposit ? `z zaliczki ${plnText(f.fromDeposit)} zł` : '',
-          f.lent ? `pożyczone z osłon ${plnText(f.lent)} zł (ma oddać)` : '',
-          f.gift > 0 ? `prezent – z osłon ${plnText(f.gift)} zł (nikt nic nie jest winien)` : '',
-          f.gift < 0 ? `zwrot prezentu do osłon ${plnText(-f.gift)} zł` : '',
+          f.lent ? `pożyczone z bufora ${plnText(f.lent)} zł (ma oddać)` : '',
+          f.gift > 0 ? `prezent – z bufora ${plnText(f.gift)} zł (nikt nic nie jest winien)` : '',
+          f.gift < 0 ? `zwrot prezentu do bufora ${plnText(-f.gift)} zł` : '',
           f.repaid ? `spłaca ${plnText(f.repaid)} zł` : '',
           f.advance ? `do zaliczki ${plnText(f.advance)} zł` : ''
         ]
@@ -281,7 +281,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
             type="button"
             className="flex items-center gap-1 text-dim hover:text-fg-strong"
             onClick={addLoanPart}
-            title="Część tej wpłaty spłaca pożyczkę udzieloną z Radaru – także gdy płaci ktoś inny niż pożyczkobiorca"
+            title="Część tej wpłaty spłaca pożyczkę udzieloną w Nadchodzących – także gdy płaci ktoś inny niż pożyczkobiorca"
             data-testid="operation-loan-part"
           >
             <IconPlus size={11} /> spłata pożyczki
@@ -315,7 +315,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
                     spłata pożyczki: {l.name}
                   </option>
                 ))}
-                {x.loanId && !loan && <option value={`loan:${x.loanId}`}>spłata pożyczki spoza Radaru</option>}
+                {x.loanId && !loan && <option value={`loan:${x.loanId}`}>spłata pożyczki spoza Nadchodzących</option>}
               </select>
               {x.loanId &&
                 (() => {
@@ -324,7 +324,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
                   const over = loan && !loan.closed ? x.amount - owes : 0
                   return (
                     <span className={cx('text-[11px]', over > 0 ? 'text-accent' : 'text-dim')} data-testid="income-split-loan-note">
-                      {!loan ? 'pożyczki nie ma na Radarze – liczy się jako przychód' : loan.closed ? 'pożyczka zamknięta' : `do spłaty ${plnText(owes)} zł${over > 0 ? ` · ponad dług ${plnText(over)} zł – przychód` : ''}`}
+                      {!loan ? 'pożyczki nie ma w Nadchodzących – liczy się jako przychód' : loan.closed ? 'pożyczka zamknięta' : `do spłaty ${plnText(owes)} zł${over > 0 ? ` · ponad dług ${plnText(over)} zł – przychód` : ''}`}
                     </span>
                   )
                 })()}

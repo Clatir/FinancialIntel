@@ -40,7 +40,7 @@ const row = (key: string, operation: string) => ({ format: 'mbank' as const, key
 const IN = row('k:in', 'PRZELEW WEWNĘTRZNY PRZYCHODZĄCY')
 const OUT = row('k:out', 'ZAKUP PRZY UŻYCIU KARTY W KRAJU')
 /** The editor's refusal (T657) – the words of T265: a docked one keeps its kind; where to take the docking back. */
-const REFUSAL = 'Zadokowana operacja zachowuje rodzaj – najpierw wycofaj jej dokowanie (Mostek → Dokowanie).'
+const REFUSAL = 'Podzielona operacja zachowuje rodzaj – najpierw cofnij jej podział (Pulpit → Podział wpływu).'
 
 function load(txs: Transaction[], dockings: Array<{ id: string; transactionId: string }> = []): void {
   const fi = createDefaultSettings('2026-01-01T00:00:00.000Z')
@@ -103,7 +103,7 @@ describe('R1-1: zbiorcza zmiana rodzaju zachowuje znak kwoty z banku (T656, D112
     expect(plan.before.map((t) => t.id)).toEqual([refund.id])
     expect(plan.after).toEqual([expect.objectContaining({ id: refund.id, kind: 'income', amount: 3000 })])
     // The preview says why it is left out.
-    expect(skipReason(plan.change)).toBe('zadokowane albo kwota z banku na minus – wpływ jest zawsze na plus')
+    expect(skipReason(plan.change)).toBe('podzielone albo kwota z banku na minus – wpływ jest zawsze na plus')
     // The menu's „Wpływ”: none of only such operations fits – the item is off.
     expect(bulkApplies([out], { kind: 'kind', to: 'income' })).toBe(0)
     // Applied: the outflow stays an expense of its amount, the toast says how many were left out.
@@ -213,7 +213,7 @@ describe('R1-2: edytor nie zmienia rodzaju zadokowanej operacji (T657, D112 Q3)'
 describe('R1 przeglądu G3: „Cofnij” zbiorczej zmiany rodzaju zostawia rodzaj zadokowanej od tego czasu (T657)', () => {
   /** The words of „Cofnij” that left docked ones as they are (`undoKept`'s, the reason – the editor's refusal). */
   const kept = (back: number, docked: number, changed = 0) =>
-    `${back ? `Cofnięte operacje: ${back}; ` : 'Nic nie cofnięto – '}zadokowane od tego czasu zostają, jak są: ${docked}${changed ? `; zmienione od tego czasu zostają, jak są: ${changed}` : ''}. ${REFUSAL}`
+    `${back ? `Cofnięte operacje: ${back}; ` : 'Nic nie cofnięto – '}podzielone od tego czasu zostają, jak są: ${docked}${changed ? `; zmienione od tego czasu zostają, jak są: ${changed}` : ''}. ${REFUSAL}`
 
   it('dwie operacje na „XTB”, jedną zadokowano po zmianie: ona zostaje XTB, druga wraca; licznik i powód', async () => {
     const a = tx({ kind: 'expense', amount: -12000, counterparty: 'XTB' })

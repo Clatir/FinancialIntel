@@ -167,7 +167,7 @@ export function MoreFilters({ filter }: { filter: OperationsFilter }) {
           <Section title="Kontrahent" testId="operations-more-brands">
             <BrandPicker filter={filter} />
           </Section>
-          <Section title="Ładownia" testId="operations-more-containers">
+          <Section title="Stałe koszty" testId="operations-more-containers">
             <Checks options={containers.filter((c) => !c.archived || filter.containers.includes(c.id)).map((c) => ({ value: c.id, label: c.archived ? `${c.name} (archiwum)` : c.name }))} value={filter.containers} onChange={(v) => setFilter({ containers: v })} testId="operations-more-container" />
           </Section>
           <Section title="Cel" testId="operations-more-goals">

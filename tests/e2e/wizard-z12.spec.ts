@@ -48,11 +48,11 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     await amount(page, 'Saldo Portfel XTB', '0')
     await amount(page, 'Pensja', '5000')
     await amount(page, 'Koperta Jedzenie', '900')
-    await expect(page.getByTestId('wizard-unallocated')).toContainText('Niezaplanowane (łupy)')
+    await expect(page.getByTestId('wizard-unallocated')).toContainText('Niezaplanowane (nadwyżka miesiąca)')
     await expect(page.getByTestId('wizard-unallocated')).toContainText('4 100,00 zł')
     // The rest of the start said, as the wizard proposes it: nothing in the cargo, the layers' targets of the settings.
-    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Cele warstw: osłony – 3 pensje, kadłub – 6 miesięcy średnich kosztów.')
-    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Ładownia pusta')
+    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Cele warstw: bufor – 3 pensje, fundusz – 6 miesięcy średnich kosztów.')
+    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Stałe koszty puste')
     await expect(page.getByTestId('wizard-finish-why')).toHaveCount(0)
     await page.getByTestId('wizard-finish').click()
 

@@ -227,7 +227,7 @@ function SideMenu({ route }: { route: Route }) {
           active={route.page === 'inbox'}
           onClick={() => navigate({ page: 'inbox' })}
           icon={<IconInbox size={16} />}
-          label="Meldunki"
+          label="Powiadomienia"
           sub="do rozpatrzenia"
           hint={KEYS.inbox}
           badge={reports}
@@ -282,7 +282,7 @@ function TrayStatus() {
   // energy and why (AP-13, T371).
   const d = fleet?.daily
   const text = d
-    ? `Energia dziś: ${plnText(d.energy)} zł${d.cap ? ` (${capNote(d.cap, (g) => `${plnText(g)} zł`)})` : d.spentToday ? ` (przydział ${plnText(d.allowance)} − dziś ${plnText(d.spentToday)})` : ''}`
+    ? `Na dziś: ${plnText(d.energy)} zł${d.cap ? ` (${capNote(d.cap, (g) => `${plnText(g)} zł`)})` : d.spentToday ? ` (przydział ${plnText(d.allowance)} − dziś ${plnText(d.spentToday)})` : ''}`
     : null
   useEffect(() => {
     void api.setTrayStatus(text)

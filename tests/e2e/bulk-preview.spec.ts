@@ -48,7 +48,7 @@ test('podgląd zmiany zbiorczej: łupy i koperta miesiąca, z którego operacja 
     await expect(effect).toContainText('1 operacja')
     // The month it leaves: its loot grows by what it no longer spends, its envelope has that much more left.
     await expect(effect.getByTestId('operations-bulk-loot')).toHaveCount(1)
-    await expect(effect.getByTestId('operations-bulk-loot')).toContainText('Łupy –')
+    await expect(effect.getByTestId('operations-bulk-loot')).toContainText('Nadwyżka miesiąca –')
     await expect(effect.getByTestId('operations-bulk-month-envelope')).toHaveCount(1)
     await expect(effect.getByTestId('operations-bulk-month-envelope')).toContainText('Koperta: Jedzenie')
     await page.getByTestId('operations-bulk-confirm').click()

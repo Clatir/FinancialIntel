@@ -112,7 +112,7 @@ export function keepAdvances(memberId: string): void {
         else if (notDuplicates[k] === at) delete notDuplicates[k]
       return { ...f, settings: { ...f.settings, import: { ...f.settings.import, notDuplicates } } }
     })
-  if (set(true)) toast('Zaliczki zostają – meldunek nie wróci dla tych wpłat.', 'info', 7000, { label: 'Cofnij', run: () => set(false) })
+  if (set(true)) toast('Zaliczki zostają – powiadomienie nie wróci dla tych wpłat.', 'info', 7000, { label: 'Cofnij', run: () => set(false) })
 }
 
 /**

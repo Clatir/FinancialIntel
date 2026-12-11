@@ -94,7 +94,7 @@ test('ustawienia: nazwa okrętu zapisana w fi.json, zasobnik, paleta i skróty',
 
     // Palette: a screen by name.
     await page.keyboard.press('Control+k')
-    await page.getByTestId('palette-input').fill('Ładownia')
+    await page.getByTestId('palette-input').fill('Stałe koszty – cykliczne opłaty')
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('page-cargo')).toBeVisible()
 

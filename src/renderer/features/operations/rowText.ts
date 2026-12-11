@@ -57,7 +57,7 @@ export function operationRowText(t: Transaction, o: RowContext): RowText {
               ? `Pożyczka: ${loanName}`
               : TX_KIND_LABEL[t.kind])
   const none = t.kind === 'expense' && !t.categoryId && !t.splits.length
-  const shown = none ? (t.refundable ? 'domownik' : t.containerId ? 'ładownia' : t.goalId ? 'z celu' : 'bez kategorii') : category
+  const shown = none ? (t.refundable ? 'domownik' : t.containerId ? 'stała opłata' : t.goalId ? 'z celu' : 'bez kategorii') : category
   const nameOf = (id: string | null) => o.accounts.find((a) => a.id === id)?.name ?? '?'
   const account = isTwoSided(t) ? (t.amount < 0 ? `${nameOf(t.accountId)} → ${nameOf(t.counterAccountId)}` : `${nameOf(t.counterAccountId)} → ${nameOf(t.accountId)}`) : nameOf(t.accountId)
   return {

@@ -176,14 +176,14 @@ describe('AP-30: „Dziś bez wydatków” przy wydatku z dziś ostrzega (RY sp.
     open(addDays(TODAY, -3), { transactions: [transactionSchema.parse({ ...base(), date: TODAY, accountId: MBANK_ACCOUNT_ID, amount: -zl(12), counterparty: 'Mokka' })] })
     expect(evening.confirmNoSpend()).toBe(true)
     expect(data.useData.getState().fi!.settings.game.noSpend[TODAY]).toBeTruthy()
-    expect(lastToast()).toMatchObject({ kind: 'info', text: 'Raport wachty zamknięty, ale dziś jest już wydatek 12,00 zł – dzień nie liczy się jako bez wydatków (misja, dziennik wachty).' })
+    expect(lastToast()).toMatchObject({ kind: 'info', text: 'Wieczorne dopisanie zamknięte, ale dziś jest już wydatek 12,00 zł – dzień nie liczy się jako bez wydatków.' })
     expect(evening.noSpendWarning()).toBe(lastToast()!.text)
   })
 
   it('bez wydatku z dziś (wczorajszy się nie liczy): jak dotąd', () => {
     open(addDays(TODAY, -3), { transactions: [transactionSchema.parse({ ...base(), date: addDays(TODAY, -1), accountId: MBANK_ACCOUNT_ID, amount: -zl(12), counterparty: 'Mokka' })] })
     expect(evening.confirmNoSpend()).toBe(true)
-    expect(lastToast()).toMatchObject({ kind: 'success', text: 'Dziś bez wydatków – zapisane w dzienniku wachty.' })
+    expect(lastToast()).toMatchObject({ kind: 'success', text: 'Dziś bez wydatków – zapisane.' })
     expect(evening.noSpendWarning()).toBeNull()
   })
 })

@@ -68,7 +68,7 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
   if (!canWrite()) return false
   // A docked delivery whose operation is not here (not synced yet, deleted): never a second operation for it.
   if (!d.transaction && d.state === 'docked') {
-    toast('Operacji tego dokowania nie ma w folderze (może jeszcze się synchronizuje) – podział zostaje bez zmian.', 'error', 6000)
+    toast('Operacji tego podziału nie ma w folderze (może jeszcze się synchronizuje) – podział zostaje bez zmian.', 'error', 6000)
     return false
   }
   const now = new Date().toISOString()
@@ -115,7 +115,7 @@ export function removeExtraDockings(d: Delivery): void {
   const ops = d.extra.filter((x) => x.transaction.accountId === XTB_WALLET_ACCOUNT_ID && !x.transaction.bank).map((x) => x.transaction)
   for (const x of d.extra) deleteOrSay('dockings', x.docking.id)
   for (const t of ops) deleteOrSay('transactions', t.id)
-  toast(`Usunięto podwójne dokowanie${ops.length ? ` i ${ops.length === 1 ? 'jego operację' : 'ich operacje'} na Portfelu XTB` : ''}.`, 'success', 8000, {
+  toast(`Usunięto podwójny podział${ops.length ? ` i ${ops.length === 1 ? 'jego operację' : 'ich operacje'} na Portfelu XTB` : ''}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       for (const t of ops) addRecord('transactions', t)
@@ -144,9 +144,9 @@ export function undockDelivery(d: Delivery): boolean {
   for (const x of dockings) deleteOrSay('dockings', x.id)
   for (const t of ops) deleteOrSay('transactions', t.id)
   const what = ops.length ? ' i jego operację na Portfelu XTB' : ''
-  const then = ops.length ? 'dostawa znowu czeka na dokowanie' : 'operacja z banku zostaje i czeka na ponowne dokowanie'
+  const then = ops.length ? 'wpływ z XTB znowu czeka na podział' : 'operacja z banku zostaje i czeka na ponowny podział'
   // The amount the layers took (DO sp. 5): the operation's – the bank's when it differs from the entry's.
-  toast(`Wycofano dokowanie ${plnText(d.transaction ? Math.abs(d.transaction.amount) : d.amount)} zł${what} – ${then}.`, 'success', 8000, {
+  toast(`Cofnięto podział ${plnText(d.transaction ? Math.abs(d.transaction.amount) : d.amount)} zł${what} – ${then}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       // Docked again meanwhile – the same ids (B17), or another docking of its entry or its operation (one without a fixed
@@ -197,7 +197,7 @@ export function skipDelivery(d: Pick<Delivery, 'entry' | 'transaction' | 'direct
   const e = d.entry
   if (!e || !canWrite() || !skipEntry(e.id, true)) return false
   // The direction's own word (N43): a return goes out of the bank.
-  const then = d.transaction ? `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku zostaje w budżecie zwykłą kolejnością dokowania` : 'FI nie będzie go dokować'
+  const then = d.transaction ? `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku zostaje w budżecie zwykłą kolejnością podziału` : 'FI nie będzie go dzielić'
   toast(`Pominięto wpis z ICTTJ: ${plnText(e.amount)} zł z ${plDate(e.date)} – ${then}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {

@@ -148,7 +148,7 @@ function fleetOf(fi: Fi, records: Records, now: number): FleetState {
   const snap = useIctj.getState().snap
   const key = keyOf(fi, records, warsawNow(new Date(now)).date, snap)
   if (memo && sameKey(memo.key, key)) return memo.state
-  const state = timed('silnik budżetu', () => computeFleet(inputOf(fi, records, now, snap)))
+  const state = timed('obliczenia budżetu', () => computeFleet(inputOf(fi, records, now, snap)))
   memo = { key, state }
   return state
 }
@@ -209,7 +209,7 @@ export function fleetWithLayers(patch: Partial<LayersTargets>): FleetState | nul
   const layers = { ...input.settings.layers, ...patch }
   const key = JSON.stringify([layers.shieldSalaries, layers.hullMonths, layers.assumedCosts])
   if (layersMemo && layersMemo.base === base && layersMemo.key === key) return layersMemo.state
-  const state = timed('silnik budżetu – podgląd celów warstw', () => computeFleet({ ...input, settings: { ...input.settings, layers } }))
+  const state = timed('obliczenia budżetu – podgląd celów warstw', () => computeFleet({ ...input, settings: { ...input.settings, layers } }))
   layersMemo = { base, key, state }
   return state
 }

@@ -47,7 +47,7 @@ export function BankTelemetry({ statement, confirmed }: { statement: Statement; 
         </span>
         {check.diff === 0 ? (
           <span className="text-up" data-testid="bank-telemetry-match">
-            Kadłub zgodny z odczytem banku.
+            Saldo zgodne z odczytem banku.
             {confirmed === check.bank.date || confirmedNow ? ' Saldo potwierdzone.' : ''}
           </span>
         ) : (

@@ -17,7 +17,7 @@ export function AnomalyNote({ t }: { t: Transaction }) {
   if (!list.length) return null
   return (
     <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="operation-anomaly">
-      <span className="label text-accent">Nieznany sygnał na radarze</span>
+      <span className="label text-accent">Nietypowa operacja</span>
       {list.map((a) => (
         <div key={a.key} className="flex flex-wrap items-baseline gap-2">
           <span className="text-fg-strong">{anomalyText(a, zl)}</span>

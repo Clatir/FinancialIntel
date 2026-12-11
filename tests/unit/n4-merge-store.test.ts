@@ -76,7 +76,7 @@ describe('po scaleniu N3 z N4: „Spłać” i „zostaw” zaliczek (N2) nigdy 
     ui.useUi.setState({ toasts: [] })
     actions.keepAdvances(MAREK)
     expect(advances()).toEqual([])
-    expect(toasts()).toEqual(['Zaliczki zostają – meldunek nie wróci dla tych wpłat.'])
+    expect(toasts()).toEqual(['Zaliczki zostają – powiadomienie nie wróci dla tych wpłat.'])
   })
 })
 

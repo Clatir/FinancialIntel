@@ -378,7 +378,7 @@ function TitleRulePopover({
                 {matching.length > 5 && <div className="text-[10px] text-dim italic">+ {matching.length - 5} więcej</div>}
               </div>
             )}
-            {matching.length > 0 && updateHistory && <div className="text-dim">Przed zapisem – podgląd zmian: energia, koperty, salda, potwierdzone salda.</div>}
+            {matching.length > 0 && updateHistory && <div className="text-dim">Przed zapisem – podgląd zmian: budżet, koperty, salda, potwierdzone salda.</div>}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1 border-t border-line">

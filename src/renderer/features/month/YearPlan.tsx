@@ -43,8 +43,8 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
   const next = String(Number(year) + 1)
   return (
     <Panel
-      title={`Plan kampanii ${year}`}
-      name="Plan kampanii"
+      title={`Plan roku ${year}`}
+      name="Plan roku"
       testId="year-plan"
       actions={
         <div className="flex items-center gap-1">

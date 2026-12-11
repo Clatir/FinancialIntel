@@ -200,7 +200,7 @@ export function lootSplitText(split: { goals: number; envelopes: number; nextMon
     [split.envelopes, 'zapas kopert'],
     [split.nextMonth, 'następny miesiąc']
   ]
-  return [...parts.filter(([v]) => v > 0), [split.shields, 'osłony'] as [number, string]].map(([v, what]) => `${plnText(v)} zł → ${what}`).join(' · ')
+  return [...parts.filter(([v]) => v > 0), [split.shields, 'bufor'] as [number, string]].map(([v, what]) => `${plnText(v)} zł → ${what}`).join(' · ')
 }
 
 const sum = (r: Record<string, number> | undefined) => Object.values(r ?? {}).reduce((a, b) => a + b, 0)
@@ -221,7 +221,7 @@ export function decideLoot(month: string, loot: number, choice: { nextMonth: num
   // The plan as the decision made it (its own copy of the plan in force): the whole file goes back only while it is that.
   const wrote = before ? undefined : allPlans().find((p) => p.month === month)
   const text = lootSplitText({ goals: sum(decision.goals), envelopes: sum(decision.envelopes), nextMonth: decision.nextMonth, shields: decision.shields })
-  toast(`Podział łupów zatwierdzony: ${text}.`, 'success', 8000, {
+  toast(`Podział nadwyżki zatwierdzony: ${text}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return
@@ -274,7 +274,7 @@ export function topUpHull(amount: number): boolean {
   if (!editPlan(month, (p) => ({ ...p, hullTopUps: [...(p.hullTopUps ?? []), { id, amount, at: new Date().toISOString() }] }))) return false
   // The plan as the top-up made it (its own copy of the plan in force): the whole file goes back only while it is that.
   const wrote = made ? allPlans().find((p) => p.month === month) : undefined
-  toast(`Kadłub dopełniony z osłon: ${plnText(amount)} zł.`, 'success', 8000, {
+  toast(`Fundusz awaryjny dopełniony z bufora: ${plnText(amount)} zł.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return

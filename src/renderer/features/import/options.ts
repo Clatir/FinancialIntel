@@ -106,7 +106,7 @@ function loanOptions(direction: 'in' | 'out', loans: readonly LoanPick[], curren
     .filter((l) => !l.closedAt || l.id === keep)
     .map((l) => ({
       value: `loan:${l.id}`,
-      label: `${l.direction === 'given' ? (direction === 'in' ? 'Zwrot pożyczki' : 'Pożyczka udzielona') : direction === 'in' ? 'Pożyczka wzięta' : 'Spłata pożyczki'} – ${l.name} (Radar)`
+      label: `${l.direction === 'given' ? (direction === 'in' ? 'Zwrot pożyczki' : 'Pożyczka udzielona') : direction === 'in' ? 'Pożyczka wzięta' : 'Spłata pożyczki'} – ${l.name} (Nadchodzące)`
     }))
 }
 
@@ -154,7 +154,7 @@ export function bulkOptions(members: readonly Member[], loans: readonly LoanPick
     ...transferOptions('both', accounts, own),
     { value: 'trading', label: 'XTB – konto tradingowe' },
     { value: 'loan', label: 'Pożyczka' },
-    ...loans.filter((l) => !l.closedAt).map((l) => ({ value: `loan:${l.id}`, label: `Pożyczka – ${l.name} (Radar)` })),
+    ...loans.filter((l) => !l.closedAt).map((l) => ({ value: `loan:${l.id}`, label: `Pożyczka – ${l.name} (Nadchodzące)` })),
     { value: 'tax', label: 'Podatek PIT-38' }
   ]
 }

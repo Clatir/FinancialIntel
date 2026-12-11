@@ -204,7 +204,7 @@ export function IncomeSharesEditor({
                   {l.name}
                 </option>
               ))}
-              {!loans.some((l) => l.id === s.loanId) && <option value={s.loanId}>pożyczka spoza Radaru</option>}
+              {!loans.some((l) => l.id === s.loanId) && <option value={s.loanId}>pożyczka spoza Nadchodzących</option>}
             </select>
             <AmountField
               className="h-[22px] w-[88px] text-[11px]"
@@ -451,7 +451,7 @@ export function IncomeSharesEditor({
           type="button"
           className="flex items-center gap-0.5 text-muted hover:text-fg-strong hover:underline"
           onClick={addLoan}
-          title="Część tej wpłaty spłaca pożyczkę udzieloną z Radaru – także gdy płaci ktoś inny niż pożyczkobiorca"
+          title="Część tej wpłaty spłaca pożyczkę udzieloną w Nadchodzących – także gdy płaci ktoś inny niż pożyczkobiorca"
           data-testid={`${testId}-loan-part-add`}
         >
           <IconPlus size={10} /> w tym spłata pożyczki
@@ -696,7 +696,7 @@ export function DecisionFields({
           value={choice.counterAccountId ?? ''}
           onChange={(e) => onChange({ ...choice, counterAccountId: e.currentTarget.value || null })}
           aria-label={direction === 'out' ? 'Na konto' : 'Z konta'}
-          title="Wybierz drugie konto w budżecie, aby przelew od razu był dwustronny i nie ruszał osłon"
+          title="Wybierz drugie konto w budżecie, aby przelew od razu był dwustronny i nie ruszał bufora"
           data-testid={`${testId}-counter-account`}
         >
           <option value="">— konto spoza budżetu —</option>

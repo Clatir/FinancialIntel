@@ -177,7 +177,7 @@ const emitTarget = (target: BridgeTarget, key?: string) => void api.detachEmit({
 
 type BridgePanel = BridgeDetachProps['panel']
 /** The bridge's panels that open in their own window, by their name (the panel's key is `bridge:<name>`). */
-const DETACHED_PANELS: Record<string, BridgePanel> = { Odprawa: 'briefing', 'Stan okrętu': 'state', Koperty: 'envelopes' }
+const DETACHED_PANELS: Record<string, BridgePanel> = { 'Podsumowanie dnia': 'briefing', 'Stan budżetu': 'state', Koperty: 'envelopes' }
 
 /**
  * The detached panels' specs, one for the page and the host (B27): their data and clicks are served by
@@ -194,8 +194,8 @@ function useBridgeSpecs(fleet: FleetState | null, items: BriefingItem[], reports
     if (!view) return null
     const spec = (title: string, props: BridgeDetachProps): DetachSpec => ({ kind: 'bridge', title, props, onEvent: onBridgeEvent, hosted: true })
     return {
-      briefing: spec(`Odprawa – ${dayLabel(view.today)}`, { panel: 'briefing', fleet: view, items, reports }),
-      state: spec('Stan okrętu', { panel: 'state', fleet: view }),
+      briefing: spec(`Podsumowanie dnia – ${dayLabel(view.today)}`, { panel: 'briefing', fleet: view, items, reports }),
+      state: spec('Stan budżetu', { panel: 'state', fleet: view }),
       envelopes: spec('Koperty', { panel: 'envelopes', rows: view.envelopes, labels, elapsed: monthElapsed(view.today), month: view.month })
     }
   }, [view, items, labels, reports])
@@ -289,8 +289,8 @@ function BridgeWealth({ today }: { today: string }) {
       name="Krzywa majątku"
       testId="bridge-wealth"
       actions={
-        <button className="text-[11px] text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i drawdown – Wywiad' : 'Cała historia, struktura i drawdown – Wywiad (Ctrl+9)'} data-testid="bridge-wealth-open">
-          Wywiad →
+        <button className="text-[11px] text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i drawdown – Analizy' : 'Cała historia, struktura i drawdown – Analizy (Ctrl+9)'} data-testid="bridge-wealth-open">
+          Analizy →
         </button>
       }
     >
@@ -333,7 +333,7 @@ export function BridgePage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-bridge">
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Mostek</h1>
+        <h1 className="text-[15px] font-medium text-fg-strong">Pulpit</h1>
         <span className="text-[12px] text-muted" data-testid="ship-name">
           okręt <span className="text-accent">{fi.settings.shipName}</span>
         </span>
@@ -396,7 +396,7 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
   const briefingPanel = <BriefingPanel fleet={view} items={items} reports={reports} detach={specs.briefing} />
   const monthBar = <MonthBar fleet={fleet} />
   const statePanel = fleet.started && (
-    <Panel title="Stan okrętu" testId="bridge-state" detach={specs.state}>
+    <Panel title="Stan budżetu" testId="bridge-state" detach={specs.state}>
       {/* „Dopełnij kadłub z osłon” (AP-17) only here – a detached window leads the main one, it writes nothing. */}
       <ShipState fleet={view} onOpen={openTarget} onTopUp={readOnly ? undefined : topUpHull} />
     </Panel>
@@ -488,7 +488,7 @@ function SpeakButton({ onClick }: { onClick: () => void }) {
   const voice = usePolishVoice()
   if (!voice) return null
   return (
-    <button className="btn h-[22px]" onClick={onClick} title="Skrót odprawy głosem systemu: energia, Daily Bias i najważniejszy alarm" data-testid="briefing-speak">
+    <button className="btn h-[22px]" onClick={onClick} title="Skrót podsumowania dnia głosem systemu: kwota na dziś, Daily Bias i najważniejsze ostrzeżenie" data-testid="briefing-speak">
       Odsłuchaj
     </button>
   )
@@ -535,8 +535,8 @@ function ReportsLink({ count, onOpen }: { count: number; onOpen: (t: BridgeTarge
   const compact = useContext(CompactContext)
   if (!count) return null
   return (
-    <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => onOpen('inbox')} title={compact ? 'Meldunki do rozpatrzenia' : `Meldunki do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
-      {countLabel(count, 'meldunek', 'meldunki', 'meldunków')} ›
+    <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => onOpen('inbox')} title={compact ? 'Powiadomienia do rozpatrzenia' : `Powiadomienia do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
+      {countLabel(count, 'powiadomienie', 'powiadomienia', 'powiadomień')} ›
     </button>
   )
 }
@@ -545,8 +545,8 @@ function BriefingPanel({ fleet, items, reports, detach }: { fleet: BridgeFleet; 
   const { spoken, say } = useSpeech(fleet, items)
   return (
     <Panel
-      title={`Odprawa – ${dayLabel(fleet.today)}`}
-      name="Odprawa"
+      title={`Podsumowanie dnia – ${dayLabel(fleet.today)}`}
+      name="Podsumowanie dnia"
       testId="bridge-briefing"
       detach={detach}
       actions={
@@ -575,7 +575,7 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
       {fleet.started && (
         <div className="flex items-baseline gap-3">
           <div className="flex flex-col">
-            <span className="label">Energia dziś</span>
+            <span className="label">Na dziś</span>
             <span className={cx('num text-[24px] leading-tight', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
               {d ? zl(d.energy) : '—'}
             </span>
@@ -617,7 +617,7 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
         </div>
       )}
       <div className="flex flex-col" data-testid="briefing-items">
-        {fleet.started && !total && <span className="text-muted">Bez alarmów – kurs stabilny.</span>}
+        {fleet.started && !total && <span className="text-muted">Bez ostrzeżeń – wszystko w normie.</span>}
         {view.shown.map((i) => (
           <BriefingLine key={i.key} row={i} onOpen={onOpen} />
         ))}
@@ -632,7 +632,7 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
         )}
         {fleet.started && view.older > 0 && (
           <button type="button" className="self-start py-0.5 text-[11px] text-dim hover:text-fg-strong" onClick={() => onOpen('inbox')} data-testid="briefing-older" data-count={view.older}>
-            {view.older} {plural(view.older, 'sprawa starsza', 'sprawy starsze', 'spraw starszych')} niż 30 dni – w Meldunkach ›
+            {view.older} {plural(view.older, 'sprawa starsza', 'sprawy starsze', 'spraw starszych')} niż 30 dni – w Powiadomieniach ›
           </button>
         )}
       </div>
@@ -732,7 +732,7 @@ function SilverBullet({ fleet, top }: { fleet: BridgeFleet; top: BriefingRow | n
     <div className="flex flex-col gap-0.5 border-l-2 border-accent pl-2 text-[11.5px]" data-testid="briefing-silver-bullet">
       <span className="label text-accent">Silver Bullet · 10:00–11:00 NY</span>
       <span>
-        {d ? `Energia dziś ${zl(d.energy)}${d.cap ? ` (${CAP_REASON[d.cap.why]})` : ''}.` : 'Bez planu tego miesiąca.'} {bias ? `Daily Bias: ${BIAS_LABEL[bias]}.` : ''} {first ? first.text : 'Bez alarmów.'}
+        {d ? `Na dziś ${zl(d.energy)}${d.cap ? ` (${CAP_REASON[d.cap.why]})` : ''}.` : 'Bez planu tego miesiąca.'} {bias ? `Daily Bias: ${BIAS_LABEL[bias]}.` : ''} {first ? first.text : 'Bez ostrzeżeń.'}
       </span>
     </div>
   )
@@ -802,7 +802,7 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
   const topUp = s.target != null ? Math.min(lack, s.over) : 0
   return (
     <div className="flex flex-col gap-2 text-[12px]">
-      <Line metaphor="Osłony" name="bufor na pensje" hint={glossaryOf('Osłony')} value={<>{zl(s.amount)}{s.target != null && <span className="text-dim"> / {zl(s.target)}</span>}</>} testId="state-shields">
+      <Line metaphor="Bufor płynności" name="na pensje" hint={glossaryOf('Osłony')} value={<>{zl(s.amount)}{s.target != null && <span className="text-dim"> / {zl(s.target)}</span>}</>} testId="state-shields">
         <Meter value={s.amount} max={s.target} mark={s.min != null && s.target ? s.min / s.target : undefined} />
         {s.free > 0 && (
           <span className="text-[11px] text-muted" data-testid="state-shields-free">
@@ -811,26 +811,26 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
         )}
         {s.free === 0 && s.over > 0 && (
           <span className="text-[11px] text-muted" data-testid="state-shields-over">
-            ponad cel osłon: {zl(s.over)} – {hull.target == null ? 'cel kadłuba jeszcze nieznany (za krótka historia kosztów)' : 'kadłub niepełny'}
+            ponad cel bufora: {zl(s.over)} – {hull.target == null ? 'cel funduszu jeszcze nieznany (za krótka historia kosztów)' : 'fundusz niepełny'}
             {fleet.firewall ? ', nie do dopłaty XTB' : ''}
           </span>
         )}
         {/* DW.12 (AP-17): with the order off nothing checks a top-up – said where the money free to decide is. */}
         {!fleet.firewall && (
           <span className="text-[11px] text-accent" data-testid="state-firewall-off">
-            Firewall wyłączony – dopłaty do XTB bez sprawdzania osłon i kadłuba (Ustawienia → Warstwy i rozkazy).
+            Firewall wyłączony – dopłaty do XTB bez sprawdzania bufora i funduszu (Ustawienia → Rezerwy i limity).
           </span>
         )}
       </Line>
       {/* „Energia miesiąca” (UX-33): beside „Energia dziś” of the briefing – which energy each is, today's said here too. */}
-      <Line metaphor="Energia miesiąca" name="pensja do wydania" hint={glossaryOf('Energia')} value={zl(fleet.energy)} testId="state-energy">
+      <Line metaphor="Budżet miesiąca" name="pensja do wydania" hint={glossaryOf('Energia')} value={zl(fleet.energy)} testId="state-energy">
         {fleet.daily && (
           <span className="text-[11px] text-muted" data-testid="state-energy-today">
-            energia dziś: {zl(fleet.daily.energy)}
+            na dziś: {zl(fleet.daily.energy)}
           </span>
         )}
       </Line>
-      <Line metaphor="Kadłub" name="fundusz awaryjny" hint={glossaryOf('Kadłub')} value={<>{zl(hull.amount)}{hull.target != null && <span className="text-dim"> / {zl(hull.target)}</span>}</>} testId="state-hull">
+      <Line metaphor="Fundusz awaryjny" name="na nieprzewidziane" hint={glossaryOf('Kadłub')} value={<>{zl(hull.amount)}{hull.target != null && <span className="text-dim"> / {zl(hull.target)}</span>}</>} testId="state-hull">
         <Meter value={hull.amount} max={hull.target} />
         {/* Within 1 % of its target (T372): full for the firewall and „wolne do decyzji”. */}
         {lack > 0 && hullCountsFull(hull.amount, hull.target) && (
@@ -842,37 +842,37 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           <button
             className="btn h-[22px] self-start"
             onClick={() => onTopUp(topUp)}
-            title="Przenosi nadwyżkę osłon ponad ich cel do kadłuba – tyle, ile mu brakuje do celu (cel rośnie ze średnimi kosztami). Z „Cofnij”."
+            title="Przenosi nadwyżkę bufora ponad jego cel do funduszu awaryjnego – tyle, ile mu brakuje do celu (cel rośnie ze średnimi kosztami). Z „Cofnij”."
             data-testid="state-hull-topup"
           >
-            Dopełnij kadłub z osłon: {zl(topUp)}
+            Dopełnij fundusz z bufora: {zl(topUp)}
           </button>
         )}
       </Line>
       <div className="flex flex-wrap gap-x-3 text-[11px]">
         <button type="button" className={cx('hover:text-fg-strong', why === 'targets' ? 'text-accent' : 'text-dim')} onClick={() => toggle('targets')} aria-expanded={why === 'targets'} data-testid="state-targets-why">
-          skąd cele osłon i kadłuba?
+          skąd cele bufora i funduszu?
         </button>
         {fleet.lastDelivery && (
           <button type="button" className={cx('hover:text-fg-strong', why === 'delivery' ? 'text-accent' : 'text-dim')} onClick={() => toggle('delivery')} aria-expanded={why === 'delivery'} title={glossaryOf('Dostawa')} data-testid="state-delivery-why">
-            ostatnia dostawa ({plDate(fleet.lastDelivery.date)}) – dokąd poszła?
+            ostatni wpływ z XTB ({plDate(fleet.lastDelivery.date)}) – dokąd poszedł?
           </button>
         )}
       </div>
       {why === 'targets' && <WhyList lines={targetsWhy(fleet, fleet.layers)} testId="state-targets-lines" />}
       {why === 'delivery' && fleet.lastDelivery && <WhyList lines={fleet.lastDelivery.lines} testId="state-delivery-lines" />}
-      {fleet.goals.length > 0 && <Line metaphor="Układy gwiezdne" name="cele" hint={glossaryOf('Układy gwiezdne')} value={zl(goals)} />}
-      {fleet.tanks.length > 0 && <Line metaphor="Zbiorniki" name="odkładki na opłaty okresowe" hint={glossaryOf('Zbiornik')} value={zl(tanks)} />}
+      {fleet.goals.length > 0 && <Line metaphor="Cele" name="odłożone na cele" hint={glossaryOf('Układy gwiezdne')} value={zl(goals)} />}
+      {fleet.tanks.length > 0 && <Line metaphor="Odkładki" name="na opłaty okresowe" hint={glossaryOf('Zbiornik')} value={zl(tanks)} />}
       {fleet.taxHold > 0 && <Line metaphor="Podatek" name="poza budżetem (PIT-38)" hint={glossaryOf('Podatek')} value={zl(fleet.taxHold)} />}
       {fleet.deposit !== 0 && <Line metaphor="Depozyt domowników" name="ich zaliczki – nie do wydania na siebie" hint={glossaryOf('Depozyt')} value={zl(fleet.deposit)} testId="state-deposit" />}
-      {fleet.loot.amount > 0 && <Line metaphor="Łupy" name="do podziału" hint={glossaryOf('Łupy')} value={zl(fleet.loot.amount)} />}
+      {fleet.loot.amount > 0 && <Line metaphor="Nadwyżka miesiąca" name="do podziału" hint={glossaryOf('Łupy')} value={zl(fleet.loot.amount)} />}
       {fleet.debt > 0 && <Line metaphor="Dług" name="pożyczki wzięte – odjęte od zasięgu" hint={glossaryOf('Dług')} value={zl(fleet.debt)} testId="state-debt" />}
       {fleet.toDock.count > 0 && (
         // The pairs of ICTTJ payouts not docked yet (AP-12): in the layers above already, by their entry's pool – said apart.
         <Line
-          metaphor="Do zadokowania"
+          metaphor="Do podziału"
           name={`${countLabel(fleet.toDock.count, 'wpis', 'wpisy', 'wpisów')} ICTTJ – już w warstwach według puli wpisu`}
-          hint="Wypłaty i zwroty z ICTTJ sparowane z bankiem, a jeszcze niezadokowane, liczą się od razu według puli wpisu: Cele – w celach, Podatek – w rezerwie na PIT-38 (zwrot z niej bez firewalla), reszta – kolejnością dokowania. „Zadokuj” na panelu Dokowanie potwierdza ten podział albo zapisuje zmieniony."
+          hint="Wypłaty i zwroty z ICTTJ sparowane z bankiem, a jeszcze niepodzielone, liczą się od razu według puli wpisu: Cele – w celach, Podatek – w rezerwie na PIT-38 (zwrot z niej bez firewalla), reszta – zwykłą kolejnością podziału. „Podziel” na panelu Podział wpływu potwierdza ten podział albo zapisuje zmieniony."
           value={
             <>
               {fleet.toDock.inflow > 0 && <span className="text-up">+{zl(fleet.toDock.inflow)}</span>}
@@ -889,7 +889,7 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           <span className="num text-[14px] text-fg-strong" data-testid="state-range">
             {fmtRange(fleet.range)}
           </span>
-          <span className="text-[10.5px] text-dim">{fleet.debt > 0 ? '(osłony − dług + kadłub) / koszty' : '(osłony + kadłub) / koszty'}</span>
+          <span className="text-[10.5px] text-dim">{fleet.debt > 0 ? '(bufor − dług + fundusz) / koszty' : '(bufor + fundusz) / koszty'}</span>
         </button>
         <div className="flex flex-col" title={glossaryOf('Klasa okrętu')}>
           <span className="label">Klasa</span>
@@ -897,10 +897,10 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           <span className="text-[10.5px] text-dim">średnie koszty {fleet.costs.average != null ? zl(fleet.costs.average) : '—'}</span>
         </div>
         <button className="flex flex-col text-left hover:text-accent" onClick={() => onOpen('cargo')} title={glossaryOf('Masa ładunku')}>
-          <span className="label">Masa ładunku</span>
+          <span className="label">Udział stałych kosztów</span>
           <span className={cx('num text-[14px]', fleet.cargo.over ? 'text-down' : 'text-fg-strong')}>{fleet.cargo.pct != null ? `${fleet.cargo.pct.toFixed(1).replace('.', ',')}%` : '—'}</span>
           <span className="text-[10.5px] text-dim" data-testid="state-cargo">
-            stałe koszty {zl(fleet.cargo.monthly)}/mies. · linia {fleet.cargo.limitPct}%
+            stałe koszty {zl(fleet.cargo.monthly)}/mies. · limit {fleet.cargo.limitPct}%
           </span>
         </button>
       </div>
@@ -973,8 +973,8 @@ function Receivables({ fleet }: { fleet: FleetState }) {
         </button>
         {/* Only to a panel there (the loans given alone keep this one, Radar's is hidden – `settlementsShown`). */}
         {settlementsShown(r.members, members) && (
-          <button className="self-start text-[11.5px] text-accent hover:underline" onClick={() => openSettlements()} title="Radar: zakupy do oddania i zwroty każdej osoby" data-testid="bridge-settlements">
-            rozlicz na Radarze ›
+          <button className="self-start text-[11.5px] text-accent hover:underline" onClick={() => openSettlements()} title="Nadchodzące: zakupy do oddania i zwroty każdej osoby" data-testid="bridge-settlements">
+            rozlicz w Nadchodzących ›
           </button>
         )}
         <p className="text-[11px] text-dim">Wpłata domownika najpierw wyrównuje to, co ma oddać; reszta to jego zaliczka albo przychód (Ustawienia → Domownicy).</p>

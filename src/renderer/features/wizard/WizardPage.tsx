@@ -190,7 +190,7 @@ export function WizardPage() {
                     ? 'Gotówka w portfelu – puste = 0 zł.'
                     : 'Potrzebne – 0, jeśli konto jest puste.'
                   : ahead
-                    ? `Na koncie ${countLabel(ahead, 'operacja', 'operacje', 'operacji')} z datą po dziś – saldo „teraz” ${ahead === 1 ? 'jej nie obejmuje, silnik odejmie ją w jej dniu' : 'ich nie obejmuje, silnik odejmie je w ich dniu'}.`
+                    ? `Na koncie ${countLabel(ahead, 'operacja', 'operacje', 'operacji')} z datą po dziś – saldo „teraz” ${ahead === 1 ? 'jej nie obejmuje, budżet odejmie ją w jej dniu' : 'ich nie obejmuje, budżet odejmie je w ich dniu'}.`
                     : undefined
             }
           >
@@ -215,7 +215,7 @@ export function WizardPage() {
     <Field label="Pensja miesięczna" labelWidth={170} hint={salaryProposal ? `Średnie koszty netto z ${salaryProposal.months.length} pełnych mies.: ${zl(salaryProposal.average)} → propozycja ${zl(salaryProposal.amount)}.` : 'Brak pełnego miesiąca historii – wpisz kwotę.'}>
       <div className="flex items-center gap-2">
         <AmountField className="w-[140px]" value={salary} allowEmpty onChange={(v) => patchWizard({ salary: v })} aria-label="Pensja" data-testid="wizard-salary" />
-        <span className="text-muted">zł · z osłon 1. dnia miesiąca</span>
+        <span className="text-muted">zł · z bufora 1. dnia miesiąca</span>
       </div>
     </Field>
   )
@@ -225,13 +225,13 @@ export function WizardPage() {
   // Shown in step 4 and in „Szybki start” – never both on the screen.
   const noDailyNote = dailyTotal === 0 && (salary ?? 0) > 0 && (
     <p className="text-[11.5px] text-accent" data-testid="wizard-no-daily">
-      Bez kopert codziennych „Energia dziś” będzie od startu 0,00 zł i każdy codzienny wydatek przekroczy przydział. Wpisz koperty codzienne (np. Jedzenie, Transport)
+      Bez kopert codziennych „Na dziś” będzie od startu 0,00 zł i każdy codzienny wydatek przekroczy przydział. Wpisz koperty codzienne (np. Jedzenie, Transport)
       {unallocated > 0 ? ` – do rozdzielenia zostaje ${zl(unallocated)}` : ''}.
     </p>
   )
   const unallocatedRow = (
     <div className="flex justify-between" data-testid="wizard-unallocated">
-      <span className="text-muted">{unallocated < 0 ? 'Plan przekracza pensję o' : 'Niezaplanowane (łupy)'}</span>
+      <span className="text-muted">{unallocated < 0 ? 'Plan przekracza pensję o' : 'Niezaplanowane (nadwyżka miesiąca)'}</span>
       <span className={cx('num', unallocated < 0 && 'text-down')}>{zl(Math.abs(unallocated))}</span>
     </div>
   )
@@ -243,13 +243,13 @@ export function WizardPage() {
       <div className="flex items-center gap-3 border border-accent/40 bg-accent-soft px-3 py-2" data-testid="wizard-quick-offer">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[12.5px] text-fg-strong">Szybki start – trzy rzeczy zamiast siedmiu kroków</span>
-          <Note>Salda kont, pensja i koperty codzienne; resztę kreator ustawi z wartości domyślnych – zmienisz ją później w Ustawieniach, Planie miesiąca i Ładowni.</Note>
+          <Note>Salda kont, pensja i koperty codzienne; resztę kreator ustawi z wartości domyślnych – zmienisz ją później w Ustawieniach, Planie miesiąca i Stałych kosztach.</Note>
         </div>
         <button className="btn btn-accent h-[26px] shrink-0" onClick={() => patchWizard({ quick: true })} data-testid="wizard-quick-start">
           Szybki start
         </button>
       </div>
-      <Note>Saldo każdego konta tak, jak widzisz je teraz w banku (z dzisiejszymi operacjami). Od dziś suma kont = warstwy okrętu.</Note>
+      <Note>Saldo każdego konta tak, jak widzisz je teraz w banku (z dzisiejszymi operacjami). Od dziś suma kont = warstwy budżetu.</Note>
       {balanceFields}
       <Note>Konto tradingowe XTB nie należy do budżetu – prowadzi je ICT Trade Journal. Konta zmienisz w Ustawienia → Konta.</Note>
       <WizardHouseholdSection readOnly={readOnly} />
@@ -284,19 +284,19 @@ export function WizardPage() {
           następnego miesiąca).
         </Note>
       )}
-      <Field label="Osłony (bufor na pensje) – cel w pensjach" labelWidth={170} hint={targets.shields != null ? `Cel osłon: ${zl(targets.shields)}.` : undefined}>
+      <Field label="Bufor płynności (na pensje) – cel w pensjach" labelWidth={170} hint={targets.shields != null ? `Cel bufora: ${zl(targets.shields)}.` : undefined}>
         {/* Never under the minimum of the orders (B84): the shields would stay below it for good. */}
-        <NumberField className="w-[70px]" value={w.shieldSalaries} decimals={0} step={1} range={[Math.max(1, orders.minShieldSalaries), 24]} isValid={(v) => v != null && v >= 1 && v <= 24 && v >= orders.minShieldSalaries} onChange={(v) => v != null && patchWizard({ shieldSalaries: v })} aria-label="Osłony w pensjach" />
+        <NumberField className="w-[70px]" value={w.shieldSalaries} decimals={0} step={1} range={[Math.max(1, orders.minShieldSalaries), 24]} isValid={(v) => v != null && v >= 1 && v <= 24 && v >= orders.minShieldSalaries} onChange={(v) => v != null && patchWizard({ shieldSalaries: v })} aria-label="Bufor w pensjach" />
       </Field>
       <Field
-        label="Kadłub (fundusz awaryjny) – cel w miesiącach"
+        label="Fundusz awaryjny – cel w miesiącach"
         labelWidth={170}
-        hint={targets.hull != null ? `Cel kadłuba: ${zl(targets.hull)} (średnie koszty ${zl(usedCosts ?? 0)} × ${w.hullMonths}).` : 'Kadłub potrzebuje średnich kosztów.'}
+        hint={targets.hull != null ? `Cel funduszu: ${zl(targets.hull)} (średnie koszty ${zl(usedCosts ?? 0)} × ${w.hullMonths}).` : 'Fundusz potrzebuje średnich kosztów.'}
       >
-        <NumberField className="w-[70px]" value={w.hullMonths} decimals={0} step={1} range={[1, 36]} isValid={(v) => v != null && v >= 1 && v <= 36} onChange={(v) => v != null && patchWizard({ hullMonths: v })} aria-label="Kadłub w miesiącach" />
+        <NumberField className="w-[70px]" value={w.hullMonths} decimals={0} step={1} range={[1, 36]} isValid={(v) => v != null && v >= 1 && v <= 36} onChange={(v) => v != null && patchWizard({ hullMonths: v })} aria-label="Fundusz w miesiącach" />
       </Field>
       {costs.months < 3 && (
-        <Field label="Średnie koszty miesięczne" labelWidth={170} hint="Historia ma mniej niż 3 pełne miesiące: przyjęta kwota posłuży do celu kadłuba i zasięgu, dopóki historia nie urośnie.">
+        <Field label="Średnie koszty miesięczne" labelWidth={170} hint="Historia ma mniej niż 3 pełne miesiące: przyjęta kwota posłuży do celu funduszu i zasięgu, dopóki historia nie urośnie.">
           <AmountField className="w-[140px]" value={w.assumedCosts} allowEmpty onChange={(v) => patchWizard({ assumedCosts: v })} aria-label="Średnie koszty" data-testid="wizard-assumed-costs" />
         </Field>
       )}
@@ -305,7 +305,7 @@ export function WizardPage() {
     <div key="3" className="flex flex-col gap-2.5">
       <div className="flex flex-col">
         <div className="flex items-baseline gap-2">
-          <span className="label flex-1">Ładownia (stałe koszty) – powtarzające się płatności z historii</span>
+          <span className="label flex-1">Stałe koszty – powtarzające się płatności z historii</span>
           {proposals.length > 0 && (
             <button
               className="text-[11.5px] text-accent hover:underline"
@@ -317,12 +317,12 @@ export function WizardPage() {
           )}
         </div>
         {!proposals.length ? (
-          <Note>Brak propozycji. Stałe opłaty dodasz w Ładowni.</Note>
+          <Note>Brak propozycji. Stałe opłaty dodasz w Stałych kosztach.</Note>
         ) : (
           <Note>
             {chosenCount
-              ? `Wybrano ${chosenCount} z ${proposals.length} – tylko wybrane staną się kontenerami ładowni.`
-              : 'Żadna propozycja nie jest jeszcze wybrana – zaznacz te, które mają stać się kontenerami ładowni (resztę dodasz później w Ładowni).'}
+              ? `Wybrano ${chosenCount} z ${proposals.length} – tylko wybrane staną się stałymi opłatami.`
+              : 'Żadna propozycja nie jest jeszcze wybrana – zaznacz te, które mają stać się stałymi opłatami (resztę dodasz później w Stałych kosztach).'}
           </Note>
         )}
         {proposals.length > 0 &&
@@ -369,7 +369,7 @@ export function WizardPage() {
               />
             </div>
           ))}
-        {envelopeProposals.uncategorized > 0 && <Note>Bez kategorii średnio {zl(envelopeProposals.uncategorized)} miesięcznie – liczy się do energii dnia.</Note>}
+        {envelopeProposals.uncategorized > 0 && <Note>Bez kategorii średnio {zl(envelopeProposals.uncategorized)} miesięcznie – liczy się do dziennego przydziału.</Note>}
         {fit.fitted && (
           <p className="text-[11.5px] text-muted" data-testid="wizard-envelopes-fitted">
             Średnie wydatki ({zl(fit.asked)}) są wyższe niż to, co pensja zostawia na koperty – propozycje zmniejszone proporcjonalnie, do 10 zł. Każdą możesz zmienić.
@@ -383,14 +383,14 @@ export function WizardPage() {
           <span className="num">{zl(salary ?? 0)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted">Ładownia (stałe koszty) + odkładki + koperty</span>
+          <span className="text-muted">Stałe koszty + odkładki + koperty</span>
           <span className="num">{zl(cargoMonthly + tanksMonthly + envelopesTotal)}</span>
         </div>
         {tanksMonthly !== tanksLater && (
           <Note>
             {/* Less than later with a cycle paid before the start (AP-5): no catching up – that fee is not set aside again. */}
             Odkładki w tym miesiącu: {zl(tanksMonthly)} –{' '}
-            {tanksMonthly < tanksLater && [...tankPlan.values()].some((t) => t.paid) ? 'opłaty zapłacone przed startem nie odkładają się drugi raz' : 'zbiorniki nadrabiają do terminów opłat'}; potem ok.{' '}
+            {tanksMonthly < tanksLater && [...tankPlan.values()].some((t) => t.paid) ? 'opłaty zapłacone przed startem nie odkładają się drugi raz' : 'odkładki nadrabiają do terminów opłat'}; potem ok.{' '}
             {zl(tanksLater)} miesięcznie.
           </Note>
         )}
@@ -404,12 +404,12 @@ export function WizardPage() {
     <div key="5" className="flex flex-col gap-2.5">
       <Note>
         Środki na początek dnia startu: <span className="num text-fg-strong" data-testid="wizard-total">{zl(total)}</span> na kontach budżetu (salda z kroku 1 bez dzisiejszych
-        operacji – te pójdą z energii dnia). Podział jak przy dokowaniu: najpierw osłony do celu, potem kadłub, potem cele w kolejności z Mapy gwiezdnej, reszta zostaje w
-        osłonach jako „wolne do decyzji”.
+        operacji – te pójdą z dziennego przydziału). Podział jak przy podziale wpływu: najpierw bufor do celu, potem fundusz, potem cele w kolejności z Celów, reszta zostaje w
+        buforze jako „wolne do decyzji”.
       </Note>
       <div className="flex flex-col gap-1">
         <div className="flex items-baseline gap-2">
-          <span className="w-[170px] text-muted">Osłony · bufor na pensje</span>
+          <span className="w-[170px] text-muted">Bufor płynności · na pensje</span>
           <span className={cx('num', overSplit ? 'text-down' : 'text-fg-strong')} data-testid="wizard-split-shields">
             {zl(total - hull - goalsTotal - tanksTotal)}
           </span>
@@ -417,8 +417,8 @@ export function WizardPage() {
         </div>
         <Meter value={total - hull - goalsTotal - tanksTotal} max={targets.shields} />
         <div className="mt-1 flex items-center gap-2">
-          <span className="w-[170px] text-muted">Kadłub · fundusz awaryjny</span>
-          <AmountField className="w-[130px]" value={hull} onChange={(v) => patchWizard({ hull: v ?? 0 })} aria-label="Kadłub na start" data-testid="wizard-split-hull" />
+          <span className="w-[170px] text-muted">Fundusz awaryjny</span>
+          <AmountField className="w-[130px]" value={hull} onChange={(v) => patchWizard({ hull: v ?? 0 })} aria-label="Fundusz na start" data-testid="wizard-split-hull" />
           {targets.hull != null && <span className="text-[11px] text-dim">cel {zl(targets.hull)}</span>}
           {w.hull != null && (
             <button className="text-[11px] text-accent hover:underline" onClick={() => patchWizard({ hull: null })}>
@@ -453,13 +453,13 @@ export function WizardPage() {
           return (
             <div key={item.key} className="mt-1 flex items-center gap-2" data-testid="wizard-split-tank" data-name={item.name}>
               <span className="w-[170px] truncate text-muted" title={item.name}>
-                zbiornik: {item.name}
+                odkładka: {item.name}
               </span>
               <AmountField
                 className="w-[130px]"
                 value={tanksSplit[item.key] ?? 0}
                 onChange={(v) => patchWizard({ tanks: { ...tanksSplit, [item.key]: Math.max(0, v ?? 0) } })}
-                aria-label={`Zbiornik ${item.name} na start`}
+                aria-label={`Odkładka ${item.name} na start`}
                 data-testid="wizard-split-tank-input"
               />
               <span className="text-[11px] text-dim">opłata {zl(item.amount)}</span>
@@ -479,7 +479,7 @@ export function WizardPage() {
         })}
         {overSplit && (
           <p className="text-[11.5px] text-down" data-testid="wizard-split-over">
-            Kadłub, cele i zbiorniki ({zl(hull + goalsTotal + tanksTotal)}) przekraczają środki na początek dnia ({zl(Math.max(0, total))}) – zmniejsz je.
+            Fundusz, cele i odkładki ({zl(hull + goalsTotal + tanksTotal)}) przekraczają środki na początek dnia ({zl(Math.max(0, total))}) – zmniejsz je.
           </p>
         )}
       </div>
@@ -490,11 +490,11 @@ export function WizardPage() {
       <Field label="Nazwa okrętu" labelWidth={170}>
         <TextField value={w.shipName} onChange={(shipName) => patchWizard({ shipName })} maxLength={40} data-testid="wizard-ship" />
       </Field>
-      <span className="label mt-1">Rozkazy (zmienisz je później)</span>
-      <Field label="Minimalne osłony (pensje)" labelWidth={170} hint={`Najwyżej cel osłon (${salariesText(w.shieldSalaries)}).`}>
+      <span className="label mt-1">Limity i ostrzeżenia (zmienisz je później)</span>
+      <Field label="Minimalny bufor (pensje)" labelWidth={170} hint={`Najwyżej cel bufora (${salariesText(w.shieldSalaries)}).`}>
         <NumberField className="w-[70px]" value={orders.minShieldSalaries} decimals={1} step={0.5} isValid={(v) => v != null && v >= 0 && v <= 24 && v <= w.shieldSalaries} onChange={(v) => v != null && setOrders({ minShieldSalaries: v })} />
       </Field>
-      <Field label="Linia zanurzenia (% pensji)" labelWidth={170}>
+      <Field label="Limit stałych kosztów (% pensji)" labelWidth={170}>
         <NumberField className="w-[70px]" value={orders.cargoLimitPct} decimals={0} step={5} range={[1, 100]} isValid={(v) => v != null && v >= 1 && v <= 100} onChange={(v) => v != null && setOrders({ cargoLimitPct: v })} />
       </Field>
       <Field label="Cisza nocna" labelWidth={170} hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu. Ta sama godzina „od” i „do” wyłącza ciszę.">
@@ -530,7 +530,7 @@ export function WizardPage() {
         {salaryField}
       </div>
       <div className="flex flex-col">
-        <span className="label">Koperty codzienne – z nich „Energia dziś”</span>
+        <span className="label">Koperty codzienne – z nich „Na dziś”</span>
         {quickCats.map((c) => (
           <div key={c.id} className="flex items-center gap-2 py-0.5" data-testid="wizard-quick-envelope" data-name={c.name}>
             <span className="min-w-0 flex-1 truncate">{c.name}</span>
@@ -654,13 +654,13 @@ export function WizardPage() {
 function StartEffectRows({ effect }: { effect: ReturnType<typeof startEffect> }) {
   const { salary, deposit } = effect
   if (!salary.due && !deposit.amount) return null
-  const from = (shields: number, hull: number) => (hull ? ` (z osłon ${zl(shields)}, z kadłuba ${zl(hull)})` : '')
+  const from = (shields: number, hull: number) => (hull ? ` (z bufora ${zl(shields)}, z funduszu ${zl(hull)})` : '')
   return (
     <div className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-[12px]" data-testid="wizard-effect">
       <span className="label">W dniu startu</span>
       {salary.due > 0 && (
         <div className="flex items-baseline gap-2" data-testid="wizard-effect-salary">
-          <span className="min-w-0 flex-1 text-muted">Pierwsza pensja do energii{from(salary.fromShields, salary.fromHull)}</span>
+          <span className="min-w-0 flex-1 text-muted">Pierwsza pensja do budżetu{from(salary.fromShields, salary.fromHull)}</span>
           <span className="num">−{zl(salary.paid)}</span>
         </div>
       )}
@@ -671,7 +671,7 @@ function StartEffectRows({ effect }: { effect: ReturnType<typeof startEffect> })
         </div>
       )}
       <div className="flex items-baseline gap-2">
-        <span className="min-w-0 flex-1 text-fg">Osłony po starcie (na Mostku)</span>
+        <span className="min-w-0 flex-1 text-fg">Bufor po starcie (na Pulpicie)</span>
         {/* Red only for an amount below zero (green / red only for plus / minus – przegląd N5 11); below the orders' minimum
             the accent, as the course paints it, with the warning under it. */}
         <span className={cx('num', effect.shields < 0 ? 'text-down' : effect.belowMin ? 'text-accent' : 'text-fg-strong')} data-testid="wizard-effect-shields" data-state={effect.shields < 0 ? 'minus' : effect.belowMin ? 'below-min' : undefined}>
@@ -680,13 +680,13 @@ function StartEffectRows({ effect }: { effect: ReturnType<typeof startEffect> })
       </div>
       {salary.alarm === 'red' && (
         <p className="text-[11.5px] text-down" data-testid="wizard-effect-partial">
-          Na pierwszą pensję brakuje {zl(salary.due - salary.paid)} – zmniejsz kadłub, cele albo zbiorniki.
+          Na pierwszą pensję brakuje {zl(salary.due - salary.paid)} – zmniejsz fundusz, cele albo odkładki.
         </p>
       )}
-      {salary.alarm === 'yellow' && <p className="text-[11.5px] text-accent">Osłony nie starczają na pierwszą pensję – brak ({zl(salary.fromHull)}) weźmie kadłub (żółty alarm).</p>}
+      {salary.alarm === 'yellow' && <p className="text-[11.5px] text-accent">Bufor nie starcza na pierwszą pensję – brak ({zl(salary.fromHull)}) weźmie fundusz (Ostrzeżenie).</p>}
       {effect.belowMin && salary.alarm !== 'red' && (
         <p className="text-[11.5px] text-accent" data-testid="wizard-effect-below-min">
-          Osłony po starcie są poniżej minimum z rozkazów – odprawa od pierwszego dnia pokaże alarm. Zmniejsz kadłub albo cele, jeśli osłony mają być pełniejsze.
+          Bufor po starcie jest poniżej minimum z limitów – podsumowanie dnia od pierwszego dnia pokaże ostrzeżenie. Zmniejsz fundusz albo cele, jeśli bufor ma być pełniejszy.
         </p>
       )}
     </div>
@@ -845,7 +845,7 @@ function IctjGoalsStep({ goals }: { goals: Goal[] }) {
       <div className="flex flex-col">
         <span className="label">Cele – w kolejności priorytetów</span>
         {!goals.length ? (
-          <Note>Brak celów. Cele ze scenariusza ICTTJ pojawią się po wybraniu folderu; własny dodasz niżej albo później na Mapie gwiezdnej.</Note>
+          <Note>Brak celów. Cele ze scenariusza ICTTJ pojawią się po wybraniu folderu; własny dodasz niżej albo później w Celach.</Note>
         ) : (
           goals.map((g) => (
             <div key={g.id} className="flex items-center gap-2 border-b border-line/60 py-1 last:border-b-0" data-testid="wizard-goal" data-name={g.name}>
@@ -863,7 +863,7 @@ function IctjGoalsStep({ goals }: { goals: Goal[] }) {
           Dodaj cel
         </button>
       </div>
-      <Note>Kolejność celów, terminy i archiwizację zmienisz na Mapie gwiezdnej.</Note>
+      <Note>Kolejność celów, terminy i archiwizację zmienisz w Celach.</Note>
     </div>
   )
 }

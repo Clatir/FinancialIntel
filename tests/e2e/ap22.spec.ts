@@ -62,7 +62,7 @@ test('AP-22: usunięcie reguły, rozłączenie nazwy i zrzut kontenera mają „
     await page.getByTestId('nav-cargo').click()
     await page.getByTestId('cargo-row').first().click()
     await page.getByTestId('container-archived').click()
-    await expect(page.getByRole('status').filter({ hasText: 'zrzucony z ładowni' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Zrezygnowano ze stałej opłaty' })).toBeVisible()
     await expect.poll(async () => (await records(dir, 'containers')).map((c) => c.archived)).toEqual([true])
     await page.getByTestId('toast-action').click()
     await expect.poll(async () => (await records(dir, 'containers')).map((c) => c.archived)).toEqual([false])

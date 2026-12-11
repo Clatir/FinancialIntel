@@ -56,7 +56,7 @@ export function reopenEvening(): boolean {
       return { ...f, settings: { ...f.settings, game: { ...f.settings.game, noSpend: rest } } }
     })
   }
-  toast('Wznowiono raport wachty dnia.', 'info', 3000)
+  toast('Wznowiono wieczorne dopisanie.', 'info', 3000)
   return true
 }
 
@@ -67,7 +67,7 @@ export function reopenEvening(): boolean {
 export function noSpendWarning(): string | null {
   const { date: today } = warsawNow()
   const cost = costOn(listOf(useData.getState().records.transactions), today)
-  return cost > 0 ? `Raport wachty zamknięty, ale dziś jest już wydatek ${plnText(cost)} zł – dzień nie liczy się jako bez wydatków (misja, dziennik wachty).` : null
+  return cost > 0 ? `Wieczorne dopisanie zamknięte, ale dziś jest już wydatek ${plnText(cost)} zł – dzień nie liczy się jako bez wydatków.` : null
 }
 
 /** „Dziś bez wydatków”: today confirmed (the watch log marks it, no evening reminder); „Cofnij” takes it back. */
@@ -80,7 +80,7 @@ export function confirmNoSpend(): boolean {
   })
   const warning = ok ? noSpendWarning() : null
   if (ok)
-    toast(warning ?? 'Dziś bez wydatków – zapisane w dzienniku wachty.', warning ? 'info' : 'success', warning ? 10_000 : 6000, {
+    toast(warning ?? 'Dziś bez wydatków – zapisane.', warning ? 'info' : 'success', warning ? 10_000 : 6000, {
       label: 'Cofnij',
       run: () =>
         void updateSettings((f) => {

@@ -23,15 +23,15 @@ const zl = (g: number) => `${plnText(g)} zł`
 const RECENT = 4
 
 const STATE_LABEL: Record<Delivery['state'], string> = {
-  pending: 'do zadokowania',
+  pending: 'do podziału',
   waiting: 'czeka na import',
-  docked: 'zadokowana',
-  skipped: 'pominięta',
+  docked: 'podzielony',
+  skipped: 'pominięty',
   'before-start': 'sprzed startu'
 }
 
 /** The phone without ICTTJ's folder read (D109): the docking is a computer's – its pools are not known here. */
-export const DOCK_ELSEWHERE = 'Dokowanie na komputerze – telefon nie czyta folderu ICT Trade Journal'
+export const DOCK_ELSEWHERE = 'Podział wpływu na komputerze – telefon nie czyta folderu ICT Trade Journal'
 
 export function DockPanel() {
   const compact = useContext(CompactContext)
@@ -45,7 +45,7 @@ export function DockPanel() {
   const toSettings = () => navigate({ page: 'settings', tab: 'ictj' })
   if (compact && snap.status !== 'ok')
     return (
-      <Panel title="Dokowanie" name="Dokowanie" hint={glossaryOf('Dostawa')} testId="bridge-docking">
+      <Panel title="Podział wpływu" name="Podział wpływu" hint={glossaryOf('Dostawa')} testId="bridge-docking">
         <button className="self-start text-left text-[12px] leading-snug text-muted" onClick={toSettings} data-testid="docking-ictj-state">
           {DOCK_ELSEWHERE}
           {snap.status !== 'off' && snap.message ? ` (${snap.message})` : ''}. Folder na OneDrive wybierzesz w Telefon → Folder ICT Trade Journal ›
@@ -53,14 +53,14 @@ export function DockPanel() {
       </Panel>
     )
   return (
-    <Panel title={open.length ? `Dokowanie (${open.length})` : 'Dokowanie'} name="Dokowanie" hint={glossaryOf('Dostawa')} testId="bridge-docking">
+    <Panel title={open.length ? `Podział wpływu (${open.length})` : 'Podział wpływu'} name="Podział wpływu" hint={glossaryOf('Dostawa')} testId="bridge-docking">
       <div className="flex flex-col gap-1 text-[12px]">
         {snap.status !== 'ok' && (
           <button className="self-start text-left text-[11.5px] text-muted hover:text-fg-strong" onClick={toSettings} data-testid="docking-ictj-state">
             {snap.status === 'off' ? 'Wypłaty z ICTTJ: wybierz folder ICT Trade Journal w Ustawieniach ›' : `ICTTJ: ${snap.message ?? 'folder niedostępny'} ›`}
           </button>
         )}
-        {!open.length && !docked.length && <Empty>Brak dostaw z konta tradingowego do zadokowania.</Empty>}
+        {!open.length && !docked.length && <Empty>Brak wpływów z XTB do podziału.</Empty>}
         {[...open, ...docked].map((d) => (
           <DeliveryRow key={d.key} d={d} />
         ))}
@@ -73,7 +73,7 @@ export function DockPanel() {
                 <span className="min-w-0 flex-1 truncate">
                   {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {STATE_LABEL[d.state]}
                   {/* A skipped entry with its inflow in the bank (N45): the money is in the budget, in the usual order. */}
-                  {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością dokowania; po cofnięciu pominięcia zadokuje się z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
+                  {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
                 </span>
                 <span className="num">{zl(d.amount)}</span>
                 {d.state === 'skipped' && d.entry && (
@@ -114,9 +114,9 @@ function DeliveryRow({ d }: { d: Delivery }) {
       {d.wallet && <Badge tone="warn" title="Brak pary w mBanku po 3 dniach roboczych">Portfel XTB?</Badge>}
       {d.near && <Badge tone="warn" title="W banku jest wpływ z XTB o prawie tej samej kwocie – sprawdź i połącz">inna kwota</Badge>}
       {d.mismatch && !d.near && <Badge tone="warn" title="Kwota w ICTTJ różni się od operacji w banku">rozbieżność</Badge>}
-      {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po dokowaniu – zadokuj ponownie">pula zmieniona</Badge>}
-      {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – zadokuj ponownie">wpis usunięty</Badge>}
-      {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis zadokowano dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
+      {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po podziale – podziel ponownie">pula zmieniona</Badge>}
+      {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – podziel ponownie">wpis usunięty</Badge>}
+      {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis podzielono dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
     </>
   )
   const state = <span className={cx('text-[11px]', d.state === 'pending' ? 'text-accent' : 'text-dim')}>{STATE_LABEL[d.state]}</span>
@@ -157,7 +157,7 @@ function DeliveryRow({ d }: { d: Delivery }) {
           className="shrink-0 px-1 text-[11px] text-dim hover:text-accent disabled:opacity-50"
           disabled={readOnly}
           onClick={() => tap(`undock:${d.key}`, () => undockDelivery(d))}
-          title="Wycofaj dokowanie – dostawa wraca do zadokowania („Cofnij” w powiadomieniu)"
+          title="Cofnij podział – wpływ wraca do podziału („Cofnij” w powiadomieniu)"
           data-testid="docking-row-undock"
         >
           wycofaj

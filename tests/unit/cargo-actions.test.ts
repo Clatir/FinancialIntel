@@ -107,7 +107,7 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
     open([september, october, november])
     expect(cargo.linkPayments(PLAY, 'PLAY')).toBe(3)
     expect([september, october, november].map(linkedTo)).toEqual([PLAY, PLAY, PLAY])
-    const shown = toastOf('Połączono z kontenerem: 3 płatności od 01.09.2026.')
+    const shown = toastOf('Połączono ze stałą opłatą: 3 płatności od 01.09.2026.')
     expect(shown?.action?.label).toBe('Cofnij')
     shown!.action!.run()
     expect([september, october, november].map(linkedTo)).toEqual([null, null, null])
@@ -120,7 +120,7 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
     cargo.linkPayments(PLAY, 'PLAY')
     data.updateRecord('transactions', september.id, (t) => ({ ...t, note: 'rata za telefon' }))
     data.updateRecord('transactions', october.id, (t) => ({ ...t, containerId: OTHER }))
-    toastOf('Połączono z kontenerem')!.action!.run()
+    toastOf('Połączono ze stałą opłatą')!.action!.run()
     expect(tx(september)).toMatchObject({ containerId: PLAY, note: 'rata za telefon' })
     expect(linkedTo(october)).toBe(OTHER)
     expect(linkedTo(november)).toBeNull()
@@ -132,7 +132,7 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
     open([stale, november])
     expect(cargo.linkPayments(PLAY, 'PLAY')).toBe(2)
     expect([linkedTo(stale), linkedTo(november)]).toEqual([PLAY, PLAY])
-    toastOf('Połączono z kontenerem: 2 płatności')!.action!.run()
+    toastOf('Połączono ze stałą opłatą: 2 płatności')!.action!.run()
     expect([linkedTo(stale), linkedTo(november)]).toEqual([GONE, null])
   })
 
@@ -141,7 +141,7 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
     const draft = { ...cargo.emptyDraft(), name: 'Nowy Play', amount: 5000, counterparty: 'PLAY' }
     const id = cargo.addContainer(draft)!
     expect([september, october].map(linkedTo)).toEqual([id, id])
-    const shown = toastOf('Połączono z kontenerem: 2 płatności od 01.09.2026.')
+    const shown = toastOf('Połączono ze stałą opłatą: 2 płatności od 01.09.2026.')
     expect(shown?.action?.label).toBe('Cofnij')
     shown!.action!.run()
     expect([september, october].map(linkedTo)).toEqual([null, null])
@@ -152,7 +152,7 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
   it('łączenie przy dodaniu wielu kontenerów (propozycje – własne „Cofnij” zbiorcze) i brak płatności – bez „Cofnij”', () => {
     open([september])
     expect(cargo.linkPayments(PLAY, 'PLAY', true)).toBe(1)
-    expect(toastOf('Połączono z kontenerem: 1 płatność od 01.09.2026.')?.action).toBeUndefined()
+    expect(toastOf('Połączono ze stałą opłatą: 1 płatność od 01.09.2026.')?.action).toBeUndefined()
     open([])
     // With a container added and nothing to link: nothing said.
     expect(cargo.linkPayments(PLAY, 'PLAY', true)).toBe(0)

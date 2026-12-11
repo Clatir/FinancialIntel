@@ -135,7 +135,7 @@ test('Kreator startu: salda, historia, pensja ze średnich, ładownia i koperty,
     // 2 500 − 1 500 (rent) − 780 − 200 − 50 = −30: the plan is over the salary.
     await expect(page.getByTestId('month-unallocated')).toContainText('30,00')
     await expect(page.getByTestId('month-unallocated')).toContainText('przekracza')
-    await expect(page.getByTestId('month-debrief')).toContainText('Pierwszy debriefing')
+    await expect(page.getByTestId('month-debrief')).toContainText('Pierwsze podsumowanie miesiąca')
 
     // Ładownia: a yearly fee with its tank; over the load line it asks first.
     await page.getByTestId('nav-cargo').click()
@@ -185,7 +185,7 @@ test('Kreator startu: salda, historia, pensja ze średnich, ładownia i koperty,
     const name = page.getByTestId('container-name')
     await name.fill('')
     await name.press('Enter')
-    await expect(page.getByRole('status').filter({ hasText: 'Kontener musi mieć nazwę' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Stała opłata musi mieć nazwę' })).toBeVisible()
     await expect(name).toHaveValue('OC auta')
     expect(errors).toEqual([])
   } finally {
@@ -213,7 +213,7 @@ test('Plan miesiąca (1.4.2): zmiana minionego miesiąca nie zmienia bieżącego
     await page.getByTestId('month-prev').click()
     await page.getByTestId('month-prev').click()
     await expect(page.getByTestId('month-label')).toHaveText(monthLabel(m2))
-    await expect(page.getByTestId('loot-decided')).toContainText('osłony 3 100,00 zł, następny miesiąc 900,00 zł')
+    await expect(page.getByTestId('loot-decided')).toContainText('bufor 3 100,00 zł, następny miesiąc 900,00 zł')
     await expect(page.getByTestId('loot-changed')).toContainText('było 1 900,00 zł, jest 4 000,00 zł')
 
     // Last month's salary changed: this month keeps the plan it lived on (its own copy now).
@@ -246,7 +246,7 @@ test('Plan miesiąca (1.4.2): zmiana minionego miesiąca nie zmienia bieżącego
       await expect(page.getByTestId('month-start-strip')).toHaveCount(0)
     }
     // This month's page beside last month's debriefing (AP-24, PM sp. 4): said which month it is.
-    await expect(page.getByTestId('month-debrief')).toContainText(`Debriefing – ${monthLabel(m1)} (ostatni zamknięty miesiąc)`)
+    await expect(page.getByTestId('month-debrief')).toContainText(`Podsumowanie miesiąca – ${monthLabel(m1)} (ostatni zamknięty miesiąc)`)
     await expect(page.getByTestId('month-debrief-other')).toContainText('trwa')
     // The reports' debriefing says the loot changed after its decision too (AP-24, RY sp. 3).
     await page.keyboard.press('Control+0')
@@ -288,7 +288,7 @@ test('Plan miesiąca = silnik (AP-11): odkładki kolejnych miesięcy z wyrównan
     await page.getByTestId('month-next').click()
     await expect(tanks).toHaveText('0,00 zł')
     await expect(page.getByTestId('split-tanks-short')).toHaveAttribute('data-state', 'no-salary')
-    await expect(page.getByTestId('split-tanks-short')).toContainText('Brak pensji: odkładki nie są pobierane – zbiorniki będą za planem o 300,00 zł.')
+    await expect(page.getByTestId('split-tanks-short')).toContainText('Brak pensji: odkładki nie są pobierane – odkładki będą za planem o 300,00 zł.')
     await page.getByTestId('split-tanks').getByRole('button').click()
     await expect(page.getByTestId('split-tank')).toContainText('wymagana 300,00 zł')
     // The month after catches up: 100 + 700 zł behind over its 2 months left – as the engine will take it.

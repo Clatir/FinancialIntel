@@ -166,7 +166,7 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
           {/* AP-4 (AF-8): „reszta jako zaliczka” of 1.15.3–1.15.5 learned such rules – the debt never went down. */}
           <span className="text-accent" data-testid="import-rule-review-note">
             Zaliczka na przyszłość: wpłaty tej osoby idą w całości do depozytu i nie spłacają tego, co ma oddać. Dawniej tak zapisywał się też wybór „reszta jako zaliczka”. Spłata – wpłata najpierw
-            wyrówna dług, a reszta pójdzie jak w ustawieniu osoby (Ustawienia → Domownicy); zapisane już wpłaty zgłaszają Meldunki.
+            wyrówna dług, a reszta pójdzie jak w ustawieniu osoby (Ustawienia → Domownicy); zapisane już wpłaty zgłaszają Powiadomienia.
           </span>
           <span className="flex gap-2">
             <button type="button" className="btn h-[24px]" disabled={readOnly} onClick={() => repayingRule(rule)} data-testid="import-rule-review-repay">
@@ -182,7 +182,7 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
         <>
           {/* AP-6: a rule on a borrower's name – the next imports recognize the loan first; these were kept by the rule. */}
           <span className="text-accent" data-testid="import-rule-borrower-note">
-            Reguła na nazwisko osoby z pożyczką z Radaru ({loans.join(', ')}): te wpływy przyszły, gdy pożyczka była otwarta, a reguła zapisała je jako „{ruleDecisionText(rule, label)}” – to zwykle
+            Reguła na nazwisko osoby z pożyczką z Nadchodzących ({loans.join(', ')}): te wpływy przyszły, gdy pożyczka była otwarta, a reguła zapisała je jako „{ruleDecisionText(rule, label)}” – to zwykle
             zwroty pożyczki. Popraw je w Operacjach (rodzaj „Pożyczka”, ta pożyczka); kolejne importy same rozpoznają zwrot pożyczki. Reguła z pomyłki – usuń ją.
           </span>
           {borrower.slice(0, SHOWN).map(({ t }) => (
@@ -388,7 +388,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                     type="button"
                     className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-accent"
                     onClick={() => setOpen(open === r.id ? null : r.id)}
-                    title="Wpływy od osoby z pożyczką z Radaru zapisane przez tę regułę – do sprawdzenia"
+                    title="Wpływy od osoby z pożyczką z Nadchodzących zapisane przez tę regułę – do sprawdzenia"
                     data-testid="import-rule-borrower"
                   >
                     {borrowerOf(r)} do poprawy

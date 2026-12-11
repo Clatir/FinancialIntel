@@ -25,7 +25,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
       ['Ctrl+Plus / Ctrl+Minus', 'większy / mniejszy interfejs (90–150 %)'],
       ['Ctrl+Shift+0', 'interfejs 100 %'],
       ['Alt+← / Alt+→', 'wstecz / dalej po ekranach (też przyciski myszy)'],
-      ['Esc', 'wstecz z Ustawień, Synchronizacji i Meldunków'],
+      ['Esc', 'wstecz z Ustawień, Synchronizacji i Powiadomień'],
       [KEYS.help, 'ta ściąga']
     ]
   },
@@ -34,7 +34,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       ...PAGES.map((p): [string, string] => [pageKeys(p.key), p.label.toLowerCase()]),
       [KEYS.sync, 'synchronizacja i problemy'],
-      [KEYS.inbox, 'meldunki do rozpatrzenia'],
+      [KEYS.inbox, 'powiadomienia do rozpatrzenia'],
       [KEYS.settings, 'ustawienia']
     ]
   },
@@ -44,7 +44,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       ['dwuklik tytułu', 'zwiń / rozwiń panel'],
       ['× w nagłówku', 'ukryj panel – przywrócisz go w menu „Układ” nad stroną'],
-      ['przycisk w nagłówku', 'odłącz do osobnego okna (panele Mostka) albo powiększ'],
+      ['przycisk w nagłówku', 'odłącz do osobnego okna (panele Pulpitu) albo powiększ'],
       ['↑ ↓ na uchwycie (Shift: × 5)', 'wysokość panelu'],
       ['Home / Esc na uchwycie, dwuklik', 'naturalna wysokość'],
       ['Esc', 'zamknij powiększenie panelu'],
@@ -139,7 +139,7 @@ export function ShortcutsHelp() {
           ))}
           {/* F29: the metaphor's glossary – each ship's word with its real meaning. */}
           <div className="col-span-3 flex flex-col gap-1 border-t border-line pt-3" data-testid="shortcuts-glossary">
-            <span className="label mb-1 text-accent">Słowniczek okrętu</span>
+            <span className="label mb-1 text-accent">Słowniczek pojęć</span>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1">
               {GLOSSARY.map((g) => (
                 <div key={g.term} className="text-[12px]" data-testid="glossary-term">

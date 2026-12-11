@@ -130,17 +130,17 @@ test('Mostek, szybki wpis (oficer, cisza nocna, domownik), ukrycie kwot, ustawie
     await expect(page.getByTestId('state-shields')).not.toContainText('•••')
 
     // „Stan okrętu” in its own window (a second monitor, D45): the hidden amounts there too, a click leads the main window.
-    const state = page.locator('section:not([hidden])[data-panel="bridge:Stan okrętu"]')
+    const state = page.locator('section:not([hidden])[data-panel="bridge:Stan budżetu"]')
     const [win] = await Promise.all([app.waitForEvent('window'), state.getByTestId('panel-detach').click()])
     await win.waitForLoadState('domcontentloaded')
-    await expect(win.getByTestId('detached-title')).toHaveText('Stan okrętu')
+    await expect(win.getByTestId('detached-title')).toHaveText('Stan budżetu')
     await expect(win.getByTestId('state-shields')).toContainText('zł')
     await expect(win.getByTestId('state-shields')).not.toContainText('•••')
     await page.keyboard.press('Control+Shift+Digit4')
     await expect(win.getByTestId('state-shields')).toContainText('••• zł')
     await page.keyboard.press('Control+Shift+Digit4')
     await expect(win.getByTestId('state-shields')).not.toContainText('•••')
-    await win.getByText('Masa ładunku').click()
+    await win.getByText('Udział stałych kosztów').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     // Off the bridge (B27): the window keeps following the budget – a purchase made now shows in it – and the next
     // click leads the main window again.
@@ -157,7 +157,7 @@ test('Mostek, szybki wpis (oficer, cisza nocna, domownik), ukrycie kwot, ustawie
     await expect(win.getByTestId('state-energy')).not.toHaveText(energy ?? '')
     await page.keyboard.press('Control+2')
     await expect(page.getByTestId('page-operations')).toBeVisible()
-    await win.getByText('Masa ładunku').click()
+    await win.getByText('Udział stałych kosztów').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await Promise.all([win.waitForEvent('close'), win.getByTestId('detached-attach').click().catch(() => undefined)])
 

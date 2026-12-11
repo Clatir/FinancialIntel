@@ -410,8 +410,8 @@ export function QuickApp() {
       const toLoan = loanNow?.amount ?? 0
       const loanLine = loanNow && toLoan > 0 && (
         <span data-testid="quick-preview-loan">
-          Spłata pożyczki {loanNow.loan.name}: {money(Math.min(toLoan, loanNow.loan.open))} wraca do osłon (zostało {money(loanNow.loan.open)} → {money(Math.max(0, loanNow.loan.open - toLoan))})
-          {toLoan > loanNow.loan.open ? `; ponad dług ${money(toLoan - loanNow.loan.open)} jako przychód (dokuje)` : ''}.
+          Spłata pożyczki {loanNow.loan.name}: {money(Math.min(toLoan, loanNow.loan.open))} wraca do bufora (zostało {money(loanNow.loan.open)} → {money(Math.max(0, loanNow.loan.open - toLoan))})
+          {toLoan > loanNow.loan.open ? `; ponad dług ${money(toLoan - loanNow.loan.open)} jako przychód (do podziału)` : ''}.
         </span>
       )
       if (!m) {
@@ -419,7 +419,7 @@ export function QuickApp() {
         return (
           <div className="flex flex-col">
             {rest < 0 ? <span className="text-down">Spłata pożyczki przekracza kwotę.</span> : loanLine}
-            {rest > 0 && <span>{toLoan ? `Reszta ${money(rest)} – wpływ, dokuje w warstwach okrętu.` : 'Wpływ – dokuje w warstwach okrętu.'}</span>}
+            {rest > 0 && <span>{toLoan ? `Reszta ${money(rest)} – wpływ, trafia do warstw budżetu.` : 'Wpływ – trafia do warstw budżetu.'}</span>}
           </div>
         )
       }
@@ -429,7 +429,7 @@ export function QuickApp() {
       const line = (who: { name: string; owed: number; inflow: string }, amount: number, advance: boolean | null) => {
         const back = Math.min(amount, who.owed)
         const rest = amount - back
-        const as = advance == null ? '– przychód czy zaliczka? Wybierz wyżej' : advance ? 'jako zaliczka (depozyt)' : 'jako przychód (dokuje)'
+        const as = advance == null ? '– przychód czy zaliczka? Wybierz wyżej' : advance ? 'jako zaliczka (depozyt)' : 'jako przychód (do podziału)'
         return `${who.name}${back ? ` – wyrównuje ${money(back)} (ma oddać ${money(who.owed)})` : ''}${rest ? `${back ? ', reszta' : ' –'} ${money(rest)} ${as}` : ''}.`
       }
       const shareAdvance = (who: { id: string; owed: number; inflow: string }, sh: number): boolean | null => {
@@ -485,28 +485,28 @@ export function QuickApp() {
       out.push(
         e ? (
           <div key="daily" data-testid="quick-preview-energy">
-            Energia dziś: <span className="num">{money(e.before)}</span> → <span className={cx('num', e.after < 0 ? 'text-down' : 'text-fg-strong')}>{money(e.after)}</span>
+            Na dziś: <span className="num">{money(e.before)}</span> → <span className={cx('num', e.after < 0 ? 'text-down' : 'text-fg-strong')}>{money(e.after)}</span>
             {daily > 0 && d.date < today && <span className="text-dim"> (wydatek z {dm(d.date)} – rozłożony na pozostałe dni)</span>}
-            {!daily && <span className="text-dim"> (nie więcej niż zostanie energii miesiąca)</span>}
+            {!daily && <span className="text-dim"> (nie więcej niż zostanie budżetu miesiąca)</span>}
           </div>
         ) : (
           <div key="daily" data-testid="quick-preview-energy">
-            {d.date > today ? 'Data w przyszłości – energia dziś bez zmian.' : 'Wydatek z innego miesiąca – energia dziś bez zmian.'}
+            {d.date > today ? 'Data w przyszłości – „Na dziś” bez zmian.' : 'Wydatek z innego miesiąca – „Na dziś” bez zmian.'}
           </div>
         )
       )
     }
-    if (daily && !data.daily && data.energyLeft == null) out.push(<div key="daily">Bez planu miesiąca – wydatek idzie z osłon.</div>)
+    if (daily && !data.daily && data.energyLeft == null) out.push(<div key="daily">Bez planu miesiąca – wydatek idzie z bufora.</div>)
     if (outside) {
       const mEnergy = !otherMonth ? data.monthEnergy : null
       out.push(
         <div key="outside" data-testid="quick-preview-outside">
-          Poza kopertami {money(outside)} – {todayChanges ? 'zmniejsza energię miesiąca' : 'energia dziś bez zmian (zmniejsza energię miesiąca'}
+          Poza kopertami {money(outside)} – {todayChanges ? 'zmniejsza budżet miesiąca' : '„Na dziś” bez zmian (zmniejsza budżet miesiąca'}
           {mEnergy != null && (
             <>
               : <span className="num">{money(mEnergy)}</span> →{' '}
               <span className={cx('num', mEnergy - outside < 0 ? 'text-down' : 'text-fg-strong')}>{money(Math.max(0, mEnergy - outside))}</span>
-              {outside > Math.max(0, mEnergy) && <span className="text-down">; z osłon {money(outside - Math.max(0, mEnergy))}</span>}
+              {outside > Math.max(0, mEnergy) && <span className="text-down">; z bufora {money(outside - Math.max(0, mEnergy))}</span>}
             </>
           )}
           {todayChanges ? '.' : ').'}
@@ -530,9 +530,9 @@ export function QuickApp() {
       const fromDeposit = Math.min(v, m?.deposit ?? 0)
       out.push(
         <div key={`member:${id}`} data-testid="quick-preview-financed">
-          {financeLabel(!!gift, m?.name ?? 'domownik')} ({money(v)}) – nie zjada energii
+          {financeLabel(!!gift, m?.name ?? 'domownik')} ({money(v)}) – nie obciąża budżetu
           {fromDeposit ? `; z zaliczki ${money(fromDeposit)}` : ''}
-          {v > fromDeposit ? (gift ? `; osłony ${money(v - fromDeposit)}, nikt nic nie jest winien` : `; pożyczają osłony ${money(v - fromDeposit)}, ma oddać`) : ''}.
+          {v > fromDeposit ? (gift ? `; bufor ${money(v - fromDeposit)}, nikt nic nie jest winien` : `; pożycza bufor ${money(v - fromDeposit)}, ma oddać`) : ''}.
         </div>
       )
     }
@@ -723,7 +723,7 @@ export function QuickApp() {
         <span className="text-[12.5px] font-medium text-fg-strong">Szybki wpis</span>
         {data?.energyLeft != null && (
           <span className="text-[11.5px] text-muted">
-            · energia dziś <span className="num text-fg">{money(data.energyLeft)}</span>
+            · na dziś <span className="num text-fg">{money(data.energyLeft)}</span>
           </span>
         )}
         <span className="flex-1" />
@@ -877,7 +877,7 @@ export function QuickApp() {
             <Row label="Finansuje">
               <div className="flex items-center gap-2">
                 <MemberPick data={data} value={d.memberId} onChange={(memberId) => set({ memberId })} none="— wybierz domownika —" testId="quick-financer" />
-                <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z zaliczki, resztę pokrywają osłony">
+                <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z zaliczki, resztę pokrywa bufor">
                   <input type="checkbox" checked={!!d.gift} onChange={(e) => set({ gift: e.currentTarget.checked })} data-testid="quick-gift" />
                   prezent
                 </label>
@@ -1136,7 +1136,7 @@ export function QuickApp() {
               <span className="text-muted" data-testid="quick-series">
                 {' '}
                 Dopisano: {series}
-                {data?.energyLeft != null ? ` · energia dziś ${money(data.energyLeft)}` : ''}
+                {data?.energyLeft != null ? ` · na dziś ${money(data.energyLeft)}` : ''}
               </span>
             )}
           </span>

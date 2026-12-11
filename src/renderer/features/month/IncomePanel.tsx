@@ -50,7 +50,7 @@ export function IncomePanel({ fleet, salary, testId = 'income-panel', zeroTradin
           {s.months.length < 12 && <span className="text-[11px] text-dim">Pełnych miesięcy historii: {s.months.length} – dłuższe okna liczą tyle, ile jest.</span>}
           {monthsAverage != null && (
             <span className="text-[11px] text-dim" data-testid="income-window-note">
-              „12 mies.” liczy trading netto z całego okna – dopłata do XTB pomniejsza wypłaty innych miesięcy. Średnia miesięcy jak w Bilansie paliwa (miesiąc z
+              „12 mies.” liczy trading netto z całego okna – dopłata do XTB pomniejsza wypłaty innych miesięcy. Średnia miesięcy jak w Bilansie miesiąca (miesiąc z
               dopłatą – trading 0): {zl(monthsAverage)}.
             </span>
           )}
