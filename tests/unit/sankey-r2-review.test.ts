@@ -125,7 +125,7 @@ describe('przegląd R2: kolejność i węzły Sankeya (pkt 3, 6, 9)', () => {
     // The outflows outside the income and the costs: their own source, never red, under the heading.
     expect(value(money, 'reserve-out', 'loans-out')).toBe(zl(10000))
     expect(value(money, 'reserve-out', 'transfers-out')).toBe(zl(700))
-    expect(node(money, 'reserve-out')).toMatchObject({ group: OUTSIDE_GROUP, label: 'Z osłon i kadłuba' })
+    expect(node(money, 'reserve-out')).toMatchObject({ group: OUTSIDE_GROUP, label: 'Z bufora i funduszu awaryjnego' })
     expect(node(money, 'reserve-out')!.tone).toBeUndefined()
   })
 
@@ -148,11 +148,11 @@ describe('przegląd R2: kolejność i węzły Sankeya (pkt 3, 6, 9)', () => {
 
   it('pkt 9: „Dostawy z ICTTJ (netto)” – gdy w miesiącu były dopłaty, kwota = trading netto Bilansu paliwa', () => {
     const net = flowsOf([tx('2026-09-03', zl(2000), { kind: 'trading', counterparty: 'XTB' }), tx('2026-09-10', zl(-500), { kind: 'trading', counterparty: 'XTB' }), tx('2026-09-04', zl(-100), { categoryId: CATS[0] })])
-    expect(node(net.money, 'trading')!.label).toBe('Dostawy z ICTTJ (netto)')
+    expect(node(net.money, 'trading')!.label).toBe('Wpływy z XTB (netto)')
     expect(value(net.money, 'trading')).toBe(net.fuel.trading)
     expect(net.fuel.trading).toBe(zl(1500))
     const plain = flowsOf([tx('2026-09-03', zl(2000), { kind: 'trading', counterparty: 'XTB' })])
-    expect(node(plain.money, 'trading')!.label).toBe('Dostawy z ICTTJ')
+    expect(node(plain.money, 'trading')!.label).toBe('Wpływy z XTB')
     // More top-ups than withdrawals: no delivery, the rest beyond them from the shields under the heading.
     const over = flowsOf([tx('2026-09-03', zl(500), { kind: 'trading', counterparty: 'XTB' }), tx('2026-09-10', zl(-2000), { kind: 'trading', counterparty: 'XTB' })])
     expect(node(over.money, 'trading')).toBeUndefined()

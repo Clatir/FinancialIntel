@@ -162,7 +162,7 @@ describe('odczyt folderu ICTTJ (tylko payouts/ i forecasts/, nigdy zapis)', () =
     expect(snap.entries.find((e) => e.id === '01KPAY00000000000000000007')).toMatchObject({ pool: 'current' })
     // Only the broken file is left out (before: „Pominięte pliki ICTTJ (2)” with the „bonus” one that docks).
     expect(snap.warnings.filter((w) => w.startsWith('Pominięte pliki ICTTJ'))).toEqual(['Pominięte pliki ICTTJ (1): payouts/2026/2026-10-12_01KPAY00000000000000000005.json: nieczytelny plik'])
-    expect(snap.warnings.filter((w) => w.startsWith('Wpisy ICTTJ z nieznaną pulą'))).toEqual(['Wpisy ICTTJ z nieznaną pulą (1) – FI je czyta: payouts/2026/2026-10-21_01KPAY00000000000000000007.json: nieznana pula „bonus” – dokuje zwykłą kolejnością'])
+    expect(snap.warnings.filter((w) => w.startsWith('Wpisy ICTTJ z nieznaną pulą'))).toEqual(['Wpisy ICTTJ z nieznaną pulą (1) – FI je czyta: payouts/2026/2026-10-21_01KPAY00000000000000000007.json: nieznana pula „bonus” – dzieli się zwykłą kolejnością'])
     // The older file left out, with the one FI takes (before: only the older one's path after „bierze nowszy”).
     expect(snap.warnings.find((w) => w.startsWith('Wpis ICTTJ w dwóch plikach'))).toBe(
       `Wpis ICTTJ w dwóch plikach (konflikt do rozstrzygnięcia w ICTTJ → Synchronizacja) – FI bierze nowszy, pomija: payouts/2026/2026-10-16_${W1}.json (bierze payouts/2026/2026-10-18_${W1}.json)`

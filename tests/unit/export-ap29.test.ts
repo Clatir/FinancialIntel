@@ -110,7 +110,7 @@ describe('AP-29: eksport do sumowania', () => {
     expect([row!.energy, row!.financed]).toEqual([d.energy!.budget, zl(100)])
     const csv = monthsCsv([row!]).split('\r\n')
     // The planned costs and income (przegląd N5 8, 2 N5) after them: the columns before them where they were.
-    expect(csv[0]!.endsWith(';Energia miesiąca (zł);Sfinansowane przez domowników (zł);Zaplanowane koszty – data po dziś (zł);Zaplanowane przychody – data po dziś (zł)')).toBe(true)
+    expect(csv[0]!.endsWith(';Budżet miesiąca (zł);Sfinansowane przez domowników (zł);Zaplanowane koszty – data po dziś (zł);Zaplanowane przychody – data po dziś (zł)')).toBe(true)
     expect(csv[1]!.endsWith(`;${(d.energy!.budget / 100).toFixed(2).replace('.', ',')};100,00;0,00;0,00`)).toBe(true)
     expect(monthsSheet([row!]).rows[0]!.slice(-4)).toEqual([d.energy!.budget / 100, 100, 0, 0])
   })

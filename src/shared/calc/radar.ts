@@ -116,7 +116,7 @@ export function radar(o: RadarInput): RadarItem[] {
   // The salary on the 1st of each month ahead (from the shields to the month's energy).
   for (let m = addMonths(monthOf(o.today), 1); firstDayOf(m) <= end; m = addMonths(m, 1)) {
     const salary = salaryOf(m)
-    if (salary) out.push({ key: `salary:${m}`, date: firstDayOf(m), kind: 'salary', name: 'Pensja od siebie', amount: salary, direction: 'inside', note: 'z osłon do energii miesiąca' })
+    if (salary) out.push({ key: `salary:${m}`, date: firstDayOf(m), kind: 'salary', name: 'Pensja od siebie', amount: salary, direction: 'inside', note: 'z bufora płynności do budżetu miesiąca' })
   }
   // A periodic fee due this month (F1): its cycle on the payment day of its history – once, below.
   const cycleNow = new Map((o.cargo ?? []).filter((s) => s.cycleMonths > 1 && !s.carried).map((s) => [s.containerId, s]))
@@ -132,7 +132,7 @@ export function radar(o: RadarInput): RadarItem[] {
     for (let date = nextUnpaidOf(c, o.today, tankOf?.paidDue), first = true; date <= end; date = nextPaymentOf(c, addDays(date, 1)), first = false) {
       if (!activeIn(c, date.slice(0, 7)) || (now && date.slice(0, 7) === now.due.slice(0, 7)) || planned(c.id, date.slice(0, 7))) continue
       const tank = tankOf?.amount ?? 0
-      out.push({ key: `asteroid:${c.id}:${date}`, date, kind: 'asteroid', name: c.name, amount: amountIn(c, date.slice(0, 7)), direction: 'out', note: first ? `w zbiorniku ${o.money(tank)}` : '', ref: c.id })
+      out.push({ key: `asteroid:${c.id}:${date}`, date, kind: 'asteroid', name: c.name, amount: amountIn(c, date.slice(0, 7)), direction: 'out', note: first ? `w odkładce ${o.money(tank)}` : '', ref: c.id })
     }
   }
   // The fixed fees (F1): this month's still to pay – a late one too – and each month's ahead, on its payment day.
@@ -155,7 +155,7 @@ export function radar(o: RadarInput): RadarItem[] {
   for (const s of cycleNow.values()) {
     if (s.state === 'paid' || s.planned || planned(s.containerId, monthOf(s.due)) || s.due > end) continue
     const tank = o.tanks.find((t) => t.containerId === s.containerId)?.amount ?? 0
-    const note = s.due < o.today ? lateNote(s, o.today) : `w zbiorniku ${o.money(tank)}`
+    const note = s.due < o.today ? lateNote(s, o.today) : `w odkładce ${o.money(tank)}`
     out.push({ key: `asteroid:${s.containerId}:${s.due}`, date: s.due, kind: 'asteroid', name: s.name, amount: s.amount, direction: 'out', note, ref: s.containerId, ...(s.state === 'overdue' ? { overdue: true } : {}) })
   }
   // The dues of earlier months still unpaid (D99 pkt 3, AF-50): on their day, until a payment pays them.
@@ -212,7 +212,7 @@ export function radar(o: RadarInput): RadarItem[] {
     const date = lastPaymentOf(c, o.today)
     if (!date || date > end) continue
     const monthly = monthlyWeight(c)
-    out.push({ key: `end:${c.id}:${date}`, date, kind: 'end', name: c.name, amount: null, direction: null, note: `ostatnia płatność – potem ładownia lżejsza o ${o.money(monthly)}/mies.`, ref: c.id })
+    out.push({ key: `end:${c.id}:${date}`, date, kind: 'end', name: c.name, amount: null, direction: null, note: `ostatnia płatność – potem stałe koszty niższe o ${o.money(monthly)}/mies.`, ref: c.id })
   }
   // The returns on the way (F34 – Turtle Soup „w drodze”): expected money, on its day – a late one today. No account:
   // a return is no certain payment, the balances ahead never count on it.

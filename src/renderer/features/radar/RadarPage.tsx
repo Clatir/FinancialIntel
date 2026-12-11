@@ -78,7 +78,7 @@ export function RadarPage() {
           <div className="flex min-w-0 flex-col">
             <Panel
               title="Na radarze"
-              hint={glossaryOf('Radar')}
+              hint={glossaryOf('Nadchodzące')}
               testId="radar-items"
               actions={
                 <Segmented

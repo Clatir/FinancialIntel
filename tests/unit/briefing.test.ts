@@ -45,7 +45,7 @@ describe('odprawa (spec: „Rytuały”, Daily Bias)', () => {
     const items = briefing({ fleet: f, containers: [oc, netflix], imports: [{ name: 'mBank', last: '2026-10-12T10:00:00.000Z' }], lastConfirmation: '2026-10-15', label: (id) => (id === AUTO ? 'Auto' : id) })
     expect(items.map((i) => [i.kind, i.level, i.text])).toEqual([
       ['alarm', 'yellow', 'Koperta Auto ponad limit o 50,00 zł.'],
-      ['asteroid', 'info', 'Asteroida: OC za 12 dni – 1 240,00 zł, w zbiorniku 0,00 zł.'],
+      ['asteroid', 'info', 'Opłata okresowa: OC za 12 dni – 1 240,00 zł, w odkładce 0,00 zł.'],
       ['import', 'info', 'mBank: ostatni import 5 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV).']
     ])
     // Never confirmed, never imported: both asked.
@@ -59,6 +59,6 @@ describe('odprawa (spec: „Rytuały”, Daily Bias)', () => {
     expect(briefing({ fleet: f, containers: [], imports: [{ name: 'mBank', last: '2026-10-13T22:30:00.000Z' }], lastConfirmation: '2026-10-15', label: () => '' }).filter((i) => i.kind === 'import')).toEqual([])
     // The hidden amounts (Ctrl+$): the bridge and the notifications get the texts masked.
     const masked = briefing({ fleet: f, containers: [oc], imports: [], lastConfirmation: '2026-10-15', label: (id) => (id === AUTO ? 'Auto' : id), money: () => '••• zł' })
-    expect(masked.map((i) => i.text)).toEqual(['Koperta Auto ponad limit o ••• zł.', 'Asteroida: OC za 12 dni – ••• zł, w zbiorniku ••• zł.'])
+    expect(masked.map((i) => i.text)).toEqual(['Koperta Auto ponad limit o ••• zł.', 'Opłata okresowa: OC za 12 dni – ••• zł, w odkładce ••• zł.'])
   })
 })

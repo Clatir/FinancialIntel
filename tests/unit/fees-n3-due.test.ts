@@ -51,7 +51,7 @@ describe('AP-10: jeden termin opłaty w odprawie, w Ładowni i na Radarze (AF-15
     const paid = ['2025-11-15', '2026-02-15', '2026-05-15', '2026-08-15'].map((d) => pay(tax, d))
     const r = asteroids([tax], paid, '2026-11-03', '2026-11-03T12:00:00+01:00')
     expect(r.radar[0]).toBe('2026-11-15')
-    expect(r.brief).toEqual(['Asteroida: Podatek od nieruchomości za 12 dni – 150.00 zł, w zbiorniku 150.00 zł.'])
+    expect(r.brief).toEqual(['Opłata okresowa: Podatek od nieruchomości za 12 dni – 150.00 zł, w odkładce 150.00 zł.'])
   })
 
   it('termin w następnym miesiącu na dniu z historii: 25.10 odprawa i Radar mówią 25.11 (nie 06.11 z kontenera)', () => {
@@ -60,7 +60,7 @@ describe('AP-10: jeden termin opłaty w odprawie, w Ładowni i na Radarze (AF-15
     expect(r.radar).toEqual(['2026-11-25'])
     expect(r.brief).toEqual([])
     // Ten days later the same due: 14 days ahead.
-    expect(asteroids([oc], [pay(oc, '2025-11-25')], '2026-11-11', '2026-11-11T12:00:00+01:00').brief).toEqual(['Asteroida: OC samochodu za 14 dni – 1240.00 zł, w zbiorniku 1240.00 zł.'])
+    expect(asteroids([oc], [pay(oc, '2025-11-25')], '2026-11-11', '2026-11-11T12:00:00+01:00').brief).toEqual(['Opłata okresowa: OC samochodu za 14 dni – 1240.00 zł, w odkładce 1240.00 zł.'])
   })
 
   it('W2 (T376): dzień ustawiony w polu „Płatność” po płatnościach (dueAt) wygrywa z historią – 06.11 wszędzie', () => {
@@ -68,7 +68,7 @@ describe('AP-10: jeden termin opłaty w odprawie, w Ładowni i na Radarze (AF-15
     const r = asteroids([oc], [pay(oc, '2025-11-25')], '2026-11-03', '2026-11-03T12:00:00+01:00')
     expect(r.cargo.map((s) => [s.due, s.dayFrom])).toEqual([['2026-11-06', 'set']])
     expect(r.radar).toEqual(['2026-11-06'])
-    expect(r.brief).toEqual(['Asteroida: OC samochodu za 3 dni – 1240.00 zł, w zbiorniku 1240.00 zł.'])
+    expect(r.brief).toEqual(['Opłata okresowa: OC samochodu za 3 dni – 1240.00 zł, w odkładce 1240.00 zł.'])
     // The payments from that day on say its day again.
     const linked = [{ id: 'a', date: '2025-11-25', amount: zl(1240), accountId: MBANK_ACCOUNT_ID }, { id: 'b', date: '2026-11-09', amount: zl(1240), accountId: MBANK_ACCOUNT_ID }]
     expect(paymentDay(oc, linked, '2026-12')).toEqual({ day: 9, dayFrom: 'history' })

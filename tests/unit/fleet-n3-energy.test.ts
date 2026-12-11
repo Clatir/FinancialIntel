@@ -140,8 +140,8 @@ describe('AP-13: energia dziś nie większa niż energia miesiąca (T371)', () =
   it('„Skąd ta liczba?”, powiadomienie i podgląd zmian zbiorczych mówią tę samą liczbę z powodem', () => {
     const s = partialSalary()
     const lines = energyWhy(s.daily!, s.month)
-    expect(lines.at(-1)).toEqual({ label: 'Energia dziś', amount: 0, total: true })
-    expect(lines.find((l) => l.label.startsWith('Energia miesiąca'))).toEqual({ label: 'Energia miesiąca (pensja do wydania) – pensja częściowa', amount: 0 })
+    expect(lines.at(-1)).toEqual({ label: 'Na dziś', amount: 0, total: true })
+    expect(lines.find((l) => l.label.startsWith('Budżet miesiąca'))).toEqual({ label: 'Budżet miesiąca (pensja do wydania) – pensja częściowa', amount: 0 })
     expect(lines.find((l) => l.label === 'Przydział po dzisiejszych wydatkach')?.amount).toBe(7142)
     const notices = dueNotices({
       fleet: s,
@@ -154,7 +154,7 @@ describe('AP-13: energia dziś nie większa niż energia miesiąca (T371)', () =
       time: '12:00',
       opened: true
     })
-    expect(notices.find((n) => n.tag === 'briefing')?.body).toContain('Energia dziś: 0.00 zł')
+    expect(notices.find((n) => n.tag === 'briefing')?.body).toContain('Na dziś: 0.00 zł')
     expect(notices.find((n) => n.key === `low:daily:${s.today}`)?.body).toBe('Zostało 0.00 zł z 71.42 zł – pensja częściowa.')
     // A bulk change (F11) that adds 600 zł of salary-free spending changes nothing of today's (0 → 0 – no line).
     expect(effectOf(s, partialSalary(undefined, [tx('2026-11-02', -zl(600), { categoryId: HOME })])).energy).toBeNull()

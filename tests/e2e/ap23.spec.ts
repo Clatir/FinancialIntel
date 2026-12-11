@@ -61,7 +61,7 @@ test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownicze
     expect(leaks).toEqual([])
     await page.getByTestId('nav-bridge').click()
     // Stan okrętu: each line says what it is on hover (PR sp. 4, MO.33).
-    await expect(page.locator('[title^="Osłony – "]').first()).toBeVisible()
+    await expect(page.locator('[title^="Bufor płynności – "]').first()).toBeVisible()
     await expect(page.locator('[title^="Układy gwiezdne – "]').first()).toBeVisible()
     // The ship's class is gone with the game's layer (B3, T732).
     await expect(page.locator('[title^="Klasa okrętu – "]')).toHaveCount(0)

@@ -112,8 +112,8 @@ export const deliveryDay = (d: Pick<Delivery, 'date' | 'transaction'>): string =
  */
 export function dockedText(d: Pick<Delivery, 'state' | 'amount'>, tx: Pick<Transaction, 'amount'> | null, onWallet: boolean, money: (grosze: number) => string): string {
   const amount = tx ? Math.abs(tx.amount) : d.amount
-  if (d.state === 'docked') return `Zmieniono podział dostawy ${money(amount)}.`
-  return `Zadokowano ${money(amount)}${onWallet ? ' na Portfelu XTB' : ''}.`
+  if (d.state === 'docked') return `Zmieniono podział wpływu ${money(amount)}.`
+  return `Podzielono ${money(amount)}${onWallet ? ' na Portfelu XTB' : ''}.`
 }
 
 /**

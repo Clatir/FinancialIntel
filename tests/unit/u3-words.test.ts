@@ -27,7 +27,7 @@ describe('U3: słowa finansowania domownika', () => {
     expect(financerOptionLabel('Tata', { gift: false })).toBe('kupione dla: Tata (odda)')
     expect(financerOptionLabel('Tata', { gift: true })).toBe('prezent dla: Tata')
     expect(financerOptionLabel('Tata', { gift: false, back: true })).toBe('zakup: Tata')
-    expect(financerOptionLabel('Tata', { gift: true, back: true })).toBe('prezent dla: Tata (zwrot do osłon)')
+    expect(financerOptionLabel('Tata', { gift: true, back: true })).toBe('prezent dla: Tata (zwrot do bufora)')
     expect(financerOptionLabel('Tata', { gift: true, compact: true })).toBe('Tata – prezent')
   })
 

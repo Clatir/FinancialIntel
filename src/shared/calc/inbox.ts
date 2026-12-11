@@ -27,9 +27,9 @@ export type InboxKind = 'dock' | 'firewall' | 'loot' | 'fees' | 'folder' | 'unca
 export const INBOX_KINDS: readonly InboxKind[] = ['dock', 'firewall', 'loot', 'fees', 'folder', 'uncategorized', 'duplicates', 'returned', 'transfers', 'corrections', 'anomalies', 'repayments', 'advances', 'refunds', 'returns', 'cargo', 'balances']
 
 export const INBOX_TITLE: Record<InboxKind, string> = {
-  dock: 'Dokowanie',
+  dock: 'Podział wpływu',
   firewall: 'Firewall',
-  loot: 'Łupy',
+  loot: 'Nadwyżka miesiąca',
   fees: 'Zaległe opłaty',
   folder: 'Folder danych',
   uncategorized: 'Bez kategorii',
@@ -37,12 +37,12 @@ export const INBOX_TITLE: Record<InboxKind, string> = {
   returned: 'Wróciły po usunięciu',
   transfers: 'Przelewy między kontami',
   corrections: 'Podwójne korekty',
-  anomalies: 'Nieznane sygnały',
+  anomalies: 'Nietypowe operacje',
   repayments: 'Zwroty do przypisania',
   advances: 'Zaliczki przy długu',
   refunds: 'Do zwrotu',
   returns: 'Zwroty w drodze',
-  cargo: 'Ładownia',
+  cargo: 'Stałe koszty',
   balances: 'Salda kont'
 }
 
@@ -215,7 +215,7 @@ export function inboxItems(o: InboxInput): InboxItem[] {
     for (const d of o.deliveries) {
       if (d.state !== 'pending') continue
       const line = deliveryItem(d, o.today, zl, againstFirewall(o.alarms ?? [], d))
-      if (line) out.push({ kind: 'dock', key: `dock:${d.key}`, ref: d.key, text: line.text, action: 'Zadokuj' })
+      if (line) out.push({ kind: 'dock', key: `dock:${d.key}`, ref: d.key, text: line.text, action: 'Podziel' })
     }
   // A top-up of XTB against the firewall found only in the bank (DO sp. 12): confirmed here – the violation stays.
   if (o.started)
@@ -224,16 +224,16 @@ export function inboxItems(o: InboxInput): InboxItem[] {
         kind: 'firewall',
         key: `firewall:${t.txId}`,
         ref: t.txId,
-        text: `Dopłata do XTB ${zl(t.amount)} z ${dm(t.date)} wbrew rozkazowi firewall (osłony albo kadłub niepełne) – potwierdź, że to Twoja decyzja.`,
+        text: `Dopłata do XTB ${zl(t.amount)} z ${dm(t.date)} wbrew regule firewall (bufor albo fundusz awaryjny niepełne) – potwierdź, że to Twoja decyzja.`,
         action: 'Potwierdź'
       })
   if (o.started && o.loot.month && o.loot.amount > 0)
-    out.push({ kind: 'loot', key: `loot:${o.loot.month}`, text: `Łupy z poprzedniego miesiąca: ${zl(o.loot.amount)} – podział do 7. dnia, potem trafią do osłon.`, action: 'Plan miesiąca' })
+    out.push({ kind: 'loot', key: `loot:${o.loot.month}`, text: `Nadwyżka z poprzedniego miesiąca: ${zl(o.loot.amount)} – podział do 7. dnia, potem trafi do bufora płynności.`, action: 'Plan miesiąca' })
   // The fees overdue (UX-31, D106 pkt 5): one report a container – its dues of the fees' state, never a rule of their own.
   if (o.started)
     for (const f of lateFees(o.fees ?? [])) {
       const settle = f.dues.filter((s) => s.carried).at(-1)?.due
-      out.push({ kind: 'fees', key: `fees:${f.containerId}`, ref: f.containerId, text: lateFeeText(f, zl, o.today), action: 'Pokaż w Ładowni', ...(settle ? { due: settle } : {}) })
+      out.push({ kind: 'fees', key: `fees:${f.containerId}`, ref: f.containerId, text: lateFeeText(f, zl, o.today), action: 'Pokaż w Stałych kosztach', ...(settle ? { due: settle } : {}) })
     }
   if (o.conflicts || o.problems) {
     const parts = [
@@ -359,9 +359,9 @@ export function inboxItems(o: InboxInput): InboxItem[] {
   // The cargo hold's watch (F9): a new price to take or refuse, a container to drop or keep.
   for (const p of o.cargo?.prices ?? []) {
     const c = o.cargo!.containers.find((x) => x.id === p.containerId)
-    if (c) out.push({ kind: 'cargo', key: p.key, ref: p.containerId, text: `${p.to > p.from ? 'Cięższy' : 'Lżejszy'} niż w manifeście – ${priceText(p, c, zl)}.`, action: 'Zaktualizuj w Ładowni' })
+    if (c) out.push({ kind: 'cargo', key: p.key, ref: p.containerId, text: `Stała opłata ${p.to > p.from ? 'wyższa' : 'niższa'} niż zapisana – ${priceText(p, c, zl)}.`, action: 'Zaktualizuj w Stałych kosztach' })
   }
-  for (const d of o.cargo?.dead ?? []) out.push({ kind: 'cargo', key: d.key, ref: d.containerId, text: deadText(d), action: 'Pokaż w Ładowni' })
+  for (const d of o.cargo?.dead ?? []) out.push({ kind: 'cargo', key: d.key, ref: d.containerId, text: deadText(d), action: 'Pokaż w Stałych kosztach' })
   for (const a of o.confirmations) {
     const since = a.last ?? a.opened
     if (!since) continue

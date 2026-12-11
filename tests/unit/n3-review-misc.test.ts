@@ -170,7 +170,7 @@ describe('12: „Skąd ta liczba?” energii dziś sumuje się przy zwrocie dawn
     const lines = energyWhy({ limit: zl(3100), spentBefore: zl(1000), spentToday: zl(30), base: zl(100), allowance: zl(100), left: zl(70), daysLeft: 21, returned: zl(50), returnedBy: { '': zl(50) }, energy: zl(70), cap: null, days: [] }, '2026-11')
     const from = lines.findIndex((l) => l.label === 'Przydział na dziś')
     const total = lines.at(-1)!
-    expect(total).toEqual({ label: 'Energia dziś', amount: zl(70), total: true })
+    expect(total).toEqual({ label: 'Na dziś', amount: zl(70), total: true })
     const added = lines.slice(from, -1).filter((l) => !l.aside)
     expect(added.reduce((a, l) => a + (l.amount ?? 0), 0)).toBe(total.amount)
     expect(lines.find((l) => l.label.startsWith('Zwroty dziś'))).toMatchObject({ amount: zl(50), aside: true })

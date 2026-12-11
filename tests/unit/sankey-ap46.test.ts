@@ -126,7 +126,7 @@ describe('AP-46: Sankey miesiąca – liczby debriefingu i Bilansu paliwa (T490)
     // The fuel balance: what the month added to the ship.
     expect(value(flows, MONTH_NODE, 'ship') - value(flows, 'reserve', MONTH_NODE)).toBe(fuel.balance)
     expect(fuel.balance).toBeGreaterThan(0)
-    expect(node(flows, 'ship')).toMatchObject({ label: 'Dołożone do okrętu', tone: 'up' })
+    expect(node(flows, 'ship')).toMatchObject({ label: 'Nadwyżka miesiąca', tone: 'up' })
     // Each category as the debriefing's row, under its envelope's heading.
     const food = brief.envelopes.find((e) => e.categoryId === FOOD)!
     expect(value(flows, MONTH_NODE, `cat:${FOOD}`)).toBe(food.spent)

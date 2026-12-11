@@ -104,7 +104,7 @@ export function StarMapPage() {
           <div className="flex min-w-0 flex-col">
             <Panel
               title="Kolejność wypełniania"
-              hint={glossaryOf('Mapa gwiezdna')}
+              hint={glossaryOf('Cele')}
               testId="starmap-goals"
               actions={
                 <button

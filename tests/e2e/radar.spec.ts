@@ -166,7 +166,7 @@ test('Radar: zaległe terminy jednego kontenera jednym wierszem, jak w odprawie;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768))
     // The briefing's line of the rent – the Radar says the same.
     await expect(page.locator('[data-testid="briefing-item"][data-kind="cargo"]').filter({ hasText: 'Czynsz' })).toHaveText(
-      `Kontener niezaładowany – Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
+      `Stała opłata niezapłacona – Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
     )
     await page.keyboard.press('Control+7')
     await expect(page.getByTestId('page-radar')).toBeVisible()

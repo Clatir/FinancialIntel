@@ -58,13 +58,13 @@ export const BRIEFING_FROM = '07:00'
 export const RADAR_FROM = '09:00'
 
 const RADAR_TITLE: Partial<Record<RadarItem['kind'], string>> = {
-  asteroid: 'Asteroida dziś',
+  asteroid: 'Opłata okresowa dziś',
   fixed: 'Opłata stała dziś',
   installment: 'Rata pożyczki dziś',
   repayment: 'Spłata pożyczki dziś',
   pit38: 'PIT-38 – termin',
-  plan: 'Boja na kursie dziś',
-  end: 'Koniec kontenera',
+  plan: 'Pozycja planowana dziś',
+  end: 'Koniec stałej opłaty',
   return: 'Zwrot w drodze – termin'
 }
 
@@ -104,15 +104,15 @@ export function plannedNotices(o: PlanInput): PlannedNotice[] {
   const briefingAt = morningAt(quiet, p.briefingTime ?? BRIEFING_FROM)
   for (let d = o.today; d <= last; d = addDays(d, 1)) {
     // The morning briefing after the quiet hours (the first opening after them shows it in the app too – one key).
-    if (p.briefing) add({ key: `briefing:${d}`, date: d, time: briefingAt, tag: 'briefing', title: 'Odprawa poranna', body: 'Energia dnia, alarmy i odprawa – Mostek.' })
+    if (p.briefing) add({ key: `briefing:${d}`, date: d, time: briefingAt, tag: 'briefing', title: 'Podsumowanie dnia', body: 'Budżet na dziś, ostrzeżenia i podsumowanie dnia – Pulpit.' })
     if (p.evening && !(d === o.today && o.evening?.done))
-      add({ key: `evening:${d}`, date: d, time: eveningAt(p.eveningTime, quiet), tag: 'evening', title: 'Raport wachty dnia', body: eveningText(null) })
+      add({ key: `evening:${d}`, date: d, time: eveningAt(p.eveningTime, quiet), tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(null) })
   }
   const morning = morningAt(quiet, RADAR_FROM)
   for (const it of o.items) {
     if (it.date < o.today || it.date > last || it.overdue || !radarWanted(it.kind, p)) continue
     const amount = it.amount != null ? ` · ${o.money(it.amount)}` : ''
-    add({ key: `planned:${it.key}`, date: it.date, time: morning, tag: 'radar', title: RADAR_TITLE[it.kind] ?? 'Radar', body: `${it.name}${amount}${it.note ? ` – ${it.note}` : ''}` })
+    add({ key: `planned:${it.key}`, date: it.date, time: morning, tag: 'radar', title: RADAR_TITLE[it.kind] ?? 'Nadchodzące', body: `${it.name}${amount}${it.note ? ` – ${it.note}` : ''}` })
   }
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(0, PLANNED_MAX)
 }

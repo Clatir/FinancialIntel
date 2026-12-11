@@ -137,7 +137,7 @@ describe('każde pole każdego wpisu ma polską nazwę (AP-27, T430)', () => {
     expect(fieldLabel(['settings', 'household', 'members', '#m1', 'opening', 'owed'])).toBe('Domownicy – saldo na start – do oddania')
     expect(fieldLabel(['days', '2026-11-03', 'status'])).toBe('Dni – 03.11.2026 – stan')
     expect(fieldLabel(['ictj', 'amount'])).toBe('Cel z ICTTJ – kwota')
-    expect(fieldLabel(['amountAt'])).toBe('Masa od dnia')
+    expect(fieldLabel(['amountAt'])).toBe('Kwota od dnia')
     // A newer version's key: as it is (nothing to name it by) – never a crash.
     expect(fieldLabel(['settings', 'futureThing'])).toBe('Ustawienia – futureThing')
   })

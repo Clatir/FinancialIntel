@@ -463,7 +463,7 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
 function DailyPanel({ fleet }: { fleet: FleetState }) {
   const d = fleet.daily
   return (
-    <Panel title="Dzienny przydział" hint={glossaryOf('Energia')} testId="month-daily">
+    <Panel title="Dzienny przydział" hint={glossaryOf('Budżet miesiąca')} testId="month-daily">
       {!d ? (
         <Empty>Bez planu tego miesiąca nie ma przydziału – wpisz pensję i koperty codzienne.</Empty>
       ) : (

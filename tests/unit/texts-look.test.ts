@@ -76,8 +76,8 @@ describe('teksty (1.6.6, N31, N33, N61, N72)', () => {
   it('alarmy z prawdziwą nazwą obok metafory (D34)', () => {
     type A = Parameters<typeof alarmText>[0]
     const text = (kind: string, amount: number) => alarmText({ kind, date: '2026-10-10', amount } as unknown as A, () => '', zl)
-    expect(text('salary-from-hull', 50000)).toMatch(/kadłuba \(funduszu awaryjnego\).*osłonach \(buforze na pensje\)/)
-    expect(text('cargo-over', 150000)).toMatch(/stałe koszty 1\s500,00 zł\/mies\./)
+    expect(text('salary-from-hull', 50000)).toMatch(/funduszu awaryjnego.*buforze płynności/)
+    expect(text('cargo-over', 150000)).toMatch(/Stałe koszty \(1\s500,00 zł\/mies\.\) ponad limitem/)
     expect(text('correction', 1200)).toMatch(/^Rozbieżność salda: korekta 12,00 zł/)
     expect(text('salary-above-income', 1000)).toMatch(/do 6 ostatnich mies\./)
   })
@@ -94,6 +94,6 @@ describe('teksty (1.6.6, N31, N33, N61, N72)', () => {
 
   it('menu „Układ”: strony po polsku – także kreator i meldunki', () => {
     expect(PAGE_LABELS.wizard).toBe('Kreator startu')
-    expect(PAGE_LABELS.inbox).toBe('Meldunki')
+    expect(PAGE_LABELS.inbox).toBe('Powiadomienia')
   })
 })

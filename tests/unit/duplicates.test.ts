@@ -110,7 +110,7 @@ describe('duplikaty zapisanych operacji (D77)', () => {
     expect(mergeDuplicate(categorized, [newer], 'same-row', NOW).bank?.pending).toBe(false)
     const dock = (transactionId: string) => dockingSchema.parse({ schemaVersion: SCHEMA_VERSION, id: id(), createdAt: NOW, updatedAt: NOW, date: '2026-10-11', transactionId })
     expect(findDuplicates([older, newer], [dock(older.id)])[0]?.keep).toBe(older.id)
-    expect(findDuplicates([older, newer], [dock(older.id), dock(newer.id)])[0]?.blocked).toMatch(/zadokowane/)
+    expect(findDuplicates([older, newer], [dock(older.id), dock(newer.id)])[0]?.blocked).toMatch(/podzielone/)
   })
 
   it('każda strona najwyżej raz: dwa wpisy ręczne, jedna operacja banku – bliższy dzień', () => {
