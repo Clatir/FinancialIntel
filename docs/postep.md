@@ -91,9 +91,14 @@ wydaniem na GitHubie), jedna wersja (1.25.0). 12:41: równolegle, ale jakość p
 | W2 | skorupa komputera: menu boczne 224 px, pasek górny (tytuł z datą, ‹ miesiąc ›, szukaj z Ctrl K, „Nowa operacja”), stan zapisu, przycisk konta | `wykonawca-sonnet` · high | T748–T751 | W1 |
 | W3 | Pulpit, Operacje, Plan miesiąca według zrzutów | `wykonawca-sonnet` · high | T752–T757 | W1 |
 | W4 | pozostałe ekrany, okna, paleta, toasty, banery, wykresy – te same tokeny i zasady | `wykonawca-sonnet` · high | T758–T763 | W1 |
+| B5 | bez języka ICT: teksty `src/shared`, `ICT_GLOSSARY`, F1, poprawki E2E po nazwach grupy 1, test „bez słów gry i ICT” | `wykonawca-sonnet` · high | T770–T774 | W2 |
 | W5 | iPhone: duży tytuł, karty, dolny pasek (Pulpit, Operacje, Plan, Rezerwy → Cele, Więcej), „+” | `wykonawca-opus` · xhigh | T764–T769 | W2–W4 |
 
-Zasady: `data-testid` i teksty bez zmian; nazwy klas Tailwinda zostają (zmieniają się wartości); bez cieni,
+**Język ICT też znika (D117, prośba 11.12 13:49):** odpowiedniki w D117 (`docs/decyzje.md`). Krok B5 (`src/shared`,
+`ICT_GLOSSARY`, wywołania `ictOf`, F1 `ShortcutsHelp`, testy) – `wykonawca-sonnet`, T770–T774; W3 i W4 zmieniają terminy
+ICT w swoich plikach ekranów. „Dziennik zakupów” (wcześniejszy wybór) → „Plan czy impuls”.
+
+Zasady: `data-testid` i teksty bez zmian (poza D113 / D117); nazwy klas Tailwinda zostają (zmieniają się wartości); bez cieni,
 gradientów, wersalików, emoji; fokus 2 px akcentem; animacje 120–160 ms z `prefers-reduced-motion`; kontrast tekstu
 ≥ 4,5 : 1 (`antislop-human/contrast-check.py`). Zrzuty Playwright 1280×900 i 390×844, oba tryby, obok zrzutów 6a.
 

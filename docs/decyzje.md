@@ -555,3 +555,12 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
 - **D116** (11.12.2026) Własny wygląd FI – styl 6a „Koperty, dopracowane” (`/redesign/6a/` w plikach projektu): zielony
   akcent, Inter 400 / 600, menu boczne, bez cieni i gradientów. Zastępuje „Wygląd jak w ICT Trade Journal” (D33 cz. 1);
   ICTTJ bez zmian, granica danych i przenoszenie modułów z ICTTJ też. (Grupa 2.)
+- **D117** (11.12.2026, użytkownik w wątku redesignu: „język ICT też ma zniknąć”) Bez języka ICT w interfejsie – zmienia
+  D113 (terminy ICT w Analizach miały zostać) i D33 cz. 2 (ICT jako warstwa analiz). `ICT_GLOSSARY`, dział „Terminy
+  ICT” w F1 i terminy w ekranach znikają; F1 ma jeden słownik zwykłych pojęć. Odpowiedniki: Daily Bias → Ocena dnia
+  (dobry / spokojny / trudny), Killzones → Kiedy wydajesz najwięcej, BOS / CHoCH → Nowy szczyt / Zmiana kierunku, FVG →
+  Plan a wykonanie, Order Block → Stałe koszty, Premium / Discount → Tempo wydatków (szybciej / wolniej niż mija
+  miesiąc), DOL → Następny cel do zasilenia, Judas Swing → Zakup impulsowy, Turtle Soup → Zwrot towaru, Silver Bullet
+  i Liquidity sweep – usunięte; pule ICTTJ „Zwrot do masy” → Dopłata do konta maklerskiego, „Nadwyżki w masie” →
+  Nadwyżka z konta maklerskiego; „Dziennik kapitański” → Plan czy impuls; podział łupów → podział nadwyżki. Połączenie
+  z ICTTJ (odczyt folderu, pule, podział wypłat) bez zmian.
