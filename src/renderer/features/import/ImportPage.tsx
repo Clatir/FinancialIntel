@@ -37,7 +37,7 @@ import { addMemberFromBank, useMembers } from '../household/actions'
 import { showFilter } from '../operations/state'
 import { CashOffer } from './cash'
 import { CsvSetupPanel } from './CsvSetup'
-import { imageOfPaste, isImageFile, openScreenFile } from './screen'
+import { imageOfPaste, openDroppedFile, openScreenFile } from './screen'
 import { ScreenProgress, ScreenReview } from './ScreenReview'
 import { ShareEditor, shareNames } from '../household/ShareEditor'
 import { financeLabelInline } from '../household/financeWords'
@@ -57,7 +57,6 @@ import {
   decideGroup,
   deletedUnreadWarning,
   decideNewMember,
-  dropImportFile,
   editCsvMapping,
   hintable,
   IMPORT_BUSY,
@@ -202,8 +201,8 @@ function FilePanel() {
     setOver(false)
     const f = e.dataTransfer.files[0]
     if (!f) return
-    // An image is a screenshot (D118): recognized, its rows checked; any other file is a bank's (B93, B94).
-    void isImageFile(f).then((image) => (image ? openScreenFile(f) : dropImportFile(f)))
+    // An image is a screenshot (D118): recognized, its rows checked; any other file – one that cannot be read too – is a bank's (B93, B94, T815).
+    void openDroppedFile(f)
   }
   const importable = accounts.filter((a) => !a.archived)
   return (
@@ -326,7 +325,8 @@ function Summary() {
   const { plan, choices } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices })))
   const otherText = useOtherFormat(plan)
   if (!plan) return null
-  const { created, merged, sides, removed, moved, known, settle, settledFlags, restored, excluded, copies, nothing } = previewCounts(plan, choices)
+  const { created, merged, sides, removed, moved, known, settle, settledFlags, restored, maybe, excluded, copies, nothing } = previewCounts(plan, choices)
+  const maybes = plan.rows.filter((p) => p.status === 'maybe').length
   const deleted = plan.rows.filter((p) => p.status === 'deleted')
   const elsewhere = plan.rows.filter((p): p is Extract<RowPlan, { status: 'elsewhere' }> => p.status === 'elsewhere')
   const otherFormat = plan.rows.filter((p) => p.status === 'known' && p.other).length
@@ -335,7 +335,7 @@ function Summary() {
     <Panel title="Podgląd">
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-summary">
         <DeletedUnread />
-        {nothing && known > 0 && (
+        {nothing && known > 0 && !maybe && (
           <div className="rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-already">
             {plan.format === 'zrzut' ? 'Wszystkie operacje z tego zrzutu ekranu są już w budżecie.' : 'Wszystkie operacje z tego pliku są już w budżecie – ten plik (albo okres) był już zaimportowany.'}
           </div>
@@ -397,6 +397,16 @@ function Summary() {
               </span>
             </>
           )}
+          {maybes > 0 && (
+            <>
+              <span className="text-muted" title="Ten sam dzień, nazwa i kwota co operacja z innego zrzutu ekranu – sprawdź je w „Dopasowaniach”; zaznaczone wejdą jako nowe.">
+                może już w budżecie (do sprawdzenia)
+              </span>
+              <span className="num text-right text-warn" data-testid="import-count-maybe">
+                {maybe}
+              </span>
+            </>
+          )}
           {deleted.length > 0 && (
             <>
               <span className="text-muted">usunięte przez Ciebie wcześniej (pominięte)</span>
@@ -435,8 +445,8 @@ const PAGE = 100
 function MatchesPanel() {
   const { plan, choices, file } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices, file: s.file })))
   // Each list its own page, from the first one again with another file.
-  const [limits, setLimits] = useState({ merges: PAGE, sides: PAGE, deleted: PAGE })
-  useEffect(() => setLimits({ merges: PAGE, sides: PAGE, deleted: PAGE }), [file])
+  const [limits, setLimits] = useState({ merges: PAGE, sides: PAGE, deleted: PAGE, maybe: PAGE })
+  useEffect(() => setLimits({ merges: PAGE, sides: PAGE, deleted: PAGE, maybe: PAGE }), [file])
   const cats = useCategories()
   const accounts = useAccounts()
   const members = useMembers()
@@ -448,6 +458,7 @@ function MatchesPanel() {
   const sides = plan.rows.filter((p): p is Extract<RowPlan, { status: 'merge' }> => p.status === 'merge' && !!p.side)
   const settles = plan.rows.filter((p): p is Extract<RowPlan, { status: 'settle' }> => p.status === 'settle')
   const deleted = plan.rows.filter((p): p is Extract<RowPlan, { status: 'deleted' }> => p.status === 'deleted')
+  const maybes = plan.rows.filter((p): p is Extract<RowPlan, { status: 'maybe' }> => p.status === 'maybe')
   const elsewhere = plan.rows.filter((p): p is Extract<RowPlan, { status: 'elsewhere' }> => p.status === 'elsewhere')
   const withCopy = plan.rows.filter((p): p is Extract<RowPlan, { status: 'known' }> => p.status === 'known' && !!p.copy)
   const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? '?'
@@ -458,7 +469,7 @@ function MatchesPanel() {
     const c = choices.rows[p.key] ?? choices.groups[p.planned.group] ?? choiceOf(p.planned.decision)
     return choiceText(c, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)
   }
-  if (!merges.length && !sides.length && !settles.length && !plan.vanished.length && !deleted.length && !elsewhere.length && !withCopy.length) return null
+  if (!merges.length && !sides.length && !settles.length && !plan.vanished.length && !deleted.length && !maybes.length && !elsewhere.length && !withCopy.length) return null
   return (
     <Panel title="Dopasowania">
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-matches">
@@ -610,6 +621,29 @@ function MatchesPanel() {
                 </span>
               </div>
             ))}
+          </div>
+        )}
+        {maybes.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <span className="label">Może już są w budżecie ({maybes.length})</span>
+            <p className="text-[12px] text-dim">
+              Ten sam dzień, nazwa i kwota co operacja z innego zrzutu ekranu, a żaden z tych zrzutów nie pokazuje całego dnia – to ta sama operacja albo druga
+              taka sama (np. dwa bilety). Nie wejdą; zaznacz te, które są nowe.
+            </p>
+            {maybes.slice(0, limits.maybe).map((p) => (
+              <label key={p.key} className="flex items-center gap-2" data-testid="import-maybe">
+                <input type="checkbox" checked={!!choices.restoreDeleted[p.key]} onChange={(e) => setRestoreDeleted(p.key, e.currentTarget.checked)} data-testid="import-maybe-take" />
+                <span className="min-w-0 flex-1 truncate">
+                  {p.row.counterparty || p.row.description} {fullDay(p.row.date)}
+                  <span className="text-dim">
+                    {' '}
+                    ⟷ w budżecie: {p.tx.counterparty || '(bez kontrahenta)'} {fullDay(p.tx.date)}
+                  </span>
+                </span>
+                <span className="num">{signedPln(p.row.amount)}</span>
+              </label>
+            ))}
+            <ShowMore page={PAGE} shown={limits.maybe} total={maybes.length} onMore={() => setLimits((l) => ({ ...l, maybe: l.maybe + PAGE }))} testId="import-maybe-more" />
           </div>
         )}
         {deleted.length > 0 && (

@@ -54,30 +54,65 @@ function ocrUrl(name: string): string {
   return new URL(`${OCR_DIR}/${name}`, document.baseURI).href
 }
 
+/**
+ * The Web Worker Tesseract spawns in `start` (`spawnWorker` – `new Worker(workerPath)`, at once in `createWorker`'s call,
+ * before its first wait): kept, so a start that fails ends it (T815) – Tesseract's own promise then never settles and
+ * never gives its worker, and each try would leave one more alive (some 100 MB each).
+ */
+function spawnedBy<T>(start: () => T): { result: T; spawned: Worker | null } {
+  const Native = globalThis.Worker
+  if (typeof Native !== 'function') return { result: start(), spawned: null }
+  let spawned: Worker | null = null
+  globalThis.Worker = class extends Native {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options)
+      spawned ??= this
+    }
+  }
+  try {
+    const result = start()
+    return { result, spawned }
+  } finally {
+    globalThis.Worker = Native
+  }
+}
+
 function startWorker(): Promise<TessWorker> {
   return new Promise<TessWorker>((resolve, reject) => {
     let started = false
+    let spawned: Worker | null = null
+    let failed = false
     const fail = (e: unknown) => {
+      if (started || failed) return
+      failed = true
+      // The worker that would not start goes now – the next image starts a new one.
+      spawned?.terminate()
       // A worker's file not loaded tells no reason (its `error` event has no message).
-      if (!started) reject(new Error(`${START_FAILED}: ${errorText(e, 'nie wczytano jego plików')}.`))
+      reject(new Error(`${START_FAILED}: ${errorText(e, 'nie wczytano jego plików')}.`))
     }
-    createWorker('pol', 1, {
-      workerPath: ocrUrl(OCR_FILES.worker),
-      corePath: ocrUrl(hasSimd() ? OCR_FILES.coreSimd : OCR_FILES.core),
-      langPath: ocrUrl('').replace(/\/$/, ''),
-      gzip: true,
-      // A worker of the file itself – no `blob:` in the CSP.
-      workerBlobURL: false,
-      // The words come from the app's own file every time: no IndexedDB (nothing read from it, nothing left in it).
-      cacheMethod: 'none',
-      logger: (m: LoggerMessage) => {
-        if (m.status === 'recognizing text') current?.onProgress?.(STEP.started + (1 - STEP.started) * m.progress)
-      },
-      // A job's failure rejects its promise; without a handler Tesseract throws it again, unhandled, in the page. A
-      // failure while starting (the words' file not loaded) settles nothing of Tesseract's own – it is told here; later
-      // ones go by the job's promise.
-      errorHandler: fail
-    }).then(
+    const { result: created, spawned: worker } = spawnedBy(() =>
+      createWorker('pol', 1, {
+        workerPath: ocrUrl(OCR_FILES.worker),
+        corePath: ocrUrl(hasSimd() ? OCR_FILES.coreSimd : OCR_FILES.core),
+        langPath: ocrUrl('').replace(/\/$/, ''),
+        gzip: true,
+        // A worker of the file itself – no `blob:` in the CSP.
+        workerBlobURL: false,
+        // The words come from the app's own file every time: no IndexedDB (nothing read from it, nothing left in it).
+        cacheMethod: 'none',
+        logger: (m: LoggerMessage) => {
+          if (m.status === 'recognizing text') current?.onProgress?.(STEP.started + (1 - STEP.started) * m.progress)
+        },
+        // A job's failure rejects its promise; without a handler Tesseract throws it again, unhandled, in the page. A
+        // failure while starting (the words' file not loaded) settles nothing of Tesseract's own – it is told here; later
+        // ones go by the job's promise.
+        errorHandler: fail
+      })
+    )
+    spawned = worker
+    // Failed already while being created (nothing to end then): end it now.
+    if (failed) spawned?.terminate()
+    created.then(
       (w) => {
         started = true
         // The worker gone mid-image (out of memory): the image fails instead of waiting for ever.

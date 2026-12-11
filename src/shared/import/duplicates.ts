@@ -112,9 +112,11 @@ export function findDuplicates(
 
   // The same row of the bank on two accounts (B35: one account's file imported onto another too – before 1.5.1 the next
   // file of the right one brought it again): the row as the bank wrote it – date, description, amount, its occurrence.
+  // Never a screenshot's (T814): its account is the user's choice – the same ticket on two accounts is two cards' (the
+  // same screenshot imported twice on one account is the first pass's, one key).
   const byIdentity = new Map<string, Transaction[]>()
   for (const t of txs) {
-    if (!t.bank?.description || inRowGroups.has(t.id)) continue
+    if (!t.bank?.description || inRowGroups.has(t.id) || keyKindOf(t.bank.key) === 'scr') continue
     const k = keyOnAccount('*', rowIdentity({ date: t.date, description: t.bank.description, amount: t.amount }), keyOccurrence(t.bank.key), keyKindOf(t.bank.key))
     const list = byIdentity.get(k)
     if (list) list.push(t)

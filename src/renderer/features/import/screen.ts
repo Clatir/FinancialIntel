@@ -24,7 +24,7 @@ import { useData } from '../../store/data'
 import { toast } from '../../store/ui'
 import { undoImport } from './batches'
 import { uncategorizedIn } from './counts'
-import { IMPORT_BUSY, loadScreenFile, runImport, useImport } from './state'
+import { dropImportFile, IMPORT_BUSY, loadScreenFile, runImport, setRestoreDeleted, useImport } from './state'
 
 /** A row of the review list: what was read, whether it is taken into the import, and its own id (the list's key). */
 export type ReviewRow = ScreenRow & { take: boolean; id: string }
@@ -38,13 +38,15 @@ export type ScreenSession =
 
 /** What the phone's „Dodaj” wrote last (Z4): said on its screen until closed or another image is read. */
 export interface ScreenAdded {
-  /** Its import's batch – „Cofnij” takes it back (`undoImport`). */
-  batchId: string
+  /** Its import's batch – „Cofnij” takes it back (`undoImport`); null – the folder refused it (`partial`). */
+  batchId: string | null
   created: number
   accountId: string
   accountName: string
   /** The expenses of it without a category (Powiadomienia → „Bez kategorii”, Operacje). */
   uncategorized: number
+  /** What the folder refused after the operations (T812, `ImportDone.partial`): the addition is not whole. */
+  partial?: string
 }
 
 export const useScreen = create<{
@@ -86,8 +88,8 @@ export function defaultScreenAccount(source: ScreenSource, chosen: string): stri
   return ids.has(MBANK_ACCOUNT_ID) ? MBANK_ACCOUNT_ID : (accounts[0]?.id ?? '')
 }
 
-/** A row is taken by default when it is not crossed out and has a date and an amount. */
-const takenByDefault = (r: ScreenRow): boolean => !r.cancelled && !!r.date && r.amount != null
+/** A row is taken by default when it is not crossed out and has a date and an amount (0 zł is none – `screenProblems`, T814). */
+export const takenByDefault = (r: ScreenRow): boolean => !r.cancelled && !!r.date && !!r.amount
 
 function release(session: ScreenSession): void {
   if (session.phase === 'review') URL.revokeObjectURL(session.imageUrl)
@@ -139,12 +141,26 @@ export async function openScreenshot(name: string, blob: Blob): Promise<void> {
 /** A file (chosen, dropped, pasted) read as a screenshot. */
 export const openScreenFile = (f: File): Promise<void> => openScreenshot(f.name || 'Zrzut ekranu', f)
 
-/** Is the file an image the recognition reads (PNG, JPEG, WebP)? By its type, else by its first bytes (a dropped file may have none). */
+/**
+ * Is the file an image the recognition reads (PNG, JPEG, WebP)? By its type, else by its first bytes (a dropped file may
+ * have none). One that cannot be read (a folder dropped, a file gone – T815) is none: the bank's file's way says so (B94).
+ */
 export async function isImageFile(f: Blob): Promise<boolean> {
   if (f.type.startsWith('image/')) return true
-  const b = new Uint8Array(await f.slice(0, 12).arrayBuffer())
+  let b: Uint8Array
+  try {
+    b = new Uint8Array(await f.slice(0, 12).arrayBuffer())
+  } catch {
+    return false
+  }
   const at = (i: number, text: string) => [...text].every((c, k) => b[i + k] === c.charCodeAt(0))
   return (b[0] === 0x89 && at(1, 'PNG')) || (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) || (at(0, 'RIFF') && at(8, 'WEBP'))
+}
+
+/** A file dropped on the import's panel: an image is a screenshot (D118) – recognized, its rows checked; any other is a bank's (B93, B94). */
+export async function openDroppedFile(f: File): Promise<void> {
+  if (await isImageFile(f)) await openScreenFile(f)
+  else await dropImportFile(f)
 }
 
 /** The first image of a paste (a screenshot copied to the clipboard), or null. */
@@ -214,7 +230,7 @@ export async function screenToImport(): Promise<boolean> {
 // ------------------------------------------------------------------ the phone's „Dodaj N operacji” (D118 (7), Z4)
 
 /** The rows of the list the import takes: ticked, with a date and an amount (`screenFile` numbers them so – `row.line`). */
-const fileRows = (rows: readonly ReviewRow[]): ReviewRow[] => rows.filter((r) => r.take && !!r.date && r.amount != null)
+const fileRows = (rows: readonly ReviewRow[]): ReviewRow[] => rows.filter((r) => r.take && !!r.date && !!r.amount)
 
 /** The list as the import would read it now – its image, account and rows taken; null – no list. */
 export function screenSig(s: ScreenSession): string | null {
@@ -250,17 +266,26 @@ export async function planScreen(): Promise<boolean> {
     return false
   }
   if (useImport.getState().busy) return false
+  // The rows the user said were new („To inna operacja – dodaj”, T810) stay so in the plan of the list changed – of the
+  // same image and account (the keys are of the account): the import's session starts afresh with each plan.
+  const before = useScreen.getState().planned
+  const said = before && before.sig.split('\n', 2).join('\n') === sig.split('\n', 2).join('\n') ? useImport.getState().choices.restoreDeleted : null
   if (!(await loadScreenFile(cur.name, screenFile(taken), cur.accountId))) return false
   // The session's file now is this load's (the latest load wins – `openFile`), as the Worker sent it back: its own copy,
   // never the object given.
-  const file = useImport.getState().file
+  const imp = useImport.getState()
+  const file = imp.file
   if (screenSig(sessionNow()) !== sig || !file) return false
+  if (said) for (const p of imp.plan?.rows ?? []) if (p.status === 'maybe' && said[p.key]) setRestoreDeleted(p.key, true)
   useScreen.setState({ planned: { sig, file } })
   return true
 }
 
-/** What becomes of a row taken: a new operation, one in the budget already, its typed entry's, apart from a similar one, left out. */
-export type ScreenFate = 'new' | 'known' | 'merged' | 'apart' | 'deleted'
+/**
+ * What becomes of a row taken: a new operation, one in the budget already, its typed entry's, apart from a similar one,
+ * left out (deleted before); maybe in the budget (T810) – left out, or added as new when the user says so.
+ */
+export type ScreenFate = 'new' | 'known' | 'merged' | 'apart' | 'deleted' | 'maybe' | 'maybeAdded'
 
 export interface ScreenPreview {
   /** New operations („Dodaj N”) – a row kept apart from a similar entry too. */
@@ -269,10 +294,14 @@ export interface ScreenPreview {
   known: number
   /** An entry typed by hand the row joins (it takes the row's data, keeps its category). */
   merged: number
+  /** Maybe in the budget already (T810), left out: the user ticks the new ones. */
+  maybe: number
   /** Of the new ones, expenses without a category. */
   uncategorized: number
   /** By the review's row id; a row not taken – none. */
   fate: Record<string, ScreenFate>
+  /** The plan's key of a row maybe in the budget, by the review's row id („To inna operacja – dodaj” – `setRestoreDeleted`). */
+  maybeKey: Record<string, string>
 }
 
 /**
@@ -283,13 +312,27 @@ export function screenPreview(session: ScreenSession, plan: ImportPlan | null, c
   if (session.phase !== 'review' || !plan) return null
   const ids = fileRows(session.rows).map((r) => r.id)
   const fate: Record<string, ScreenFate> = {}
+  const maybeKey: Record<string, string> = {}
   for (const p of plan.rows) {
     const id = ids[p.row.line - 1]
     if (!id) continue
+    if (p.status === 'maybe') {
+      maybeKey[id] = p.key
+      fate[id] = createsRow(p, choices) ? 'maybeAdded' : 'maybe'
+      continue
+    }
     fate[id] = createsRow(p, choices) ? (p.status === 'merge' ? 'apart' : 'new') : p.status === 'merge' && joins(p, choices) ? 'merged' : p.status === 'deleted' ? 'deleted' : 'known'
   }
   const n = (f: ScreenFate) => Object.values(fate).filter((x) => x === f).length
-  return { created: n('new') + n('apart'), known: n('known'), merged: n('merged'), uncategorized: uncategorizedIn(plan, choices, importGroups(plan, choices.restoreDeleted)), fate }
+  return {
+    created: n('new') + n('apart') + n('maybeAdded'),
+    known: n('known'),
+    merged: n('merged'),
+    maybe: n('maybe'),
+    uncategorized: uncategorizedIn(plan, choices, importGroups(plan, choices.restoreDeleted)),
+    fate,
+    maybeKey
+  }
 }
 
 /**
@@ -311,20 +354,23 @@ export async function addScreen(opts: { anyway?: boolean } = {}): Promise<Screen
   const view = screenPreview(cur, imp.plan, imp.choices)
   if (!view || view.created === 0) return null
   const done = await runImport({ anyway: opts.anyway, quiet: true })
-  if (!done?.batchId) return null
+  // Written also when the folder refused a part after the operations (T812): what is in is said, with „Cofnij” while its
+  // batch is there; the import's own toast says what was not saved.
+  if (!done || (!done.batchId && !done.partial)) return null
   const batchId = done.batchId
   const s = useData.getState()
-  const created = s.records.imports[batchId]?.record.created ?? []
+  const created = batchId ? (s.records.imports[batchId]?.record.created ?? []) : []
   const uncategorized = created.filter((id) => {
     const t = s.records.transactions[id]?.record
     return !!t && isUncategorized(t)
   }).length
   const accountName = s.fi?.settings.accounts.find((a) => a.id === done.accountId)?.name ?? ''
-  const added: ScreenAdded = { batchId, created: done.counts.created, accountId: done.accountId, accountName, uncategorized }
+  const added: ScreenAdded = { batchId, created: done.counts.created, accountId: done.accountId, accountName, uncategorized, ...(done.partial ? { partial: done.partial } : {}) }
   const now = sessionNow()
   if (now.phase === 'review' && now.imageUrl === cur.imageUrl) discardScreen()
   useScreen.setState({ added })
-  toast(`Dodano ${countLabel(added.created, 'operację', 'operacje', 'operacji')}${accountName ? ` z konta ${accountName}` : ''}.`, 'success', 10000, { label: 'Cofnij', run: () => void undoImport(batchId) })
+  const text = `Dodano ${countLabel(added.created, 'operację', 'operacje', 'operacji')}${accountName ? ` z konta ${accountName}` : ''}.`
+  if (batchId) toast(text, done.partial ? 'info' : 'success', 10000, { label: 'Cofnij', run: () => void undoImport(batchId) })
   return added
 }
 

@@ -11,6 +11,7 @@ Operacje ze zrzutu ekranu:
 - **Prywatnie:** tekst rozpoznaje Twój komputer albo telefon, bez internetu – obraz nigdzie nie jest wysyłany.
 - **iPhone:** Więcej → „Dodaj ze zrzutu ekranu” – zrzut z Galerii, ta sama lista do sprawdzenia i „Dodaj N operacji”. Operacje bez kategorii czekają w Powiadomieniach.
 - Data bez roku („20 listopada”) to ostatni taki dzień, który już minął; godziny ze zrzutu nie są zapisywane.
+- Przed pierwszym importem ze zrzutu zaktualizuj aplikację na wszystkich komputerach – starsza wersja mogłaby zdublować operację ze zrzutu przy imporcie pliku z mBanku.
 
 
 ## 1.25.0

@@ -8,11 +8,11 @@
 import type { MbankFile, MbankRow } from '../mbank'
 import type { ScreenRow } from './types'
 
-/** The import's file of a screenshot's rows: only the ones with a date and an amount, numbered in their order. */
+/** The import's file of a screenshot's rows: only the ones with a date and an amount (0 zł is none – T814), numbered in their order. */
 export function screenFile(rows: readonly ScreenRow[]): MbankFile {
   const out: MbankRow[] = []
   for (const r of rows) {
-    if (!r.date || r.amount == null) continue
+    if (!r.date || !r.amount) continue
     const name = r.name.replace(/\s+/g, ' ').trim()
     out.push({ line: out.length + 1, date: r.date, description: name, operation: '', counterparty: name, title: '', accountNo: '', category: r.category, amount: r.amount, pending: false, balanceAfter: null })
   }

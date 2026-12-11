@@ -12,7 +12,7 @@ import { Modal } from '@renderer/components/Modal'
 import { TextField, cx } from '@renderer/components/ui'
 import { countLabel, plural } from '@renderer/lib/format'
 import { useTapGuard } from '@renderer/lib/useTapGuard'
-import { cancelReimport, closeImport, planInputsNow, reimportAskFits, replanIfChanged, useImport } from '@renderer/features/import/state'
+import { cancelReimport, closeImport, planInputsNow, reimportAskFits, replanIfChanged, setRestoreDeleted, useImport } from '@renderer/features/import/state'
 import {
   addScreen,
   closeScreenAdded,
@@ -51,7 +51,9 @@ const FATE: Partial<Record<ScreenFate, string>> = {
   known: 'Już w budżecie',
   merged: 'Już w budżecie – wpis ręczny, uzupełni się danymi ze zrzutu',
   apart: 'Podobna operacja jest już w budżecie – ta wejdzie osobno (ewentualny duplikat scalisz w Powiadomieniach)',
-  deleted: 'Usunięta wcześniej przez Ciebie – nie wróci'
+  deleted: 'Usunięta wcześniej przez Ciebie – nie wróci',
+  maybe: 'Może już jest w budżecie – ten sam dzień, nazwa i kwota z innego zrzutu; nie zostanie dodana',
+  maybeAdded: 'Może już jest w budżecie – dodasz ją jako nową'
 }
 
 /** The list given up: its image freed and the import's session of its plan closed (the phone opens no other file). */
@@ -139,8 +141,8 @@ function ReadError({ name, message }: { name: string; message: string }) {
 
 /** What the last „Dodaj” wrote: its account, where to describe what came without a category, its „Cofnij”. */
 function AddedNote({ added, onOpen }: { added: ScreenAdded; onOpen: OpenPage }) {
-  const exists = useData((s) => !!s.records.imports[added.batchId])
-  const undone = useData((s) => !!s.records.imports[added.batchId]?.record.undoneAt)
+  const exists = useData((s) => !!added.batchId && !!s.records.imports[added.batchId])
+  const undone = useData((s) => !!added.batchId && !!s.records.imports[added.batchId]?.record.undoneAt)
   // The reports wait for the budget's start (the wizard on a computer): before it, the operations without a category are in Operacje only.
   const started = useData((s) => !!s.fi?.settings.budget.start)
   const once = useTapGuard()
@@ -151,6 +153,12 @@ function AddedNote({ added, onOpen }: { added: ScreenAdded; onOpen: OpenPage }) 
         <span className="text-fg-strong" data-testid="phone-screenshot-added-text">
           {undone ? 'Dodanie cofnięte – operacje ze zrzutu usunięte.' : `Dodano ${toAdd(added.created)}${added.accountName ? ` z konta ${added.accountName}` : ''}.`}
         </span>
+        {!undone && added.partial && (
+          // The folder refused a part after the operations (T812): they are in, the rest is said.
+          <span className="text-warn" data-testid="phone-screenshot-added-partial">
+            Zapis niepełny – folder przestał przyjmować zmiany: nie zapisano {added.partial}.{added.batchId ? '' : ' „Cofnij” niedostępne – usuń operacje w Operacjach, jeśli trzeba.'}
+          </span>
+        )}
         {!undone && n > 0 && (
           <span className="text-muted" data-testid="phone-screenshot-added-hint">
             {n} {plural(n, 'wydatek', 'wydatki', 'wydatków')} bez kategorii – {started ? `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Powiadomieniach („Bez kategorii”).` : `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Operacjach (dotknij operacji i wybierz kategorię).`}
@@ -164,7 +172,7 @@ function AddedNote({ added, onOpen }: { added: ScreenAdded; onOpen: OpenPage }) 
               </button>
             )}
             {exists && (
-              <button type="button" className="btn h-[44px] px-4 text-[14px]" onClick={() => once(() => undoImport(added.batchId))} data-testid="phone-screenshot-undo">
+              <button type="button" className="btn h-[44px] px-4 text-[14px]" onClick={() => once(() => undoImport(added.batchId!))} data-testid="phone-screenshot-undo">
                 Cofnij
               </button>
             )}
@@ -247,7 +255,9 @@ function Review() {
           : deletedUnread && fresh
             ? `Nie udało się odczytać historii usuniętych operacji (${deletedUnread}) – dodanie wstrzymane, żeby usunięte przez Ciebie nie wróciły.`
             : view && view.created === 0
-              ? 'Wszystkie zaznaczone operacje są już w budżecie – nie ma czego dodać.'
+              ? view.maybe > 0
+                ? 'Zaznaczone operacje są już w budżecie albo mogą w nim być – przy nowych zaznacz „To inna operacja – dodaj”.'
+                : 'Wszystkie zaznaczone operacje są już w budżecie – nie ma czego dodać.'
               : null
   const canAdd = !busy && !locked && !!view && view.created > 0 && !problems.length && !asking && !(deletedUnread && fresh)
   const add = () => {
@@ -278,17 +288,18 @@ function Review() {
       ) : (
         <fieldset disabled={busy} className="mx-4 flex min-w-0 flex-col rounded-lg border border-line bg-panel px-3" data-testid="screen-rows">
           {rows.map((r) => (
-            <PhoneRow key={r.id} row={r} problem={problemOf.get(r.id) ?? null} fate={view?.fate[r.id] ?? null} />
+            <PhoneRow key={r.id} row={r} problem={problemOf.get(r.id) ?? null} fate={view?.fate[r.id] ?? null} maybeKey={view?.maybeKey[r.id] ?? null} />
           ))}
         </fieldset>
       )}
       {rows.length > 0 && <p className="px-4 text-[13px] leading-snug text-muted">Wydatek ma minus przed kwotą. Poprawki dotyczą tylko tej listy.</p>}
       <div className="mx-4 flex min-w-0 flex-col gap-2" data-testid="phone-screenshot-plan">
         {counts.taken > 0 && !problems.length && (
-          <p className="text-[14px] text-fg" role="status" data-testid="phone-screenshot-summary" data-created={view?.created} data-known={view?.known}>
+          <p className="text-[14px] text-fg" role="status" data-testid="phone-screenshot-summary" data-created={view?.created} data-known={view?.known} data-maybe={view?.maybe}>
             {view ? (
               <>
                 Nowe: <span className="num">{view.created}</span> · już w budżecie: <span className="num">{view.known + view.merged}</span>
+                {view.maybe > 0 && <span className="text-warn"> · do sprawdzenia: {view.maybe}</span>}
                 {view.uncategorized > 0 && <span className="text-muted"> · bez kategorii: {view.uncategorized}</span>}
               </>
             ) : loading || !fileError ? (
@@ -349,14 +360,17 @@ function ReimportAsk({ suspect, total }: { suspect: number; total: number }) {
   )
 }
 
-/** A row read as a card: take, the name over the date and the amount, then what to look at. */
-const PhoneRow = memo(function PhoneRow({ row, problem, fate }: { row: ReviewRow; problem: ScreenField | null; fate: ScreenFate | null }) {
+/**
+ * A row read as a card: take, the name over the date and the amount, then what to look at. Maybe in the budget already
+ * (T810, `maybeKey`): left out until „To inna operacja – dodaj” is ticked.
+ */
+const PhoneRow = memo(function PhoneRow({ row, problem, fate, maybeKey }: { row: ReviewRow; problem: ScreenField | null; fate: ScreenFate | null; maybeKey: string | null }) {
   const dim = row.cancelled && !row.take ? 'opacity-60' : undefined
   const notes: Array<{ key: string; text: string; tone: 'warn' | 'muted' | 'dim' }> = []
   if (row.cancelled) notes.push({ key: 'cancelled', text: 'Anulowana – kwota przekreślona', tone: 'muted' })
   if (row.doubt) notes.push({ key: 'doubt', text: DOUBT[row.doubt], tone: 'warn' })
   if (problem) notes.push({ key: 'missing', text: MISSING[problem], tone: 'warn' })
-  if (row.take && fate && FATE[fate]) notes.push({ key: 'fate', text: FATE[fate]!, tone: fate === 'apart' ? 'warn' : 'muted' })
+  if (row.take && fate && FATE[fate]) notes.push({ key: 'fate', text: FATE[fate]!, tone: fate === 'apart' || fate === 'maybe' ? 'warn' : 'muted' })
   if (row.category) notes.push({ key: 'category', text: `Kategoria w banku: ${row.category}`, tone: 'dim' })
   return (
     <div className="flex min-w-0 gap-2 border-b border-line/60 py-2.5 last:border-b-0" data-testid="screen-row" data-take={row.take} data-cancelled={row.cancelled} data-fate={fate ?? undefined}>
@@ -383,6 +397,12 @@ const PhoneRow = memo(function PhoneRow({ row, problem, fate }: { row: ReviewRow
               </span>
             ))}
           </div>
+        )}
+        {row.take && maybeKey && (fate === 'maybe' || fate === 'maybeAdded') && (
+          <label className="flex min-h-[44px] min-w-0 items-center gap-2 text-[14px] text-fg" data-testid="screen-row-maybe">
+            <input type="checkbox" checked={fate === 'maybeAdded'} onChange={(e) => setRestoreDeleted(maybeKey, e.currentTarget.checked)} data-testid="screen-row-maybe-add" />
+            To inna operacja – dodaj
+          </label>
         )}
       </div>
     </div>

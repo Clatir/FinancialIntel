@@ -83,9 +83,11 @@ export function ScreenProgress() {
 export function ScreenReview() {
   const session = useScreen((s) => s.session)
   const busy = useImport((s) => s.busy)
-  const [zoom, setZoom] = useState(false)
+  // The image enlarged – of this review only (T815): the panel stays mounted, the next screenshot opens without it.
+  const [zoomed, setZoomed] = useState<string | null>(null)
   if (session.phase !== 'review') return null
   const { rows, source, accountId, imageUrl } = session
+  const zoom = zoomed === imageUrl
   const counts = screenCounts(rows)
   const problems = screenProblems(rows)
   const problemOf = new Map(problems.map((p) => [p.id, p.field]))
@@ -95,7 +97,7 @@ export function ScreenReview() {
     <Panel title="Sprawdź odczytane operacje" testId="screen-review">
       <div className="flex flex-col gap-3 text-[12px]">
         <div className="flex items-start gap-3">
-          <button type="button" className="shrink-0 overflow-hidden rounded-lg border border-line-strong" onClick={() => setZoom(true)} aria-label="Powiększ zrzut ekranu" data-testid="screen-thumb">
+          <button type="button" className="shrink-0 overflow-hidden rounded-lg border border-line-strong" onClick={() => setZoomed(imageUrl)} aria-label="Powiększ zrzut ekranu" data-testid="screen-thumb">
             <img src={imageUrl} alt="Zrzut ekranu do sprawdzenia" className="block h-20 w-24 object-cover object-top" />
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -144,7 +146,7 @@ export function ScreenReview() {
         </div>
       </div>
       {zoom && (
-        <Modal title={session.name} width={900} onClose={() => setZoom(false)} testId="screen-zoom">
+        <Modal title={session.name} width={900} onClose={() => setZoomed(null)} testId="screen-zoom">
           <img src={imageUrl} alt="Zrzut ekranu" className="mx-auto block max-w-full" />
         </Modal>
       )}

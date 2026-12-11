@@ -65,6 +65,11 @@ export interface ImportDone {
   statement: Statement | null
   /** The balance the file confirmed by itself (F5): its day. */
   confirmed: string | null
+  /**
+   * What the folder refused once the operations were in (T636, T812 – the settings, the batch): the import is done, not
+   * whole – said in a toast; the phone's note says it too.
+   */
+  partial?: string
 }
 
 /** The wizard of another bank's CSV (AP-43, T460): a file no mapping fits, waiting for its columns. */
@@ -283,7 +288,7 @@ export function planSignature(plan: ImportPlan | null): string {
     // decision, purchases it pays back that the operation here would not (review N1 2: the default changes with them).
     const flags = (c: RowCopy) => `${c.blocked ?? ''}:${c.remove ? 'r' : ''}${c.conflict ? 'c' : ''}${c.otherCovers ? 'o' : ''}${c.dropsCovers ? 'd' : ''}`
     const copy = p.status === 'known' && p.copy ? `/${p.copy.tx.id}:${flags(p.copy)}` : ''
-    const what = p.status === 'new' || p.status === 'deleted' ? p.group : p.status === 'merge' ? `${p.tx.id}/${p.planned.group}` : `${p.tx.id}${copy}`
+    const what = p.status === 'new' || p.status === 'deleted' ? p.group : p.status === 'merge' ? `${p.tx.id}/${p.planned.group}` : p.status === 'maybe' ? `${p.tx.id}/${p.group}` : `${p.tx.id}${copy}`
     return `${p.status}:${p.key}:${what}`
   })
   return [...rows, ...plan.vanished.map((t) => `-${t.id}`)].join('|')
@@ -1571,8 +1576,9 @@ useImport.subscribe((s, prev) => {
 /**
  * The import of the open file. `anyway` – the answer „Importuj mimo to” to the question of rows already in the budget
  * under other keys (`reimportAsk`, I1-3). `quiet` – no „Zaimportowano: …” of its own: the caller says what was done (the
- * phone's „Dodano …” – Z4, T802). Returns what was done when the whole of it was taken by the folder; null – nothing
- * imported (refused, said in a toast; the question asked), or a part the folder refused (said).
+ * phone's „Dodano …” – Z4, T802). Returns what was done once the operations are in – `partial` what the folder refused
+ * after them (said; T812: the phone keeps its note and „Cofnij” then); null – nothing imported (refused, said in a toast;
+ * the question asked).
  */
 export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}): Promise<ImportDone | null> {
   const st = useImport.getState()
@@ -1689,12 +1695,15 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
           coveredTo: covered && covered > (f.settings.import.coveredTo[acc] ?? '') ? { ...f.settings.import.coveredTo, [acc]: covered } : f.settings.import.coveredTo,
           // The account's number (F4): a file of another account is said before its import.
           accountNumbers: number ? pruneStaleAccountNumbers(f.settings.import.accountNumbers, listOf(useData.getState().records.transactions), acc, number) : f.settings.import.accountNumbers,
-          // The imports' times (the mission „Łączność z bazą”, E7): the last 100.
-          log: Object.fromEntries(
-            Object.entries({ ...f.settings.import.log, [now]: acc })
-              .sort(([a], [b]) => a.localeCompare(b))
-              .slice(-100)
-          ),
+          // The imports' times (the mission „Łączność z bazą”, E7): the last 100. A screenshot is no import of the bank's file
+          // (T813) – no entry (its „Cofnij” and the „Cofnij” of that put none back – `settingsRedone`).
+          log: shot
+            ? f.settings.import.log
+            : Object.fromEntries(
+                Object.entries({ ...f.settings.import.log, [now]: acc })
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .slice(-100)
+              ),
           notDuplicates: apart.length + restored.length ? { ...f.settings.import.notDuplicates, ...Object.fromEntries([...apart, ...restored].map((k) => [k, now])) } : f.settings.import.notDuplicates
         }
       }
@@ -1733,7 +1742,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
     // closed with its result all the same (B95 – never a second import of the same rows with no decisions left).
     if (note) toast(`Import: ${note}.`, 'error', 10000)
     if (removal?.error) toast(`Nie udało się usunąć części operacji (nierozliczonych, których bank już nie pokazuje, albo kopii z innego konta): ${removal.error}`, 'error', 10000)
-    const done: ImportDone = { counts: result.counts, backup, accountId: acc, rules: learned, batchId, statement, confirmed: confirmation?.date ?? null }
+    const done: ImportDone = { counts: result.counts, backup, accountId: acc, rules: learned, batchId, statement, confirmed: confirmation?.date ?? null, ...(refused.length ? { partial: refused.join(' ani ') } : {}) }
     useImport.setState({
       done,
       file: null,
@@ -1753,7 +1762,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
         'success',
         6000
       )
-    return refused.length ? null : done
+    return done
   } catch (e) {
     toast(errorMessage(e), 'error', 8000)
     return null

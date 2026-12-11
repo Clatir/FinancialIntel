@@ -613,3 +613,42 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T808** HEIC bez konwersji (iOS zwykle oddaje JPEG przy `accept="image/*"`): komunikat dekodera + zdanie o HEIC.
 - **T809** `recognize.ts` – rzutowanie wejścia Tesseracta (tsconfig telefonu z typami Node); E2E telefonu na fiksturze
   `xtb-ciemny.png`, daty przez `dayWithYear`.
+- **T788** (1.26.0, Z2, dopisane po przeglądzie R1) Zależności OCR przypięte dokładnie: `tesseract.js` 7.0.0 i
+  `@tesseract.js-data/pol` 1.0.0 (słownik `4.0.0_best_int`); `pngjs` tylko w testach; postinstall Tesseracta wyłączony.
+- **T789** Pliki OCR (pracownik, rdzenie, `pol.traineddata.gz`) kopiuje wtyczka `scripts/ocr-assets.mjs` do
+  `out/renderer/ocr/` i `out/mobile/ocr/` pod stałymi nazwami, ładowane względem `document.baseURI` (działa z `file://`
+  i z asar). CSP obu buildów: `'wasm-unsafe-eval'` i `worker-src 'self'`, bez `blob:`; `check-code` pomija ciągi base64
+  ≥ 1000 znaków.
+- **T790** Obraz do Tesseracta jako PGM (szary z `prepare`); `lines.ts` – wspólne dla okna i testu w node; rdzeń
+  simd-lstm albo lstm wybiera aplikacja (test SIMD WebAssembly); `cacheMethod: 'none'` (nic w IndexedDB).
+- **T791** Fikstury zrzutów syntetyczne: PNG z HTML przez Playwright (zmyślone nazwy i kwoty) + oczekiwane wiersze JSON.
+- **T792** Jeden pracownik OCR, uruchamiany leniwie, obrazy w kolejce, zamknięcie po 60 s bezczynności i po błędzie;
+  `errorHandler` (błąd startu bez nieobsłużonego wyjątku); limity obrazu 25 MB, 8000 px na bok, 40 Mpx.
+- **T793** E2E plików OCR (`ocr-files.spec.ts`): w oknie zbudowanej aplikacji pracownik Tesseracta z `ocr/` przez jego
+  protokół wiadomości (jak `createWorker.js` 7.0.0) – rdzeń, słownik bez pamięci podręcznej, odczyt obrazu PGM.
+- **T797** (Z3) Sklep komputera `features/import/screen.ts` (osobny od `useImport`); `loadScreenFile` przez wspólne
+  `openFile` (te same strażniki co plik z banku); konto domyślne według D118 (5).
+- **T798** Zrzut nie przesuwa `lastImport` ani `coveredTo` konta (i od T813 nie pisze `log`); teksty „znalezione
+  w innym formacie” biorą format z operacji.
+- **T799** Wejścia komputera: przycisk „Zrzut ekranu…”, upuszczenie obrazu (rozpoznany po typie albo pierwszych bajtach),
+  wklejenie (Ctrl+V poza polem tekstowym).
+- **T810** (przegląd R1 1) Zrzut pokazuje część dnia (krawędź ekranu, zrzut przed końcem dnia) – dopasowanie wiersza
+  do operacji tylko ze zrzutów (klucz `scr:`, bez klucza pliku banku w `altKeys`) jest pewne, gdy dzień jest cały
+  w którymś zrzucie (między pierwszym a ostatnim dniem pliku albo operacji tamtego importu – `importedAt`), gdy oba
+  ucinają go po tej samej stronie (oba najwcześniejszy albo oba najpóźniejszy – części są jedna w drugiej) albo gdy zrzut
+  ma wszystkie operacje tamtego importu (ten sam zrzut). Inaczej najpierw pewna operacja tego dnia, nazwy i kwoty, potem
+  `maybe`: pominięty (liczony jako znany), zaznaczony (`restoreDeleted`) – nowa operacja z kolejnym wolnym wystąpieniem
+  klucza. Komputer: „Dopasowania” → „Może już są w budżecie”; telefon: „To inna operacja – dodaj” (zostaje po zmianie listy).
+- **T811** (R1 2, 4) Pokrycie zrzutu = daty jego wierszy (`coverageOf`), ±3 dni do operacji tylko z tych dni (przejścia
+  B5 i usuniętych); plik banku – okres jak dotąd. Wpisy ręczne przy zrzucie: `alikeNames(…, screen)` i
+  `looseMatch(…, screen)` (błąd rozpoznania = ta sama nazwa).
+- **T812** (R1 5) `runImport` zwraca `ImportDone` także przy części odmówionej po operacjach (`partial` – czego nie
+  zapisano); komputer bez zmian (czyta `done`), telefon: notka „Dodano …” z „Zapis niepełny”, „Cofnij” gdy paczka jest.
+- **T813** (R1 7) Import zrzutu nie pisze `settings.import.log`; „Cofnij” cofnięcia przywraca wpis tylko importowi, który
+  go napisał (`after.lastImport === at`). Skutek: `importsMark` (T332) nie widzi importu zrzutu z innego komputera –
+  „Wróciły po usunięciu” po nim pokaże ekran Powiadomień albo następny import.
+- **T814** (R1 6, 9) Panel duplikatów: klucze `scr:` poza parą „ten sam wiersz na dwóch kontach” (konto zrzutu wybiera
+  użytkownik). Kwota 0 zł zrzutu = brak kwoty (`takenByDefault`, `fileRows`, `screenFile`).
+- **T815** (R1 3, 8, 10) Upuszczony plik nieczytelny (folder, plik zniknął) idzie drogą pliku z banku („Nie udało się
+  odczytać pliku…”, `openDroppedFile`). Nieudany start OCR kończy pracownika Tesseracta (złapany przy `new Worker` w
+  wywołaniu `createWorker`). Powiększenie zrzutu na komputerze należy do jednego obrazu.
