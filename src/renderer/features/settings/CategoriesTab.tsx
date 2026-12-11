@@ -63,7 +63,7 @@ export function CategoriesTab() {
             <div key={main.id} className={cx('border-b border-line/70 py-1.5 last:border-b-0', main.archived && 'opacity-55')} data-testid="category-row" data-name={main.name}>
               <div className="flex flex-wrap items-center gap-2">
                 <NameInput
-                  className={cx('font-medium', compact ? 'w-full' : 'w-[200px]')}
+                  className={cx('font-semibold', compact ? 'w-full' : 'w-[200px]')}
                   value={main.name}
                   maxLength={40}
                   emptyMessage="Kategoria musi mieć nazwę."

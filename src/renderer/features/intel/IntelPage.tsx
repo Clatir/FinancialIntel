@@ -68,7 +68,7 @@ export function IntelPage() {
       {compact ? (
         <div className="flex shrink-0 flex-col gap-2 border-b border-line px-3 py-2">
           <div className="flex items-baseline gap-2">
-            <h1 className="text-[15px] font-medium text-fg-strong">Analizy</h1>
+            <h1 className="text-[15px] font-semibold text-fg-strong">Analizy</h1>
             <span className="min-w-0 text-[12px] text-muted">struktura pieniędzy w języku ICT</span>
           </div>
           {tabs}
@@ -76,7 +76,7 @@ export function IntelPage() {
         </div>
       ) : (
         <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-          <h1 className="text-[15px] font-medium text-fg-strong">Analizy</h1>
+          <h1 className="text-[15px] font-semibold text-fg-strong">Analizy</h1>
           <span className="text-[12px] text-muted">struktura pieniędzy w języku ICT</span>
           {tabs}
           <span className="flex-1" />

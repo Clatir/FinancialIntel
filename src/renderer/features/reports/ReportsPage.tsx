@@ -73,7 +73,7 @@ export function ReportsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-reports">
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Raporty</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Raporty</h1>
         <Segmented size="sm" value={tab} onChange={setReportTab} options={TABS} aria-label="Raport" />
       </div>
       <div className="min-h-0 flex-1 overflow-auto">

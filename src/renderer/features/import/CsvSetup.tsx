@@ -80,7 +80,7 @@ function FileRows({ setup }: { setup: CsvSetup }) {
               <tr key={i} className={cx('border-t border-line/60', before && 'text-dim', header && 'text-fg-strong')} data-kind={before ? 'skipped' : header ? 'header' : 'row'}>
                 <td className="num px-1.5 py-0.5 text-right text-dim">{i + 1}</td>
                 {Array.from({ length: width }, (_, j) => (
-                  <td key={j} className={cx('max-w-[180px] truncate px-1.5 py-0.5', header && 'font-medium')} title={r[j] ?? ''}>
+                  <td key={j} className={cx('max-w-[180px] truncate px-1.5 py-0.5', header && 'font-semibold')} title={r[j] ?? ''}>
                     {(r[j] ?? '').trim()}
                   </td>
                 ))}

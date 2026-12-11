@@ -27,6 +27,7 @@ import { AmountField, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, NumberField, Panel, Segmented, cx } from '../../components/ui'
 import { updateSettings, useData } from '../../store/data'
 import { useRecordList } from '../../store/records'
+import { useChartColors } from '../../store/theme'
 import { toast } from '../../store/ui'
 import { useCargoStatuses } from '../cargo/status'
 
@@ -372,11 +373,14 @@ const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 9
 const PHONE = { W: 340, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
 /** The phone's years on the axis at least this far apart (a year at 11 px is about 27 px wide). */
 const PHONE_LABEL_GAP = 34
-/** Each scenario's line: the base strong and whole, the other two muted and dashed – identity never by colour alone. */
-const LINE: Record<ForecastScenario, { color: string; width: number; dash?: string }> = {
-  cautious: { color: '#7a838e', width: 1.5, dash: '5 3' },
-  base: { color: '#e8edf2', width: 2 },
-  optimistic: { color: '#c3cbd4', width: 1.5, dash: '1.5 3' }
+/**
+ * Each scenario's line: the base strong and whole, the other two muted and dashed – identity never by colour alone. The
+ * colours of the mode (W1): the base in the text's, the cautious in the muted one, the optimistic between them.
+ */
+const LINE: Record<ForecastScenario, { color: 'line' | 'second' | 'between'; width: number; dash?: string }> = {
+  cautious: { color: 'second', width: 1.5, dash: '5 3' },
+  base: { color: 'line', width: 2 },
+  optimistic: { color: 'between', width: 1.5, dash: '1.5 3' }
 }
 
 /** A step of the axis: 1, 2, 2,5 or 5 × 10ⁿ grosze, about `count` of them over the span. */
@@ -398,6 +402,8 @@ function axisText(g: number): string {
 /** The net worth now and at each year's end of the three scenarios; the band between the lowest and the highest. */
 function ForecastChart({ results }: { results: readonly Forecast[] }) {
   const compact = useContext(CompactContext)
+  const colors = useChartColors()
+  const lineColor = (s: ForecastScenario) => colors[LINE[s].color]
   const { W, H, LEFT, RIGHT, TOP, BOTTOM, font } = compact ? PHONE : DESK
   const n = results[0]?.years.length ?? 0
   const series = results.map((f) => ({ f, values: [f.now, ...f.years.map((y) => y.net)] }))
@@ -427,7 +433,7 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
         {results.map((f) => (
           <span key={f.scenario} className="flex items-center gap-1">
             <svg width="22" height="6" aria-hidden="true">
-              <line x1="0" y1="3" x2="22" y2="3" stroke={LINE[f.scenario].color} strokeWidth={LINE[f.scenario].width} strokeDasharray={LINE[f.scenario].dash} strokeLinecap="round" />
+              <line x1="0" y1="3" x2="22" y2="3" stroke={lineColor(f.scenario)} strokeWidth={LINE[f.scenario].width} strokeDasharray={LINE[f.scenario].dash} strokeLinecap="round" />
             </svg>
             {SCENARIO_LABEL[f.scenario]}
           </span>
@@ -436,26 +442,26 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Rezerwy netto na koniec każdego roku – trzy scenariusze" data-testid="intel-forecast-chart" data-years={n}>
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? '#4f5862' : '#171b20'} strokeWidth="1" />
-            <text x={LEFT - 6} y={y(v) + 3} fontSize={font} fill="#7a838e" textAnchor="end" fontFamily="JetBrains Mono, monospace">
+            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? colors.zero : colors.grid} strokeWidth="1" />
+            <text x={LEFT - 6} y={y(v) + 3} fontSize={font} fill={colors.text} textAnchor="end" className="num">
               {axisText(v)}
             </text>
           </g>
         ))}
         {labels.map((l, i) =>
           labelShown(i) ? (
-            <text key={i} x={x(i)} y={H - 6} fontSize={font} fill="#7a838e" textAnchor={compact && i === n && n > 0 ? 'end' : 'middle'} fontFamily="JetBrains Mono, monospace">
+            <text key={i} x={x(i)} y={H - 6} fontSize={font} fill={colors.text} textAnchor={compact && i === n && n > 0 ? 'end' : 'middle'} className="num">
               {l}
             </text>
           ) : null
         )}
-        {band && <polygon points={band} fill="#e8edf2" fillOpacity="0.05" />}
+        {band && <polygon points={band} fill={colors.fg} fillOpacity="0.05" />}
         {series.map(({ f, values }) => (
           <polyline
             key={f.scenario}
             points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
             fill="none"
-            stroke={LINE[f.scenario].color}
+            stroke={lineColor(f.scenario)}
             strokeWidth={LINE[f.scenario].width}
             strokeDasharray={LINE[f.scenario].dash}
             strokeLinecap="round"
@@ -467,7 +473,7 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
         {series.map(({ f, values }) =>
           values.map((v, i) => (
             <g key={`${f.scenario}-${i}`}>
-              <circle cx={x(i)} cy={y(v)} r={f.scenario === 'base' ? 2.5 : 2} fill={LINE[f.scenario].color} />
+              <circle cx={x(i)} cy={y(v)} r={f.scenario === 'base' ? 2.5 : 2} fill={lineColor(f.scenario)} />
               {/* A hit target bigger than the mark: the scenario, the year and its amount on hover. */}
               <circle cx={x(i)} cy={y(v)} r="7" fill="transparent">
                 <title>{`${SCENARIO_LABEL[f.scenario]} · ${i ? `za ${countLabel(i, 'rok', 'lata', 'lat')}` : 'dziś'}: ${hidden ? '•••' : zl(v)}`}</title>

@@ -50,7 +50,7 @@ export function RadarCalendar({ fleet, items }: { fleet: FleetState; items: read
         <button type="button" className="btn btn-ghost h-[22px] px-2" disabled={at <= 0} onClick={() => go(-1)} title={at <= 0 ? 'Wcześniejsze miesiące są poza Nadchodzącymi' : 'Poprzedni miesiąc'} data-testid="radar-calendar-prev">
           ‹
         </button>
-        <span className="min-w-[130px] text-center font-medium text-fg-strong" data-testid="radar-calendar-month">
+        <span className="min-w-[130px] text-center font-semibold text-fg-strong" data-testid="radar-calendar-month">
           {monthLabel(month)}
         </span>
         <button type="button" className="btn btn-ghost h-[22px] px-2" disabled={at >= months.length - 1} onClick={() => go(1)} title={at >= months.length - 1 ? 'Dalsze miesiące są poza zakresem 90 dni' : 'Następny miesiąc'} data-testid="radar-calendar-next">
@@ -191,7 +191,7 @@ function DayDetails({ c, today }: { c: CalendarDay; today: string }) {
   return (
     <div className="flex flex-col gap-1 border-t border-line pt-1.5" data-testid="radar-calendar-day" data-date={c.date}>
       <div className="flex items-baseline gap-2">
-        <span className="font-medium text-fg-strong">
+        <span className="font-semibold text-fg-strong">
           {weekday}, {plDate(c.date)}
           {c.date === today ? ' · dziś' : ''}
         </span>

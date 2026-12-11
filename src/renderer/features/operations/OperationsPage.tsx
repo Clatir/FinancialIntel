@@ -294,7 +294,7 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
       }}
       className={cx(
         'absolute left-0 grid w-full items-center gap-x-1.5 border-b border-line/70 px-2 text-[12px]',
-        selected ? 'bg-accent-soft' : ticked ? 'bg-white/[0.05] hover:bg-hover' : index % 2 ? 'bg-white/[0.012] hover:bg-hover' : 'hover:bg-hover'
+        selected ? 'bg-accent-soft' : ticked ? 'bg-fg/[0.05] hover:bg-hover' : index % 2 ? 'bg-fg/[0.012] hover:bg-hover' : 'hover:bg-hover'
       )}
       style={{ top, height: ROW, gridTemplateColumns: columns.template }}
     >
@@ -369,7 +369,7 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
           )}
         </span>
       )}
-      <span className={cx('num text-right font-medium', TONE_CLASS[tone])} title={t.foreign ? `w walucie: ${foreignText(t.foreign, plnText)}` : undefined} data-testid="operation-amount-cell">
+      <span className={cx('num text-right font-semibold', TONE_CLASS[tone])} title={t.foreign ? `w walucie: ${foreignText(t.foreign, plnText)}` : undefined} data-testid="operation-amount-cell">
         {signedPln(amount)}
       </span>
     </div>

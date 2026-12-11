@@ -574,7 +574,7 @@ export function WizardPage() {
     <div className="flex h-full min-h-0" data-testid="page-wizard">
       <aside className="flex w-[230px] shrink-0 flex-col border-r border-line bg-panel">
         <div className="border-b border-line px-4 py-3">
-          <div className="text-[14px] font-medium text-fg-strong">Kreator startu</div>
+          <div className="text-[14px] font-semibold text-fg-strong">Kreator startu</div>
           <div className="text-[11.5px] text-muted">od pustego folderu do działającego budżetu</div>
         </div>
         {w.quick && (
@@ -610,7 +610,7 @@ export function WizardPage() {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="mx-auto flex max-w-[640px] flex-col gap-3 p-5">
-            <h1 className="text-[15px] font-medium text-fg-strong">{w.quick ? 'Szybki start' : `${w.step + 1}. ${WIZARD_STEPS[w.step]}`}</h1>
+            <h1 className="text-[15px] font-semibold text-fg-strong">{w.quick ? 'Szybki start' : `${w.step + 1}. ${WIZARD_STEPS[w.step]}`}</h1>
             {w.quick ? quickScreen : steps[w.step]}
           </div>
         </div>

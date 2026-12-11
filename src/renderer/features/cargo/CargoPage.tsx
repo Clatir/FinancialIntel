@@ -168,7 +168,7 @@ export function CargoPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-cargo">
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 border-b border-line px-4 py-2.5">
-        <h1 className="text-[15px] font-medium text-fg-strong">Stałe koszty</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Stałe koszty</h1>
         <span className="text-[12px] text-muted">stałe koszty i opłaty okresowe</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">

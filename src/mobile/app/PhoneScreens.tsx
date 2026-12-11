@@ -115,7 +115,7 @@ export function PhoneBudgetSettings() {
     <div data-testid="phone-budget-settings">
       <div className="flex flex-col" data-testid="page-settings">
         <div className="flex flex-col gap-1 border-b border-line px-3 py-2">
-          <h1 className="text-[15px] font-medium text-fg-strong">Ustawienia</h1>
+          <h1 className="text-[15px] font-semibold text-fg-strong">Ustawienia</h1>
           <p className="text-[11.5px] leading-snug text-dim" data-testid="settings-autosave">
             Zmiany zapisują się od razu – po wyjściu z pola albo dotknięciu przełącznika.
           </p>
@@ -167,7 +167,7 @@ export function PhoneBudgetSettings() {
 export function PhoneStartNote() {
   return (
     <div className="flex flex-col items-start gap-3 p-4 text-[13px]" data-testid="phone-start-note">
-      <h1 className="text-[15px] font-medium text-fg-strong">Start budżetu jest na komputerze</h1>
+      <h1 className="text-[15px] font-semibold text-fg-strong">Start budżetu jest na komputerze</h1>
       <p className="text-fg">
         Kreator startu (salda, pensja, warstwy budżetu, koperty) działa tylko w aplikacji na komputerze. Uruchom tam budżet – telefon pokaże go po synchronizacji przez OneDrive.
       </p>

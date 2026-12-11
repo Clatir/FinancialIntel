@@ -186,7 +186,7 @@ function NavItem({
         {sub && <span className={cx('truncate text-[10.5px]', active ? 'text-accent/70' : 'text-dim')}>{sub}</span>}
       </span>
       {keys && <span className="num text-[10px] text-dim">{keys}</span>}
-      {badge ? <span className="num min-w-[16px] bg-accent px-1 text-center text-[10px] text-bg">{badge}</span> : null}
+      {badge ? <span className="num min-w-[16px] bg-accent px-1 text-center text-[10px] text-on-accent">{badge}</span> : null}
     </button>
   )
 }

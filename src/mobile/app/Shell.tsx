@@ -156,7 +156,7 @@ function NavButton({ active, onClick, label, icon, testId, badge = 0 }: { active
     <button className={cx('relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px]', active ? 'text-accent' : 'text-muted')} onClick={onClick} data-testid={testId} data-badge={badge || undefined} aria-current={active ? 'page' : undefined}>
       {icon}
       {label}
-      {badge > 0 && <span className="num absolute top-[5px] left-[calc(50%+6px)] min-w-[16px] bg-accent px-1 text-center text-[10px] leading-[16px] text-bg">{badge > 99 ? '99+' : badge}</span>}
+      {badge > 0 && <span className="num absolute top-[5px] left-[calc(50%+6px)] min-w-[16px] bg-accent px-1 text-center text-[10px] leading-[16px] text-on-accent">{badge > 99 ? '99+' : badge}</span>}
     </button>
   )
 }
@@ -171,9 +171,9 @@ function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
       <NavButton active={tab === 'main' && page === 'bridge'} onClick={goBridge} label="Pulpit" icon={icon('bridge')} testId="phone-nav-bridge" />
       <NavButton active={tab === 'main' && page === 'operations'} onClick={() => goPage('operations')} label="Operacje" icon={icon('operations')} testId="phone-nav-operations" />
-      <button className="mx-1 my-1.5 flex w-[64px] shrink-0 flex-col items-center justify-center bg-accent text-bg" onClick={() => void api.quickOpen()} aria-label="Szybki wpis" data-testid="phone-nav-quick">
+      <button className="mx-1 my-1.5 flex w-[64px] shrink-0 flex-col items-center justify-center bg-accent text-on-accent" onClick={() => void api.quickOpen()} aria-label="Szybki wpis" data-testid="phone-nav-quick">
         <span className="text-[20px] leading-none">+</span>
-        <span className="text-[10.5px] font-medium">Wpis</span>
+        <span className="text-[10.5px] font-semibold">Wpis</span>
       </button>
       <NavButton active={tab === 'main' && page === 'inbox'} onClick={() => goPage('inbox')} label="Powiadomienia" icon={<IconInbox size={18} />} badge={reports} testId="phone-nav-inbox" />
       <NavButton active={more} onClick={() => setPhoneTab('more')} label="Więcej" icon={<span className="text-[20px] leading-[18px] tracking-[1px]">⋯</span>} testId="phone-nav-more" />

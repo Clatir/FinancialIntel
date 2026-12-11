@@ -140,7 +140,7 @@ export function MonthPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-month">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Plan miesiąca</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Plan miesiąca</h1>
         <div className={cx('flex items-center gap-1', compact && 'min-w-0 flex-1')}>
           <button className="btn btn-ghost h-[24px] px-1" onClick={() => setMonth(addMonths(month, -1))} title="Poprzedni miesiąc" data-testid="month-prev">
             <IconBack size={14} />
@@ -693,7 +693,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
         )}
         {brief.plus === true && (
           <div className="relative overflow-hidden border border-accent/40 px-3 py-2" data-testid="month-plus">
-            <div className="animate-event-in text-[13px] font-medium text-accent">Miesiąc zamknięty na plus</div>
+            <div className="animate-event-in text-[13px] font-semibold text-accent">Miesiąc zamknięty na plus</div>
             <div className="animate-event-in text-[11.5px] text-muted">
               {brief.energy
                 ? `Wydatki ${zl(brief.energy.used)} nie przekroczyły budżetu miesiąca ${zl(brief.energy.budget)}.`

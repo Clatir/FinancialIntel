@@ -31,7 +31,7 @@ export function Toasts() {
           {t.text}
           {t.action && (
             <button
-              className="ml-3 font-medium text-accent hover:underline"
+              className="ml-3 font-semibold text-accent hover:underline"
               onClick={(e) => {
                 e.stopPropagation()
                 closeToast(t.id)

@@ -720,7 +720,7 @@ export function QuickApp() {
   return (
     <div className="flex h-full flex-col border border-line-strong bg-panel text-[12px]" data-testid="quick-entry">
       <div className="flex h-[34px] shrink-0 items-center gap-2 border-b border-line px-3 [-webkit-app-region:drag]">
-        <span className="text-[12.5px] font-medium text-fg-strong">Szybki wpis</span>
+        <span className="text-[12.5px] font-semibold text-fg-strong">Szybki wpis</span>
         {data?.energyLeft != null && (
           <span className="text-[11.5px] text-muted">
             · na dziś <span className="num text-fg">{money(data.energyLeft)}</span>

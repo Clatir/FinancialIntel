@@ -58,7 +58,7 @@ export function DetachedApp() {
   return (
     <div className="flex h-screen flex-col bg-bg text-fg" data-testid="detached-app">
       <header className="flex h-[30px] shrink-0 items-center gap-2 border-b border-line bg-panel px-2.5">
-        <h1 className="label flex-1 truncate font-medium" data-testid="detached-title">
+        <h1 className="label flex-1 truncate font-semibold" data-testid="detached-title">
           {payload?.title ?? 'Wczytuję…'}
         </h1>
         <button className="btn h-[22px] gap-1 px-1.5 text-[11px]" onClick={() => fullscreen()} title="F11" data-testid="detached-fullscreen">

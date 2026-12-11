@@ -23,6 +23,7 @@ export const SETTINGS_ITEMS: readonly SettingsItem[] = [
   { id: 'ictj', label: 'Folder ICTTJ i scenariusz prognozy', tab: 'ictj', words: 'ict trade journal cele' },
   { id: 'notifications', label: 'Powiadomienia', tab: 'notify', words: 'wieczorne dopisanie przypomnienie włącz wyłącz wszystkie' },
   { id: 'sounds', label: 'Dźwięki i głośność', tab: 'notify' },
+  { id: 'theme', label: 'Tryb jasny i ciemny', tab: 'view', words: 'wygląd motyw systemowy jasny ciemny kolory' },
   { id: 'zoom', label: 'Rozmiar interfejsu', tab: 'view', words: 'skala powiększenie zoom' },
   { id: 'contrast', label: 'Wyższy kontrast', tab: 'view', words: 'wygląd' },
   { id: 'hide', label: 'Ukrywanie kwot', tab: 'view', words: 'prywatność bezczynność blokada ekranu' },

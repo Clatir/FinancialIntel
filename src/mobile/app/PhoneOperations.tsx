@@ -324,7 +324,7 @@ function FiltersSheet({ onClose }: { onClose: () => void }) {
   return (
     <div ref={box} tabIndex={-1} className="phone-sheet fixed inset-0 z-40 flex flex-col bg-bg outline-none" role="dialog" aria-modal aria-labelledby="phone-filters-title" data-testid="phone-filters">
       <div className="flex h-[48px] shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
-        <span id="phone-filters-title" className="flex-1 text-[15px] font-medium text-fg-strong">
+        <span id="phone-filters-title" className="flex-1 text-[15px] font-semibold text-fg-strong">
           Filtry operacji
         </span>
         <button

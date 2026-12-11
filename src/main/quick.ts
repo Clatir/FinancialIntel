@@ -6,6 +6,7 @@
  */
 import { BrowserWindow, globalShortcut, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle } from 'electron'
 import type { QuickData, QuickResult } from '@shared/api'
+import { THEME_TOKENS } from '@shared/theme'
 
 export interface QuickDeps {
   main: () => BrowserWindow | null
@@ -15,6 +16,8 @@ export interface QuickDeps {
   devUrl: string | null
   /** This computer's size of the windows (F30): the window grows with its content. */
   zoom?: () => number
+  /** The window's ground in the mode drawn (D114) – its panel's colour. */
+  ground?: () => string
   log: (level: 'info' | 'warn', msg: string, e?: unknown) => void
 }
 
@@ -94,7 +97,7 @@ export class QuickEntry {
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
-      backgroundColor: '#111418',
+      backgroundColor: this.d.ground?.() ?? THEME_TOKENS.light.panel,
       title: 'Szybki wpis – Financial Intel',
       webPreferences: { preload: this.d.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
     })

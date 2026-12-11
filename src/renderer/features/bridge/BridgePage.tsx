@@ -330,7 +330,7 @@ export function BridgePage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-bridge">
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Pulpit</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Pulpit</h1>
         <span className="text-[12px] text-muted" data-testid="ship-name">
           <span className="text-accent">{budgetNameOf(fi.settings.shipName)}</span>
         </span>
@@ -586,7 +586,7 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
             )}
           </div>
           {bias && (
-            <span className={cx('ml-auto text-[13px] font-medium', bias === 'bearish' ? 'text-accent' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={ictOf('Daily Bias')}>
+            <span className={cx('ml-auto text-[13px] font-semibold', bias === 'bearish' ? 'text-accent' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={ictOf('Daily Bias')}>
               {bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} {BIAS_LABEL[bias]}
             </span>
           )}

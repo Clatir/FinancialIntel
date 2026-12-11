@@ -1,30 +1,45 @@
-/* adapted from ICTTJ src/renderer/styles/index.css @ 84a8339 */
+/* adapted from ICTTJ src/renderer/styles/index.css @ 84a8339 – the look 6a since 1.25.0 (D116) */
 @import 'tailwindcss';
 
+/*
+ * The tokens of 6a (D116), the light mode – the dark one under `:root[data-theme='dark']` below. The same values in
+ * `src/shared/theme.ts` (the main process, the charts; a test compares them). The classes keep their names (T741):
+ * panel and raised = 6a's surface, hover = selected, fg and fg-strong = text, muted = text-2, up = the accent (inflows),
+ * down = negative; tint, side, selected and on-accent are 6a's own. `static`: every token is a variable of the page,
+ * also one no class uses yet.
+ */
+@theme static {
+  --color-bg: #f7f5ef;
+  --color-panel: #ffffff;
+  --color-raised: #ffffff;
+  --color-hover: #f1eee6;
+  --color-line: #e4dfd3;
+  --color-line-strong: #d3ccbd;
+  --color-fg: #1e2a22;
+  --color-fg-strong: #1e2a22;
+  --color-muted: #5c655e;
+  --color-dim: #646b65;
+  --color-accent: #1f6b4a;
+  --color-accent-soft: #e3efe7;
+  --color-up: #1f6b4a;
+  --color-down: #b4441e;
+  --color-warn: #8a6100;
+  --color-tint: #e3efe7;
+  --color-side: #f1eee6;
+  --color-selected: #f1eee6;
+  --color-on-accent: #ffffff;
+}
+
 @theme {
-  --color-bg: #0b0d10;
-  --color-panel: #111418;
-  --color-raised: #161b21;
-  --color-hover: #1a2027;
-  --color-line: #1e232a;
-  --color-line-strong: #2b323b;
-  --color-fg: #c3cbd4;
-  --color-fg-strong: #e8edf2;
-  --color-muted: #7a838e;
-  --color-dim: #4f5862;
-  --color-accent: #e8a33d;
-  --color-accent-soft: rgb(232 163 61 / 0.14);
-  --color-up: #2ebd85;
-  --color-down: #f6465d;
-  --color-warn: #e8a33d;
   --font-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* The numbers in Inter with tabular figures (D115) – no second typeface. */
+  --font-mono: 'Inter', system-ui, 'Segoe UI', sans-serif;
   --animate-fade-in: fade-in 140ms ease-out;
   --animate-pop-in: pop-in 140ms ease-out;
   --animate-slide-up: slide-up 160ms ease-out;
-  /* The events (spec, „Animacje”): longer, without flourish. */
-  --animate-event-in: event-in 600ms ease-out;
-  --animate-sweep: sweep 900ms ease-out;
+  /* The events (a docking, a month on the plus): as short as the rest since 6a (T746). */
+  --animate-event-in: event-in 160ms ease-out;
+  --animate-sweep: sweep 160ms ease-out;
 }
 
 @keyframes fade-in {
@@ -36,7 +51,7 @@
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes event-in {
-  from { opacity: 0; transform: translateY(4px); letter-spacing: 0.08em; }
+  from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes sweep {
@@ -49,6 +64,32 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+  /* The dark mode (D114): set by the window from this computer's choice and the system's (`store/machine.ts`). */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-bg: #121614;
+    --color-panel: #1a1f1c;
+    --color-raised: #1a1f1c;
+    --color-hover: #232a25;
+    --color-line: #2b322d;
+    --color-line-strong: #3a433c;
+    --color-fg: #e4e8e3;
+    --color-fg-strong: #e4e8e3;
+    --color-muted: #9da79f;
+    --color-dim: #8f9991;
+    --color-accent: #6cc497;
+    --color-accent-soft: #1e3428;
+    --color-up: #6cc497;
+    --color-down: #f08a6c;
+    --color-warn: #d6a85c;
+    --color-tint: #1e3428;
+    --color-side: #161b18;
+    --color-selected: #232a25;
+    --color-on-accent: #121614;
+  }
   html,
   body,
   #root {
@@ -71,28 +112,29 @@
     user-select: text;
   }
   ::selection {
-    background: rgb(232 163 61 / 0.35);
+    background: color-mix(in srgb, var(--color-accent) 28%, transparent);
   }
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-thumb {
-    background: #262d35;
+    background: var(--color-line-strong);
     border: 2px solid transparent;
     background-clip: padding-box;
     border-radius: 6px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: #353e48;
+    background-color: var(--color-dim);
   }
   ::-webkit-scrollbar-track,
   ::-webkit-scrollbar-corner {
     background: transparent;
   }
+  /* The focus of 6a: a 2 px outline in the accent, 2 px away. */
   :focus-visible {
-    outline: 1px solid var(--color-accent);
-    outline-offset: -1px;
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
   button {
     cursor: default;
@@ -101,24 +143,22 @@
 
 @layer components {
   .num {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum' 1, 'zero' 0;
-    letter-spacing: -0.01em;
+    font-feature-settings: 'tnum' 1;
   }
   .input {
     height: 26px;
     width: 100%;
-    background: var(--color-bg);
+    background: var(--color-panel);
     border: 1px solid var(--color-line-strong);
-    border-radius: 2px;
+    border-radius: 8px;
     padding: 0 7px;
     color: var(--color-fg-strong);
     outline: none;
     transition: border-color 120ms ease-out;
   }
   .input:hover {
-    border-color: #39424d;
+    border-color: color-mix(in srgb, var(--color-line-strong), var(--color-fg) 20%);
   }
   .input:focus {
     border-color: var(--color-accent);
@@ -148,7 +188,7 @@
     align-items: center;
     gap: 6px;
     border: 1px solid var(--color-line-strong);
-    border-radius: 2px;
+    border-radius: 8px;
     background: var(--color-raised);
     color: var(--color-fg);
     white-space: nowrap;
@@ -156,21 +196,22 @@
   }
   .btn:hover:not(:disabled) {
     background: var(--color-hover);
-    border-color: #39424d;
+    border-color: color-mix(in srgb, var(--color-line-strong), var(--color-fg) 20%);
     color: var(--color-fg-strong);
   }
   .btn:disabled {
     opacity: 0.45;
   }
+  /* The main action of 6a: the accent, its text on-accent. */
   .btn-accent {
-    border-color: rgb(232 163 61 / 0.55);
-    color: var(--color-accent);
-    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
   .btn-accent:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: #f3b75a;
-    background: rgb(232 163 61 / 0.2);
+    border-color: color-mix(in srgb, var(--color-accent), var(--color-fg) 14%);
+    background: color-mix(in srgb, var(--color-accent), var(--color-fg) 14%);
+    color: var(--color-on-accent);
   }
   .btn-ghost {
     border-color: transparent;
@@ -182,7 +223,7 @@
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--color-line-strong);
-    border-radius: 2px;
+    border-radius: 6px;
     color: var(--color-muted);
     background: transparent;
     white-space: nowrap;
@@ -190,11 +231,11 @@
   }
   .chip:hover {
     color: var(--color-fg-strong);
-    border-color: #3a434e;
+    border-color: color-mix(in srgb, var(--color-line-strong), var(--color-fg) 20%);
   }
   .chip[aria-pressed='true'] {
     color: var(--color-accent);
-    border-color: rgb(232 163 61 / 0.6);
+    border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
     background: var(--color-accent-soft);
   }
   /* A record the palette opened (F19): marked on its screen for a moment. */
@@ -209,12 +250,10 @@
   .kbd {
     white-space: nowrap;
     flex-shrink: 0;
-    font-family: var(--font-mono);
     font-size: 10px;
     padding: 0 4px;
     border: 1px solid var(--color-line-strong);
-    border-bottom-width: 2px;
-    border-radius: 2px;
+    border-radius: 4px;
     color: var(--color-muted);
     line-height: 14px;
   }
@@ -244,7 +283,7 @@
 /*
  * Page grids of panels (components/layout.tsx, 1.13.0) – outside the layers so they beat the utilities: a column
  * whose panels are all hidden (empty `hidden` placeholders) drops out; with `data-sep` a 1 px line between the shown
- * columns, drawn by each column on its left (no border to fix when a neighbour is hidden).
+ * columns, drawn by each column on its left (no border to fix when a neighbour is hidden) – a line, not a shadow.
  */
 [data-columns] > :has(> [hidden]):not(:has(> :not([hidden]))) {
   display: none;
@@ -257,12 +296,16 @@
 }
 
 /*
- * „Wyższy kontrast” (F30, an option of this computer – the look stays as ICTTJ's by default): the dimmed and the muted
- * texts brighter (WCAG AA on the panel), the smallest texts at 12 px. Outside the layers – it wins over the utilities.
+ * „Wyższy kontrast” (F30, an option of this computer): the dimmed and the muted texts nearer the plain one in each mode,
+ * the smallest texts at 12 px. Outside the layers – it wins over the utilities; the dark one is the more specific.
  */
 :root[data-contrast='high'] {
-  --color-muted: #9aa3ad;
-  --color-dim: #8a939e;
+  --color-muted: #404942;
+  --color-dim: #4a524c;
+}
+:root[data-theme='dark'][data-contrast='high'] {
+  --color-muted: #bdc6bf;
+  --color-dim: #adb7af;
 }
 :root[data-contrast='high'] :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .label) {
   font-size: 12px;

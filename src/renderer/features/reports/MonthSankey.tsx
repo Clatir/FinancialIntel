@@ -12,6 +12,8 @@ import { percentText } from '@shared/format'
 import { monthLabel } from '../../lib/format'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
 import { Segmented } from '../../components/ui'
+import { PAPER_SANKEY } from '../../lib/theme'
+import { useChartColors } from '../../store/theme'
 
 export type SankeyView = 'money' | 'energy'
 
@@ -29,14 +31,12 @@ const nodeAmount = (n: LaidNode) => n.value
 /** „13,8%” of the chart's whole. */
 const share = (value: number, total: number) => (total > 0 ? percentText((value / total) * 100) : '—')
 
-const COLORS = { band: '#7a838e', bar: '#7a838e', text: '#c3cbd4', muted: '#7a838e', up: '#2ebd85', down: '#f6465d', accent: '#e8a33d', halo: '#111418' }
-
 /** The debriefing's PDF (light paper): the same layout, real amounts (D73). */
 export function sankeyPdfSvg(flows: Flows, money: (g: number) => string): string {
   return sankeySvg(layoutOf(flows, 700, 240), {
     label: (n) => ({ name: n.label, amount: money(nodeAmount(n)) }),
     heading: (h) => ({ name: h.group, amount: money(h.value) }),
-    colors: { band: '#9aa3ad', bandOpacity: 0.35, bar: '#5f6873', text: '#1d232a', muted: '#5f6873', up: '#1f9e6c', down: '#d63c50', halo: '#ffffff' }
+    colors: PAPER_SANKEY
   })
 }
 
@@ -58,6 +58,9 @@ export function MonthSankey({
   month?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
+  // The mode's colours (W1): the bands and the bars neutral (muted), the accent for what the pointer is on.
+  const c = useChartColors()
+  const COLORS = { band: c.band, bar: c.band, text: c.fg, muted: c.muted, up: c.up, down: c.down, accent: c.accent, halo: c.halo }
   const [width, setWidth] = useState(MIN_WIDTH)
   const [hover, setHover] = useState<Hover>(null)
   useLayoutEffect(() => {

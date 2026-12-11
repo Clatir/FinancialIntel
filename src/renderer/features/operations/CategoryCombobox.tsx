@@ -158,7 +158,7 @@ export function CategoryCombobox({
                   className={cx(
                     'flex h-[24px] cursor-pointer items-center truncate px-2',
                     e.section === 'tree' && !e.main && !typing && 'pl-5',
-                    e.section === 'tree' && e.main && !typing && 'font-medium text-fg-strong',
+                    e.section === 'tree' && e.main && !typing && 'font-semibold text-fg-strong',
                     e.section === 'empty' && 'text-muted',
                     i === active && 'bg-hover'
                   )}

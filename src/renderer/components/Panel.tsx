@@ -189,7 +189,7 @@ export function Panel({
       {(title || actions) && (
         <header className="flex h-[28px] shrink-0 items-center gap-2 border-b border-line px-2.5">
           <h2
-            className="label flex-1 truncate font-medium"
+            className="label flex-1 truncate font-semibold"
             onDoubleClick={controls && !maximized ? () => update({ collapsed: !collapsed }) : undefined}
             title={controls && !maximized && !compact ? 'Dwuklik – zwiń / rozwiń' : undefined}
           >

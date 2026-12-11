@@ -16,7 +16,7 @@ export function PhoneDuplicates({ fallback }: { fallback: ReactNode }) {
   return (
     <div className="flex min-h-full flex-col" data-testid="page-duplicates">
       <div className="border-b border-line px-3 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Duplikaty operacji</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Duplikaty operacji</h1>
         <p className="text-[11.5px] text-muted">Import z mBanku robisz na komputerze – tu scalasz to, co się powtórzyło.</p>
       </div>
       {groups.length ? <DuplicatesPanel /> : <Empty>Brak duplikatów.</Empty>}

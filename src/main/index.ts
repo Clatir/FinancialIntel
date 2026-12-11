@@ -5,7 +5,7 @@ import { existsSync, promises as fs } from 'node:fs'
 import { hostname } from 'node:os'
 import { basename, dirname, join, parse, resolve } from 'node:path'
 import { Readable } from 'node:stream'
-import { BrowserWindow, Menu, Notification, app, dialog, globalShortcut, ipcMain, net, powerMonitor, safeStorage, screen, shell, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, Menu, Notification, app, dialog, globalShortcut, ipcMain, nativeTheme, net, powerMonitor, safeStorage, screen, shell, type IpcMainInvokeEvent } from 'electron'
 import { IMPORT_MAX_BYTES } from '@shared/import/text'
 import { plainError } from '@shared/plainError'
 import { OPEN_ABORTED_MESSAGE, SLOW_FILE_MS, type AppInfo, type BackupInfo, type ChangeSet, type FlushResult, type GhostFolder, type HistoryKind, type HistoryReason, type OpenFolderResult, type OpenProgress, type OpenStep, type TrayPrefs } from '@shared/api'
@@ -33,6 +33,7 @@ import { setupDetach } from './detach'
 import { AppTray, HIDDEN_ARG, applyLoginItem, loginState } from './tray'
 import { QuickEntry } from './quick'
 import { isZoomKey, patchMachinePrefs, zoomByKey, type MachinePrefs } from '@shared/machine'
+import { THEME_TOKENS } from '@shared/theme'
 import { windowBounds } from '@shared/bounds'
 import { warsawNow } from '@shared/calc/dates'
 import { IctjSource } from './ictj/source'
@@ -1448,6 +1449,7 @@ async function changePrefs(patch: unknown): Promise<MachinePrefs> {
     if (quick) quick.replaced = null
   }
   if (prefs.zoom !== before.zoom) applyZoom()
+  if (prefs.theme !== before.theme) applyTheme()
   if (prefs.bankFiles !== before.bankFiles) watchBankFiles()
   broadcastPrefs(prefs)
   await saved
@@ -1459,6 +1461,25 @@ function applyZoom(): void {
   const zoom = config.get().prefs.zoom
   for (const w of appWindows()) w.webContents.setZoomFactor(zoom)
   quick?.rescale()
+}
+
+/** A window's ground in the mode drawn now (its colour before the page paints): the window's – the quick entry's is its panel. */
+const windowGround = (part: 'bg' | 'panel' = 'bg'): string => THEME_TOKENS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'][part]
+
+/** The windows' grounds after a change of the mode (the choice or, for „Systemowy”, the system's). */
+function applyGrounds(): void {
+  for (const w of [mainWindow, ...(detach?.windows() ?? [])]) if (w && !w.isDestroyed()) w.setBackgroundColor(windowGround())
+  for (const w of quick?.windows() ?? []) if (!w.isDestroyed()) w.setBackgroundColor(windowGround('panel'))
+}
+
+/**
+ * The mode of this computer (D114, T743): Chromium's `prefers-color-scheme` of every window and the windows' frames
+ * follow `nativeTheme.themeSource` – set from config.json before the first window, so a window's first frame is drawn in
+ * the chosen mode (no frame in the other one); the page sets `data-theme` from the same (`installLook`).
+ */
+function applyTheme(): void {
+  nativeTheme.themeSource = config.get().prefs.theme
+  applyGrounds()
 }
 
 /**
@@ -1605,7 +1626,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    backgroundColor: '#0b0d10',
+    backgroundColor: windowGround(),
     title: APP_TITLE,
     autoHideMenuBar: true,
     webPreferences: {
@@ -1739,6 +1760,7 @@ function createWindow(): void {
     main: () => mainWindow,
     preload: join(__dirname, '../preload/index.js'),
     devUrl: devUrl ?? null,
+    ground: () => windowGround(),
     load: (child, key) => {
       prepareWindow(child)
       return devUrl ? child.loadURL(`${devUrl}?detached=${encodeURIComponent(key)}`) : child.loadFile(join(__dirname, '../renderer/index.html'), { query: { detached: key } })
@@ -1777,6 +1799,7 @@ function retryConfig(): void {
       watchBankFiles()
       // The checks of updates as this computer set them (the defaults ran meanwhile).
       updater?.startAuto(updateCheckDelayMs())
+      applyTheme()
       broadcastPrefs(config.get().prefs)
       void hideOnStart()
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fi:configReady')
@@ -1798,6 +1821,9 @@ app.whenReady().then(async () => {
   }
   // „Startuj z ukrytymi kwotami” (F40): before the first window reads the preferences – or when config.json is read later.
   if (!config.loadFailed) await hideOnStart()
+  // The mode before the first window (D114): its first frame already in it.
+  applyTheme()
+  nativeTheme.on('updated', applyGrounds)
   updater = createUpdater()
   registerIpc()
   void ictjSource().setDir(ictjDirOf())
@@ -1817,6 +1843,7 @@ app.whenReady().then(async () => {
       return process.env.ELECTRON_RENDERER_URL ? w.loadURL(`${process.env.ELECTRON_RENDERER_URL}?quick=1`) : w.loadFile(join(__dirname, '../renderer/index.html'), { query: { quick: '1' } })
     },
     zoom: () => config.get().prefs.zoom,
+    ground: () => windowGround('panel'),
     log
   })
   quick.applyShortcut(config.get().prefs.quickShortcut)

@@ -5,11 +5,17 @@ paths:
 
 # Okno (renderer)
 
-- Wygląd = ICTTJ (przeniesione z CLAUDE.md 08.11.2026, T527): tokeny z jego `src/renderer/styles/index.css` (tło `#0b0d10`,
-  panel `#111418`, podniesione `#161b21`, linia `#1e232a`, tekst `#c3cbd4` / `#e8edf2`, przygaszony `#7a838e`, akcent
-  `#e8a33d`, plus `#2ebd85`, minus `#f6465d`); liczby `.num` (JetBrains Mono, cyfry tabelaryczne); jeden akcent; zieleń /
-  czerwień tylko dla kwot na plus / minus; bez gradientów i cieni; panele z nagłówkiem, linie 1 px; animacje 120–160 ms
-  (zdarzenia: dokowanie, awans, „miesiąc na plus” – dłużej, ale bez efekciarstwa).
+- Wygląd 6a (D116, od 1.25.0; W1 – T740–T747): tokeny jasny / ciemny w jednej tabeli `@shared/theme` (`THEME_TOKENS`),
+  te same wartości w `styles/index.css` (`@theme static` – jasny, `:root[data-theme='dark']` – ciemny; zgodność pilnuje
+  `w1-theme.test.ts`). Klasy bez zmian nazw (`bg-panel`, `text-muted`, `text-up`…) plus `tint`, `side`, `selected`,
+  `on-accent` (tekst na `bg-accent`). Tryb (D114): `data-theme` na `html` z `prefs.theme` komputera („Systemowy” według
+  systemu) – `installLook` przed pierwszym `render()`; proces główny ustawia `nativeTheme.themeSource` i tło okien.
+  Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`, zmiana
+  trybu – `applyOptions`, bez rysowania od nowa); hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście.
+  Inter 400 / 600 (bez 500 – `font-semibold`), liczby `.num` z cyframi tabelarycznymi; bez gradientów i cieni; fokus
+  2 px akcentem z odstępem 2 px; promienie 8 px (przyciski, pola), 6 px (`chip`), 4 px (`kbd`); animacje ≤ 160 ms.
+  Kontrast tekstu ≥ 4,5 : 1 na każdej powierzchni w obu trybach (test). E2E: Playwright emuluje „light” – „Systemowy”
+  w teście to jasny, chyba że `page.emulateMedia({ colorScheme: null })`.
 - Nawigacja: menu boczne (D44, inaczej niż pasek u góry w ICTTJ); reszta komponentów jak ICTTJ (`components/`).
 - Metafora zawsze z prawdziwą nazwą i kwotą obok („Osłony · bufor 8 640 zł”).
 - Nowy wpis jest szkicem do pierwszej edycji; opuszczenie ekranu nigdy nie gubi zmian. Sklepy w `store/` (zustand,

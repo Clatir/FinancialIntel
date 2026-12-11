@@ -24,7 +24,7 @@ function Frame({ step, title, children }: { step?: string; title: string; childr
       <MemoryOnlyBanner className="mb-3 border border-down/40 p-3 text-[13px] leading-snug text-down" />
       <div className="border border-line bg-panel p-4">
         {step && <div className="label mb-1">{step}</div>}
-        <h1 className="mb-3 text-[15px] font-medium text-fg-strong">{title}</h1>
+        <h1 className="mb-3 text-[15px] font-semibold text-fg-strong">{title}</h1>
         {children}
       </div>
     </div>

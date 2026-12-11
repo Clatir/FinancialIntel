@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: ()
     return (
       <div className="flex h-full items-center justify-center p-6" data-testid="error-boundary">
         <div className="max-w-[620px] border border-down/50 bg-panel p-4">
-          <div className="mb-1 text-[13px] font-medium text-fg-strong">Ten widok napotkał błąd</div>
+          <div className="mb-1 text-[13px] font-semibold text-fg-strong">Ten widok napotkał błąd</div>
           <div className="num mb-3 text-[12px] break-words text-down" data-testid="error-boundary-message">
             {plainError(this.state.error.message)}
           </div>

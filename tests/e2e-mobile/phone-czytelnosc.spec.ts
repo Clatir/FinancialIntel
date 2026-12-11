@@ -117,7 +117,7 @@ test('X-7: „zsynchronizowano” i „zł” w pasku u góry – pole dotyku 44
   await expect(page.getByTestId('phone-hide-amounts')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('X-6: przygaszony tekst z instrukcją ma kontrast co najmniej 4,5 : 1 – zwykły wygląd i wyższy kontrast', async ({ page }) => {
+test('X-6: przygaszony tekst z instrukcją ma kontrast co najmniej 4,5 : 1 – zwykły wygląd i wyższy kontrast, tryb jasny i ciemny według systemu', async ({ page }) => {
   await connect(page)
   await openMore(page, 'month')
   const pairs = async () =>
@@ -139,6 +139,15 @@ test('X-6: przygaszony tekst z instrukcją ma kontrast co najmniej 4,5 : 1 – z
   await check()
   await page.evaluate(() => (document.documentElement.dataset.contrast = 'high'))
   await check()
+  // The dark mode of the system (W1, D114): the phone follows it at once – the same contrast there.
+  await page.evaluate(() => delete document.documentElement.dataset.contrast)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
+  await check()
+  await page.evaluate(() => (document.documentElement.dataset.contrast = 'high'))
+  await check()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light')
 })
 
 test('X-5: Plan miesiąca i Operacje – nagłówek zwija się przy przewijaniu, treść ma co najmniej 65 % ekranu (375×667)', async ({ page }) => {

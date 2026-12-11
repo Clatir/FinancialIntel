@@ -538,7 +538,7 @@ export function SyncPage() {
     <div className="h-full overflow-y-auto p-3">
       <div className="mx-auto flex max-w-[1080px] flex-col gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-[14px] font-medium text-fg-strong">Synchronizacja i problemy</h1>
+          <h1 className="text-[14px] font-semibold text-fg-strong">Synchronizacja i problemy</h1>
           <button className="btn ml-auto" onClick={() => void rescanWithToast()} data-testid="sync-rescan">
             <IconSync size={13} /> Przeskanuj teraz
           </button>

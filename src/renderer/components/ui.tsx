@@ -407,7 +407,7 @@ export function Badge({ children, tone = 'default', title, ...rest }: { children
     accent: 'border-accent/50 text-accent',
     up: 'border-up/40 text-up',
     down: 'border-down/40 text-down',
-    warn: 'border-accent/50 text-accent'
+    warn: 'border-warn/50 text-warn'
   }
   return (
     <span title={title} data-testid={rest['data-testid']} className={cx('inline-flex h-[18px] items-center border px-1.5 text-[10.5px] uppercase tracking-wide', tones[tone])}>

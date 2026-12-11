@@ -4,14 +4,73 @@
  * (lightweight-charts), the killzones of spending (weekday × hour, SVG).
  */
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type Logical, type Time } from 'lightweight-charts'
+import {
+  ColorType,
+  createChart,
+  createSeriesMarkers,
+  CrosshairMode,
+  HistogramSeries,
+  LineSeries,
+  LineStyle,
+  type ChartOptions,
+  type DeepPartial,
+  type IChartApi,
+  type Logical,
+  type SeriesMarker,
+  type Time
+} from 'lightweight-charts'
 import type { KillzoneCell, StructureMark, WealthPoint } from '@shared/calc/intel'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, cx, usePanelFill } from '../../components/ui'
 import { plDate } from '../../lib/format'
+import { alpha, type ChartColors } from '../../lib/theme'
+import { useChartColors, useTheme } from '../../store/theme'
 import { addDays } from '@shared/calc/dates'
 
 const zl = (g: number) => `${plnText(g)} zł`
+
+/** The wealth chart's colours (W1, T744): set when it is made and again by `applyOptions` when the mode changes. */
+export function wealthChartOptions(c: ChartColors): DeepPartial<ChartOptions> {
+  return {
+    layout: { background: { type: ColorType.Solid, color: c.background }, textColor: c.text, panes: { separatorColor: c.border, separatorHoverColor: c.borderHover } },
+    grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
+    rightPriceScale: { borderColor: c.border },
+    timeScale: { borderColor: c.border },
+    crosshair: { vertLine: { color: c.crosshair, labelBackgroundColor: c.crosshairLabel }, horzLine: { color: c.crosshair, labelBackgroundColor: c.crosshairLabel } }
+  }
+}
+
+/** The BOS / CHoCH marks in the mode's colours. */
+function wealthMarkers(marks: readonly StructureMark[], c: ChartColors): SeriesMarker<Time>[] {
+  return marks.map((m) => ({
+    time: m.date as Time,
+    position: m.direction === 'up' ? ('aboveBar' as const) : ('belowBar' as const),
+    shape: m.direction === 'up' ? ('arrowUp' as const) : ('arrowDown' as const),
+    color: m.kind === 'choch' ? c.choch : c.bos,
+    text: m.kind === 'choch' ? 'CHoCH' : 'BOS'
+  }))
+}
+
+/** What of a drawn wealth chart takes colours: the chart, its series, the levels and the marks. */
+export interface WealthHandles {
+  chart: { applyOptions(o: DeepPartial<ChartOptions>): void }
+  line: { applyOptions(o: { color: string }): void }
+  second: { applyOptions(o: { color: string }): void } | null
+  drawdown: { applyOptions(o: { color: string }): void }
+  priceLines: ReadonlyArray<{ applyOptions(o: { color: string }): void }>
+  markers: { setMarkers(m: SeriesMarker<Time>[]): void }
+  marks: readonly StructureMark[]
+}
+
+/** A change of the mode (D114): the drawn chart takes the new colours – nothing drawn anew, the view (zoom, scroll) kept. */
+export function restyleWealthChart(h: WealthHandles, c: ChartColors): void {
+  h.chart.applyOptions(wealthChartOptions(c))
+  h.line.applyOptions({ color: c.line })
+  h.second?.applyOptions({ color: c.second })
+  h.drawdown.applyOptions({ color: c.drawdown })
+  for (const p of h.priceLines) p.applyOptions({ color: c.priceLine })
+  h.markers.setMarkers(wealthMarkers(h.marks, c))
+}
 
 /** The wealth (the budget's money) at each week's end; the drawdown below; BOS / CHoCH where the structure broke. */
 export function WealthChart({
@@ -34,6 +93,11 @@ export function WealthChart({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
+  // The drawn chart's parts that take colours, and the mode's colours: a change of the mode restyles them (never draws anew).
+  const handles = useRef<WealthHandles | null>(null)
+  const colors = useChartColors()
+  const colorsRef = useRef(colors)
+  colorsRef.current = colors
   const fill = usePanelFill()
   const hidden = amountsHidden()
   // The phone: no hover – a finger on the chart (a long press, a drag along it) moves the crosshair and the readout under
@@ -51,43 +115,32 @@ export function WealthChart({
     const first = points[0]?.date ?? ''
     const empty = (from: string, step: number) => Array.from({ length: lead }, (_, i) => ({ time: addDays(from, step * (i + 1)) as Time }))
     const lineData = () => [...(first ? empty(first, -7).reverse() : []), ...points.map((p) => ({ time: p.date as Time, value: p.value / 100 }))]
+    const c = colorsRef.current
+    const look = wealthChartOptions(c)
     const chart = createChart(el, {
       autoSize: true,
       ...(compact ? { handleScroll: { vertTouchDrag: false, mouseWheel: false }, handleScale: { mouseWheel: false, axisPressedMouseMove: false } } : {}),
-      layout: {
-        background: { type: ColorType.Solid, color: '#111418' },
-        textColor: '#7a838e',
-        fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-        fontSize: 11,
-        attributionLogo: false,
-        panes: { separatorColor: '#1e232a', separatorHoverColor: '#2b323b' }
-      },
-      grid: { vertLines: { color: '#171b20' }, horzLines: { color: '#171b20' } },
-      rightPriceScale: { borderColor: '#1e232a', visible: !hidden },
-      timeScale: { borderColor: '#1e232a', ...(compact ? { rightOffset: lead, tickMarkFormatter: (t: Time) => (typeof t === 'string' && first && t < first ? '' : null) } : {}) },
-      crosshair: { mode: CrosshairMode.Magnet, vertLine: { color: '#4f5862', labelBackgroundColor: '#2b323b' }, horzLine: { color: '#4f5862', labelBackgroundColor: '#2b323b' } },
+      layout: { ...look.layout, fontFamily: "'Inter', system-ui, sans-serif", fontSize: 11, attributionLogo: false },
+      grid: look.grid,
+      rightPriceScale: { ...look.rightPriceScale, visible: !hidden },
+      timeScale: { ...look.timeScale, ...(compact ? { rightOffset: lead, tickMarkFormatter: (t: Time) => (typeof t === 'string' && first && t < first ? '' : null) } : {}) },
+      crosshair: { ...look.crosshair, mode: CrosshairMode.Magnet },
       localization: { locale: 'pl-PL', priceFormatter: (p: number) => (hidden ? '•••' : zl(Math.round(p * 100))) }
     })
     chartRef.current = chart
-    const line = chart.addSeries(LineSeries, { color: '#e8edf2', lineWidth: 2, priceLineVisible: false, lastValueVisible: !hidden })
+    const line = chart.addSeries(LineSeries, { color: c.line, lineWidth: 2, priceLineVisible: false, lastValueVisible: !hidden })
     line.setData(lineData())
+    let second: WealthHandles['second'] = null
     if (net?.length) {
-      const second = chart.addSeries(LineSeries, { color: '#7a838e', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false })
-      second.setData(net.map((p) => ({ time: p.date as Time, value: p.value / 100 })))
+      const s = chart.addSeries(LineSeries, { color: c.second, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false })
+      s.setData(net.map((p) => ({ time: p.date as Time, value: p.value / 100 })))
+      second = s
     }
-    createSeriesMarkers(
-      line,
-      marks.map((m) => ({
-        time: m.date as Time,
-        position: m.direction === 'up' ? ('aboveBar' as const) : ('belowBar' as const),
-        shape: m.direction === 'up' ? ('arrowUp' as const) : ('arrowDown' as const),
-        color: m.kind === 'choch' ? '#e8a33d' : '#7a838e',
-        text: m.kind === 'choch' ? 'CHoCH' : 'BOS'
-      }))
-    )
-    for (const m of marks.slice(-3)) line.createPriceLine({ price: m.level / 100, color: '#2b323b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false })
-    const dd = chart.addSeries(HistogramSeries, { color: 'rgba(246,70,93,0.55)', priceLineVisible: false, lastValueVisible: false }, 1)
+    const markers = createSeriesMarkers(line, wealthMarkers(marks, c))
+    const priceLines = marks.slice(-3).map((m) => line.createPriceLine({ price: m.level / 100, color: c.priceLine, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false }))
+    const dd = chart.addSeries(HistogramSeries, { color: c.drawdown, priceLineVisible: false, lastValueVisible: false }, 1)
     dd.setData(points.map((p) => ({ time: p.date as Time, value: p.drawdown / 100 })))
+    handles.current = { chart, line, second, drawdown: dd, priceLines, markers, marks }
     chart.panes()[1]?.setHeight(Math.round((fill ? Math.max(el.clientHeight, height) : height) * 0.24))
     const time = chart.timeScale()
     time.fitContent()
@@ -118,8 +171,13 @@ export function WealthChart({
       }
       chart.remove()
       chartRef.current = null
+      handles.current = null
     }
   }, [points, marks, net, height, fill, hidden, compact])
+  // The mode changed (D114): the drawn chart restyled – its scroll and zoom stay.
+  useEffect(() => {
+    if (handles.current) restyleWealthChart(handles.current, colors)
+  }, [colors])
   const shown = compact ? wealthShown(points, pointedAt(pointed, points)) : undefined
   const shownNet = compact && shown ? net?.find((p) => p.date === shown.date) : undefined
   return (
@@ -136,9 +194,9 @@ export function WealthChart({
       )}
       {legend && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-1 text-[11px] text-muted" data-testid="intel-wealth-legend">
-          <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke="#e8edf2" strokeWidth="2" />} label={`${legend.main} (ciągła)`} />
-          {!!net?.length && <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke="#7a838e" strokeWidth="1" strokeDasharray="4 3" />} label={`${legend.second} (przerywana)`} />}
-          <LegendItem swatch={<rect x="0" y="0" width="22" height="6" fill="rgba(246,70,93,0.55)" />} label="drawdown od szczytu (słupki pod wykresem)" />
+          <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke={colors.line} strokeWidth="2" />} label={`${legend.main} (ciągła)`} />
+          {!!net?.length && <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke={colors.second} strokeWidth="1" strokeDasharray="4 3" />} label={`${legend.second} (przerywana)`} />}
+          <LegendItem swatch={<rect x="0" y="0" width="22" height="6" fill={colors.drawdown} />} label="drawdown od szczytu (słupki pod wykresem)" />
           <span>
             <span className="text-accent">▲▼</span> BOS / CHoCH – przebicie struktury
           </span>
@@ -212,6 +270,8 @@ export function KillzoneMap({
   // The phone: the whole map in the screen's width – turned (the days across, the hours down) so that every cell is a
   // finger's 44 pt (X-9, T698); a computer: the hours across.
   const compact = useContext(CompactContext)
+  const colors = useChartColors()
+  const theme = useTheme()
   const list = [...cells.values()]
   const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
   const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22
@@ -232,11 +292,11 @@ export function KillzoneMap({
         <svg width={W} height={H} role="img" aria-label="Killzones wydatków" data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'}>
           {hours.map((h, i) =>
             compact ? (
-              <text key={h} x={0} y={g.top + i * g.h + g.h / 2 + 4} fontSize={g.font} fill="#7a838e" fontFamily="JetBrains Mono, monospace">
+              <text key={h} x={0} y={g.top + i * g.h + g.h / 2 + 4} fontSize={g.font} fill={colors.text} className="num">
                 {hh(h)}
               </text>
             ) : (
-              <text key={h} x={g.left + i * g.w + g.w / 2} y={10} fontSize="9" fill="#7a838e" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
+              <text key={h} x={g.left + i * g.w + g.w / 2} y={10} fontSize="9" fill={colors.text} textAnchor="middle" className="num">
                 {hh(h)}
               </text>
             )
@@ -244,11 +304,11 @@ export function KillzoneMap({
           {DAYS.map((d, di) => (
             <g key={d}>
               {compact ? (
-                <text x={g.left + di * g.w + (g.w - 2) / 2} y={12} fontSize={g.font} fill="#7a838e" textAnchor="middle" fontFamily="Inter, sans-serif">
+                <text x={g.left + di * g.w + (g.w - 2) / 2} y={12} fontSize={g.font} fill={colors.text} textAnchor="middle">
                   {d}
                 </text>
               ) : (
-                <text x={0} y={TOP + di * g.h + g.h / 2 + 3} fontSize="9.5" fill="#7a838e" fontFamily="Inter, sans-serif">
+                <text x={0} y={TOP + di * g.h + g.h / 2 + 3} fontSize="9.5" fill={colors.text}>
                   {d}
                 </text>
               )}
@@ -263,8 +323,8 @@ export function KillzoneMap({
                     y={y}
                     width={g.w - 2}
                     height={g.h - 2}
-                    fill={c ? `rgba(232,163,61,${k.toFixed(2)})` : '#12161b'}
-                    stroke={selected === `${di + 1}:${h}` ? '#e8a33d' : c && top && c === top ? '#e8edf2' : c ? 'none' : '#1e232a'}
+                    fill={c ? alpha(colors.heat, Number(k.toFixed(2))) : colors.empty}
+                    stroke={selected === `${di + 1}:${h}` ? colors.accent : c && top && c === top ? colors.top : c ? 'none' : colors.emptyEdge}
                     strokeWidth={selected === `${di + 1}:${h}` ? 2 : 1}
                     data-testid={c ? 'killzone-cell' : undefined}
                     data-weekday={c ? di + 1 : undefined}
@@ -297,10 +357,13 @@ export function KillzoneMap({
         <span>mniej</span>
         <svg width="60" height="8" aria-hidden="true">
           {[0.2, 0.4, 0.6, 0.8, 1].map((k, i) => (
-            <rect key={k} x={i * 12} y={0} width={11} height={8} fill={`rgba(232,163,61,${k})`} />
+            <rect key={k} x={i * 12} y={0} width={11} height={8} fill={alpha(colors.heat, k)} />
           ))}
         </svg>
-        <span>więcej – do {hidden ? '•••' : zl(list.length ? max : 0)} w komórce; biały obrys – najdroższa</span>
+        {/* The dearest's outline is the text's colour: white in the dark mode, dark in the light one. */}
+        <span>
+          więcej – do {hidden ? '•••' : zl(list.length ? max : 0)} w komórce; {theme === 'dark' ? 'biały' : 'ciemny'} obrys – najdroższa
+        </span>
       </div>
     </>
   )

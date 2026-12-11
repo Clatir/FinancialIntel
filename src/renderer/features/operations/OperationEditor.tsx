@@ -234,7 +234,7 @@ export function OperationEditor({ id }: { id: string }) {
       }}
     >
       <div className="flex items-center gap-2">
-        <span className="text-[13px] font-medium text-fg-strong" data-testid="operation-editor-title">
+        <span className="text-[13px] font-semibold text-fg-strong" data-testid="operation-editor-title">
           {isDraft ? 'Nowa operacja' : TX_KIND_LABEL[t.kind]}
         </span>
         {t.bank && <Badge tone={t.bank.pending ? 'warn' : 'default'}>{t.bank.pending ? 'nierozliczona' : 'z banku'}</Badge>}

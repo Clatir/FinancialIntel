@@ -89,7 +89,7 @@ export function PhoneInbox() {
   return (
     <div className="flex min-h-full flex-col" data-testid="page-inbox">
       <div className="flex items-center gap-3 border-b border-line px-3 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Powiadomienia</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Powiadomienia</h1>
         <span className="text-[12px] text-muted" data-testid="inbox-count">
           {items.length ? `${items.length} ${plural(items.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}` : 'wszystko rozpatrzone'}
         </span>

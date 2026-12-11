@@ -188,7 +188,7 @@ function TitleRulePopover({
         <>
           <span>⚡ Ustaw regułę dla tytułu „{shortTitle}”…</span>
           {matching.length > 0 && (
-            <span className="rounded bg-accent/15 px-1 py-0.2 text-[10px] font-medium text-accent" data-testid="title-rule-count">
+            <span className="rounded bg-accent/15 px-1 py-0.2 text-[10px] font-semibold text-accent" data-testid="title-rule-count">
               w historii: {matching.length}
             </span>
           )}
@@ -198,7 +198,7 @@ function TitleRulePopover({
       {(close) => (
         <div className="flex flex-col gap-2.5 text-[12px]">
           <div>
-            <div className="font-medium text-fg-strong">Reguła dla tytułu operacji</div>
+            <div className="font-semibold text-fg-strong">Reguła dla tytułu operacji</div>
             <div className="text-[11px] text-muted">
               Ustaw typ operacji dla tego tytułu dla kolejnych importów; po zaznaczeniu poniżej – także pasujące operacje w historii (z przeszłości i przyszłości), z podglądem zmian przed zapisem.
             </div>
@@ -355,7 +355,7 @@ function TitleRulePopover({
           <div className="rounded bg-hover/50 p-2 text-[11px] text-muted flex flex-col gap-1">
             <div>✓ Reguła słowa kluczowego będzie stosowana przy kolejnych importach.</div>
             {matching.length > 0 ? (
-              <label className="flex items-center gap-1.5 text-fg-strong cursor-pointer font-medium">
+              <label className="flex items-center gap-1.5 text-fg-strong cursor-pointer font-semibold">
                 <input
                   type="checkbox"
                   checked={updateHistory}

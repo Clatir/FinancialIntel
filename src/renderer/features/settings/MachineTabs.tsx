@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { layersEffect, type LayersLine } from '@shared/calc/effect'
 import { countLabel, salariesText } from '@shared/format'
 import { HIDE_IDLE_CHOICES, SOUND_KINDS, SOUND_LABEL, ZOOM_MAX, ZOOM_MIN, shortcutLabel } from '@shared/machine'
+import { THEME_PREFS, THEME_PREF_LABEL } from '@shared/theme'
 import { briefingAt, eveningAt } from '@shared/notify'
 import { BRIEFING_FROM } from '@shared/notifyPlan'
 import type { LayersSettings, Orders } from '@shared/schema'
@@ -12,7 +13,7 @@ import { fleetNow, fleetWithLayers, useFleet } from '../../store/fleet'
 import { setMachinePrefs, useMachine } from '../../store/machine'
 import { AmountField, plnText, TimeField } from '../../components/fields'
 import { ShortcutField } from '../../components/ShortcutField'
-import { cx, Field, NumberField, Panel, Toggle } from '../../components/ui'
+import { cx, Field, NumberField, Panel, Segmented, Toggle } from '../../components/ui'
 import { navigate, toast, UNDO_MIN_MS } from '../../store/ui'
 import { MachineOnly } from './MachineOnly'
 import { NOTIFY_GROUPS, NOTIFY_KEYS, notifyCount, notifyRestore, notifySetAll, type NotifyKey } from './notifyGroups'
@@ -270,14 +271,24 @@ function EnvelopeAlertField({ labelWidth }: { labelWidth: number }) {
   )
 }
 
+/** „Systemowy / Jasny / Ciemny” in the order of the choice. */
+const THEME_OPTIONS = THEME_PREFS.map((value) => ({ value, label: THEME_PREF_LABEL[value] }))
+
 /**
- * Ustawienia → Wygląd i prywatność (F30, F40): the size of the windows and the higher contrast, the hidden amounts by
- * hand, after idleness and at the start – all of this computer (config.json), never of the folder.
+ * Ustawienia → Wygląd i prywatność (F30, F40, D114): the mode, the size of the windows and the higher contrast, the
+ * hidden amounts by hand, after idleness and at the start – all of this computer (config.json), never of the folder.
  */
 export function ViewTab() {
   const prefs = useMachine((s) => s.prefs)
   return (
     <>
+      <Panel title="Tryb jasny i ciemny" actions={<MachineOnly />}>
+        <div className="flex flex-col gap-2 text-[12px]">
+          <Field label="Tryb" labelWidth={160} hint="Systemowy – jak w Windows, zmienia się razem z systemem. Wszystkie okna aplikacji na tym komputerze.">
+            <Segmented value={prefs.theme} options={THEME_OPTIONS} onChange={(theme) => void setMachinePrefs({ theme })} aria-label="Tryb jasny i ciemny" data-testid="settings-theme" />
+          </Field>
+        </div>
+      </Panel>
       <Panel title="Rozmiar i kontrast" actions={<MachineOnly />}>
         <div className="flex flex-col gap-2 text-[12px]">
           <Field label="Rozmiar interfejsu" labelWidth={160} hint="Wszystkie okna aplikacji na tym komputerze – także szybki wpis i panele odłączone. Ctrl+Plus / Ctrl+Minus zmienia rozmiar, Ctrl+Shift+0 wraca do 100 %.">

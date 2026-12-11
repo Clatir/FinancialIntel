@@ -117,7 +117,7 @@ export function ReleaseNotes({ text }: { text: string }) {
     }
     flush()
     const heading = /^#{1,6}\s+(.*)$/.exec(line)
-    if (heading) out.push(<div key={out.length} className="mt-1 font-medium text-fg-strong">{heading[1]}</div>)
+    if (heading) out.push(<div key={out.length} className="mt-1 font-semibold text-fg-strong">{heading[1]}</div>)
     else if (line.trim()) out.push(<p key={out.length}>{line}</p>)
   }
   flush()

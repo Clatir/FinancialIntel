@@ -64,7 +64,7 @@ function Docked({ onEnd }: { onEnd: () => void }) {
   return (
     <Modal title="Podział wpływu z XTB" width={420} testId="docking-done">
       <div className="relative flex flex-col items-center gap-1 py-4">
-        <span className="animate-event-in text-[14px] font-medium text-accent">Podzielono</span>
+        <span className="animate-event-in text-[14px] font-semibold text-accent">Podzielono</span>
         <span className="h-px w-full origin-left animate-sweep bg-accent" />
       </div>
     </Modal>

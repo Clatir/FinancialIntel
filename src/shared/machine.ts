@@ -1,3 +1,5 @@
+import { isThemePref, type ThemePref } from './theme'
+
 /**
  * Preferences of this computer (spec, „Dane i synchronizacja”: the shortcut, notifications, sounds and the hiding of
  * amounts live in config.json, never on OneDrive): defaults and a reader that keeps what it knows from a hand-edited or
@@ -81,6 +83,8 @@ export interface MachinePrefs {
   zoom: number
   /** Brighter dimmed texts and the smallest ones at 12 px (F30). */
   highContrast: boolean
+  /** The light or the dark mode (D114): „Systemowy” follows the system (default); additive – an older config.json has none. */
+  theme: ThemePref
   /** New files of mBank looked for in Pobrane and the last folder of the import (1.9.0, F14). */
   bankFiles: boolean
   notify: NotifyPrefs
@@ -164,6 +168,7 @@ export const DEFAULT_MACHINE_PREFS: MachinePrefs = {
   hideOnStart: false,
   zoom: 1,
   highContrast: false,
+  theme: 'system',
   bankFiles: true,
   notify: { briefing: true, briefingTime: null, evening: true, eveningTime: '21:00', low: true, overrun: true, asteroid: true, cargo: true, importOverdue: true, balances: true, debriefing: true, watch: true, yearReview: true, ictj: true, loans: true, pit38: true, house: true, plans: true, accounts: true, cargoWatch: true, anomalies: true, returns: true },
   // Sounds on and quiet (D70).
@@ -190,6 +195,7 @@ export function machinePrefsFrom(raw: unknown): MachinePrefs {
     hideOnStart: bool(r.hideOnStart, d.hideOnStart),
     zoom: typeof r.zoom === 'number' && Number.isFinite(r.zoom) ? clampZoom(r.zoom) : d.zoom,
     highContrast: bool(r.highContrast, d.highContrast),
+    theme: isThemePref(r.theme) ? r.theme : d.theme,
     bankFiles: bool(r.bankFiles, d.bankFiles),
     notify: {
       briefing: bool(n.briefing, d.notify.briefing),

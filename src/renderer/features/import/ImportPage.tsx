@@ -882,7 +882,7 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
           {expanded ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
         </button>
         <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium text-fg-strong">{label}</span>
+          <span className="font-semibold text-fg-strong">{label}</span>
           <span className="text-muted">
             {' '}
             · {count(t.groups.length, 'marka', 'marki', 'marek')} · {operations(t.count)}
@@ -1489,7 +1489,7 @@ export function ImportPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-import">
       <div className="flex shrink-0 items-baseline gap-3 border-b border-line px-4 py-2.5">
-        <h1 className="text-[15px] font-medium text-fg-strong">Import</h1>
+        <h1 className="text-[15px] font-semibold text-fg-strong">Import</h1>
         <span className="text-[12px] text-muted">CSV z mBanku i innych banków</span>
         <span className="flex-1" />
         {last && <span className="text-[11px] text-dim">ostatni import – {last}</span>}

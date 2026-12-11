@@ -173,6 +173,15 @@ describe('window.fi na telefonie', () => {
     expect(kv.data.get('fi.phone.machine')).toBe('iPhone Szymona')
   })
 
+  it('tryb telefonu zawsze według systemu (D114, W1): wybór z ekranu komputera ani zapisany wpis go nie zmienia', async () => {
+    const kv = memoryKv()
+    kv.data.set('fi.phone.prefs', JSON.stringify({ theme: 'dark' }))
+    const { h } = host(kv)
+    await h.load()
+    expect(h.prefs.theme).toBe('system')
+    expect((await h.api.setMachinePrefs({ theme: 'light' })).theme).toBe('system')
+  })
+
   it('w użyciu po dotknięciu, nie po 10 minutach ani w tle', async () => {
     const { h } = host()
     const told: boolean[] = []
