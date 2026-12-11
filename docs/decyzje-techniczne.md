@@ -558,4 +558,4 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T777** Niskie i wąskie okno (1024 × 690, Windows CI): kolumna listy Operacji przewija się sama (lista zostaje
   200 px), zamiast przewijać całe okno pod menu; edytor operacji nie ściska swoich wierszy (`shrink-0`, panel obok
   przewija się – „Kierunek” nie znika do linii). Testy: menu wiersza po przewinięciu go do widoku (`menuOn`), Sankey
-  w 80 % na ekranie węższym niż 1280 px.
+  w 75 % na ekranie węższym niż 1280 px (Windows: `setSize` liczy ramkę – 1008 px strony).

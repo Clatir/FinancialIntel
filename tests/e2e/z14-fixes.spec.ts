@@ -59,9 +59,9 @@ test('„Ustaw na tym komputerze”: skrót szybkiego wpisu prowadzi do „Zasob
   const { app, page, errors } = await launch()
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    // The narrowest window (1024 px): the button stays in its own column, never over „Wczytanie” beside it (T776).
+    // The narrowest window (1024 px with its frame – 1008 px of page on Windows): the button stays in its own column, never over „Wczytanie” beside it (T776).
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 700))
-    await expect.poll(() => page.evaluate('window.innerWidth')).toBe(1024)
+    await expect.poll(() => page.evaluate('window.innerWidth')).toBeLessThanOrEqual(1024)
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-folder').click()
     const button = await page.getByTestId('machine-setup-open').boundingBox()
