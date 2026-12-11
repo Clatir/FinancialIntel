@@ -67,7 +67,7 @@ export function CoursePanel({ fleet, input }: { fleet: FleetState; input: Course
         <span className="text-[12px] text-muted">Prognoza policzy się po starcie budżetu.</span>
       ) : (
         <div className="flex flex-col gap-2 text-[12px]">
-          <table className="w-full text-[11.5px]" data-testid="intel-course-summary">
+          <table className="w-full text-[12px]" data-testid="intel-course-summary">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal" />
@@ -102,18 +102,18 @@ export function CoursePanel({ fleet, input }: { fleet: FleetState; input: Course
           </table>
           {/* The month's rest over its energy (AP-13 – T390): Mostek's „Energia dziś … – pensja częściowa” in the course. */}
           {rest && (
-            <span className="text-[11.5px] text-accent" data-testid="intel-course-rest">
+            <span className="text-[12px] text-warn" data-testid="intel-course-rest">
               {rest}
             </span>
           )}
-          <table className="w-full text-[11.5px]" data-testid="intel-course-months">
+          <table className="w-full text-[12px]" data-testid="intel-course-months">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal">Miesiąc</th>
                 {courses.map((c) => (
                   <th key={c.kind} className="text-right font-normal" data-testid="intel-course-months-head" data-kind={c.kind}>
                     {COURSE_LABEL[c.kind]}
-                    <span className="block text-[10.5px]">bufor · fundusz</span>
+                    <span className="block text-[12px]">bufor · fundusz</span>
                   </th>
                 ))}
               </tr>
@@ -128,7 +128,7 @@ export function CoursePanel({ fleet, input }: { fleet: FleetState; input: Course
                     if (x.partial) tip.push(`Pensja częściowa – brakuje ${zl(x.partial)}`)
                     if (x.short) tip.push(`Brakuje ${zl(x.short)} na koszty i płatności miesiąca`)
                     return (
-                      <td key={c.kind} className={cx('num text-right', (x.belowMin || x.short > 0) && 'text-accent')} title={tip.join('. ')} data-short={x.short || undefined}>
+                      <td key={c.kind} className={cx('num text-right', (x.belowMin || x.short > 0) && 'text-warn')} title={tip.join('. ')} data-short={x.short || undefined}>
                         {plnText(x.shields)} · <span className="text-muted">{plnText(x.hull)}</span>
                       </td>
                     )
@@ -137,7 +137,7 @@ export function CoursePanel({ fleet, input }: { fleet: FleetState; input: Course
               ))}
             </tbody>
           </table>
-          <span className="text-[11px] text-dim">
+          <span className="text-[12px] text-dim">
             Pensja z bufora 1. dnia (brakuje – z funduszu, a bez obu – pensja częściowa), koszty po średniej (nad pensję – z bufora, nigdy poniżej zera: reszta to „brakuje na koszty”), wpływy z podziału: bufor
             → fundusz → cele; pozycje planowane, spodziewane spłaty i raty pożyczek wziętych w swoich miesiącach (średnie koszty bez rat). Resztka tego miesiąca: koperty i opłaty jeszcze do zapłaty z budżetu miesiąca, ponad niego – z bufora. Fundusz od 99 % celu liczy się jako
             pełny. Wpływy: mediana albo średnia z 12 miesięcy (panel Przychody).
@@ -155,7 +155,7 @@ function SummaryRow({ label, values, late, title, testId }: { label: string; val
         {label}
       </td>
       {values.map((v, i) => (
-        <td key={i} className={cx('num text-right', late?.[i] ? 'text-accent' : 'text-fg-strong')}>
+        <td key={i} className={cx('num text-right', late?.[i] ? 'text-warn' : 'text-fg-strong')}>
           {v}
         </td>
       ))}
@@ -241,16 +241,16 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
           </div>
           <Field label="Pensja" labelWidth={130}>
             <div className="flex items-center gap-2">
-              <AmountField className="h-[24px] w-[100px]" value={f.salary} allowEmpty onChange={(salary) => set({ salary })} aria-label="Nowa pensja" data-testid="maneuver-salary" />
+              <AmountField className="w-[100px]" value={f.salary} allowEmpty onChange={(salary) => set({ salary })} aria-label="Nowa pensja" data-testid="maneuver-salary" />
               <span className="text-muted">od</span>
               <MonthSelect value={f.salaryFrom} months={months.slice(1)} onChange={(salaryFrom) => set({ salaryFrom })} label="Pensja od miesiąca" />
             </div>
           </Field>
           <Field label="Zakup" labelWidth={130}>
             <div className="flex items-center gap-2">
-              <AmountField className="h-[24px] w-[100px]" value={f.purchase} allowEmpty onChange={(purchase) => set({ purchase })} aria-label="Kwota zakupu" data-testid="maneuver-purchase" />
+              <AmountField className="w-[100px]" value={f.purchase} allowEmpty onChange={(purchase) => set({ purchase })} aria-label="Kwota zakupu" data-testid="maneuver-purchase" />
               <MonthSelect value={f.purchaseMonth} months={months} onChange={(purchaseMonth) => set({ purchaseMonth })} label="Miesiąc zakupu" />
-              <select className="input h-[24px]" value={f.purchaseFrom} onChange={(e) => set({ purchaseFrom: e.currentTarget.value })} aria-label="Zakup z" data-testid="maneuver-purchase-from">
+              <select className="input" value={f.purchaseFrom} onChange={(e) => set({ purchaseFrom: e.currentTarget.value })} aria-label="Zakup z" data-testid="maneuver-purchase-from">
                 <option value="shields">z bufora</option>
                 {input.goals.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -261,31 +261,31 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
             </div>
           </Field>
           <Field label="Bez wypłat z XTB" labelWidth={130} hint="Przez tyle miesięcy od następnego.">
-            <NumberField className="h-[24px] w-[60px]" value={f.noXtb} decimals={0} step={1} range={[0, 12]} isValid={(v) => v == null || (v >= 0 && v <= 12)} onChange={(noXtb) => set({ noXtb })} aria-label="Miesiące bez wypłat z XTB" data-testid="maneuver-noxtb" />
+            <NumberField className="w-[60px]" value={f.noXtb} decimals={0} step={1} range={[0, 12]} isValid={(v) => v == null || (v >= 0 && v <= 12)} onChange={(noXtb) => set({ noXtb })} aria-label="Miesiące bez wypłat z XTB" data-testid="maneuver-noxtb" />
           </Field>
           <Field label="Koszty wyższe o" labelWidth={130} hint={input.costs == null ? 'Średnie koszty jeszcze nieznane (bez pełnego miesiąca) – prognoza liczy wydatki jako pensję; zmiana kosztów i stała opłata bez skutku.' : undefined}>
             <div className="flex items-center gap-1">
-              <NumberField className="h-[24px] w-[60px]" value={f.costsPct} decimals={0} step={5} range={[-50, 200]} isValid={(v) => v == null || (v >= -50 && v <= 200)} onChange={(costsPct) => set({ costsPct })} aria-label="Koszty wyższe o procent" data-testid="maneuver-costs" />
+              <NumberField className="w-[60px]" value={f.costsPct} decimals={0} step={5} range={[-50, 200]} isValid={(v) => v == null || (v >= -50 && v <= 200)} onChange={(costsPct) => set({ costsPct })} aria-label="Koszty wyższe o procent" data-testid="maneuver-costs" />
               <span className="text-muted">%</span>
             </div>
           </Field>
           <Field label="Nowy cel" labelWidth={130}>
             <div className="flex flex-wrap items-center gap-2">
-              <input className="input h-[24px] w-[110px]" value={f.goalName} maxLength={80} placeholder="nazwa" onChange={(e) => set({ goalName: e.currentTarget.value })} aria-label="Nazwa nowego celu" data-testid="maneuver-goal-name" />
-              <AmountField className="h-[24px] w-[100px]" value={f.goalTarget} allowEmpty onChange={(goalTarget) => set({ goalTarget })} aria-label="Kwota nowego celu" data-testid="maneuver-goal" />
-              <MonthField className="h-[24px] w-[124px]" value={f.goalDeadline || null} allowEmpty onChange={(goalDeadline) => set({ goalDeadline: goalDeadline ?? '' })} aria-label="Termin nowego celu" data-testid="maneuver-goal-deadline" />
+              <input className="input w-[110px]" value={f.goalName} maxLength={80} placeholder="nazwa" onChange={(e) => set({ goalName: e.currentTarget.value })} aria-label="Nazwa nowego celu" data-testid="maneuver-goal-name" />
+              <AmountField className="w-[100px]" value={f.goalTarget} allowEmpty onChange={(goalTarget) => set({ goalTarget })} aria-label="Kwota nowego celu" data-testid="maneuver-goal" />
+              <MonthField className="w-[124px]" value={f.goalDeadline || null} allowEmpty onChange={(goalDeadline) => set({ goalDeadline: goalDeadline ?? '' })} aria-label="Termin nowego celu" data-testid="maneuver-goal-deadline" />
               <Toggle checked={f.goalRate} onChange={(goalRate) => set({ goalRate })} label="rata z pensji" data-testid="maneuver-goal-rate" />
             </div>
           </Field>
           <Field label="Nowa stała opłata" labelWidth={130}>
             <div className="flex items-center gap-2">
-              <AmountField className="h-[24px] w-[100px]" value={f.container} allowEmpty onChange={(container) => set({ container })} aria-label="Kwota nowej stałej opłaty" data-testid="maneuver-container" />
+              <AmountField className="w-[100px]" value={f.container} allowEmpty onChange={(container) => set({ container })} aria-label="Kwota nowej stałej opłaty" data-testid="maneuver-container" />
               <span className="text-muted">co</span>
-              <NumberField className="h-[24px] w-[50px]" value={f.containerCycle} decimals={0} step={1} range={[1, 60]} isValid={(v) => v != null && v >= 1 && v <= 60} onChange={(v) => v != null && set({ containerCycle: v })} aria-label="Cykl nowej stałej opłaty" />
+              <NumberField className="w-[50px]" value={f.containerCycle} decimals={0} step={1} range={[1, 60]} isValid={(v) => v != null && v >= 1 && v <= 60} onChange={(v) => v != null && set({ containerCycle: v })} aria-label="Cykl nowej stałej opłaty" />
               <span className="text-muted">mies.</span>
             </div>
           </Field>
-          <table className="w-full text-[11.5px]" data-testid="maneuver-result">
+          <table className="w-full text-[12px]" data-testid="maneuver-result">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal" />
@@ -324,7 +324,7 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
           <div className="flex items-center gap-2">
             {m.salary && (
               <button
-                className="btn h-[24px]"
+                className="btn"
                 onClick={() =>
                   tap('maneuver-apply-salary', () => {
                     setSalary(m.salary!.from, m.salary!.amount)
@@ -337,7 +337,7 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
               </button>
             )}
             {changed && (
-              <button className="whitespace-nowrap text-[11.5px] text-muted hover:text-fg-strong" onClick={() => {
+              <button className="whitespace-nowrap text-[12px] text-muted hover:text-fg-strong" onClick={() => {
                   clearForm()
                   clearKind()
                 }} data-testid="maneuver-clear">
@@ -345,7 +345,7 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
               </button>
             )}
           </div>
-          <span className="text-[11px] text-dim">Symulacja – nic się nie zapisuje; plan miesiąca zmienia tylko „Zastosuj pensję”.</span>
+          <span className="text-[12px] text-dim">Symulacja – nic się nie zapisuje; plan miesiąca zmienia tylko „Zastosuj pensję”.</span>
         </div>
       )}
     </Panel>
@@ -354,7 +354,7 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
 
 function MonthSelect({ value, months, onChange, label }: { value: string; months: string[]; onChange: (m: string) => void; label: string }) {
   return (
-    <select className="input h-[24px]" value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-label={label}>
+    <select className="input" value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-label={label}>
       {months.map((m) => (
         <option key={m} value={m}>
           {mm(m)}
@@ -373,7 +373,7 @@ function Compare<T>({ label, title, a, b, text, worse, testId }: { label: string
         {label}
       </td>
       <td className="num text-right">{ta}</td>
-      <td className={cx('num text-right', tb !== ta && (worse(a, b) ? 'text-accent' : 'text-fg-strong'))}>{tb}</td>
+      <td className={cx('num text-right', tb !== ta && (worse(a, b) ? 'text-warn' : 'text-fg-strong'))}>{tb}</td>
     </tr>
   )
 }

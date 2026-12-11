@@ -70,7 +70,7 @@ export function RecoverDialog({ backup, label, onClose, onFolder }: { backup: Ba
       testId="recover-dialog"
       footer={
         <div className="flex w-full items-center gap-2">
-          <span className="flex-1 text-[11px] text-dim">Zaznaczone wpisy wracają jako nowa wersja – bieżące zostają w historii, toast ma „Cofnij”.</span>
+          <span className="flex-1 text-[12px] text-dim">Zaznaczone wpisy wracają jako nowa wersja – bieżące zostają w historii, toast ma „Cofnij”.</span>
           <button className="btn" onClick={onClose}>
             Zamknij
           </button>
@@ -82,7 +82,7 @@ export function RecoverDialog({ backup, label, onClose, onFolder }: { backup: Ba
     >
       {!preview && !error && <div className="py-6 text-center text-muted">Czytanie kopii…</div>}
       {error && (
-        <div className="py-4 text-accent" data-testid="recover-error">
+        <div className="py-4 text-down" data-testid="recover-error">
           {error}
         </div>
       )}
@@ -99,7 +99,7 @@ export function RecoverDialog({ backup, label, onClose, onFolder }: { backup: Ba
               </span>
             )}
             {(preview.invalid > 0 || preview.tooNew) && (
-              <span className="text-accent">
+              <span className="text-warn">
                 {preview.invalid} {plural(preview.invalid, 'pliku', 'plików', 'plików')} kopii nie da się odczytać{preview.tooNew ? ' (zapisane przez nowszą wersję aplikacji)' : ''} – pominięte.
               </span>
             )}
@@ -110,7 +110,7 @@ export function RecoverDialog({ backup, label, onClose, onFolder }: { backup: Ba
               <span className="label">Wybrane wpisy</span>
               <span className="flex-1" />
               {items.length > 0 && (
-                <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => setPicked(picked.size === items.length ? new Set() : new Set(items.map(keyOf)))} data-testid="recover-all">
+                <button type="button" className="text-[12px] text-accent hover:underline" onClick={() => setPicked(picked.size === items.length ? new Set() : new Set(items.map(keyOf)))} data-testid="recover-all">
                   {picked.size === items.length ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}
                 </button>
               )}
@@ -155,9 +155,9 @@ function ItemRow({ item, picked, onPick }: { item: BackupDiffItem; picked: boole
       <div className="flex items-center gap-2">
         <input type="checkbox" checked={picked} onChange={(e) => onPick(e.currentTarget.checked)} aria-label="Odzyskaj ten wpis" data-testid="recover-pick" />
         <span className="min-w-0 flex-1 truncate">{recordTitle(item.collection, item.backup)}</span>
-        <span className={cx('shrink-0 text-[11px]', item.change === 'deleted' ? 'text-accent' : 'text-muted')}>{item.change === 'deleted' ? 'usunięty od kopii' : 'zmieniony od kopii'}</span>
+        <span className={cx('shrink-0 text-[12px]', item.change === 'deleted' ? 'text-warn' : 'text-muted')}>{item.change === 'deleted' ? 'usunięty od kopii' : 'zmieniony od kopii'}</span>
         {item.change === 'changed' && current != null && (
-          <button type="button" className="shrink-0 text-[11px] text-accent hover:underline" onClick={() => setOpen((o) => !o)} data-testid="recover-diff">
+          <button type="button" className="shrink-0 text-[12px] text-accent hover:underline" onClick={() => setOpen((o) => !o)} data-testid="recover-diff">
             {open ? 'zwiń' : 'różnice'}
           </button>
         )}

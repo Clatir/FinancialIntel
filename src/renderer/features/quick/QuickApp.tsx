@@ -73,7 +73,7 @@ function fromTemplate(t: QuickTemplate, data: QuickData, base: QuickDraft): Quic
 /** A household member to pick (D80): „ja” = my own purchase. */
 function MemberPick({ data, value, onChange, none, testId, compact }: { data: QuickData; value: string | null; onChange: (id: string | null) => void; none: string; testId?: string; compact?: boolean }) {
   return (
-    <select className={cx('input', compact ? 'h-[22px] w-[92px] py-0 text-[11px]' : 'min-w-0 flex-1')} value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Domownik" data-testid={testId}>
+    <select className={cx('input', compact ? ' w-[92px] py-0 text-[12px]' : 'min-w-0 flex-1')} value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Domownik" data-testid={testId}>
       <option value="">{none}</option>
       {data.members.map((m) => (
         <option key={m.id} value={m.id}>
@@ -109,7 +109,7 @@ export const typedLoan = (x: QuickLoan | null, v: number | null): QuickLoan | nu
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[86px_minmax(0,1fr)] items-center gap-2">
-      <span className="text-[11.5px] text-muted">{label}</span>
+      <span className="text-[12px] text-muted">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   )
@@ -718,17 +718,17 @@ export function QuickApp() {
   }
 
   return (
-    <div className="flex h-full flex-col border border-line-strong bg-panel text-[12px]" data-testid="quick-entry">
+    <div className="flex h-full flex-col rounded-lg border border-line-strong bg-panel text-[12px]" data-testid="quick-entry">
       <div className="flex h-[34px] shrink-0 items-center gap-2 border-b border-line px-3 [-webkit-app-region:drag]">
-        <span className="text-[12.5px] font-semibold text-fg-strong">Szybki wpis</span>
+        <span className="text-[13px] font-semibold text-fg-strong">Szybki wpis</span>
         {data?.energyLeft != null && (
-          <span className="text-[11.5px] text-muted">
+          <span className="text-[12px] text-muted">
             · na dziś <span className="num text-fg">{money(data.energyLeft)}</span>
           </span>
         )}
         <span className="flex-1" />
         <button
-          className="btn btn-ghost h-[22px] px-1 [-webkit-app-region:no-drag]"
+          className="btn btn-ghost px-1 [-webkit-app-region:no-drag]"
           title={compact ? undefined : 'Zamknij (Esc)'}
           aria-label="Zamknij"
           onClick={() => {
@@ -764,7 +764,7 @@ export function QuickApp() {
               {data.last && (
                 <button
                   type="button"
-                  className="btn h-[22px] px-1.5 text-[11px]"
+                  className="btn px-1.5 text-[12px]"
                   title={`${data.last.counterparty || (data.last.kind === 'income' ? 'wpływ' : 'wydatek')} · ${money(data.last.amount)}`}
                   onClick={() => fill(data.last!, true)}
                   data-testid="quick-repeat"
@@ -776,7 +776,7 @@ export function QuickApp() {
                 <button
                   key={`${t.counterparty}|${t.categoryId}`}
                   type="button"
-                  className="btn h-[22px] max-w-[170px] truncate px-1.5 text-[11px]"
+                  className="btn max-w-[170px] truncate px-1.5 text-[12px]"
                   title={`${t.counterparty} · ${cats.get(t.categoryId ?? '')?.label ?? ''}`}
                   onClick={() => fill(t, false)}
                   data-testid="quick-template"
@@ -789,7 +789,7 @@ export function QuickApp() {
             </div>
           )}
           {restored && (
-            <div className="flex items-center gap-2 text-[11px] text-muted" data-testid="quick-restored">
+            <div className="flex items-center gap-2 text-[12px] text-muted" data-testid="quick-restored">
               Szkic z poprzedniego otwarcia.
               <button type="button" className="text-accent hover:underline" onClick={clear} data-testid="quick-clear">
                 Wyczyść
@@ -803,7 +803,7 @@ export function QuickApp() {
               {/* AP-48 (T493): folded – a trip's purchase in its currency, information only. */}
               {!d.foreign && (
                 // Out of the Tab order (AP-20, SW.36): the amount, Tab, the counterparty – a click opens it.
-                <button type="button" tabIndex={-1} className="text-[11.5px] text-accent hover:underline" onClick={() => set({ foreign: { amount: 0, currency: data?.lastCurrency ?? DEFAULT_CURRENCY } })} data-testid="quick-foreign-open">
+                <button type="button" tabIndex={-1} className="text-[12px] text-accent hover:underline" onClick={() => set({ foreign: { amount: 0, currency: data?.lastCurrency ?? DEFAULT_CURRENCY } })} data-testid="quick-foreign-open">
                   + kwota w walucie
                 </button>
               )}
@@ -858,7 +858,7 @@ export function QuickApp() {
               </div>
               {ruleHint && (
                 <button
-                  className="mt-0.5 text-left text-[11px] text-accent hover:underline"
+                  className="mt-0.5 text-left text-[12px] text-accent hover:underline"
                   onClick={() => takeHint(ruleHint)}
                   title="Reguła importu „także dla wpisów ręcznych” – kliknij, by przyjąć"
                   data-testid="quick-rule-hint"
@@ -867,7 +867,7 @@ export function QuickApp() {
                 </button>
               )}
               {officer && !ruleHint && officer.categoryId !== d.categoryId && (
-                <button className="mt-0.5 text-[11px] text-accent hover:underline" onClick={() => set({ categoryId: officer.categoryId })} title={OFFICER_SOURCE_LABEL[officer.source]} data-testid="quick-officer">
+                <button className="mt-0.5 text-[12px] text-accent hover:underline" onClick={() => set({ categoryId: officer.categoryId })} title={OFFICER_SOURCE_LABEL[officer.source]} data-testid="quick-officer">
                   oficer: {cats.get(officer.categoryId)?.label}
                 </button>
               )}
@@ -877,7 +877,7 @@ export function QuickApp() {
             <Row label="Finansuje">
               <div className="flex items-center gap-2">
                 <MemberPick data={data} value={d.memberId} onChange={(memberId) => set({ memberId })} none="— wybierz domownika —" testId="quick-financer" />
-                <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z zaliczki, resztę pokrywa bufor">
+                <label className="flex shrink-0 items-center gap-1 text-[12px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z zaliczki, resztę pokrywa bufor">
                   <input type="checkbox" checked={!!d.gift} onChange={(e) => set({ gift: e.currentTarget.checked })} data-testid="quick-gift" />
                   prezent
                 </label>
@@ -905,14 +905,14 @@ export function QuickApp() {
                   />
                 </div>
               ))}
-              <div className="flex items-center gap-2 text-[11px]">
+              <div className="flex items-center gap-2 text-[12px]">
                 <button className="text-accent hover:underline" onClick={() => setLines([...lines, { amount: Math.max(0, d.amount - lines.reduce((a, l) => a + l.amount, 0)), categoryId: null, refundable: false, memberId: null }])}>
                   + część
                 </button>
                 <button className="text-dim hover:text-fg-strong" onClick={() => setLines([])}>
                   bez podziału
                 </button>
-                {lines.reduce((a, l) => a + l.amount, 0) !== d.amount && <span className="text-accent">nierozdzielone: {money(d.amount - lines.reduce((a, l) => a + l.amount, 0))}</span>}
+                {lines.reduce((a, l) => a + l.amount, 0) !== d.amount && <span className="text-warn">nierozdzielone: {money(d.amount - lines.reduce((a, l) => a + l.amount, 0))}</span>}
               </div>
             </div>
           )}
@@ -930,13 +930,13 @@ export function QuickApp() {
               <DateField className="w-[104px]" value={d.date} notAfter={warsawNow().date} onChange={(date) => date && set({ date })} aria-label="Data" data-testid="quick-date" />
               <TimeField className="w-[64px]" value={d.time} allowEmpty onChange={(time) => set({ time })} aria-label="Godzina" data-testid="quick-time" />
               {d.date === warsawNow().date && (
-                <button type="button" className="text-[11px] text-accent hover:underline" title="Zakup z wczoraj – bez godziny" onClick={() => set({ date: addDays(warsawNow().date, -1), time: null })} data-testid="quick-yesterday">
+                <button type="button" className="text-[12px] text-accent hover:underline" title="Zakup z wczoraj – bez godziny" onClick={() => set({ date: addDays(warsawNow().date, -1), time: null })} data-testid="quick-yesterday">
                   wczoraj
                 </button>
               )}
-              {night && <span className="text-[11px] text-accent">cisza nocna</span>}
+              {night && <span className="text-[12px] text-warn">cisza nocna</span>}
               {d.date > warsawNow().date && (
-                <span className="text-[11px] text-accent" data-testid="quick-future">
+                <span className="text-[12px] text-warn" data-testid="quick-future">
                   w przyszłości – do salda od {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
                 </span>
               )}
@@ -970,7 +970,7 @@ export function QuickApp() {
           )}
           {/* Who passes money through this member (D81, D102): their part of this transfer, typed or left empty. */}
           {d.kind === 'income' && d.household && through.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pl-[110px] text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 pl-[110px] text-[12px]">
               <button
                 type="button"
                 className={cx(currentSurplusView && currentSurplusView.free >= 0 ? 'text-accent hover:underline' : 'cursor-not-allowed text-dim')}
@@ -1011,7 +1011,7 @@ export function QuickApp() {
                       aria-label={`W tym za ${m.name}`}
                       data-testid="quick-share"
                     />
-                    <span className="text-[11px] text-muted">
+                    <span className="text-[12px] text-muted">
                       {m.owed ? (surplus > 0 ? `ma oddać ${money(m.owed)}, nadwyżka ${money(surplus)}` : `ma oddać ${money(m.owed)}`) : 'nic do oddania'}
                     </span>
                     {surplus > 0 && (
@@ -1028,7 +1028,7 @@ export function QuickApp() {
                       />
                     )}
                     {surplus > 0 && currentAs === null && (
-                      <span className="text-accent text-[11px]" data-testid="quick-share-ask">
+                      <span className="text-warn text-[12px]" data-testid="quick-share-ask">
                         pytaj: wybierz
                       </span>
                     )}
@@ -1080,23 +1080,23 @@ export function QuickApp() {
               <TagsField className="w-full basis-full" value={d.tags ?? []} onChange={(tags) => set({ tags })} known={data.knownTags ?? []} compact testId="quick-tags" />
               {/* „#słowo” typed in the name or the note (AP-20, SW sp. 5): shown before saving – it is saved as a tag too. */}
               {hashed.map((tag) => (
-                <span key={tag} className="chip h-[20px] shrink-0 px-1.5 text-[11px] text-muted" title="Z „#” w nazwie albo notatce – zapisze się jako tag; usuń „#” z tekstu, by go nie dodawać" data-testid="quick-tag-hash" data-tag={tag}>
+                <span key={tag} className="chip shrink-0 px-1.5 text-[12px] text-muted" title="Z „#” w nazwie albo notatce – zapisze się jako tag; usuń „#” z tekstu, by go nie dodawać" data-testid="quick-tag-hash" data-tag={tag}>
                   #{tag}
                 </span>
               ))}
               {data.lastTag && !(d.tags ?? []).some((x) => tagKey(x) === tagKey(data.lastTag!)) && (
-                <button type="button" className="chip h-[20px] shrink-0 px-1.5 text-[11px]" title="Tag ostatnich dni" onClick={() => set({ tags: withTags(d.tags ?? [], [data.lastTag!]) })} data-testid="quick-tag-last">
+                <button type="button" className="chip shrink-0 px-1.5 text-[12px]" title="Tag ostatnich dni" onClick={() => set({ tags: withTags(d.tags ?? [], [data.lastTag!]) })} data-testid="quick-tag-last">
                   + #{data.lastTag}
                 </button>
               )}
             </div>
           </Row>
           {(asks || night) && (
-            <div ref={logRef} className={cx('flex flex-col gap-1 border-l-2 pl-2', night ? 'border-accent' : 'border-line-strong')} data-testid="quick-log">
-              <span className="label">Dziennik zakupów</span>
+            <div ref={logRef} className={cx('flex flex-col gap-1 border-l-2 pl-2', night ? 'border-warn' : 'border-line-strong')} data-testid="quick-log">
+              <span className="label">Notatka do zakupu</span>
               {asks && (
                 <div className="flex items-center gap-2" data-testid="quick-impulse" data-state={d.impulse ?? 'none'}>
-                  <span className="text-[11.5px] text-accent">Plan czy impuls?</span>
+                  <span className="text-[12px] text-fg">Plan czy impuls?</span>
                   <Segmented
                     size="sm"
                     value={d.impulse}
@@ -1108,7 +1108,7 @@ export function QuickApp() {
                     aria-label="Plan czy impuls"
                   />
                   {!compact && (
-                    <span className="text-[11px] text-dim" data-testid="quick-impulse-keys">
+                    <span className="text-[12px] text-dim" data-testid="quick-impulse-keys">
                       Alt+P / Alt+I
                     </span>
                   )}
@@ -1117,20 +1117,20 @@ export function QuickApp() {
               <input ref={logNoteRef} className="input" value={d.logNote} onChange={(e) => set({ logNote: e.currentTarget.value })} maxLength={500} placeholder={night ? 'Zakup w ciszy nocnej – dlaczego teraz?' : 'Krótko: skąd ten zakup?'} data-testid="quick-log-note" />
               <LimitHint length={d.logNote.length} max={500} />
               {night && (
-                <label className="flex items-center gap-1.5 text-[11.5px] text-muted">
+                <label className="flex items-center gap-1.5 text-[12px] text-muted">
                   <input type="checkbox" checked={nightOk} onChange={(e) => setNightOk(e.currentTarget.checked)} data-testid="quick-night-ok" />
                   Potwierdzam zakup w ciszy nocnej ({data.quietHours.from}–{data.quietHours.to})
                 </label>
               )}
             </div>
           )}
-          {preview && <div className="flex flex-col gap-0.5 border border-line bg-raised px-2 py-1.5 text-[12px] text-muted" data-testid="quick-preview">{preview}</div>}
+          {preview && <div className="flex flex-col gap-0.5 rounded-lg border border-line bg-raised px-2 py-1.5 text-[12px] text-muted" data-testid="quick-preview">{preview}</div>}
         </div>
       )}
       <div className={cx('flex shrink-0 items-center gap-2 border-t border-line px-3 py-2', compact && 'flex-wrap')}>
         {msg && (
           // The phone: the whole sentence in its lines above the buttons (X-2 – a refusal cut at „dlac…”).
-          <span className={cx('min-w-0 text-[11.5px]', compact ? 'basis-full break-words leading-snug' : 'flex-1 truncate', msg.ok ? 'text-fg-strong' : msg.info ? 'text-fg' : 'text-accent')} data-testid="quick-message" data-kind={msg.ok ? 'ok' : msg.info ? 'info' : 'refusal'}>
+          <span className={cx('min-w-0 text-[12px]', compact ? 'basis-full break-words leading-snug' : 'flex-1 truncate', msg.ok ? 'text-fg-strong' : msg.info ? 'text-fg' : 'text-warn')} data-testid="quick-message" data-kind={msg.ok ? 'ok' : msg.info ? 'info' : 'refusal'}>
             {msg.text}
             {msg.ok && series > 0 && (
               <span className="text-muted" data-testid="quick-series">
@@ -1141,15 +1141,15 @@ export function QuickApp() {
             )}
           </span>
         )}
-        {!msg && !compact && <span className="flex-1 text-[11px] text-dim">Enter – zapisz · Ctrl+Enter – zapisz i następny · Esc – zamknij</span>}
+        {!msg && !compact && <span className="flex-1 text-[12px] text-dim">Enter – zapisz · Ctrl+Enter – zapisz i następny · Esc – zamknij</span>}
         {compact && <span className="flex-1" />}
         {/* The phone has no Ctrl+Enter (D112 Q9, T692): the series of receipts (F7) from a button – saved, the sheet stays. */}
         {compact && (
-          <button className="btn h-[26px]" disabled={!data || busy} onClick={saveNext} data-testid="quick-save-next">
+          <button className="btn" disabled={!data || busy} onClick={saveNext} data-testid="quick-save-next">
             Zapisz i następny
           </button>
         )}
-        <button className="btn btn-accent h-[26px]" disabled={!data || busy} onClick={() => save()} data-testid="quick-save">
+        <button className="btn btn-accent" disabled={!data || busy} onClick={() => save()} data-testid="quick-save">
           Zapisz
         </button>
       </div>

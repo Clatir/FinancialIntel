@@ -1,7 +1,8 @@
 /**
- * Wywiad → „Wydatki” (D106 pt 6): the FVG of the envelopes (plan against fact), a month against its averages, the spending
- * over time with the cargo as the Order Block, the brands one spends at, the killzones, the expeditions, the personal
- * inflation. The 3 / 6 / 12 months switch reads the spending table, the brands and the killzones.
+ * Analizy → „Wydatki” (D106 pt 6, D117): the envelopes' plan against the execution, a month against its averages, the
+ * spending over time with the fixed costs as a band, the brands one spends at, when one spends the most (weekday × hour),
+ * the expeditions, the personal inflation. The 3 / 6 / 12 months switch reads the spending table, the brands and the
+ * weekday × hour map.
  */
 import { useMemo, useState } from 'react'
 import { addMonths, monthRange } from '@shared/calc/dates'
@@ -28,7 +29,7 @@ import { killzoneOperations } from './killzoneDrill'
 import { periodMonths, type Period } from './tabs'
 
 const DAY_NAME = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela']
-/** The purchases of a killzone cell listed beside the map. */
+/** The purchases of a cell of the weekday × hour map listed beside it. */
 const CELL_SHOWN = 8
 
 export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; settings: Settings; period: Period }) {
@@ -75,18 +76,18 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
           <SpendingTable months={months} spending={spending} max={maxSpend} />
         </Panel>
         <TargetsPanel from={`${months[0] ?? month}-01`} to={today} aliases={settings.import.aliases} />
-        <Panel title="Killzones wydatków" testId="intel-killzones-panel">
+        <Panel title="Kiedy wydajesz najwięcej" name="Killzones wydatków" testId="intel-killzones-panel">
           {!killzones || !killzones.withTime ? (
             <Empty>Brak zakupów z godziną w tym okresie – godzinę mają wpisy z szybkiego wpisu i Operacji (import z mBanku jej nie ma).</Empty>
           ) : (
             <div className="flex flex-col gap-1.5 text-[12px]">
               <KillzoneMap cells={killzones.cells} selected={cell} onCell={(d, h) => setCell((c) => (c === `${d}:${h}` ? null : `${d}:${h}`))} />
-              <span className="text-[11px] text-dim">
+              <span className="text-[12px] text-dim">
                 Zakupy z godziną: {killzones.withTime}, bez godziny: {killzones.withoutTime}. {killzoneNote(Number(period), null)}
               </span>
               {/* UX-74: a cell's purchases – Operacje has no filter by the hour, so they are listed here. */}
               {cell && (
-                <div className="flex flex-col border-t border-line pt-1 text-[11.5px]" data-testid="intel-killzone-ops" data-cell={cell}>
+                <div className="flex flex-col border-t border-line pt-1 text-[12px]" data-testid="intel-killzone-ops" data-cell={cell}>
                   <span className="label pb-0.5">
                     {DAY_NAME[cellDay! - 1]} {String(cellHour).padStart(2, '0')}
                     :00–{String(cellHour! + 1).padStart(2, '0')}:00
@@ -106,7 +107,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
                     </button>
                   ))}
                   {cellOps.length > CELL_SHOWN && (
-                    <span className="pt-0.5 text-[11px] text-dim">
+                    <span className="pt-0.5 text-[12px] text-dim">
                       {CELL_SHOWN} największych z {cellOps.length}.
                     </span>
                   )}
@@ -117,9 +118,9 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col">
-        <Panel title={`FVG kopert – ${monthLabel(fvgOf)}`} name="FVG kopert" testId="intel-fvg">
+        <Panel title={`Plan a wykonanie – ${monthLabel(fvgOf)}`} name="FVG kopert" testId="intel-fvg">
           <div className="flex flex-col gap-1.5 text-[12px]">
-            <select className="input h-[24px] self-start" value={fvgOf} onChange={(e) => setFvgMonth(e.currentTarget.value)} aria-label="Miesiąc FVG" data-testid="intel-fvg-month">
+            <select className="input self-start" value={fvgOf} onChange={(e) => setFvgMonth(e.currentTarget.value)} aria-label="Miesiąc planu" data-testid="intel-fvg-month">
               {fvgMonths.map((m) => (
                 <option key={m} value={m}>
                   {monthLabel(m)}
@@ -140,7 +141,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
                 <Meter value={e.spent} max={e.limit} over />
               </div>
             ))}
-            <span className="text-[11px] text-dim">Fair Value Gap: luka między planem a faktem – na plus zostało w kopercie, na minus przekroczenie.</span>
+            <span className="text-[12px] text-dim">Różnica między planem a wykonaniem: na plus zostało w kopercie, na minus jest przekroczenie.</span>
           </div>
         </Panel>
         <ComparisonPanel month={month} start={fleet.start} covered={fleet.historyMonths} />

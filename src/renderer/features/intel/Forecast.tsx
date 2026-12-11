@@ -154,7 +154,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
             ))}
           </div>
           <ForecastChart results={results} />
-          <table className="w-full text-[11.5px]" data-testid="intel-forecast-years">
+          <table className="w-full text-[12px]" data-testid="intel-forecast-years">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal">Rezerwy netto</th>
@@ -186,7 +186,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
                     return (
                       <td
                         key={f.scenario}
-                        className={cx('num text-right', f.scenario === 'base' && 'text-fg-strong', x.net < 0 && !hidden && 'text-down', x.short > 0 && 'underline decoration-accent decoration-dotted')}
+                        className={cx('num text-right', f.scenario === 'base' && 'text-fg-strong', x.net < 0 && !hidden && 'text-down', x.short > 0 && 'underline decoration-warn decoration-dotted')}
                         title={tip.join(' · ')}
                         data-testid="intel-forecast-net"
                         data-scenario={f.scenario}
@@ -228,12 +228,12 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
           </table>
           <AssumptionsTable assumptions={assumptions} unreadable={unreadable} edit={edit} />
           {unreadable.length > 0 && (
-            <span className="text-[11.5px] text-accent" data-testid="intel-forecast-unreadable">
+            <span className="text-[12px] text-warn" data-testid="intel-forecast-unreadable">
               {unreadable.length > 1 ? 'Scenariusze' : 'Scenariusz'} {unreadable.map((s) => SCENARIO_LABEL[s]).join(', ')}: zapis w folderze danych nieczytelny (np. po ręcznej
               zmianie fi.json) – prognoza liczy {unreadable.length > 1 ? 'je' : 'go'} z założeniami domyślnymi. Zapis zostaje w pliku; zmiana pola albo „domyślne” go zastąpi.
             </span>
           )}
-          <span className="text-[11px] text-dim" data-testid="intel-forecast-note">
+          <span className="text-[12px] text-dim" data-testid="intel-forecast-note">
             Prognoza – nie gwarancja. Założenia: {assumptionsText(assumptions)}. Rok 1 to prognoza na 12 miesięcy bez wypłat z XTB (wpływy z pracy – mediana z 12 miesięcy) z
             wpływami z XTB ze scenariusza; od roku 2 wpływy z pracy rosną o wzrost, koszty i pensja planu – o inflację, wydatki jednorazowe w ostatnim miesiącu roku z bufora (w cenach
             dziś), pozycje planowane w swoich miesiącach (roczne co roku; roczny wydatek zapłacony w 12 miesiącach średniej kosztów już w niej jest), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Wpływy z XTB to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
@@ -252,7 +252,7 @@ function Row({ label, values, late, title, testId }: { label: string; values: st
         {label}
       </td>
       {values.map((v, i) => (
-        <td key={i} className={cx('num text-right', late?.[i] ? 'text-accent' : 'text-fg-strong')}>
+        <td key={i} className={cx('num text-right', late?.[i] ? 'text-warn' : 'text-fg-strong')}>
           {v}
         </td>
       ))}
@@ -277,7 +277,7 @@ function AssumptionsTable({
       <td key={s} className="py-[2px] pl-2">
         <div className="flex items-center justify-end gap-1">
           <NumberField
-            className="h-[22px] w-[64px]"
+            className="w-[64px]"
             value={assumptions[s][field]}
             step={0.5}
             commitOnBlur
@@ -296,7 +296,7 @@ function AssumptionsTable({
       <td key={s} className="py-[2px] pl-2">
         <div className="flex justify-end">
           <AmountField
-            className="h-[22px] w-[96px]"
+            className="w-[96px]"
             value={assumptions[s][field]}
             allowEmpty
             onChange={(v) => {
@@ -311,7 +311,7 @@ function AssumptionsTable({
       </td>
     ))
   return (
-    <table className="w-full text-[11.5px]" data-testid="intel-forecast-assumptions">
+    <table className="w-full text-[12px]" data-testid="intel-forecast-assumptions">
       <thead>
         <tr className="text-dim">
           <th className="py-0.5 text-left font-normal">Założenia scenariuszy</th>
@@ -353,7 +353,7 @@ function AssumptionsTable({
             {FORECAST_SCENARIOS.map((s) => (
               <td key={s} className="pt-0.5 text-right">
                 {resettable(s) && (
-                  <button type="button" className="text-[11px] text-muted hover:text-fg-strong" onClick={() => resetScenario(s)} data-testid={`intel-forecast-reset-${s}`}>
+                  <button type="button" className="text-[12px] text-muted hover:text-fg-strong" onClick={() => resetScenario(s)} data-testid={`intel-forecast-reset-${s}`}>
                     domyślne
                   </button>
                 )}
@@ -369,7 +369,7 @@ function AssumptionsTable({
 // ------------------------------------------------------------------ the chart
 
 /** The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. */
-const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 9.5 }
+const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 12 }
 const PHONE = { W: 340, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
 /** The phone's years on the axis at least this far apart (a year at 11 px is about 27 px wide). */
 const PHONE_LABEL_GAP = 34
@@ -429,7 +429,7 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
   const hidden = amountsHidden()
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted" data-testid="intel-forecast-legend">
+      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted" data-testid="intel-forecast-legend">
         {results.map((f) => (
           <span key={f.scenario} className="flex items-center gap-1">
             <svg width="22" height="6" aria-hidden="true">

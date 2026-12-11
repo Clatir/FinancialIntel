@@ -57,21 +57,21 @@ export function DetachedApp() {
 
   return (
     <div className="flex h-screen flex-col bg-bg text-fg" data-testid="detached-app">
-      <header className="flex h-[30px] shrink-0 items-center gap-2 border-b border-line bg-panel px-2.5">
-        <h1 className="label flex-1 truncate font-semibold" data-testid="detached-title">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-4">
+        <h1 className="flex-1 truncate text-[16px] font-semibold text-fg-strong" data-testid="detached-title">
           {payload?.title ?? 'Wczytuję…'}
         </h1>
-        <button className="btn h-[22px] gap-1 px-1.5 text-[11px]" onClick={() => fullscreen()} title="F11" data-testid="detached-fullscreen">
+        <button className="btn gap-1.5 px-2.5" onClick={() => fullscreen()} title="F11" data-testid="detached-fullscreen">
           {full ? <IconRestore size={12} /> : <IconMaximize size={12} />}
           {full ? 'Okno' : 'Pełny ekran'}
         </button>
-        <button className="btn h-[22px] gap-1 px-1.5 text-[11px]" onClick={() => window.close()} title="Zamyka to okno – panel wraca do aplikacji" data-testid="detached-attach">
+        <button className="btn gap-1.5 px-2.5" onClick={() => window.close()} title="Zamyka to okno – panel wraca do aplikacji" data-testid="detached-attach">
           <IconClose size={12} />
           Przywróć do aplikacji
         </button>
       </header>
       <DetachedContext.Provider value={true}>
-        <main className="flex min-h-0 flex-1 flex-col p-2.5">{payload ? view(payload) : null}</main>
+        <main className="flex min-h-0 flex-1 flex-col p-4">{payload ? view(payload) : null}</main>
       </DetachedContext.Provider>
     </div>
   )

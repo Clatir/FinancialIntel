@@ -79,11 +79,11 @@ export function CushionPanel({ month }: { month: string }) {
       ) : (
         <div className="flex flex-col gap-1.5 text-[12px]">
           {grow && (
-            <span className="text-[11.5px] text-muted" data-testid="intel-cushion-grow">
+            <span className="text-[12px] text-muted" data-testid="intel-cushion-grow">
               Bufor + fundusz {grow}
             </span>
           )}
-          <table className="w-full text-[11.5px]">
+          <table className="w-full text-[12px]">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal">Miesiąc</th>
@@ -117,7 +117,7 @@ export function CushionPanel({ month }: { month: string }) {
               ))}
             </tbody>
           </table>
-          <span className="text-[11px] text-dim">
+          <span className="text-[12px] text-dim">
             Bufor płynności (na pensje) i fundusz awaryjny w ostatnim dniu miesiąca, zasięg tego dnia (bufor + fundusz − dług przez średnie koszty netto); m/m – zmiana wobec końca poprzedniego
             miesiąca. Bieżący miesiąc – po jego końcu (pensja już przeszła do budżetu miesiąca).
           </span>
@@ -132,7 +132,7 @@ export function CushionLine({ month }: { month: string }) {
   const p = useCushion(addMonths(month, 1), 1)[0]
   if (!p) return null
   return (
-    <div className="text-[11.5px] text-muted" data-testid="debrief-cushion">
+    <div className="text-[12px] text-muted" data-testid="debrief-cushion">
       Bufor + fundusz na koniec miesiąca: <span className="num text-fg-strong">{zl(p.cushion)}</span>
       {p.delta != null && <span className={cx('num', !amountsHidden() && (p.delta > 0 ? 'text-up' : p.delta < 0 ? 'text-down' : ''))}> ({cushionDeltaText(p.delta, plnText)} zł m/m)</span>} · zasięg{' '}
       <span className="num text-fg-strong">{rangeText(p.range)}</span>

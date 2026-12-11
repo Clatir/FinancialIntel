@@ -60,8 +60,8 @@ function FileRows({ setup }: { setup: CsvSetup }) {
   const shown = rows.slice(0, Math.max(draft.skipRows + 7, 8))
   const width = Math.min(16, Math.max(1, ...shown.map((r) => r.length)))
   return (
-    <div className="max-h-[220px] overflow-auto border border-line" data-testid="import-csv-rows">
-      <table className="w-full border-collapse text-[11px]">
+    <div className="max-h-[220px] overflow-auto rounded-lg border border-line" data-testid="import-csv-rows">
+      <table className="w-full border-collapse text-[12px]">
         <thead>
           <tr className="bg-raised text-dim">
             <th className="px-1.5 py-0.5 text-right font-normal">wiersz</th>
@@ -100,11 +100,11 @@ function Result({ setup }: { setup: CsvSetup }) {
   return (
     <div className="flex flex-col gap-1" data-testid="import-csv-preview">
       <span className="label">Tak FI odczyta pierwsze operacje</span>
-      {preview.rows.length === 0 && <span className="text-[11.5px] text-accent">Żaden wiersz nie dał operacji – sprawdź kolumny, format daty i liczb.</span>}
+      {preview.rows.length === 0 && <span className="text-[12px] text-warn">Żaden wiersz nie dał operacji – sprawdź kolumny, format daty i liczb.</span>}
       {preview.rows.map((r) => (
-        <div key={r.line} className="grid grid-cols-[80px_100px_70px_minmax(0,1fr)] gap-2 text-[11.5px]" data-testid="import-csv-preview-row">
+        <div key={r.line} className="grid grid-cols-[80px_100px_70px_minmax(0,1fr)] gap-2 text-[12px]" data-testid="import-csv-preview-row">
           <span className="num text-muted">{plDate(r.date)}</span>
-          <span className={cx('num text-right', r.amount < 0 ? 'text-down' : 'text-up')}>{signedPln(r.amount)} zł</span>
+          <span className={cx('num text-right', r.amount < 0 ? 'text-fg' : 'text-up')}>{signedPln(r.amount)} zł</span>
           <span className="truncate text-dim" data-testid="import-csv-preview-kind">
             {operationKindText(r.operation)}
           </span>
@@ -115,7 +115,7 @@ function Result({ setup }: { setup: CsvSetup }) {
         </div>
       ))}
       {preview.skipped.length > 0 && (
-        <span className="text-[11px] text-accent" data-testid="import-csv-skipped">
+        <span className="text-[12px] text-warn" data-testid="import-csv-skipped">
           Pominięte: {preview.skipped.map((s) => `wiersz ${s.line} (${s.reason})`).join('; ')}
         </span>
       )}
@@ -127,7 +127,7 @@ function ColumnSelect({ role, label, hint, draft, names }: { role: CsvRole; labe
   const value = draft.columns[role]
   return (
     <label className="flex flex-col gap-0.5">
-      <span className="text-[11px] text-muted">
+      <span className="text-[12px] text-muted">
         {label}
         {hint && <span className="text-dim"> – {hint}</span>}
       </span>
@@ -158,51 +158,51 @@ function Setup({ setup }: { setup: CsvSetup }) {
   const replaces = useMemo(() => (accounts ? csvReplaces(setup) : null), [accounts, setup])
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-2 text-[12px]" data-testid="import-csv">
-      <p className="text-[11.5px] text-muted">
+      <p className="text-[12px] text-muted">
         „<span className="text-fg-strong">{setup.name}</span>” nie jest plikiem z mBanku. Wskaż, co jest w kolumnach – FI zapamięta to przy koncie i następne pliki tego banku
         wczyta same. Dalej import idzie jak z mBanku: duplikaty, reguły, „Cofnij import”.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted">Konto w budżecie</span>
+          <span className="text-[12px] text-muted">Konto w budżecie</span>
           <AccountSelect className="w-[180px]" value={setup.accountId || null} none="Nowe konto…" onChange={(id) => setCsvAccount(id ?? '')} aria-label="Konto pliku CSV" data-testid="import-csv-account" />
         </label>
         {!setup.accountId && (
           <label className="flex flex-col gap-0.5">
-            <span className="text-[11px] text-muted">Nazwa nowego konta</span>
+            <span className="text-[12px] text-muted">Nazwa nowego konta</span>
             <TextField className="w-[160px]" value={setup.newName} onChange={setCsvNewName} maxLength={40} aria-label="Nazwa nowego konta" data-testid="import-csv-new-name" />
           </label>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted">Separator</span>
+          <span className="text-[12px] text-muted">Separator</span>
           <select className="input" value={draft.separator} onChange={(e) => setCsvDraft({ separator: e.currentTarget.value })} data-testid="import-csv-separator">
             <Options list={SEPARATORS} value={draft.separator} />
           </select>
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted">Kodowanie</span>
+          <span className="text-[12px] text-muted">Kodowanie</span>
           <select className="input" value={draft.encoding} onChange={(e) => setCsvDraft({ encoding: e.currentTarget.value })} data-testid="import-csv-encoding">
             <Options list={ENCODINGS} value={draft.encoding} />
           </select>
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted">Wierszy przed nagłówkiem</span>
+          <span className="text-[12px] text-muted">Wierszy przed nagłówkiem</span>
           <NumberField className="w-[70px]" value={draft.skipRows} decimals={0} range={[0, 200]} isValid={(v) => v != null && v >= 0 && v <= 200} commitOnBlur onChange={(v) => v != null && setCsvDraft({ skipRows: v })} aria-label="Wierszy do pominięcia" data-testid="import-csv-skip" />
         </label>
-        <label className="flex items-center gap-1.5 pb-1 text-[11.5px] text-muted">
+        <label className="flex items-center gap-1.5 pb-1 text-[12px] text-muted">
           <input type="checkbox" checked={draft.header} onChange={(e) => setCsvDraft({ header: e.currentTarget.checked })} data-testid="import-csv-header" />
           wiersz nagłówka z nazwami kolumn
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted">Format daty</span>
+          <span className="text-[12px] text-muted">Format daty</span>
           <select className="input" value={draft.dateFormat} onChange={(e) => setCsvDraft({ dateFormat: e.currentTarget.value })} data-testid="import-csv-date-format">
             <Options list={CSV_DATE_FORMATS.map((f) => [f, f] as const)} value={draft.dateFormat} />
           </select>
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted">Liczby</span>
+          <span className="text-[12px] text-muted">Liczby</span>
           <select className="input" value={draft.decimal} onChange={(e) => setCsvDraft({ decimal: e.currentTarget.value })} data-testid="import-csv-decimal">
             <Options list={DECIMALS} value={draft.decimal} />
           </select>
@@ -215,7 +215,7 @@ function Setup({ setup }: { setup: CsvSetup }) {
         ))}
       </div>
       {draft.columns.operation == null && (
-        <p className="text-[11.5px] text-dim" data-testid="import-csv-no-operation">
+        <p className="text-[12px] text-dim" data-testid="import-csv-no-operation">
           Bez kolumny „Rodzaj operacji” FI rozpoznaje przelewy, płatności kartą, wypłaty z bankomatu, zwroty i opłaty banku po słowach opisu, kierunku
           kwoty i numerze rachunku – sprawdź rodzaj w podglądzie. Przelew własny, wpłatę domownika i spłatę pożyczki rozpozna po nazwie, gdy jest przelewem.
         </p>
@@ -242,7 +242,7 @@ function Setup({ setup }: { setup: CsvSetup }) {
           Anuluj
         </button>
         {why && (
-          <span className="text-[11.5px] text-accent" data-testid="import-csv-missing">
+          <span className="text-[12px] text-warn" data-testid="import-csv-missing">
             {why}
           </span>
         )}

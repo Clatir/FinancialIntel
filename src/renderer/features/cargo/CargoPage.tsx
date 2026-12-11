@@ -167,24 +167,20 @@ export function CargoPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-cargo">
-      <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 border-b border-line px-4 py-2.5">
-        <h1 className="text-[15px] font-semibold text-fg-strong">Stałe koszty</h1>
-        <span className="text-[12px] text-muted">stałe koszty i opłaty okresowe</span>
-      </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {/* The phone: the load line first – the hold's state before its list. */}
         {compact && <LoadLine fleet={fleet} />}
-        <Columns id="cargo" tracks={['minmax(400px,1.2fr)', 'minmax(340px,1fr)']} className="grid min-h-full items-start">
+        <Columns id="cargo" tracks={['minmax(480px,1.5fr)', 'minmax(320px,1fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <Panel
               title="Stałe opłaty"
               testId="cargo-list"
               actions={
                 <>
-                  <label className="flex items-center gap-1 text-[11px] text-muted">
+                  <label className="flex items-center gap-1 text-[12px] text-muted">
                     <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.currentTarget.checked)} data-testid="cargo-show-archived" /> zarchiwizowane
                   </label>
-                  <button className="btn h-[22px]" disabled={readOnly} onClick={() => (compact && draft && !formShown ? setFormShown(true) : openDraft(emptyDraft()))} data-testid="cargo-add">
+                  <button className="btn" disabled={readOnly} onClick={() => (compact && draft && !formShown ? setFormShown(true) : openDraft(emptyDraft()))} data-testid="cargo-add">
                     <IconPlus size={12} /> {compact && draft && !formShown ? 'Szkic stałej opłaty' : 'Stała opłata'}
                   </button>
                 </>
@@ -193,18 +189,18 @@ export function CargoPage() {
               {!visible.length ? (
                 <Empty>Brak stałych kosztów. Dodaj stałe opłaty (czynsz, abonamenty, raty) albo opłaty okresowe (OC, przeglądy) – także z propozycji z historii.</Empty>
               ) : (
-                <div className="flex flex-col text-[12px]">
+                <div className="@container flex flex-col text-[12px]">
                   {/* The columns named (UX-35): the type, the cycle, the state, this month's amount and the monthly mass. */}
                   {!compact && (
-                  <div className="flex items-center gap-2 border-b border-line px-1 pb-1 text-[10.5px] text-dim" data-testid="cargo-columns">
+                  <div className="flex items-center gap-2 border-b border-line px-1 pb-1 text-[12px] text-dim" data-testid="cargo-columns">
                     <span className="min-w-0 flex-1">stała opłata</span>
-                    <span className="w-[66px]">rodzaj</span>
-                    <span className="w-[90px] text-right">cykl</span>
-                    <span className="w-[132px] text-right">stan</span>
-                    <span className="w-[96px] text-right" title="Kwota płatności w tym miesiącu">
+                    <span className="hidden w-[56px] @[640px]:block">rodzaj</span>
+                    <span className="w-[78px] text-right">cykl</span>
+                    <span className="w-[112px] text-right">stan</span>
+                    <span className="w-[88px] text-right" title="Kwota płatności w tym miesiącu">
                       w tym miesiącu
                     </span>
-                    <span className="w-[112px] text-right" title="Średnio miesięcznie – udział stałych kosztów (opłata okresowa: rata odkładki)">
+                    <span className="w-[104px] text-right" title="Średnio miesięcznie – udział stałych kosztów (opłata okresowa: rata odkładki)">
                       średnio / mies.
                     </span>
                   </div>
@@ -234,29 +230,29 @@ export function CargoPage() {
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span className="min-w-0 truncate text-fg-strong">{c.name}</span>
                         {priceOf.has(c.id) && (
-                          <span className="shrink-0 text-[10.5px] text-accent" title={priceText(priceOf.get(c.id)!, c, zl)} data-testid="cargo-row-price">
+                          <span className="shrink-0 text-[12px] text-warn" title={priceText(priceOf.get(c.id)!, c, zl)} data-testid="cargo-row-price">
                             {priceOf.get(c.id)!.to > c.amount ? 'cięższy' : 'lżejszy'}
                           </span>
                         )}
                         {deadOf.has(c.id) && (
-                          <span className="shrink-0 text-[10.5px] text-accent" title={deadText(deadOf.get(c.id)!)} data-testid="cargo-row-dead">
+                          <span className="shrink-0 text-[12px] text-warn" title={deadText(deadOf.get(c.id)!)} data-testid="cargo-row-dead">
                             anulowana?
                           </span>
                         )}
                       </span>
-                      <span className="w-[66px] truncate text-[11px] text-dim">{TYPE_LABEL[c.type as ContainerType] ?? c.type}</span>
-                      <span className="w-[90px] truncate text-right text-[11px] text-muted" title={cycleText(c)}>
+                      <span className="hidden w-[56px] truncate text-[12px] text-dim @[640px]:block">{TYPE_LABEL[c.type as ContainerType] ?? c.type}</span>
+                      <span className="w-[78px] truncate text-right text-[12px] text-muted" title={cycleText(c)}>
                         {cycleText(c)}
                       </span>
                       <StateBadge s={status.get(c.id)} late={lateOf.get(c.id)} />
                       {/* This month's amount (F9) – a loan's installment as its schedule has it (AP-11, AF-51). */}
-                      <span className="num w-[96px] text-right">{zl(amountIn(c, month))}</span>
+                      <span className="num w-[88px] text-right">{zl(amountIn(c, month))}</span>
                       {(() => {
                         // The engine's installment of this month (AF-43): its tank before it, a cycle paid – none.
                         const catchUp = catchUpOf(c, month, tankById.get(c.id), sinkingTaken.get(c.id))
                         return (
                           <span
-                            className="num flex w-[112px] flex-col items-end text-[11px] text-muted"
+                            className="num flex w-[104px] flex-col items-end text-[12px] text-muted"
                             title={
                               catchUp != null
                                 ? `Rata nominalna: ${zl(monthlyShare(c))}/mies. · rata wyrównawcza w tym cyklu (do terminu): ${zl(catchUp)}/mies.`
@@ -265,7 +261,7 @@ export function CargoPage() {
                           >
                             <span className="whitespace-nowrap">{zl(monthlyWeight(c, month))}/mies.</span>
                             {catchUp != null && (
-                              <span className="whitespace-nowrap text-[10px] text-accent" data-testid="cargo-row-catchup">
+                              <span className="whitespace-nowrap text-[12px] text-warn" data-testid="cargo-row-catchup">
                                 ({zl(catchUp)})
                               </span>
                             )}
@@ -313,10 +309,10 @@ export function CargoPage() {
                 <Empty>Brak powtarzających się płatności w historii (albo wszystkie są już w stałych kosztach).</Empty>
               ) : (
                 <div className="flex flex-col text-[12px]">
-                  <p className="mb-1 text-[11px] text-dim">
+                  <p className="mb-1 text-[12px] text-dim">
                     Ten sam kontrahent co miesiąc, co 2, 3 albo 6 miesięcy, co rok albo w stałych miesiącach roku; rachunek o zmiennej kwocie – z kwotą z roku (75. percentyl). Każdą propozycję trzeba potwierdzić.
                   </p>
-                  <label className="mb-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                  <label className="mb-0.5 flex items-center gap-1.5 text-[12px] text-muted">
                     <input
                       type="checkbox"
                       checked={pickedList.length === proposals.length}
@@ -332,7 +328,7 @@ export function CargoPage() {
                         <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
                           <input type="checkbox" checked={picked.has(p.key)} disabled={readOnly} onChange={(e) => tick(p.key, e.currentTarget.checked)} aria-label={`Zaznacz: ${p.label}`} data-testid="cargo-proposal-pick" />
                           <span className="min-w-0 truncate">{p.label}</span>
-                          {p.fresh && <span className="shrink-0 text-[11px] text-accent">nowa</span>}
+                          {p.fresh && <span className="shrink-0 text-[12px] text-accent">nowa</span>}
                         </label>
                         <span className="num shrink-0 text-[13px]">{zl(p.amount)}</span>
                       </div>
@@ -354,17 +350,17 @@ export function CargoPage() {
                       <input type="checkbox" checked={picked.has(p.key)} disabled={readOnly} onChange={(e) => tick(p.key, e.currentTarget.checked)} aria-label={`Zaznacz: ${p.label}`} data-testid="cargo-proposal-pick" />
                       <span className="min-w-0 flex-1 truncate">
                         {p.label}
-                        {p.fresh && <span className="ml-1.5 text-[10.5px] text-accent">nowa</span>}
+                        {p.fresh && <span className="ml-1.5 text-[12px] text-accent">nowa</span>}
                       </span>
-                      <span className="max-w-[170px] truncate text-[11px] text-muted" title={cycleText(p)} data-testid="cargo-proposal-cycle">
+                      <span className="max-w-[170px] truncate text-[12px] text-muted" title={cycleText(p)} data-testid="cargo-proposal-cycle">
                         {cycleText(p)}
                         {p.variable ? ' · zmienna' : ''}
                       </span>
                       <span className="num w-[90px] text-right">{zl(p.amount)}</span>
-                      <button className="btn h-[22px]" disabled={readOnly} onClick={() => openDraft(draftFromPayment(p))} data-testid="cargo-proposal-add">
+                      <button className="btn" disabled={readOnly} onClick={() => openDraft(draftFromPayment(p))} data-testid="cargo-proposal-add">
                         Do stałych kosztów
                       </button>
-                      <button className="btn btn-ghost h-[22px] px-1.5 text-[11px]" disabled={readOnly} onClick={() => ignoreProposal(p)} title="Ta płatność nie jest stałą opłatą – nie proponuj jej więcej" data-testid="cargo-proposal-ignore">
+                      <button className="btn btn-ghost px-1.5 text-[12px]" disabled={readOnly} onClick={() => ignoreProposal(p)} title="Ta płatność nie jest stałą opłatą – nie proponuj jej więcej" data-testid="cargo-proposal-ignore">
                         Nie proponuj
                       </button>
                     </div>
@@ -381,7 +377,7 @@ export function CargoPage() {
                   )}
                   {pickedList.length > 0 &&
                     (pickedOver && overOk !== pickedKey ? (
-                      <button className="btn btn-accent mt-1.5 h-[24px] self-start" disabled={readOnly} onClick={() => {
+                      <button className="btn btn-accent mt-1.5 self-start" disabled={readOnly} onClick={() => {
                           arm()
                           setOverOk(pickedKey)
                         }}
@@ -390,7 +386,7 @@ export function CargoPage() {
                       </button>
                     ) : (
                       <button
-                        className="btn btn-accent mt-1.5 h-[24px] self-start"
+                        className="btn btn-accent mt-1.5 self-start"
                         disabled={readOnly}
                         onClick={() => {
                           if (pickedOver && echo()) return
@@ -409,7 +405,7 @@ export function CargoPage() {
               {ignored > 0 && (
                 <button
                   type="button"
-                  className="mt-1 self-start text-[11px] text-muted hover:text-fg-strong hover:underline"
+                  className="mt-1 self-start text-[12px] text-muted hover:text-fg-strong hover:underline"
                   disabled={readOnly}
                   onClick={() => unignoreProposals(useData.getState().fi?.settings.cargo.ignored ?? [])}
                   data-testid="cargo-proposals-unignore"
@@ -427,7 +423,7 @@ export function CargoPage() {
 
 function SimulationLine({ sim, verb, note }: { sim: CargoSimulation; verb: string; note?: string }) {
   return (
-    <div className="flex flex-col gap-0.5 text-[11.5px]" data-testid="cargo-sim">
+    <div className="flex flex-col gap-0.5 text-[12px]" data-testid="cargo-sim">
       <div>
         Udział stałych kosztów: <span className="num">{fmtPct(sim.before.pct)}</span> → <span className={cx('num', sim.after.over && 'text-down')}>{fmtPct(sim.after.pct)}</span> pensji (
         {zl(sim.before.monthly)} → {zl(sim.after.monthly)} miesięcznie)
@@ -534,7 +530,7 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
                   </button>
                 ))}
               </div>
-              <span className={cx('text-[11px]', scheduleOf(c) ? 'text-dim' : 'text-accent')}>
+              <span className={cx('text-[12px]', scheduleOf(c) ? 'text-dim' : 'text-warn')}>
                 {scheduleOf(c) ? 'Płatność w zaznaczonych miesiącach (dzień z daty płatności), każda w kwocie płatności.' : 'Zaznacz od 2 do 11 miesięcy – inaczej liczy się jak opłata co rok.'}
               </span>
             </div>
@@ -631,7 +627,7 @@ function NewContainer({
       footer={
         <>
           {over && !confirmOver ? (
-            <button className="btn btn-accent h-[24px]" disabled={off} onClick={() => {
+            <button className="btn btn-accent" disabled={off} onClick={() => {
                 arm()
                 setConfirmOver(true)
               }}
@@ -640,7 +636,7 @@ function NewContainer({
               Dodaj mimo przekroczenia…
             </button>
           ) : (
-            <button className="btn btn-accent h-[24px]" disabled={off}
+            <button className="btn btn-accent" disabled={off}
               onClick={() => {
                 if (over && echo()) return
                 add()
@@ -650,7 +646,7 @@ function NewContainer({
               {over ? 'Tak, dodaj ponad limit' : 'Dodaj do stałych kosztów'}
             </button>
           )}
-          <button className="btn h-[24px]" onClick={() => setDraft(null)} data-testid="cargo-new-cancel">
+          <button className="btn" onClick={() => setDraft(null)} data-testid="cargo-new-cancel">
             Anuluj
           </button>
         </>
@@ -670,7 +666,7 @@ function NewContainer({
       )}
       {/* The button is off: said why (AP-15, AF-79). */}
       {off && (
-        <p className="mt-2 text-[11.5px] text-accent" data-testid="cargo-new-hint">
+        <p className="mt-2 text-[12px] text-warn" data-testid="cargo-new-hint">
           {!draft.name.trim() && draft.amount <= 0 ? 'Podaj nazwę i kwotę większą od 0,00 zł.' : !draft.name.trim() ? 'Podaj nazwę stałej opłaty.' : 'Podaj kwotę większą od 0,00 zł – stała opłata bez kwoty niczego nie odkłada.'}
         </p>
       )}
@@ -773,18 +769,18 @@ function PriceWatch({ c, p, sim }: { c: Container; p: PriceChange; sim: CargoSim
   const month = warsawNow().month
   const once = useTapGuard()
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="container-price">
-      <span className="label text-accent">Stała opłata {p.to > p.from ? 'wyższa' : 'niższa'} niż w planie</span>
+    <div className="flex flex-col gap-1 border-l-2 border-warn pl-2 text-[12px]" data-testid="container-price">
+      <span className="label text-warn">Stała opłata {p.to > p.from ? 'wyższa' : 'niższa'} niż w planie</span>
       <span className="text-fg-strong">{priceText(p, c, zl)}</span>
-      <span className="text-[11px] text-dim">
+      <span className="text-[12px] text-dim">
         {p.basis === 'variable' ? `Rok płatności (${p.payments.length}): 75. percentyl ${zl(p.to)}.` : `Płatności: ${p.payments.map((x) => `${dm(x.date)} ${zl(x.amount)}`).join(' · ')}.`}
       </span>
       <SimulationLine sim={sim} verb="po zmianie" note="z nową kwotą od tego miesiąca" />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-accent h-[22px]" onClick={() => once(() => updatePrice(c, p.to))} data-testid="container-price-update">
+        <button type="button" className="btn btn-accent" onClick={() => once(() => updatePrice(c, p.to))} data-testid="container-price-update">
           Zaktualizuj od {monthGenLabel(month)}
         </button>
-        <button type="button" className="btn h-[22px]" onClick={() => once(() => ignorePrice(c, p.to))} data-testid="container-price-ignore">
+        <button type="button" className="btn" onClick={() => once(() => ignorePrice(c, p.to))} data-testid="container-price-ignore">
           To nie zmiana ceny
         </button>
       </div>
@@ -796,16 +792,16 @@ function PriceWatch({ c, p, sim }: { c: Container; p: PriceChange; sim: CargoSim
 function DeadWatch({ c, d, sim }: { c: Container; d: DeadContainer; sim: CargoSimulation }) {
   const once = useTapGuard()
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="container-dead">
-      <span className="label text-accent">Stała opłata bez płatności</span>
+    <div className="flex flex-col gap-1 border-l-2 border-warn pl-2 text-[12px]" data-testid="container-dead">
+      <span className="label text-warn">Stała opłata bez płatności</span>
       <span className="text-fg-strong">{deadText(d)}</span>
-      <span className="text-[11px] text-dim">Terminy bez płatności: {d.missed.map(dm).join(', ')}.</span>
+      <span className="text-[12px] text-dim">Terminy bez płatności: {d.missed.map(dm).join(', ')}.</span>
       <SimulationLine sim={sim} verb="po rezygnacji" />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-accent h-[22px]" onClick={() => once(() => archiveContainer(c, true))} data-testid="container-dead-drop">
+        <button type="button" className="btn btn-accent" onClick={() => once(() => archiveContainer(c, true))} data-testid="container-dead-drop">
           Zrezygnuj ze stałej opłaty
         </button>
-        <button type="button" className="btn h-[22px]" onClick={() => once(() => keepContainer(c))} data-testid="container-dead-keep">
+        <button type="button" className="btn" onClick={() => once(() => keepContainer(c))} data-testid="container-dead-keep">
           Nadal płacę
         </button>
       </div>
@@ -821,7 +817,7 @@ function AmountHistory({ c }: { c: Container }) {
   if (!past.length && !linked.length) return null
   const since = past.length ? `od ${plMonth(addMonths(past[past.length - 1]!.until, 1))}: ` : ''
   return (
-    <div className="flex flex-col gap-0.5 text-[11.5px]" data-testid="container-history">
+    <div className="flex flex-col gap-0.5 text-[12px]" data-testid="container-history">
       <span className="label">Historia kwot</span>
       {past.length > 0 && (
         <span data-testid="container-history-amounts">
@@ -835,7 +831,7 @@ function AmountHistory({ c }: { c: Container }) {
         </span>
       )}
       {past.length > 0 && (
-        <button type="button" className="self-start text-[11px] text-accent hover:underline" onClick={() => clearPast(c)} title="Poprawka pomyłki, nie podwyżka: obecna kwota także we wcześniejszych miesiącach" data-testid="container-history-clear">
+        <button type="button" className="self-start text-[12px] text-accent hover:underline" onClick={() => clearPast(c)} title="Poprawka pomyłki, nie podwyżka: obecna kwota także we wcześniejszych miesiącach" data-testid="container-history-clear">
           Jedna kwota we wszystkich miesiącach
         </button>
       )}
@@ -876,12 +872,12 @@ function CargoCard({
       <span className="flex w-full items-baseline gap-2">
         <span className="min-w-0 flex-1 truncate text-[14px] text-fg-strong">{c.name}</span>
         {price && (
-          <span className="shrink-0 text-[11px] text-accent" data-testid="cargo-row-price">
+          <span className="shrink-0 text-[12px] text-warn" data-testid="cargo-row-price">
             {price.to > c.amount ? 'cięższy' : 'lżejszy'}
           </span>
         )}
         {dead && (
-          <span className="shrink-0 text-[11px] text-accent" data-testid="cargo-row-dead">
+          <span className="shrink-0 text-[12px] text-warn" data-testid="cargo-row-dead">
             anulowana?
           </span>
         )}
@@ -897,7 +893,7 @@ function CargoCard({
       <span className="num text-[12px] text-dim">
         średnio {zl(monthlyWeight(c, month))}/mies.
         {catchUp != null && (
-          <span className="text-accent" data-testid="cargo-row-catchup">
+          <span className="text-warn" data-testid="cargo-row-catchup">
             {' '}
             ({zl(catchUp)})
           </span>
@@ -926,7 +922,7 @@ function StateBadge({ s, late, compact }: { s: CargoStatus | undefined; late?: r
   const shown = late?.find(alarming) ?? (alarming(s) ? s : undefined) ?? late?.[0] ?? s
   return (
     <span
-      className={cx(compact ? 'min-w-0 max-w-[60%] truncate text-right text-[12px]' : 'w-[132px] truncate text-right text-[11px]', alarming(shown) ? 'text-accent' : 'text-muted')}
+      className={cx(compact ? 'min-w-0 max-w-[60%] truncate text-right text-[12px]' : 'w-[112px] truncate text-right text-[12px]', alarming(shown) ? 'text-warn' : 'text-muted')}
       data-testid="cargo-state"
       data-state={shown?.state}
       data-due={shown?.due}
@@ -947,11 +943,11 @@ function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
   const tap = useTapOnce()
   if (!late.length) return null
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="container-late">
-      <span className="label text-accent">Zaległe</span>
+    <div className="flex flex-col gap-1 border-l-2 border-warn pl-2 text-[12px]" data-testid="container-late">
+      <span className="label text-warn">Zaległe</span>
       {late.map((s) => (
         <div key={s.due} className="flex flex-col gap-0.5" data-testid="container-late-due" data-state={s.state} data-due={s.due} data-planned={s.planned?.date}>
-          <span className={alarming(s) ? 'text-accent' : 'text-fg-strong'}>
+          <span className={alarming(s) ? 'text-warn' : 'text-fg-strong'}>
             {s.planned
               ? `Termin ${dm(s.due)} minął – zaplanowana płatność ${dm(s.planned.date)} (${zl(s.planned.amount)}) zamknie go w swoim dniu.`
               : s.state === 'overdue'
@@ -962,13 +958,13 @@ function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {s.payToday && (
-              <button type="button" className="btn h-[22px]" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount) !== null)} data-testid="container-late-paid">
+              <button type="button" className="btn" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount) !== null)} data-testid="container-late-paid">
                 Zapłacone ({zl(s.amount)}, dziś)
               </button>
             )}
             <button
               type="button"
-              className="btn btn-ghost h-[22px] text-[11px]"
+              className="btn btn-ghost text-[12px]"
               onClick={() => tap(`late-settle:${c.id}:${s.due}`, () => settleDue(c, s.due))}
               title="Zapłacone gotówką albo z konta poza budżetem – bez operacji tutaj; zaległość (i starsze) znika"
               data-testid="container-late-settle"
@@ -978,7 +974,7 @@ function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
           </div>
         </div>
       ))}
-      <span className="text-[11px] text-dim">Zaległa opłata zostaje, aż przyjdzie płatność: płatność przed dniem następnego terminu zamyka najpierw zaległą.</span>
+      <span className="text-[12px] text-dim">Zaległa opłata zostaje, aż przyjdzie płatność: płatność przed dniem następnego terminu zamyka najpierw zaległą.</span>
     </div>
   )
 }
@@ -995,7 +991,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
   const day = s.dayFrom === 'history' ? `dzień płatności z historii: ${s.day}.` : `dzień płatności stałej opłaty: ${s.day}.`
   const today = warsawNow().date
   return (
-    <div className={cx('flex flex-col gap-1 border-l-2 pl-2 text-[12px]', alarming(s) ? 'border-accent' : 'border-line-strong')} data-testid="container-month" data-state={s.state} data-planned={s.planned?.date}>
+    <div className={cx('flex flex-col gap-1 border-l-2 pl-2 text-[12px]', alarming(s) ? 'border-warn' : 'border-line-strong')} data-testid="container-month" data-state={s.state} data-planned={s.planned?.date}>
       <span className="label">W tym miesiącu</span>
       {s.state === 'paid' ? (
         <span className="text-fg-strong">
@@ -1007,7 +1003,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
           Zaplanowana płatność: {zl(s.planned.amount)} ({dm(s.planned.date)}) – zapłaci termin {dm(s.due)} w swoim dniu.
         </span>
       ) : (
-        <span className={s.state === 'overdue' ? 'text-accent' : 'text-fg-strong'}>
+        <span className={s.state === 'overdue' ? 'text-warn' : 'text-fg-strong'}>
           {s.state === 'overdue'
             ? `Po terminie – termin ${dm(s.due)} minął, płatności brak.`
             : s.importPending
@@ -1017,7 +1013,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
                 : `Termin: ${dm(s.due)} – ${zl(s.amount)}.`}
         </span>
       )}
-      <span className="text-[11px] text-dim">
+      <span className="text-[12px] text-dim">
         {day} Płatność z importu łączy się sama (po odbiorcy); zapłaconą gotówką albo z konta bez importu zapisz tutaj.
       </span>
       {s.state !== 'paid' &&
@@ -1025,11 +1021,11 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
         // Paid today counts for this due only from its window on – earlier it is the previous due's; before this due's
         // day the oldest one still unpaid takes it first (T375, T393). One written ahead pays it already (T398).
         (s.payToday ? (
-          <button type="button" className="btn h-[22px] self-start" onClick={() => once(() => payContainer(c, s.amount) !== null)} data-testid="container-paid">
+          <button type="button" className="btn self-start" onClick={() => once(() => payContainer(c, s.amount) !== null)} data-testid="container-paid">
             Zapłacone ({zl(s.amount)}, dziś)
           </button>
         ) : (
-          <span className="text-[11px] text-dim" data-testid="container-paid-from">
+          <span className="text-[12px] text-dim" data-testid="container-paid-from">
             {today < s.from
               ? `„Zapłacone” od ${dm(s.from)} – płatność wcześniejsza należy do poprzedniego terminu.`
               : `Płatność dziś zamknie najpierw zaległą opłatę${lateToday(late)}.`}
@@ -1052,7 +1048,7 @@ function LinkPayments({ c }: { c: Container }) {
   const n = useMemo(() => paymentsToLink(c.counterparty, transactions, start, new Set(ids.split('\u0001'))), [c.counterparty, transactions, start, ids])
   if (!n) return null
   return (
-    <button type="button" className="self-start text-[11.5px] text-accent hover:underline" onClick={() => tap(`container-link:${c.id}`, () => linkPayments(c.id, c.counterparty))} data-testid="container-link">
+    <button type="button" className="self-start text-[12px] text-accent hover:underline" onClick={() => tap(`container-link:${c.id}`, () => linkPayments(c.id, c.counterparty))} data-testid="container-link">
       Połącz płatności „{c.counterparty}” z tą stałą opłatą ({n})
     </button>
   )
@@ -1068,14 +1064,14 @@ function LoadLine({ fleet }: { fleet: FleetState }) {
           <span className={cx('num text-[18px]', c.over ? 'text-down' : 'text-fg-strong')} data-testid="cargo-mass">
             {fmtPct(c.pct)}
           </span>
-          <span className="text-[11.5px] text-dim">
+          <span className="text-[12px] text-dim">
             pensji · limit {c.limitPct}% · {zl(c.monthly)} miesięcznie
           </span>
         </div>
         <Meter value={c.pct ?? 0} max={100} mark={c.limitPct / 100} />
-        {c.pct == null && <p className="text-[11.5px] text-dim">Bez pensji w planie miesiąca nie ma z czym porównać.</p>}
-        {c.over && <p className="text-[11.5px] text-down">Stałe koszty ponad limitem – pochłaniają za dużo pensji.</p>}
-        <p className="text-[11px] text-dim">Opłaty okresowe liczą się miesięczną częścią (np. OC 1 240 zł rocznie ≈ 103,33 zł miesięcznie).</p>
+        {c.pct == null && <p className="text-[12px] text-dim">Bez pensji w planie miesiąca nie ma z czym porównać.</p>}
+        {c.over && <p className="text-[12px] text-down">Stałe koszty ponad limitem – pochłaniają za dużo pensji.</p>}
+        <p className="text-[12px] text-dim">Opłaty okresowe liczą się miesięczną częścią (np. OC 1 240 zł rocznie ≈ 103,33 zł miesięcznie).</p>
       </div>
     </Panel>
   )
@@ -1105,9 +1101,9 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
             const canFill = !readOnly && short > 0 && preStart > (initialTanks?.[t.containerId] ?? 0)
             return (
               <div key={t.containerId} className="flex flex-col gap-0.5" data-testid="cargo-tank" data-name={t.name}>
-                <div className={cx('flex items-baseline gap-2', compact && 'flex-wrap gap-y-0.5')}>
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                  <span className={cx('text-[11px] text-dim', compact && 'order-last basis-full')}>
+                  <span className="order-last basis-full text-[12px] text-dim">
                     termin {monthLabel(t.dueMonth)}
                     {months > 0 ? ` (za ${months} mies.)` : ' (w tym miesiącu)'}
                   </span>
@@ -1117,19 +1113,19 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
                 </div>
                 <Meter value={t.amount} max={t.due} />
                 {t.paidDue && (
-                  <span className="text-[11px] text-dim" data-testid="cargo-tank-paid">
+                  <span className="text-[12px] text-dim" data-testid="cargo-tank-paid">
                     Opłata za {monthLabel(t.paidDue)} zapłacona – odkładka zbiera na następny termin.
                   </span>
                 )}
                 {/* An earlier cycle still unpaid (LA sp. 6): its money waits in the tank – the next cycle catches up after it. */}
                 {lateOf.get(t.containerId)?.map((s) => (
-                  <span key={s.due} className="text-[11px] text-accent" data-testid="cargo-tank-late">
+                  <span key={s.due} className="text-[12px] text-warn" data-testid="cargo-tank-late">
                     Opłata za {monthLabel(s.due.slice(0, 7))} niezapłacona (termin {dm(s.due)}) – odkładka trzyma na nią pieniądze; na następny termin dozbiera po jej zapłacie.
                   </span>
                 ))}
                 {short > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="text-accent" data-testid="cargo-tank-catchup">
+                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                    <span className="text-warn" data-testid="cargo-tank-catchup">
                       Za planem o {zl(short)} – kolejne raty będą większe
                       {c ? ` (rata wyrównawcza ${zl(sinkingInstallment(c, months > 0 ? addMonths(fleet.month, 1) : fleet.month, t.amount))}/mies. zamiast nominalnej ${zl(monthlyShare(c))}/mies.)` : ''}.
                     </span>
@@ -1149,7 +1145,7 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
               </div>
             )
           })}
-          <p className="text-[11px] text-dim">Opłata płacona ze stałej opłaty (w Operacjach „Stałe koszty”) idzie z odkładki; brak – z budżetu (Ostrzeżenie).</p>
+          <p className="text-[12px] text-dim">Opłata płacona ze stałej opłaty (w Operacjach „Stałe koszty”) idzie z odkładki; brak – z budżetu (Ostrzeżenie).</p>
         </div>
       )}
     </Panel>

@@ -52,14 +52,14 @@ export function useConfirmToday(accountId: string, accountName: string, onDone?:
 export function ConfirmTodayAsk({ c }: { c: ConfirmToday }) {
   if (!c.ask) return null
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 text-[11.5px]" data-testid="confirm-ask">
-      <span className="text-accent">
+    <div className="flex w-full flex-wrap items-center gap-2 text-[12px]" data-testid="confirm-ask">
+      <span className="text-warn">
         Różnica {signedPln(c.ask.diff)} zł wobec operacji do końca dnia. Dzisiejsze operacje są już dopisane?
       </span>
-      <button type="button" className="btn h-[22px]" onClick={c.yes} data-testid="confirm-ask-yes">
+      <button type="button" className="btn" onClick={c.yes} data-testid="confirm-ask-yes">
         Tak – zapisz korektę
       </button>
-      <button type="button" className="btn btn-ghost h-[22px]" onClick={c.later} data-testid="confirm-ask-later">
+      <button type="button" className="btn btn-ghost" onClick={c.later} data-testid="confirm-ask-later">
         Dopiszę i potwierdzę później
       </button>
     </div>

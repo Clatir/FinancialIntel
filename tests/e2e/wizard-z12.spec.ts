@@ -34,7 +34,7 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     await expect(page.getByTestId('folder-setup')).toBeVisible()
     await page.getByTestId('setup-default').click()
     await expect(page.getByTestId('page-wizard')).toBeVisible()
-    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/text-accent/)
+    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/bg-selected/)
     await expect(page.getByTestId('wizard-quick-offer')).toBeVisible()
     await page.getByTestId('wizard-quick-start').click()
 
@@ -146,7 +146,7 @@ test('UX-79: nowy pusty folder otwarty z Ustawień („Nowe dane w innym folderz
     await page.getByRole('button', { name: 'Nowe dane w innym folderze…' }).click()
     // Before: the folder came while the switch held the window – the wizard waited for the next start.
     await expect(page.getByTestId('page-wizard')).toBeVisible()
-    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/text-accent/)
+    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/bg-selected/)
     expect(existsSync(join(other, 'fi.json'))).toBe(true)
     expect(errors).toEqual([])
   } finally {

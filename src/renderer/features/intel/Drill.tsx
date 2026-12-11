@@ -1,5 +1,5 @@
 /**
- * Wywiad to the detail (1.10.0, F20): the spending table opening its subcategories, each cell its operations in Operacje;
+ * Analizy to the detail (1.10.0, F20): the spending table opening its subcategories, each cell its operations in Operacje;
  * „Namierzone cele” – the brands one spends at; a month against its averages and the year before (colour only for the
  * overruns); the counterparty's year in the operation's editor („Rozpoznanie celu”).
  */
@@ -56,7 +56,7 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
   return (
     <div className="overflow-x-auto">
       {/* The months run left to right: on the phone the table opens at the newest one (`data-scroll-end`, X-8). */}
-      <table className="w-full text-[11.5px]" data-scroll-end="">
+      <table className="w-full text-[12px]" data-scroll-end="">
         <thead>
           <tr className="text-dim">
             <th className="py-0.5 pr-2 text-left font-normal">Kategoria</th>
@@ -68,7 +68,7 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
           </tr>
         </thead>
         <tbody>
-          <SpendRow label="Order Block · stałe koszty" values={spending.cargo} max={max} accent title="Stałe opłaty – stała strefa kosztów (Order Block)" testId="intel-order-block" onCell={(i) => showSpending(months[i]!, 'cargo', containerIds)} />
+          <SpendRow label="Stałe koszty" values={spending.cargo} max={max} accent title="Stałe opłaty i opłaty okresowe – stała część wydatków" testId="intel-order-block" onCell={(i) => showSpending(months[i]!, 'cargo', containerIds)} />
           {spending.rows.map((r) => {
             // Subcategories to open: one beyond the main's own money (a single line of the main itself says nothing new).
             const children = r.children.filter((c) => c.total || c.values.some(Boolean))
@@ -108,7 +108,7 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
           </tr>
         </tbody>
       </table>
-      <span className="text-[11px] text-dim">
+      <span className="text-[12px] text-dim">
         {compact ? 'Dotknij kategorii, żeby rozwinąć podkategorie, a kwoty – żeby zobaczyć jej operacje.' : 'Kliknij kategorię, żeby rozwinąć podkategorie, a kwotę – żeby zobaczyć jej operacje.'}
       </span>
     </div>
@@ -145,7 +145,7 @@ function SpendRow({
       <td className={cx('max-w-[180px] truncate py-0.5 pr-2', accent ? 'text-accent' : sub ? 'pl-3 text-muted' : 'text-fg')}>
         {onToggle ? (
           <button type="button" className="flex max-w-full items-center gap-1 truncate text-left hover:text-fg-strong" onClick={onToggle} aria-expanded={open} data-testid="intel-spend-toggle">
-            <span className="w-[8px] text-[9px] text-dim" aria-hidden>
+            <span className="w-[8px] text-[12px] text-dim" aria-hidden>
               {open ? '▾' : '▸'}
             </span>
             <span className="truncate">{label}</span>
@@ -159,12 +159,12 @@ function SpendRow({
           {v && onCell ? (
             <button type="button" className="flex w-full flex-col items-end hover:text-fg-strong" onClick={() => onCell(i)} title="Pokaż operacje" data-testid="intel-spend-cell">
               <span className="num">{plnText(v)}</span>
-              <span className="h-[2px] bg-accent/60" style={{ width: `${Math.round((Math.max(0, v) / max) * 60)}px` }} />
+              <span className="h-[2px] rounded-sm bg-accent/60" style={{ width: `${Math.round((Math.max(0, v) / max) * 60)}px` }} />
             </button>
           ) : v ? (
             <span className="flex w-full flex-col items-end" data-testid="intel-spend-value">
               <span className="num">{plnText(v)}</span>
-              <span className="h-[2px] bg-accent/60" style={{ width: `${Math.round((Math.max(0, v) / max) * 60)}px` }} />
+              <span className="h-[2px] rounded-sm bg-accent/60" style={{ width: `${Math.round((Math.max(0, v) / max) * 60)}px` }} />
             </span>
           ) : (
             <span className="num text-dim">—</span>
@@ -191,9 +191,9 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
       {!stats.length ? (
         <Empty>Brak zakupów w tym okresie.</Empty>
       ) : (
-        <div className="flex flex-col text-[11.5px]">
+        <div className="flex flex-col text-[12px]">
           {!compact && (
-            <div className="grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px] gap-x-2 pb-0.5 text-[10.5px] text-dim">
+            <div className="grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px] gap-x-2 pb-0.5 text-[12px] text-dim">
               <span>Kontrahent · kategoria</span>
               <span className="text-right">razem</span>
               <span className="text-right">kontakty</span>
@@ -228,7 +228,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
               </span>
               <span className={cx('num', compact ? 'text-dim' : 'text-right')}>{compact ? `${b.count} ${plural(b.count, 'kontakt', 'kontakty', 'kontaktów')} · śr. ${plnText(b.average)}` : b.count}</span>
               {!compact && <span className="num text-right">{plnText(b.average)}</span>}
-              <span className={cx('num text-right', b.trend != null && b.trend > 10 ? 'text-accent' : 'text-muted')}>{b.trend == null ? 'nowy' : pct(b.trend)}</span>
+              <span className={cx('num text-right', b.trend != null && b.trend > 10 ? 'text-warn' : 'text-muted')}>{b.trend == null ? 'nowy' : pct(b.trend)}</span>
             </button>
           ))}
           {stats.length > 10 && (
@@ -237,7 +237,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
             </button>
           )}
           <MergeNames stats={stats.slice(0, 100)} />
-          <span className="pt-1 text-[11px] text-dim">
+          <span className="pt-1 text-[12px] text-dim">
             Marki z połączonymi nazwami importu; w nawiasie udział w wydatkach kategorii. Trend – wobec tak samo długiego okresu wcześniej. Stałe koszty pominięte.
           </span>
         </div>
@@ -258,14 +258,14 @@ function MergeNames({ stats }: { stats: readonly BrandStat[] }) {
   if (stats.length < 2 || locked) return null
   if (!open)
     return (
-      <button type="button" className="self-start pt-1 text-[11px] text-accent hover:underline" onClick={() => setOpen(true)} title="Dwie nazwy tego samego sprzedawcy – jedna marka" data-testid="intel-targets-merge-open">
+      <button type="button" className="self-start pt-1 text-[12px] text-accent hover:underline" onClick={() => setOpen(true)} title="Dwie nazwy tego samego sprzedawcy – jedna marka" data-testid="intel-targets-merge-open">
         połącz nazwy…
       </button>
     )
   const a = stats.find((s) => s.key === from)
   const b = stats.find((s) => s.key === into)
   const pick = (value: string, onChange: (v: string) => void, label: string, testId: string, skip?: string) => (
-    <select className="input h-[22px] max-w-[180px] py-0 text-[11px]" value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-label={label} data-testid={testId}>
+    <select className="input max-w-[180px] py-0 text-[12px]" value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-label={label} data-testid={testId}>
       <option value="">— wybierz —</option>
       {stats
         .filter((s) => s.key !== skip)
@@ -277,13 +277,13 @@ function MergeNames({ stats }: { stats: readonly BrandStat[] }) {
     </select>
   )
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]" data-testid="intel-targets-merge">
+    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[12px]" data-testid="intel-targets-merge">
       {pick(from, setFrom, 'Nazwa do połączenia', 'intel-targets-merge-from')}
       <span className="text-muted">to ten sam sprzedawca co</span>
       {pick(into, setInto, 'Połącz z', 'intel-targets-merge-into', from)}
       <button
         type="button"
-        className="btn h-[22px]"
+        className="btn"
         disabled={!a || !b || a.key === b.key}
         onClick={() => {
           if (!a || !b) return
@@ -297,7 +297,7 @@ function MergeNames({ stats }: { stats: readonly BrandStat[] }) {
       >
         Połącz
       </button>
-      <button type="button" className="btn btn-ghost h-[22px]" onClick={() => setOpen(false)}>
+      <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
         Anuluj
       </button>
     </div>
@@ -321,13 +321,13 @@ export function ComparisonPanel({ month, start, covered }: { month: string; star
   const cell = (value: number, base: number | null, testId: string) => (
     <td className={cx('num px-1 text-right', base == null ? 'text-dim' : 'text-muted')} data-testid={testId}>
       {base == null ? '—' : plnText(base)}
-      {isOver(value, base) ? <span className="ml-0.5 text-accent">▲</span> : null}
+      {isOver(value, base) ? <span className="ml-0.5 text-down">▲</span> : null}
     </td>
   )
   return (
     <Panel title={`Porównanie – ${monthLabel(of)}`} name="Porównanie miesiąca" testId="intel-comparison">
-      <div className="flex flex-col gap-1.5 text-[11.5px]">
-        <select className="input h-[24px] self-start" value={of} onChange={(e) => setPicked(e.currentTarget.value)} aria-label="Miesiąc porównania" data-testid="intel-comparison-month">
+      <div className="flex flex-col gap-1.5 text-[12px]">
+        <select className="input self-start" value={of} onChange={(e) => setPicked(e.currentTarget.value)} aria-label="Miesiąc porównania" data-testid="intel-comparison-month">
           {months.map((m) => (
             <option key={m} value={m}>
               {monthLabel(m)}
@@ -353,7 +353,7 @@ export function ComparisonPanel({ month, start, covered }: { month: string; star
                 return (
                   <tr key={r.id} className="border-t border-line/50" data-testid="intel-comparison-row" data-id={r.id} data-over={over ? 'true' : 'false'}>
                     <td className="max-w-[150px] truncate py-0.5">{r.id === 'cargo' ? 'Stałe koszty (stałe opłaty)' : r.id === '-' ? 'bez kategorii' : cats.label(r.id)}</td>
-                    <td className={cx('num px-1 text-right', over ? 'text-accent' : 'text-fg-strong')}>
+                    <td className={cx('num px-1 text-right', over ? 'text-down' : 'text-fg-strong')}>
                       {/* UX-74: „skąd te 340 zł w Jedzeniu?” – the category's operations of the month. */}
                       <button type="button" className="num hover:underline" onClick={() => showSpending(of, r.id, containerIds)} title="Pokaż operacje tej kategorii w miesiącu" data-testid="intel-comparison-open">
                         {plnText(r.value)}
@@ -368,7 +368,7 @@ export function ComparisonPanel({ month, start, covered }: { month: string; star
             </tbody>
           </table>
         )}
-        <span className="text-[11px] text-dim">▲ – ponad 10% więcej niż średnia albo rok temu. Średnie z miesięcy, które obejmuje historia (import z banku).</span>
+        <span className="text-[12px] text-dim">▲ – ponad 10% więcej niż średnia albo rok temu. Średnie z miesięcy, które obejmuje historia (import z banku).</span>
       </div>
     </Panel>
   )
@@ -389,7 +389,7 @@ export function BrandYearLine({ t }: { t: Transaction }) {
   const y = brandYearOf(memo.index, t, aliases)
   if (!y) return null
   return (
-    <span className="text-[11px] text-dim" data-testid="operation-brand-year">
+    <span className="text-[12px] text-dim" data-testid="operation-brand-year">
       Rozpoznanie celu: u tego kontrahenta w {y.year} – {y.count} {plural(y.count, 'zakup', 'zakupy', 'zakupów')}, {zl(y.total)}, średnio {zl(y.average)}
     </span>
   )

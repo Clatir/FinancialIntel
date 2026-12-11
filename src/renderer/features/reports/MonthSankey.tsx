@@ -175,7 +175,7 @@ export function MonthSankey({
         )}
         {tip && hover && layout && shown && (
           <div
-            className="pointer-events-none absolute z-10 flex max-w-[280px] flex-col border border-line-strong bg-raised px-2 py-1 text-[11.5px]"
+            className="pointer-events-none absolute z-10 flex max-w-[280px] flex-col rounded-lg border border-line-strong bg-raised px-2 py-1 text-[12px]"
             style={{ left: Math.min(hover.x + 12, layout.width - 290), top: hover.y + 12 }}
             data-testid="reports-sankey-tip"
           >

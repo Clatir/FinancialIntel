@@ -32,7 +32,7 @@ const zl = (grosze: number) => `${plnText(grosze)} zł`
 const HULL_MONTHS = 12
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="text-[11.5px] text-muted">{children}</p>
+  return <p className="text-[12px] text-muted">{children}</p>
 }
 
 /**
@@ -167,9 +167,9 @@ export function WizardPage() {
   const balanceFields = (
     <>
       {!accounts.length && (
-        <div className="flex flex-col items-start gap-1.5 border-l-2 border-accent pl-2" data-testid="wizard-no-accounts">
+        <div className="flex flex-col items-start gap-1.5 border-l-2 border-warn pl-2" data-testid="wizard-no-accounts">
           <Note>Budżet nie ma jeszcze żadnego konta – bez kont nie ma czego policzyć. Dodaj konto (np. mBank, gotówkę), potem wróć tu po salda.</Note>
-          <button className="btn h-[24px]" onClick={() => navigate({ page: 'settings', tab: 'accounts' })} data-testid="wizard-no-accounts-add">
+          <button className="btn" onClick={() => navigate({ page: 'settings', tab: 'accounts' })} data-testid="wizard-no-accounts-add">
             Dodaj konto w Ustawieniach
           </button>
         </div>
@@ -212,7 +212,7 @@ export function WizardPage() {
     </>
   )
   const salaryField = (
-    <Field label="Pensja miesięczna" labelWidth={170} hint={salaryProposal ? `Średnie koszty netto z ${salaryProposal.months.length} pełnych mies.: ${zl(salaryProposal.average)} → propozycja ${zl(salaryProposal.amount)}.` : 'Brak pełnego miesiąca historii – wpisz kwotę.'}>
+    <Field label="Pensja miesięczna" labelWidth={190} wrapLabel hint={salaryProposal ? `Średnie koszty netto z ${salaryProposal.months.length} pełnych mies.: ${zl(salaryProposal.average)} → propozycja ${zl(salaryProposal.amount)}.` : 'Brak pełnego miesiąca historii – wpisz kwotę.'}>
       <div className="flex items-center gap-2">
         <AmountField className="w-[140px]" value={salary} allowEmpty onChange={(v) => patchWizard({ salary: v })} aria-label="Pensja" data-testid="wizard-salary" />
         <span className="text-muted">zł · z bufora 1. dnia miesiąca</span>
@@ -224,7 +224,7 @@ export function WizardPage() {
   const planned = Object.entries(envelopes).filter(([id, v]) => v > 0 && envelopeKind(cats.byId.get(id)) === 'planned')
   // Shown in step 4 and in „Szybki start” – never both on the screen.
   const noDailyNote = dailyTotal === 0 && (salary ?? 0) > 0 && (
-    <p className="text-[11.5px] text-accent" data-testid="wizard-no-daily">
+    <p className="text-[12px] text-warn" data-testid="wizard-no-daily">
       Bez kopert codziennych „Na dziś” będzie od startu 0,00 zł i każdy codzienny wydatek przekroczy przydział. Wpisz koperty codzienne (np. Jedzenie, Transport)
       {unallocated > 0 ? ` – do rozdzielenia zostaje ${zl(unallocated)}` : ''}.
     </p>
@@ -240,12 +240,12 @@ export function WizardPage() {
     // 0 – the balances now
     <div key="0" className="flex flex-col gap-2">
       {/* The way of three fields (UX-79): the rest of the start as the wizard proposes it. */}
-      <div className="flex items-center gap-3 border border-accent/40 bg-accent-soft px-3 py-2" data-testid="wizard-quick-offer">
+      <div className="flex items-center gap-3 rounded-lg border border-line bg-tint px-3 py-2" data-testid="wizard-quick-offer">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[12.5px] text-fg-strong">Szybki start – trzy rzeczy zamiast siedmiu kroków</span>
+          <span className="text-[13px] text-fg-strong">Szybki start – trzy rzeczy zamiast siedmiu kroków</span>
           <Note>Salda kont, pensja i koperty codzienne; resztę kreator ustawi z wartości domyślnych – zmienisz ją później w Ustawieniach, Planie miesiąca i Stałych kosztach.</Note>
         </div>
-        <button className="btn btn-accent h-[26px] shrink-0" onClick={() => patchWizard({ quick: true })} data-testid="wizard-quick-start">
+        <button className="btn btn-accent shrink-0" onClick={() => patchWizard({ quick: true })} data-testid="wizard-quick-start">
           Szybki start
         </button>
       </div>
@@ -257,7 +257,7 @@ export function WizardPage() {
     // 1 – the history
     <div key="1" className="flex flex-col gap-2">
       <Note>Cała dostępna historia z mBanku (lista operacji, CSV) – z niej kreator policzy średnie koszty, pensję, koperty i stałe opłaty. Operacje kategoryzujesz grupami po kontrahencie.</Note>
-      <div className="text-[12.5px]" data-testid="wizard-history">
+      <div className="text-[13px]" data-testid="wizard-history">
         {transactions.length ? (
           <>
             W budżecie: <span className="num text-fg-strong">{transactions.length}</span> {plural(transactions.length, 'operacja', 'operacje', 'operacji')}
@@ -268,10 +268,10 @@ export function WizardPage() {
         )}
       </div>
       <div className="flex items-center gap-2">
-        <button className="btn btn-accent h-[26px]" onClick={() => navigate({ page: 'import' })} data-testid="wizard-import">
+        <button className="btn btn-accent" onClick={() => navigate({ page: 'import' })} data-testid="wizard-import">
           Importuj plik z mBanku
         </button>
-        <span className="text-[11.5px] text-dim">Po imporcie wróć przyciskiem „Wróć do kreatora”.</span>
+        <span className="text-[12px] text-dim">Po imporcie wróć przyciskiem „Wróć do kreatora”.</span>
       </div>
       {!transactions.length && <Note>Bez historii kreator nie zaproponuje pensji ani kopert – wpiszesz je sam; możesz to pominąć.</Note>}
     </div>,
@@ -284,19 +284,19 @@ export function WizardPage() {
           następnego miesiąca).
         </Note>
       )}
-      <Field label="Bufor płynności (na pensje) – cel w pensjach" labelWidth={170} hint={targets.shields != null ? `Cel bufora: ${zl(targets.shields)}.` : undefined}>
+      <Field label="Bufor płynności (na pensje) – cel w pensjach" labelWidth={190} wrapLabel hint={targets.shields != null ? `Cel bufora: ${zl(targets.shields)}.` : undefined}>
         {/* Never under the minimum of the orders (B84): the shields would stay below it for good. */}
         <NumberField className="w-[70px]" value={w.shieldSalaries} decimals={0} step={1} range={[Math.max(1, orders.minShieldSalaries), 24]} isValid={(v) => v != null && v >= 1 && v <= 24 && v >= orders.minShieldSalaries} onChange={(v) => v != null && patchWizard({ shieldSalaries: v })} aria-label="Bufor w pensjach" />
       </Field>
       <Field
         label="Fundusz awaryjny – cel w miesiącach"
-        labelWidth={170}
+        labelWidth={190} wrapLabel
         hint={targets.hull != null ? `Cel funduszu: ${zl(targets.hull)} (średnie koszty ${zl(usedCosts ?? 0)} × ${w.hullMonths}).` : 'Fundusz potrzebuje średnich kosztów.'}
       >
         <NumberField className="w-[70px]" value={w.hullMonths} decimals={0} step={1} range={[1, 36]} isValid={(v) => v != null && v >= 1 && v <= 36} onChange={(v) => v != null && patchWizard({ hullMonths: v })} aria-label="Fundusz w miesiącach" />
       </Field>
       {costs.months < 3 && (
-        <Field label="Średnie koszty miesięczne" labelWidth={170} hint="Historia ma mniej niż 3 pełne miesiące: przyjęta kwota posłuży do celu funduszu i zasięgu, dopóki historia nie urośnie.">
+        <Field label="Średnie koszty miesięczne" labelWidth={190} wrapLabel hint="Historia ma mniej niż 3 pełne miesiące: przyjęta kwota posłuży do celu funduszu i zasięgu, dopóki historia nie urośnie.">
           <AmountField className="w-[140px]" value={w.assumedCosts} allowEmpty onChange={(v) => patchWizard({ assumedCosts: v })} aria-label="Średnie koszty" data-testid="wizard-assumed-costs" />
         </Field>
       )}
@@ -308,7 +308,7 @@ export function WizardPage() {
           <span className="label flex-1">Stałe koszty – powtarzające się płatności z historii</span>
           {proposals.length > 0 && (
             <button
-              className="text-[11.5px] text-accent hover:underline"
+              className="text-[12px] text-accent hover:underline"
               onClick={() => patchWizard({ cargo: allChosen ? Object.fromEntries(Object.entries(w.cargo).filter(([key]) => !proposals.some((p) => p.key === key))) : { ...w.cargo, ...Object.fromEntries(proposals.map((p) => [p.key, p])) } })}
               data-testid="wizard-cargo-all"
             >
@@ -339,7 +339,7 @@ export function WizardPage() {
                 }}
               />
               <span className="min-w-0 flex-1 truncate">{p.label}</span>
-              <span className="text-[11px] text-muted">
+              <span className="text-[12px] text-muted">
                 {cycleText(p)}
                 {p.variable ? ' · zmienna' : ''}
               </span>
@@ -358,9 +358,9 @@ export function WizardPage() {
           .map((c) => (
             <div key={c.id} className="flex items-center gap-2 py-0.5" data-testid="wizard-envelope" data-name={c.name}>
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              <span className="text-[10.5px] text-dim">{envelopeKind(c) === 'daily' ? 'codzienna' : 'planowa'}</span>
+              <span className="text-[12px] text-dim">{envelopeKind(c) === 'daily' ? 'codzienna' : 'planowa'}</span>
               <AmountField
-                className="h-[22px] w-[110px]"
+                className="w-[110px]"
                 value={envelopes[c.id] ?? null}
                 allowEmpty
                 placeholder="—"
@@ -371,7 +371,7 @@ export function WizardPage() {
           ))}
         {envelopeProposals.uncategorized > 0 && <Note>Bez kategorii średnio {zl(envelopeProposals.uncategorized)} miesięcznie – liczy się do dziennego przydziału.</Note>}
         {fit.fitted && (
-          <p className="text-[11.5px] text-muted" data-testid="wizard-envelopes-fitted">
+          <p className="text-[12px] text-muted" data-testid="wizard-envelopes-fitted">
             Średnie wydatki ({zl(fit.asked)}) są wyższe niż to, co pensja zostawia na koperty – propozycje zmniejszone proporcjonalnie, do 10 zł. Każdą możesz zmienić.
           </p>
         )}
@@ -413,15 +413,15 @@ export function WizardPage() {
           <span className={cx('num', overSplit ? 'text-down' : 'text-fg-strong')} data-testid="wizard-split-shields">
             {zl(total - hull - goalsTotal - tanksTotal)}
           </span>
-          {targets.shields != null && <span className="text-[11px] text-dim">cel {zl(targets.shields)}</span>}
+          {targets.shields != null && <span className="text-[12px] text-dim">cel {zl(targets.shields)}</span>}
         </div>
         <Meter value={total - hull - goalsTotal - tanksTotal} max={targets.shields} />
         <div className="mt-1 flex items-center gap-2">
           <span className="w-[170px] text-muted">Fundusz awaryjny</span>
           <AmountField className="w-[130px]" value={hull} onChange={(v) => patchWizard({ hull: v ?? 0 })} aria-label="Fundusz na start" data-testid="wizard-split-hull" />
-          {targets.hull != null && <span className="text-[11px] text-dim">cel {zl(targets.hull)}</span>}
+          {targets.hull != null && <span className="text-[12px] text-dim">cel {zl(targets.hull)}</span>}
           {w.hull != null && (
-            <button className="text-[11px] text-accent hover:underline" onClick={() => patchWizard({ hull: null })}>
+            <button className="text-[12px] text-accent hover:underline" onClick={() => patchWizard({ hull: null })}>
               propozycja
             </button>
           )}
@@ -439,11 +439,11 @@ export function WizardPage() {
               aria-label={`Cel ${g.name} na start`}
               data-testid="wizard-split-goal-input"
             />
-            <span className="text-[11px] text-dim">cel {zl(g.target)}</span>
+            <span className="text-[12px] text-dim">cel {zl(g.target)}</span>
           </div>
         ))}
         {w.goals != null && goals.length > 0 && (
-          <button className="self-start text-[11px] text-accent hover:underline" onClick={() => patchWizard({ goals: null })}>
+          <button className="self-start text-[12px] text-accent hover:underline" onClick={() => patchWizard({ goals: null })}>
             cele – propozycja
           </button>
         )}
@@ -462,11 +462,11 @@ export function WizardPage() {
                 aria-label={`Odkładka ${item.name} na start`}
                 data-testid="wizard-split-tank-input"
               />
-              <span className="text-[11px] text-dim">opłata {zl(item.amount)}</span>
+              <span className="text-[12px] text-dim">opłata {zl(item.amount)}</span>
               {planAmount > 0 && (tanksSplit[item.key] ?? 0) !== planAmount && (
                 <button
                   type="button"
-                  className="text-[11px] text-accent hover:underline"
+                  className="text-[12px] text-accent hover:underline"
                   onClick={() => patchWizard({ tanks: { ...tanksSplit, [item.key]: planAmount } })}
                   title="Tyle przypada za miesiące cyklu przed startem budżetu – po uzupełnieniu rata odkładki nie musi nadrabiać"
                   data-testid="wizard-split-tank-plan"
@@ -478,7 +478,7 @@ export function WizardPage() {
           )
         })}
         {overSplit && (
-          <p className="text-[11.5px] text-down" data-testid="wizard-split-over">
+          <p className="text-[12px] text-down" data-testid="wizard-split-over">
             Fundusz, cele i odkładki ({zl(hull + goalsTotal + tanksTotal)}) przekraczają środki na początek dnia ({zl(Math.max(0, total))}) – zmniejsz je.
           </p>
         )}
@@ -487,29 +487,29 @@ export function WizardPage() {
     </div>,
     // 6 – the ship and its orders
     <div key="6" className="flex flex-col gap-2">
-      <Field label="Nazwa budżetu" labelWidth={170}>
+      <Field label="Nazwa budżetu" labelWidth={190} wrapLabel>
         <TextField value={w.shipName} onChange={(shipName) => patchWizard({ shipName })} maxLength={40} data-testid="wizard-ship" />
       </Field>
       <span className="label mt-1">Limity i ostrzeżenia (zmienisz je później)</span>
-      <Field label="Minimalny bufor (pensje)" labelWidth={170} hint={`Najwyżej cel bufora (${salariesText(w.shieldSalaries)}).`}>
+      <Field label="Minimalny bufor (pensje)" labelWidth={190} wrapLabel hint={`Najwyżej cel bufora (${salariesText(w.shieldSalaries)}).`}>
         <NumberField className="w-[70px]" value={orders.minShieldSalaries} decimals={1} step={0.5} isValid={(v) => v != null && v >= 0 && v <= 24 && v <= w.shieldSalaries} onChange={(v) => v != null && setOrders({ minShieldSalaries: v })} />
       </Field>
-      <Field label="Limit stałych kosztów (% pensji)" labelWidth={170}>
+      <Field label="Limit stałych kosztów (% pensji)" labelWidth={190} wrapLabel>
         <NumberField className="w-[70px]" value={orders.cargoLimitPct} decimals={0} step={5} range={[1, 100]} isValid={(v) => v != null && v >= 1 && v <= 100} onChange={(v) => v != null && setOrders({ cargoLimitPct: v })} />
       </Field>
-      <Field label="Cisza nocna" labelWidth={170} hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu. Ta sama godzina „od” i „do” wyłącza ciszę.">
+      <Field label="Cisza nocna" labelWidth={190} wrapLabel hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu. Ta sama godzina „od” i „do” wyłącza ciszę.">
         <div className="flex items-center gap-2">
           <TimeField className="w-[70px]" value={orders.quietHours.from} onChange={(from) => from && setOrders({ quietHours: { ...orders.quietHours, from } })} aria-label="Cisza od" data-testid="wizard-quiet-from" />
           –
           <TimeField className="w-[70px]" value={orders.quietHours.to} onChange={(to) => to && setOrders({ quietHours: { ...orders.quietHours, to } })} aria-label="Cisza do" data-testid="wizard-quiet-to" />
         </div>
       </Field>
-      <Field label="Dziennik od kwoty" labelWidth={170} hint="0 albo puste – dziennik nie pyta.">
+      <Field label="Dziennik od kwoty" labelWidth={190} wrapLabel hint="0 albo puste – dziennik nie pyta.">
         <AmountField className="w-[110px]" value={orders.impulseThreshold} onChange={(v) => setOrders({ impulseThreshold: v ?? 0 })} aria-label="Próg dziennika" />
       </Field>
       <Toggle checked={orders.firewall} onChange={(firewall) => setOrders({ firewall })} label="Firewall: dopłaty do XTB tylko z „wolnego do decyzji”" />
       <span className="label mt-1">Ten komputer</span>
-      <Field label="Szybki wpis – skrót" labelWidth={170} hint="Działa w całym systemie; zmień, jeśli koliduje z platformą tradingową.">
+      <Field label="Szybki wpis – skrót" labelWidth={190} wrapLabel hint="Działa w całym systemie; zmień, jeśli koliduje z platformą tradingową.">
         <ShortcutField value={w.shortcut} onChange={(shortcut) => patchWizard({ shortcut })} data-testid="wizard-shortcut" />
       </Field>
       <Toggle checked={w.autostart} onChange={(autostart) => patchWizard({ autostart })} label="Uruchamiaj z Windows (ukryty w zasobniku)" data-testid="wizard-autostart" />
@@ -535,7 +535,7 @@ export function WizardPage() {
           <div key={c.id} className="flex items-center gap-2 py-0.5" data-testid="wizard-quick-envelope" data-name={c.name}>
             <span className="min-w-0 flex-1 truncate">{c.name}</span>
             <AmountField
-              className="h-[22px] w-[110px]"
+              className="w-[110px]"
               value={envelopes[c.id] ?? null}
               allowEmpty
               placeholder="—"
@@ -572,13 +572,13 @@ export function WizardPage() {
 
   return (
     <div className="flex h-full min-h-0" data-testid="page-wizard">
-      <aside className="flex w-[230px] shrink-0 flex-col border-r border-line bg-panel">
-        <div className="border-b border-line px-4 py-3">
+      <aside className="flex w-[240px] shrink-0 flex-col gap-1 border-r border-line bg-side p-3">
+        <div className="px-2.5 pt-1 pb-3">
           <div className="text-[14px] font-semibold text-fg-strong">Kreator startu</div>
-          <div className="text-[11.5px] text-muted">od pustego folderu do działającego budżetu</div>
+          <div className="text-[12px] text-muted">od pustego folderu do działającego budżetu</div>
         </div>
         {w.quick && (
-          <div className="flex h-[36px] items-center gap-2 border-l-2 border-accent bg-accent-soft px-3 text-[12.5px] text-accent" aria-current="step" data-testid="wizard-step-quick">
+          <div className="flex h-8 items-center gap-2 rounded-lg bg-selected px-2.5 text-[14px] font-semibold text-fg-strong" aria-current="step" data-testid="wizard-step-quick">
             <span className="w-[16px]" />
             Szybki start
           </div>
@@ -588,33 +588,33 @@ export function WizardPage() {
           <button
             key={title}
             onClick={() => patchWizard({ step: i, quick: false })}
-            className={cx('flex h-[36px] items-center gap-2 border-l-2 px-3 text-left text-[12.5px]', i === w.step && !w.quick ? 'border-accent bg-accent-soft text-accent' : 'border-transparent text-fg hover:bg-hover')}
+            className={cx('flex h-8 items-center gap-2 rounded-lg px-2.5 text-left text-[14px]', i === w.step && !w.quick ? 'bg-selected font-semibold text-fg-strong' : 'text-fg hover:bg-selected')}
             title={blocked.get(i)}
             data-testid={`wizard-step-${i}`}
             data-state={blocked.has(i) ? 'blocked' : i < w.step ? 'passed' : undefined}
           >
             {/* A step passed with something missing is marked „!”, not ticked (UX-49). */}
-            <span className={cx('num w-[16px] text-[11px]', blocked.has(i) ? 'text-accent' : i < w.step ? 'text-accent' : 'text-dim')}>
+            <span className={cx('num w-[16px] text-[12px]', blocked.has(i) ? 'text-warn' : i < w.step ? 'text-accent' : 'text-dim')}>
               {blocked.has(i) && i < w.step ? '!' : i < w.step ? <IconCheck size={12} /> : i + 1}
             </span>
             {title}
           </button>
         ))}
         <div className="flex-1" />
-        <div className="m-3 flex flex-col gap-1.5">
-          <ConfirmButton className="text-left text-[11.5px] text-dim hover:text-fg-strong" confirmLabel="Przerwij kreator" message={cancelWizardText(w.traces)} onConfirm={cancelWizard} testId="wizard-cancel">
+        <div className="flex flex-col gap-1.5 px-2.5 pb-1">
+          <ConfirmButton className="text-left text-[12px] text-dim hover:text-fg-strong" confirmLabel="Przerwij kreator" message={cancelWizardText(w.traces)} onConfirm={cancelWizard} testId="wizard-cancel">
             Przerwij kreator
           </ConfirmButton>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-auto">
-          <div className="mx-auto flex max-w-[640px] flex-col gap-3 p-5">
-            <h1 className="text-[15px] font-semibold text-fg-strong">{w.quick ? 'Szybki start' : `${w.step + 1}. ${WIZARD_STEPS[w.step]}`}</h1>
+          <div className="mx-auto flex max-w-[704px] flex-col gap-3 px-8 py-6">
+            <h1 className="text-[16px] font-semibold text-fg-strong">{w.quick ? 'Szybki start' : `${w.step + 1}. ${WIZARD_STEPS[w.step]}`}</h1>
             {w.quick ? quickScreen : steps[w.step]}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2 border-t border-line px-5 py-2.5">
+        <div className="flex shrink-0 items-center gap-2 border-t border-line px-8 py-3">
           {w.quick ? (
             <button className="btn" onClick={() => patchWizard({ quick: false, step: 0 })} title="Pełny kreator – siedem kroków, odpowiedzi zostają" data-testid="wizard-quick-full">
               Wszystkie kroki
@@ -674,18 +674,18 @@ function StartEffectRows({ effect }: { effect: ReturnType<typeof startEffect> })
         <span className="min-w-0 flex-1 text-fg">Bufor po starcie (na Pulpicie)</span>
         {/* Red only for an amount below zero (green / red only for plus / minus – przegląd N5 11); below the orders' minimum
             the accent, as the course paints it, with the warning under it. */}
-        <span className={cx('num', effect.shields < 0 ? 'text-down' : effect.belowMin ? 'text-accent' : 'text-fg-strong')} data-testid="wizard-effect-shields" data-state={effect.shields < 0 ? 'minus' : effect.belowMin ? 'below-min' : undefined}>
+        <span className={cx('num', effect.shields < 0 ? 'text-down' : effect.belowMin ? 'text-warn' : 'text-fg-strong')} data-testid="wizard-effect-shields" data-state={effect.shields < 0 ? 'minus' : effect.belowMin ? 'below-min' : undefined}>
           {zl(effect.shields)}
         </span>
       </div>
       {salary.alarm === 'red' && (
-        <p className="text-[11.5px] text-down" data-testid="wizard-effect-partial">
+        <p className="text-[12px] text-down" data-testid="wizard-effect-partial">
           Na pierwszą pensję brakuje {zl(salary.due - salary.paid)} – zmniejsz fundusz, cele albo odkładki.
         </p>
       )}
-      {salary.alarm === 'yellow' && <p className="text-[11.5px] text-accent">Bufor nie starcza na pierwszą pensję – brak ({zl(salary.fromHull)}) weźmie fundusz (Ostrzeżenie).</p>}
+      {salary.alarm === 'yellow' && <p className="text-[12px] text-warn">Bufor nie starcza na pierwszą pensję – brak ({zl(salary.fromHull)}) weźmie fundusz (Ostrzeżenie).</p>}
       {effect.belowMin && salary.alarm !== 'red' && (
-        <p className="text-[11.5px] text-accent" data-testid="wizard-effect-below-min">
+        <p className="text-[12px] text-warn" data-testid="wizard-effect-below-min">
           Bufor po starcie jest poniżej minimum z limitów – podsumowanie dnia od pierwszego dnia pokaże ostrzeżenie. Zmniejsz fundusz albo cele, jeśli bufor ma być pełniejszy.
         </p>
       )}
@@ -703,12 +703,12 @@ function FinishButton({ locked, needs, saveError, onFinish }: { locked: string |
   return (
     <>
       {why ? (
-        <span className="max-w-[420px] text-right text-[11.5px] text-muted" data-testid="wizard-finish-why">
+        <span className="max-w-[420px] text-right text-[12px] text-muted" data-testid="wizard-finish-why">
           {why}
         </span>
       ) : (
         saveError && (
-          <span className="max-w-[420px] text-right text-[11.5px] text-accent" data-testid="wizard-finish-save-error">
+          <span className="max-w-[420px] text-right text-[12px] text-warn" data-testid="wizard-finish-save-error">
             Zapis w folderze teraz się nie udaje ({saveError}) – budżet wystartuje dopiero, gdy folder przyjmie zmiany.
           </span>
         )
@@ -758,7 +758,7 @@ function WizardHouseholdSection({ readOnly }: { readOnly: boolean }) {
               <label className={cx('flex items-center gap-1.5 text-muted', owedOff && 'opacity-60')} title={owedOff ? `${OPENING_EITHER} – żeby wpisać „ma oddać”, wyczyść zaliczkę.` : undefined} data-testid="wizard-member-owed-label">
                 <span>ma oddać</span>
                 <AmountField
-                  className="h-[24px] w-[100px]"
+                  className="w-[100px]"
                   value={m.opening.owed || null}
                   allowEmpty
                   placeholder="0,00"
@@ -771,7 +771,7 @@ function WizardHouseholdSection({ readOnly }: { readOnly: boolean }) {
               <label className={cx('flex items-center gap-1.5 text-muted', depositOff && 'opacity-60')} title={depositOff ? `${OPENING_EITHER} – żeby wpisać zaliczkę, wyczyść „ma oddać”.` : undefined} data-testid="wizard-member-deposit-label">
                 <span>zaliczka</span>
                 <AmountField
-                  className="h-[24px] w-[100px]"
+                  className="w-[100px]"
                   value={m.opening.deposit || null}
                   allowEmpty
                   placeholder="0,00"
@@ -786,8 +786,8 @@ function WizardHouseholdSection({ readOnly }: { readOnly: boolean }) {
         })}
       </div>
       <div className="flex items-center gap-2">
-        <TextField className="h-[24px] w-[180px]" value={name} onChange={setName} placeholder="Imię domownika, np. Ania" maxLength={40} data-testid="wizard-member-name" />
-        <button type="button" className="btn h-[24px]" disabled={readOnly || !name.trim()} onClick={add} data-testid="wizard-member-add">
+        <TextField className="w-[180px]" value={name} onChange={setName} placeholder="Imię domownika, np. Ania" maxLength={40} data-testid="wizard-member-name" />
+        <button type="button" className="btn" disabled={readOnly || !name.trim()} onClick={add} data-testid="wizard-member-add">
           Dodaj domownika
         </button>
       </div>
@@ -834,11 +834,11 @@ function IctjGoalsStep({ goals }: { goals: Goal[] }) {
         </span>
         <Badge tone={snap.status === 'ok' ? 'up' : 'default'}>{snap.status === 'ok' ? 'czytany' : snap.dir ? 'niedostępny' : 'nie wybrano'}</Badge>
         {suggested && suggested !== snap.dir && (
-          <button className="btn btn-accent h-[24px]" disabled={readOnly} onClick={() => void use(suggested)} data-testid="wizard-ictj-suggested" title={suggested}>
+          <button className="btn btn-accent" disabled={readOnly} onClick={() => void use(suggested)} data-testid="wizard-ictj-suggested" title={suggested}>
             Użyj folderu ICTTJ z tego komputera
           </button>
         )}
-        <button className="btn h-[24px]" disabled={readOnly} onClick={() => void pick()} data-testid="wizard-ictj-pick">
+        <button className="btn" disabled={readOnly} onClick={() => void pick()} data-testid="wizard-ictj-pick">
           Wybierz folder…
         </button>
       </div>
@@ -859,7 +859,7 @@ function IctjGoalsStep({ goals }: { goals: Goal[] }) {
       <div className="flex items-center gap-2">
         <TextField className="w-[200px]" value={name} onChange={setName} placeholder="Nazwa celu" data-testid="wizard-goal-name" />
         <AmountField className="w-[120px]" value={target} allowEmpty onChange={setTarget} aria-label="Kwota celu" data-testid="wizard-goal-target" />
-        <button className="btn h-[26px]" disabled={readOnly || !name.trim() || !target || target <= 0} onClick={add} data-testid="wizard-goal-add">
+        <button className="btn" disabled={readOnly || !name.trim() || !target || target <= 0} onClick={add} data-testid="wizard-goal-add">
           Dodaj cel
         </button>
       </div>

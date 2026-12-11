@@ -23,9 +23,9 @@ const tx = (id: string, date: string, amount: number, time: string | null) => tr
 beforeEach(() => store.clear())
 
 describe('Wywiad w zakładkach (D106 pkt 6, T539)', () => {
-  it('cztery zakładki w kolejności: Struktura, Wydatki, Prognozy, Dziennik', () => {
+  it('cztery zakładki w kolejności: Struktura, Wydatki, Prognozy, Plan czy impuls', () => {
     expect(INTEL_TABS.map((t) => t.id)).toEqual(['structure', 'spending', 'forecasts', 'log'])
-    expect(INTEL_TABS.map((t) => t.label)).toEqual(['Struktura', 'Wydatki', 'Prognozy', 'Dziennik'])
+    expect(INTEL_TABS.map((t) => t.label)).toEqual(['Struktura', 'Wydatki', 'Prognozy', 'Plan czy impuls'])
   })
 
   it('pamięć zakładki: domyślnie Struktura, zapamiętana wraca, nieznana wartość – Struktura', () => {

@@ -200,9 +200,9 @@ test('Radar: zaległe terminy jednego kontenera jednym wierszem, jak w odprawie;
     expect((await shieldsOf(1)) - (await shieldsOf(0))).toBe(zl(250))
     // A row past its day: its day in the accent, its note in the day's hint – the notes' column is hidden here (T548).
     const dayOf = (row: typeof rent) => row.getByTestId('radar-item-day')
-    await expect(dayOf(netflix)).toHaveClass(/\btext-accent\b/)
+    await expect(dayOf(netflix)).toHaveClass(/\btext-warn\b/)
     await expect(dayOf(netflix)).toHaveAttribute('title', `po terminie ${daysBetween(netflixDue, today)} dni`)
-    await expect(dayOf(rent)).toHaveClass(/\btext-accent\b/)
+    await expect(dayOf(rent)).toHaveClass(/\btext-warn\b/)
     await expect(dayOf(rent)).toHaveAttribute('title', `3 terminy bez płatności (${mon(first)}–${mon(last)})`)
     const salary = page.locator('[data-testid="radar-item"][data-kind="salary"]').first()
     await expect(dayOf(salary)).toHaveClass(/\btext-muted\b/)

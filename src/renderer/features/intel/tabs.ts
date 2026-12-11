@@ -1,5 +1,5 @@
 /**
- * Wywiad in tabs (D106 pt 6, T539): Struktura / Wydatki / Prognozy / Dziennik, the last one kept on this computer. The
+ * Analizy in tabs (D106 pt 6, T539): Struktura / Wydatki / Prognozy / Plan czy impuls (D117), the last one kept on this computer. The
  * 3 / 6 / 12 months switch belongs only to the tabs whose panels read it.
  */
 import { addMonths, monthRange } from '@shared/calc/dates'
@@ -19,7 +19,7 @@ export const INTEL_TABS: ReadonlyArray<{
   {
     id: 'spending',
     label: 'Wydatki',
-    title: 'FVG kopert, porównanie miesiąca, wydatki w czasie, namierzone cele, Killzones, wyprawy, osobista inflacja'
+    title: 'Plan a wykonanie, porównanie miesiąca, wydatki w czasie, namierzone cele, kiedy wydajesz najwięcej, wyprawy, osobista inflacja'
   },
   {
     id: 'forecasts',
@@ -28,8 +28,8 @@ export const INTEL_TABS: ReadonlyArray<{
   },
   {
     id: 'log',
-    label: 'Dziennik',
-    title: 'Dziennik zakupów: trafność planów i wpisy'
+    label: 'Plan czy impuls',
+    title: 'Plan czy impuls: trafność planów i wpisy'
   }
 ]
 

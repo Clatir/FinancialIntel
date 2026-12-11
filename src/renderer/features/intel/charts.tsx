@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/renderer/components/charts/EquityChart.tsx and WeekdayHourHeatmap.tsx @ 84a8339
 /**
- * The intelligence's charts (E8): the wealth week by week with BOS / CHoCH marks and the drawdown pane
- * (lightweight-charts), the killzones of spending (weekday × hour, SVG).
+ * The analyses' charts (E8, D117): the wealth week by week with the marks of a new high / a change of direction and the
+ * drop-from-the-peak pane (lightweight-charts), when one spends the most (weekday × hour, SVG).
  */
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -40,14 +40,18 @@ export function wealthChartOptions(c: ChartColors): DeepPartial<ChartOptions> {
   }
 }
 
-/** The BOS / CHoCH marks in the mode's colours. */
+/** The name of a mark of the wealth's structure (D117): a change of direction, or a new high / low along the trend. */
+export const markName = (m: Pick<StructureMark, 'kind' | 'direction'>): string => (m.kind === 'choch' ? 'Zmiana kierunku' : m.direction === 'up' ? 'Nowy szczyt' : 'Nowy dołek')
+
+/** The marks of the structure in the mode's colours. */
 function wealthMarkers(marks: readonly StructureMark[], c: ChartColors): SeriesMarker<Time>[] {
   return marks.map((m) => ({
     time: m.date as Time,
     position: m.direction === 'up' ? ('aboveBar' as const) : ('belowBar' as const),
     shape: m.direction === 'up' ? ('arrowUp' as const) : ('arrowDown' as const),
     color: m.kind === 'choch' ? c.choch : c.bos,
-    text: m.kind === 'choch' ? 'CHoCH' : 'BOS'
+    // The arrow alone (its name is in the list under the chart; a label at the chart's edge is cut).
+    text: ''
   }))
 }
 
@@ -72,7 +76,7 @@ export function restyleWealthChart(h: WealthHandles, c: ChartColors): void {
   h.markers.setMarkers(wealthMarkers(h.marks, c))
 }
 
-/** The wealth (the budget's money) at each week's end; the drawdown below; BOS / CHoCH where the structure broke. */
+/** The wealth (the budget's money) at each week's end; the drop from the peak below; the marks where the structure broke. */
 export function WealthChart({
   points,
   marks,
@@ -120,7 +124,7 @@ export function WealthChart({
     const chart = createChart(el, {
       autoSize: true,
       ...(compact ? { handleScroll: { vertTouchDrag: false, mouseWheel: false }, handleScale: { mouseWheel: false, axisPressedMouseMove: false } } : {}),
-      layout: { ...look.layout, fontFamily: "'Inter', system-ui, sans-serif", fontSize: 11, attributionLogo: false },
+      layout: { ...look.layout, fontFamily: "'Inter', system-ui, sans-serif", fontSize: 12, attributionLogo: false },
       grid: look.grid,
       rightPriceScale: { ...look.rightPriceScale, visible: !hidden },
       timeScale: { ...look.timeScale, ...(compact ? { rightOffset: lead, tickMarkFormatter: (t: Time) => (typeof t === 'string' && first && t < first ? '' : null) } : {}) },
@@ -184,21 +188,24 @@ export function WealthChart({
     <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
       <div ref={ref} style={fill ? { minHeight: 200 } : { height }} className={cx(fill ? 'w-full flex-1' : 'w-full')} data-testid={testId} data-points={points.length} data-marks={marks.length} data-second={net?.length ?? 0} />
       {shown && (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-1 text-[11.5px]" data-testid="intel-wealth-readout" data-date={shown.date}>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-1 text-[12px]" data-testid="intel-wealth-readout" data-date={shown.date}>
           <span className="num text-dim">tydzień do {plDate(shown.date)}</span>
           <span className="num text-fg-strong">{hidden ? AMOUNT_MASK : zl(shown.value)}</span>
           {shownNet && <span className="num text-muted">druga linia {hidden ? AMOUNT_MASK : zl(shownNet.value)}</span>}
-          <span className="num text-down">drawdown {hidden ? AMOUNT_MASK : zl(shown.drawdown)}</span>
+          <span className="num text-down">spadek od szczytu {hidden ? AMOUNT_MASK : zl(shown.drawdown)}</span>
           <span className="text-dim">Dotknij wykresu i przesuń palcem, by wybrać tydzień.</span>
         </div>
       )}
       {legend && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-1 text-[11px] text-muted" data-testid="intel-wealth-legend">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-1 text-[12px] text-muted" data-testid="intel-wealth-legend">
           <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke={colors.line} strokeWidth="2" />} label={`${legend.main} (ciągła)`} />
           {!!net?.length && <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke={colors.second} strokeWidth="1" strokeDasharray="4 3" />} label={`${legend.second} (przerywana)`} />}
-          <LegendItem swatch={<rect x="0" y="0" width="22" height="6" fill={colors.drawdown} />} label="drawdown od szczytu (słupki pod wykresem)" />
+          <LegendItem swatch={<rect x="0" y="0" width="22" height="6" fill={colors.drawdown} />} label="spadek od szczytu (słupki pod wykresem)" />
           <span>
-            <span className="text-accent">▲▼</span> BOS / CHoCH – przebicie struktury
+            <span style={{ color: colors.bos }}>▲▼</span> nowy szczyt (dołek)
+          </span>
+          <span>
+            <span style={{ color: colors.choch }}>▲▼</span> zmiana kierunku
           </span>
         </div>
       )}
@@ -250,12 +257,12 @@ export function leadWeeks(weeks: number, pane: number): number {
 }
 
 const DAYS = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']
-const LEFT = 30
-const TOP = 16
+const LEFT = 34
+const TOP = 18
 /** The phone's map (X-9, T698): the days across, the hours down – every cell 44 pt for a finger, its words 11 px. */
 const PHONE = { left: 26, top: 18, cell: 46, font: 11 }
 
-/** Weekday × hour of the purchases with a time: the costs in the accent's intensity, details on hover. */
+/** Weekday × hour of the purchases with a time (when one spends the most): the costs in the accent's intensity, details on hover. */
 export function KillzoneMap({
   cells,
   selected,
@@ -289,14 +296,14 @@ export function KillzoneMap({
   return (
     <>
       <div className="overflow-x-auto">
-        <svg width={W} height={H} role="img" aria-label="Killzones wydatków" data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'}>
+        <svg width={W} height={H} role="img" aria-label="Kiedy wydajesz najwięcej" data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'}>
           {hours.map((h, i) =>
             compact ? (
               <text key={h} x={0} y={g.top + i * g.h + g.h / 2 + 4} fontSize={g.font} fill={colors.text} className="num">
                 {hh(h)}
               </text>
             ) : (
-              <text key={h} x={g.left + i * g.w + g.w / 2} y={10} fontSize="9" fill={colors.text} textAnchor="middle" className="num">
+              <text key={h} x={g.left + i * g.w + g.w / 2} y={11} fontSize="12" fill={colors.text} textAnchor="middle" className="num">
                 {hh(h)}
               </text>
             )
@@ -308,7 +315,7 @@ export function KillzoneMap({
                   {d}
                 </text>
               ) : (
-                <text x={0} y={TOP + di * g.h + g.h / 2 + 3} fontSize="9.5" fill={colors.text}>
+                <text x={0} y={TOP + di * g.h + g.h / 2 + 4} fontSize="12" fill={colors.text}>
                   {d}
                 </text>
               )}
@@ -353,7 +360,7 @@ export function KillzoneMap({
         </svg>
       </div>
       {/* The scale (UX-42): the intensity is the cost of the cell, the outline marks the dearest. */}
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted" data-testid="intel-killzones-legend">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="intel-killzones-legend">
         <span>mniej</span>
         <svg width="60" height="8" aria-hidden="true">
           {[0.2, 0.4, 0.6, 0.8, 1].map((k, i) => (

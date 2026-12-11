@@ -89,7 +89,7 @@ test('Kreator startu: salda, historia, pensja ze średnich, ładownia i koperty,
     await page.getByTestId('wizard-split-hull').press('Enter')
     await expect(page.getByTestId('wizard-effect-shields')).toHaveText('1 500,00 zł')
     await expect(page.getByTestId('wizard-effect-shields')).toHaveAttribute('data-state', 'below-min')
-    await expect(page.getByTestId('wizard-effect-shields')).toHaveClass(/text-accent/)
+    await expect(page.getByTestId('wizard-effect-shields')).toHaveClass(/text-warn/)
     await expect(page.getByTestId('wizard-effect-shields')).not.toHaveClass(/text-down/)
     await expect(page.getByTestId('wizard-effect-below-min')).toBeVisible()
     await page.getByTestId('wizard-split-hull').click()

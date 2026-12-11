@@ -73,10 +73,10 @@ export function TransferPairs({ onClose }: { onClose: () => void }) {
           warstwy budżetu się nie zmienią; „Cofnij” po połączeniu.
         </p>
         <div className="flex items-center gap-2">
-          <button type="button" className="btn btn-ghost h-[22px]" onClick={() => tickAll(true)} data-testid="inbox-pairs-all">
+          <button type="button" className="btn btn-ghost" onClick={() => tickAll(true)} data-testid="inbox-pairs-all">
             zaznacz wszystkie
           </button>
-          <button type="button" className="btn btn-ghost h-[22px]" onClick={() => tickAll(false)} data-testid="inbox-pairs-none">
+          <button type="button" className="btn btn-ghost" onClick={() => tickAll(false)} data-testid="inbox-pairs-none">
             odznacz wszystkie
           </button>
           <span className="text-muted">
@@ -96,17 +96,17 @@ export function TransferPairs({ onClose }: { onClose: () => void }) {
                     {p.drop.date !== p.keep.date && <span className="text-muted"> (wpływ {dm(p.drop.date)})</span>} ·{' '}
                     <span className="num text-fg-strong">{plnText(Math.abs(p.keep.amount))} zł</span>
                   </span>
-                  <span className="truncate text-[11px] text-muted">
+                  <span className="truncate text-[12px] text-muted">
                     {who(p.keep)} / {who(p.drop)}
                   </span>
                   {unnamed(p) && (
-                    <span className="text-[11px] text-accent" data-testid="inbox-pair-check">
+                    <span className="text-[12px] text-warn" data-testid="inbox-pair-check">
                       Żadna strona nie wskazuje konta – para po kwocie i dniu, dlatego niezaznaczona; sprawdź, czy to jeden przelew.
                     </span>
                   )}
                 </div>
                 {!readOnly && (
-                  <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => dismissTransfer(p)} title="To dwa osobne przelewy – nie zgłaszaj tej pary" data-testid="inbox-pair-dismiss">
+                  <button type="button" className="btn btn-ghost shrink-0" onClick={() => dismissTransfer(p)} title="To dwa osobne przelewy – nie zgłaszaj tej pary" data-testid="inbox-pair-dismiss">
                     zostaw tak
                   </button>
                 )}
@@ -130,16 +130,16 @@ export function TransferPairs({ onClose }: { onClose: () => void }) {
                       <span className="num">{plDate(tx.date)}</span> {name(fromAcc)} → {name(toAcc)} ·{' '}
                       <span className="num text-fg-strong">{plnText(Math.abs(tx.amount))} zł</span>
                     </span>
-                    <span className="truncate text-[11px] text-muted">
+                    <span className="truncate text-[12px] text-muted">
                       {s.kind === 'lone' ? who(s.tx) : `${who(s.keep)} / ${who(s.drop)}`}
                     </span>
                   </div>
                   {!readOnly && (
                     <>
-                      <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => dismissTransfer(s)}>
+                      <button type="button" className="btn btn-ghost shrink-0" onClick={() => dismissTransfer(s)}>
                         zostaw tak
                       </button>
-                      <button type="button" className="btn h-[22px] shrink-0" onClick={() => (s.kind === 'lone' ? addOtherSide(s.tx) : void joinTransfers([s]))}>
+                      <button type="button" className="btn shrink-0" onClick={() => (s.kind === 'lone' ? addOtherSide(s.tx) : void joinTransfers([s]))}>
                         {s.kind === 'lone' ? 'Dopisz drugą stronę' : 'Połącz'}
                       </button>
                     </>

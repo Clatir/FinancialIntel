@@ -40,18 +40,18 @@ export function CategoriesTab() {
     <Panel
       title="Kategorie"
       actions={
-        <button className="btn h-[22px]" onClick={() => tap('category-add', () => addCategory(null, freeName(mainNames, 'Nowa kategoria')))} data-testid="category-add">
+        <button className="btn" onClick={() => tap('category-add', () => addCategory(null, freeName(mainNames, 'Nowa kategoria')))} data-testid="category-add">
           <IconPlus size={12} /> Kategoria
         </button>
       }
     >
-      <p className="mb-2 text-[11.5px] text-muted">
+      <p className="mb-2 text-[12px] text-muted">
         Koperta kategorii głównej: <b className="text-fg">codzienna</b> – jej wydatki tworzą kwotę „na dziś” (dzienny przydział), <b className="text-fg">planowa</b> –
         własny limit miesięczny, nie rusza dziennego przydziału. Archiwizacja ukrywa kategorię, a dawne operacje ją zachowują; usunąć można tylko kategorię, której
         nic nie używa (operacje, plany miesięcy, reguły importu, stałe koszty, pozycje planowane, widoki). Kategorie są wspólne dla wszystkich komputerów.
       </p>
       {!cats.mains.some((c) => !c.archived && envelopeKind(c) === 'daily') && (
-        <p className="mb-2 text-[11.5px] text-accent" data-testid="categories-no-daily-warning">
+        <p className="mb-2 text-[12px] text-warn" data-testid="categories-no-daily-warning">
           Uwaga: żadna aktywna kategoria główna nie ma koperty <b>codzienna</b> – „Na dziś” na Pulpicie będzie wynosić 0,00 zł, a wydatki bez kategorii dadzą przekroczenie dnia.
         </p>
       )}
@@ -83,22 +83,22 @@ export function CategoriesTab() {
                   ]}
                   aria-label="Koperta"
                 />
-                {main.system === 'cash' && <span className="text-[11px] text-dim">wypłata z bankomatu</span>}
+                {main.system === 'cash' && <span className="text-[12px] text-dim">wypłata z bankomatu</span>}
                 <span className="flex-1" />
                 {!main.archived && (
-                  <button type="button" className="btn h-[22px]" onClick={() => tap(`category-add-sub:${main.id}`, () => addCategory(main.id, freeName(subNames, 'nowa')))} data-testid="category-add-sub">
+                  <button type="button" className="btn" onClick={() => tap(`category-add-sub:${main.id}`, () => addCategory(main.id, freeName(subNames, 'nowa')))} data-testid="category-add-sub">
                     <IconPlus size={12} /> podkategoria
                   </button>
                 )}
                 {main.system == null && (
-                  <button type="button" className="btn h-[22px]" onClick={() => tap(`category-archive:${main.id}`, () => (main.archived ? patchCategory(main.id, { archived: false }) : archiveMain(main)))} data-testid="category-archive">
+                  <button type="button" className="btn" onClick={() => tap(`category-archive:${main.id}`, () => (main.archived ? patchCategory(main.id, { archived: false }) : archiveMain(main)))} data-testid="category-archive">
                     {main.archived ? 'przywróć' : 'archiwizuj'}
                   </button>
                 )}
                 {main.system == null && (
                   <button
                     type="button"
-                    className="btn h-[22px]"
+                    className="btn"
                     disabled={readOnly}
                     onClick={() => tap(`category-delete:${main.id}`, () => void deleteCategory(main.id))}
                     title={subs.length ? 'Usuń kategorię z podkategoriami – tylko gdy nic ich nie używa' : 'Usuń kategorię – tylko gdy nic jej nie używa'}
@@ -123,7 +123,7 @@ export function CategoriesTab() {
                       />
                       <button
                         type="button"
-                        className="text-[11px] text-dim hover:text-fg-strong"
+                        className="text-[12px] text-dim hover:text-fg-strong"
                         title={sub.archived ? 'Przywróć' : 'Archiwizuj (dawne operacje zachowają kategorię)'}
                         aria-label={`${sub.archived ? 'Przywróć' : 'Archiwizuj'} podkategorię ${sub.name}`}
                         onClick={() => tap(`category-archive:${sub.id}`, () => patchCategory(sub.id, { archived: !sub.archived }))}

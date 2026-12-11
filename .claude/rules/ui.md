@@ -24,6 +24,12 @@ paths:
   okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`header-new-operation`); ekran nie rysuje własnego
   `<h1>`. Panele: karta z linią i promieniem 8 px, odstęp 24 px (siatki `data-columns` z bokami 32 px). Ostrzeżenie –
   `warn`, nigdy akcent (akcent = wpływ, wybór, główny przycisk).
+- Pozostałe ekrany (W4, T758–T763): bez własnego tytułu – narzędzia dawnego wiersza tytułu (zakładki, okres, „ostatni import”)
+  w pasku treści `px-8 pb-4` pod nagłówkiem; elementy poza panelami `px-8`, siatki `Columns` bez własnego `px-4`; kontrolki
+  32 px (bez `h-[22px]`…), tekst nie mniejszy niż 12 px, ramki ostrzeżeń i informacji `rounded-lg`, informacja `bg-tint border-line`;
+  kolor stanu: `warn` ostrzeżenie, `down` błąd i przekroczenie, akcent tylko wpływ / wybór / akcja; zasłona okna – `scrim`;
+  zakładki ekranu jak „Wszystkie / Do uzupełnienia” (`bg-selected` z białą pigułką); długa tabela w panelu chowa kolumny
+  kontenerowym `@[640px]:` zamiast ściskać nazwę.
 - Metafora zawsze z prawdziwą nazwą i kwotą obok („Osłony · bufor 8 640 zł”).
 - Nowy wpis jest szkicem do pierwszej edycji; opuszczenie ekranu nigdy nie gubi zmian. Sklepy w `store/` (zustand,
   autozapis jak ICTTJ), ekrany w `features/<ekran>/`.

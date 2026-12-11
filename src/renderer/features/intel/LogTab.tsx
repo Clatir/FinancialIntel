@@ -1,6 +1,6 @@
 /**
- * Wywiad → „Dziennik” (D106 pt 6): the captain's log – the plans against the impulses of the period (trafność) and what was
- * written in the log (AP-20, SW sp. 11), the newest first.
+ * Analizy → „Plan czy impuls” (D106 pt 6, D117): the plans against the impulses of the period (trafność) and what was
+ * written in the notes (AP-20, SW sp. 11), the newest first.
  */
 import { useMemo } from 'react'
 import type { FleetState } from '@shared/calc/fleet'
@@ -15,7 +15,7 @@ import { openOperation } from '../operations/state'
 import { periodMonths, type Period } from './tabs'
 
 const zl = (g: number) => `${plnText(g)} zł`
-/** The log's entries shown in Wywiad (AP-20): the newest of the period. */
+/** The notes shown in Analizy (AP-20): the newest of the period. */
 const LOG_SHOWN = 12
 
 export function LogTab({ fleet, settings, period }: { fleet: FleetState; settings: Settings; period: Period }) {
@@ -25,9 +25,9 @@ export function LogTab({ fleet, settings, period }: { fleet: FleetState; setting
   const log = useMemo(() => logAccuracy(transactions, settings.orders, months), [transactions, settings.orders, months])
   const logWritten = useMemo(() => (months.length ? logEntries(transactions, `${months[0]}-01`, today, LOG_SHOWN) : { entries: [], total: 0 }), [transactions, months, today])
   return (
-    <div className="max-w-[900px]">
-      <Panel title="Dziennik zakupów" testId="intel-log">
-        <table className="w-full text-[11.5px]">
+    <div className="max-w-[964px] px-8 pb-6">
+      <Panel title="Plan czy impuls" name="Dziennik zakupów" testId="intel-log">
+        <table className="w-full text-[12px]">
           <thead>
             <tr className="text-dim">
               <th className="py-0.5 text-left font-normal">Miesiąc</th>
@@ -56,12 +56,12 @@ export function LogTab({ fleet, settings, period }: { fleet: FleetState; setting
             })}
           </tbody>
         </table>
-        <span className="text-[11px] text-dim">
+        <span className="text-[12px] text-dim">
           Trafność = zakupy zaplanowane wśród oznaczonych. Impulsy łącznie: {sum(log.map((l) => l.impulse.count))} na {zl(sum(log.map((l) => l.impulse.amount)))}.
         </span>
         {/* What was written in the log (AP-20, SW sp. 11), the newest first – a click opens the operation. */}
         {logWritten.total > 0 && (
-          <div className="mt-1.5 flex flex-col border-t border-line pt-1 text-[11.5px]" data-testid="intel-log-entries">
+          <div className="mt-1.5 flex flex-col border-t border-line pt-1 text-[12px]" data-testid="intel-log-entries">
             <span className="label pb-0.5">Wpisy dziennika</span>
             {logWritten.entries.map((e) => (
               <button
@@ -85,7 +85,7 @@ export function LogTab({ fleet, settings, period }: { fleet: FleetState; setting
               </button>
             ))}
             {logWritten.total > logWritten.entries.length && (
-              <span className="pt-0.5 text-[11px] text-dim">
+              <span className="pt-0.5 text-[12px] text-dim">
                 {logWritten.entries.length} najnowszych z {logWritten.total} – reszta w Operacjach (filtr znaczników).
               </span>
             )}

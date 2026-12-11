@@ -69,10 +69,7 @@ export function RadarPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-radar">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-semibold text-fg-strong">Nadchodzące</h1>
-        <span className="text-[12px] text-muted">90 dni – do {plDate(addDays(fleet.today, 90))}</span>
-      </div>
+      <div className="shrink-0 px-8 pb-4 text-[13px] text-muted">90 dni – do {plDate(addDays(fleet.today, 90))}</div>
       <div className="min-h-0 flex-1 overflow-auto">
         <Columns id="radar" tracks={['minmax(420px,3fr)', 'minmax(340px,2fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
@@ -108,7 +105,7 @@ export function RadarPage() {
               actions={
                 !readOnly && (
                   <button
-                    className="btn h-[22px]"
+                    className="btn"
                     aria-expanded={buoyOpen}
                     onClick={() => {
                       if (buoyOpen) return closeBuoyForm()
@@ -134,7 +131,7 @@ export function RadarPage() {
               actions={
                 !readOnly && (
                   <button
-                    className="btn h-[22px]"
+                    className="btn"
                     aria-expanded={loanOpen}
                     onClick={() => {
                       if (loanOpen) return closeLoanForm()
@@ -155,7 +152,7 @@ export function RadarPage() {
                   <LoanRow key={s.loan.id} s={s} today={fleet.today} readOnly={readOnly} />
                 ))}
                 {closed.length > 0 && (
-                  <details className="pt-1 text-[11.5px] text-muted">
+                  <details className="pt-1 text-[12px] text-muted">
                     <summary className="cursor-pointer select-none">Zamknięte ({closed.length})</summary>
                     {closed.map((s) => (
                       <div key={s.loan.id} className="flex items-baseline gap-2 py-0.5" data-focus={`loan:${s.loan.id}`}>
@@ -197,7 +194,7 @@ export function RadarPage() {
                     </span>
                   </div>
                 )}
-                <button className="self-start text-[11.5px] text-accent hover:underline" onClick={() => openRefundables()}>
+                <button className="self-start text-[12px] text-accent hover:underline" onClick={() => openRefundables()}>
                   wydatki domowników ›
                 </button>
               </div>
@@ -206,8 +203,8 @@ export function RadarPage() {
             <Panel title="PIT-38" testId="radar-pit38">
               <div className="flex flex-col gap-1 text-[12px]">
                 <span className="text-fg-strong">{pit ? `Termin: 30 kwietnia ${pit.slice(0, 4)} (za ${Number(pit.slice(0, 4)) - 1})` : `W Nadchodzących od 1 lutego (termin 30 kwietnia).`}</span>
-                <span className="text-[11.5px] text-muted">Kwotę liczy ICTTJ (rezerwa podatkowa); FI przypomina tylko o terminie.</span>
-                {fleet.taxHold > 0 && <span className="text-[11.5px] text-muted">Wypłacone na podatek (poza budżetem): {zl(fleet.taxHold)}</span>}
+                <span className="text-[12px] text-muted">Kwotę liczy ICTTJ (rezerwa podatkowa); FI przypomina tylko o terminie.</span>
+                {fleet.taxHold > 0 && <span className="text-[12px] text-muted">Wypłacone na podatek (poza budżetem): {zl(fleet.taxHold)}</span>}
               </div>
             </Panel>
           </div>
@@ -218,7 +215,7 @@ export function RadarPage() {
 }
 
 /**
- * „Turtle Soup – zwroty w drodze” (F34): the money of purchases expected back – each until its day, a late one marked;
+ * „Zwroty w drodze” (F34, D117): the money of purchases expected back – each until its day, a late one marked;
  * its purchase, and „zamknij” when it came another way or will not.
  */
 function ReturnsPanel({ readOnly }: { readOnly: boolean }) {
@@ -229,17 +226,17 @@ function ReturnsPanel({ readOnly }: { readOnly: boolean }) {
         <Empty>Brak zwrotów w drodze – przy wydatku zaznacz „Czekam na zwrot pieniędzy” (oddany towar, reklamacja).</Empty>
       ) : (
         <div className="flex flex-col gap-1 text-[12px]">
-          <span className="text-[11px] text-dim">Turtle Soup: pieniądze oczekiwane z zakupów. Wpływ tej samej marki (±10%) zamyka zwrot sam.</span>
+          <span className="text-[12px] text-dim">Zwrot towaru: pieniądze oczekiwane z zakupów. Wpływ tej samej marki (±10%) zamyka zwrot sam.</span>
           {list.map((r) => (
             <div key={r.tx.id} className="flex items-baseline gap-2" data-testid="radar-return" data-state={r.state}>
               <span className="min-w-0 flex-1 truncate">{r.tx.counterparty || r.tx.title || 'zakup'}</span>
-              <span className={cx('text-[11px]', r.state === 'late' ? 'text-accent' : 'text-dim')}>{r.state === 'late' ? `po terminie ${countLabel(r.days, 'dzień', 'dni', 'dni')}` : `do ${plDate(r.until)}`}</span>
+              <span className={cx('text-[12px]', r.state === 'late' ? 'text-warn' : 'text-dim')}>{r.state === 'late' ? `po terminie ${countLabel(r.days, 'dzień', 'dni', 'dni')}` : `do ${plDate(r.until)}`}</span>
               <span className="num">{zl(r.amount)}</span>
-              <button className="text-[11px] text-accent hover:underline" onClick={() => openOperation(r.tx)} data-testid="radar-return-open">
+              <button className="text-[12px] text-accent hover:underline" onClick={() => openOperation(r.tx)} data-testid="radar-return-open">
                 pokaż
               </button>
               {!readOnly && (
-                <button className="text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={() => closeReturn(r.tx)} data-testid="radar-return-close">
+                <button className="text-[12px] text-muted hover:text-fg-strong hover:underline" onClick={() => closeReturn(r.tx)} data-testid="radar-return-close">
                   zamknij
                 </button>
               )}
@@ -266,13 +263,13 @@ function AccountsPanel({ accounts, readOnly }: { accounts: readonly AccountAhead
             <div className="flex items-baseline gap-2">
               <span className="text-fg-strong">{a.name}</span>
               <span className="num ml-auto">{zl(a.balance)}</span>
-              <span className={cx('num w-[150px] text-right text-[11px]', a.low.amount < 0 ? 'text-accent' : 'text-dim')} title="Najniższe saldo w 90 dniach">
+              <span className={cx('num w-[150px] text-right text-[12px]', a.low.amount < 0 ? 'text-warn' : 'text-dim')} title="Najniższe saldo w 90 dniach">
                 min. {zl(a.low.amount)} ({dm(a.low.date)})
               </span>
             </div>
             {a.short && (
-              <div className="flex items-baseline gap-2 text-[11.5px]" data-testid="radar-account-short">
-                <span className="min-w-0 flex-1 text-accent">
+              <div className="flex items-baseline gap-2 text-[12px]" data-testid="radar-account-short">
+                <span className="min-w-0 flex-1 text-warn">
                   Zabraknie {zl(a.short.amount)} na płatność {dm(a.short.date)} ({a.short.cause}){a.source ? ` – przelej z konta ${a.source.name}` : ''}
                 </span>
                 {!readOnly && a.source && (
@@ -284,7 +281,7 @@ function AccountsPanel({ accounts, readOnly }: { accounts: readonly AccountAhead
             )}
           </div>
         ))}
-        <span className="text-[11px] text-dim">Liczą się płatności stałych opłat i pożyczek z kontem, pozycje planowane z kontem i operacje z późniejszą datą; bez wydatków codziennych.</span>
+        <span className="text-[12px] text-dim">Liczą się płatności stałych opłat i pożyczek z kontem, pozycje planowane z kontem i operacje z późniejszą datą; bez wydatków codziennych.</span>
       </div>
     </Panel>
   )
@@ -322,7 +319,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
     <div className="@container flex flex-col text-[12px]">
       {/* The columns named (UX-35): the phone's two-line rows say it in the line itself. */}
       {!compact && (
-        <div className="flex items-baseline gap-2 border-b border-line px-1 pb-1 text-[10.5px] text-dim" data-testid="radar-columns">
+        <div className="flex items-baseline gap-2 border-b border-line px-1 pb-1 text-[12px] text-dim" data-testid="radar-columns">
           <span className="w-[44px] shrink-0">dzień</span>
           <span className="w-[72px] shrink-0">rodzaj</span>
           <span className={cx(NAME_MIN, 'flex-1')}>pozycja</span>
@@ -336,7 +333,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
       {rows.map(({ item: i, late, span }, n) => {
         const month = i.date.slice(0, 7)
         const newMonth = n === 0 || rows[n - 1]!.item.date.slice(0, 7) !== month
-        const kind = <span className={cx('shrink-0 text-[11px] text-dim', !compact && 'w-[72px]')}>{KIND_LABEL[i.kind]}</span>
+        const kind = <span className={cx('shrink-0 text-[12px] text-dim', !compact && 'w-[72px]')}>{KIND_LABEL[i.kind]}</span>
         const target = radarTarget(i)
         // A container's overdue dues (UX-30): the briefing's whole line in the hint – the row's own may be cut. The row
         // says them in its name's place, the notes' column with it (the phone: the container, its dues in the second line).
@@ -347,7 +344,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
           late.name
         ) : (
           <>
-            {late.name}: <span className="text-accent">{span}</span>
+            {late.name}: <span className="text-warn">{span}</span>
           </>
         )
         const name = target ? (
@@ -360,7 +357,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
         const note = late ? span : i.overdue ? i.note || 'po terminie' : i.note
         // A row past its day: its day in the accent, its note in the day's hint – a narrow list hides the notes (T548).
         const day = (
-          <span className={cx('num w-[44px] shrink-0 text-[11px]', i.overdue ? 'text-accent' : 'text-muted')} title={i.overdue ? note : undefined} data-testid="radar-item-day">
+          <span className={cx('num w-[44px] shrink-0 text-[12px]', i.overdue ? 'text-warn' : 'text-muted')} title={i.overdue ? note : undefined} data-testid="radar-item-day">
             {plDate(i.date).slice(0, 5)}
           </span>
         )
@@ -371,7 +368,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
         )
         const shields = (
           <span
-            className={cx('num text-right text-[11px]', compact ? 'shrink-0 whitespace-nowrap' : SHIELDS_COL, i.shieldsAfter != null && i.shieldsAfter < 0 ? 'text-accent' : 'text-dim')}
+            className={cx('num text-right text-[12px]', compact ? 'shrink-0 whitespace-nowrap' : SHIELDS_COL, i.shieldsAfter != null && i.shieldsAfter < 0 ? 'text-warn' : 'text-dim')}
             title="Bufor po tym zdarzeniu (bez wpływów, których dnia nie znamy)"
             data-testid="radar-shields-after"
           >
@@ -391,7 +388,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
                 </div>
                 <div className="flex items-baseline gap-2 pl-[52px]">
                   {kind}
-                  <span className={cx('min-w-0 flex-1 truncate text-[11px]', i.overdue ? 'text-accent' : 'text-dim')}>{note}</span>
+                  <span className={cx('min-w-0 flex-1 truncate text-[12px]', i.overdue ? 'text-warn' : 'text-dim')}>{note}</span>
                   {shields}
                 </div>
               </div>
@@ -400,7 +397,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
                 {day}
                 {kind}
                 {name}
-                {!late && <span className={cx(NOTE_COL, 'text-[11px]', i.overdue ? 'text-accent' : 'text-dim')} title={note || undefined}>{note}</span>}
+                {!late && <span className={cx(NOTE_COL, 'text-[12px]', i.overdue ? 'text-warn' : 'text-dim')} title={note || undefined}>{note}</span>}
                 {amount}
                 {shields}
               </div>
@@ -440,7 +437,7 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
           {zl(s.open)}
         </span>
       </div>
-      <div className="flex items-baseline gap-2 text-[11.5px] text-muted">
+      <div className="flex items-baseline gap-2 text-[12px] text-muted">
         <span className="min-w-0 flex-1 truncate">
           {s.loan.counterparty || '—'} · {taken ? 'spłacone' : 'oddane'} {zl(s.paid)} z {zl(s.total)}
           {s.next ? ` · następna ${plDate(s.next.date)}: ${zl(s.next.amount)}` : ''}
@@ -482,18 +479,18 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
         <HistoryButton kind="loans" id={s.loan.id} current={s.loan} variant="link" />
       </div>
       {othersPaid && (
-        <div className="truncate text-[11px] text-dim" data-testid="loan-payers">
+        <div className="truncate text-[12px] text-dim" data-testid="loan-payers">
           kto zapłacił: {payers.map((p) => `${p.name} ${zl(p.amount)}`).join(' · ')}
         </div>
       )}
       <NewerNote show={newer} />
       {paying && !readOnly && (
         <div className="flex flex-wrap items-center gap-2">
-          <AmountField className="h-[24px] w-[110px]" value={amount} onChange={setAmount} aria-label="Kwota spłaty" data-testid="loan-pay-amount" />
-          <DateField className="h-[24px] w-[100px]" value={date} onChange={setDate} aria-label="Data spłaty" />
+          <AmountField className="w-[110px]" value={amount} onChange={setAmount} aria-label="Kwota spłaty" data-testid="loan-pay-amount" />
+          <DateField className="w-[100px]" value={date} onChange={setDate} aria-label="Data spłaty" />
           {taken && hasContainer && (
             <select
-              className="input h-[24px] py-0 text-[11.5px]"
+              className="input py-0 text-[12px]"
               value={fromShields ? 'shields' : 'cargo'}
               onChange={(e) => setFromShields(e.currentTarget.value === 'shields')}
               aria-label="Źródło spłaty"
@@ -504,7 +501,7 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
             </select>
           )}
           <button
-            className="btn btn-accent h-[24px]"
+            className="btn btn-accent"
             onClick={() => {
               if (!amount || amount <= 0) return toast('Podaj kwotę.', 'error')
               if (recordPayment(s, amount, date, { fromShields })) setPaying(false)
@@ -569,26 +566,26 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
           aria-label="Kierunek pożyczki"
         />
         <Field label="Nazwa" labelWidth={130}>
-          <input className="input h-[24px] w-full" value={o.name} maxLength={80} onChange={(e) => set({ name: e.currentTarget.value })} placeholder={taken ? 'np. Kredyt na laptop' : 'np. Pożyczka dla Ani'} data-testid="loan-name" />
+          <input className="input w-full" value={o.name} maxLength={80} onChange={(e) => set({ name: e.currentTarget.value })} placeholder={taken ? 'np. Kredyt na laptop' : 'np. Pożyczka dla Ani'} data-testid="loan-name" />
           <LimitHint length={o.name.length} max={80} />
         </Field>
         <Field label={taken ? 'Pożyczkodawca' : 'Komu pożyczasz'} labelWidth={130} hint="Jak w wyciągu z banku – import połączy przelewy.">
-          <input className="input h-[24px] w-full" value={o.counterparty} maxLength={200} onChange={(e) => set({ counterparty: e.currentTarget.value })} data-testid="loan-counterparty" />
+          <input className="input w-full" value={o.counterparty} maxLength={200} onChange={(e) => set({ counterparty: e.currentTarget.value })} data-testid="loan-counterparty" />
           <LimitHint length={o.counterparty.length} max={200} />
         </Field>
         <Field label="Kwota" labelWidth={130}>
-          <AmountField className="h-[24px] w-[120px]" value={o.amount || null} allowEmpty onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota pożyczki" data-testid="loan-amount" />
+          <AmountField className="w-[120px]" value={o.amount || null} allowEmpty onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota pożyczki" data-testid="loan-amount" />
         </Field>
         {taken && (
           <Field label="Do spłaty razem" labelWidth={130} hint="Z odsetkami; puste = kwota pożyczki.">
-            <AmountField className="h-[24px] w-[120px]" value={o.total || null} allowEmpty onChange={(v) => set({ total: v ?? 0 })} aria-label="Do spłaty razem" data-testid="loan-total" />
+            <AmountField className="w-[120px]" value={o.total || null} allowEmpty onChange={(v) => set({ total: v ?? 0 })} aria-label="Do spłaty razem" data-testid="loan-total" />
           </Field>
         )}
         {taken && (
           <Field label="Oprocentowanie" labelWidth={130} hint="Roczne z umowy, w procentach – tylko dla planu spłaty; puste = nieznane.">
             <div className="flex flex-wrap items-center gap-1.5">
               <NumberField
-                className="h-[24px] w-[70px]"
+                className="w-[70px]"
                 value={o.rate ?? null}
                 decimals={2}
                 step={0.25}
@@ -606,7 +603,7 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
                 return hinted != null && o.rate !== hinted ? (
                   <button
                     type="button"
-                    className="text-[11px] text-accent hover:underline"
+                    className="text-[12px] text-accent hover:underline"
                     onClick={() => set({ rate: hinted })}
                     data-testid="loan-rate-hint"
                   >
@@ -619,15 +616,15 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
         )}
         <Field label="Data i konto" labelWidth={130}>
           <div className="flex gap-2">
-            <DateField className="h-[24px] w-[100px]" value={o.date} onChange={(date) => set({ date })} aria-label="Data pożyczki" />
-            <AccountSelect className="h-[24px]" value={o.accountId} onChange={(id) => id && set({ accountId: id })} aria-label="Konto pożyczki" />
+            <DateField className="w-[100px]" value={o.date} onChange={(date) => set({ date })} aria-label="Data pożyczki" />
+            <AccountSelect value={o.accountId} onChange={(id) => id && set({ accountId: id })} aria-label="Konto pożyczki" />
           </div>
         </Field>
         <Field label="Raty" labelWidth={130} hint="Co miesiąc od pierwszej raty; 1 = jednorazowa spłata.">
           <div className="flex items-center gap-2">
-            <NumberField className="h-[24px] w-[60px]" value={o.installments} decimals={0} step={1} range={[1, 120]} isValid={(v) => v != null && v >= 1 && v <= 120} onChange={(v) => v != null && set({ installments: v })} aria-label="Liczba rat" data-testid="loan-installments" />
+            <NumberField className="w-[60px]" value={o.installments} decimals={0} step={1} range={[1, 120]} isValid={(v) => v != null && v >= 1 && v <= 120} onChange={(v) => v != null && set({ installments: v })} aria-label="Liczba rat" data-testid="loan-installments" />
             <span className="text-muted">pierwsza</span>
-            <DateField className="h-[24px] w-[100px]" value={o.firstDue} onChange={(firstDue) => set({ firstDue })} aria-label="Pierwsza rata" />
+            <DateField className="w-[100px]" value={o.firstDue} onChange={(firstDue) => set({ firstDue })} aria-label="Pierwsza rata" />
           </div>
         </Field>
         <Toggle checked={o.withOperation} onChange={(withOperation) => set({ withOperation })} label={taken ? 'Pieniądze już na koncie (operacja wpływu)' : 'Pieniądze już przelane (operacja wypływu z bufora)'} />
@@ -639,8 +636,8 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
             data-testid="loan-with-container"
           />
         )}
-        {taken && <p className="text-[11px] text-dim">{(o.withContainer ?? true) ? 'Raty trafią do Stałych kosztów jako stała opłata na czas spłaty; zasięg liczy bufor pomniejszony o dług.' : 'Spłaty pożyczki będą schodzić z bufora; zasięg liczy bufor pomniejszony o dług.'}</p>}
-        <button className="btn btn-accent h-[26px] self-start" onClick={save} data-testid="loan-save">
+        {taken && <p className="text-[12px] text-dim">{(o.withContainer ?? true) ? 'Raty trafią do Stałych kosztów jako stała opłata na czas spłaty; zasięg liczy bufor pomniejszony o dług.' : 'Spłaty pożyczki będą schodzić z bufora; zasięg liczy bufor pomniejszony o dług.'}</p>}
+        <button className="btn btn-accent self-start" onClick={save} data-testid="loan-save">
           Zapisz pożyczkę
         </button>
       </div>

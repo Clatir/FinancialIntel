@@ -49,7 +49,7 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
         <div className="flex flex-wrap items-baseline gap-4">
           <div className="flex flex-col">
             <span className="label">Twoja inflacja (ceny rok do roku)</span>
-            <span className={cx('num text-[16px]', report.personal != null && report.personal > 0 ? 'text-accent' : 'text-fg-strong')} data-testid="intel-inflation-personal">
+            <span className={cx('num text-[16px]', report.personal != null && report.personal > 0 ? 'text-warn' : 'text-fg-strong')} data-testid="intel-inflation-personal">
               {pct(report.personal)}
             </span>
           </div>
@@ -65,7 +65,7 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
               <span className="num text-fg">
                 {report.hull.before != null ? `${zl(report.hull.before)} → ` : ''}
                 {zl(report.hull.now)}
-                {report.hull.change != null ? <span className={cx(report.hull.change > 0 ? 'text-accent' : 'text-muted')}> ({pct(report.hull.change)})</span> : null}
+                {report.hull.change != null ? <span className={cx(report.hull.change > 0 ? 'text-warn' : 'text-muted')}> ({pct(report.hull.change)})</span> : null}
               </span>
             </div>
           )}
@@ -75,7 +75,7 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
           <Empty>Porównanie rok do roku potrzebuje roku historii z banku – te same miesiące rok wcześniej.</Empty>
         ) : (
           <>
-            <span className="text-[11px] text-dim" data-testid="intel-inflation-months">
+            <span className="text-[12px] text-dim" data-testid="intel-inflation-months">
               Porównane miesiące: {report.months.length} (każdy z tym samym miesiącem rok wcześniej).
             </span>
             <PriceList title="Średni paragon u tych samych marek" items={report.brands} testId="intel-inflation-brand" unit="średnio" />
@@ -84,19 +84,19 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
               <div className="flex flex-col" data-testid="intel-inflation-categories">
                 <span className="label">Koszty kategorii – te same miesiące (ceny i nawyki razem)</span>
                 {compared.map((c) => (
-                  <div key={c.id} className="flex items-baseline gap-2 text-[11.5px]">
+                  <div key={c.id} className="flex items-baseline gap-2 text-[12px]">
                     <span className="min-w-0 flex-1 truncate">{c.id === '-' ? 'bez kategorii' : cats.label(c.id)}</span>
                     <span className="num text-dim">
                       {plnText(c.before)} → {plnText(c.now)}
                     </span>
-                    <span className={cx('num w-[64px] text-right', c.change != null && c.change > 0 ? 'text-accent' : 'text-muted')}>{pct(c.change)}</span>
+                    <span className={cx('num w-[64px] text-right', c.change != null && c.change > 0 ? 'text-warn' : 'text-muted')}>{pct(c.change)}</span>
                   </div>
                 ))}
               </div>
             )}
           </>
         )}
-        <span className="text-[11px] text-dim">
+        <span className="text-[12px] text-dim">
           Twoja inflacja – zmiany średniego paragonu u tych samych marek (co najmniej 3 zakupy w obu latach) i kwot stałych opłat, ważone pieniędzmi sprzed roku. Koszty kategorii
           mieszają ceny z nawykami. Stała pensja od siebie traci wartość o tyle, o ile rosną ceny.
         </span>
@@ -111,12 +111,12 @@ function PriceList({ title, items, testId, unit }: { title: string; items: reado
     <div className="flex flex-col">
       <span className="label">{title}</span>
       {items.slice(0, 8).map((i) => (
-        <div key={i.key} className="flex items-baseline gap-2 text-[11.5px]" data-testid={testId} data-name={i.name}>
+        <div key={i.key} className="flex items-baseline gap-2 text-[12px]" data-testid={testId} data-name={i.name}>
           <span className="min-w-0 flex-1 truncate">{i.name}</span>
           <span className="num text-dim">
             {unit} {plnText(i.before)} → {plnText(i.now)}
           </span>
-          <span className={cx('num w-[64px] text-right', i.change > 0 ? 'text-accent' : 'text-muted')}>{pct(i.change)}</span>
+          <span className={cx('num w-[64px] text-right', i.change > 0 ? 'text-warn' : 'text-muted')}>{pct(i.change)}</span>
         </div>
       ))}
     </div>
@@ -140,9 +140,9 @@ function CpiField({ cpi, month }: { cpi: Readonly<Record<string, number>>; month
     setCpi(picked, v)
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted" data-testid="intel-cpi">
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="intel-cpi">
       <span>CPI GUS (rok do roku) za</span>
-      <select className="input h-[24px] py-0" value={picked} onChange={(e) => setPicked(e.currentTarget.value)} aria-label="Miesiąc CPI" data-testid="intel-cpi-month">
+      <select className="input py-0" value={picked} onChange={(e) => setPicked(e.currentTarget.value)} aria-label="Miesiąc CPI" data-testid="intel-cpi-month">
         {months.map((m) => (
           <option key={m} value={m}>
             {monthLabel(m)}
@@ -150,7 +150,7 @@ function CpiField({ cpi, month }: { cpi: Readonly<Record<string, number>>; month
         ))}
       </select>
       <input
-        className="input h-[24px] w-[70px] text-right"
+        className="input w-[70px] text-right"
         value={shown}
         disabled={readOnly}
         placeholder="np. 4,9"
