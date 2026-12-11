@@ -69,10 +69,60 @@ function xtbHtml() {
   </style></head><body><div class="list">${rows}</div></body></html>`
 }
 
-const xtbExpected = () => ({
-  today: xtb.today,
+
+/** XTB on a computer (the web's wide list): a row a line – icon, name, „20 listopada, 14:03”, amount, „Szczegóły”. */
+const xtbWide = {
+  today: '2026-11-21',
+  days: [
+    {
+      head: '20 listopada',
+      rows: [
+        { name: 'Serwis Muzyczny', when: '20 listopada, 14:03', amount: '-24.99 PLN', crossed: true },
+        { name: 'Serwis Muzyczny', when: '20 listopada, 01:58', amount: '-24.99 PLN', crossed: true },
+        { name: 'Księgarnia Słowo', when: '20 listopada, 11:20', amount: '-59.90 PLN', crossed: false }
+      ]
+    },
+    {
+      head: '19 listopada',
+      rows: [
+        { name: 'Serwis Muzyczny', when: '19 listopada, 13:57', amount: '-24.99 PLN', crossed: false },
+        { name: 'Zwrot od sprzedawcy', when: '19 listopada, 09:41', amount: '120.00 PLN', crossed: false }
+      ]
+    }
+  ]
+}
+
+function xtbWideHtml() {
+  const rows = xtbWide.days
+    .map(
+      (d) => `<div class="head">${esc(d.head)}</div>` +
+        d.rows
+          .map(
+            (r) => `<div class="row"><div class="icon"><span></span></div><div class="name">${esc(r.name)}</div>` +
+              `<div class="when">${esc(r.when)}</div><div class="amount${r.crossed ? ' crossed' : ''}">${esc(r.amount)}</div><div class="link">Szczegóły</div></div>`
+          )
+          .join('')
+    )
+    .join('')
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    html, body { margin: 0; background: #151f26; color: #e8edf0; font: 14px sans-serif; }
+    .list { width: 1040px; padding: 8px 14px 16px; }
+    .head { font-weight: 700; font-size: 14px; padding: 14px 0 10px; }
+    .row { display: flex; align-items: center; height: 72px; border-bottom: 1px solid #2c3a44; }
+    .icon { width: 26px; height: 26px; border-radius: 4px; background: #ffffff; display: flex; align-items: center; justify-content: center; flex: none; margin-right: 18px; }
+    .icon span { width: 12px; height: 12px; border: 3px solid #3b7de0; border-radius: 50%; }
+    .name { width: 288px; flex: none; }
+    .when { width: 270px; flex: none; color: #8fa3b0; }
+    .amount { width: 300px; flex: none; }
+    .crossed { text-decoration: line-through; }
+    .link { flex: 1; text-align: right; color: #2fbf71; font-size: 13px; font-weight: 600; }
+  </style></head><body><div class="list">${rows}</div></body></html>`
+}
+
+const xtbExpected = (data = xtb) => ({
+  today: data.today,
   source: 'xtb',
-  rows: xtb.days.flatMap((d) =>
+  rows: data.days.flatMap((d) =>
     d.rows.map((r) => {
       const [, day, hm] = /^(\d+) listopada, (\d\d:\d\d)$/.exec(r.when)
       const amount = Math.round(Number(r.amount.replace(' PLN', '')) * 100)
@@ -145,7 +195,7 @@ const mbankExpected = () => ({
 })
 
 async function shot(browser, html, file) {
-  const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width: 900, height: 600 } })
+  const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width: 1100, height: 600 } })
   await page.setContent(html)
   await page.locator('.list').screenshot({ path: resolve(dir, file) })
   await page.close()
@@ -155,10 +205,12 @@ mkdirSync(dir, { recursive: true })
 const browser = await chromium.launch()
 try {
   await shot(browser, xtbHtml(), 'xtb-ciemny.png')
+  await shot(browser, xtbWideHtml(), 'xtb-szeroki.png')
   await shot(browser, mbankHtml(), 'mbank-jasny.png')
 } finally {
   await browser.close()
 }
 writeFileSync(resolve(dir, 'xtb-ciemny.expected.json'), JSON.stringify(xtbExpected(), null, 2) + '\n')
+writeFileSync(resolve(dir, 'xtb-szeroki.expected.json'), JSON.stringify(xtbExpected(xtbWide), null, 2) + '\n')
 writeFileSync(resolve(dir, 'mbank-jasny.expected.json'), JSON.stringify(mbankExpected(), null, 2) + '\n')
 console.log(`zapisano: ${dir}`)

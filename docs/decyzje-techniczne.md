@@ -587,3 +587,14 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   (`misreadAlike`: klucze o 1 zmianę na 6 liter, co najmniej 4 litery, krótsza w dłuższej od 5 – tylko przy wierszu
   zrzutu). Panel duplikatów: zrzut ↔ inny format tylko na tym samym koncie, nigdy zrzut ↔ zrzut. `Returned.format`
   – „wróciła z importem zrzutu ekranu” („pliku CSV”). `analyzeImport({ parsed })` – plan na koncie `chosen`.
+- **T794** (1.26.0, po połączeniu Z1 + Z2 na prawdziwym Tesseract) Kreska przekreślenia przecina tekst: tusz glifów nad
+  i pod nią (do 0,6 × wysokości tekstu) w ≥ 25 % jej kolumn. Brzeg ikony (obrys karty mBanku) i podkreślenie nie są
+  kreskami i nie są wymazywane – połowa wymazanej ikony czytała się jako „|”, a obok psuła daty i kwoty („70,002”).
+  Wysokość tekstu: blok słowa dzielony w pionie na wiersze tuszu (nazwa nad datą to dwie wysokości, nie jedna).
+- **T795** (1.26.0) Odczyt wierszy po prawdziwym Tesseract: data bez kropek albo z przesuniętą („2122026”, „212.2026”)
+  jako d(d) mm rrrr (rok do 10 lat wstecz, dzień nie po dziś); ikona przeczytana jako 1–2 znaki przed nazwą i dalej od
+  niej niż 0,6 × wysokość tekstu odpada; strzałka kategorii czytana jako litera odcięta.
+- **T796** (1.26.0) Lista telefonu (nazwa i kwota w linii, data z godziną albo „Szczegóły” tuż pod nią): linia daty bez
+  kwoty bliżej niż 1,2 × wysokość tekstu pod wierszem bez własnej daty należy do niego, nie jest nagłówkiem dnia; wiersz
+  bez daty, linku i kategorii czeka na taką linię, bez niej odpada (saldo nad listą). Test na fiksturach porównuje nazwę
+  bez spacji i wielkości liter – to poprawia użytkownik na liście; data, kwota i przekreślenie dokładnie.

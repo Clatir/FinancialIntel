@@ -173,7 +173,7 @@ function datesOf(toks: readonly Tok[], skip: (i: number) => boolean, today: stri
   for (let i = 0; i < toks.length; i++) {
     if (skip(i) || toks[i]!.junk) continue
     const t = bare(toks[i]!.text)
-    const numeric = parseBankDate(t)
+    const numeric = parseBankDate(t) ?? squeezedDate(t, today)
     if (numeric) {
       out.push({ date: numeric, at: [i], kind: 'numeric' })
       continue
@@ -193,6 +193,21 @@ function datesOf(toks: readonly Tok[], skip: (i: number) => boolean, today: stri
     i += year ? 2 : 1
   }
   return out
+}
+
+/**
+ * A date whose dots the recognition lost or misplaced (T795): „2122026”, „212.2026”, „05122026” – the digits read as
+ * d(d) mm rrrr, the year at most 10 years back and the day not after today.
+ */
+function squeezedDate(t: string, today: string): string | null {
+  if (!/^\d[\d.,]{5,9}\d$/.test(t) || (t.match(/[.,]/g)?.length ?? 0) > 2) return null
+  const digits = t.replace(/[.,]/g, '')
+  if (digits.length !== 7 && digits.length !== 8) return null
+  const year = Number(digits.slice(-4))
+  const now = Number(today.slice(0, 4))
+  if (year > now || year < now - 10) return null
+  const d = iso(year, Number(digits.slice(-6, -4)), Number(digits.slice(0, -6)))
+  return d && d <= today ? d : null
 }
 
 /** The first hour of a row's words: 'HH:MM' and its word. */
@@ -218,6 +233,10 @@ interface Read {
   category: string
   link: boolean
   text: string
+  /** The line's top and bottom, and its text height (T796: a row's second line below it). */
+  top: number
+  bottom: number
+  h: number
 }
 
 function readRow(words: readonly OcrWord[], today: string): Read {
@@ -264,6 +283,8 @@ function readRow(words: readonly OcrWord[], today: string): Read {
   const categoryCell = [...free].reverse().find((c) => c < amountCell && CATEGORY.test(cellText(c)))
   const category = categoryCell != null && toks.some((t, i) => !t.junk && !used(i) && t.cell !== categoryCell) ? categoryCell : null
   const named = toks.filter((t, i) => !t.junk && !used(i) && t.cell !== category)
+  // An icon read as a letter or two before the name, apart from it more than words are (T795): „O Bilet ZTM”, „oO Sklep”.
+  while (named.length > 1 && bare(named[0]!.raw).length <= 2 && named[1]!.word.x0 - named[0]!.word.x1 > 0.6 * h) named.shift()
   const name = named
     .map((t) => t.raw)
     .join(' ')
@@ -274,9 +295,13 @@ function readRow(words: readonly OcrWord[], today: string): Read {
     time: time?.time ?? null,
     name,
     nameSure: named.length ? Math.min(...named.map((t) => t.word.confidence)) : 0,
-    category: category != null ? cellText(category) : '',
+    // The category's arrow read as a letter („Osobiste - inne x”).
+    category: category != null ? cellText(category).replace(/ \S$/u, '') : '',
     link: toks.some((t) => isLink(t.raw)),
-    text: toks.map((t) => t.raw).join(' ')
+    text: toks.map((t) => t.raw).join(' '),
+    top: Math.min(...words.map((w) => w.y0)),
+    bottom: Math.max(...words.map((w) => w.y1)),
+    h
   }
 }
 
@@ -306,15 +331,35 @@ export function readScreen(lines: readonly OcrLine[], strokes: readonly Stroke[]
   const reads = rowsOf(lines).map((words) => readRow(words, today))
   const rows: ScreenRow[] = []
   let header: string | null = null
+  /** The row of the line just above, while its date is not its own (T796). */
+  let above: { row: ScreenRow; read: Read } | null = null
+  const unsure = new Set<ScreenRow>()
   for (const r of reads) {
     if (!r.amount) {
+      // A phone's list (XTB): the name and the amount on a line, the date with its hour (or „Szczegóły”) right below –
+      // the row's own date, no day's header.
+      if (r.date && above && (r.time || r.link) && r.top - above.read.bottom < 1.2 * Math.max(r.h, above.read.h)) {
+        const row = above.row
+        row.date = r.date.date
+        row.time = r.time
+        row.text = `${row.text} ${r.text}`
+        if (row.doubt === 'date') row.doubt = !row.name || above.read.nameSure < SURE_NAME ? 'name' : null
+        unsure.delete(row)
+        above = null
+        continue
+      }
+      above = null
       if (r.date) header = r.date.date
       continue
     }
     const date = r.date?.date ?? header
-    if (!date && !r.link && !r.category) continue
+    // A line with an amount and nothing else of a row (a balance above the list) – unless the next line gives its date.
+    const tentative = !date && !r.link && !r.category
     const doubt = r.amount.doubt ? 'amount' : !date ? 'date' : !r.name || r.nameSure < SURE_NAME ? 'name' : null
-    rows.push({ date, time: r.time, name: r.name, amount: r.amount.grosze, category: r.category, cancelled: crossedOut(r.amount.box, strokes), doubt, text: r.text })
+    const row: ScreenRow = { date, time: r.time, name: r.name, amount: r.amount.grosze, category: r.category, cancelled: crossedOut(r.amount.box, strokes), doubt, text: r.text }
+    rows.push(row)
+    if (tentative) unsure.add(row)
+    above = r.date ? null : { row, read: r }
   }
-  return { source: sourceOf(reads), rows }
+  return { source: sourceOf(reads), rows: rows.filter((r) => !unsure.has(r)) }
 }

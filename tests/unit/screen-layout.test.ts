@@ -221,3 +221,42 @@ describe('screen/layout – inny serwis (zapas) i odczyt dat oraz kwot', () => {
     expect(amount('5.12.2026')).toBeNull()
   })
 })
+
+describe('screen/layout – poprawki po prawdziwym Tesseract (T795, T796)', () => {
+  it('data bez kropek albo z przesuniętą kropką („2122026”, „212.2026”) to d mm rrrr; rok spoza 10 lat – nie data', () => {
+    const row = (y: number, date: string) => line(w(date, 190, 375, y), w('Sklep', 475, 575, y), w('Osobiste', 1200, 1360, y), w('-', 1375, 1385, y), w('inne', 1400, 1475, y), w('-265,00', 2220, 2357, y), w('PLN', 2371, 2448, y))
+    const r = readScreen([row(100, '2122026'), row(250, '212.2026'), row(400, '05122026'), row(550, '1121990')], [], TODAY)
+    expect(r.rows.map((x) => x.date)).toEqual(['2026-12-02', '2026-12-02', '2026-12-05', null])
+  })
+
+  it('ikona przeczytana jako litera przed nazwą („O Bilet ZTM”, „oO Sklep”) odpada; krótkie słowo nazwy blisko niej zostaje', () => {
+    const y = 100
+    const r = readScreen(
+      [
+        header(20, '20', 'listopada'),
+        line(w('O', 75, 130, y), w('Bilet', 200, 290, y), w('ZTM', 305, 380, y), w('-4.40', 1890, 1990, y), w('PLN', 2005, 2080, y), w('Szczegóły', 2790, 2975, y)),
+        line(w('Al', 200, 240, 250), w('Capone', 255, 380, 250), w('-9.00', 1890, 1990, 250), w('PLN', 2005, 2080, 250), w('Szczegóły', 2790, 2975, 250))
+      ],
+      [],
+      TODAY
+    )
+    expect(r.rows.map((x) => x.name)).toEqual(['Bilet ZTM', 'Al Capone'])
+  })
+
+  it('strzałka kategorii przeczytana jako litera („Osobiste - inne x”) nie należy do kategorii', () => {
+    const y = 100
+    const r = readScreen([line(w('2.12.2026', 190, 375, y), w('Sklep', 475, 575, y), w('Osobiste', 1200, 1360, y), w('-', 1375, 1385, y), w('inne', 1400, 1475, y), w('x', 1550, 1576, y), w('-265,00', 2220, 2357, y), w('PLN', 2371, 2448, y))], [], TODAY)
+    expect(r.rows[0]!.category).toBe('Osobiste - inne')
+  })
+
+  it('lista telefonu: data z godziną w linii pod nazwą należy do tego wiersza, nie jest nagłówkiem następnych', () => {
+    const top = (y: number, name: string, amount: string) => line(w(name, 200, 200 + name.length * 22, y), w(amount, 1000, 1110, y), w('PLN', 1125, 1190, y))
+    const below = (y: number, day: string, hm: string) => line(w(day, 200, 240, y), w('listopada,', 255, 420, y), w(hm, 435, 530, y), w('Szczegóły', 1000, 1190, y))
+    const r = readScreen([top(100, 'Kawiarnia', '-24.99'), below(145, '20', '14:03'), top(260, 'Piekarnia', '-12.30'), below(305, '18', '18:40')], [], TODAY)
+    expect(r.source).toBe('xtb')
+    expect(r.rows.map((x) => [x.name, x.date, x.time, x.doubt])).toEqual([
+      ['Kawiarnia', '2026-11-20', '14:03', null],
+      ['Piekarnia', '2026-11-18', '18:40', null]
+    ])
+  })
+})

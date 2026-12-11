@@ -129,20 +129,23 @@ export function textHeight(ink: Uint8Array, w: number, h: number): number {
       }
       x = end
       if (end - start + 1 < 2) continue
+      // The block's rows cut where no ink is in its columns: two lines of text below each other (a name over its date)
+      // are two heights, not one.
       let first = -1
-      let last = -1
-      for (let yy = top; yy <= bottom; yy++) {
+      for (let yy = top; yy <= bottom + 1; yy++) {
         let any = false
-        for (let xx = start, i = yy * w + start; xx <= end; xx++, i++)
-          if (mask[i]) {
-            any = true
-            break
-          }
-        if (!any) continue
-        if (first < 0) first = yy
-        last = yy
+        if (yy <= bottom)
+          for (let xx = start, i = yy * w + start; xx <= end; xx++, i++)
+            if (mask[i]) {
+              any = true
+              break
+            }
+        if (any && first < 0) first = yy
+        else if (!any && first >= 0) {
+          if (yy - first >= 3) heights.push(yy - first)
+          first = -1
+        }
       }
-      if (first >= 0 && last - first + 1 >= 3) heights.push(last - first + 1)
     }
   }
   if (!heights.length) return FALLBACK_TEXT
@@ -182,7 +185,20 @@ function findLines(ink: Uint8Array, w: number, h: number, text: number): Line[] 
     // Mostly no ink in the 2 rows above and below it (at the image's edge – none there).
     const above = share(g.y0 - 1, g.x0, g.x1) + share(g.y0 - 2, g.x0, g.x1)
     const below = share(g.y1 + 1, g.x0, g.x1) + share(g.y1 + 2, g.x0, g.x1)
-    if (above <= len && below <= len) out.push({ y0: g.y0, y1: g.y1, x0: g.x0, x1: g.x1, stroke: true })
+    // A stroke crosses text (T794): a glyph's ink above and below it in a quarter of its columns at least – an icon's
+    // edge (ink on one side only, at its ends), an underline (above only) is none, and is not erased (half an icon left
+    // reads as „|”).
+    if (above > len || below > len) return
+    const reach = Math.max(3, Math.round(text * 0.6))
+    let crossed = 0
+    for (let x = g.x0; x < g.x1; x++) {
+      let up = false
+      let down = false
+      for (let y = Math.max(0, g.y0 - reach); y < g.y0 - 1 && !up; y++) up = ink[y * w + x]! >= INKED
+      for (let y = g.y1 + 2; y <= Math.min(h - 1, g.y1 + reach) && !down; y++) down = ink[y * w + x]! >= INKED
+      if (up && down) crossed++
+    }
+    if (crossed * 4 >= len) out.push({ y0: g.y0, y1: g.y1, x0: g.x0, x1: g.x1, stroke: true })
   }
   for (let y = 0; y <= h; y++) {
     const runs: Array<[number, number]> = []

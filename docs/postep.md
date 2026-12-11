@@ -24,7 +24,7 @@ wiersze bezbłędnie, kreska przekreślenia jako jeden wiersz pikseli długości
 | --- | --- | --- | --- |
 | Z1 | Rdzeń w `src/shared/import/screen/` (obróbka obrazu, kreski, układ wierszy XTB / mBank / inny, plik `zrzut`) + format `zrzut` w planie importu | `wykonawca-opus` · xhigh | T778–T787 |
 | Z2 | Rozpoznawanie w oknie (Tesseract, pliki w `out/`, CSP), fikstury syntetyczne PNG, test w node na prawdziwym Tesseract | `wykonawca-opus` · high | T788–T793 |
-| Z3 | Komputer: wejście w Imporcie (przycisk, wklejenie, upuszczenie obrazu), „Sprawdź odczytane operacje”, przejście do podglądu, E2E | `wykonawca-sonnet` · high | T794–T799 |
+| Z3 | Komputer: wejście w Imporcie (przycisk, wklejenie, upuszczenie obrazu), „Sprawdź odczytane operacje”, przejście do podglądu, E2E | `wykonawca-sonnet` · high | T797–T799 (T794–T796: poprawki po połączeniu Z1 + Z2) |
 | Z4 | iPhone: „Więcej” → „Dodaj ze zrzutu ekranu”, zapis jak import bez kopii przed importem, E2E telefonu | `wykonawca-opus` · xhigh | T800–T809 |
 
 **Kontrakt (wspólne typy – `src/shared/import/screen/types.ts`):** `Raster { width; height; data: Uint8ClampedArray }`

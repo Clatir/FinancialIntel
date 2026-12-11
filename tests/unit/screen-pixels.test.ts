@@ -136,19 +136,31 @@ describe('screen/pixels – obraz do rozpoznania (T779–T781)', () => {
     expect(greyAt(out.image, out.scale, 313, 53)).toBeLessThan(60)
   })
 
-  it('linia przez ≥ 40 % szerokości (oddziela wiersze listy) nie jest kreską, ale znika z obrazu; 39 % – kreska', () => {
+  it('linia przez ≥ 40 % szerokości (oddziela wiersze listy) nie jest kreską, ale znika z obrazu; krótsza bez tekstu – ani kreska, ani wymazana (T794)', () => {
     const img = list(255, 0)
     rect(img, 0, 170, 400, 171, 0)
-    rect(img, 0, 185, 170, 186, 0)
+    rect(img, 0, 185, 150, 186, 0)
     const out = prepare(img)
     expect(out.strokes).toEqual([])
     expect(greyAt(out.image, out.scale, 200, 170)).toBeGreaterThan(230)
-    expect(greyAt(out.image, out.scale, 100, 185)).toBeGreaterThan(230)
+    expect(greyAt(out.image, out.scale, 100, 185)).toBeLessThan(60)
+  })
 
-    const shorter = list(255, 0)
-    rect(shorter, 0, 185, 155, 186, 0)
-    const s = prepare(shorter)
-    expect(s.strokes).toEqual([{ y: Math.round(185 * s.scale), x0: 0, x1: Math.round(155 * s.scale), thickness: Math.max(1, Math.round(s.scale)) }])
+  it('brzeg ikony (obrys karty – tusz pod nim tylko na końcach) i podkreślenie nie są kreskami i zostają w obrazie (T794)', () => {
+    const card = list(255, 0)
+    rect(card, 300, 40, 330, 41, 0)
+    rect(card, 300, 40, 301, 60, 0)
+    rect(card, 329, 40, 330, 60, 0)
+    rect(card, 300, 59, 330, 60, 0)
+    const a = prepare(card)
+    expect(a.strokes).toEqual([])
+    expect(greyAt(a.image, a.scale, 315, 40)).toBeLessThan(60)
+
+    const under = list(255, 0)
+    word(under, 200, 60, 60, 12, 0)
+    rect(under, 198, 74, 262, 75, 0)
+    const b = prepare(under)
+    expect(b.strokes).toEqual([])
   })
 
   it('pionowa linia przez cały obraz (pasek przewijania, ramka) nie zmienia wysokości tekstu ani kresek', () => {

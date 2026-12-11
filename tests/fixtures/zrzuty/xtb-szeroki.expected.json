@@ -1,0 +1,51 @@
+{
+  "today": "2026-11-21",
+  "source": "xtb",
+  "rows": [
+    {
+      "date": "2026-11-20",
+      "time": "14:03",
+      "name": "Serwis Muzyczny",
+      "amount": -2499,
+      "category": "",
+      "cancelled": true,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-20",
+      "time": "01:58",
+      "name": "Serwis Muzyczny",
+      "amount": -2499,
+      "category": "",
+      "cancelled": true,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-20",
+      "time": "11:20",
+      "name": "Księgarnia Słowo",
+      "amount": -5990,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-19",
+      "time": "13:57",
+      "name": "Serwis Muzyczny",
+      "amount": -2499,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-19",
+      "time": "09:41",
+      "name": "Zwrot od sprzedawcy",
+      "amount": 12000,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    }
+  ]
+}
