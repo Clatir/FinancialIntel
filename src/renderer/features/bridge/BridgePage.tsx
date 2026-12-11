@@ -316,7 +316,7 @@ function BridgeWealthChart({ today }: { today: string }) {
           <span className="num text-[20px] font-semibold text-fg-strong" data-testid="bridge-wealth-amount">
             {zl(last.value)}
           </span>
-          <span className={cx('num text-[13px] font-semibold', change < 0 ? 'text-down' : 'text-accent')} data-testid="bridge-wealth-change">
+          <span className={cx('num text-[13px] font-semibold', amountsHidden() ? 'text-muted' : change < 0 ? 'text-down' : 'text-accent')} data-testid="bridge-wealth-change">
             {signedPln(change)} zł
           </span>
           <span className="text-[13px] text-muted">od {dayLabel(first.date)}</span>

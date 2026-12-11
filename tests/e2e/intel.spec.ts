@@ -79,7 +79,7 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await expect(page.getByTestId('intel-range-text')).toContainText('Bez żadnej wypłaty starczy na')
     // W2: the bars 8 px, the month with nothing left says „0 zł” in the minus colour.
     const rows = page.getByTestId('intel-range-row')
-    await expect(rows.last().getByTestId('intel-range-amount')).toHaveText('0 zł')
+    await expect(rows.last().getByTestId('intel-range-amount')).toHaveText('0,00 zł')
     await expect(rows.last().getByTestId('intel-range-amount')).toHaveClass(/text-down/)
     expect((await rows.first().getByTestId('intel-range-bar').locator('..').boundingBox())!.height).toBe(8)
     await intelTab(page, 'log')

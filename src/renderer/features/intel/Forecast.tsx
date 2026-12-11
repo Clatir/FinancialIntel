@@ -421,7 +421,8 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
     [results, n, size.width, size.height, face, compact]
   )
   const finger = compact && pointed && pointed.of === results ? Math.min(pointed.at, n) : null
-  const active = compact ? finger : hover
+  // The years shrank under a resting mouse (no pointerleave): the hover never past the last month.
+  const active = compact ? finger : hover != null ? Math.min(hover, n) : null
   const shown = compact ? (finger ?? n) : null
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (!geo) return

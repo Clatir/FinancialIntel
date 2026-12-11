@@ -9,7 +9,7 @@ import type { FleetState } from '@shared/calc/fleet'
 import { rangeForecast } from '@shared/calc/intel'
 import { openDays, scheduledDays } from '@shared/calc/scheduled'
 import { rangeText } from '@shared/format'
-import { plnText } from '../../components/fields'
+import { amountsHidden, plnText } from '../../components/fields'
 import { Columns } from '../../components/layout'
 import { Panel, cx } from '../../components/ui'
 import { monthGenLabel, monthLabel } from '../../lib/format'
@@ -20,6 +20,7 @@ import { ForecastPanel } from './Forecast'
 const zl = (g: number) => `${plnText(g)} zł`
 
 export function ForecastsTab({ fleet }: { fleet: FleetState }) {
+  const hidden = amountsHidden()
   const transactions = useRecordList('transactions')
   const scheduled = useRecordList('scheduled')
   const { today, month } = fleet
@@ -89,8 +90,8 @@ export function ForecastsTab({ fleet }: { fleet: FleetState }) {
                         </div>
                       )}
                     </div>
-                    <span className={cx('num text-right', p.fuel > 0 ? 'text-fg' : 'font-semibold text-down')} data-testid="intel-range-amount">
-                      {p.fuel > 0 ? zl(p.fuel) : '0 zł'}
+                    <span className={cx('num text-right', p.fuel > 0 || hidden ? 'text-fg' : 'font-semibold text-down')} data-testid="intel-range-amount">
+                      {zl(Math.max(0, p.fuel))}
                     </span>
                   </div>
                 )

@@ -237,15 +237,15 @@ test('W2 wykresów 6a: Kiedy wydajesz – pory dnia × 7 dni (komórki 44 pt wys
   await page.getByTestId('intel-tab-spending').click()
   const map = page.getByTestId('intel-killzones')
   await expect(map).toBeVisible()
-  await expect(map).toHaveAttribute('data-layout', 'days-across')
-  // The parts of the day down (6 rows), the 7 days across.
+  await expect(map).toHaveAttribute('data-layout', 'parts-across')
+  // The parts of the day across (6 columns), the 7 days down.
   const labels = await map.locator('text').allTextContents()
   expect(labels).toEqual(expect.arrayContaining(['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd', '06–09', '09–12', '12–15', '15–18', '18–21', '21–24']))
   const cells = page.getByTestId('killzone-cell')
   await expect(cells.first()).toBeVisible()
-  const sizes = await cells.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+  const sizes = await cells.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [r.width, r.height]))
   expect(sizes.length).toBeGreaterThan(0)
-  expect(sizes.every((h) => h >= 44)).toBe(true)
+  expect(sizes.every(([w, h]) => w! >= 44 && h! >= 44)).toBe(true)
   // The seed's purchases are at 17:00 – the part 15–18 (hours 15 … 17): `data-hour` the first, `data-hours` the range.
   const part = page.locator('[data-testid="killzone-cell"][data-hours="15-17"]').first()
   await expect(part).toHaveAttribute('data-hour', '15')

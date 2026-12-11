@@ -279,12 +279,12 @@ export function wealthShown(points: readonly WealthPoint[], at: string | null): 
 }
 
 /** The computer's map: the hour columns 12 px words, rows 22 px, a gap of 2 px, corners 4 px (the mock's `heat_card`). */
-const MAP = { desktop: { label: 34, head: 20, row: 22, font: 12 }, phone: { label: 36, head: 22, row: 46, font: 11 } } as const
+const MAP = { desktop: { label: 34, head: 20, row: 22, font: 12 }, phone: { label: 30, head: 22, row: 46, font: 11 } } as const
 
 /**
  * When one spends the most – weekday × hour of the purchases with a time (W2 of the charts 6a, D118): the cells on a ramp of five
  * greens by the quartile of their cost (the dearest the darkest, an empty one the colour of a selected row), the dearest named
- * under the map. The computer: the hours across (06–22); the phone: the parts of the day down (06–09 … 21–24) × the 7 days
+ * under the map. The computer: the hours across (06–22); the phone: the parts of the day across (06–09 … 21–24) × the 7 days
  * across, every cell 44 px high for a finger – a tap on a part chooses all its hours. Details on hover (a `title`).
  */
 export function KillzoneMap({
@@ -320,42 +320,31 @@ export function KillzoneMap({
   const { rows, heat, step, top } = model
   const hh = (h: number) => String(h).padStart(2, '0')
   // The grid: a cell's pitch (its width / height with the 2 px gap) and where it starts.
-  const cols = compact ? 7 : rows.length
+  // The hours (the phone: the parts of the day) across, the 7 days down – on the phone a part is ≥ 44 px wide and 44 px high.
+  const cols = rows.length
   const pitchX = width > face.label ? (width - face.label) / cols : 0
   const pitchY = face.row
-  const H = face.head + (compact ? rows.length : 7) * pitchY
-  const cellAt = (d: number, k: number) => (compact ? { x: face.label + d * pitchX, y: face.head + k * pitchY } : { x: face.label + k * pitchX, y: face.head + d * pitchY })
+  const H = face.head + 7 * pitchY
+  const cellAt = (d: number, k: number) => ({ x: face.label + k * pitchX, y: face.head + d * pitchY })
   const topText = top ? cellText(top.weekday, top.from, top.to) : ''
   const open = (weekday: number, from: number, to: number) => onCell?.(weekday, from, to - 1)
   return (
     <>
       <div ref={ref} className="w-full">
         {pitchX > 0 && (
-          <svg width={width} height={H} role="img" aria-label={`Kiedy wydajesz najwięcej${top ? ` – najwięcej: ${topText}` : ''}`} data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'} style={{ fontSize: face.font }}>
-            {compact
-              ? DAY_SHORT.map((d, di) => (
-                  <text key={d} x={cellAt(di, 0).x + (pitchX - 2) / 2} y={13} fontSize={face.font} fill={colors.text} textAnchor="middle">
-                    {d}
-                  </text>
-                ))
-              : rows.map(([h], i) =>
-                  i % 2 === 0 ? (
-                    <text key={h} x={cellAt(0, i).x + (pitchX - 2) / 2} y={11} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num">
-                      {hh(h)}
-                    </text>
-                  ) : null
-                )}
-            {compact
-              ? rows.map(([a, b], k) => (
-                  <text key={a} x={0} y={cellAt(0, k).y + (pitchY - 2) / 2 + 4} fontSize={face.font} fill={colors.text} className="num">
-                    {hh(a)}–{hh(b)}
-                  </text>
-                ))
-              : DAY_SHORT.map((d, di) => (
-                  <text key={d} x={0} y={cellAt(di, 0).y + (pitchY - 2) / 2 + 4} fontSize={face.font} fill={colors.text}>
-                    {d}
-                  </text>
-                ))}
+          <svg width={width} height={H} role="img" aria-label={`Kiedy wydajesz najwięcej${top ? ` – najwięcej: ${topText}` : ''}`} data-testid="intel-killzones" data-layout={compact ? 'parts-across' : 'hours-across'} style={{ fontSize: face.font }}>
+            {rows.map(([a, b], i) =>
+              compact || i % 2 === 0 ? (
+                <text key={a} x={cellAt(0, i).x + (pitchX - 2) / 2} y={compact ? 13 : 11} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num">
+                  {compact ? `${hh(a)}–${hh(b)}` : hh(a)}
+                </text>
+              ) : null
+            )}
+            {DAY_SHORT.map((d, di) => (
+              <text key={d} x={0} y={cellAt(di, 0).y + (pitchY - 2) / 2 + 4} fontSize={face.font} fill={colors.text}>
+                {d}
+              </text>
+            ))}
             {DAY_SHORT.map((d, di) =>
               rows.map(([a, b], k) => {
                 const c = heat.get(`${di + 1}:${a}`)

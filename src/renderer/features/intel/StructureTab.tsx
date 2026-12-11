@@ -4,7 +4,7 @@
  */
 import { useContext, useState } from 'react'
 import type { FleetState } from '@shared/calc/fleet'
-import { plnText, signedPln } from '../../components/fields'
+import { amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Columns } from '../../components/layout'
 import { CompactContext, Empty, Panel, Segmented, cx } from '../../components/ui'
 import { dayLabel } from '../../lib/format'
@@ -71,7 +71,7 @@ export function StructureTab({ fleet }: { fleet: FleetState }) {
               <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2">
                 <Fact label="Na kontach" value={lastAccounts ? zl(lastAccounts.value) : '—'} big testId="intel-wealth-accounts" />
                 {lastNet && <Fact label="Rezerwy netto" value={zl(lastNet.value)} testId="intel-wealth-net" />}
-                <Fact label={`Zmiana od ${dayLabel(wealth[0]!.date)}`} value={`${signedPln(change)} zł`} tone={change > 0 ? 'up' : change < 0 ? 'down' : undefined} testId="intel-wealth-change" />
+                <Fact label={`Zmiana od ${dayLabel(wealth[0]!.date)}`} value={`${signedPln(change)} zł`} tone={amountsHidden() ? undefined : change > 0 ? 'up' : change < 0 ? 'down' : undefined} testId="intel-wealth-change" />
                 <Fact label="Największy spadek od szczytu" value={zl(maxDd)} testId="intel-wealth-drop-max" />
               </div>
               <WealthChart points={wealth} marks={structure.marks} net={second} legend={names} />
