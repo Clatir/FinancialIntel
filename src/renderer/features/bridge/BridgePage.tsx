@@ -1,12 +1,11 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/shallow'
-import { arrangeBriefing, BIAS_LABEL, briefing, briefingSpeech, confirmationsOf, dailyBias, silverBullet, topAlarm, type BriefingItem, type BriefingRow } from '@shared/calc/briefing'
+import { arrangeBriefing, briefing, briefingSpeech, confirmationsOf, dailyBias, type BriefingItem, type BriefingRow, type DailyBias } from '@shared/calc/briefing'
 import { daysBetween } from '@shared/calc/dates'
 import { financersText, memberName, payerOf } from '@shared/calc/household'
 import { dockingsByTx, HULL_TOLERANCE_PCT, hullCountsFull, type FleetState } from '@shared/calc/fleet'
 import { sum } from '@shared/calc/operations'
 import { amountTone, newestOperations, noNarrowing } from '@shared/operationsView'
-import { shortcutLabel } from '@shared/machine'
 import { plural, rangeText } from '@shared/format'
 import type { DetachEvent } from '@shared/api'
 import { listOf, useData, useFolderLocked } from '../../store/data'
@@ -23,8 +22,8 @@ import { Columns } from '../../components/layout'
 import { CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
 import { KEYS } from '../../components/shortcuts'
-import { useCategories } from '../operations/pickers'
-import { newOperation, openOperation, openRefundables, selectOperation, showFilter } from '../operations/state'
+import { useAccounts, useCategories } from '../operations/pickers'
+import { openOperation, openRefundables, selectOperation, showFilter } from '../operations/state'
 import { EnvelopeBars, monthElapsed, showEnvelope } from '../month/EnvelopeBars'
 import { IncomePanel } from '../month/IncomePanel'
 import { topUpHull } from '../month/actions'
@@ -40,11 +39,11 @@ import { useMembers } from '../household/actions'
 import { WealthChart } from '../intel/charts'
 import { useWealth } from '../intel/wealth'
 import { CAP_REASON, capNote, deliveryWhy, energyWhy, rangeWhy, targetsWhy, type WhyLine } from '@shared/calc/why'
-import { glossaryOf, ictOf } from '@shared/glossary'
-import { budgetNameOf, HOUSE_MEMBER_ID } from '@shared/schema'
+import { glossaryOf } from '@shared/glossary'
+import { HOUSE_MEMBER_ID } from '@shared/schema'
 import { useInboxCount } from '../../store/inboxCount'
 import { EveningReport } from '../evening/EveningReport'
-import { monthBarOf } from './monthBar'
+import { monthBarOf, tomorrowAllowance } from './monthBar'
 import { openSettlements, settlementsShown } from '../radar/settlements'
 
 const zl = (grosze: number) => `${plnText(grosze)} zł`
@@ -286,7 +285,7 @@ function BridgeWealth({ today }: { today: string }) {
       name="Krzywa majątku"
       testId="bridge-wealth"
       actions={
-        <button className="text-[11px] text-muted hover:text-fg-strong" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i drawdown – Analizy' : 'Cała historia, struktura i drawdown – Analizy (Ctrl+9)'} data-testid="bridge-wealth-open">
+        <button className="text-[13px] font-semibold text-accent hover:underline" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i drawdown – Analizy' : 'Cała historia, struktura i drawdown – Analizy (Ctrl+9)'} data-testid="bridge-wealth-open">
           Analizy →
         </button>
       }
@@ -308,7 +307,7 @@ function BridgeWealthChart({ today }: { today: string }) {
   const last = shown.points.at(-1)
   if (shown.points.length < 3 || !last) return <Empty>Za mało danych – krzywa pojawi się po dwóch tygodniach historii.</Empty>
   return (
-    <div className="flex flex-col gap-1.5 text-[12px]">
+    <div className="flex flex-col gap-2 text-[13px]">
       <span className="text-muted">
         Na kontach budżetu <span className="num text-fg-strong">{zl(last.value)}</span> · ostatnie {BRIDGE_WEEKS} tygodni, koniec każdego tygodnia
       </span>
@@ -318,36 +317,79 @@ function BridgeWealthChart({ today }: { today: string }) {
 }
 
 /**
- * Mostek (spec, „Ekrany”): the morning briefing, the ship's state (the shields, today's energy, the hull, the range,
- * the cargo's mass, the average costs), the docking, the wealth curve, the envelopes, what the household owes, the income and the
- * latest operations. The metaphor always with the real name and the amount (D34).
+ * Pulpit (spec, „Ekrany”; 6a): the title and „Nowa operacja” are the page bar's. The strip „Na dziś zostało” over the
+ * panels: the envelopes, the latest operations and the wealth curve at the left; what is to do, the state of the budget,
+ * the accounts, the docking and the household at the right. The metaphor always with the real name and the amount (D34).
  */
 export function BridgePage() {
   const fleet = useFleet()
   const fi = useData((s) => s.fi)
-  const shortcut = useMachine((s) => s.prefs.quickShortcut)
   if (!fleet || !fi) return <Empty>Wczytywanie…</Empty>
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-bridge">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-semibold text-fg-strong">Pulpit</h1>
-        <span className="text-[12px] text-muted" data-testid="ship-name">
-          <span className="text-accent">{budgetNameOf(fi.settings.shipName)}</span>
-        </span>
-        <span className="flex-1" />
-        <button className="btn h-[26px]" onClick={() => void newOperation()} title="Nowa operacja (Ctrl+N)">
-          Nowa operacja
-        </button>
-        <button className="btn btn-accent h-[26px]" onClick={() => void api.quickOpen()} title="Szybki wpis – okno nad wszystkimi" data-testid="bridge-quick">
-          Szybki wpis{shortcut ? ` · ${shortcutLabel(shortcut)}` : ''}
-        </button>
-      </div>
       {/* The evening report over the briefing too (UX-5): after its hour the app opens here, not in Operacje. */}
       <EveningReport />
       <div className="min-h-0 flex-1 overflow-auto">
         <BridgePanels />
       </div>
     </div>
+  )
+}
+
+/** The day's rating by its word (D117): the engine's `dailyBias` – good / calm / hard. */
+const BIAS_TEXT: Record<DailyBias, string> = { bullish: 'dobry', neutral: 'spokojny', bearish: 'trudny' }
+const BIAS_HINT = 'Ocena dnia: dobry – budżet na dziś co najmniej podstawowy i koperty w planie; trudny – budżet na dziś poniżej połowy podstawowego albo bufor poniżej minimum; w innym razie spokojny.'
+
+/** A figure of the strip: its name over its value. */
+function StripStat({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-[13px] text-muted">{label}</span>
+      <span className="num text-[16px] font-semibold text-fg-strong" data-testid={testId}>
+        {value}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * „Na dziś zostało” (6a): today's energy as the hero figure on the tint strip with the day's allowance, what is spent
+ * today and the allowance from tomorrow – the engine's numbers (`daily`, `tomorrowAllowance`). Only a started budget;
+ * „skąd ta liczba?” opens the lines of the figure inside the strip.
+ */
+function DayStrip({ fleet }: { fleet: BridgeFleet }) {
+  const [why, setWhy] = useState(false)
+  if (!fleet.started) return null
+  const d = fleet.daily
+  const tomorrow = tomorrowAllowance(fleet)
+  return (
+    <section aria-label="Na dziś" className="flex flex-col gap-3 rounded-lg bg-tint px-6 py-5" data-testid="bridge-day">
+      <div className="grid grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] items-end gap-x-6 gap-y-3 max-[900px]:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1 max-[900px]:col-span-2">
+          <span className="text-[13px] text-muted">Na dziś zostało</span>
+          <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
+            {d ? zl(d.energy) : '—'}
+          </span>
+          {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
+          {d?.cap && (
+            <span className="text-[13px] text-warn" data-testid="bridge-energy-cap" data-why={d.cap.why}>
+              {capNote(d.cap, zl)}
+            </span>
+          )}
+          {d ? (
+            <button type="button" className="self-start text-left text-[13px] text-muted hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Budżet miesiąca')} data-testid="bridge-energy-why">
+              przydział {zl(d.allowance)} · podstawowy {zl(d.base)} · <span className="font-semibold text-accent">{why ? 'zwiń' : 'skąd ta liczba?'}</span>
+            </button>
+          ) : (
+            <span className="text-[13px] text-muted">bez planu tego miesiąca</span>
+          )}
+        </div>
+        <StripStat label="Przydział dnia" value={d ? zl(d.allowance) : '—'} />
+        <StripStat label="Wydano dziś" value={d ? zl(d.spentToday) : '—'} testId="bridge-month-today" />
+        <StripStat label="Od jutra dziennie" value={tomorrow != null ? zl(tomorrow) : '—'} />
+      </div>
+      {d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
+    </section>
   )
 }
 
@@ -385,11 +427,12 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
     if (payer) return `od: ${memberName(payer, members)}`
     return t.categoryId ? cats.label(t.categoryId) : ''
   }
+  const strip = <DayStrip fleet={view} />
   const briefingPanel = <BriefingPanel fleet={view} items={items} reports={reports} detach={specs.briefing} />
   const monthBar = <MonthBar fleet={fleet} />
   const statePanel = fleet.started && (
     <Panel title="Stan budżetu" testId="bridge-state" detach={specs.state}>
-      {/* „Dopełnij kadłub z osłon” (AP-17) only here – a detached window leads the main one, it writes nothing. */}
+      {/* „Dopełnij fundusz z bufora” (AP-17) only here – a detached window leads the main one, it writes nothing. */}
       <ShipState fleet={view} onOpen={openTarget} onTopUp={readOnly ? undefined : topUpHull} />
     </Panel>
   )
@@ -398,18 +441,19 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
       <Envelopes rows={fleet.envelopes} elapsed={monthElapsed(fleet.today)} month={fleet.month} />
     </Panel>
   )
+  const accountsPanel = <AccountsPanel fleet={fleet} />
   const recentPanel = (
-    <Panel title="Ostatnie operacje" testId="bridge-recent">
+    <Panel title="Ostatnie operacje" testId="bridge-recent" actions={<LinkAction onClick={() => navigate({ page: 'operations' })} testId="bridge-recent-all">Wszystkie operacje</LinkAction>}>
       {!recent.length ? (
         <Empty>Brak operacji – szybki wpis albo import z mBanku.</Empty>
       ) : (
-        <div className="flex flex-col text-[12px]">
+        <div className="-my-1 flex flex-col text-[14px]">
           {recent.map((t) => {
             const tone = amountTone(t)
             return (
               <button
                 key={t.id}
-                className="flex items-baseline gap-2 border-b border-line/60 px-1 py-1 text-left last:border-b-0 hover:bg-hover"
+                className="flex h-10 items-center gap-3 border-b border-line text-left last:border-b-0 hover:bg-hover"
                 onClick={() => {
                   showFilter({ period: { kind: 'month', month: t.date.slice(0, 7) }, ...noNarrowing() })
                   navigate({ page: 'operations' })
@@ -417,10 +461,10 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
                 }}
                 data-testid="bridge-recent-row"
               >
-                <span className="num w-[44px] shrink-0 text-[11px] text-muted">{plDate(t.date).slice(0, 5)}</span>
+                <span className="num w-[44px] shrink-0 text-[13px] text-muted">{plDate(t.date).slice(0, 5)}</span>
                 <span className="min-w-0 flex-1 truncate text-fg-strong">{t.counterparty || t.title || '—'}</span>
-                <span className={cx('truncate text-[11px] text-dim', single ? 'w-[90px]' : 'w-[130px]')}>{noteOf(t)}</span>
-                <span className={cx('num text-right', single ? 'w-[86px]' : 'w-[100px]', tone === 'up' ? 'text-up' : tone === 'muted' ? 'text-muted' : tone === 'accent' ? 'text-accent' : 'text-fg')}>{signedPln(t.amount)}</span>
+                <span className={cx('truncate text-[13px] text-muted', single ? 'w-[90px]' : 'w-[150px]')}>{noteOf(t)}</span>
+                <span className={cx('num text-right', single ? 'w-[96px]' : 'w-[110px]', tone === 'up' ? 'text-up' : tone === 'muted' ? 'text-muted' : tone === 'accent' ? 'text-accent' : 'text-fg')}>{signedPln(t.amount)} zł</span>
               </button>
             )
           })}
@@ -431,6 +475,7 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
   if (single)
     return (
       <div className="flex min-w-0 flex-col" data-testid="bridge-panels">
+        {fleet.started && <div className="mb-6">{strip}</div>}
         {monthBar}
         {briefingPanel}
         {statePanel}
@@ -443,27 +488,59 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
       </div>
     )
   return (
-    <Columns id="bridge" tracks={['minmax(360px,1fr)', 'minmax(360px,1fr)']} className="grid min-h-full items-start">
-      <div className="flex min-w-0 flex-col">
-        {monthBar}
-        {briefingPanel}
-        {statePanel}
-        {fleet.started && docking && <DockPanel />}
-        <BridgeWealth today={fleet.today} />
+    <div className="flex min-w-0 flex-col gap-6 px-0">
+      {fleet.started && <div className="px-8">{strip}</div>}
+      <Columns id="bridge" tracks={['minmax(0,2fr)', 'minmax(0,1fr)']} className="grid items-start">
+        <div className="flex min-w-0 flex-col">
+          {monthBar}
+          {envelopesPanel}
+          {recentPanel}
+          <BridgeWealth today={fleet.today} />
+          <IncomePanel fleet={fleet} salary={fleet.plan?.salary ?? null} testId="bridge-income" zeroTrading={false} />
+        </div>
+        <div className="flex min-w-0 flex-col">
+          {briefingPanel}
+          {fleet.started && docking && <DockPanel />}
+          {statePanel}
+          {accountsPanel}
+          <Receivables fleet={fleet} />
+        </div>
+      </Columns>
+    </div>
+  )
+}
+
+/** A quiet link at the right of a panel's title (6a: „Wszystkie operacje”, 13 px / 600 in the accent). */
+function LinkAction({ onClick, children, testId, title }: { onClick: () => void; children: ReactNode; testId?: string; title?: string }) {
+  return (
+    <button type="button" className="shrink-0 text-[13px] font-semibold text-accent hover:underline" onClick={onClick} title={title} data-testid={testId}>
+      {children}
+    </button>
+  )
+}
+
+/** „Konta” (6a): the money on each account of the budget – the same balances as under the list of Operacje. */
+function AccountsPanel({ fleet }: { fleet: FleetState }) {
+  const accounts = useAccounts()
+  const rows = fleet.accounts.filter((a) => accounts.some((x) => x.id === a.id && !x.archived) || a.balance !== 0)
+  if (!rows.length) return null
+  return (
+    <Panel title="Konta" testId="bridge-accounts">
+      <div className="-my-1 flex flex-col text-[14px]">
+        {rows.map((a) => (
+          <div key={a.id} className="flex min-h-10 items-center gap-3 border-b border-line last:border-b-0" data-testid="bridge-account">
+            <span className="min-w-0 flex-1 truncate">{a.name}</span>
+            <span className={cx('num font-semibold', a.balance < 0 ? 'text-down' : 'text-fg-strong')}>{zl(a.balance)}</span>
+          </div>
+        ))}
       </div>
-      <div className="flex min-w-0 flex-col">
-        {envelopesPanel}
-        <Receivables fleet={fleet} />
-        <IncomePanel fleet={fleet} salary={fleet.plan?.salary ?? null} testId="bridge-income" zeroTrading={false} />
-        {recentPanel}
-      </div>
-    </Columns>
+    </Panel>
   )
 }
 
 function useSpeech(fleet: BridgeFleet, items: BriefingItem[]) {
   const [spoken, setSpoken] = useState(true)
-  // A short one (AP-16, T214): the energy, the Daily Bias, the most important alarm and how many more matters there are.
+  // A short one (AP-16, T214): the energy, the day's rating, the most important alarm and how many more matters there are.
   const say = () => {
     const d = fleet.daily
     const view = arrangeBriefing(items, fleet.today)
@@ -480,15 +557,15 @@ function SpeakButton({ onClick }: { onClick: () => void }) {
   const voice = usePolishVoice()
   if (!voice) return null
   return (
-    <button className="btn h-[22px]" onClick={onClick} title="Skrót podsumowania dnia głosem systemu: kwota na dziś, Daily Bias i najważniejsze ostrzeżenie" data-testid="briefing-speak">
+    <button className="btn h-7" onClick={onClick} title="Skrót podsumowania dnia głosem systemu: kwota na dziś, ocena dnia i najważniejsze ostrzeżenie" data-testid="briefing-speak">
       Odsłuchaj
     </button>
   )
 }
 
 /**
- * How this month goes (UX-32), over the briefing: the daily envelopes spent of their limit, the day of the month, today
- * against today's allowance – the engine's numbers (`monthBarOf`); a click: the month's operations in Operacje.
+ * How this month goes (UX-32), over the envelopes: the daily envelopes spent of their limit and the day of the month – the
+ * engine's numbers (`monthBarOf`; today against the allowance is the day's strip); a click: the month's operations in Operacje.
  */
 function MonthBar({ fleet }: { fleet: FleetState }) {
   const bar = monthBarOf(fleet)
@@ -500,23 +577,18 @@ function MonthBar({ fleet }: { fleet: FleetState }) {
   return (
     <button
       type="button"
-      className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border border-line bg-panel px-2.5 py-1.5 text-left text-[12px] text-muted hover:bg-hover"
+      className="mb-6 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border border-line bg-panel px-4 py-2.5 text-left text-[13px] text-muted hover:bg-hover"
       onClick={open}
       title="Operacje tego miesiąca"
       data-testid="bridge-month"
     >
-      <span className="label">Ten miesiąc</span>
+      <span className="font-semibold text-fg-strong">Ten miesiąc</span>
       <span>
         koperty codzienne: wydano <span className="num text-fg-strong" data-testid="bridge-month-spent">{zl(bar.spent)}</span> z <span className="num">{zl(bar.limit)}</span>
       </span>
-      <span className="text-dim">·</span>
+      <span>·</span>
       <span data-testid="bridge-month-day">
         dzień {bar.day} z {bar.days}
-      </span>
-      <span className="text-dim">·</span>
-      <span>
-        dziś <span className={cx('num', bar.today > bar.allowance ? 'text-down' : 'text-fg-strong')} data-testid="bridge-month-today">{zl(bar.today)}</span> / przydział{' '}
-        <span className="num">{zl(bar.allowance)}</span>
       </span>
     </button>
   )
@@ -527,7 +599,7 @@ function ReportsLink({ count, onOpen }: { count: number; onOpen: (t: BridgeTarge
   const compact = useContext(CompactContext)
   if (!count) return null
   return (
-    <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => onOpen('inbox')} title={compact ? 'Powiadomienia do rozpatrzenia' : `Powiadomienia do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
+    <button type="button" className="text-[13px] font-semibold text-accent hover:underline" onClick={() => onOpen('inbox')} title={compact ? 'Powiadomienia do rozpatrzenia' : `Powiadomienia do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
       {countLabel(count, 'powiadomienie', 'powiadomienia', 'powiadomień')} ›
     </button>
   )
@@ -535,74 +607,77 @@ function ReportsLink({ count, onOpen }: { count: number; onOpen: (t: BridgeTarge
 
 function BriefingPanel({ fleet, items, reports, detach }: { fleet: BridgeFleet; items: BriefingItem[]; reports: number; detach: DetachSpec }) {
   const { spoken, say } = useSpeech(fleet, items)
+  // „Do zrobienia (N)” (6a): the matters of the day – the panel's name for the layout stays „Podsumowanie dnia”.
+  const view = useMemo(() => arrangeBriefing(items, fleet.today), [items, fleet.today])
+  const total = view.shown.length + view.rest.length
   return (
     <Panel
-      title={`Podsumowanie dnia – ${dayLabel(fleet.today)}`}
+      title={fleet.started && total ? `Do zrobienia (${total})` : 'Do zrobienia'}
       name="Podsumowanie dnia"
       testId="bridge-briefing"
       detach={detach}
-      actions={
-        <>
-          <ReportsLink count={reports} onOpen={openTarget} />
-          <SpeakButton onClick={say} />
-        </>
-      }
     >
       <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={openTarget} />
+      {/* Under the lines, not in the title: the narrow column keeps the whole „Do zrobienia (N)”. */}
+      <div className="mt-2 flex flex-wrap items-center gap-3 empty:hidden">
+        <ReportsLink count={reports} onOpen={openTarget} />
+        <SpeakButton onClick={say} />
+      </div>
     </Panel>
   )
 }
 
-function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; items: BriefingItem[]; spoken: boolean; onOpen: (t: BridgeTarget, key?: string) => void }) {
+/**
+ * The briefing's lines. `energy` – today's energy block above them: only in the detached window (a second monitor); on
+ * the page the day's strip (`DayStrip`) shows it.
+ */
+function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet: BridgeFleet; items: BriefingItem[]; spoken: boolean; onOpen: (t: BridgeTarget, key?: string) => void; energy?: boolean }) {
   const bias = dailyBias(fleet)
   const d = fleet.daily
   const compact = useContext(CompactContext)
   const [why, setWhy] = useState(false)
-  // Alarms → the day's matters → the rest folded (AP-16); the old matters only in Meldunki.
+  // Alarms → the day's matters → the rest folded (AP-16); the old matters only in Powiadomienia.
   const [all, setAll] = useState(false)
   const view = useMemo(() => arrangeBriefing(items, fleet.today), [items, fleet.today])
   const total = view.shown.length + view.rest.length
   return (
-    <div className="flex flex-col gap-2 text-[12px]">
-      {fleet.started && (
-        <div className="flex items-baseline gap-3">
-          <div className="flex flex-col">
-            <span className="label">Na dziś</span>
-            <span className={cx('num text-[24px] leading-tight', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
-              {d ? zl(d.energy) : '—'}
+    <div className="flex flex-col gap-2 text-[14px]">
+      {fleet.started && energy && (
+        <div className="flex flex-col">
+          <span className="label">Na dziś zostało</span>
+          <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
+            {d ? zl(d.energy) : '—'}
+          </span>
+          {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
+          {d?.cap && (
+            <span className="text-[13px] text-warn" data-testid="bridge-energy-cap" data-why={d.cap.why}>
+              {capNote(d.cap, zl)}
             </span>
-            {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
-            {d?.cap && (
-              <span className="text-[11px] text-accent" data-testid="bridge-energy-cap" data-why={d.cap.why}>
-                {capNote(d.cap, zl)}
-              </span>
-            )}
-            {d ? (
-              <button type="button" className="self-start text-[11px] text-dim hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Budżet miesiąca')} data-testid="bridge-energy-why">
-                przydział {zl(d.allowance)} · podstawowy {zl(d.base)} · <span className="text-accent">{why ? 'zwiń' : 'skąd ta liczba?'}</span>
-              </button>
-            ) : (
-              <span className="text-[11px] text-dim">bez planu tego miesiąca</span>
-            )}
-          </div>
-          {bias && (
-            <span className={cx('ml-auto text-[13px] font-semibold', bias === 'bearish' ? 'text-accent' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={ictOf('Daily Bias')}>
-              {bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} {BIAS_LABEL[bias]}
-            </span>
+          )}
+          {d ? (
+            <button type="button" className="self-start text-left text-[13px] text-muted hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Budżet miesiąca')} data-testid="bridge-energy-why">
+              przydział {zl(d.allowance)} · podstawowy {zl(d.base)} · <span className="font-semibold text-accent">{why ? 'zwiń' : 'skąd ta liczba?'}</span>
+            </button>
+          ) : (
+            <span className="text-[13px] text-muted">bez planu tego miesiąca</span>
           )}
         </div>
       )}
-      {fleet.started && d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
-      {fleet.started && silverBullet() && <SilverBullet fleet={fleet} top={topAlarm(view)} />}
+      {fleet.started && energy && d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
+      {fleet.started && bias && (
+        <span className={cx('text-[13px]', bias === 'bearish' ? 'font-semibold text-warn' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={BIAS_HINT}>
+          Ocena dnia: {BIAS_TEXT[bias]}
+        </span>
+      )}
       {!fleet.started && (
-        <div className="flex items-center gap-3 border border-accent/40 bg-accent-soft px-3 py-2" data-testid="bridge-not-started">
+        <div className="flex items-center gap-3 rounded-lg bg-tint px-4 py-3" data-testid="bridge-not-started">
           <span className="flex-1 text-fg-strong">
             Budżet jeszcze nie wystartował.
             {/* The phone (IP21): the budget starts on a computer – no wizard here, only where to go. */}
-            {compact && <span className="block text-[11.5px] font-normal text-muted">Uruchom go w Kreatorze startu na komputerze – telefon pokaże budżet po synchronizacji.</span>}
+            {compact && <span className="block text-[13px] font-normal text-muted">Uruchom go w Kreatorze startu na komputerze – telefon pokaże budżet po synchronizacji.</span>}
           </span>
           {!compact && (
-            <button className="btn btn-accent h-[24px]" onClick={() => onOpen('start')} data-testid="bridge-wizard">
+            <button className="btn btn-accent" onClick={() => onOpen('start')} data-testid="bridge-wizard">
               Kreator startu
             </button>
           )}
@@ -618,17 +693,17 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
           <BriefingLine key={i.key} row={i} onOpen={onOpen} hidden={!all} />
         ))}
         {view.rest.length > 0 && (
-          <button type="button" className="self-start py-0.5 text-[11.5px] text-accent hover:underline" onClick={() => setAll(!all)} aria-expanded={all} data-testid="briefing-all" data-count={total}>
+          <button type="button" className="self-start py-1 text-[13px] font-semibold text-accent hover:underline" onClick={() => setAll(!all)} aria-expanded={all} data-testid="briefing-all" data-count={total}>
             {all ? 'Zwiń' : `Pokaż wszystkie (${total})`}
           </button>
         )}
         {fleet.started && view.older > 0 && (
-          <button type="button" className="self-start py-0.5 text-[11px] text-dim hover:text-fg-strong" onClick={() => onOpen('inbox')} data-testid="briefing-older" data-count={view.older}>
+          <button type="button" className="self-start py-1 text-left text-[13px] text-muted hover:text-fg-strong" onClick={() => onOpen('inbox')} data-testid="briefing-older" data-count={view.older}>
             {view.older} {plural(view.older, 'sprawa starsza', 'sprawy starsze', 'spraw starszych')} niż 30 dni – w Powiadomieniach ›
           </button>
         )}
       </div>
-      {!spoken && <span className="text-[11px] text-dim">Brak głosu systemu do odsłuchu.</span>}
+      {!spoken && <span className="text-[13px] text-muted">Brak głosu systemu do odsłuchu.</span>}
     </div>
   )
 }
@@ -638,18 +713,18 @@ function BriefingLine({ row, onOpen, hidden = false }: { row: BriefingRow; onOpe
   if (row.kind === 'start') return null
   return (
     <button
-      className={cx(hidden ? 'hidden' : 'flex', 'items-start gap-2 py-0.5 text-left hover:text-fg-strong')}
+      className={cx(hidden ? 'hidden' : 'flex', 'items-start gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong')}
       onClick={() => onOpen(row.kind, row.key)}
       data-testid="briefing-item"
       data-kind={row.kind}
       data-tier={row.tier}
       data-level={row.level}
     >
-      <span className={cx('mt-[5px] h-[6px] w-[6px] shrink-0', row.level === 'red' ? 'bg-down' : row.level === 'yellow' ? 'bg-accent' : 'bg-line-strong')} />
+      <span className={cx('mt-[7px] h-[6px] w-[6px] shrink-0 rounded-full', row.level === 'red' ? 'bg-down' : row.level === 'yellow' ? 'bg-warn' : 'bg-line-strong')} />
       <span className="flex min-w-0 flex-col">
         <span className={cx(row.level === 'red' ? 'text-down' : 'text-fg')}>{row.text}</span>
         {row.also.map((t) => (
-          <span key={t} className="text-[11px] text-dim" data-testid="briefing-item-also">
+          <span key={t} className="text-[13px] text-muted" data-testid="briefing-item-also">
             {t}
           </span>
         ))}
@@ -708,22 +783,6 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
   }, [fleet, fi, containers, balances, cats, hidden, deliveries, ictjProblem, cargo, days, planned, future, watch, bankFiles, anomalies, returns])
 }
 
-/** Silver Bullet (D73, ICT): opened between 10:00 and 11:00 New York time – the briefing in three sentences. */
-function SilverBullet({ fleet, top }: { fleet: BridgeFleet; top: BriefingRow | null }) {
-  const bias = dailyBias(fleet)
-  const d = fleet.daily
-  // The most important alarm – the same the spoken briefing says (AP-16).
-  const first = top
-  return (
-    <div className="flex flex-col gap-0.5 border-l-2 border-accent pl-2 text-[11.5px]" data-testid="briefing-silver-bullet">
-      <span className="label text-accent">Silver Bullet · 10:00–11:00 NY</span>
-      <span>
-        {d ? `Na dziś ${zl(d.energy)}${d.cap ? ` (${CAP_REASON[d.cap.why]})` : ''}.` : 'Bez planu tego miesiąca.'} {bias ? `Daily Bias: ${BIAS_LABEL[bias]}.` : ''} {first ? first.text : 'Bez ostrzeżeń.'}
-      </span>
-    </div>
-  )
-}
-
 /** The envelopes; `month` – theirs: a click opens the envelope's operations (UX-34; `onOpen` – a detached window's). */
 function Envelopes({ rows, labels, elapsed, month, onOpen }: { rows: BridgeFleet['envelopes']; labels?: Record<string, string>; elapsed?: number; month?: string; onOpen?: (categoryId: string) => void }) {
   return rows.length ? <EnvelopeBars rows={rows} labels={labels} elapsed={elapsed} month={month} onOpen={onOpen} /> : <Empty>Bez kopert w planie tego miesiąca.</Empty>
@@ -750,22 +809,22 @@ function DetachedBriefing({ fleet, items, reports }: { fleet: BridgeFleet; items
         <ReportsLink count={reports} onOpen={emitTarget} />
         <SpeakButton onClick={say} />
       </div>
-      <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={emitTarget} />
+      <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={emitTarget} energy />
     </div>
   )
 }
 
 function Line({ metaphor, name, value, children, hint, testId }: { metaphor: string; name: string; value: ReactNode; children?: ReactNode; hint?: string; testId?: string }) {
   return (
-    <div className="flex flex-col gap-0.5" data-testid={testId}>
-      <div className="flex items-baseline gap-2">
+    <div className="flex flex-col gap-1 border-t border-line py-2.5 first:border-t-0 first:pt-0" data-testid={testId}>
+      <div className="flex flex-wrap items-baseline gap-x-3">
         {/* The metaphor's meaning on hover (F29, the glossary). */}
         <span className={cx('text-fg-strong', hint && 'cursor-help')} title={hint}>
           {metaphor}
         </span>
-        <span className="text-[11px] text-dim">· {name}</span>
-        <span className="num ml-auto text-fg-strong">{value}</span>
+        <span className="num ml-auto text-right font-semibold whitespace-nowrap text-fg-strong">{value}</span>
       </div>
+      <span className="text-[13px] text-muted">{name}</span>
       {children}
     </div>
   )
@@ -787,23 +846,23 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
   const lack = hull.target != null ? Math.max(0, hull.target - hull.amount) : 0
   const topUp = s.target != null ? Math.min(lack, s.over) : 0
   return (
-    <div className="flex flex-col gap-2 text-[12px]">
+    <div className="flex flex-col text-[14px]">
       <Line metaphor="Bufor płynności" name="na pensje" hint={glossaryOf('Bufor płynności')} value={<>{zl(s.amount)}{s.target != null && <span className="text-dim"> / {zl(s.target)}</span>}</>} testId="state-shields">
         <Meter value={s.amount} max={s.target} mark={s.min != null && s.target ? s.min / s.target : undefined} />
         {s.free > 0 && (
-          <span className="text-[11px] text-muted" data-testid="state-shields-free">
+          <span className="text-[12px] text-muted" data-testid="state-shields-free">
             wolne do decyzji: {zl(s.free)}
           </span>
         )}
         {s.free === 0 && s.over > 0 && (
-          <span className="text-[11px] text-muted" data-testid="state-shields-over">
+          <span className="text-[12px] text-muted" data-testid="state-shields-over">
             ponad cel bufora: {zl(s.over)} – {hull.target == null ? 'cel funduszu jeszcze nieznany (za krótka historia kosztów)' : 'fundusz niepełny'}
             {fleet.firewall ? ', nie do dopłaty XTB' : ''}
           </span>
         )}
         {/* DW.12 (AP-17): with the order off nothing checks a top-up – said where the money free to decide is. */}
         {!fleet.firewall && (
-          <span className="text-[11px] text-accent" data-testid="state-firewall-off">
+          <span className="text-[13px] text-warn" data-testid="state-firewall-off">
             Firewall wyłączony – dopłaty do XTB bez sprawdzania bufora i funduszu (Ustawienia → Rezerwy i limity).
           </span>
         )}
@@ -811,7 +870,7 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
       {/* „Energia miesiąca” (UX-33): beside „Energia dziś” of the briefing – which energy each is, today's said here too. */}
       <Line metaphor="Budżet miesiąca" name="pensja do wydania" hint={glossaryOf('Budżet miesiąca')} value={zl(fleet.energy)} testId="state-energy">
         {fleet.daily && (
-          <span className="text-[11px] text-muted" data-testid="state-energy-today">
+          <span className="text-[12px] text-muted" data-testid="state-energy-today">
             na dziś: {zl(fleet.daily.energy)}
           </span>
         )}
@@ -820,13 +879,13 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
         <Meter value={hull.amount} max={hull.target} />
         {/* Within 1 % of its target (T372): full for the firewall and „wolne do decyzji”. */}
         {lack > 0 && hullCountsFull(hull.amount, hull.target) && (
-          <span className="text-[11px] text-muted" data-testid="state-hull-tolerance">
+          <span className="text-[12px] text-muted" data-testid="state-hull-tolerance">
             brakuje {zl(lack)} – do {HULL_TOLERANCE_PCT}% celu liczy się jako pełny (firewall, wolne do decyzji)
           </span>
         )}
         {onTopUp && topUp > 0 && (
           <button
-            className="btn h-[22px] self-start"
+            className="btn self-start"
             onClick={() => onTopUp(topUp)}
             title="Przenosi nadwyżkę bufora ponad jego cel do funduszu awaryjnego – tyle, ile mu brakuje do celu (cel rośnie ze średnimi kosztami). Z „Cofnij”."
             data-testid="state-hull-topup"
@@ -835,7 +894,7 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           </button>
         )}
       </Line>
-      <div className="flex flex-wrap gap-x-3 text-[11px]">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line py-2.5 text-[13px]">
         <button type="button" className={cx('hover:text-fg-strong', why === 'targets' ? 'text-accent' : 'text-dim')} onClick={() => toggle('targets')} aria-expanded={why === 'targets'} data-testid="state-targets-why">
           skąd cele bufora i funduszu?
         </button>
@@ -869,30 +928,30 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           testId="state-to-dock"
         />
       )}
-      <div className="grid grid-cols-3 gap-2 border-t border-line pt-2">
+      <div className="mt-1 grid grid-cols-3 gap-3 border-t border-line pt-3">
         <button type="button" className="flex flex-col text-left hover:text-accent" onClick={() => toggle('range')} aria-expanded={why === 'range'} title={glossaryOf('Zasięg')} data-testid="state-range-why">
           <span className="label">Zasięg</span>
           <span className="num text-[14px] text-fg-strong" data-testid="state-range">
             {fmtRange(fleet.range)}
           </span>
-          <span className="text-[10.5px] text-dim">{fleet.debt > 0 ? '(bufor − dług + fundusz) / koszty' : '(bufor + fundusz) / koszty'}</span>
+          <span className="text-[12px] text-dim">{fleet.debt > 0 ? '(bufor − dług + fundusz) / koszty' : '(bufor + fundusz) / koszty'}</span>
         </button>
         {/* The ship's class is gone with the game (B3, T732): the average costs the range is counted by stay here. */}
         <div className="flex flex-col" data-testid="state-costs">
           <span className="label">Średnie koszty</span>
           <span className="num text-[14px] text-fg-strong">{fleet.costs.average != null ? zl(fleet.costs.average) : '—'}</span>
-          <span className="text-[10.5px] text-dim">miesięcznie</span>
+          <span className="text-[12px] text-dim">miesięcznie</span>
         </div>
         <button className="flex flex-col text-left hover:text-accent" onClick={() => onOpen('cargo')} title={glossaryOf('Udział stałych kosztów')}>
           <span className="label">Udział stałych kosztów</span>
           <span className={cx('num text-[14px]', fleet.cargo.over ? 'text-down' : 'text-fg-strong')}>{fleet.cargo.pct != null ? `${fleet.cargo.pct.toFixed(1).replace('.', ',')}%` : '—'}</span>
-          <span className="text-[10.5px] text-dim" data-testid="state-cargo">
+          <span className="text-[12px] text-dim" data-testid="state-cargo">
             stałe koszty {zl(fleet.cargo.monthly)}/mies. · limit {fleet.cargo.limitPct}%
           </span>
         </button>
       </div>
       {why === 'range' && <WhyList lines={rangeWhy(fleet)} testId="state-range-lines" />}
-      <div className="text-[11px] text-dim">Suma kont budżetu: {zl(fleet.total)}</div>
+      <div className="border-t border-line pt-2.5 text-[13px] text-muted">Suma kont budżetu: {zl(fleet.total)}</div>
     </div>
   )
 }
@@ -900,7 +959,7 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
 /** „Skąd ta liczba?” (F29): a number taken apart – lines one adds up, the result last; a note beside them in brackets. */
 function WhyList({ lines, testId }: { lines: readonly WhyLine[]; testId: string }) {
   return (
-    <div className="flex flex-col border-l-2 border-line-strong pl-2 text-[11.5px]" data-testid={testId}>
+    <div className="my-1 flex flex-col border-l-2 border-line-strong pl-3 text-[13px]" data-testid={testId}>
       {lines.map((l, i) => (
         <div key={i} className={cx('flex items-baseline gap-2', l.total ? 'mt-0.5 border-t border-line pt-0.5 text-fg-strong' : l.aside ? 'text-dim' : 'text-muted')} data-testid="why-line" data-aside={l.aside ? '' : undefined}>
           <span className="min-w-0 flex-1">{l.label}</span>
@@ -922,7 +981,7 @@ function Receivables({ fleet }: { fleet: FleetState }) {
   if (!people && !shown.length && r.total === 0) return null
   return (
     <Panel title="Rozliczenia z domownikami" testId="bridge-receivables">
-      <div className="flex flex-col gap-1 text-[12px]">
+      <div className="flex flex-col gap-1.5 text-[14px]">
         {shown.map((m) => (
           // Both at once (AF-16): an advance beside a debt is in the deposit too – the sum at the persons is the deposit.
           <div key={m.memberId} className="flex items-baseline gap-x-2 flex-wrap" data-testid="bridge-member">
@@ -930,13 +989,13 @@ function Receivables({ fleet }: { fleet: FleetState }) {
             <span className="flex min-w-0 flex-1 flex-col">
               {m.owed > 0 && (
                 <span className="flex items-baseline gap-2">
-                  <span className="text-[11px] text-dim">{`ma oddać${m.since ? ` · od ${m.since.slice(8, 10)}.${m.since.slice(5, 7)} (${countLabel(daysBetween(m.since, fleet.today), 'dzień', 'dni', 'dni')})` : ''}`}</span>
+                  <span className="text-[12px] text-dim">{`ma oddać${m.since ? ` · od ${m.since.slice(8, 10)}.${m.since.slice(5, 7)} (${countLabel(daysBetween(m.since, fleet.today), 'dzień', 'dni', 'dni')})` : ''}`}</span>
                   <span className="num ml-auto text-fg-strong">{zl(m.owed)}</span>
                 </span>
               )}
               {m.deposit > 0 && (
                 <span className="flex items-baseline gap-2" data-testid="bridge-member-deposit">
-                  <span className="text-[11px] text-dim">zaliczka – czeka na wydatki</span>
+                  <span className="text-[12px] text-dim">zaliczka – czeka na wydatki</span>
                   <span className="num ml-auto text-muted">{zl(m.deposit)}</span>
                 </span>
               )}
@@ -955,16 +1014,16 @@ function Receivables({ fleet }: { fleet: FleetState }) {
             <span className="num ml-auto">{zl(r.total - r.house)}</span>
           </div>
         )}
-        <button className="self-start text-[11.5px] text-accent hover:underline" onClick={() => openRefundables()}>
+        <button className="self-start text-[13px] text-accent hover:underline" onClick={() => openRefundables()}>
           wydatki domowników ›
         </button>
         {/* Only to a panel there (the loans given alone keep this one, Radar's is hidden – `settlementsShown`). */}
         {settlementsShown(r.members, members) && (
-          <button className="self-start text-[11.5px] text-accent hover:underline" onClick={() => openSettlements()} title="Nadchodzące: zakupy do oddania i zwroty każdej osoby" data-testid="bridge-settlements">
+          <button className="self-start text-[13px] text-accent hover:underline" onClick={() => openSettlements()} title="Nadchodzące: zakupy do oddania i zwroty każdej osoby" data-testid="bridge-settlements">
             rozlicz w Nadchodzących ›
           </button>
         )}
-        <p className="text-[11px] text-dim">Wpłata domownika najpierw wyrównuje to, co ma oddać; reszta to jego zaliczka albo przychód (Ustawienia → Domownicy).</p>
+        <p className="text-[12px] text-dim">Wpłata domownika najpierw wyrównuje to, co ma oddać; reszta to jego zaliczka albo przychód (Ustawienia → Domownicy).</p>
       </div>
     </Panel>
   )

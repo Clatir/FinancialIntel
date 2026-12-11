@@ -66,7 +66,7 @@ test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownicze
     // The ship's class is gone with the game's layer (B3, T732).
     await expect(page.locator('[title^="Klasa okrętu – "]')).toHaveCount(0)
     await expect(page.locator('[title^="Masa ładunku – "]').first()).toBeVisible()
-    await expect(page.getByTestId('bridge-bias')).toHaveAttribute('title', /^Daily Bias – Kierunek dnia/)
+    await expect(page.getByTestId('bridge-bias')).toHaveAttribute('title', /^Ocena dnia: dobry – /)
     // F1: the glossary of the ship, and the ICT terms apart, each in Polish.
     await page.keyboard.press('F1')
     await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Terminy ICT')

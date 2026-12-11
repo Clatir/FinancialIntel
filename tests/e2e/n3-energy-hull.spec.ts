@@ -56,7 +56,7 @@ test('AP-13: pensja częściowa – energia dziś 0,00 zł z dopiskiem na Mostku
     const lines = page.getByTestId('bridge-energy-lines')
     await expect(lines).toContainText('Budżet miesiąca (pensja do wydania) – pensja częściowa')
     await expect(lines.locator('[data-testid="why-line"]').last()).toHaveText(/Na dziś\s*0,00 zł/)
-    await expect(page.getByTestId('bridge-bias')).toContainText('Bearish')
+    await expect(page.getByTestId('bridge-bias')).toContainText('trudny')
 
     await page.getByTestId('nav-month').click()
     await expect(page.getByTestId('month-energy-today')).toHaveText('0,00 zł')

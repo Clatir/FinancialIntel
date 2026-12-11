@@ -106,7 +106,7 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
 
     // Plan miesiąca also shows the analyzed month in the Sankey header, and Debriefing remembers the selected month in the session.
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-prev').click()
+    await page.getByTestId('header-month-prev').click()
     const monthSankey = page.getByTestId('month-plan-sankey').getByTestId('reports-sankey')
     await expect(monthSankey.getByTestId('reports-sankey-title')).toHaveText(`Skąd i dokąd – ${monthLabel(last)}`)
     await page.keyboard.press('Control+0')

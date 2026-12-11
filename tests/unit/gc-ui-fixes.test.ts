@@ -178,8 +178,9 @@ describe('GC (T512–T518): interfejs, telefon, eksport i drobne', () => {
     const editor = read('src/renderer/features/operations/OperationEditor.tsx')
     expect(editor).not.toContain('isDraft || fresh')
 
-    const opsPage = read('src/renderer/features/operations/OperationsPage.tsx')
-    expect(opsPage).toMatch(/folderLocked[\s\S]{0,200}data-testid="operation-new"/)
+    // W3 (6a): „Nowa operacja” is the page bar's button on every screen – Operacje has none of its own.
+    const bar = read('src/renderer/app/PageBar.tsx')
+    expect(bar).toMatch(/readOnly[\s\S]{0,400}data-testid="header-new-operation"/)
 
     const listTools = read('src/renderer/features/operations/ListTools.tsx')
     expect(listTools).toContain('Ustaw filtr, aby zapisać widok')

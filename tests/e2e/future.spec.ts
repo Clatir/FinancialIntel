@@ -140,8 +140,10 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
     await page.keyboard.press('Control+4')
     await expect(page.getByTestId('page-month')).toBeVisible()
     const envelope = (name: string) => page.getByTestId('month-envelopes').locator(`[data-testid="envelope-state"][data-name="${name}"]`)
-    await expect(envelope('Dom')).toContainText('0,00 / 600,00 zł')
-    await expect(envelope('Zdrowie')).toContainText('450,00 / 300,00 zł')
+    await expect(envelope('Dom')).toContainText('z 600,00 zł')
+    await expect(envelope('Dom').getByTestId('envelope-left')).toHaveText('600,00 zł')
+    await expect(envelope('Zdrowie')).toContainText('z 300,00 zł')
+    await expect(envelope('Zdrowie').getByTestId('envelope-left')).toHaveText('−150,00 zł')
     await expect(page.getByTestId('month-envelope-extra')).toHaveText('+100,00')
 
     // The overrun covered from Dom's reserve – then „Cofnij”, then covered again.
@@ -151,13 +153,16 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
       await expect(dialog.getByTestId('cover-from')).toHaveValue(DOM)
       await expect(dialog.getByTestId('cover-amount')).toHaveValue('150,00')
       await dialog.getByTestId('cover-confirm').click()
-      await expect(envelope('Zdrowie')).toContainText('450,00 / 450,00 zł')
-      await expect(envelope('Dom')).toContainText('0,00 / 450,00 zł')
+      await expect(envelope('Zdrowie')).toContainText('z 450,00 zł')
+      await expect(envelope('Zdrowie').getByTestId('envelope-left')).toHaveText('0,00 zł')
+      await expect(envelope('Dom')).toContainText('z 450,00 zł')
+      await expect(envelope('Dom').getByTestId('envelope-left')).toHaveText('450,00 zł')
       await expect(envelope('Zdrowie').getByTestId('envelope-cover')).toHaveCount(0)
     }
     await cover()
     await page.getByRole('status').filter({ hasText: 'Koperta Zdrowie pokryta z Dom' }).getByTestId('toast-action').click()
-    await expect(envelope('Zdrowie')).toContainText('450,00 / 300,00 zł')
+    await expect(envelope('Zdrowie')).toContainText('z 300,00 zł')
+    await expect(envelope('Zdrowie').getByTestId('envelope-left')).toHaveText('−150,00 zł')
     await cover()
     await expect
       .poll(async () => (await records(dir, 'months')).filter((m) => m.month === month).flatMap((m) => (m.envelopeCovers as Array<Record<string, unknown>>).map((c) => [c.from, c.to, c.amount])))
@@ -172,7 +177,7 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
     await need.getByTestId('starmap-rate').getByRole('switch').click()
     await expect.poll(async () => (await records(dir, 'goals')).map((g) => g.rates)).toEqual([[{ from: next, until: null }]])
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-next').click()
+    await page.getByTestId('header-month-next').click()
     await expect(page.getByTestId('split-rates')).toContainText('1 000,00 zł')
     await expect(page.getByTestId('split-rates')).toContainText('gdy osłony i kadłub pełne')
 

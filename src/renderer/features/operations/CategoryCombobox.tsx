@@ -142,7 +142,7 @@ export function CategoryCombobox({
             return (
               <Fragment key={at(i)}>
                 {title && (
-                  <div className="px-2 pb-0.5 pt-1.5 text-[10.5px] uppercase tracking-wide text-dim" role="presentation" data-testid={testId ? `${testId}-section` : undefined}>
+                  <div className="px-2 pb-0.5 pt-1.5 text-[12px] text-dim" role="presentation" data-testid={testId ? `${testId}-section` : undefined}>
                     {title}
                   </div>
                 )}
@@ -156,7 +156,7 @@ export function CategoryCombobox({
                   data-active={i === active ? '1' : undefined}
                   data-testid={testId ? `${testId}-option` : undefined}
                   className={cx(
-                    'flex h-[24px] cursor-pointer items-center truncate px-2',
+                    'flex h-8 cursor-pointer items-center truncate px-2',
                     e.section === 'tree' && !e.main && !typing && 'pl-5',
                     e.section === 'tree' && e.main && !typing && 'font-semibold text-fg-strong',
                     e.section === 'empty' && 'text-muted',

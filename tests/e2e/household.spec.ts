@@ -94,7 +94,7 @@ test('Domownicy (D80): osoba w ustawieniach, wydatek „finansuje”, wpłata z 
     await expect.poll(async () => (await operations(dir)).filter((t) => t.counterparty === 'Lidl').map((t) => [t.amount, t.refundable, t.memberId])).toEqual([[-zl(300), true, TATA]])
 
     // His transfer pays back what he owes first; the rest – this time – his advance (the deposit, not my money).
-    await page.getByTestId('operation-new').click()
+    await page.getByTestId('header-new-operation').click()
     await page.getByRole('radio', { name: 'Wpływ' }).click()
     await typeAmount(page, 'operation-amount', '500')
     await page.getByTestId('operation-counterparty').fill('PIOTR TESTOWY')

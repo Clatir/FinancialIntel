@@ -24,6 +24,16 @@ paths:
   okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`header-new-operation`); ekran nie rysuje własnego
   `<h1>`. Panele: karta z linią i promieniem 8 px, odstęp 24 px (siatki `data-columns` z bokami 32 px). Ostrzeżenie –
   `warn`, nigdy akcent (akcent = wpływ, wybór, główny przycisk).
+- Ekrany 6a (W3, T752–T757): **Pulpit** – pas „Na dziś zostało” (`DayStrip`, `bg-tint`, liczba 32 px; `bridge-energy`, `bridge-month-today`),
+  `MonthBar`, koperty jako kafle (`EnvelopeBars`: reszta z limitu, pasek 4 px bez znaczników, „+X zł ponad tempo” w `warn`),
+  kolumna „Do zrobienia (N)” (panel o nazwie `Podsumowanie dnia`), Stan budżetu, Konta; tytułu i „Nowa operacja” ekran nie rysuje.
+  **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia
+  (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca
+  – tylko pasek, `header-month-*`), lista nadal wirtualna (wiersz 45 px, `ROW`), kolumny w kolejności 6a (kategoria przed kontem),
+  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). **Plan miesiąca** –
+  miesiąc w pasku przez `useHeaderMonth` (telefon, bez paska, zostaje przy własnym przełączniku `month-prev` / `month-next`),
+  podpowiedź `month-cover-hint` otwiera to samo okno „Pokryj…” co koperta. Kontrolki 32 px (bez `h-[22px]` / `h-[24px]` / `h-[26px]`),
+  teksty 12 / 13 / 14 px, bez wersalików; ostrzeżenia w `warn`, przekroczenia w `down`.
 - Metafora zawsze z prawdziwą nazwą i kwotą obok („Osłony · bufor 8 640 zł”).
 - Nowy wpis jest szkicem do pierwszej edycji; opuszczenie ekranu nigdy nie gubi zmian. Sklepy w `store/` (zustand,
   autozapis jak ICTTJ), ekrany w `features/<ekran>/`.

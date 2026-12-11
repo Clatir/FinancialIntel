@@ -38,7 +38,7 @@ export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: strin
       <button
         ref={button}
         type="button"
-        className="btn h-[24px] shrink-0"
+        className="btn shrink-0"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -89,7 +89,7 @@ export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: strin
                 type="button"
                 role="menuitem"
                 title={it.hint}
-                className="flex h-[26px] w-full items-center px-2 text-left text-fg outline-none hover:bg-hover focus:bg-hover"
+                className="flex h-8 w-full items-center px-2 text-left text-fg outline-none hover:bg-hover focus:bg-hover"
                 onClick={() => {
                   close(false)
                   it.run()

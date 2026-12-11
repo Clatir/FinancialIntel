@@ -91,7 +91,7 @@ export function ForeignField({
   if (!value && !open)
     return (
       // Out of the Tab order (AP-34, AP-20): from the amount to the counterparty in one Tab – a click opens it.
-      <button type="button" tabIndex={-1} className="mt-0.5 block text-[11.5px] text-accent hover:underline disabled:opacity-50" disabled={disabled} onClick={() => onOpen(true)} data-testid={`${testId}-open`}>
+      <button type="button" tabIndex={-1} className="mt-0.5 block text-[13px] text-accent hover:underline disabled:opacity-50" disabled={disabled} onClick={() => onOpen(true)} data-testid={`${testId}-open`}>
         + kwota w walucie
       </button>
     )
@@ -129,7 +129,7 @@ export function ForeignField({
           <IconClose size={12} />
         </button>
       </div>
-      <span className="text-[11px] text-muted" data-testid={`${testId}-rate`}>
+      <span className="text-[12px] text-muted" data-testid={`${testId}-rate`}>
         {value ? rateText(pln, value) || 'kurs – po wpisaniu kwoty w złotych' : 'tylko informacja – budżet liczy złote'}
       </span>
       <CurrencyList />
