@@ -71,6 +71,14 @@ describe('checkPhoneBundle (the built web app, minified)', () => {
     // lightweight-charts minified (1.24.0, T608): a division by a variable named `v` after a parenthesis.
     expect(checkPhoneBundle('M=k===this.nM.length-1?Math.ceil((x-b)*v)/v:Math.round(j.F_()*y*v)/v,N=Math.max(M,2)')).toEqual([])
   })
+
+  it('a text of base64 data is not code (the recognition’s WebAssembly in its script, 1.26.0 – T789)', () => {
+    const wasm = `"AGFzbQ${'A'.repeat(1000)}+/38/v"`
+    expect(checkPhoneBundle(`wa??=Ga(${wasm});`)).toEqual([])
+    // The code around the data is still checked, and a short text is not taken for data.
+    expect(checkPhoneBundle(`wa??=Ga(${wasm});var r=/[a-z]/v;`)).toHaveLength(1)
+    expect(checkPhoneBundle('var a="x+/38/v";')).toHaveLength(1)
+  })
 })
 
 describe('checkTree', () => {

@@ -78,8 +78,18 @@ export function checkPhoneSyntax(text) {
   return problems
 }
 
-/** The built web app (minified by esbuild – its comments are gone but legal notes, so nothing is cut). */
-export function checkPhoneBundle(text) {
+/**
+ * A long text of base64 only – data in the code, not code: WebAssembly built into a script (the recognition's core,
+ * `out/mobile/ocr/tesseract-core-*.wasm.js` – T789). Its `+/38/v` would look like a literal with the flag `v`.
+ */
+const BASE64_TEXT = /(["'`])[A-Za-z0-9+/=]{1000,}\1/g
+
+/**
+ * The built web app (minified by esbuild – its comments are gone but legal notes, so nothing is cut) and the scripts the
+ * build copies as they are (`ocr/`); texts of base64 data are skipped.
+ */
+export function checkPhoneBundle(code) {
+  const text = code.replace(BASE64_TEXT, '""')
   const problems = []
   if (LOOKBEHIND.test(text)) problems.push(`${LOOKBEHIND_TEXT} – w zbudowanym kodzie (także biblioteki)`)
   if (hasFlagV(text)) problems.push(`${FLAG_V_TEXT} – w zbudowanym kodzie (także biblioteki)`)
@@ -138,7 +148,9 @@ function selfTest() {
     [checkPhoneBundle('var g="**/*.json",r=/[a-z]/v;var c="*/";').length === 1, 'zbudowany: flaga v za tekstem z /*'],
     [checkPhoneBundle('var a=(b+c)/d/e,f=/(?<n>x)/u,g=/a/gimsuy;').length === 0, 'zbudowany: ok (dzielenie, grupa nazwana, inne flagi)'],
     [checkPhoneBundle('M=k?Math.ceil((x-b)*v)/v:Math.round(j.F_()*y*v)/v,N=1').length === 0, 'zbudowany: ok (dzielenie przez v za nawiasem)'],
-    [checkPhoneBundle('while(i--)if(a)/[a-z]/v.test(b)&&c()').length === 1, 'zbudowany: flaga v za if(…)']
+    [checkPhoneBundle('while(i--)if(a)/[a-z]/v.test(b)&&c()').length === 1, 'zbudowany: flaga v za if(…)'],
+    [checkPhoneBundle(`wa=Ga("AGFzbQ${'A'.repeat(1000)}+/38/v");`).length === 0, 'zbudowany: ok (dane base64 w tekście)'],
+    [checkPhoneBundle(`wa=Ga("AGFzbQ${'A'.repeat(1000)}");var r=/[a-z]/v;`).length === 1, 'zbudowany: flaga v za danymi base64']
   ]
   const failed = cases.filter(([ok]) => !ok).map(([, name]) => name)
   if (failed.length) {

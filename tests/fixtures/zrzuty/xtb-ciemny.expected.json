@@ -1,0 +1,60 @@
+{
+  "today": "2026-11-21",
+  "source": "xtb",
+  "rows": [
+    {
+      "date": "2026-11-20",
+      "time": "14:03",
+      "name": "Kawiarnia Ziarno",
+      "amount": -2499,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-20",
+      "time": "08:15",
+      "name": "Bilet ZTM",
+      "amount": -440,
+      "category": "",
+      "cancelled": true,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-20",
+      "time": "07:52",
+      "name": "Apteka Pod Lipą",
+      "amount": -3850,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-19",
+      "time": "18:40",
+      "name": "Piekarnia Kłos",
+      "amount": -1230,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-19",
+      "time": "17:21",
+      "name": "Sklep Pod Wierzbą",
+      "amount": -15607,
+      "category": "",
+      "cancelled": true,
+      "doubt": null
+    },
+    {
+      "date": "2026-11-19",
+      "time": "09:05",
+      "name": "Wpłata od Jana",
+      "amount": 15000,
+      "category": "",
+      "cancelled": false,
+      "doubt": null
+    }
+  ]
+}
