@@ -95,7 +95,7 @@ export function IctjTab() {
           </div>
           <p className="text-[12px] text-dim">
             Ustawienie tego komputera. FI czyta tylko wypłaty (z pulą) i dopłaty do konta maklerskiego oraz cele prognoz – nic tam nie zapisuje, a w ICTTJ nic się nie
-            zmienia. Każda wypłata dokuje najwyżej raz, także z drugiego komputera.
+            zmienia. Każdą wypłatę dzielisz najwyżej raz, także z drugiego komputera.
           </p>
         </div>
       </Panel>

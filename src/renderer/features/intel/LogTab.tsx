@@ -26,7 +26,7 @@ export function LogTab({ fleet, settings, period }: { fleet: FleetState; setting
   const logWritten = useMemo(() => (months.length ? logEntries(transactions, `${months[0]}-01`, today, LOG_SHOWN) : { entries: [], total: 0 }), [transactions, months, today])
   return (
     <div className="max-w-[964px] px-8 pb-6">
-      <Panel title="Plan czy impuls" name="Dziennik zakupów" testId="intel-log">
+      <Panel title="Plan czy impuls" name="Plan czy impuls" testId="intel-log">
         <table className="w-full text-[12px]">
           <thead>
             <tr className="text-dim">

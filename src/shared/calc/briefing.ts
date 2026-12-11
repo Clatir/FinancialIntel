@@ -189,12 +189,6 @@ export function confirmationsOf(accounts: readonly Pick<Account, 'id' | 'name' |
   return accounts.filter((a) => !a.archived && a.kind !== 'cash').map((a) => ({ accountId: a.id, name: a.name, last: lastConfirmation(a.id, balances)?.date ?? null }))
 }
 
-/** Silver Bullet (D73): the briefing opened between 10:00 and 11:00 New York time comes short. */
-export function silverBullet(now: Date | string = new Date()): boolean {
-  const dt = (typeof now === 'string' ? DateTime.fromISO(now) : DateTime.fromJSDate(now)).setZone('America/New_York')
-  return dt.isValid && dt.hour === 10
-}
-
 /** PIT-38 is announced from 14 days before its deadline (like an asteroid). */
 export const PIT38_DAYS = 14
 

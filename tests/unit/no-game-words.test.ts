@@ -34,28 +34,7 @@ const EXCLUDED = ['src/shared/calc/game.ts', 'src/renderer/store/game.ts']
  * Files W3 (Pulpit, Operacje, Plan miesiąca) and W4 (the other screens) rewrite in the same group – their words are
  * theirs to change. Left empty when the groups are merged; the session that merges them deletes the entries here.
  */
-const PENDING_W3_W4: string[] = [
-  'src/renderer/features/bridge/BridgePage.tsx',
-  'src/renderer/features/dock/DockPanel.tsx',
-  'src/renderer/features/dock/DockingDialog.tsx',
-  'src/renderer/features/dock/actions.ts',
-  'src/renderer/features/intel/Drill.tsx',
-  'src/renderer/features/intel/IntelPage.tsx',
-  'src/renderer/features/intel/LogTab.tsx',
-  'src/renderer/features/intel/SpendingTab.tsx',
-  'src/renderer/features/intel/StructureTab.tsx',
-  'src/renderer/features/intel/charts.tsx',
-  'src/renderer/features/intel/tabs.ts',
-  'src/renderer/features/month/MonthPage.tsx',
-  'src/renderer/features/operations/OperationEditor.tsx',
-  'src/renderer/features/operations/OperationsPage.tsx',
-  'src/renderer/features/radar/RadarPage.tsx',
-  'src/renderer/features/reports/ReportsPage.tsx',
-  'src/renderer/features/screens/pages.tsx',
-  'src/renderer/features/settings/IctjTab.tsx',
-  'src/renderer/features/settings/MachineTabs.tsx',
-  'src/renderer/features/starmap/StarMapPage.tsx'
-]
+const PENDING_W3_W4: string[] = []
 
 /**
  * Labels of the switched-off game's records (D113: its data stays in the folder, its engine in `calc/game.ts`): the merge

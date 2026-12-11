@@ -38,7 +38,7 @@ export function walletOperation(d: Delivery, now: string): Transaction {
     amount: d.direction === 'in' ? d.amount : -d.amount,
     counterparty: 'XTB',
     // The names of the docking window and the bridge (N43).
-    title: d.direction === 'in' ? `Wypłata z ICTTJ${pool}` : `Zwrot do masy z ICTTJ${pool}`,
+    title: d.direction === 'in' ? `Wypłata z ICTTJ${pool}` : `Dopłata do konta maklerskiego z ICTTJ${pool}`,
     note: d.entry?.note ?? ''
   })
 }

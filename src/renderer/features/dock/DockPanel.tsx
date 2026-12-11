@@ -95,7 +95,7 @@ function DeliveryRow({ d }: { d: Delivery }) {
   const compact = useContext(CompactContext)
   const readOnly = useFolderLocked()
   const tap = useTapOnce()
-  const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Zwrot do masy') : 'Wpływ z XTB'
+  const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego') : 'Wpływ z XTB'
   const detail = d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : d.missingEntry ? 'bez wpisu w ICTTJ' : ''
   // One day of a delivery (MO.7): its money's in the bank, as „ostatnia dostawa” says – the entry's in the hint.
   const date = (

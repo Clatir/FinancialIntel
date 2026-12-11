@@ -195,7 +195,7 @@ function WatchReport() {
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col">
-        <Panel title="Kiedy wydajesz najwięcej" name="Killzone tygodnia" testId="reports-watch-killzone">
+        <Panel title="Kiedy wydajesz najwięcej" name="Kiedy wydajesz najwięcej" testId="reports-watch-killzone">
           <span className="text-[12px]">
             {top
               ? `${WEEKDAY_PL[top.weekday]} ${String(top.hour).padStart(2, '0')}:00–${String(top.hour + 1).padStart(2, '0')}:00 – ${zl(top.cost)} (${top.count} zak.)`

@@ -179,7 +179,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
       <Field
         label="Minimalny bufor (pensje)"
         labelWidth={labelWidth}
-        hint={orders.minShieldSalaries > layers.shieldSalaries - 1 ? 'Minimum blisko celu bufora – po każdej pensji bufor może spaść poniżej minimum (alert, Bearish).' : 'Bufor płynności poniżej tego minimum – alert.'}
+        hint={orders.minShieldSalaries > layers.shieldSalaries - 1 ? 'Minimum blisko celu bufora – po każdej pensji bufor może spaść poniżej minimum (alert, ocena dnia „trudny”).' : 'Bufor płynności poniżej tego minimum – alert.'}
       >
         <NumberField
           className="w-[80px]"

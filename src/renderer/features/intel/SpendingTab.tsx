@@ -76,7 +76,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
           <SpendingTable months={months} spending={spending} max={maxSpend} />
         </Panel>
         <TargetsPanel from={`${months[0] ?? month}-01`} to={today} aliases={settings.import.aliases} />
-        <Panel title="Kiedy wydajesz najwięcej" name="Killzones wydatków" testId="intel-killzones-panel">
+        <Panel title="Kiedy wydajesz najwięcej" name="Kiedy wydajesz najwięcej" testId="intel-killzones-panel">
           {!killzones || !killzones.withTime ? (
             <Empty>Brak zakupów z godziną w tym okresie – godzinę mają wpisy z szybkiego wpisu i Operacji (import z mBanku jej nie ma).</Empty>
           ) : (
@@ -118,7 +118,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col">
-        <Panel title={`Plan a wykonanie – ${monthLabel(fvgOf)}`} name="FVG kopert" testId="intel-fvg">
+        <Panel title={`Plan a wykonanie – ${monthLabel(fvgOf)}`} name="Plan a wykonanie" testId="intel-fvg">
           <div className="flex flex-col gap-1.5 text-[12px]">
             <select className="input self-start" value={fvgOf} onChange={(e) => setFvgMonth(e.currentTarget.value)} aria-label="Miesiąc planu" data-testid="intel-fvg-month">
               {fvgMonths.map((m) => (
