@@ -42,15 +42,46 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await openIntel(page, 'structure')
     await expect.poll(async () => Number(await page.getByTestId('intel-wealth-chart').getAttribute('data-points'))).toBeGreaterThan(10)
-    await expect(page.getByTestId('intel-wealth-legend')).toContainText('przerywana')
+    // D119: the legend names the lines (the second one muted, not dashed); no list of events, no „Struktura” and „Szczyt”.
+    await expect(page.getByTestId('intel-wealth-legend')).toContainText('Rezerwy netto')
+    await expect(page.getByTestId('intel-wealth-legend')).toContainText('spadek od szczytu')
+    await expect(page.getByTestId('intel-marks')).toHaveCount(0)
+    await expect(page.getByTestId('intel-trend')).toHaveCount(0)
+    await expect(page.getByTestId('intel-wealth-change')).toContainText('zł')
+    await expect(page.getByTestId('intel-wealth-drop-max')).toBeVisible()
+    // The SVG chart: the first month's label stands whole inside the chart, the axis' words are 12 px, the hover says a week.
+    const chartBox = (await page.getByTestId('intel-wealth-chart').boundingBox())!
+    const firstMonth = (await page.getByTestId('intel-wealth-month').first().boundingBox())!
+    expect(firstMonth.x).toBeGreaterThanOrEqual(chartBox.x - 0.5)
+    expect(await page.getByTestId('intel-wealth-chart').locator('svg text').first().evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).fontSize)).toBe('12px')
+    await page.mouse.move(chartBox.x + chartBox.width * 0.4, chartBox.y + chartBox.height * 0.4)
+    await expect(page.getByTestId('intel-wealth-bubble')).toContainText('tydzień do')
+    await expect(page.getByTestId('intel-wealth-cursor')).toHaveCount(1)
+    await page.mouse.move(5, 5)
+    await expect(page.getByTestId('intel-wealth-bubble')).toHaveCount(0)
     await intelTab(page, 'spending')
     await expect(page.getByTestId('killzone-cell').first()).toBeVisible()
     await expect(page.getByTestId('intel-killzones-legend')).toBeVisible()
+    // W2 (D119): the cells on the ramp of 5 greens – every purchase is at 19, the dearest cells take the darkest step; the words
+    // under the map name it; an empty cell is the colour of a selected row, with no outline.
+    await expect(page.getByTestId('intel-killzones-top')).toHaveText(/^najwięcej: \S+ 19–20$/)
+    const cell = page.getByTestId('killzone-cell').first()
+    await expect(cell).toHaveAttribute('data-hour', '19')
+    await expect(page.locator('[data-testid="killzone-cell"][fill="#1F6B4A"]').first()).toBeVisible()
+    await expect(cell).toHaveAttribute('rx', '4')
+    const emptyCell = page.locator('[data-testid="intel-killzones"] rect:not([data-testid])').first()
+    await expect(emptyCell).toHaveAttribute('fill', '#F1EEE6')
+    await expect(emptyCell).not.toHaveAttribute('stroke', /.+/)
     await expect(page.getByTestId('intel-order-block')).toContainText('Stałe koszty')
     await page.getByTestId('intel-fvg-month').selectOption(last)
     await expect(page.locator('[data-testid="intel-fvg-row"]', { hasText: 'Auto' })).toContainText('−300,00 zł')
     await intelTab(page, 'forecasts')
-    await expect(page.getByTestId('intel-range-text')).toContainText('Bez żadnej wypłaty')
+    await expect(page.getByTestId('intel-range-text')).toContainText('Bez żadnej wypłaty starczy na')
+    // W2: the bars 8 px, the month with nothing left says „0,00 zł” in the minus colour.
+    const rows = page.getByTestId('intel-range-row')
+    await expect(rows.last().getByTestId('intel-range-amount')).toHaveText('0,00 zł')
+    await expect(rows.last().getByTestId('intel-range-amount')).toHaveClass(/text-down/)
+    expect((await rows.first().getByTestId('intel-range-bar').locator('..').boundingBox())!.height).toBe(8)
     await intelTab(page, 'log')
     await expect(page.getByTestId('intel-log-row').first()).toBeVisible()
 

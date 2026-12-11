@@ -670,3 +670,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   plan (`syncPicks` – po `planScreen`, po każdej zmianie `useImport.plan`; `planned.ids` – wiersz listy wiersza planu).
   Plany listy telefonu bez migawki N12 (`loadScreenFile(…, { quiet })`), „Odrzuć” = `discardScreenImport` (bez „Cofnij”);
   komputer bez zmian. `ImportDone.created` – „bez kategorii” na telefonie z utworzonych operacji (też bez paczki).
+- **T820** (1.26.0, D119) Wykresy jako własne SVG: szerokość z `ResizeObserver` (`components/chart/useChartSize.ts`),
+  napisy 12 px / 11 px telefon, nigdy `viewBox` skalujący tekst; prymitywy i skale w `components/chart/`; tokeny
+  `ChartColors` (`series`, `fill`, `context`, `wash`, `ramp`…) z `THEME_TOKENS`. `lightweight-charts` usunięty.
+- **T828** (1.26.0) Prognoza: addytywne `Forecast.monthsNet` (ta sama formuła co `ForecastYear.net`, ostatni miesiąc roku =
+  `net`) i `Forecast.purchases` (miesiąc zakupu celu z terminem wg T498, kwota = cel) – liczby silnika bez zmian.
+- **T830** (1.26.0) Mapa „Kiedy wydajesz”: kroki rampy z kwartyli kosztów komórek, najdroższa – krok 4; telefon – pory
+  dnia po 3 h w poprzek, dni w dół, komórka ≥ 44 × 44 px (kolumna 00–06 tylko z zakupami nocnymi – wtedy mapa przewija się w bok), wybór pory = zakres godzin (`d:h-h2`).
+- **T836** (1.26.0) Test okna 1100 × 680 (`operations-bulk-menu.spec.ts`) przewija ostatni wiersz na środek listy przed
+  prawym klikiem – wieczorem baner przypomnienia spycha go pod stopkę sum (test zależny od pory dnia, czerwony też na `main`); po przewinięciu czeka dwie klatki, bo menu zamyka się na zdarzenie przewinięcia.
+- **T837** (1.26.0) `inFakeTime` w `tests/mobile/phone.test.ts` po wyczerpaniu budżetu daje jeszcze do 20 prawdziwych obrotów pętli (bez przesuwania zegara) – praca poza zegarem (IndexedDB) kończyła się tuż po budżecie na Node 26 w CI; granica czasu testu bez zmian.

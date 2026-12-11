@@ -25,7 +25,7 @@ import { KillzoneMap } from './charts'
 import { ComparisonPanel, SpendingTable, TargetsPanel } from './Drill'
 import { ExpeditionsPanel } from './Expeditions'
 import { InflationPanel } from './Inflation'
-import { killzoneOperations } from './killzoneDrill'
+import { killzoneOperations, parseSelection, selectionKey } from './killzoneDrill'
 import { periodMonths, type Period } from './tabs'
 
 const DAY_NAME = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela']
@@ -64,12 +64,13 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
   const fvgMonths = monthRange(fleet.start ? fleet.start.slice(0, 7) : month, month)
     .reverse()
     .slice(0, 12)
+  // The chosen cell: one hour, or – on the phone – a part of the day (its hours, W2 T830).
+  const picked = parseSelection(cell)
   const cellOps = useMemo(() => {
-    if (!cell || !months.length) return []
-    const [d, h] = cell.split(':').map(Number)
-    return killzoneOperations(transactions, `${months[0]}-01`, today, d!, h!)
+    const p = parseSelection(cell)
+    if (!p || !months.length) return []
+    return killzoneOperations(transactions, `${months[0]}-01`, today, p.weekday, p.hour, p.lastHour)
   }, [cell, transactions, months, today])
-  const [cellDay, cellHour] = cell ? cell.split(':').map(Number) : [0, 0]
   return (
     <Columns id="intel-spending" tracks={['minmax(460px,3fr)', 'minmax(360px,2fr)']} className="grid min-h-full items-start">
       <div className="flex min-w-0 flex-col">
@@ -82,7 +83,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
             <Empty>Brak zakupów z godziną w tym okresie – godzinę mają wpisy z szybkiego wpisu i Operacji (import z mBanku jej nie ma).</Empty>
           ) : (
             <div className="flex flex-col gap-1.5 text-[12px]">
-              <KillzoneMap cells={killzones.cells} selected={cell} onCell={(d, h) => setCell((c) => (c === `${d}:${h}` ? null : `${d}:${h}`))} />
+              <KillzoneMap cells={killzones.cells} selected={cell} onCell={(d, h, last) => setCell((c) => (c === selectionKey(d, h, last) ? null : selectionKey(d, h, last)))} />
               <span className="text-[12px] text-dim">
                 Zakupy z godziną: {killzones.withTime}, bez godziny: {killzones.withoutTime}. {killzoneNote(Number(period), null)}
               </span>
@@ -90,8 +91,8 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
               {cell && (
                 <div className="flex flex-col border-t border-line pt-1 text-[12px]" data-testid="intel-killzone-ops" data-cell={cell}>
                   <span className="label pb-0.5">
-                    {DAY_NAME[cellDay! - 1]} {String(cellHour).padStart(2, '0')}
-                    :00–{String(cellHour! + 1).padStart(2, '0')}:00
+                    {DAY_NAME[picked!.weekday - 1]} {String(picked!.hour).padStart(2, '0')}
+                    :00–{String(picked!.lastHour + 1).padStart(2, '0')}:00
                   </span>
                   {cellOps.slice(0, CELL_SHOWN).map((t) => (
                     <button

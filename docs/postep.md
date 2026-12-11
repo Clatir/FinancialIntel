@@ -5,7 +5,7 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (11.12.2026):** w toku grupa **1.26.0** – import ze zrzutu ekranu (niżej). Wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
+**Stan (11.12.2026):** grupa **1.26.0** w PR #92 – import ze zrzutu ekranu (D118) i wykresy 6a (D119, z PR #91 – numery wykresów przesunięte: D118→D119, T780–T799→T820–T839); wpisy niżej; wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
 `postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
@@ -84,6 +84,41 @@ cancelled; doubt: 'amount' | 'date' | 'name' | null; text (wiersz z OCR) }`; `Sc
   z innego komputera (T813). **Do sprawdzenia na prawdziwym iPhonie:** pracownik Tesseracta z `capacitor://`, pamięć,
   wybór zdjęcia (HEIC).
 
+## Grupa 1.26.0 – wykresy w stylu 6a (D119, T820–T839) – PR
+
+**Przed grupą.** (1) Użytkownik 11.12: wszystkie wykresy „nieprofesjonalne, jak przeportowane ze starego wyglądu”;
+wybrał wariant A „Jedna zieleń” (D119). Wzór: `/mnt/project-files/redesign/wykresy/` – `propozycja-wykresow.md`,
+`zrzuty/wykresy-A-*.png`, `html/wykresy-A-*.html`, generator `gen_wykresy.py` (geometria i kolory); obecny stan: `przed/`.
+(2) Rozstrzygnięte wg rekomendacji (autonomia): lista zdarzeń pod krzywą majątku znika – kropki nowych szczytów na linii
+i podpis największego spadku; bez przełącznika „bez zakupów celów”. (3) Nic do przygotowania. (4) Tabela niżej.
+Gałąź `claude/project-thread-sle161` (wymóg środowiska), jedna wersja **1.26.0**, jedno CI.
+
+| Krok | Zakres | Wykonawca · przegląd | T | Czas |
+| --- | --- | --- | --- | --- |
+| W1 | Tokeny wykresów + prymitywy SVG (`components/chart/`), Majątek: Pulpit (naprawa osi) i Analizy → Struktura, telefon (odczyt palcem) | `wykonawca-sonnet` high · R1 high | T820–T827 | 1,5 h |
+| W2 | Prognoza wieloletnia (miesiące, znaczniki zakupów, podpisy końców), Kiedy wydajesz (rampa, telefon – pory dnia), Prognoza zasięgu, Przepływ (kolory) | `wykonawca-sonnet` high · R1 high | T828–T835 | 1,5 h |
+| W3 | Testy, `/code-review` high, zrzuty przed/po, CHANGELOG, wersja, PR | sesja główna Opus 5.5 · high | T836–T839 | 1 h |
+
+### Wpis grupy 1.26.0
+- **Zrobione:** W1 (`032f594`, Sonnet 5.5 · high) – tokeny i prymitywy `components/chart/`, krzywa majątku i Pulpit na
+  SVG, `lightweight-charts` usunięty; W2 (`78b53d2`, Sonnet 5.5 · high) – prognoza wieloletnia miesięcznie z zakupami
+  celów (`Forecast.monthsNet`, `purchases` – T828), mapa z rampą i porami dnia (T830), zasięg, kolory Sankeya; sesja
+  główna – wersja, CHANGELOG, D119, T820/T828/T830, notatka mapy bez „killzone” (D117), poprawki przeglądu.
+- **Testy:** `npm test` 307 plików / 3188 testów; typecheck, build, `check-context`; E2E komputera 181/182 – pada
+  `operations-bulk-menu.spec.ts:333` (okno 1100 × 680), tak samo na czystym `main` w tym środowisku (Linux, Node 22) –
+  nie od tej grupy: wieczorem (ok. 20–24) baner „Wieczorne dopisanie” spycha ostatni wiersz pod stopkę listy i prawy
+  klik trafia w stopkę; test przewija wiersz na środek (T836); E2E telefonu 61 + 9 pominiętych.
+- **Przegląd:** R1 high (całość main...HEAD): 7 uwag – important 3 · nit 4; poprawione 5 (hover prognozy po zmianie lat,
+  „0 zł” przy ukrytych kwotach, mapa telefonu 44 × 44 – pory w poprzek, dni w dół; kolor zmiany przy ukrytych kwotach),
+  na później 2. R2 high (poprawki): 5 uwag – important 1 · nit 3 · pre_existing 1; poprawione wszystkie (noc → 7 kolumn
+  ≥ 46 px z przewijaniem, `mapPitch` z testem; hover zerowany po zmianie lat; komentarze, T830; zero bez koloru).
+- **Czas:** ok. 1,5 h (wykonawcy ~45 min, reszta sesja główna).
+- **Uwagi na później:** znacznik „kupują później/wcześniej” łączy cele z jednego miesiąca (kierunek z pierwszego);
+  `purchasesIn` grupuje po nazwie celu zamiast `goalId`; podpis największego spadku bez przesunięcia nad punkt przy dnie
+  osi; Przepływ w wąskiej kolumnie (≤ 440 px) nadal przewija się w bok (propozycja: etykiety w dwóch wierszach);
+  podpis spadku tylko z datą (przyczyna – najdroższa operacja tygodnia – wymaga nowej logiki).
+
+
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
 - Wieloagentowy przegląd komputera i telefonu (16 recenzentów, 6 weryfikatorów, nadzór Fable): **`docs/przeglad-1.24.0.md`**
@@ -137,36 +172,6 @@ Opisy: `docs/przeglad-1.24.0/obszary/{C,M,R2,Z}.md`. Drzewa od gałęzi G5; PR b
   `/c/CC-Projekty/RegulatedDay/.tools/node-v24.21.0-win-x64`).
 - **iPhone iD / iE** – wydane w 1.23.0 i 1.24.0 (D108, D109); uwagi na później – wpisy grup w archiwum.
 - Odrzucone (D88): F32, F38, F39, F41, F43.
-
-## Oszczędzanie tokenów 2 (D107, 30.11.2026) – bez wersji, bez CHANGELOG
-Jakość ma pierwszeństwo: testy, CI, przeglądy (rundy, poziomy, progi), modele i kod aplikacji bez zmian.
-
-| # | Krok | Zakres | Model · thinking | Czas | Stan |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Rejestr T w plikach zakresów + sprawdzanie numerów (T562) | `docs/decyzje-techniczne*.md`, `check-context.mjs` | Opus 5.5 · high | 15 min | ✅ 30.11 |
-| 2 | Hook `read-guard` + test (T563) | `.claude/hooks/`, `settings.json`, `tests/unit/read-guard.test.ts` | Opus 5.5 · high | 15 min | ✅ 30.11 |
-| 3–5 | Skill `etap` raz na sesję, `npm ci` z flagami (T564), pomiar przeglądów (T565), D107 | CLAUDE.md, skill, agenci, reguły, `docs/pomiar-przegladow.md` | Opus 5.5 · high (dane: Haiku) | 15 min | ✅ 30.11 |
-| 6 | `check-context`, testy, `/code-review` medium, PR, CI, scalenie | zamknięcie | Opus 5.5 · high | 15 min + CI | ✅ 30.11 (PR, CI) |
-
-- Rejestr: T1–T249 145 KB, T250–T399 175 KB, T400–T561 146 KB, bieżący 3 KB (był 464 KB). Treść bez zmian (porównanie
-  wierszy przed i po); kolizja T525 / T526 (1.19.0 `T524–T526` i D103) jako jawny wyjątek. Mutacje `check-context`
-  (numer w dwóch plikach, poza zakresem, dwa razy w jednym, w bieżącym poniżej T562) – wszystkie odrzucone.
-- Testy: typecheck, `npm test` 232 pliki / 2314 testów (w tym `read-guard.test.ts`, 12); E2E nie uruchamiane – bez zmian
-  w `src/` i `tests/e2e` (CI uruchamia je na PR). Czas faktyczny ok. 1 h.
-- **Przegląd:** R1 medium, całość `main...HEAD`: 3 uwagi – nit 3; poprawiona 1 (`KNOWN_TWICE` dopuszczał dowolnie wiele
-  powtórzeń, teraz najwyżej dwa – mutacja z trzecim T526 odrzucona), 1 (wiersz w `pomiar-przegladow.md`) przy
-  zamknięciu, na później 1. R2 – poprawka 4 linii sprawdzona w sesji, bez uwag.
-- **Uwagi na później:** na Windows sprawdzić, że hook działa (Read całego `CHANGELOG.md` odrzucony) – jeśli Claude Code
-  uruchamia hooki poza bashem, `$CLAUDE_PROJECT_DIR` się nie rozwinie i hook po cichu przepuszcza (fail-open).
-
-## Oszczędzanie tokenów (D103, 08.11.2026) – bez wersji, bez CHANGELOG
-- Po audycie zużycia tokenów: zasady przeglądów, thinking i kontekstu (D103, zmienia D96 cz. 1) – w CLAUDE.md i skillu
-  `etap`. Technicznie (T525–T530): rejestr T w `docs/decyzje-techniczne.md`, CLAUDE.md 13,3 → ok. 7 KB (wiedza do
-  `.claude/rules/`, nowy `dane.md`), ten plik 49 → poniżej 20 KB, zamknięte przeglądy do `docs/archiwum/`, długie linie
-  złamane, ciche reportery testów lokalnie, blokady czytania wyników buildów i testów.
-
-**Lekcje z ciągu:** równolegle najwyżej 4–5 podagentów (więcej – zbyt wolne E2E i niestabilności); jeden przegląd xhigh
-całości + jeden high na poprawkach, dalej tylko przy poważnych uwagach; numery T przydzielaj podagentom z góry.
 
 ## Zasady prowadzenia (prośba użytkownika 16.10.2026 – D67)
 - Po każdym kroku (etapie albo grupie) zaktualizowana tabela: model i thinking z górką, szacowany czas pracy Claude'a.

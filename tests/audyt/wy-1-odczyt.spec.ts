@@ -17,7 +17,8 @@ async function intelFacts(page: Page): Promise<Record<string, string>> {
     const m = raw.match(new RegExp(`${k}\\n([^\\n]+)`))
     facts[k] = m ? m[1]! : '(brak)'
   }
-  facts.znaczniki = (await textOf(page.getByTestId('intel-marks'))).replace(/\n/g, ' | ')
+  // 1.26.0 (D119): the list of events under the curve is gone (the new highs are points on the line) – „Szczyt” and „Struktura” are no facts any more.
+  facts.znaczniki = '(lista zdarzeń usunięta w 1.26.0, D119 – kropki na wykresie)'
   return facts
 }
 

@@ -1,13 +1,14 @@
 /**
  * „Skąd i dokąd” of the debriefing (1.17.0, AP-46, T491): the month's flows (`calc/sankey.ts`) as a Sankey of own SVG
- * (`shared/sankeyLayout.ts`) – two views, „Przychód i koszty” and „Pensja i energia”. The look of the app: no gradients,
- * no shadows, the bands and bars neutral, the accent only for what the pointer is on, green / red only for an amount on
- * the plus / on the minus; every label with its amount, the tooltip with the amount and its percent of the chart. The
- * hidden amounts (Ctrl+$) hide the amounts – the bands and the bars stay as they are (the layout reads the real ones).
+ * (`shared/sankeyLayout.ts`) – two views, „Przychód i koszty” and „Pensja i energia”. The look 6a (W2 of the charts, D119): the
+ * money coming in in the series' colour, the costs' bars and bands (α 0,16) in the context's, what was left in the series'
+ * colour with a stronger band (α 0,28); the names 12 px in the text's colour, the amounts muted (red on the minus); the
+ * tooltip with the amount and its percent of the chart. The hidden amounts (Ctrl+$) hide the amounts – the bands and the
+ * bars stay as they are (the layout reads the real ones).
  */
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { Flows } from '@shared/calc/sankey'
-import { fitLabel, headingRoomOf, layoutOf, roomOf, sankeySvg, type LaidNode } from '@shared/sankeyLayout'
+import { fitLabel, headingRoomOf, layoutOf, linkRole, nodeRole, roomOf, sankeySvg, type FlowRole, type LaidNode } from '@shared/sankeyLayout'
 import { percentText } from '@shared/format'
 import { monthLabel } from '../../lib/format'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
@@ -24,6 +25,9 @@ const VIEWS: Array<{ value: SankeyView; label: string }> = [
 
 /** The narrowest the chart is drawn (a narrower window scrolls it sideways – the phone). */
 const MIN_WIDTH = 640
+
+/** The labels' size (px) – the layout's rooms are counted by it. */
+const LABEL_PX = 12
 
 /** The amount of a node: in or out of it (a node is balanced). */
 const nodeAmount = (n: LaidNode) => n.value
@@ -58,9 +62,11 @@ export function MonthSankey({
   month?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
-  // The mode's colours (W1): the bands and the bars neutral (muted), the accent for what the pointer is on.
+  // The mode's colours (W2): by the role of a node / band – coming in (series), a cost (context), left over (series, stronger band).
   const c = useChartColors()
-  const COLORS = { band: c.band, bar: c.band, text: c.fg, muted: c.muted, up: c.up, down: c.down, accent: c.accent, halo: c.halo }
+  const COLORS = { text: c.fg, muted: c.muted, up: c.up, down: c.down, accent: c.accent, halo: c.halo }
+  const BAR: Record<FlowRole, string> = { source: c.series, cost: c.context, surplus: c.series }
+  const BAND: Record<FlowRole, number> = { source: 0.16, cost: 0.16, surplus: 0.28 }
   const [width, setWidth] = useState(MIN_WIDTH)
   const [hover, setHover] = useState<Hover>(null)
   useLayoutEffect(() => {
@@ -76,8 +82,10 @@ export function MonthSankey({
   const flows = view === 'energy' ? energy : money
   const shown = flows && flows.links.length ? flows : null
   // Laid out once per flows and width (R2 review, item 12): a move of the pointer renders, never lays out again.
-  const layout = useMemo(() => (shown ? layoutOf(shown, width) : null), [shown, width])
+  const layout = useMemo(() => (shown ? layoutOf(shown, width, 260, LABEL_PX) : null), [shown, width])
   const labelOf = useMemo(() => new Map(layout?.nodes.map((n) => [n.id, n.label]) ?? []), [layout])
+  const roleOf = useMemo(() => new Map(layout?.nodes.map((n) => [n.id, nodeRole(n)]) ?? []), [layout])
+  const nodeOf = useMemo(() => new Map(layout?.nodes.map((n) => [n.id, n]) ?? []), [layout])
   const zl = (g: number) => `${plnText(g)} zł`
   const at = (e: MouseEvent) => {
     const r = box.current!.getBoundingClientRect()
@@ -117,8 +125,8 @@ export function MonthSankey({
               <path
                 key={`${k.from}>${k.to}`}
                 d={k.d}
-                fill={lit(k.from, k.to, i) ? COLORS.accent : COLORS.band}
-                fillOpacity={lit(k.from, k.to, i) ? 0.45 : 0.22}
+                fill={lit(k.from, k.to, i) ? COLORS.accent : BAR[linkRole(nodeOf.get(k.to))]}
+                fillOpacity={lit(k.from, k.to, i) ? 0.45 : BAND[linkRole(nodeOf.get(k.to))]}
                 onMouseMove={(e) => setHover({ kind: 'link', index: i, ...at(e) })}
                 data-testid="reports-sankey-link"
                 data-from={k.from}
@@ -132,7 +140,7 @@ export function MonthSankey({
                 y={n.y0}
                 width={n.x1 - n.x0}
                 height={Math.max(1, n.y1 - n.y0)}
-                fill={hover?.kind === 'node' && hover.id === n.id ? COLORS.accent : COLORS.bar}
+                fill={hover?.kind === 'node' && hover.id === n.id ? COLORS.accent : BAR[roleOf.get(n.id) ?? 'cost']}
                 onMouseMove={(e) => setHover({ kind: 'node', id: n.id, ...at(e) })}
                 data-testid="reports-sankey-node"
                 data-id={n.id}
@@ -141,7 +149,7 @@ export function MonthSankey({
             {layout.headings.map((h) => {
               const x = h.column === 0 ? layout.columns[0]! - 6 : layout.columns[h.column]! + layout.bar + 6
               return (
-                <text key={`${h.column}:${h.group}`} x={x} y={h.y} textAnchor={h.column === 0 ? 'end' : 'start'} fontSize={10.5} fill={COLORS.muted} className="pointer-events-none" data-testid="reports-sankey-heading">
+                <text key={`${h.column}:${h.group}`} x={x} y={h.y} textAnchor={h.column === 0 ? 'end' : 'start'} fontSize={11} fill={COLORS.muted} className="pointer-events-none" data-testid="reports-sankey-heading">
                   {fitLabel({ name: h.group, amount: zl(h.value) }, headingRoomOf(layout, h))} · <tspan className="num">{zl(h.value)}</tspan>
                 </text>
               )
@@ -149,15 +157,16 @@ export function MonthSankey({
             {layout.nodes.map((n) => {
               const amount = zl(nodeAmount(n))
               // The PDF's cut (R2 review 2, item 5): the same room, the name cut, the amount whole.
-              const name = fitLabel({ name: n.label, amount }, roomOf(layout, n))
-              const tone = n.tone === 'up' ? COLORS.up : n.tone === 'down' ? COLORS.down : COLORS.text
+              const name = fitLabel({ name: n.label, amount }, roomOf(layout, n), LABEL_PX)
+              // The name in the text's colour, the amount muted – red on the minus, the accent on the plus (an amount's colour).
+              const tone = n.tone === 'up' ? COLORS.up : n.tone === 'down' ? COLORS.down : COLORS.muted
               return (
                 <text
                   key={n.id}
                   x={n.column === 0 ? n.x0 - 6 : n.x1 + 6}
                   y={(n.y0 + n.y1) / 2 + 4}
                   textAnchor={n.column === 0 ? 'end' : 'start'}
-                  fontSize={11}
+                  fontSize={LABEL_PX}
                   fill={COLORS.text}
                   stroke={COLORS.halo}
                   strokeWidth={3}
@@ -167,7 +176,9 @@ export function MonthSankey({
                   data-testid="reports-sankey-label"
                   data-id={n.id}
                 >
-                  {name} · <tspan className="num" fill={tone}>{amount}</tspan>
+                  <tspan fontWeight={600}>{name}</tspan> · <tspan className="num" fill={tone}>
+                    {amount}
+                  </tspan>
                 </text>
               )
             })}
