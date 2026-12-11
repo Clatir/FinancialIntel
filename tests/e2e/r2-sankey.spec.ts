@@ -43,6 +43,13 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+0')
+    // The whole labels need the room of a 1280 px window; the Windows CI's screen is 1024 px wide (a narrower one cuts the
+    // names to „Mies…”, as designed – T777): the page drawn at 80 % has 1280 px of it.
+    const narrow = await page.evaluate('window.innerWidth < 1280')
+    if (narrow) {
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(0.8))
+      await expect.poll(() => page.evaluate('window.innerWidth')).toBeGreaterThanOrEqual(1270)
+    }
     await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await expect(page.getByTestId('reports-debrief-month')).toHaveValue(last)
     await expect(page.getByTestId('reports-debrief-month-note')).toHaveAttribute('data-state', 'last-closed')

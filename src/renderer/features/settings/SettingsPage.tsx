@@ -320,7 +320,8 @@ function FolderTab() {
       </Panel>
       <TwoComputersPanel />
       <Panel title="Informacje">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[12px]">
+        {/* Two columns while each is wide enough for a label and a button (T776); one in the narrowest window. */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-6 gap-y-1 text-[12px]">
           <Field label="Format danych">
             <span className="num">
               v{status?.folderSchemaVersion} (aplikacja obsługuje v{status?.appSchemaVersion})
@@ -332,8 +333,8 @@ function FolderTab() {
             </span>
           </Field>
           <Field label="Ten komputer">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="num">{info?.machineName}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="num min-w-0 truncate" title={info?.machineName}>{info?.machineName}</span>
               <button type="button" className="btn shrink-0 text-[12px]" onClick={openMachineSetup} title="ICTTJ, skrót, start z Windows, powiadomienia, token – ustawienia tego komputera" data-testid="machine-setup-open">
                 Ustaw na tym komputerze…
               </button>

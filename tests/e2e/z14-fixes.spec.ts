@@ -59,8 +59,15 @@ test('„Ustaw na tym komputerze”: skrót szybkiego wpisu prowadzi do „Zasob
   const { app, page, errors } = await launch()
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
+    // The narrowest window (1024 px): the button stays in its own column, never over „Wczytanie” beside it (T776).
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 700))
+    await expect.poll(() => page.evaluate('window.innerWidth')).toBe(1024)
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-folder').click()
+    const button = await page.getByTestId('machine-setup-open').boundingBox()
+    const beside = await page.getByText('Wczytanie', { exact: true }).boundingBox()
+    const apart = button!.x + button!.width <= beside!.x || beside!.x + beside!.width <= button!.x || button!.y + button!.height <= beside!.y || beside!.y + beside!.height <= button!.y
+    expect(apart, JSON.stringify({ button, beside })).toBe(true)
     await page.getByTestId('machine-setup-open').click()
     const list = page.getByTestId('machine-setup')
     await list.getByTestId('machine-setup-shortcut').getByRole('button', { name: 'Ustaw…' }).click()

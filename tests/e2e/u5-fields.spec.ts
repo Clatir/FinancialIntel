@@ -110,6 +110,8 @@ test('menu pod prawym przyciskiem: najechana kategoria + Enter zapisuje najechan
   })
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
+    // The window of the Windows CI (1024 × 768 screen less the taskbar): the list of categories scrolls in the menu.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 660))
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+2')
     await expect(page.getByTestId('page-operations')).toBeVisible()
@@ -121,6 +123,9 @@ test('menu pod prawym przyciskiem: najechana kategoria + Enter zapisuje najechan
     // The hover moves the focus to the item (a render later): Enter only then, as a hand would press it. The pointer moves again until it
     // does – one move measured while the menu still settled (CI under load, PR #86 and #87) lands beside the item and never comes again.
     const meds = page.getByTestId(`operations-menu-category-${MEDS}`)
+    // In a short window (Windows CI: 1024 × ~690) the list of categories scrolls inside the menu: the item is brought
+    // into its view first, as a hand would scroll to it (6a's 32 px rows, T776).
+    await meds.scrollIntoViewIfNeeded()
     let nudge = 0
     await expect(async () => {
       const leaf = await meds.boundingBox()
@@ -158,6 +163,7 @@ test('menu pod prawym przyciskiem: najechanie działa, gdy mousemove trafia w po
     await page.getByTestId('operation-row').filter({ hasText: 'Sklep Alfa' }).click({ button: 'right' })
     await page.getByTestId('operations-menu-category').click()
     await expect(page.getByTestId('operations-menu-category-search')).toBeFocused()
+    await page.getByTestId(`operations-menu-category-${MEDS}`).scrollIntoViewIfNeeded()
     const leaf = await page.getByTestId(`operations-menu-category-${MEDS}`).boundingBox()
     const x = leaf!.x + 20
     const y = leaf!.y + leaf!.height / 2

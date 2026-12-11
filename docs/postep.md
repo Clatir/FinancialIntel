@@ -105,7 +105,11 @@ ICT w swoich plikach ekranów. „Dziennik zakupów” (wcześniejszy wybór) �
   na telefonie i Pulpicie – wspólna mapa `AMOUNT_TONE_CLASS`, test; hooki przed wczesnym `return`; dwie etykiety
   „Plan czy impuls” w konfliktach – test; data w pasku po północy – `useToday`; „jej płatności”; margines wieczornego
   dopisania na telefonie). R2 – poprawki sprawdzone w sesji (testy powiązane i telefon zielone).
-- **Uwagi na później:** `tests/audyt/**` (poza CI) ma stare teksty i testidy; nagłówek „Dziennik” w eksporcie
+- **CI PR #89, runda 1 (T775–T777):** WebKit – styl paska przewijania zabierał 8 px telefonu; Windows (okno 1024 ×
+  ~690) – przycisk „Ustaw na tym komputerze” na „Wczytanie”, całe okno przewijane pod menu Operacji, „Kierunek”
+  w edytorze ściśnięty do linii. Lokalnie odtworzone w Xvfb 1024 × 690; pełne E2E w tym oknie zielone.
+- **Uwagi na później:** w oknie 1024 px z edytorem obok lista Operacji ma ok. 370 px (menu 224 px); Sankey skraca
+  „Miesiąc” – układ wąskiego okna do decyzji użytkownika. `tests/audyt/**` (poza CI) ma stare teksty i testidy; nagłówek „Dziennik” w eksporcie
   operacji (T772); na prawdziwym iPhonie: bezpieczne obszary, tryb ciemny według systemu, przyklejone nagłówki.
 
 Zasady: `data-testid` i teksty bez zmian (poza D113 / D117); nazwy klas Tailwinda zostają (zmieniają się wartości); bez cieni,

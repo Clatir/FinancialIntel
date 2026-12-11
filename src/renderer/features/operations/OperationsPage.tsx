@@ -760,7 +760,9 @@ export function OperationsPage() {
     <div className="flex h-full min-h-0" data-testid="page-operations">
       <div className="flex min-w-0 flex-1 flex-col">
         <EveningReport />
-        <div className="flex min-h-0 flex-1 flex-col gap-4 px-8 pb-6 max-[1100px]:px-4">
+        {/* A short window (1024 × 690, filters in three rows, the bar of the ticked): the column scrolls itself, the list
+            keeps its 200 px – never the whole window under the menu (T777). */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 pb-6 max-[1100px]:px-4" data-testid="operations-column">
           {/* Four figures (6a): the list's count, what came in, what went out and what waits for a category. */}
           <div className="grid shrink-0 grid-cols-4 gap-6 max-[900px]:grid-cols-2" data-testid="operations-sums">
             <Figure label="Operacje">

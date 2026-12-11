@@ -221,7 +221,8 @@ export function OperationEditor({ id }: { id: string }) {
 
   return (
     <div
-      className="flex min-h-0 flex-col gap-2.5 p-3 text-[12px]"
+      // shrink-0: in a short window the panel beside the list scrolls; its rows never squeeze (the direction to a line, T777).
+      className="flex shrink-0 flex-col gap-2.5 p-3 text-[12px]"
       data-testid="operation-editor"
       // Ctrl+Enter (UX-73, as in the quick entry): the field in focus is saved and a new entry begins.
       onKeyDown={(e) => {

@@ -549,3 +549,13 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   modułach `src/shared`, bez komentarzy i kluczy; poza skanem `calc/game.ts`; etykiety rekordów wyłączonej gry na
   wąskiej liście wyjątków.
 - **T774** Strażnik ma test mutacji (wstawione słowo wykrywane).
+- **T775** Cienki pasek przewijania (`::-webkit-scrollbar`) tylko na komputerze (`html:not([data-phone])`): w WebKit
+  styl paska zabiera 8 px szerokości każdego przewijanego ekranu telefonu (karty 24 px od prawej krawędzi, mapa
+  „Kiedy wydajesz najwięcej” za szeroka – CI WebKit PR #89); telefon ma systemowy wskaźnik nad treścią.
+- **T776** Okno 1024 px (Windows CI): w „Ten komputer” przycisk „Ustaw na tym komputerze…” przechodzi pod nazwę
+  (`flex-wrap`), a panel „Informacje” ma dwie kolumny tylko, gdy każda ma co najmniej 300 px (inaczej jedną), zamiast nachodzić na „Wczytanie” obok; testy menu pod prawym przyciskiem przewijają kategorię do widoku
+  menu (wiersze 32 px – lista kategorii przewija się w niskim oknie) i jeden z nich biegnie w oknie 1024 × 660.
+- **T777** Niskie i wąskie okno (1024 × 690, Windows CI): kolumna listy Operacji przewija się sama (lista zostaje
+  200 px), zamiast przewijać całe okno pod menu; edytor operacji nie ściska swoich wierszy (`shrink-0`, panel obok
+  przewija się – „Kierunek” nie znika do linii). Testy: menu wiersza po przewinięciu go do widoku (`menuOn`), Sankey
+  w 80 % na ekranie węższym niż 1280 px.
