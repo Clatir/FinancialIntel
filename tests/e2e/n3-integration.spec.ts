@@ -58,7 +58,7 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
     const years = prev.slice(0, 4) !== month.slice(0, 4)
     const mon = (m: string) => `${SHORT_MONTHS[Number(m.slice(5, 7)) - 1]}${years ? ` ${m.slice(0, 4)}` : ''}`
     await expect(page.locator('[data-testid="briefing-item"][data-kind="cargo"]')).toHaveText(
-      both ? `Kontener niezaładowany – Czynsz: 2 terminy bez płatności (${mon(prev)}–${mon(month)}), razem 1 600,00 zł.` : `Kontener niezaładowany: Czynsz 800,00 zł – termin ${dm(lateDue)} minął, brak płatności.`
+      both ? `Stała opłata niezapłacona – Czynsz: 2 terminy bez płatności (${mon(prev)}–${mon(month)}), razem 1 600,00 zł.` : `Stała opłata niezapłacona: Czynsz 800,00 zł – termin ${dm(lateDue)} minął, brak płatności.`
     )
 
     // Plan miesiąca: the same energy today.

@@ -28,7 +28,7 @@ export const CAP_REASON: Record<NonNullable<DailyState['cap']>['why'], string> =
 }
 
 /** „pensja częściowa – energia miesiąca 0,00 zł” (T371): `zl` formats the amount (the hidden amounts mask it). */
-export const capNote = (cap: NonNullable<DailyState['cap']>, zl: (grosze: number) => string): string => `${CAP_REASON[cap.why]} – energia miesiąca ${zl(cap.month)}`
+export const capNote = (cap: NonNullable<DailyState['cap']>, zl: (grosze: number) => string): string => `${CAP_REASON[cap.why]} – budżet miesiąca ${zl(cap.month)}`
 
 /**
  * Today's energy (D16): the daily envelopes of the month less what they took before today, over the days left – the
@@ -39,7 +39,7 @@ export function energyWhy(d: DailyState, month: string): WhyLine[] {
   const days = daysInMonth(month)
   const carried = d.allowance - d.base
   const lines: WhyLine[] = [
-    { label: 'Koperty codzienne w tym miesiącu (plan i łupy)', amount: d.limit },
+    { label: 'Koperty codzienne w tym miesiącu (plan i nadwyżka)', amount: d.limit },
     { label: 'Wydane z nich do wczoraj', amount: -d.spentBefore },
     { label: `Zostało na ${d.daysLeft} ${d.daysLeft === 1 ? 'dzień' : 'dni'} (z dzisiejszym)`, amount: d.limit - d.spentBefore },
     { label: `Podstawowy przydział (limit / ${days} dni)`, amount: d.base },
@@ -51,9 +51,9 @@ export function energyWhy(d: DailyState, month: string): WhyLine[] {
   if (d.returned) lines.push({ label: 'Zwroty dziś za wcześniejsze zakupy – nie do dziś, od jutra na pozostałe dni', amount: d.returned, aside: true })
   if (d.cap) {
     lines.push({ label: 'Przydział po dzisiejszych wydatkach', amount: d.left })
-    lines.push({ label: `Energia miesiąca (pensja do wydania) – ${CAP_REASON[d.cap.why]}`, amount: d.cap.month })
+    lines.push({ label: `Budżet miesiąca (pensja do wydania) – ${CAP_REASON[d.cap.why]}`, amount: d.cap.month })
   }
-  lines.push({ label: 'Energia dziś', amount: d.energy, total: true })
+  lines.push({ label: 'Na dziś', amount: d.energy, total: true })
   return lines
 }
 
@@ -63,10 +63,10 @@ export function rangeWhy(f: Pick<FleetState, 'shields' | 'hull' | 'debt' | 'cost
   const costs = f.costs.average
   const months = f.costs.source === 'assumed' ? 'założone w Ustawieniach' : `średnia z ${f.costs.months} mies.`
   return [
-    { label: 'Osłony', amount: f.shields.amount },
-    { label: 'Kadłub', amount: f.hull.amount },
+    { label: 'Bufor płynności', amount: f.shields.amount },
+    { label: 'Fundusz awaryjny', amount: f.hull.amount },
     ...(f.debt ? [{ label: 'Dług do spłaty', amount: -f.debt }] : []),
-    { label: 'Paliwo (bez dopływu wypłat)', amount: fuel },
+    { label: 'Rezerwy netto (bez nowych wypłat)', amount: fuel },
     { label: `Koszty miesiąca (${months})`, amount: costs },
     {
       label: 'Zasięg',
@@ -81,8 +81,8 @@ export function rangeWhy(f: Pick<FleetState, 'shields' | 'hull' | 'debt' | 'cost
 export function targetsWhy(f: Pick<FleetState, 'shields' | 'hull' | 'costs' | 'plan'>, layers: { shieldSalaries: number; hullMonths: number }): WhyLine[] {
   const salary = f.plan?.salary ?? null
   return [
-    { label: `Cel osłon: ${layers.shieldSalaries} × pensja${salary == null ? ' (brak pensji)' : ''}`, amount: f.shields.target ?? null, text: f.shields.target == null ? '—' : undefined },
-    { label: `Cel kadłuba: ${layers.hullMonths} × koszty miesiąca`, amount: f.hull.target ?? null, text: f.hull.target == null ? '—' : undefined },
+    { label: `Cel bufora: ${layers.shieldSalaries} × pensja${salary == null ? ' (brak pensji)' : ''}`, amount: f.shields.target ?? null, text: f.shields.target == null ? '—' : undefined },
+    { label: `Cel funduszu awaryjnego: ${layers.hullMonths} × koszty miesiąca`, amount: f.hull.target ?? null, text: f.hull.target == null ? '—' : undefined },
     { label: 'Koszty miesiąca', amount: f.costs.average, text: f.costs.average == null ? '—' : undefined }
   ]
 }
@@ -100,10 +100,10 @@ export function deliveryWhy(log: readonly FleetEvent[], goalName: (id: string) =
     const e = log[i]!
     if (e.kind !== 'trading' || e.amount <= 0 || e.pending || (docked && (!e.txId || !docked(e.txId)))) continue
     const m = e.moves
-    const lines: WhyLine[] = [{ label: 'Dostawa', amount: e.amount }]
+    const lines: WhyLine[] = [{ label: 'Wpływ z XTB', amount: e.amount }]
     if (m.taxHold) lines.push({ label: 'Rezerwa na PIT-38', amount: m.taxHold })
-    if (m.shields) lines.push({ label: 'Osłony', amount: m.shields })
-    if (m.hull) lines.push({ label: 'Kadłub', amount: m.hull })
+    if (m.shields) lines.push({ label: 'Bufor płynności', amount: m.shields })
+    if (m.hull) lines.push({ label: 'Fundusz awaryjny', amount: m.hull })
     for (const [id, v] of Object.entries(m.goals ?? {})) if (v) lines.push({ label: `Cel: ${goalName(id)}`, amount: v })
     return { date: e.date, lines }
   }

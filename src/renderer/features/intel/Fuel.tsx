@@ -27,7 +27,7 @@ export function FuelPanel({ fleet }: { fleet: FleetState }) {
   const rows = useMemo(() => fuelMonths(transactions, ctx, months, fleet.today).reverse(), [transactions, ctx, months, fleet.today])
   const summary = useMemo(() => fuelSummary(transactions, ctx, fleet.month, covered, fleet.today), [transactions, ctx, fleet.month, covered, fleet.today])
   return (
-    <Panel title="Bilans paliwa" hint={glossaryOf('Bilans paliwa')} testId="intel-fuel">
+    <Panel title="Bilans paliwa" hint={glossaryOf('Bilans miesiąca')} testId="intel-fuel">
       {!rows.length ? (
         <Empty>Bilans pojawi się po pierwszym pełnym miesiącu historii.</Empty>
       ) : (

@@ -118,17 +118,17 @@ describe('meldunki do rozpatrzenia (1.6.0, F6)', () => {
     // The kinds' order is the inbox's.
     expect([...new Set(items.map((i) => i.kind))]).toEqual(INBOX_KINDS)
     const text = (kind: string) => items.filter((i) => i.kind === kind).map((i) => i.text)
-    expect(text('dock')).toEqual(['Wypłata z ICTTJ 1200.00 zł (pula Bieżące) do zadokowania.', 'Wypłata z ICTTJ 80.00 zł (pula Bieżące) do zadokowania.'])
+    expect(text('dock')).toEqual(['Wypłata z ICTTJ 1200.00 zł (pula Bieżące) do podziału.', 'Wypłata z ICTTJ 80.00 zł (pula Bieżące) do podziału.'])
     expect(items[0]!.ref).toBe(items[0]!.key.slice('dock:'.length))
-    expect(text('loot')).toEqual(['Łupy z poprzedniego miesiąca: 340.00 zł – podział do 7. dnia, potem trafią do osłon.'])
-    expect(items.filter((i) => i.kind === 'fees').map((i) => [i.ref, i.text, i.action, i.due])).toEqual([['K3', 'Czynsz: 2 terminy bez płatności (wrz–paź), razem 3000.00 zł.', 'Pokaż w Ładowni', '2026-09-10']])
+    expect(text('loot')).toEqual(['Nadwyżka z poprzedniego miesiąca: 340.00 zł – podział do 7. dnia, potem trafi do bufora płynności.'])
+    expect(items.filter((i) => i.kind === 'fees').map((i) => [i.ref, i.text, i.action, i.due])).toEqual([['K3', 'Czynsz: 2 terminy bez płatności (wrz–paź), razem 3000.00 zł.', 'Pokaż w Stałych kosztach', '2026-09-10']])
     expect(text('folder')).toEqual(['1 konflikt kopii, 2 pliki z błędem – do rozstrzygnięcia w Synchronizacji.'])
     expect(text('uncategorized')).toEqual(['3 wydatki bez kategorii od 01.09.2026 – razem 54.20 zł.'])
     expect(text('duplicates')).toEqual(['2 możliwe duplikaty – ta sama operacja dwa razy.'])
     expect(text('returned')).toEqual(['mBank: „ZABKA Z1234” z 25.09.2026, 31.95 zł – usunięta przez Ciebie 26.09.2026, wróciła z importem listy operacji i znowu liczy się w saldzie.'])
     // A member's money waiting to be assigned (D91): its operation's editor.
     expect(items.filter((i) => i.kind === 'repayments').map((i) => [i.ref, i.text, i.action])).toEqual([['p', 'Babcia: zwrot 30.00 zł z 05.10 – wskaż, co spłaca (do oddania: 1 zakup).', 'Przypisz']])
-    expect(items.filter((i) => i.kind === 'firewall').map((i) => [i.ref, i.text, i.action])).toEqual([['F1', 'Dopłata do XTB 200.00 zł z 16.10 wbrew rozkazowi firewall (osłony albo kadłub niepełne) – potwierdź, że to Twoja decyzja.', 'Potwierdź']])
+    expect(items.filter((i) => i.kind === 'firewall').map((i) => [i.ref, i.text, i.action])).toEqual([['F1', 'Dopłata do XTB 200.00 zł z 16.10 wbrew regule firewall (bufor albo fundusz awaryjny niepełne) – potwierdź, że to Twoja decyzja.', 'Potwierdź']])
     expect(text('transfers')).toEqual([
       '1 przelew między kontami zapisany dawniej jako dwie osobne operacje – połączenie w jedną operację nie zmienia żadnego salda.',
       'mBank → Portfel XTB 05.10, 500.00 zł: strona konta Portfel XTB zapisana też osobno (06.10) – liczy się dwa razy.',
@@ -145,7 +145,7 @@ describe('meldunki do rozpatrzenia (1.6.0, F6)', () => {
     expect(text('refunds')).toEqual(['Babcia: do oddania 120.00 zł – najstarszy zakup z 03.10 (16 dni).'])
     expect(items.filter((i) => i.kind === 'advances').map((i) => [i.ref, i.text, i.action])).toEqual([['M1', 'Babcia: wpłata jako zaliczka na przyszłość nie spłaciła długu (06.10 100.00 zł) – ma oddać 120.00 zł. Spłacić?', 'Spłać']])
     expect(text('cargo')).toEqual([
-      'Cięższy niż w manifeście – Netflix: 43.00 zł → 49.00 zł co miesiąc (+14%, +72.00 zł rocznie).',
+      'Stała opłata wyższa niż zapisana – Netflix: 43.00 zł → 49.00 zł co miesiąc (+14%, +72.00 zł rocznie).',
       'Siłownia: brak płatności od 12.07 (2 terminy bez płatności) – subskrypcja anulowana?'
     ])
     expect(items.filter((i) => i.kind === 'cargo').map((i) => i.ref)).toEqual(['K1', 'K2'])

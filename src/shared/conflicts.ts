@@ -132,7 +132,7 @@ export function conflictSubject(c: Pick<ConflictEntry, 'kind' | 'canonical' | 'c
     case 'balances':
       return parts(r.kind === 'opening' ? 'saldo otwarcia' : 'potwierdzenie salda', name(r.accountId), day(r.date), amount(r.amount))
     case 'dockings':
-      return parts('dostawa', day(r.date))
+      return parts('wpływ z XTB', day(r.date))
     case 'scheduled':
       return parts(str(r.name), day(r.date), signed(r.amount))
     case 'imports':

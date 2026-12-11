@@ -8,8 +8,8 @@ export type SoundKind = (typeof SOUND_KINDS)[number]
 
 export const SOUND_LABEL: Record<SoundKind, string> = {
   entry: 'Wpis operacji',
-  docking: 'Dokowanie dostawy',
-  alarm: 'Alarm',
+  docking: 'Podział wpływu z XTB',
+  alarm: 'Alert',
   promotion: 'Awans',
   plus: 'Miesiąc zamknięty na plus'
 }

@@ -586,7 +586,7 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
               </span>
             )}
             {d ? (
-              <button type="button" className="self-start text-[11px] text-dim hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Energia')} data-testid="bridge-energy-why">
+              <button type="button" className="self-start text-[11px] text-dim hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Budżet miesiąca')} data-testid="bridge-energy-why">
                 przydział {zl(d.allowance)} · podstawowy {zl(d.base)} · <span className="text-accent">{why ? 'zwiń' : 'skąd ta liczba?'}</span>
               </button>
             ) : (
@@ -802,7 +802,7 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
   const topUp = s.target != null ? Math.min(lack, s.over) : 0
   return (
     <div className="flex flex-col gap-2 text-[12px]">
-      <Line metaphor="Osłony" name="bufor na pensje" hint={glossaryOf('Osłony')} value={<>{zl(s.amount)}{s.target != null && <span className="text-dim"> / {zl(s.target)}</span>}</>} testId="state-shields">
+      <Line metaphor="Osłony" name="bufor na pensje" hint={glossaryOf('Bufor płynności')} value={<>{zl(s.amount)}{s.target != null && <span className="text-dim"> / {zl(s.target)}</span>}</>} testId="state-shields">
         <Meter value={s.amount} max={s.target} mark={s.min != null && s.target ? s.min / s.target : undefined} />
         {s.free > 0 && (
           <span className="text-[11px] text-muted" data-testid="state-shields-free">
@@ -823,14 +823,14 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
         )}
       </Line>
       {/* „Energia miesiąca” (UX-33): beside „Energia dziś” of the briefing – which energy each is, today's said here too. */}
-      <Line metaphor="Energia miesiąca" name="pensja do wydania" hint={glossaryOf('Energia')} value={zl(fleet.energy)} testId="state-energy">
+      <Line metaphor="Energia miesiąca" name="pensja do wydania" hint={glossaryOf('Budżet miesiąca')} value={zl(fleet.energy)} testId="state-energy">
         {fleet.daily && (
           <span className="text-[11px] text-muted" data-testid="state-energy-today">
             energia dziś: {zl(fleet.daily.energy)}
           </span>
         )}
       </Line>
-      <Line metaphor="Kadłub" name="fundusz awaryjny" hint={glossaryOf('Kadłub')} value={<>{zl(hull.amount)}{hull.target != null && <span className="text-dim"> / {zl(hull.target)}</span>}</>} testId="state-hull">
+      <Line metaphor="Kadłub" name="fundusz awaryjny" hint={glossaryOf('Fundusz awaryjny')} value={<>{zl(hull.amount)}{hull.target != null && <span className="text-dim"> / {zl(hull.target)}</span>}</>} testId="state-hull">
         <Meter value={hull.amount} max={hull.target} />
         {/* Within 1 % of its target (T372): full for the firewall and „wolne do decyzji”. */}
         {lack > 0 && hullCountsFull(hull.amount, hull.target) && (
@@ -854,18 +854,18 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           skąd cele osłon i kadłuba?
         </button>
         {fleet.lastDelivery && (
-          <button type="button" className={cx('hover:text-fg-strong', why === 'delivery' ? 'text-accent' : 'text-dim')} onClick={() => toggle('delivery')} aria-expanded={why === 'delivery'} title={glossaryOf('Dostawa')} data-testid="state-delivery-why">
+          <button type="button" className={cx('hover:text-fg-strong', why === 'delivery' ? 'text-accent' : 'text-dim')} onClick={() => toggle('delivery')} aria-expanded={why === 'delivery'} title={glossaryOf('Wpływ z XTB')} data-testid="state-delivery-why">
             ostatnia dostawa ({plDate(fleet.lastDelivery.date)}) – dokąd poszła?
           </button>
         )}
       </div>
       {why === 'targets' && <WhyList lines={targetsWhy(fleet, fleet.layers)} testId="state-targets-lines" />}
       {why === 'delivery' && fleet.lastDelivery && <WhyList lines={fleet.lastDelivery.lines} testId="state-delivery-lines" />}
-      {fleet.goals.length > 0 && <Line metaphor="Układy gwiezdne" name="cele" hint={glossaryOf('Układy gwiezdne')} value={zl(goals)} />}
-      {fleet.tanks.length > 0 && <Line metaphor="Zbiorniki" name="odkładki na opłaty okresowe" hint={glossaryOf('Zbiornik')} value={zl(tanks)} />}
+      {fleet.goals.length > 0 && <Line metaphor="Układy gwiezdne" name="cele" hint={glossaryOf('Cele oszczędnościowe')} value={zl(goals)} />}
+      {fleet.tanks.length > 0 && <Line metaphor="Zbiorniki" name="odkładki na opłaty okresowe" hint={glossaryOf('Odkładka')} value={zl(tanks)} />}
       {fleet.taxHold > 0 && <Line metaphor="Podatek" name="poza budżetem (PIT-38)" hint={glossaryOf('Podatek')} value={zl(fleet.taxHold)} />}
       {fleet.deposit !== 0 && <Line metaphor="Depozyt domowników" name="ich zaliczki – nie do wydania na siebie" hint={glossaryOf('Depozyt')} value={zl(fleet.deposit)} testId="state-deposit" />}
-      {fleet.loot.amount > 0 && <Line metaphor="Łupy" name="do podziału" hint={glossaryOf('Łupy')} value={zl(fleet.loot.amount)} />}
+      {fleet.loot.amount > 0 && <Line metaphor="Łupy" name="do podziału" hint={glossaryOf('Nadwyżka miesiąca')} value={zl(fleet.loot.amount)} />}
       {fleet.debt > 0 && <Line metaphor="Dług" name="pożyczki wzięte – odjęte od zasięgu" hint={glossaryOf('Dług')} value={zl(fleet.debt)} testId="state-debt" />}
       {fleet.toDock.count > 0 && (
         // The pairs of ICTTJ payouts not docked yet (AP-12): in the layers above already, by their entry's pool – said apart.
@@ -891,12 +891,12 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           </span>
           <span className="text-[10.5px] text-dim">{fleet.debt > 0 ? '(osłony − dług + kadłub) / koszty' : '(osłony + kadłub) / koszty'}</span>
         </button>
-        <div className="flex flex-col" title={glossaryOf('Klasa okrętu')}>
+        <div className="flex flex-col">
           <span className="label">Klasa</span>
           <span className="text-[14px] text-fg-strong">{fleet.shipClass ? SHIP_CLASS_LABEL[fleet.shipClass] : '—'}</span>
           <span className="text-[10.5px] text-dim">średnie koszty {fleet.costs.average != null ? zl(fleet.costs.average) : '—'}</span>
         </div>
-        <button className="flex flex-col text-left hover:text-accent" onClick={() => onOpen('cargo')} title={glossaryOf('Masa ładunku')}>
+        <button className="flex flex-col text-left hover:text-accent" onClick={() => onOpen('cargo')} title={glossaryOf('Udział stałych kosztów')}>
           <span className="label">Masa ładunku</span>
           <span className={cx('num text-[14px]', fleet.cargo.over ? 'text-down' : 'text-fg-strong')}>{fleet.cargo.pct != null ? `${fleet.cargo.pct.toFixed(1).replace('.', ',')}%` : '—'}</span>
           <span className="text-[10.5px] text-dim" data-testid="state-cargo">

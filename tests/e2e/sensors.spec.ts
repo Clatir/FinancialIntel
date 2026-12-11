@@ -83,7 +83,7 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const item = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(item('price')).toContainText('Kontener cięższy niż w manifeście – Netflix: 43,00 zł → 49,00 zł co miesiąc (+14%, +72,00 zł rocznie). Zaktualizować?')
+    await expect(item('price')).toContainText('Stała opłata wyższa niż zapisana – Netflix: 43,00 zł → 49,00 zł co miesiąc (+14%, +72,00 zł rocznie). Zaktualizować?')
     await expect(item('dead')).toContainText(`Siłownia: brak płatności od ${dm(day(4, 5))}`)
     await expect(item('recurring')).toContainText('Nowa opłata w historii: WODOCIĄGI co 2 miesiące – 90,00 zł')
 
@@ -182,9 +182,9 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
   const { app, page, userData, errors } = await launch({ dataDir, env: { FI_DOWNLOADS_DIR: downloads, FI_BANK_FILES_POLL_MS: '300' } })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    const news = page.locator('[data-testid="briefing-item"][data-kind="import"]').filter({ hasText: 'Nowy meldunek z mBanku' })
+    const news = page.locator('[data-testid="briefing-item"][data-kind="import"]').filter({ hasText: 'Nowy plik z mBanku' })
     await expect(news).toHaveCount(1)
-    await expect(news).toContainText(`Nowy meldunek z mBanku (${dm(addDays(today, -3))}–${dm(addDays(today, -1))}): historia.csv w folderze Pobrane – importuj.`)
+    await expect(news).toContainText(`Nowy plik z mBanku (${dm(addDays(today, -3))}–${dm(addDays(today, -1))}): historia.csv w folderze Pobrane – importuj.`)
     // One click: the file opened in Import.
     await news.click()
     await expect(page.getByTestId('page-import')).toBeVisible()
@@ -253,7 +253,7 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const signals = page.locator('[data-testid="briefing-item"][data-kind="anomaly"]')
     await expect(signals).toHaveCount(2)
-    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText(`Nieznany sygnał na radarze – KWIACIARNIA RÓŻA 200,00 zł (${dm(addDays(today, -2))}) – zwykle do 30,00 zł.`)
+    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText(`Nietypowa operacja – KWIACIARNIA RÓŻA 200,00 zł (${dm(addDays(today, -2))}) – zwykle do 30,00 zł.`)
     await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('Dwa obciążenia z banku: MEDIA EXPERT 129,99 zł – możliwe podwójne pobranie')
 
     // Meldunki: „to w porządku” – remembered, never reported again.

@@ -84,7 +84,7 @@ export function findDuplicates(
   const docked = new Set(dockings.map((d) => d.transactionId))
   const out: DuplicateGroup[] = []
   const blockedOf = (keep: Transaction, copies: readonly Transaction[]) =>
-    docked.has(keep.id) && copies.some((c) => docked.has(c.id)) ? 'obie zadokowane – usuń jedno dokowanie, potem scal' : null
+    docked.has(keep.id) && copies.some((c) => docked.has(c.id)) ? 'obie podzielone – cofnij jeden podział, potem scal' : null
 
   // The same row of the bank twice.
   const byRow = new Map<string, Transaction[]>()

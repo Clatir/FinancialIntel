@@ -42,7 +42,7 @@ describe('powiadomienia (spec, D70)', () => {
   it('odprawa przy otwarciu okna, wieczorne dopisanie od 21:00, nic w ciszy nocnej', () => {
     const f = fleetAt('2026-10-14T08:00:00.000Z')
     expect(dueNotices(input(f, '10:00')).map((n) => n.key)).toEqual([])
-    expect(dueNotices(input(f, '10:00', { opened: true })).map((n) => [n.key, n.title])).toEqual([['briefing:2026-10-14', 'Odprawa poranna']])
+    expect(dueNotices(input(f, '10:00', { opened: true })).map((n) => [n.key, n.title])).toEqual([['briefing:2026-10-14', 'Podsumowanie dnia']])
     expect(dueNotices(input(f, '21:05')).map((n) => n.tag)).toEqual(['evening'])
     expect(dueNotices(input(f, '23:30', { opened: true }))).toEqual([])
     // Switched off on this computer.
@@ -52,7 +52,7 @@ describe('powiadomienia (spec, D70)', () => {
   it('raport wachty w niedzielę od 18:00, raz w tygodniu (E8)', () => {
     const f = fleetAt('2026-10-18T08:00:00.000Z')
     expect(dueNotices(input(f, '17:59')).map((n) => n.tag)).not.toContain('reports')
-    expect(dueNotices(input(f, '18:30')).filter((n) => n.tag === 'reports').map((n) => [n.key, n.title])).toEqual([['watch:2026-10-18', 'Raport wachty']])
+    expect(dueNotices(input(f, '18:30')).filter((n) => n.tag === 'reports').map((n) => [n.key, n.title])).toEqual([['watch:2026-10-18', 'Raport tygodnia']])
     expect(dueNotices(input(f, '18:30', { prefs: { ...DEFAULT_MACHINE_PREFS.notify, watch: false } })).map((n) => n.tag)).not.toContain('reports')
   })
 

@@ -158,7 +158,7 @@ describe('AP-23: słowniczek Terminy ICT i dymki', () => {
 
   it('wszystkie linie „Stanu okrętu” mają objaśnienie w słowniczku okrętu (PR sp. 4)', () => {
     const terms = GLOSSARY.map((g) => g.term)
-    for (const t of ['Osłony', 'Energia', 'Kadłub', 'Układy gwiezdne', 'Zbiornik', 'Podatek', 'Depozyt', 'Łupy', 'Dług', 'Klasa okrętu', 'Masa ładunku', 'Zasięg', 'Do zadokowania']) expect(terms).toContain(t)
+    for (const t of ['Bufor płynności', 'Budżet miesiąca', 'Fundusz awaryjny', 'Cele oszczędnościowe', 'Odkładka', 'Podatek', 'Depozyt', 'Nadwyżka miesiąca', 'Dług', 'Udział stałych kosztów', 'Zasięg', 'Do podziału']) expect(terms).toContain(t)
     expect(glossaryOf('Dług')).toMatch(/^Dług – /)
   })
 })

@@ -191,7 +191,7 @@ export function monthFlows(input: MonthFlowsInput): Flows {
   part(0, 'cat:none', 'Bez kategorii', b.uncategorized)
   if (b.cargo < 0) {
     returns -= b.cargo
-    returned.push('Ładownia')
+    returned.push('Stałe koszty')
   }
   const work = fuel?.work ?? 0
   const trading = fuel?.trading ?? 0
@@ -206,9 +206,9 @@ export function monthFlows(input: MonthFlowsInput): Flows {
   const small = total * SMALL_SHARE
   if (work) node({ id: 'work', label: 'Przychody z pracy', column: 0, ...(o.workDetail?.length ? { detail: o.workDetail } : {}) })
   // Bilans paliwa's trading net (R2 review, item 9): „netto” when the month topped XTB up.
-  if (trading) node({ id: 'trading', label: o.topUpsGross ? 'Dostawy z ICTTJ (netto)' : 'Dostawy z ICTTJ', column: 0 })
+  if (trading) node({ id: 'trading', label: o.topUpsGross ? 'Wpływy z XTB (netto)' : 'Wpływy z XTB', column: 0 })
   if (returns) node({ id: 'returns', label: 'Zwroty ponad zakupy', column: 0, detail: returned })
-  if (deficit) node({ id: 'reserve', label: 'Z osłon i kadłuba', column: 0, tone: 'down' })
+  if (deficit) node({ id: 'reserve', label: 'Z bufora i funduszu awaryjnego', column: 0, tone: 'down' })
   if (work + trading + returns + deficit) node({ id: MONTH_NODE, label: running ? 'Miesiąc (do dziś)' : 'Miesiąc', column: 1 })
   link('work', MONTH_NODE, work)
   link('trading', MONTH_NODE, trading)
@@ -231,11 +231,11 @@ export function monthFlows(input: MonthFlowsInput): Flows {
     }
   }
   if (b.cargo > 0) {
-    node({ id: 'cargo', label: 'Ładownia', column: 2 })
+    node({ id: 'cargo', label: 'Stałe koszty', column: 2 })
     link(MONTH_NODE, 'cargo', b.cargo)
   }
   if (surplus) {
-    node({ id: 'ship', label: running ? 'Ponad koszty (do dziś)' : 'Dołożone do okrętu', column: 2, tone: 'up' })
+    node({ id: 'ship', label: running ? 'Ponad koszty (do dziś)' : 'Nadwyżka miesiąca', column: 2, tone: 'up' })
     link(MONTH_NODE, 'ship', surplus)
   }
   // Outside the income and the costs: from its source straight to its end (the layout passes the month by), under their
@@ -247,8 +247,8 @@ export function monthFlows(input: MonthFlowsInput): Flows {
     node({ ...to, group: OUTSIDE_GROUP })
     link(from.id, to.id, value)
   }
-  const RESERVE: FlowNode = { id: 'reserve-out', label: 'Z osłon i kadłuba', column: 0 }
-  const TO_RESERVE: FlowNode = { id: 'to-reserve', label: 'Do osłon i kadłuba', column: 2 }
+  const RESERVE: FlowNode = { id: 'reserve-out', label: 'Z bufora i funduszu awaryjnego', column: 0 }
+  const TO_RESERVE: FlowNode = { id: 'to-reserve', label: 'Do bufora i funduszu awaryjnego', column: 2 }
   const MEMBERS: FlowNode = { id: 'members', label: 'Wpłaty domowników', column: 0 }
   pass({ id: 'goals', label: 'Ze środków celów', column: 0 }, { id: 'goals-spent', label: 'Zakupy ze środków celów', column: 2 }, o.goals)
   pass({ id: 'goals-back', label: 'Zwroty zakupów ze środków celów', column: 0 }, { id: 'to-goals', label: 'Do celów', column: 2 }, -o.goals)
@@ -335,20 +335,20 @@ export function energyFlows(brief: Debriefing): Flows | null {
     links.push({ from: ENERGY_NODE, to: id, value })
   }
   source('salary', 'Pensja od siebie', e.salary)
-  source('loot', 'Łupy poprzedniego miesiąca', e.loot)
-  source('sinking-back', 'Odkładki – zwrot do energii', -e.sinking)
-  source('rates-back', 'Raty celów – zwrot do energii', -e.rates)
+  source('loot', 'Nadwyżka poprzedniego miesiąca', e.loot)
+  source('sinking-back', 'Odkładki – zwrot do budżetu', -e.sinking)
+  source('rates-back', 'Raty celów – zwrot do budżetu', -e.rates)
   source('used-back', 'Zwroty ponad wydatki', -e.used)
-  source('over', 'Ponad energię – z osłon', -e.result, 'down')
+  source('over', 'Ponad budżet – z bufora płynności', -e.result, 'down')
   const total = sum(links.map((l) => l.value))
   if (!total) return null
-  nodes.push({ id: ENERGY_NODE, label: running ? 'Energia miesiąca (do dziś)' : 'Energia miesiąca', column: 1 })
+  nodes.push({ id: ENERGY_NODE, label: running ? 'Budżet miesiąca (do dziś)' : 'Budżet miesiąca', column: 1 })
   end('salary-back', 'Pensja – oddana', -e.salary)
-  end('loot-back', 'Łupy – oddane', -e.loot)
-  end('sinking', 'Odkładki do zbiorników (Ładownia)', e.sinking)
+  end('loot-back', 'Nadwyżka – oddana', -e.loot)
+  end('sinking', 'Odkładki (Stałe koszty)', e.sinking)
   end('rates', 'Raty celów', e.rates)
-  end('used', 'Wydane (z energii i ponad nią)', e.used)
-  end('left', running ? 'Zostało (do dziś)' : 'Zostało – łupy', e.result, 'up')
+  end('used', 'Wydane (z budżetu i ponad nim)', e.used)
+  end('left', running ? 'Zostało (do dziś)' : 'Zostało – nadwyżka', e.result, 'up')
   return { nodes, links, total }
 }
 

@@ -124,8 +124,8 @@ export function dueNotices(o: NotifyInput): Notice[] {
     out.push({
       key: `briefing:${today}`,
       tag: 'briefing',
-      title: 'Odprawa poranna',
-      body: [d ? `Energia dziś: ${o.money(d.energy)}.` : 'Bez planu tego miesiąca.', alarms ? `Alarmy: ${alarms}.` : 'Bez alarmów.'].join(' ')
+      title: 'Podsumowanie dnia',
+      body: [d ? `Na dziś: ${o.money(d.energy)}.` : 'Bez planu tego miesiąca.', alarms ? `Ostrzeżenia: ${alarms}.` : 'Bez ostrzeżeń.'].join(' ')
     })
   }
   // The briefing first (AP-16, RY sp. 4): not shown yet today and not due now – the others wait for it (to its hour, at
@@ -135,14 +135,14 @@ export function dueNotices(o: NotifyInput): Notice[] {
   // The evening report (F13): not when the day is done; put off – again from its time, under a new key.
   const ev = o.evening
   if (p.evening && o.time >= eveningAt(o.prefs.eveningTime, o.quietHours) && !ev?.done && (!ev?.snooze || o.time >= ev.snooze.until))
-    out.push({ key: `evening:${today}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Raport wachty dnia', body: eveningText(ev ? ev.written : null) })
+    out.push({ key: `evening:${today}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(ev ? ev.written : null) })
   // An overrun is an overrun (its own switch), never „little left”.
   if (d) {
     if (d.left < 0) {
       if (p.overrun) out.push({ key: `overrun:daily:${today}`, tag: 'overrun', alarm: true, title: 'Przydział dnia przekroczony', body: `Ponad przydział o ${o.money(-d.left)} – kolejne dni dostaną mniej.` })
     } else if (p.low && d.allowance > 0 && d.energy < d.allowance * 0.2)
       // Low because the month's energy is (AP-13, T371): its reason beside.
-      out.push({ key: `low:daily:${today}`, tag: 'low', title: 'Energia dziś na wyczerpaniu', body: `Zostało ${o.money(d.energy)} z ${o.money(d.allowance)}${d.cap ? ` – ${CAP_REASON[d.cap.why]}` : ''}.` })
+      out.push({ key: `low:daily:${today}`, tag: 'low', title: 'Budżet na dziś na wyczerpaniu', body: `Zostało ${o.money(d.energy)} z ${o.money(d.allowance)}${d.cap ? ` – ${CAP_REASON[d.cap.why]}` : ''}.` })
   }
   for (const e of f.envelopes) {
     const name = o.label(e.categoryId)
@@ -153,7 +153,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
       if (p.overrun)
         out.push(
           e.kind === 'daily'
-            ? { key: `overrun:${e.categoryId}:${f.month}`, tag: 'overrun', title: `Koperta ${name} ponad podział`, body: `Wydane ${o.money(e.spent)} z ${o.money(e.limit)} – liczy się pula dzienna (energia dziś).` }
+            ? { key: `overrun:${e.categoryId}:${f.month}`, tag: 'overrun', title: `Koperta ${name} ponad podział`, body: `Wydane ${o.money(e.spent)} z ${o.money(e.limit)} – liczy się pula dzienna (na dziś).` }
             : {
                 key: `overrun:${e.categoryId}:${f.month}`,
                 tag: 'overrun',
@@ -167,27 +167,27 @@ export function dueNotices(o: NotifyInput): Notice[] {
   }
   // The briefing's asteroid keys: one within 14 days, one within 3 days of the payment.
   for (const i of items) {
-    if (i.kind === 'asteroid' && p.asteroid) out.push({ key: i.key, tag: 'asteroid', title: 'Asteroida na kursie', body: i.text })
+    if (i.kind === 'asteroid' && p.asteroid) out.push({ key: i.key, tag: 'asteroid', title: 'Opłata okresowa wkrótce', body: i.text })
     // A fixed fee overdue (F1): once per due, its own switch.
-    if (i.kind === 'cargo' && p.cargo) out.push({ key: i.key, tag: 'cargo', title: 'Kontener niezaładowany', body: i.text })
+    if (i.kind === 'cargo' && p.cargo) out.push({ key: i.key, tag: 'cargo', title: 'Stała opłata niezapłacona', body: i.text })
     // A new file of mBank (F14): its click opens it in Import – the watching has its own switch.
-    if (i.kind === 'import' && i.key.startsWith('bankfile:')) out.push({ key: i.key, tag: 'import', title: 'Nowy meldunek z mBanku', body: i.text, target: `bankfile:${i.key.split(':')[1]}` })
+    if (i.kind === 'import' && i.key.startsWith('bankfile:')) out.push({ key: i.key, tag: 'import', title: 'Nowy plik z mBanku', body: i.text, target: `bankfile:${i.key.split(':')[1]}` })
     else if (i.kind === 'import' && p.importOverdue) out.push({ key: i.key, tag: 'import', title: 'Zaległy import z mBanku', body: i.text })
     // An overdue installment (once per installment), PIT-38 14 and 3 days before 30 April (D72).
     if (i.kind === 'loan' && p.loans) out.push({ key: i.key, tag: 'radar', title: 'Rata pożyczki po terminie', body: i.text })
-    if (i.kind === 'pit38' && p.pit38) out.push({ key: i.key, tag: 'radar', title: 'PIT-38 na radarze', body: i.text })
+    if (i.kind === 'pit38' && p.pit38) out.push({ key: i.key, tag: 'radar', title: 'PIT-38 w Nadchodzących', body: i.text })
     // A household member's purchases still owed after 30 days (D80 e), once per member and oldest purchase.
     if (i.kind === 'house' && p.house) out.push({ key: i.key, tag: 'radar', title: 'Rozliczenie z domownikiem', body: i.text })
     // A planned operation's reminders and a late one, a container's end (F16); an account short before a payment (F26).
-    if (i.kind === 'plan' && p.plans) out.push({ key: i.key, tag: 'radar', title: i.text.startsWith('Termin') ? 'Termin na radarze' : 'Boja na kursie', body: i.text })
-    if (i.kind === 'end' && p.plans) out.push({ key: i.key, tag: 'radar', title: 'Koniec kontenera', body: i.text })
+    if (i.kind === 'plan' && p.plans) out.push({ key: i.key, tag: 'radar', title: i.text.startsWith('Termin') ? 'Termin w Nadchodzących' : 'Pozycja planowana w Nadchodzących', body: i.text })
+    if (i.kind === 'end' && p.plans) out.push({ key: i.key, tag: 'radar', title: 'Koniec stałej opłaty', body: i.text })
     if (i.kind === 'account' && p.accounts) out.push({ key: i.key, tag: 'radar', alarm: true, title: 'Za mało na koncie przed płatnością', body: i.text })
     // An unknown signal (F31) – its operation; a return late (F34) – once per its day.
-    if (i.kind === 'anomaly' && p.anomalies) out.push({ key: i.key, tag: 'operations', title: 'Nieznany sygnał na radarze', body: i.text, target: i.key })
+    if (i.kind === 'anomaly' && p.anomalies) out.push({ key: i.key, tag: 'operations', title: 'Nietypowa operacja', body: i.text, target: i.key })
     if (i.kind === 'return' && p.returns) out.push({ key: i.key, tag: 'operations', title: 'Zwrot nie dotarł', body: i.text, target: `return:${i.key.split(':')[1]}` })
     // The cargo hold's watch (F9, F23): a new price, a container gone quiet, a fee new in the history – each once.
     if (p.cargoWatch && (i.kind === 'price' || i.kind === 'dead' || i.kind === 'recurring'))
-      out.push({ key: i.key, tag: 'cargo', title: i.kind === 'price' ? (i.text.startsWith('Kontener cięższy') ? 'Kontener cięższy niż w manifeście' : 'Kontener lżejszy niż w manifeście') : i.kind === 'dead' ? 'Kontener bez płatności' : 'Nowa opłata w historii', body: i.text })
+      out.push({ key: i.key, tag: 'cargo', title: i.kind === 'price' ? (i.text.startsWith('Stała opłata wyższa') ? 'Stała opłata wyższa niż zapisana' : 'Stała opłata niższa niż zapisana') : i.kind === 'dead' ? 'Stała opłata bez płatności' : 'Nowa opłata w historii', body: i.text })
   }
   // Sunday: this week's balances, unless confirmed since Monday already – each account on its own (B28).
   if (p.balances && weekdayOf(today) === 7) {
@@ -201,14 +201,14 @@ export function dueNotices(o: NotifyInput): Notice[] {
   }
   // The debriefing of the month just closed: from the 1st, at the first look until the loot's deadline (the 7th).
   if (p.debriefing && dayOfMonth(today) <= 7 && f.start && monthOf(f.start) < f.month)
-    out.push({ key: `debriefing:${f.month}`, tag: 'debriefing', title: 'Debriefing miesiąca', body: 'Miesiąc zamknięty – wynik wobec planu i podział łupów (Plan miesiąca).' })
+    out.push({ key: `debriefing:${f.month}`, tag: 'debriefing', title: 'Podsumowanie miesiąca', body: 'Miesiąc zamknięty – wynik wobec planu i podział nadwyżki (Plan miesiąca).' })
   // The year's review (spec „Rytuały”: in January – AP-24, RY.25): once, for the year just closed, when the budget ran in it.
   const year = Number(today.slice(0, 4)) - 1
   if (p.yearReview && today.slice(5, 7) === '01' && f.start && f.start <= `${year}-12-31`)
-    out.push({ key: `year:${year}`, tag: 'year', title: 'Przegląd roczny', body: `Rok ${year} zamknięty – koszty, przychody, bilans paliwa, cele i osiągnięcia roku (Raporty → Przegląd roczny).` })
+    out.push({ key: `year:${year}`, tag: 'year', title: 'Przegląd roczny', body: `Rok ${year} zamknięty – koszty, przychody, bilans miesiąca, cele i osiągnięcia roku (Raporty → Przegląd roczny).` })
   // The watch report (spec: on Sunday; E8): from 18:00, once a week.
   if (p.watch && weekdayOf(today) === 7 && o.time >= WATCH_TIME)
-    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport wachty', body: 'Tydzień w liczbach, killzone, koperty na następny tydzień i misja – Raporty.' })
+    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport tygodnia', body: 'Tydzień w liczbach, killzone, koperty na następny tydzień i misja – Raporty.' })
   // A new payout in ICTTJ (spec: at once): each entry once, still to dock.
   if (p.ictj)
     for (const d of o.deliveries ?? []) {
@@ -216,7 +216,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
       if (!e || (d.state !== 'pending' && d.state !== 'waiting')) continue
       out.push(
         e.kind === 'withdrawal'
-          ? { key: `ictj:${e.id}`, tag: 'dock', target: `dock:${d.key}`, title: 'Nowa wypłata w ICTTJ do zadokowania', body: `${o.money(e.amount)} · pula ${ICTJ_POOL_LABEL[e.pool]} · ${dm(e.date)}` }
+          ? { key: `ictj:${e.id}`, tag: 'dock', target: `dock:${d.key}`, title: 'Nowa wypłata w ICTTJ do podziału', body: `${o.money(e.amount)} · pula ${ICTJ_POOL_LABEL[e.pool]} · ${dm(e.date)}` }
           : {
               key: `ictj:${e.id}`,
               tag: 'dock',
@@ -228,7 +228,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
                 e.pool === 'tax'
                   ? `${o.money(e.amount)} z puli Podatek – wraca z rezerwy na PIT-38; potwierdź w Financial Intel.`
                   : againstFirewall(f.alarms, d)
-                    ? `${o.money(e.amount)} – dopłata wbrew rozkazowi firewall; potwierdź w Financial Intel.`
+                    ? `${o.money(e.amount)} – dopłata wbrew regule firewall; potwierdź w Financial Intel.`
                     : `${o.money(e.amount)} – potwierdź w Financial Intel.`
             }
       )
@@ -257,8 +257,8 @@ export function bundleNotices(fresh: readonly Notice[]): Notice[] {
   const more = `${others.length} ${plural(others.length, 'inne powiadomienie', 'inne powiadomienia', 'innych powiadomień')}`
   return [
     head
-      ? { key: head.key, tag: 'briefing', title: head.title, body: `${head.body} Do tego ${more}: ${named} – Mostek.`, ...(alarm ? { alarm } : {}) }
-      : { key: 'bundle', tag: 'briefing', title: `Powiadomienia (${others.length})`, body: `${named} – Mostek.`, ...(alarm ? { alarm } : {}) }
+      ? { key: head.key, tag: 'briefing', title: head.title, body: `${head.body} Do tego ${more}: ${named} – Pulpit.`, ...(alarm ? { alarm } : {}) }
+      : { key: 'bundle', tag: 'briefing', title: `Powiadomienia (${others.length})`, body: `${named} – Pulpit.`, ...(alarm ? { alarm } : {}) }
   ]
 }
 

@@ -54,7 +54,7 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     // UX-30: the three dues in one line (the notifications keep each due – unit tests).
     const rent = page.locator('[data-testid="briefing-item"][data-kind="cargo"]')
     await expect(rent).toHaveCount(1)
-    await expect(rent).toHaveText(`Kontener niezaładowany – ${rentText}`)
+    await expect(rent).toHaveText(`Stała opłata niezapłacona – ${rentText}`)
 
     // UX-32: the month's bar over the briefing – the daily envelopes, the day, today against its allowance.
     await expect(page.getByTestId('bridge-month-spent')).toHaveText('35,00 zł')

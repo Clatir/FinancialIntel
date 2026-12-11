@@ -258,14 +258,14 @@ describe('ładownia pilnuje cen i martwych kontenerów (1.9.0, F9)', () => {
     }
     const items = briefing({ fleet: f, containers: [c], imports: [], label: () => '', money, watch }).filter((i) => i.kind === 'price' || i.kind === 'recurring')
     expect(items.map((i) => [i.kind, i.key, i.text])).toEqual([
-      ['price', `price:${c.id}:4900`, 'Kontener cięższy niż w manifeście – Netflix: 43.00 zł → 49.00 zł co miesiąc (+14%, +72.00 zł rocznie). Zaktualizować?'],
-      ['recurring', 'recurring:pge:2026-10', 'Nowa opłata w historii: PGE co miesiąc – 240.00 zł (kwota zmienna – szacunek z roku). Do ładowni?']
+      ['price', `price:${c.id}:4900`, 'Stała opłata wyższa niż zapisana – Netflix: 43.00 zł → 49.00 zł co miesiąc (+14%, +72.00 zł rocznie). Zaktualizować?'],
+      ['recurring', 'recurring:pge:2026-10', 'Nowa opłata w historii: PGE co miesiąc – 240.00 zł (kwota zmienna – szacunek z roku). Dodać do stałych kosztów?']
     ])
     const notices = (cargoWatch: boolean) =>
       dueNotices({ fleet: f, containers: [c], imports: [], label: () => '', money, watch, prefs: { ...DEFAULT_MACHINE_PREFS.notify, cargoWatch }, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false })
         .filter((n) => n.tag === 'cargo')
         .map((n) => n.title)
-    expect(notices(true)).toEqual(['Kontener cięższy niż w manifeście', 'Nowa opłata w historii'])
+    expect(notices(true)).toEqual(['Stała opłata wyższa niż zapisana', 'Nowa opłata w historii'])
     expect(notices(false)).toEqual([])
   })
 })

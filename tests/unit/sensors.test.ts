@@ -107,7 +107,7 @@ describe('radar anomalii (1.9.0, F31)', () => {
     const brief = { fleet, containers: [], imports: [], label: () => '', money, anomalies: list }
     expect(briefing(brief).filter((i) => i.kind === 'anomaly').map((i) => [i.level, i.key])).toEqual([['yellow', `anomaly:double:${[a.id, b.id].sort().join(':')}`]])
     const notices = (on: boolean) => dueNotices({ ...brief, prefs: { ...DEFAULT_MACHINE_PREFS.notify, anomalies: on }, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false }).filter((n) => n.tag === 'operations')
-    expect(notices(true).map((n) => n.title)).toEqual(['Nieznany sygnał na radarze'])
+    expect(notices(true).map((n) => n.title)).toEqual(['Nietypowa operacja'])
     expect(notices(false)).toEqual([])
   })
 })

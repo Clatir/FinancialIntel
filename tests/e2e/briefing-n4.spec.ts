@@ -66,10 +66,10 @@ test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, 
     await page.evaluate('window.dispatchEvent(new PointerEvent("pointerdown"))')
     await expect.poll(notes).toHaveLength(1)
     const [note] = await notes()
-    expect(note!.title).toBe('Odprawa poranna')
+    expect(note!.title).toBe('Podsumowanie dnia')
     // The day's others (a debriefing in the first week, the evening report after 21:00) may join them – one notification still.
-    expect(note!.body).toMatch(/^Energia dziś: .* Do tego \d+ inn\S+ powiadomie\S+: .*– Mostek\.$/)
-    expect(note!.body).toContain('Asteroida na kursie')
+    expect(note!.body).toMatch(/^Na dziś: .* Do tego \d+ inn\S+ powiadomie\S+: .*– Pulpit\.$/)
+    expect(note!.body).toContain('Opłata okresowa wkrótce')
     expect(note!.body).toContain('Zaległy import z mBanku')
 
     // The bridge: the day's matter (the import) shown, the asteroid 10 days ahead folded – „Pokaż wszystkie”.

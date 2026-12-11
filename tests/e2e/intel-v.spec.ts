@@ -271,23 +271,23 @@ test('„Skąd ta liczba?” i słowniczek (1.10.0, F29), osobista inflacja z CP
     const energy = await page.getByTestId('bridge-energy').innerText()
     await page.getByTestId('bridge-energy-why').click()
     const lines = page.getByTestId('bridge-energy-lines').getByTestId('why-line')
-    await expect(lines.last()).toContainText('Energia dziś')
+    await expect(lines.last()).toContainText('Na dziś')
     await expect(lines.last()).toContainText(energy)
     await expect(page.getByTestId('bridge-energy-lines')).toContainText('Koperty codzienne w tym miesiącu (plan i łupy)')
     // The range and the layers' targets.
     await page.getByTestId('state-range-why').click()
-    await expect(page.getByTestId('state-range-lines')).toContainText('Paliwo (bez dopływu wypłat)')
+    await expect(page.getByTestId('state-range-lines')).toContainText('Rezerwy netto (bez nowych wypłat)')
     await expect(page.getByTestId('state-range-lines').getByTestId('why-line').last()).toContainText('Zasięg')
     await page.getByTestId('state-targets-why').click()
     await expect(page.getByTestId('state-range-lines')).toHaveCount(0)
-    await expect(page.getByTestId('state-targets-lines')).toContainText('Cel osłon: 3 × pensja')
+    await expect(page.getByTestId('state-targets-lines')).toContainText('Cel bufora: 3 × pensja')
     // No payout docked yet: no delivery to take apart.
     await expect(page.getByTestId('state-delivery-why')).toHaveCount(0)
     // The glossary: in the panels' headers and under F1.
     await expect(page.getByTestId('bridge-envelopes').getByTestId('panel-hint')).toHaveAttribute('title', /^Koperty – Limity wydatków/)
     await page.keyboard.press('F1')
     await expect(page.getByTestId('glossary-term')).toHaveCount(GLOSSARY.length)
-    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Kadłub – Fundusz awaryjny')
+    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Fundusz awaryjny – Kilka miesięcy kosztów')
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('shortcuts')).toHaveCount(0)
 
