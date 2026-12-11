@@ -97,7 +97,7 @@ function ShipTab() {
             data-testid="ship-name-input"
           />
         </Field>
-        <p className="text-[11.5px] text-muted">Widać ją u góry i na mostku. Wspólna dla wszystkich Twoich urządzeń (zapisana w fi.json).</p>
+        <p className="text-[11.5px] text-muted">Widać ją u góry i na Pulpicie. Wspólna dla wszystkich Twoich urządzeń (zapisana w fi.json).</p>
       </div>
     </Panel>
   )
@@ -172,10 +172,10 @@ export function PhoneStartNote() {
     <div className="flex flex-col items-start gap-3 p-4 text-[13px]" data-testid="phone-start-note">
       <h1 className="text-[15px] font-medium text-fg-strong">Start budżetu jest na komputerze</h1>
       <p className="text-fg">
-        Kreator startu (salda, pensja, warstwy okrętu, koperty) działa tylko w aplikacji na komputerze. Uruchom tam budżet – telefon pokaże go po synchronizacji przez OneDrive.
+        Kreator startu (salda, pensja, warstwy budżetu, koperty) działa tylko w aplikacji na komputerze. Uruchom tam budżet – telefon pokaże go po synchronizacji przez OneDrive.
       </p>
       <button className="btn h-[44px] px-4 text-[13px]" onClick={() => navigate({ page: 'bridge' })} data-testid="phone-start-back">
-        Wróć na Mostek
+        Wróć na Pulpit
       </button>
     </div>
   )

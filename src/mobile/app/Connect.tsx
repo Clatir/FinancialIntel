@@ -19,7 +19,7 @@ function Frame({ step, title, children }: { step?: string; title: string; childr
     <div className="phone-safe flex h-full flex-col overflow-auto bg-bg px-5 py-8" data-testid="phone-connect">
       <div className="mb-6">
         <div className="text-[18px] font-semibold tracking-wide text-fg-strong">Financial Intel</div>
-        <div className="text-[13px] text-muted">na telefonie · ten sam okręt co na komputerze</div>
+        <div className="text-[13px] text-muted">na telefonie · te same dane co na komputerze</div>
       </div>
       <MemoryOnlyBanner className="mb-3 border border-down/40 p-3 text-[13px] leading-snug text-down" />
       <div className="border border-line bg-panel p-4">

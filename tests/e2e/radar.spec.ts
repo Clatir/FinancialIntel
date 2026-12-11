@@ -52,7 +52,7 @@ test('Radar: 90 dni (pensja, asteroida, raty), pożyczka udzielona ze spłatą, 
     expect(Math.min(...names)).toBeGreaterThanOrEqual(80)
     await expect(page.getByTestId('radar-house')).toHaveText('85,00 zł')
     // The columns are named, a row opens its record (Z10, UX-35, UX-74): the container in Ładownia, marked there.
-    await expect(page.getByTestId('radar-columns')).toContainText('osłony po')
+    await expect(page.getByTestId('radar-columns')).toContainText('bufor po')
     await item('asteroid').getByTestId('radar-item-open').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.locator('[data-testid="cargo-row"][data-name="OC auta"]')).toHaveClass(/bg-accent-soft/)
@@ -208,7 +208,7 @@ test('Radar: zaległe terminy jednego kontenera jednym wierszem, jak w odprawie;
     await expect(dayOf(salary)).toHaveClass(/\btext-muted\b/)
     await expect(dayOf(salary)).not.toHaveAttribute('title', /.*/)
     // The briefing's whole line in the row's hint; the row opens the container in Ładownia – with its late dues.
-    await expect(rent.getByTestId('radar-item-open')).toHaveAttribute('title', `Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem ${formatPln(zl(6000))} zł.\nPokaż kontener w Ładowni`)
+    await expect(rent.getByTestId('radar-item-open')).toHaveAttribute('title', `Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem ${formatPln(zl(6000))} zł.\nPokaż stałą opłatę w Stałych kosztach`)
     await rent.getByTestId('radar-item-open').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.getByTestId('container-late-due')).toHaveCount(3)

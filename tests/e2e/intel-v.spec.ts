@@ -181,7 +181,7 @@ test('Wywiad do szczegółu (1.10.0, F20, F24, F25): podkategorie i komórka →
     // F24: the net worth beside the accounts – the loan taken lifts only the accounts.
     const accounts = grosze(await page.getByTestId('intel-wealth-accounts').innerText())
     await expect.poll(async () => grosze(await page.getByTestId('intel-wealth-net').innerText())).toBe(accounts - zl(5000))
-    await page.getByRole('radio', { name: 'siła floty netto' }).click()
+    await page.getByRole('radio', { name: 'rezerwy netto' }).click()
     await expect.poll(async () => Number(await page.getByTestId('intel-wealth-chart').getAttribute('data-second'))).toBeGreaterThan(10)
 
     // UX-74: a month of the fuel balance – its operations in Operacje.

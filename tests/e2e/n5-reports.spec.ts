@@ -57,7 +57,7 @@ test('Raporty (AP-24): bieżący tydzień bez „później ›”, pokrycia kope
     await expect(page.getByTestId('reports-watch-next')).toBeDisabled()
 
     // A month in progress has no balance of fuel yet (RY sp. 6).
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await page.getByTestId('reports-debrief-month').selectOption(month)
     await expect(page.getByTestId('reports-debrief')).toContainText('miesiąc trwa – wynik po jego końcu')
     await expect(page.getByTestId('reports-debrief')).not.toContainText('Stopa oszczędności')

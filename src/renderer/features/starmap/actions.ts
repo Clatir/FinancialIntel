@@ -76,7 +76,7 @@ export function archiveGoal(g: Goal, archived: boolean, to: { to: GoalMoneyTarge
     return archived && to && to.amount > 0 ? transferGoal(changed, to.to, to.amount, now) : changed
   })
   if (archived) {
-    const where = to?.to === 'shields' ? ' – jego środki wracają do osłon' : to ? ` – jego środki przechodzą do celu „${goalName(to.to)}”` : ' – jego środki zostają w nim'
+    const where = to?.to === 'shields' ? ' – jego środki wracają do bufora' : to ? ` – jego środki przechodzą do celu „${goalName(to.to)}”` : ' – jego środki zostają w nim'
     toast(`Cel „${g.name}” zarchiwizowany${where}, nowe już nie trafiają.`, 'info', 6000, { label: 'Cofnij', run: () => updateRecord('goals', g.id, () => ({ ...before, updatedAt: new Date().toISOString() })) })
   }
 }
@@ -87,7 +87,7 @@ export function moveGoalMoney(g: Goal, to: GoalMoneyTarget, amount: number): voi
   const before = useData.getState().records.goals[g.id]?.record ?? g
   const now = new Date().toISOString()
   updateRecord('goals', g.id, (r) => transferGoal(r, to, amount, now))
-  toast(`Środki celu „${g.name}” ${to === 'shields' ? 'wracają do osłon' : `przechodzą do celu „${goalName(to)}”`}.`, 'info', 6000, {
+  toast(`Środki celu „${g.name}” ${to === 'shields' ? 'wracają do bufora' : `przechodzą do celu „${goalName(to)}”`}.`, 'info', 6000, {
     label: 'Cofnij',
     run: () => updateRecord('goals', g.id, () => ({ ...before, updatedAt: new Date().toISOString() }))
   })

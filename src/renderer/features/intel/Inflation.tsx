@@ -61,7 +61,7 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
           </div>
           {report.hull.now != null && (
             <div className="flex flex-col" data-testid="intel-inflation-hull">
-              <span className="label">Cel kadłuba ({hullMonths} × koszty)</span>
+              <span className="label">Cel funduszu ({hullMonths} × koszty)</span>
               <span className="num text-fg">
                 {report.hull.before != null ? `${zl(report.hull.before)} → ` : ''}
                 {zl(report.hull.now)}
@@ -79,7 +79,7 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
               Porównane miesiące: {report.months.length} (każdy z tym samym miesiącem rok wcześniej).
             </span>
             <PriceList title="Średni paragon u tych samych marek" items={report.brands} testId="intel-inflation-brand" unit="średnio" />
-            <PriceList title="Kontenery ładowni" items={report.containers} testId="intel-inflation-container" unit="kwota" />
+            <PriceList title="Stałe opłaty" items={report.containers} testId="intel-inflation-container" unit="kwota" />
             {compared.length > 0 && (
               <div className="flex flex-col" data-testid="intel-inflation-categories">
                 <span className="label">Koszty kategorii – te same miesiące (ceny i nawyki razem)</span>
@@ -97,7 +97,7 @@ export function InflationPanel({ fleet }: { fleet: FleetState }) {
           </>
         )}
         <span className="text-[11px] text-dim">
-          Twoja inflacja – zmiany średniego paragonu u tych samych marek (co najmniej 3 zakupy w obu latach) i kwot kontenerów, ważone pieniędzmi sprzed roku. Koszty kategorii
+          Twoja inflacja – zmiany średniego paragonu u tych samych marek (co najmniej 3 zakupy w obu latach) i kwot stałych opłat, ważone pieniędzmi sprzed roku. Koszty kategorii
           mieszają ceny z nawykami. Stała pensja od siebie traci wartość o tyle, o ile rosną ceny.
         </span>
       </div>

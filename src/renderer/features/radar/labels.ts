@@ -1,7 +1,7 @@
 import type { RadarItem } from '@shared/calc/radar'
 
 /** What a radar item is, in a word (the list and the calendar). */
-export const KIND_LABEL: Record<RadarItem['kind'], string> = { salary: 'pensja', asteroid: 'asteroida', fixed: 'opłata', installment: 'rata', repayment: 'spłata', pit38: 'termin', plan: 'boja', end: 'koniec', return: 'zwrot' }
+export const KIND_LABEL: Record<RadarItem['kind'], string> = { salary: 'pensja', asteroid: 'okresowa', fixed: 'opłata', installment: 'rata', repayment: 'spłata', pit38: 'termin', plan: 'planowana', end: 'koniec', return: 'zwrot' }
 
 /** The record a radar row opens (UX-74): its container, loan, buoy or the purchase awaiting its return; none for the salary and PIT-38. */
 export function radarTarget(i: Pick<RadarItem, 'kind' | 'ref'>): { focus: 'container' | 'loan' | 'buoy' | 'operation'; id: string } | null {
@@ -25,8 +25,8 @@ export function radarTarget(i: Pick<RadarItem, 'kind' | 'ref'>): { focus: 'conta
 
 /** Where the row leads, in words (its tooltip). */
 export const TARGET_TITLE: Record<NonNullable<ReturnType<typeof radarTarget>>['focus'], string> = {
-  container: 'Pokaż kontener w Ładowni',
+  container: 'Pokaż stałą opłatę w Stałych kosztach',
   loan: 'Pokaż pożyczkę',
-  buoy: 'Pokaż boję',
+  buoy: 'Pokaż pozycję planowaną',
   operation: 'Pokaż zakup w Operacjach'
 }

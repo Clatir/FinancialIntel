@@ -81,7 +81,7 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await expect(page.getByTestId('reports-watch-costs')).not.toBeEmpty()
     // The days of the watch report in złoty as everywhere (1.6.6, N33).
     await expect(page.getByTestId('reports-watch-day').first()).toContainText('zł')
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await page.getByTestId('reports-debrief-month').selectOption(last)
     await expect(page.getByTestId('reports-debrief')).toContainText('FVG kopert')
     // The gap on the plus with its sign, as in Plan miesiąca and Wywiad (1.6.6, N33).
@@ -107,7 +107,7 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await page.getByTestId('export-from').fill(plFrom)
     await page.getByTestId('export-from').press('Enter')
     await expect(page.getByTestId('export-from')).toHaveValue(plFrom)
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await page.getByRole('radio', { name: 'Eksport' }).click()
     await expect(page.getByTestId('export-from')).toHaveValue(plFrom)
     const parts = join(out, 'czesci.csv')

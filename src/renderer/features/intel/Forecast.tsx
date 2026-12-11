@@ -95,7 +95,7 @@ function resetScenario(s: ForecastScenario): void {
 function assumptionsText(a: Readonly<Record<ForecastScenario, ForecastAssumptions>>): string {
   return FORECAST_SCENARIOS.map(
     (s) =>
-      `${SCENARIO_LABEL[s]} – wpływy z pracy ${signedPct(a[s].wages)}/rok, koszty ${signedPct(a[s].inflation)}/rok, dostawy z ICTTJ ${a[s].deliveries ? `${zl(a[s].deliveries)}/rok` : 'bez dostaw'}, wydatki jednorazowe ${a[s].oneOff ? `${zl(a[s].oneOff)}/rok` : 'brak'}`
+      `${SCENARIO_LABEL[s]} – wpływy z pracy ${signedPct(a[s].wages)}/rok, koszty ${signedPct(a[s].inflation)}/rok, wpływy z XTB ${a[s].deliveries ? `${zl(a[s].deliveries)}/rok` : 'bez wpływów z XTB'}, wydatki jednorazowe ${a[s].oneOff ? `${zl(a[s].oneOff)}/rok` : 'brak'}`
   ).join('; ')
 }
 
@@ -136,7 +136,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex flex-wrap items-baseline gap-4">
             <div className="flex flex-col">
-              <span className="label">Siła floty netto teraz</span>
+              <span className="label">Rezerwy netto teraz</span>
               <span className="num text-[16px] text-fg-strong" data-testid="intel-forecast-now">
                 {zl(first.now)}
               </span>
@@ -156,7 +156,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
           <table className="w-full text-[11.5px]" data-testid="intel-forecast-years">
             <thead>
               <tr className="text-dim">
-                <th className="py-0.5 text-left font-normal">Siła floty netto</th>
+                <th className="py-0.5 text-left font-normal">Rezerwy netto</th>
                 {results.map((f) => (
                   <th key={f.scenario} className="text-right font-normal">
                     {SCENARIO_LABEL[f.scenario]}
@@ -173,7 +173,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
                   {results.map((f) => {
                     const x = f.years[i]!
                     const tip = [
-                      `Na kontach ${zl(x.money)} (osłony ${zl(x.shields)}, kadłub ${zl(x.hull)}, cele ${zl(x.goals)})`,
+                      `Na kontach ${zl(x.money)} (bufor ${zl(x.shields)}, fundusz ${zl(x.hull)}, cele ${zl(x.goals)})`,
                       `należności ${zl(x.receivables)}`,
                       `dług ${zl(x.debt)}`,
                       ...(x.short ? [`brakuje w roku ${zl(x.short)}`] : []),
@@ -209,15 +209,15 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
                   />
                 ))}
               <Row
-                label="Osłony do zera"
-                title="Pierwszy miesiąc, w którym osłony spadają do zera – resztę pensji i kosztów płaci kadłub albo brakuje"
+                label="Bufor do zera"
+                title="Pierwszy miesiąc, w którym bufor spada do zera – resztę pensji i kosztów płaci fundusz albo brakuje"
                 values={results.map((f) => eta(f.shieldsEmpty, input.month, 'nie'))}
                 late={results.map((f) => f.shieldsEmpty != null)}
                 testId="intel-forecast-shields-empty"
               />
               <Row
                 label="Brakuje na koszty od"
-                title="Pierwszy miesiąc, w którym osłony, kadłub i wpływy nie pokrywają kosztów i płatności – brak odejmuje się od siły floty"
+                title="Pierwszy miesiąc, w którym bufor, fundusz i wpływy nie pokrywają kosztów i płatności – brak odejmuje się od rezerw netto"
                 values={results.map((f) => eta(f.shortFrom, input.month, 'nie'))}
                 late={results.map((f) => f.shortFrom != null)}
                 testId="intel-forecast-short"
@@ -233,10 +233,10 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
             </span>
           )}
           <span className="text-[11px] text-dim" data-testid="intel-forecast-note">
-            Prognoza – nie gwarancja. Założenia: {assumptionsText(assumptions)}. Rok 1 to kurs na 12 miesięcy bez wypłat z XTB (wpływy z pracy – mediana z 12 miesięcy) z
-            dostawami scenariusza; od roku 2 wpływy z pracy rosną o wzrost, koszty i pensja planu – o inflację, wydatki jednorazowe w ostatnim miesiącu roku z osłon (w cenach
-            dziś), boje w swoich miesiącach (roczne co roku; roczny wydatek zapłacony w 12 miesiącach średniej kosztów już w niej jest), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Dostawy z ICTTJ to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
-            Siła floty netto: pieniądze na kontach + należności − dług − braki (rezerwa podatkowa poza nią – PIT-38 w ciągu roku); bez IKE, IKZE, PPK i inwestycji.
+            Prognoza – nie gwarancja. Założenia: {assumptionsText(assumptions)}. Rok 1 to prognoza na 12 miesięcy bez wypłat z XTB (wpływy z pracy – mediana z 12 miesięcy) z
+            wpływami z XTB ze scenariusza; od roku 2 wpływy z pracy rosną o wzrost, koszty i pensja planu – o inflację, wydatki jednorazowe w ostatnim miesiącu roku z bufora (w cenach
+            dziś), pozycje planowane w swoich miesiącach (roczne co roku; roczny wydatek zapłacony w 12 miesiącach średniej kosztów już w niej jest), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Wpływy z XTB to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
+            Rezerwy netto: pieniądze na kontach + należności − dług − braki (rezerwa podatkowa poza nią – PIT-38 w ciągu roku); bez IKE, IKZE, PPK i inwestycji.
           </span>
         </div>
       )}
@@ -323,7 +323,7 @@ function AssumptionsTable({
       </thead>
       <tbody>
         <tr className="border-t border-line/50">
-          <td className="text-muted" title="Od roku 2 – rok 1 to kurs na 12 miesięcy">
+          <td className="text-muted" title="Od roku 2 – rok 1 to prognoza na 12 miesięcy">
             Wzrost wpływów z pracy rocznie
           </td>
           {pct('wages', 'Wzrost wpływów z pracy')}
@@ -336,12 +336,12 @@ function AssumptionsTable({
         </tr>
         <tr className="border-t border-line/50">
           <td className="text-muted" title="Twoje założenie, nie wyniki tradingu – po 1/12 co miesiąc">
-            Dostawy z ICTTJ rocznie
+            Wpływy z XTB rocznie
           </td>
-          {amount('deliveries', 'Dostawy z ICTTJ rocznie')}
+          {amount('deliveries', 'Wpływy z XTB rocznie')}
         </tr>
         <tr className="border-t border-line/50">
-          <td className="text-muted" title="Remonty, auto, sprzęt – w ostatnim miesiącu każdego roku prognozy, z osłon, w cenach dziś">
+          <td className="text-muted" title="Remonty, auto, sprzęt – w ostatnim miesiącu każdego roku prognozy, z bufora, w cenach dziś">
             Wydatki jednorazowe rocznie
           </td>
           {amount('oneOff', 'Wydatki jednorazowe rocznie')}
@@ -433,7 +433,7 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
           </span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Siła floty netto na koniec każdego roku – trzy scenariusze" data-testid="intel-forecast-chart" data-years={n}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Rezerwy netto na koniec każdego roku – trzy scenariusze" data-testid="intel-forecast-chart" data-years={n}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? '#4f5862' : '#171b20'} strokeWidth="1" />

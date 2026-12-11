@@ -84,17 +84,17 @@ export function StarMapPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-starmap">
       <div className={cx('flex shrink-0 items-center gap-3 border-b border-line px-4 py-2', compact && 'flex-wrap gap-y-0.5')}>
-        <h1 className="text-[15px] font-medium text-fg-strong">Mapa gwiezdna</h1>
-        <span className="text-[12px] text-muted">cele – układy gwiezdne</span>
+        <h1 className="text-[15px] font-medium text-fg-strong">Cele</h1>
+        <span className="text-[12px] text-muted">środki odłożone na cele</span>
         <span className={compact ? 'basis-full' : 'flex-1'} />
         <span className="text-[12px] text-muted">
           w celach <span className="num text-fg-strong" data-testid="starmap-total">{zl(total)}</span>
           {inArchived > 0 && <span className="text-dim"> (w tym zarchiwizowane {zl(inArchived)})</span>}
           {/* ICTTJ payouts not docked yet (AP-12, MG sp. 1): in the goals by their pool already – said apart. */}
           {fleet.toDock.goals > 0 && (
-            <span className="text-dim" title="Wypłaty z ICTTJ sparowane z bankiem, a jeszcze niezadokowane – liczone według puli wpisu; „Zadokuj” na Mostku potwierdza podział albo go zmienia" data-testid="starmap-to-dock">
+            <span className="text-dim" title="Wypłaty z ICTTJ sparowane z bankiem, a jeszcze niepodzielone – liczone według puli wpisu; „Podziel” na Pulpicie potwierdza podział albo go zmienia" data-testid="starmap-to-dock">
               {' '}
-              (w tym do zadokowania {zl(fleet.toDock.goals)})
+              (w tym do podziału {zl(fleet.toDock.goals)})
             </span>
           )}
         </span>
@@ -163,7 +163,7 @@ export function StarMapPage() {
                     />
                   )}
                   <p className="text-[11px] text-dim">
-                    Nadwyżka ponad pełny kadłub wypełnia cele w tej kolejności{compact ? ' (kolejność zmieniasz strzałkami ↑ ↓ przy celu)' : ''}. Wypłata z puli Cele w ICTTJ idzie najpierw do celów z prognozy ICTTJ, potem do
+                    Nadwyżka ponad pełny fundusz wypełnia cele w tej kolejności{compact ? ' (kolejność zmieniasz strzałkami ↑ ↓ przy celu)' : ''}. Wypłata z puli Cele w ICTTJ idzie najpierw do celów z prognozy ICTTJ, potem do
                     własnych.
                   </p>
                 </div>
@@ -190,7 +190,7 @@ export function StarMapPage() {
                     </div>
                   ))}
                   <p className="pt-1 text-[11px] text-dim">
-                    Środki zarchiwizowanego celu zostają w nim, dopóki ich nie przeniesiesz (wydatek z tego celu też je zużywa); nowe dostawy już do niego nie
+                    Środki zarchiwizowanego celu zostają w nim, dopóki ich nie przeniesiesz (wydatek z tego celu też je zużywa); nowe wpływy z XTB już do niego nie
                     trafiają.
                   </p>
                 </div>
@@ -336,7 +336,7 @@ function GoalMoneyDialog({
         )}
         <label className="flex items-center gap-2">
           <input type="radio" checked={to === 'shields'} onChange={() => setTo('shields')} data-testid="starmap-money-shields" />
-          do osłon (bufor)
+          do bufora płynności
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" checked={to === 'goal'} disabled={!others.length} onChange={() => setTo('goal')} data-testid="starmap-money-goal" />
@@ -352,7 +352,7 @@ function GoalMoneyDialog({
         {dest && over && (
           <p className="border-l-2 border-accent pl-2 text-muted" data-testid="starmap-money-over">
             {over.lacks === 0
-              ? `Cel „${dest.name}” jest już pełny (${zl(destHas)} z ${zl(dest.target)}): wszystko, co przeniesiesz, będzie ponad jego kwotę, a nowe dostawy go ominą.`
+              ? `Cel „${dest.name}” jest już pełny (${zl(destHas)} z ${zl(dest.target)}): wszystko, co przeniesiesz, będzie ponad jego kwotę, a nowe wpływy z XTB go ominą.`
               : `Celowi „${dest.name}” brakuje ${zl(over.lacks)} – reszta (${zl(over.over)}) będzie ponad jego kwotę.`}
             {over.lacks > 0 && (
               <button type="button" className="ml-1.5 text-accent hover:underline" onClick={() => setMoveAmount(over.lacks)} data-testid="starmap-money-lacks">
@@ -430,7 +430,7 @@ function GoalRow({
         </Badge>
       )}
       {dol && (
-        <Badge title="Draw on Liquidity – tu popłynie następna dostawa do celów" data-testid="starmap-dol">
+        <Badge title="Draw on Liquidity – tu trafi następny wpływ z XTB do celów" data-testid="starmap-dol">
           DOL
         </Badge>
       )}
@@ -499,7 +499,7 @@ function GoalRow({
             className="h-[22px] w-[110px]"
             value={g.target}
             // A goal needs its amount (N48): 0 would drop it from the docking without a word – archive it instead.
-            onChange={(v) => (v != null && v > 0 ? patchGoal(g.id, { target: v }) : toast('Podaj kwotę celu – cel bez kwoty nie dostaje dostaw (zarchiwizuj go, jeśli już niepotrzebny).', 'error'))}
+            onChange={(v) => (v != null && v > 0 ? patchGoal(g.id, { target: v }) : toast('Podaj kwotę celu – cel bez kwoty nie dostaje wpływów z XTB (zarchiwizuj go, jeśli już niepotrzebny).', 'error'))}
             aria-label="Kwota celu"
             data-testid="starmap-target"
           />
@@ -595,7 +595,7 @@ function GoalCourse({ goal: g, amount, pace, month, readOnly }: { goal: Goal; am
         </span>
       ) : (
         <span className={cx(short ? 'text-accent' : 'text-muted')} title={`${zl(need)} do ${monthGenLabel(deadline)} – ${countLabel(months, 'pensja', 'pensje', 'pensji')} od ${monthGenLabel(next)}`}>
-          kurs przechwycenia: {zl(rate)}/mies. do {deadline.slice(5, 7)}.{deadline.slice(0, 4)}
+          wymagana rata: {zl(rate)}/mies. do {deadline.slice(5, 7)}.{deadline.slice(0, 4)}
           {pace != null ? ` · tempo ${zl(pace)}/mies.` : ''}
         </span>
       )}
@@ -604,7 +604,7 @@ function GoalCourse({ goal: g, amount, pace, month, readOnly }: { goal: Goal; am
           checked={rated}
           disabled={readOnly}
           onChange={(on) => tap(`goal-rate:${g.id}`, () => setGoalRate(g.id, on))}
-          label={<span title="Rata z każdej pensji po zbiornikach – tylko gdy osłony i kadłub są pełne na przełomie miesiąca">rata z pensji</span>}
+          label={<span title="Rata z każdej pensji po odkładkach – tylko gdy bufor i fundusz są pełne na przełomie miesiąca">rata z pensji</span>}
           data-testid="starmap-rate"
         />
       )}

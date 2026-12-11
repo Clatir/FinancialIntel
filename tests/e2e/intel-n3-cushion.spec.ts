@@ -55,14 +55,14 @@ test('N3 AP-31: osłony + kadłub i zasięg na koniec 12 miesięcy – Wywiad, d
     // The last month: 11 000 + 11 × 1 500 zł; 27 500 / 2 500 = 11,0 months.
     await expect(rows.first().getByTestId('intel-cushion-amount')).toHaveText('27 500,00')
     await expect(rows.first().getByTestId('intel-cushion-range')).toHaveText('11,0 mies.')
-    await expect(panel.getByTestId('intel-cushion-grow')).toHaveText('Osłony + kadłub rosną w 11 z 11 mies.')
+    await expect(panel.getByTestId('intel-cushion-grow')).toHaveText('Bufor + fundusz rosną w 11 z 11 mies.')
     await panel.screenshot({ path: join('test-results', 'screens', 'n3-cushion.png') })
 
     // The debriefing of the last month (Raporty): its 12 months.
     await page.keyboard.press('Control+0')
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await page.getByTestId('reports-debrief-month').selectOption(addMonths(month, -1))
-    const section = page.locator('[data-testid="report-section"]', { hasText: 'Osłony i kadłub – 12 miesięcy' })
+    const section = page.locator('[data-testid="report-section"]', { hasText: 'Bufor i fundusz – 12 miesięcy' })
     await expect(section.locator('tbody tr')).toHaveCount(12)
     await expect(section.locator('tbody tr').first()).toContainText('27 500,00 zł')
     await expect(section.locator('tbody tr').first()).toContainText('↑ +1 500,00 zł')
@@ -71,12 +71,12 @@ test('N3 AP-31: osłony + kadłub i zasięg na koniec 12 miesięcy – Wywiad, d
     await page.getByRole('radio', { name: 'Przegląd roczny' }).click()
     const year = month.slice(5, 7) === '01' ? String(Number(month.slice(0, 4)) - 1) : month.slice(0, 4)
     const inYear = ended.filter((m) => m.startsWith(year))
-    const yearSection = page.locator('[data-testid="report-section"]', { hasText: 'Osłony i kadłub na koniec miesięcy' })
+    const yearSection = page.locator('[data-testid="report-section"]', { hasText: 'Bufor i fundusz na koniec miesięcy' })
     await expect(yearSection.locator('tbody tr')).toHaveCount(inYear.length)
 
     // Plan miesiąca: the debriefing of the month that ended – its end against the month before.
     await page.keyboard.press('Control+4')
-    await expect(page.getByTestId('debrief-cushion')).toHaveText('Osłony + kadłub na koniec miesiąca: 27 500,00 zł (↑ +1 500,00 zł m/m) · zasięg 11,0 mies. (↑ +0,6 mies.)')
+    await expect(page.getByTestId('debrief-cushion')).toHaveText('Bufor + fundusz na koniec miesiąca: 27 500,00 zł (↑ +1 500,00 zł m/m) · zasięg 11,0 mies. (↑ +0,6 mies.)')
     expect(errors).toEqual([])
   } finally {
     await app.close()

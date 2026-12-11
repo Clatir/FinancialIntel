@@ -109,7 +109,7 @@ test('Plan spłaty pożyczek: harmonogram, lawina i kula śnieżna z nadpłatą,
 
     // „Wolne do decyzji” proposed once now: everything paid off this month.
     const free = panel.getByTestId('radar-payoff-free')
-    await expect(free).toContainText('Osłony · wolne do decyzji')
+    await expect(free).toContainText('Bufor · wolne do decyzji')
     await free.getByTestId('radar-payoff-free-use').click()
     await expect(cells('radar-payoff-end')).toHaveText(['Spłata wszystkich', m(3), m(0), m(0)])
     await expect(free.getByTestId('radar-payoff-free-use')).toHaveCount(0)

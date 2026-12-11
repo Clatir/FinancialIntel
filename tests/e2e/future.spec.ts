@@ -170,7 +170,7 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
     // The deadline as a month's name, not „RRRR-MM” (Z10); a click turns it into the field.
     await expect(page.getByTestId('starmap-deadline')).toHaveText(/^[a-ząćęłńóśźż]+ \d{4}$/)
     const need = page.getByTestId('starmap-need')
-    await expect(need).toContainText('kurs przechwycenia: 1 000,00 zł/mies.')
+    await expect(need).toContainText('wymagana rata: 1 000,00 zł/mies.')
     await need.getByTestId('starmap-rate').getByRole('switch').click()
     await expect.poll(async () => (await records(dir, 'goals')).map((g) => g.rates)).toEqual([[{ from: next, until: null }]])
     await page.keyboard.press('Control+4')
@@ -234,7 +234,7 @@ test('1.8.0 Wywiad: kurs na 12 miesięcy i symulator manewrów (zakup, pensja za
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await openIntel(page, 'forecasts')
     const course = page.getByTestId('intel-course')
-    await expect(course.getByTestId('intel-course-summary')).toContainText('Osłony pełne')
+    await expect(course.getByTestId('intel-course-summary')).toContainText('Bufor pełny')
     await expect(course.getByTestId('intel-course-months').locator('tbody tr')).toHaveCount(12)
 
     const sim = page.getByTestId('intel-maneuver')

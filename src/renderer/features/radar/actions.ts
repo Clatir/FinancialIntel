@@ -129,7 +129,7 @@ export function addLoan(o: NewLoan): Loan {
       )
   }
   playSound('entry')
-  toast(`Pożyczka „${loan.name}” zapisana – ${countLabel(loan.schedule.length, 'rata', 'raty', 'rat')} na radarze.`, 'success')
+  toast(`Pożyczka „${loan.name}” zapisana – ${countLabel(loan.schedule.length, 'rata', 'raty', 'rat')} w Nadchodzących.`, 'success')
   return loan
 }
 
@@ -146,7 +146,7 @@ export function ensureLoanContainer(s: LoanState): Container | null {
   if (existing && existing.archived) {
     patchContainer(existing.id, { archived: false, archivedAt: null })
     const after = useData.getState().records.containers[existing.id]?.record
-    toast(`Kontener „${existing.name}” przywrócony do Ładowni.`, 'success', 5000, {
+    toast(`Stała opłata „${existing.name}” przywrócona do Stałych kosztów.`, 'success', 5000, {
       label: 'Cofnij',
       run: () => {
         const cur = useData.getState().records.containers[existing.id]?.record
@@ -177,7 +177,7 @@ export function ensureLoanContainer(s: LoanState): Container | null {
     loanId: s.loan.id
   })
   addRecord('containers', c)
-  toast(`Utworzono kontener „${c.name}” w Ładowni – raty zejdą z pensji.`, 'success', 5000, {
+  toast(`Utworzono stałą opłatę „${c.name}” – raty zejdą z pensji.`, 'success', 5000, {
     label: 'Cofnij',
     run: () => {
       const cur = useData.getState().records.containers[c.id]?.record
@@ -285,7 +285,7 @@ export function closeLoan(loan: Loan, closed: boolean): void {
   const afterLoan = useData.getState().records.loans[loan.id]?.record
   const afterContainers = new Map(changed.map((c) => [c.id, useData.getState().records.containers[c.id]?.record]))
   const what = loan.direction === 'given' ? 'należność' : 'dług'
-  toast(closed ? `Pożyczka „${loan.name}” zamknięta – ${what} znika z Radaru i zasięgu.` : `Pożyczka „${loan.name}” otwarta ponownie.`, 'info', 6000, {
+  toast(closed ? `Pożyczka „${loan.name}” zamknięta – ${what} znika z Nadchodzących i zasięgu.` : `Pożyczka „${loan.name}” otwarta ponownie.`, 'info', 6000, {
     label: 'Cofnij',
     run: () => {
       const curLoan = useData.getState().records.loans[loan.id]?.record

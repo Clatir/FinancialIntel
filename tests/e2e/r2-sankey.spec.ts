@@ -43,7 +43,7 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+0')
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await expect(page.getByTestId('reports-debrief-month')).toHaveValue(last)
     await expect(page.getByTestId('reports-debrief-month-note')).toHaveAttribute('data-state', 'last-closed')
     await expect(page.getByTestId('reports-debrief-month-note')).toHaveText('ostatni zamknięty miesiąc')
@@ -79,7 +79,7 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
     await expect(label('ship')).toHaveText('Dołożone do okrętu · 3 950,00 zł')
 
     // The salary through the energy: 3 000 − 1 050 spent = 1 950 zł left (the loot).
-    await sankey.getByRole('radio', { name: 'Pensja i energia' }).click()
+    await sankey.getByRole('radio', { name: 'Pensja i budżet miesiąca' }).click()
     await expect(sankey).toHaveAttribute('data-view', 'energy')
     await expect(label('salary')).toHaveText('Pensja od siebie · 3 000,00 zł')
     // A long name is cut to the chart's width (Windows CI's 1024×768 screen cuts this one) – its amount never (T491, D73).

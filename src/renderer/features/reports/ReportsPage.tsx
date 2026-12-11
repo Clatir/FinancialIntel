@@ -42,9 +42,9 @@ const fileZl = (g: number) => `${formatPln(g)} zł`
 
 type Tab = ReportTab
 const TABS: Array<{ value: Tab; label: string }> = [
-  { value: 'briefing', label: 'Odprawa' },
-  { value: 'watch', label: 'Raport wachty' },
-  { value: 'debrief', label: 'Debriefing' },
+  { value: 'briefing', label: 'Podsumowanie dnia' },
+  { value: 'watch', label: 'Raport tygodnia' },
+  { value: 'debrief', label: 'Podsumowanie miesiąca' },
   { value: 'year', label: 'Przegląd roczny' },
   { value: 'export', label: 'Eksport' }
 ]
@@ -59,7 +59,7 @@ const NO_DATA = 'Brak operacji i miesięcy w okresie.'
 const failed = (e: unknown) => toast(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error', 8000)
 
 /** The costs linked to the cargo's containers (N72): one name in every report – monthly and periodic fees alike. */
-const CARGO_LABEL = 'Ładownia (kontenery i opłaty okresowe)'
+const CARGO_LABEL = 'Stałe koszty (stałe opłaty i opłaty okresowe)'
 /** The net costs of operations dated after today (AP-36): apart, as the balances and the engine see them. */
 const PLANNED_LABEL = 'Zaplanowane (operacje z datą po dziś – poza kosztami)'
 
@@ -111,12 +111,12 @@ function BriefingReport() {
   const rows = [...view.shown, ...view.rest]
   return (
     <Columns id="reports-briefing" tracks={['minmax(420px,1fr)']} className="grid items-start">
-      <Panel title={`Odprawa – ${dayLabel(fleet.today)}`} name="Odprawa" testId="reports-briefing">
+      <Panel title={`Podsumowanie dnia – ${dayLabel(fleet.today)}`} name="Podsumowanie dnia" testId="reports-briefing">
         <div className="flex flex-col text-[12px]">
-          {fleet.daily && <Line label="Energia dziś" value={zl(fleet.daily.energy)} strong />}
+          {fleet.daily && <Line label="Na dziś" value={zl(fleet.daily.energy)} strong />}
           {/* The briefing's first element (spec, N26) – as on the bridge. */}
           {bias && <Line label={<span title={ictOf('Daily Bias')}>Daily Bias</span>} value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
-          {!rows.length && <span className="text-muted">Bez alarmów – kurs stabilny.</span>}
+          {!rows.length && <span className="text-muted">Bez ostrzeżeń – budżet stabilny.</span>}
           {rows.map((i) => (
             <span key={i.key} className={cx('py-0.5', i.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-tier={i.tier}>
               {[i.text, ...i.also].join(' ')}
@@ -155,7 +155,7 @@ function WatchReport() {
   return (
     <Columns id="reports-watch" tracks={['minmax(420px,1fr)', 'minmax(340px,1fr)']} className="grid items-start">
       <div className="flex min-w-0 flex-col">
-        <Panel title={`Raport wachty – ${plDate(monday)} – ${plDate(sunday)}`} name="Raport wachty" testId="reports-watch">
+        <Panel title={`Raport tygodnia – ${plDate(monday)} – ${plDate(sunday)}`} name="Raport tygodnia" testId="reports-watch">
           <div className="flex flex-col gap-1.5 text-[12px]">
             <div className="flex items-center gap-2">
               <button className="btn h-[22px]" onClick={() => setMonday(addDays(monday, -7))} data-testid="reports-watch-prev">
@@ -319,23 +319,23 @@ function DebriefReport() {
         // The month's energy as the engine ran it (N6): the salary less the tanks' installments, the loot given to it.
         ...(b.energy
           ? ([
-              ['Energia miesiąca (pensja po odkładkach, z łupami)', money(b.energy.budget)],
-              ['Wydane z energii (i ponad nią z osłon)', money(b.energy.used)]
+              ['Budżet miesiąca (pensja po odkładkach, z nadwyżką miesiąca)', money(b.energy.budget)],
+              ['Wydane z budżetu (i ponad niego z bufora)', money(b.energy.used)]
             ] as Array<[string, string]>)
           : []),
         // F25: what the month added to the ship and its savings rate beside the median of the 6 months before – a month in
         // progress has no balance yet (AP-24, RY sp. 6: before the salary from work it is only a minus).
         ...(d.fuel.month
           ? !b.ended
-            ? ([['Bilans paliwa (przychód − koszty netto)', 'miesiąc trwa – wynik po jego końcu']] as Array<[string, string]>)
+            ? ([['Bilans miesiąca (przychód − koszty netto)', 'miesiąc trwa – wynik po jego końcu']] as Array<[string, string]>)
             : ([
-                ['Bilans paliwa (przychód − koszty netto)', signed(money, d.fuel.month.balance)],
+                ['Bilans miesiąca (przychód − koszty netto)', signed(money, d.fuel.month.balance)],
                 ['Stopa oszczędności', `${rateText(d.fuel.month.rate)}${d.fuel.median6 != null ? ` (mediana 6 mies.: ${rateText(d.fuel.median6)})` : ''}`]
               ] as Array<[string, string]>)
           : []),
         // A month in progress is never „na plus” yet (N65).
         ['Miesiąc zamknięty na plus', !b.ended ? 'miesiąc trwa' : b.plus == null ? '—' : b.plus ? 'tak' : 'nie'],
-        ['Łupy (energia na koniec miesiąca)', b.loot == null ? 'miesiąc trwa' : money(b.loot)]
+        ['Nadwyżka miesiąca (budżet na koniec miesiąca)', b.loot == null ? 'miesiąc trwa' : money(b.loot)]
       ]
     },
     {
@@ -345,7 +345,7 @@ function DebriefReport() {
         rows: [
           ...b.envelopes.map((e) => [label(e.categoryId), money(e.limit), money(e.spent), signed(money, e.gap)]),
           // The daily pool as the engine's daily energy (N11): the daily envelopes, the loot, the spending without a category.
-          ...(b.daily ? [['Pula codzienna (z łupami i bez kategorii)', money(b.daily.limit), money(b.daily.spent), signed(money, b.daily.gap)]] : [])
+          ...(b.daily ? [['Pula codzienna (z nadwyżką i bez kategorii)', money(b.daily.limit), money(b.daily.spent), signed(money, b.daily.gap)]] : [])
         ],
         numeric: [1, 2, 3]
       }
@@ -369,18 +369,18 @@ function DebriefReport() {
         ['Trafność (plan wśród oznaczonych)', d.log.plan.count + d.log.impulse.count ? `${Math.round((d.log.plan.count / (d.log.plan.count + d.log.impulse.count)) * 100)}%` : '—']
       ]
     },
-    cushionSection('Osłony i kadłub – 12 miesięcy', cushion, money, true),
+    cushionSection('Bufor i fundusz – 12 miesięcy', cushion, money, true),
     ...(loot
       ? [
           {
-            title: 'Podział łupów',
+            title: 'Podział nadwyżki',
             lines: [
               ['Na następny miesiąc', money(loot.nextMonth)],
               ['Do celów', money(loot.goals)],
-              ['Do osłon', money(loot.shields)]
+              ['Do bufora', money(loot.shields)]
             ] as Array<[string, string]>,
             ...(changed
-              ? { text: `Łupy zmieniły się po decyzji (było ${money(changed.decided)}, jest ${money(changed.now)} – późniejszy import operacji miesiąca): podział przeliczony – cele, następny miesiąc, reszta do osłon.` }
+              ? { text: `Nadwyżka miesiąca zmieniła się po decyzji (było ${money(changed.decided)}, jest ${money(changed.now)} – późniejszy import operacji miesiąca): podział przeliczony – cele, następny miesiąc, reszta do bufora.` }
               : {})
           }
         ]
@@ -389,19 +389,19 @@ function DebriefReport() {
   // AP-46 (T491): the PDF draws both views of „Skąd i dokąd” after the result, with the real amounts (D73).
   const flowSections = (): ReportSection[] => [
     ...(d.flows.money.links.length ? [{ title: 'Skąd i dokąd – przychód i koszty', svg: sankeyPdfSvg(d.flows.money, fileZl) }] : []),
-    ...(d.flows.energy?.links.length ? [{ title: 'Skąd i dokąd – pensja i energia', svg: sankeyPdfSvg(d.flows.energy, fileZl) }] : [])
+    ...(d.flows.energy?.links.length ? [{ title: 'Skąd i dokąd – pensja i budżet miesiąca', svg: sankeyPdfSvg(d.flows.energy, fileZl) }] : [])
   ]
   const pdf = () => {
     const [result, ...rest] = sections(fileZl, cats.label)
     return api
-      .savePdf(`debriefing_${month}.pdf`, reportHtml(`Debriefing – ${monthLabel(month)}`, `Financial Intel · ${plDate(fleet.today)}`, [result!, ...flowSections(), ...rest]))
+      .savePdf(`debriefing_${month}.pdf`, reportHtml(`Podsumowanie miesiąca – ${monthLabel(month)}`, `Financial Intel · ${plDate(fleet.today)}`, [result!, ...flowSections(), ...rest]))
       .then(saved, failed)
   }
   return (
     <Columns id="reports-debrief" tracks={['minmax(460px,1fr)']} className="grid items-start">
       <Panel
-        title={`Debriefing – ${monthLabel(month)}`}
-        name="Debriefing"
+        title={`Podsumowanie miesiąca – ${monthLabel(month)}`}
+        name="Podsumowanie miesiąca"
         testId="reports-debrief"
         actions={
           <button className="btn h-[22px]" onClick={pdf} data-testid="reports-debrief-pdf">
@@ -411,7 +411,7 @@ function DebriefReport() {
       >
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex flex-wrap items-center gap-2">
-            <select className="input h-[24px] self-start" value={month} onChange={(e) => setMonth(e.currentTarget.value)} aria-label="Miesiąc debriefingu" data-testid="reports-debrief-month">
+            <select className="input h-[24px] self-start" value={month} onChange={(e) => setMonth(e.currentTarget.value)} aria-label="Miesiąc podsumowania" data-testid="reports-debrief-month">
               {months.map((m) => (
                 <option key={m} value={m}>
                   {monthLabel(m)}
@@ -525,10 +525,10 @@ function YearReport() {
         [`Pieniądze na kontach na początku (${startLabel})`, money(wealth.start)],
         [`Pieniądze na kontach na końcu (${endLabel})`, money(wealth.end)],
         // Net of the debt (RY sp. 5): „bez długu” read as „the debt left out”.
-        [`Siła floty netto na początku (${startLabel}; z należnościami, po odjęciu długu)`, money(net.start)],
-        [`Siła floty netto na końcu (${endLabel})`, money(net.end)],
+        [`Rezerwy netto na początku (${startLabel}; z należnościami, po odjęciu długu)`, money(net.start)],
+        [`Rezerwy netto na końcu (${endLabel})`, money(net.end)],
         // F25: what the year added to the ship.
-        ['Bilans paliwa roku (przychody − koszty netto)', `${signed(money, y.income - y.costs)} · stopa oszczędności ${rateText(savingsRate(y.income - y.costs, y.income))}`],
+        ['Bilans roku (przychody − koszty netto)', `${signed(money, y.income - y.costs)} · stopa oszczędności ${rateText(savingsRate(y.income - y.costs, y.income))}`],
         ['Zasięg teraz', fleet.range == null ? '—' : `${rangeText(fleet.range)}${fleet.shipClass ? ` (${SHIP_CLASS_LABEL[fleet.shipClass]})` : ''}`]
       ]
     },
@@ -546,7 +546,7 @@ function YearReport() {
       // Why the months do not add up to the year's income (N66, T119).
       text: 'Trading netto liczony w każdym miesiącu osobno (dopłaty do XTB nie schodzą poniżej zera); przychody roku nettują dopłaty z całego roku. Pieniądze na kontach to suma sald – z pożyczonymi i depozytem domowników.'
     },
-    cushionSection('Osłony i kadłub na koniec miesięcy', cushion, money, false),
+    cushionSection('Bufor i fundusz na koniec miesięcy', cushion, money, false),
     { title: 'Kategorie', table: { head: ['Kategoria', 'Koszty'], rows: y.categories.slice(0, 12).map((c) => [c.id === 'cargo' ? CARGO_LABEL : c.id === '-' ? 'bez kategorii' : cats.label(c.id), money(c.cost)]), numeric: [1] } },
     {
       title: 'Cele i osiągnięcia',
@@ -658,7 +658,7 @@ function ExportPanel() {
           </div>
           <span className="text-[11px] text-dim">
             Pliki zawsze z prawdziwymi kwotami – ukrycie kwot (Ctrl+$) dotyczy tylko ekranu. CSV dla polskiego Excela (średnik, przecinek dziesiętny). „Części” – wiersz na
-            każdą część paragonu (suma części = kwota operacji), do sumowania kategorii. Okres zapamiętany na tym komputerze. Debriefing i przegląd roczny jako PDF – w
+            każdą część paragonu (suma części = kwota operacji), do sumowania kategorii. Okres zapamiętany na tym komputerze. Podsumowanie miesiąca i przegląd roczny jako PDF – w
             ich zakładkach.
           </span>
           <span className="text-[11px] text-dim" data-testid="export-zip-note">

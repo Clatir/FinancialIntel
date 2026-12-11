@@ -21,15 +21,15 @@ import { rescanWithToast } from './rescan'
 
 const KIND_LABEL: Record<string, string> = {
   transactions: 'Operacja',
-  containers: 'Kontener',
+  containers: 'Stała opłata',
   goals: 'Cel',
   months: 'Plan miesiąca',
-  dockings: 'Dokowanie',
+  dockings: 'Podział wpływu',
   loans: 'Pożyczka',
   balances: 'Saldo',
   game: 'Dowództwo',
   imports: 'Import z banku',
-  scheduled: 'Boja (zaplanowane)',
+  scheduled: 'Pozycja planowana',
   fi: 'Ustawienia (fi.json)'
 }
 const PROBLEM_LABEL: Record<string, string> = {

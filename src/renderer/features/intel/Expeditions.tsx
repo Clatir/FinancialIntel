@@ -110,7 +110,7 @@ function ExpeditionCard({ s, label }: { s: TagSummary; label: (id: string | null
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted">Cel z Mapy gwiezdnej</span>
+        <span className="text-muted">Cel z ekranu Cele</span>
         <select className="input h-[24px] w-[200px] py-0" value={goalId} disabled={readOnly} onChange={(e) => setTagGoal(s.label, e.currentTarget.value || null)} aria-label="Cel wyprawy" data-testid="intel-expedition-goal-select">
           <option value="">— bez celu —</option>
           {goals
@@ -131,7 +131,7 @@ function ExpeditionCard({ s, label }: { s: TagSummary; label: (id: string | null
             className="btn h-[24px]"
             disabled={readOnly}
             onClick={() => linkTagOperationsToGoal(s.label, goal.id, goal.name)}
-            title="Ustaw ten cel w polu „Z celu” operacji tej wyprawy – ich koszt zejdzie ze środków celu zamiast z energii i kopert"
+            title="Ustaw ten cel w polu „Z celu” operacji tej wyprawy – ich koszt zejdzie ze środków celu zamiast z budżetu miesiąca i kopert"
             data-testid="intel-expedition-link-goal"
           >
             Rozlicz z celu ({unlinked.length})

@@ -17,7 +17,7 @@ export function PhoneBridge() {
   return (
     <div className="flex min-h-full flex-col" data-testid="page-bridge">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Mostek</h1>
+        <h1 className="text-[15px] font-medium text-fg-strong">Pulpit</h1>
         {fleet.shipClass && (
           <Badge tone="accent" title={`Klasa według zasięgu: ${rangeText(fleet.range)}`} data-testid="ship-class">
             {SHIP_CLASS_LABEL[fleet.shipClass]}

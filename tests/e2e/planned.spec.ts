@@ -34,7 +34,7 @@ test('AP-36: debriefing miesiąca w toku i przegląd roczny – koszty do dziś,
     await page.keyboard.press('Control+0')
     await expect(page.getByTestId('page-reports')).toBeVisible()
 
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await page.getByTestId('reports-debrief-month').selectOption(month)
     const result = page.locator('[data-testid="report-section"]', { hasText: 'Wynik wobec planu' })
     await expect(result).toContainText(/Koszty netto\s*60,00 zł/)

@@ -14,7 +14,7 @@ export const INTEL_TABS: ReadonlyArray<{
   {
     id: 'structure',
     label: 'Struktura',
-    title: 'Krzywa majątku, bilans paliwa, osłony i kadłub'
+    title: 'Krzywa majątku, bilans miesiąca, bufor i fundusz'
   },
   {
     id: 'spending',
@@ -24,7 +24,7 @@ export const INTEL_TABS: ReadonlyArray<{
   {
     id: 'forecasts',
     label: 'Prognozy',
-    title: 'Prognoza zasięgu, kurs na 12 miesięcy, prognoza wieloletnia, symulator manewrów'
+    title: 'Prognoza zasięgu, prognoza na 12 miesięcy, prognoza wieloletnia, symulator zmian'
   },
   {
     id: 'log',

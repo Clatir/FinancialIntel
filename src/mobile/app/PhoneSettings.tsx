@@ -185,7 +185,7 @@ function IctjPanel({ focus }: { focus: boolean }) {
           )}
         </div>
         <p className="pt-2 text-[12px] leading-snug text-muted">
-          Telefon tylko czyta z tego folderu wypłaty i zwroty (payouts) oraz scenariusze prognozy (forecasts) – nic tam nie zapisuje. Bez folderu dokowanie zostaje na komputerze.
+          Telefon tylko czyta z tego folderu wypłaty i zwroty (payouts) oraz scenariusze prognozy (forecasts) – nic tam nie zapisuje. Bez folderu podział wpływu zostaje na komputerze.
         </p>
       </Panel>
     </div>
@@ -289,13 +289,13 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
         </div>
       </Panel>
       <Panel title="Powiadomienia">
-        <Row label={prefs.notify.briefingTime ? `Odprawa poranna (o ${prefs.notify.briefingTime})` : 'Odprawa poranna (przy pierwszym otwarciu, po ciszy nocnej)'}>
+        <Row label={prefs.notify.briefingTime ? `Poranne podsumowanie dnia (o ${prefs.notify.briefingTime})` : 'Poranne podsumowanie dnia (przy pierwszym otwarciu, po ciszy nocnej)'}>
           <input
             type="time"
             className="input h-[32px] w-[96px] text-[13px]"
             value={prefs.notify.briefingTime ?? ''}
             onChange={(e) => notify({ briefingTime: /^\d{2}:\d{2}$/.test(e.target.value) ? e.target.value : null })}
-            aria-label="Godzina odprawy porannej"
+            aria-label="Godzina porannego podsumowania dnia"
             data-testid="phone-briefing-time"
           />
           {prefs.notify.briefingTime && (
@@ -303,26 +303,26 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
               przy otwarciu
             </button>
           )}
-          <Toggle on={prefs.notify.briefing} onChange={(v) => notify({ briefing: v })} label="Odprawa poranna" testId="phone-notify-briefing" />
+          <Toggle on={prefs.notify.briefing} onChange={(v) => notify({ briefing: v })} label="Poranne podsumowanie dnia" testId="phone-notify-briefing" />
         </Row>
-        <Row label="Raport wachty wieczorem">
-          <input type="time" className="input h-[32px] w-[96px] text-[13px]" value={prefs.notify.eveningTime} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && notify({ eveningTime: e.target.value })} aria-label="Godzina raportu wachty" data-testid="phone-notify-evening-time" />
-          <Toggle on={prefs.notify.evening} onChange={(v) => notify({ evening: v })} label="Raport wachty wieczorem" testId="phone-notify-evening" />
+        <Row label="Wieczorne dopisanie">
+          <input type="time" className="input h-[32px] w-[96px] text-[13px]" value={prefs.notify.eveningTime} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && notify({ eveningTime: e.target.value })} aria-label="Godzina wieczornego dopisania" data-testid="phone-notify-evening-time" />
+          <Toggle on={prefs.notify.evening} onChange={(v) => notify({ evening: v })} label="Wieczorne dopisanie" testId="phone-notify-evening" />
         </Row>
-        <Row label="Płatności i opłaty z Radaru">
-          <Toggle on={prefs.notify.asteroid} onChange={(v) => notify({ asteroid: v, cargo: v })} label="Płatności i opłaty z Radaru" testId="phone-notify-radar" />
+        <Row label="Płatności i opłaty z Nadchodzących">
+          <Toggle on={prefs.notify.asteroid} onChange={(v) => notify({ asteroid: v, cargo: v })} label="Płatności i opłaty z Nadchodzących" testId="phone-notify-radar" />
         </Row>
         <Row label="Raty pożyczek">
           <Toggle on={prefs.notify.loans} onChange={(v) => notify({ loans: v })} label="Raty pożyczek" testId="phone-notify-loans" />
         </Row>
-        <Row label="Boje (zaplanowane wydatki i terminy)">
-          <Toggle on={prefs.notify.plans} onChange={(v) => notify({ plans: v })} label="Boje (zaplanowane wydatki i terminy)" testId="phone-notify-plans" />
+        <Row label="Pozycje planowane (wydatki i terminy)">
+          <Toggle on={prefs.notify.plans} onChange={(v) => notify({ plans: v })} label="Pozycje planowane (wydatki i terminy)" testId="phone-notify-plans" />
         </Row>
-        <Row label="Przekroczenia i koniec energii">
-          <Toggle on={prefs.notify.overrun} onChange={(v) => notify({ overrun: v, low: v })} label="Przekroczenia i koniec energii" testId="phone-notify-overrun" />
+        <Row label="Przekroczenia i koniec przydziału na dziś">
+          <Toggle on={prefs.notify.overrun} onChange={(v) => notify({ overrun: v, low: v })} label="Przekroczenia i koniec przydziału na dziś" testId="phone-notify-overrun" />
         </Row>
         <p className="pt-2 text-[12px] leading-snug text-muted">
-          iPhone nie uruchamia aplikacji w tle: powiadomienia na najbliższy tydzień są planowane przy każdym otwarciu (dni z Radaru o 9:00), reszta przychodzi, gdy aplikacja jest otwarta. W ciszy nocnej nic.
+          iPhone nie uruchamia aplikacji w tle: powiadomienia na najbliższy tydzień są planowane przy każdym otwarciu (dni z Nadchodzących o 9:00), reszta przychodzi, gdy aplikacja jest otwarta. W ciszy nocnej nic.
         </p>
       </Panel>
       <div className="px-3 py-4 text-[12px] text-muted" data-testid="phone-version">

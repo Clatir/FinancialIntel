@@ -52,7 +52,7 @@ export function addScheduled(o: NewScheduled): Scheduled | null {
   })
   addRecord('scheduled', record)
   playSound('entry')
-  toast(`Boja „${record.name}” na radarze.`, 'success', 5000, {
+  toast(`Pozycja planowana „${record.name}” w Nadchodzących.`, 'success', 5000, {
     label: 'Cofnij',
     run: () => {
       const cur = useData.getState().records.scheduled[record.id]?.record
@@ -69,7 +69,7 @@ export function patchScheduled(id: string, patch: Partial<Scheduled>): void {
 }
 
 export function deleteScheduled(s: Scheduled): Promise<boolean> {
-  return deleteWithUndo('scheduled', s.id, `boja „${s.name}”`, `Boja „${s.name}” usunięta.`)
+  return deleteWithUndo('scheduled', s.id, `pozycja planowana „${s.name}”`, `Pozycja planowana „${s.name}” usunięta.`)
 }
 
 /** A day done without an operation (a term met, a payment the bank will not show): its mark with „Cofnij”. */
