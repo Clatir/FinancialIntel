@@ -349,6 +349,8 @@ test('okno 1100 × 680: menu i podmenu w granicach okna', async () => {
     const last = row(page, 'Sklep Delta')
     // In the evening the reminder banner over the list pushes the last row under the list's own scroll (T777): into view first.
     await last.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    // The menu closes on any scroll (OperationsMenu): let that scroll's event pass before the right-click (T796).
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50)))))
     const at = await last.boundingBox()
     await page.mouse.click(at!.x + at!.width - 12, at!.y + at!.height / 2, { button: 'right' })
     await expect(page.getByTestId('operations-menu')).toBeVisible()
