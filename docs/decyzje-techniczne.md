@@ -598,3 +598,18 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   kwoty bliżej niż 1,2 × wysokość tekstu pod wierszem bez własnej daty należy do niego, nie jest nagłówkiem dnia; wiersz
   bez daty, linku i kategorii czeka na taką linię, bez niej odpada (saldo nad listą). Test na fiksturach porównuje nazwę
   bez spacji i wielkości liter – to poprawia użytkownik na liście; data, kwota i przekreślenie dokładnie.
+- **T800** (1.26.0, Z4) Ekran telefonu „Dodaj ze zrzutu ekranu” to `PhoneTab 'screenshot'` (wiersz „Więcej” pod
+  Powiadomieniami), bez trasy w `PAGE_IDS`; własne karty zamiast tabeli `ScreenReview` (nie mieści się w 324 pt).
+- **T801** Telefon w imporcie: `importOnPhone()` (`appInfo.platform === 'ios'`) – bez `importBackup` (kopie robi
+  komputer), paczka `imports/` zostaje („Cofnij”), teksty ponowień mówią „dotknij”.
+- **T802** `runImport({ quiet })` zwraca `ImportDone | null`; telefon sam mówi „Dodano N operacji z konta X” z „Cofnij”.
+- **T803** Decyzje domyślne telefonu = puste `choices` (jak „Importuj” bez decyzji na komputerze): propozycje reguł
+  i rozpoznania przyjęte, bez uczenia reguł, kategoria banku nieprzyjęta (D68), niepewne połączenie z wpisem ręcznym nie.
+- **T804** Plan przed zapisem przy każdej zmianie listy (300 ms), zapamiętany plik sesji (Worker oddaje kopię – nie
+  porównuj obiektu wysłanego); „Dodaj N” = wiersze tworzące operację; zero nowych – zero zapisów (także `log`).
+- **T805** Dane zmienione w trakcie: nowy plan, odmowa podpisu planu w `runImport`, `reimportSuspicion` jako pytanie.
+- **T806** Synchronizacja nie blokuje dodawania (offline, D118 (1)); przy nieświeżej kopii ekran o tym mówi.
+- **T807** Wskazówka po zapisie: budżet uruchomiony → Powiadomienia („Bez kategorii”), inaczej → Operacje.
+- **T808** HEIC bez konwersji (iOS zwykle oddaje JPEG przy `accept="image/*"`): komunikat dekodera + zdanie o HEIC.
+- **T809** `recognize.ts` – rzutowanie wejścia Tesseracta (tsconfig telefonu z typami Node); E2E telefonu na fiksturze
+  `xtb-ciemny.png`, daty przez `dayWithYear`.
