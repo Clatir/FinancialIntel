@@ -557,6 +557,8 @@ async function inFakeTime<T>(p: Promise<T>, max: number, step = 500): Promise<{ 
     // before the clock moves on – never a budget spent while the step under test waited for it.
     await new Promise<void>((r) => realImmediate(() => r()))
   }
+  // Off-clock work still in flight when the budget ran out (CI under load, Node 26): a few real turns, never more fake time (T797).
+  for (let i = 0; i < 20 && !out.done; i++) await new Promise<void>((r) => realImmediate(() => r()))
   return out
 }
 
