@@ -8,7 +8,7 @@ import { plDate } from '../../lib/format'
 
 const records = <T,>(map: Record<string, { record: T }>): T[] => Object.values(map).map((e) => e.record)
 
-export const CORRECTION_NOTE = 'Rozbieżność w ładowni – do wyjaśnienia (różnica między saldem w banku a operacjami).'
+export const CORRECTION_NOTE = 'Rozbieżność salda – do wyjaśnienia (różnica między saldem w banku a operacjami).'
 
 /** Set the opening balance of an account (at the start of `date`): the existing record changes, else a new one. */
 export function setOpening(accountId: string, amount: number, date: string): void {
@@ -70,6 +70,6 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
   if (knownRecord) updateRecord('balances', recordId, () => record)
   else addRecord('balances', record)
   if (plan.kind === 'match') toast(`${accountName}: saldo zgodne z operacjami (${plnText(amount)} zł).`, 'success', 4000)
-  else toast(`${accountName}: rozbieżność w ładowni ${plnText(plan.diff)} zł – dodano korektę do wyjaśnienia (Operacje).`, 'info', 7000)
+  else toast(`${accountName}: rozbieżność salda ${plnText(plan.diff)} zł – dodano korektę do wyjaśnienia (Operacje).`, 'info', 7000)
   return plan
 }

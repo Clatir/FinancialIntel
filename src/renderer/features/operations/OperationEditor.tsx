@@ -189,7 +189,7 @@ export function OperationEditor({ id }: { id: string }) {
             </Badge>
           )}
           {fleet && t.date > fleet.today && (
-            <Badge tone="warn" title="Operacja z przyszłą datą nie liczy się do sald, energii i warstw do tego dnia" data-testid="operation-future">
+            <Badge tone="warn" title="Operacja z przyszłą datą nie liczy się do sald, budżetu i warstw do tego dnia" data-testid="operation-future">
               w przyszłości
             </Badge>
           )}
@@ -317,7 +317,7 @@ export function OperationEditor({ id }: { id: string }) {
           {/* 0 zł is saved (a note, a bank's line), but not silently (AP-15, AF-25): it moves no balance and no energy. */}
           {!isDraft && t.amount === 0 && (
             <p className="mt-0.5 text-[11px] text-accent" data-testid="operation-zero">
-              Kwota 0,00 zł – operacja nie zmienia sald ani energii.
+              Kwota 0,00 zł – operacja nie zmienia sald ani budżetu.
             </p>
           )}
           <ForeignField
@@ -459,7 +459,7 @@ export function OperationEditor({ id }: { id: string }) {
                 )}
                 {!t.containerId && !t.goalId && !t.refundable && !share && t.categoryId && cats.mainOf(t.categoryId) && envelopeKind(cats.mainOf(t.categoryId)!) === null && (
                   <span className="text-[11px] text-dim" data-testid="operation-outside-envelope">
-                    Kategoria bez koperty – nie zmniejsza energii dziś ani żadnej koperty, ale pomniejsza ogólną energię miesiąca (a gdy jej zabraknie – osłony).
+                    Kategoria bez koperty – nie zmniejsza kwoty „Na dziś” ani żadnej koperty, ale pomniejsza ogólny budżet miesiąca (a gdy go zabraknie – bufor).
                   </span>
                 )}
                 {outgoing && <CargoSelect value={t.containerId} onChange={(containerId) => patch({ containerId, goalId: containerId ? null : t.goalId })} />}
@@ -493,7 +493,7 @@ export function OperationEditor({ id }: { id: string }) {
                 {(outgoing || t.containerId) && <CargoSelect value={t.containerId} onChange={(containerId) => patch({ containerId, goalId: containerId ? null : t.goalId })} />}
                 {t.containerId && (
                   <span className="text-[11px] text-dim" data-testid="operation-split-cargo">
-                    Cała operacja liczy się do ładowni – kategorie części nie mają znaczenia.
+                    Cała operacja liczy się do stałych kosztów – kategorie części nie mają znaczenia.
                   </span>
                 )}
                 <SplitEditor t={t} sign={sign} update={update} />
@@ -510,7 +510,7 @@ export function OperationEditor({ id }: { id: string }) {
                   type="button"
                   className="self-start text-[11.5px] text-accent hover:underline"
                   onClick={() => patch({ goalId: m.goalId, containerId: null })}
-                  title="Tag tej operacji jest połączony z tym celem w Wywiad → Wyprawy – kliknij, żeby rozliczyć wydatek ze środków celu"
+                  title="Tag tej operacji jest połączony z tym celem w Analizy → Wyprawy – kliknij, żeby rozliczyć wydatek ze środków celu"
                   data-testid="operation-tag-goal"
                 >
                   wyprawa #{m.tag} → rozlicz z celu: {goal.name}
@@ -553,14 +553,14 @@ export function OperationEditor({ id }: { id: string }) {
         {t.kind === 'trading' && (
           <p className="text-[11.5px] text-muted">
             {outgoing
-              ? 'Dopłata do konta tradingowego XTB – tylko z „wolnego do decyzji”, gdy osłony i kadłub są pełne (rozkaz „firewall”).'
-              : 'Wypłata z konta tradingowego dokuje jak każda dostawa; FI łączy ją z wpisem w ICTTJ (pula Cele, Podatek…) – Mostek → Dokowanie.'}
+              ? 'Dopłata do konta tradingowego XTB – tylko z „wolnego do decyzji”, gdy bufor i fundusz są pełne (reguła „firewall”).'
+              : 'Wypłata z konta tradingowego jest dzielona jak każdy wpływ z XTB; FI łączy ją z wpisem w ICTTJ (pula Cele, Podatek…) – Pulpit → Podział wpływu.'}
           </p>
         )}
         {t.kind === 'loan' && (
           <Field label="Pożyczka">
             <select className="input w-[240px]" value={t.loanId ?? ''} disabled={readOnly} onChange={(e) => patch({ loanId: e.currentTarget.value || null })} data-testid="operation-loan">
-              <option value="">— bez pożyczki z radaru —</option>
+              <option value="">— bez pożyczki z Nadchodzących —</option>
               {loans.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name} ({l.direction === 'given' ? 'udzielona' : 'wzięta'})
@@ -574,8 +574,8 @@ export function OperationEditor({ id }: { id: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-bg px-2.5 py-1.5 text-[11.5px]" data-testid="operation-correction-box">
             <span className={t.explained ? 'text-muted' : 'text-accent'}>
               {t.explained
-                ? 'Korekta salda wyjaśniona – nie świeci żółtym alarmem w Odprawie na Mostku.'
-                : 'Korekta salda wyrównuje rachunek i osłony – dopóki jej nie oznaczysz jako wyjaśnionej, świeci żółtym alarmem w Odprawie.'}
+                ? 'Korekta salda wyjaśniona – nie pokazuje Ostrzeżenia w podsumowaniu dnia na Pulpicie.'
+                : 'Korekta salda wyrównuje rachunek i bufor – dopóki jej nie oznaczysz jako wyjaśnionej, pokazuje Ostrzeżenie w podsumowaniu dnia.'}
             </span>
             <button
               type="button"
@@ -584,7 +584,7 @@ export function OperationEditor({ id }: { id: string }) {
               onClick={() => patch({ explained: t.explained ? undefined : true })}
               data-testid="operation-correction-explained"
             >
-              {t.explained ? 'Przywróć alarm' : 'Oznacz jako wyjaśnioną'}
+              {t.explained ? 'Przywróć ostrzeżenie' : 'Oznacz jako wyjaśnioną'}
             </button>
           </div>
         )}
@@ -711,7 +711,7 @@ export function GuardDialog() {
         {ask.changes.map((c) => (
           <p key={c.accountId}>
             To zmieni potwierdzone saldo konta {accounts?.find((a) => a.id === c.accountId)?.name ?? '?'} z {plDate(c.date)} o{' '}
-            <span className="num">{signedPln(c.delta)} zł</span> i stan osłon.
+            <span className="num">{signedPln(c.delta)} zł</span> i stan bufora.
           </p>
         ))}
         {ask.bankAmount != null && <p>Kwota pochodzi z banku ({plnText(ask.bankAmount)} zł) – po zmianie operacja nie zgodzi się z wyciągiem.</p>}
@@ -727,16 +727,16 @@ function CargoSelect({ value, onChange }: { value: string | null; onChange: (id:
   if (!shown.length && !value) return null
   return (
     <div className="flex items-center gap-2">
-      <span className="w-[64px] shrink-0 text-[11.5px] text-muted">Ładownia</span>
-      <select className="input min-w-0 flex-1" value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Kontener ładowni" data-testid="operation-container">
-        <option value="">— nie z ładowni —</option>
+      <span className="w-[78px] shrink-0 text-[11.5px] text-muted">Stała opłata</span>
+      <select className="input min-w-0 flex-1" value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Stała opłata" data-testid="operation-container">
+        <option value="">— nie ze stałej opłaty —</option>
         {shown.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
-            {c.cycleMonths > 1 ? ' (ze zbiornika)' : ''}
+            {c.cycleMonths > 1 ? ' (z odkładki)' : ''}
           </option>
         ))}
-        {value && !containers.some((c) => c.id === value) && <option value={value}>(usunięty kontener)</option>}
+        {value && !containers.some((c) => c.id === value) && <option value={value}>(usunięta stała opłata)</option>}
       </select>
     </div>
   )
@@ -766,7 +766,7 @@ function GoalSelect({ value, outgoing, goals, onChange }: { value: string | null
       </div>
       {chosen && (
         <span className="pl-[72px] text-[11px] text-dim" data-testid="operation-goal-note">
-          {outgoing ? 'Wydatek schodzi z celu – bez energii i koperty; czego w celu brakuje, bierze osłony.' : 'Zwrot towaru wraca do celu.'}
+          {outgoing ? 'Wydatek schodzi z celu – bez budżetu dnia i koperty; czego w celu brakuje, bierze bufor.' : 'Zwrot towaru wraca do celu.'}
         </span>
       )}
     </div>
@@ -847,14 +847,14 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
                     const containerId = e.currentTarget.value || undefined
                     setLine(s.id, { containerId, ...(containerId ? { goalId: undefined } : {}) })
                   }}
-                  aria-label={`Kontener części ${i + 1}`}
-                  title="Rozlicz tę część z kontenera Ładowni"
+                  aria-label={`Stała opłata części ${i + 1}`}
+                  title="Rozlicz tę część ze stałej opłaty"
                   data-testid="split-container"
                 >
-                  <option value="">— nie z ładowni —</option>
+                  <option value="">— nie ze stałej opłaty —</option>
                   {shownContainers.map((c) => (
                     <option key={c.id} value={c.id}>
-                      Ładownia: {c.name}
+                      Stała opłata: {c.name}
                     </option>
                   ))}
                 </select>
@@ -931,7 +931,7 @@ function LoanHint({ t, fleet, loans, readOnly, onPick }: { t: Transaction; fleet
   const likely = t.amount > 0 && open.length === 1 ? open[0]! : null
   return (
     <span className="text-[11px] text-muted" data-testid="operation-loan-hint">
-      Bez pożyczki z Radaru liczy się tylko w osłonach (nie jako przychód ani należność).
+      Bez pożyczki z Nadchodzących liczy się tylko w buforze (nie jako przychód ani należność).
       {likely && (
         <button className="ml-1 text-accent hover:underline" disabled={readOnly} onClick={() => onPick(likely.id)} data-testid="operation-loan-likely">
           zwrot pożyczki „{likely.name}”? przypisz

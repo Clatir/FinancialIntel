@@ -110,7 +110,7 @@ describe('R2-1: start budżetu z drugiego komputera w trakcie kreatora (T51, T63
     expect(api.saveRecord).not.toHaveBeenCalled()
     expect(api.saveRecords).not.toHaveBeenCalled()
     expect(data.useData.getState().startLeft).toBeNull()
-    expect(toasts().some((t) => t.startsWith('Okręt wypłynął') || t.startsWith('Budżet uruchomiony'))).toBe(false)
+    expect(toasts().some((t) => t.startsWith('Budżet uruchomiony'))).toBe(false)
   })
 
   it('komunikat mówi, co kreator zostawił w folderze', () => {
@@ -206,6 +206,6 @@ describe('R2-1: start budżetu z drugiego komputera w trakcie kreatora (T51, T63
     expect(await finish()).toBe(true)
     expect(data.useData.getState().fi?.settings.budget.start).toBe(warsawNow().date)
     expect(toasts().some((t) => t.startsWith('Budżet uruchomiono na'))).toBe(false)
-    expect(toasts().some((t) => t.startsWith('Okręt wypłynął') || t.startsWith('Budżet uruchomiony'))).toBe(true)
+    expect(toasts().some((t) => t.startsWith('Budżet uruchomiony'))).toBe(true)
   })
 })

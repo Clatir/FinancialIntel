@@ -21,7 +21,7 @@ export const SETTINGS_ITEMS: readonly SettingsItem[] = [
   { id: 'import-rules', label: 'Reguły importu z banku', tab: 'import', words: 'słowa kluczowe połączone nazwy nazwiska duplikaty mbank' },
   { id: 'bank-files', label: 'Pliki z mBanku w Pobranych', tab: 'import', words: 'pobrane download szukaj nowych plików csv' },
   { id: 'ictj', label: 'Folder ICTTJ i scenariusz prognozy', tab: 'ictj', words: 'ict trade journal cele' },
-  { id: 'notifications', label: 'Powiadomienia', tab: 'notify', words: 'wieczorny raport przypomnienie włącz wyłącz wszystkie' },
+  { id: 'notifications', label: 'Powiadomienia', tab: 'notify', words: 'wieczorne dopisanie przypomnienie włącz wyłącz wszystkie' },
   { id: 'sounds', label: 'Dźwięki i głośność', tab: 'notify' },
   { id: 'zoom', label: 'Rozmiar interfejsu', tab: 'view', words: 'skala powiększenie zoom' },
   { id: 'contrast', label: 'Wyższy kontrast', tab: 'view', words: 'wygląd' },

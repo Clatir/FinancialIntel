@@ -90,7 +90,7 @@ test('Domownicy (D80): osoba w ustawieniach, wydatek „finansuje”, wpłata z 
     await page.getByTestId('operation-counterparty').press('Enter')
     await pickCategory(page, 'operation-category', 'Jedzenie · zakupy spożywcze')
     await page.getByTestId('operation-financer').selectOption({ label: 'kupione dla: Tata (odda)' })
-    await expect(page.getByTestId('operation-financed')).toHaveText('Tata: pożyczone z osłon 300,00 zł (ma oddać)')
+    await expect(page.getByTestId('operation-financed')).toHaveText('Tata: pożyczone z bufora 300,00 zł (ma oddać)')
     await expect.poll(async () => (await operations(dir)).filter((t) => t.counterparty === 'Lidl').map((t) => [t.amount, t.refundable, t.memberId])).toEqual([[-zl(300), true, TATA]])
 
     // His transfer pays back what he owes first; the rest – this time – his advance (the deposit, not my money).
@@ -126,7 +126,7 @@ test('Domownicy (D80): osoba w ustawieniach, wydatek „finansuje”, wpłata z 
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-financer').selectOption({ label: 'Mama' })
-    await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Kupione dla: Mama (40,00 zł) – nie zjada energii; pożyczają osłony 40,00 zł, ma oddać.')
+    await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Kupione dla: Mama (40,00 zł) – nie obciąża budżetu; pożycza bufor 40,00 zł, ma oddać.')
     await expect(quick.getByTestId('quick-preview-energy')).toHaveCount(0)
     await quick.getByTestId('quick-save').click()
     await expect.poll(async () => (await operations(dir)).filter((t) => t.amount === -zl(40)).map((t) => [t.date, t.refundable, t.memberId])).toEqual([[today, true, MAMA]])

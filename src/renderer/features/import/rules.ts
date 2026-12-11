@@ -160,7 +160,7 @@ export function ruleDecisionText(
   const settings = useData.getState().fi?.settings
   // The loan it repays (D100, T358): whole, or a part of each income – a closed one said (the rule gives way then).
   const loan = r.loanId ? useData.getState().records.loans[r.loanId]?.record : undefined
-  const loanName = r.loanId ? `${loan?.name ?? 'pożyczka spoza Radaru'}${loan?.closedAt ? ' (zamknięta)' : ''}` : ''
+  const loanName = r.loanId ? `${loan?.name ?? 'pożyczka spoza Nadchodzących'}${loan?.closedAt ? ' (zamknięta)' : ''}` : ''
   if (r.kind === 'loan' && r.loanId) return `zwrot pożyczki: ${loanName}`
   if (r.kind === 'income' && r.loanId && r.loanAmount) return `${ruleDecisionText({ ...r, loanId: undefined, loanAmount: undefined }, catLabel, members)} · w tym spłata pożyczki: ${loanName} ${plnText(r.loanAmount)} zł`
   if (r.kind === 'expense') {

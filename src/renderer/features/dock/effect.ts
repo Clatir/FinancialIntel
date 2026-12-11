@@ -14,8 +14,8 @@ const signed = (g: number, zl: (grosze: number) => string) => `${g < 0 ? '−' :
 /** „osłony X → Y, kadłub A → B, cele +C, podatek +D” – the goals and the tax only when they change. */
 export function dockEffectText(e: DockEffect, zl: (grosze: number) => string): string {
   return [
-    `osłony ${zl(e.shields.before)} → ${zl(e.shields.after)}`,
-    e.hull.before === e.hull.after ? 'kadłub bez zmian' : `kadłub ${zl(e.hull.before)} → ${zl(e.hull.after)}`,
+    `bufor ${zl(e.shields.before)} → ${zl(e.shields.after)}`,
+    e.hull.before === e.hull.after ? 'fundusz bez zmian' : `fundusz ${zl(e.hull.before)} → ${zl(e.hull.after)}`,
     ...(e.goals ? [`cele ${signed(e.goals, zl)}`] : []),
     ...(e.taxHold ? [`podatek ${signed(e.taxHold, zl)}`] : [])
   ].join(', ')

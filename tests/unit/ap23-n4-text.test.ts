@@ -119,7 +119,7 @@ describe('AP-23: tytuły, różnice i podsumowania bez ISO ani błędów odmiany
     expect(recordTitle('balances', { date: '2025-09-02' })).toBe('Saldo 02.09.2025')
     expect(recordTitle('transactions', { date: '2026-11-03', counterparty: 'Mokka' })).toBe('Operacja 03.11.2026: Mokka')
     expect(recordTitle('months', { month: '2026-10' })).toBe('Plan miesiąca październik 2026')
-    expect(recordTitle('dockings', { date: '2026-10-24' })).toBe('Dokowanie 24.10.2026')
+    expect(recordTitle('dockings', { date: '2026-10-24' })).toBe('Podział wpływu 24.10.2026')
     expect(recordTitle('imports', { at: '2026-11-03T11:23:00.000Z', fileName: 'a.csv' })).toBe('Import z banku 03.11.2026: a.csv')
   })
 

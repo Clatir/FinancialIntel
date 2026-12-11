@@ -142,7 +142,7 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
     await page.getByTestId(`operations-menu-container-${CARGO}`).click()
     await expect(menu).toHaveCount(0)
     const dialog = page.getByTestId('operations-bulk-dialog')
-    await expect(dialog).toContainText('Ładownia „Czynsz”')
+    await expect(dialog).toContainText('Stała opłata „Czynsz”')
     await expect(page.getByTestId('operations-bulk-effect')).toContainText('4 operacje')
     await page.getByTestId('operations-bulk-confirm').click()
     const cargoOf = async () => (await records(dir, 'transactions')).map((t) => (t.containerId as string | null | undefined) ?? null)

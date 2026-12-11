@@ -274,7 +274,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
     expect(wizard.wizardDraftOf(DIR)).toMatchObject({ active: true, salary: 500_000 })
     expect(held()).toBe(false)
     // „Przerwij kreator” says the truth (N4): the answers go – nothing of the start to take back.
-    expect(wizard.cancelWizardText(wizard.useWizard.getState().traces)).toBe('Odpowiedzi kreatora (salda, plan, wybór kontenerów) przepadną, budżet się nie uruchomi.')
+    expect(wizard.cancelWizardText(wizard.useWizard.getState().traces)).toBe('Odpowiedzi kreatora (salda, plan, wybór stałych opłat) przepadną, budżet się nie uruchomi.')
     wizard.cancelWizard()
     expect(wizard.useWizard.getState().active).toBe(false)
     expect(wizard.wizardDraftOf(DIR)).toBeNull()
@@ -303,7 +303,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
     const state = fleet.fleetNow()!
     expect(state.started).toBe(true)
     expect(state.tanks.find((t) => t.containerId === pzu.id)).toBeDefined()
-    expect(toasts().at(-1)).toBe('Okręt wypłynął: budżet działa od dziś.')
+    expect(toasts().at(-1)).toBe('Budżet uruchomiony – działa od dziś.')
     expect(held()).toBe(false)
   })
 
@@ -411,7 +411,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       expect(data.useData.getState().fi!.settings.budget.start).toBe(DAY)
       expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
       expect(Math.min(...recordWrites())).toBeGreaterThan(api.saveSettings.mock.invocationCallOrder.at(-1)!)
-      expect(toasts().at(-1)).toBe('Okręt wypłynął: budżet działa od dziś.')
+      expect(toasts().at(-1)).toBe('Budżet uruchomiony – działa od dziś.')
     })
   })
 
@@ -495,7 +495,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       await wizard.finishStart()
       expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
       expect([...api.saveRecord.mock.calls, ...api.saveRecords.mock.calls].map(([c]) => c)).toEqual(['balances', 'balances'])
-      expect(toasts().at(-1)).toBe('Start budżetu dokończony – salda otwarcia, plan i kontenery są w folderze.')
+      expect(toasts().at(-1)).toBe('Start budżetu dokończony – salda otwarcia, plan i stałe opłaty są w folderze.')
       expect([data.useData.getState().startLeft, data.useData.getState().startMissing, kept(), held()]).toEqual([null, [], undefined, false])
     })
 
@@ -530,7 +530,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       expect(await done).toBe(false)
       // Before: „Nic ze startu nie trafiło do folderu” – while that folder's fi.json had the start.
       expect(toasts().at(-1)).toBe(
-        'Budżet wystartował w poprzednim folderze (ustawienia zapisane), ale w trakcie pokazano inny folder – salda otwarcia, plan i kontenery startu dopisze baner „Dokończ” po ponownym otwarciu tamtego folderu.'
+        'Budżet wystartował w poprzednim folderze (ustawienia zapisane), ale w trakcie pokazano inny folder – salda otwarcia, plan i stałe opłaty startu dopisze baner „Dokończ” po ponownym otwarciu tamtego folderu.'
       )
       expect(data.useData.getState().startLeft).toBeNull()
       expect(kept()).toBeDefined()
@@ -550,7 +550,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       // Before: fi.json written first, then the container's schema threw – the start in the folder without its records.
       expect(await finish()).toBe(false)
       expect(api.saveSettings).not.toHaveBeenCalled()
-      expect(toasts().at(-1)).toBe('Budżet nie wystartował – nie da się zapisać rekordu startu: kontener „” (pole name). Nic ze startu nie trafiło do folderu – odpowiedzi kreatora zostają.')
+      expect(toasts().at(-1)).toBe('Budżet nie wystartował – nie da się zapisać rekordu startu: stała opłata „” (pole name). Nic ze startu nie trafiło do folderu – odpowiedzi kreatora zostają.')
       expect([startFiles(), kept(), data.useData.getState().fi!.settings.budget.start, held()]).toEqual([[], undefined, null, false])
     })
 

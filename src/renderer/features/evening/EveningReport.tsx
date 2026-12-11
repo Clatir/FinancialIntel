@@ -38,8 +38,8 @@ export function EveningReport() {
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-hover px-3 py-1 text-[11px] text-muted" data-testid="evening-closed">
         <span>
           {isNoSpend
-            ? 'Raport wachty zamknięty („Dziś bez wydatków”)'
-            : `Raport wachty odłożony do ${state.snooze?.until}`}
+            ? 'Wieczorne dopisanie zamknięte („Dziś bez wydatków”)'
+            : `Wieczorne dopisanie odłożone do ${state.snooze?.until}`}
         </span>
         <span className="flex-1" />
         <button
@@ -52,14 +52,14 @@ export function EveningReport() {
           }}
           data-testid="watch-reopen"
         >
-          Wznów raport wachty
+          Wznów wieczorne dopisanie
         </button>
       </div>
     )
   }
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-accent/40 bg-accent-soft px-3 py-1.5 text-[12px]" data-testid="evening-report">
-      <span className="text-fg-strong">Raport wachty dnia</span>
+      <span className="text-fg-strong">Wieczorne dopisanie</span>
       <span className="text-muted">{eveningText(state.written)}</span>
       <span className="flex-1" />
       <button className="btn h-[22px]" onClick={() => void api.quickOpen()} data-testid="evening-quick">

@@ -106,7 +106,7 @@ describe('przegląd N2: zmiana rodzaju w potwierdzonym okresie – komunikat po 
     guard.answerGuard(guard.useGuard.getState().asks[0]!.seq, true)
     expect(record(paid.id)).toMatchObject({ kind: 'income', amount: zl(120), containerId: null })
     const t = lastToast()!
-    expect(t.text).toBe('Rodzaj „Wpływ” nie bierze pieniędzy z celu ani z Ładowni – operację odpięto: kontener „Prąd”.')
+    expect(t.text).toBe('Rodzaj „Wpływ” nie bierze pieniędzy z celu ani ze stałej opłaty – operację odpięto: stała opłata „Prąd”.')
     expect(t.action?.label).toBe('Cofnij')
     // Typed within the toast's 8 s: stays after „Cofnij” (before – the whole record from before came back).
     data.updateRecord('transactions', paid.id, (r) => ({ ...r, counterparty: 'TAURON SPRZEDAŻ' }))
@@ -120,7 +120,7 @@ describe('przegląd N2: zmiana rodzaju w potwierdzonym okresie – komunikat po 
     operations.changeKind(paid.id, 'transfer', false)
     // The same sign: no confirmed balance moves – written at once, said.
     expect(record(paid.id)).toMatchObject({ kind: 'transfer', containerId: null })
-    expect(lastToast()?.text).toContain('kontener „Prąd”')
+    expect(lastToast()?.text).toContain('stała opłata „Prąd”')
     ui.useUi.setState({ toasts: [] })
     load({ transactions: [paid], containers: [PRAD], balances: [opening, confirmation] })
     operations.changeKind(paid.id, 'income', false)

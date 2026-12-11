@@ -74,7 +74,7 @@ test('Plan miesiąca: „Koperty ze średnich” z „Cofnij” (UX-7); podział
     await next.press('Enter')
     const summary = debrief.getByTestId('loot-summary')
     await expect(summary).toHaveAttribute('data-state', 'ok')
-    await expect(summary).toContainText(/^Po zatwierdzeniu: 500,00 zł → następny miesiąc · [\d\s]+,\d\d zł → osłony\.$/)
+    await expect(summary).toContainText(/^Po zatwierdzeniu: 500,00 zł → następny miesiąc · [\d\s]+,\d\d zł → bufor\.$/)
     await debrief.getByTestId('loot-confirm').click()
     await expect(debrief.getByTestId('loot-decided')).toContainText('następny miesiąc 500,00 zł')
     const loot = async () => (await records(dataDir, 'months')).find((p) => p.month === m1)!.loot as { nextMonth: number } | null
@@ -128,7 +128,7 @@ test('Dokowanie: „Pomiń wpis” zamyka okno z „Cofnij”, które przywraca 
     await expect.poll(skipped).toEqual([W])
     // Before: the window closed without a word – the entry back only from the folded list („przywróć”).
     const toast = page.getByRole('status').filter({ hasText: 'Pominięto wpis z ICTTJ' })
-    await expect(toast).toContainText('wpływ w banku zostaje w budżecie zwykłą kolejnością dokowania')
+    await expect(toast).toContainText('wpływ w banku zostaje w budżecie zwykłą kolejnością podziału')
     await toast.getByTestId('toast-action').click()
     await expect(rows).toHaveCount(1)
     await expect.poll(skipped).toEqual([])

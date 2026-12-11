@@ -62,7 +62,7 @@ function open(settings: (s: Settings) => Settings = (s) => s): void {
   api.deleteRecord.mockClear()
 }
 const own = () => data.useData.getState().records.months[PLAN]?.record as (MonthPlan & Record<string, unknown>) | undefined
-const undo = () => useUi.getState().toasts.find((t) => t.text.startsWith('Kadłub dopełniony z osłon'))!.action!.run()
+const undo = () => useUi.getState().toasts.find((t) => t.text.startsWith('Fundusz awaryjny dopełniony z bufora'))!.action!.run()
 
 /** This month's plan written by another computer: `record` – as it arrives (the folder's watcher, OneDrive). */
 function arrives(record: Record<string, unknown>): void {

@@ -119,8 +119,8 @@ export function MonthPage() {
   // content (X-5, T696) – the title and the month's arrows stay, the screen is the plan's.
   const tools = (
     <>
-      <button className={cx('btn h-[22px]', year && 'border-accent/60 text-accent')} aria-pressed={year} onClick={() => setYear(!year)} title="Plan kampanii: pensja i koperty na 12 miesięcy roku" data-testid="month-year-toggle">
-        Plan kampanii
+      <button className={cx('btn h-[22px]', year && 'border-accent/60 text-accent')} aria-pressed={year} onClick={() => setYear(!year)} title="Plan roku: pensja i koperty na 12 miesięcy roku" data-testid="month-year-toggle">
+        Plan roku
       </button>
       <span className="text-[11.5px] text-muted" data-testid="month-source">
         {own ? 'plan tego miesiąca' : plan ? 'plan odziedziczony' : 'brak planu – wpisz pensję'}
@@ -193,7 +193,7 @@ export function MonthPage() {
               <SplitPanel month={month} plan={plan} split={split} ratesSkipped={ratesSkipped} readOnly={readOnly} onPropose={() => applyProposals(month)} />
             ) : (
               <Panel title="Podział pensji">
-                <Empty>Najpierw pensja – potem jej podział na ładownię, odkładki i koperty.</Empty>
+                <Empty>Najpierw pensja – potem jej podział na stałe koszty, odkładki i koperty.</Empty>
               </Panel>
             )}
           </div>
@@ -203,8 +203,8 @@ export function MonthPage() {
             {brief && (!fleet.start || brief.month >= fleet.start.slice(0, 7)) ? (
               <DebriefPanel brief={brief} shown={month} fleet={fleet} today={today} plans={plans} readOnly={readOnly} />
             ) : (
-              <Panel title="Debriefing" testId="month-debrief">
-                <Empty>Pierwszy debriefing po pierwszym miesiącu budżetu{fleet.start ? ` – od ${dayLabel(`${addMonths(fleet.start.slice(0, 7), 1)}-01`)}` : ''}.</Empty>
+              <Panel title="Podsumowanie miesiąca" testId="month-debrief">
+                <Empty>Pierwsze podsumowanie miesiąca po pierwszym miesiącu budżetu{fleet.start ? ` – od ${dayLabel(`${addMonths(fleet.start.slice(0, 7), 1)}-01`)}` : ''}.</Empty>
               </Panel>
             )}
             {sankey && (
@@ -281,7 +281,7 @@ function SalaryPanel({ month, plan, fleet, current, readOnly, transactions }: { 
       <div className="flex flex-col gap-2 text-[12px]">
         <div className="flex items-center gap-2">
           <AmountField className="w-[140px]" value={plan?.salary ?? null} allowEmpty onChange={(v) => setSalary(month, v ?? 0)} disabled={readOnly} aria-label="Pensja" data-testid="month-salary" />
-          <span className="text-muted">zł · wypłata z osłon 1. dnia miesiąca</span>
+          <span className="text-muted">zł · wypłata z bufora 1. dnia miesiąca</span>
         </div>
         {/* The average costs always (AP-24, PM sp. 5) – the proposal beside them only when the plan is another amount. */}
         {proposal && (
@@ -300,22 +300,22 @@ function SalaryPanel({ month, plan, fleet, current, readOnly, transactions }: { 
         {paid && (
           <div className="text-[11.5px] text-muted" data-testid="month-salary-paid">
             Wypłacono: {zl(paid.paid)}
-            {paid.fromHull > 0 && ` (z osłon – bufora na pensje ${zl(paid.fromShields)}, z kadłuba – funduszu awaryjnego ${zl(paid.fromHull)})`}
+            {paid.fromHull > 0 && ` (z bufora na pensje ${zl(paid.fromShields)}, z funduszu awaryjnego ${zl(paid.fromHull)})`}
             {fleet.start && fleet.start.slice(0, 7) === month && plan && paid.paid < plan.salary && paid.alarm == null && ' – pierwszy miesiąc budżetu: bez tego, co wydano przed startem'}
           </div>
         )}
         {alarms.map((a) => (
           <div key={a.kind} className={cx('text-[11.5px]', a.level === 'red' ? 'text-down' : 'text-accent')}>
-            {a.kind === 'salary-from-hull' ? `Za mało w osłonach: ${zl(a.amount)} z kadłuba (żółty alarm).` : `Pensja częściowa: brakuje ${zl(a.amount)} (czerwony alarm).`}
+            {a.kind === 'salary-from-hull' ? `Za mało w buforze: ${zl(a.amount)} z funduszu awaryjnego (Ostrzeżenie).` : `Pensja częściowa: brakuje ${zl(a.amount)} (Alert).`}
           </div>
         ))}
         {aboveIncome && (
           <div className="text-[11.5px] text-accent" data-testid="month-salary-above-income">
-            Pensja wyższa niż średni przychód z 6 mies. o {zl(aboveIncome.amount)} – osłony będą się kurczyć.
+            Pensja wyższa niż średni przychód z 6 mies. o {zl(aboveIncome.amount)} – bufor będzie się kurczył.
           </div>
         )}
         {plan && plan.salary > 0 && fleet.shields.target != null && month === current && (
-          <div className="text-[11px] text-dim">Cel osłon: {zl(fleet.shields.target)} (pensje × {Math.round(fleet.shields.target / plan.salary)})</div>
+          <div className="text-[11px] text-dim">Cel bufora: {zl(fleet.shields.target)} (pensje × {Math.round(fleet.shields.target / plan.salary)})</div>
         )}
       </div>
     </Panel>
@@ -332,13 +332,13 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
       title="Podział pensji"
       testId="month-split"
       actions={
-        <button className="btn h-[22px]" onClick={onPropose} disabled={readOnly} title="Średnie wydatki kategorii z 3 pełnych miesięcy, do 10 zł (bez opłat z ładowni)" data-testid="month-envelopes-propose">
+        <button className="btn h-[22px]" onClick={onPropose} disabled={readOnly} title="Średnie wydatki kategorii z 3 pełnych miesięcy, do 10 zł (bez stałych opłat)" data-testid="month-envelopes-propose">
           Koperty ze średnich
         </button>
       }
     >
       <div className="flex flex-col text-[12px]">
-        <Row label={<button className="hover:text-accent" onClick={() => navigate({ page: 'cargo' })}>Ładownia – stałe koszty ›</button>} value={zl(split.cargo.total)} testId="split-cargo" />
+        <Row label={<button className="hover:text-accent" onClick={() => navigate({ page: 'cargo' })}>Stałe koszty ›</button>} value={zl(split.cargo.total)} testId="split-cargo" />
         <Row
           label={
             <button className="hover:text-accent" onClick={() => setOpen(!open)}>
@@ -362,15 +362,15 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
         {/* The salary gives the tanks less than they want (C20): no salary – nothing; the tanks fall behind their plan. */}
         {split.tanks.required > split.tanks.total && (
           <p className="text-[11.5px] text-accent" data-testid="split-tanks-short" data-state={split.salary > 0 ? 'short' : 'no-salary'}>
-            {split.salary > 0 ? `Pensja nie wystarcza na odkładki: ${zl(split.tanks.total)} zamiast ${zl(split.tanks.required)}` : 'Brak pensji: odkładki nie są pobierane'} – zbiorniki będą
+            {split.salary > 0 ? `Pensja nie wystarcza na odkładki: ${zl(split.tanks.total)} zamiast ${zl(split.tanks.required)}` : 'Brak pensji: odkładki nie są pobierane'} – odkładki będą
             za planem o {zl(split.tanks.required - split.tanks.total)}.
           </p>
         )}
         {split.rates.items.length > 0 && (
           <>
             <Row
-              label="Kurs przechwycenia – raty celów z terminem"
-              sub={split.rates.planned ? 'gdy osłony i kadłub pełne 1. dnia' : undefined}
+              label="Raty celów z terminem"
+              sub={split.rates.planned ? 'gdy bufor i fundusz pełne 1. dnia' : undefined}
               value={zl(split.rates.total)}
               testId="split-rates"
             />
@@ -381,7 +381,7 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
         )}
         {ratesSkipped && (
           <p className="text-[11.5px] text-muted" data-testid="split-rates-skipped">
-            Kurs przechwycenia (raty celów): 0,00 zł – w dniu 1. miesiąca osłony lub kadłub nie były pełne.
+            Raty celów: 0,00 zł – w dniu 1. miesiąca bufor lub fundusz nie były pełne.
           </p>
         )}
         {(['planned', 'daily'] as const).map((kind) => (
@@ -397,7 +397,7 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
                   <span className="min-w-0 flex-1 truncate">
                     {c.name}
                     {c.archived && (
-                      <span className="ml-1.5 text-[11px] text-accent" title="Kategoria zarchiwizowana – koperta dalej liczy się w planie i energii dnia; wyczyść pole, żeby ją zdjąć" data-testid="month-envelope-archived">
+                      <span className="ml-1.5 text-[11px] text-accent" title="Kategoria zarchiwizowana – koperta dalej liczy się w planie i dziennym przydziale; wyczyść pole, żeby ją zdjąć" data-testid="month-envelope-archived">
                         zarchiwizowana
                       </span>
                     )}
@@ -406,7 +406,7 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
                     // What the month adds to its limit (F28): the loot kept in it, the covers (± ).
                     const extra = split.envelopes[kind].items.find((i) => i.categoryId === c.id)?.extra ?? 0
                     return extra ? (
-                      <span className="num text-[11px] text-dim" title="Zapas z łupów poprzedniego miesiąca i pokrycia przekroczeń w tym miesiącu" data-testid="month-envelope-extra">
+                      <span className="num text-[11px] text-dim" title="Zapas z nadwyżki poprzedniego miesiąca i pokrycia przekroczeń w tym miesiącu" data-testid="month-envelope-extra">
                         {extra > 0 ? '+' : '−'}
                         {plnText(Math.abs(extra))}
                       </span>
@@ -427,7 +427,7 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
             {kind === 'daily' && split.lootExtra > 0 && (
               <Row
                 className="text-[11.5px]"
-                label={`+ łupy z ${monthGenLabel(addMonths(month, -1))} (decyzja „na następny miesiąc”)`}
+                label={`+ nadwyżka z ${monthGenLabel(addMonths(month, -1))} (decyzja „na następny miesiąc”)`}
                 // Not the salary's (PM sp. 3): beside the envelopes, outside „Rozdzielone” – the rows add up without it.
                 sub="poza pensją – nie wchodzi do „Rozdzielone”"
                 value={zl(split.lootExtra)}
@@ -437,12 +437,12 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
             {kind === 'daily' && <div className="mt-0.5 text-[11px] text-dim">Podstawowy przydział: {zl(split.dailyBase)} dziennie</div>}
             {kind === 'daily' && !mains.some((c) => envelopeKind(c) === 'daily') && (
               <div className="mt-0.5 text-[11px] text-accent" data-testid="month-no-daily-categories">
-                Żadna kategoria główna nie ma koperty „codzienna” (Ustawienia → Kategorie) – „Energia dziś” na Mostku wynosi 0,00 zł.
+                Żadna kategoria główna nie ma koperty „codzienna” (Ustawienia → Kategorie) – „Na dziś” na Pulpicie wynosi 0,00 zł.
               </div>
             )}
             {kind === 'daily' && mains.some((c) => envelopeKind(c) === 'daily') && split.envelopes.daily.total === 0 && split.lootExtra === 0 && plan.salary > 0 && (
               <div className="mt-0.5 text-[11px] text-accent" data-testid="month-zero-daily-envelopes">
-                Brak kwot w kopertach codziennych – „Energia dziś” na Mostku wynosi 0,00 zł (każdy codzienny wydatek da przekroczenie dnia).
+                Brak kwot w kopertach codziennych – „Na dziś” na Pulpicie wynosi 0,00 zł (każdy codzienny wydatek da przekroczenie dnia).
               </div>
             )}
           </div>
@@ -450,7 +450,7 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
         <div className="mt-2 border-t border-line pt-1.5">
           <Row label="Rozdzielone" value={zl(split.allocated)} />
           <Row
-            label={split.unallocated < 0 ? 'Plan przekracza pensję o' : 'Niezaplanowane – zostaje w energii (łupy)'}
+            label={split.unallocated < 0 ? 'Plan przekracza pensję o' : 'Niezaplanowane – zostaje w budżecie (nadwyżka miesiąca)'}
             value={<span className={split.unallocated < 0 ? 'text-down' : ''}>{zl(Math.abs(split.unallocated))}</span>}
             testId="month-unallocated"
           />
@@ -469,7 +469,7 @@ function DailyPanel({ fleet }: { fleet: FleetState }) {
       ) : (
         <div className="flex flex-col gap-1 text-[12px]">
           <div className="flex items-baseline gap-2">
-            <span className="text-muted">Energia dziś</span>
+            <span className="text-muted">Na dziś</span>
             <span className={cx('num text-[20px]', d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="month-energy-today">
               {zl(d.energy)}
             </span>
@@ -485,15 +485,15 @@ function DailyPanel({ fleet }: { fleet: FleetState }) {
           <Row label="Wydane dziś (koperty codzienne)" value={zl(d.spentToday)} />
           {d.returned > 0 && <Row label="Zwroty dziś za wcześniejsze zakupy – od jutra na pozostałe dni" value={zl(d.returned)} testId="month-daily-returned" />}
           <Row label="Podstawowy przydział" value={zl(d.base)} />
-          <Row label={`Koperty codzienne: wydane / limit`} sub={lootExtraOf(fleet.log, fleet.month) > 0 ? `w tym łupy ${zl(lootExtraOf(fleet.log, fleet.month))}` : undefined} value={`${zl(d.spentBefore + d.spentToday - d.returned)} / ${zl(d.limit)}`} />
+          <Row label={`Koperty codzienne: wydane / limit`} sub={lootExtraOf(fleet.log, fleet.month) > 0 ? `w tym nadwyżka ${zl(lootExtraOf(fleet.log, fleet.month))}` : undefined} value={`${zl(d.spentBefore + d.spentToday - d.returned)} / ${zl(d.limit)}`} />
           <Row label="Dni do końca miesiąca (z dziś)" value={d.daysLeft} />
-          <Row label="Energia miesiąca (pensja do wydania)" value={zl(fleet.energy)} />
+          <Row label="Budżet miesiąca (pensja do wydania)" value={zl(fleet.energy)} />
           {d.limit === 0 && (
             <p className="text-[11.5px] text-accent" data-testid="month-daily-zero-hint">
-              Limit kopert codziennych wynosi 0,00 zł – wpisz kwotę w „Kopertach codziennych” w Podziale pensji (albo ustaw kopertę „codzienna” w Ustawienia → Kategorie), żeby uruchomić dzienny przydział energii.
+              Limit kopert codziennych wynosi 0,00 zł – wpisz kwotę w „Kopertach codziennych” w Podziale pensji (albo ustaw kopertę „codzienna” w Ustawienia → Kategorie), żeby uruchomić dzienny przydział.
             </p>
           )}
-          <p className="text-[11px] text-dim">Niewydana energia przechodzi na kolejne dni, przekroczenie zmniejsza przydział kolejnych dni.</p>
+          <p className="text-[11px] text-dim">Niewydana kwota przechodzi na kolejne dni, przekroczenie zmniejsza przydział kolejnych dni.</p>
         </div>
       )}
     </Panel>
@@ -593,12 +593,12 @@ function CoverDialog({ month, to, fleet, onClose }: { month: string; to: string;
               <p className="text-[11.5px] text-muted" data-testid="cover-energy">
                 {energy.after === energy.before ? (
                   <>
-                    Energia dziś bez zmian: <span className="num text-fg-strong">{zl(energy.before)}</span>
-                    {source?.kind !== 'daily' ? ' – koperta planowa nie należy do puli dziennej.' : fleet.daily?.cap ? ' – ogranicza ją energia miesiąca.' : ' – kwota za mała na grosz przydziału dnia.'}
+                    Na dziś bez zmian: <span className="num text-fg-strong">{zl(energy.before)}</span>
+                    {source?.kind !== 'daily' ? ' – koperta planowa nie należy do puli dziennej.' : fleet.daily?.cap ? ' – ogranicza ją budżet miesiąca.' : ' – kwota za mała na grosz przydziału dnia.'}
                   </>
                 ) : (
                   <>
-                    Energia dziś: <span className="num">{zl(energy.before)}</span> → <span className={cx('num', energy.after < 0 ? 'text-down' : 'text-fg-strong')}>{zl(energy.after)}</span> – koperta codzienna
+                    Na dziś: <span className="num">{zl(energy.before)}</span> → <span className={cx('num', energy.after < 0 ? 'text-down' : 'text-fg-strong')}>{zl(energy.after)}</span> – koperta codzienna
                     oddaje limit puli dziennej, kolejne dni też dostaną mniej.
                   </>
                 )}
@@ -638,7 +638,7 @@ function FuelLine({ month, fleet, running }: { month: string; fleet: FleetState;
   if (!m || (!m.income && !m.costs)) return null
   return (
     <div className="text-[11.5px] text-muted" data-testid="debrief-fuel">
-      Bilans paliwa: <span className={cx('num', !amountsHidden() && (m.balance >= 0 ? 'text-up' : 'text-down'))}>{signedPln(m.balance)} zł</span> (przychód {zl(m.income)} − koszty {zl(m.costs)}) · stopa
+      Bilans miesiąca: <span className={cx('num', !amountsHidden() && (m.balance >= 0 ? 'text-up' : 'text-down'))}>{signedPln(m.balance)} zł</span> (przychód {zl(m.income)} − koszty {zl(m.costs)}) · stopa
       oszczędności <span className="num text-fg-strong">{rateText(m.rate)}</span>
       {s.median6 != null ? ` (mediana 6 mies.: ${rateText(s.median6)})` : ''}
       {running ? ' – miesiąc w toku' : ''}
@@ -683,12 +683,12 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
   const overLoot = next + goalsTotal + keptTotal > lootAmount
   usePlusFanfare(brief)
   return (
-    <Panel title={`Debriefing – ${monthLabel(brief.month)}${brief.month !== shown ? ' (ostatni zamknięty miesiąc)' : ''}`} testId="month-debrief">
+    <Panel title={`Podsumowanie miesiąca – ${monthLabel(brief.month)}${brief.month !== shown ? ' (ostatni zamknięty miesiąc)' : ''}`} testId="month-debrief">
       <div className="flex flex-col gap-2 text-[12px]">
         {/* The month shown is another one (AP-24, PM sp. 4): this month's or a month ahead's plan beside the last month closed. */}
         {brief.month !== shown && (
           <p className="text-[11px] text-dim" data-testid="month-debrief-other">
-            {upperFirst(monthLabel(shown))} {shown > fleet.month ? 'jeszcze się nie zaczął' : 'trwa'} – tu debriefing ostatniego zamkniętego miesiąca; debriefing {monthGenLabel(shown)} po jego końcu.
+            {upperFirst(monthLabel(shown))} {shown > fleet.month ? 'jeszcze się nie zaczął' : 'trwa'} – tu podsumowanie ostatniego zamkniętego miesiąca; podsumowanie {monthGenLabel(shown)} po jego końcu.
           </p>
         )}
         {brief.plus === true && (
@@ -696,7 +696,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
             <div className="animate-event-in text-[13px] font-medium text-accent">Miesiąc zamknięty na plus</div>
             <div className="animate-event-in text-[11.5px] text-muted">
               {brief.energy
-                ? `Wydatki z energii ${zl(brief.energy.used)} nie przekroczyły energii miesiąca ${zl(brief.energy.budget)}.`
+                ? `Wydatki ${zl(brief.energy.used)} nie przekroczyły budżetu miesiąca ${zl(brief.energy.budget)}.`
                 : `Koszty netto ${zl(brief.costs)} nie przekroczyły pensji ${zl(brief.salary ?? 0)}.`}
             </div>
             <div className="absolute bottom-0 left-0 h-px w-full origin-left animate-sweep bg-accent" />
@@ -705,7 +705,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
         {brief.plus === false && (
           <div className="text-[11.5px] text-accent" data-testid="month-minus">
             {brief.energy
-              ? `Energia wyczerpana: ${zl(-brief.energy.result)} ponad energię miesiąca ${zl(brief.energy.budget)} poszło z osłon.`
+              ? `Budżet miesiąca wyczerpany: ${zl(-brief.energy.result)} ponad budżet ${zl(brief.energy.budget)} poszło z bufora.`
               : `Koszty netto ${zl(brief.costs)} – ponad pensję ${zl(brief.salary ?? 0)} o ${zl(brief.costs - (brief.salary ?? 0))}.`}
           </div>
         )}
@@ -715,22 +715,22 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
         {brief.energy && (
           <div className="flex flex-col" data-testid="debrief-energy">
             <Row
-              label="Energia miesiąca"
-              sub={`pensja ${zl(brief.energy.salary)}${brief.energy.sinking ? ` − odkładki ${zl(brief.energy.sinking)}` : ''}${brief.energy.rates ? ` − raty celów ${zl(brief.energy.rates)}` : ''}${brief.energy.loot ? ` + łupy ${zl(brief.energy.loot)}` : ''}`}
+              label="Budżet miesiąca"
+              sub={`pensja ${zl(brief.energy.salary)}${brief.energy.sinking ? ` − odkładki ${zl(brief.energy.sinking)}` : ''}${brief.energy.rates ? ` − raty celów ${zl(brief.energy.rates)}` : ''}${brief.energy.loot ? ` + nadwyżka ${zl(brief.energy.loot)}` : ''}`}
               value={zl(brief.energy.budget)}
             />
-            <Row label="Wydane z energii (i ponad nią z osłon)" value={zl(brief.energy.used)} />
-            <Row label="Koszty netto miesiąca" sub="z opłatami ze zbiorników, bez rat odkładek" value={zl(brief.costs)} />
+            <Row label="Wydane z budżetu (i ponad niego z bufora)" value={zl(brief.energy.used)} />
+            <Row label="Koszty netto miesiąca" sub="z opłatami z odkładek, bez rat odkładek" value={zl(brief.costs)} />
           </div>
         )}
         <div className="flex flex-col">
-          <Row label="Ładownia i odkładki" value={zl(brief.cargo)} />
+          <Row label="Stałe koszty i odkładki" value={zl(brief.cargo)} />
           {/* The briefing's „za mało w zbiorniku” kept in the month's debriefing (LA sp. 5). */}
           {brief.tanksShort.map((s) => (
             <Row
               key={s.containerId}
-              label={<span className="text-accent">Za mało w zbiorniku (odkładce) {containerName(s.containerId)}</span>}
-              sub="brak zapłacony z energii (pensji miesiąca)"
+              label={<span className="text-accent">Za mało w odkładce {containerName(s.containerId)}</span>}
+              sub="brak zapłacony z budżetu (pensji miesiąca)"
               value={zl(s.amount)}
               testId="debrief-tank-short"
             />
@@ -744,7 +744,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
           )}
           {brief.uncategorized > 0 && <Row label="Bez kategorii" sub="liczy się do puli codziennej" value={zl(brief.uncategorized)} />}
           {brief.daily && (
-            <Row label="Pula codzienna (koperty codzienne, łupy i bez kategorii)" sub={`${zl(brief.daily.spent)} z ${zl(brief.daily.limit)}`} value={<Gap value={brief.daily.gap} />} testId="debrief-daily" />
+            <Row label="Pula codzienna (koperty codzienne, nadwyżka i bez kategorii)" sub={`${zl(brief.daily.spent)} z ${zl(brief.daily.limit)}`} value={<Gap value={brief.daily.gap} />} testId="debrief-daily" />
           )}
           {brief.envelopes.map((e) => (
             <Row
@@ -759,9 +759,9 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
           <p className="text-[11px] text-dim">FVG kopert: luka między planem a faktem (+ zostało, − ponad plan).</p>
         </div>
         <div className="border-t border-line pt-1.5" data-testid="loot">
-          <span className="label">Podział łupów</span>
+          <span className="label">Podział nadwyżki</span>
           {brief.loot == null ? (
-            <p className="text-[11.5px] text-dim">Łupy (niewydana energia) policzymy po końcu miesiąca.</p>
+            <p className="text-[11.5px] text-dim">Nadwyżkę (niewydany budżet) policzymy po końcu miesiąca.</p>
           ) : decision && !editingLoot ? (
             <div className="flex flex-col gap-1">
               <LootDecided month={brief.month} decision={decision} fleet={fleet} />
@@ -775,7 +775,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
                   }}
                   data-testid="debriefing-edit-loot"
                 >
-                  Zmień podział łupów
+                  Zmień podział nadwyżki
                 </button>
               )}
             </div>
@@ -783,7 +783,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
             <div className="mt-1 flex flex-col gap-1.5">
               <div className="text-[11.5px] text-muted">
                 Do podziału: <span className="num text-fg-strong">{zl(lootAmount)}</span>
-                {pending ? ` – decyzja do ${dayLabel(deadline)}, potem trafią do osłon.` : ' – zmiana podziału łupów.'}
+                {pending ? ` – decyzja do ${dayLabel(deadline)}, potem trafi do bufora.` : ' – zmiana podziału nadwyżki.'}
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-[150px] text-muted">na następny miesiąc</span>
@@ -804,11 +804,11 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
                   <span className="text-[11px] text-dim">do {zl(e.gap)}</span>
                 </div>
               ))}
-              <Row label="do osłon (reszta)" value={zl(toShields)} />
+              <Row label="do bufora (reszta)" value={zl(toShields)} />
               {/* What the confirmation does, in one line (UX-8) – or why it cannot (the button off says it beside it). */}
               <p className={cx('text-[11.5px]', overLoot ? 'text-down' : 'text-muted')} data-testid="loot-summary" data-state={overLoot ? 'over' : 'ok'}>
                 {overLoot
-                  ? `Podział przekracza łupy o ${zl(next + goalsTotal + keptTotal - lootAmount)} – zmniejsz kwoty.`
+                  ? `Podział przekracza nadwyżkę o ${zl(next + goalsTotal + keptTotal - lootAmount)} – zmniejsz kwoty.`
                   : `Po zatwierdzeniu: ${lootSplitText({ goals: goalsTotal, envelopes: keptTotal, nextMonth: next, shields: toShields })}.`}
               </p>
               <div className="flex items-center gap-2">
@@ -822,7 +822,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
                   }}
                   data-testid="loot-confirm"
                 >
-                  Zatwierdź podział łupów
+                  Zatwierdź podział nadwyżki
                 </button>
                 {editingLoot && (
                   <button type="button" className="btn h-[24px]" onClick={() => setEditingLoot(false)}>
@@ -833,7 +833,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
             </div>
           ) : brief.loot > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[11.5px] text-muted">Łupy {zl(brief.loot)} bez decyzji do {dayLabel(deadline)} – trafiły do osłon.</p>
+              <p className="text-[11.5px] text-muted">Nadwyżka {zl(brief.loot)} bez decyzji do {dayLabel(deadline)} – trafiła do bufora.</p>
               {canEditLoot && (
                 <button
                   type="button"
@@ -841,12 +841,12 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
                   onClick={() => setEditingLoot(true)}
                   data-testid="debriefing-edit-loot"
                 >
-                  Zmień podział łupów
+                  Zmień podział nadwyżki
                 </button>
               )}
             </div>
           ) : (
-            <p className="text-[11.5px] text-dim">Energia wydana do końca – bez łupów.</p>
+            <p className="text-[11.5px] text-dim">Budżet wydany do końca – bez nadwyżki.</p>
           )}
         </div>
         {decision && <Badge tone="accent">zamknięty</Badge>}
@@ -871,12 +871,12 @@ function LootDecided({ month, decision, fleet }: { month: string; decision: NonN
   const changed = lootChange(decision, applied)
   return (
     <p className="text-[11.5px] text-muted" data-testid="loot-decided">
-      Decyzja z {plDate(decidedOn)}: osłony {zl(shown.shields)}, następny miesiąc {zl(shown.nextMonth)}
+      Decyzja z {plDate(decidedOn)}: bufor {zl(shown.shields)}, następny miesiąc {zl(shown.nextMonth)}
       {shown.goals ? `, cele ${zl(shown.goals)}` : ''}
       {shown.envelopes ? `, zapas kopert ${zl(shown.envelopes)}` : ''}.
       {changed ? (
         <span className="block text-accent" data-testid="loot-changed">
-          Łupy zmieniły się po decyzji (było {zl(changed.decided)}, jest {zl(changed.now)}) – podział przeliczony: cele, następny miesiąc, reszta do osłon.
+          Nadwyżka zmieniła się po decyzji (było {zl(changed.decided)}, jest {zl(changed.now)}) – podział przeliczony: cele, następny miesiąc, reszta do bufora.
         </span>
       ) : late && applied ? (
         <span className="block text-dim">Decyzja zapisana po {dayLabel(lootDeadline(month))}.</span>

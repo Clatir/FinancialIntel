@@ -70,7 +70,7 @@ export function TransferPairs({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-2 text-[12px]">
         <p className="text-muted">
           Każda para to jeden przelew między kontami budżetu zapisany dawniej jako dwie operacje – po połączeniu jedna operacja obejmie oba konta. Salda i
-          warstwy się nie zmienią; „Cofnij” po połączeniu.
+          warstwy budżetu się nie zmienią; „Cofnij” po połączeniu.
         </p>
         <div className="flex items-center gap-2">
           <button type="button" className="btn btn-ghost h-[22px]" onClick={() => tickAll(true)} data-testid="inbox-pairs-all">

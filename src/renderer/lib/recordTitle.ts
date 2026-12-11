@@ -20,13 +20,13 @@ export function recordTitle(kind: HistoryKind, record: unknown): string {
       return `Operacja ${day(r.date)}${s(r.counterparty) ? `: ${s(r.counterparty)}` : ''}${amount}`
     }
     case 'containers':
-      return named('Kontener')
+      return named('Stała opłata')
     case 'goals':
       return named('Cel')
     case 'months':
       return `Plan miesiąca ${month(r.month)}`
     case 'dockings':
-      return `Dokowanie ${day(r.date)}`
+      return `Podział wpływu ${day(r.date)}`
     case 'loans':
       return named('Pożyczka')
     case 'balances':
@@ -34,7 +34,7 @@ export function recordTitle(kind: HistoryKind, record: unknown): string {
     case 'game':
       return `Gra (wyłączona) ${month(r.month)}`
     case 'scheduled':
-      return `Boja ${day(r.date)}${s(r.name) ? `: ${s(r.name)}` : ''}`
+      return `Pozycja planowana ${day(r.date)}${s(r.name) ? `: ${s(r.name)}` : ''}`
     case 'imports':
       return `Import z banku ${day(s(r.at).slice(0, 10))}${s(r.fileName) ? `: ${s(r.fileName)}` : ''}`
     case 'fi':

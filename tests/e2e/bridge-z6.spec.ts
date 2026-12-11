@@ -62,8 +62,8 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     await expect(page.getByTestId('bridge-month-today')).toHaveText('35,00 zł')
 
     // UX-33: „Energia miesiąca” with today's energy in its row; UX-66: the curve's base in its title, its layout's name kept.
-    await expect(page.getByTestId('state-energy')).toContainText('Energia miesiąca')
-    await expect(page.getByTestId('state-energy-today')).toContainText('energia dziś:')
+    await expect(page.getByTestId('state-energy')).toContainText('Budżet miesiąca')
+    await expect(page.getByTestId('state-energy-today')).toContainText('na dziś:')
     await expect(page.locator('[data-testid="bridge-wealth"] h2')).toHaveText('Krzywa majątku (na kontach)')
     await expect(page.getByTestId('bridge-wealth')).toHaveAttribute('data-panel', 'bridge:Krzywa majątku')
 

@@ -291,7 +291,7 @@ export function planSignature(plan: ImportPlan | null): string {
 
 /** Why a copy on another account stays (AF-9, `RowCopy.blocked`). */
 const COPY_BLOCKED = {
-  docked: 'zadokowana – zostaje (usuń ją sam po przeniesieniu dokowania)',
+  docked: 'podzielona – zostaje (usuń ją sam po przeniesieniu podziału)',
   covered: 'spłaca ją wpłata domownika – zostaje',
   locked: 'zapisana przez nowszą wersję aplikacji – zostaje'
 } as const

@@ -78,7 +78,7 @@ function UndoImportDialog({ batch, onClose }: { batch: ImportBatch; onClose: () 
                 – w tym zmienione później przez Ciebie: {plan.changed} (te zmiany też znikną)
               </span>
             )}
-            {plan.docked > 0 && <span className="text-accent"> – zadokowane z ICTTJ: {plan.docked} (dostawa znów poczeka na operację)</span>}
+            {plan.docked > 0 && <span className="text-accent"> – podzielone z ICTTJ: {plan.docked} (wpływ z XTB znów poczeka na operację)</span>}
           </li>
           {plan.restore.length > 0 && (
             <li>

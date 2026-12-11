@@ -33,7 +33,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: ()
             {plainError(this.state.error.message)}
           </div>
           <div className="mb-3 text-[12px] text-muted">
-            Dane na dysku nie zostały naruszone.{this.props.onBridge ? ' Spróbuj ponownie; gdy błąd wraca, zajrzyj do folderu logów.' : ' Możesz spróbować ponownie albo wrócić na mostek.'}
+            Dane na dysku nie zostały naruszone.{this.props.onBridge ? ' Spróbuj ponownie; gdy błąd wraca, zajrzyj do folderu logów.' : ' Możesz spróbować ponownie albo wrócić na Pulpit.'}
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn" onClick={() => this.setState({ error: null })} data-testid="error-boundary-retry">
@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: ()
                 }}
                 data-testid="error-boundary-bridge"
               >
-                Wróć na mostek
+                Wróć na Pulpit
               </button>
             )}
             <button className="btn btn-ghost" onClick={() => void api.openLogs().catch((e) => toast(errorMessage(e), 'error'))} data-testid="error-boundary-logs">

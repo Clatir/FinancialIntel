@@ -191,7 +191,7 @@ test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na 
   await connect(page)
   // Looked for after the first sync – none: the docking stays on a computer (Mostek says so; the inflow's report too).
   const state = page.getByTestId('docking-ictj-state')
-  await expect(state).toContainText('Dokowanie na komputerze')
+  await expect(state).toContainText('Podział wpływu na komputerze')
   await expect(page.getByTestId('docking-row')).toHaveCount(0)
   expect(await smallTargets(page, '[data-testid="bridge-docking"]')).toEqual([])
   await page.getByTestId('phone-nav-inbox').click()

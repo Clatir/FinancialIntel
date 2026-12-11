@@ -132,7 +132,7 @@ export function ShareEditor({
               ))}
             {amounts && <span className="num min-w-[64px] text-right text-[11.5px] text-fg-strong" data-testid={`${testId}-part`}>{plnText(amounts[i] ?? 0)} zł</span>}
             {l.memberId && (
-              <label className="flex items-center gap-1 text-[11px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z jej / jego zaliczki, resztę pokrywają osłony">
+              <label className="flex items-center gap-1 text-[11px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z jej / jego zaliczki, resztę pokrywa bufor">
                 <input type="checkbox" checked={l.gift} onChange={(e) => setLine(i, { gift: e.currentTarget.checked })} data-testid={`${testId}-gift`} />
                 prezent
               </label>

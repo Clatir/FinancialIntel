@@ -599,7 +599,7 @@ function themeLabel(t: ImportTheme, catLabel: (id: string | null) => string, con
   const b = t.basis
   if (b.kind === 'hint') return `mBank: ${b.bankCategories.join(', ') || 'kategoria'}`
   if (b.kind === 'op') return OP_LABEL[t.direction][b.op]
-  if (b.containerId) return `Ładownia · ${containerName(b.containerId)}`
+  if (b.containerId) return `Stałe koszty · ${containerName(b.containerId)}`
   return choiceText(b.choice, t.direction, catLabel, members, loans, true)
 }
 
@@ -1097,7 +1097,7 @@ function ThemesPanel() {
   )
   const [closed, setClosed] = useState<Record<ThemeStatus, boolean>>({ todo: false, check: false, done: true })
   if (!plan) return null
-  const containerName = (id: string) => containers.find((c) => c.id === id)?.name ?? 'kontener'
+  const containerName = (id: string) => containers.find((c) => c.id === id)?.name ?? 'stała opłata'
   const status = new Map(themes.map((t) => [t.theme, themeStatus(t, choices)]))
   const searching = !!search.trim()
   const visible = themes.filter((t) => t.groups.some((g) => found.has(g.group)))
@@ -1198,7 +1198,7 @@ export function BalanceCheck() {
   return (
     <Panel title="Potwierdzenie sald">
       <div className="flex flex-col gap-1.5 text-[12px]" data-testid="balance-check">
-        <p className="text-[11.5px] text-muted">Wpisz saldo z aplikacji banku (raz w tygodniu). Różnica = korekta „rozbieżność w ładowni” do wyjaśnienia w Operacjach.</p>
+        <p className="text-[11.5px] text-muted">Wpisz saldo z aplikacji banku (raz w tygodniu). Różnica = korekta „rozbieżność salda” do wyjaśnienia w Operacjach.</p>
         {accounts
           .filter((a) => !a.archived)
           .map((a) => (

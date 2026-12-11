@@ -75,7 +75,7 @@ export function FolderSetup() {
           <div className="text-[15px] font-semibold text-fg-strong">
             Financial<span className="text-accent">·</span>Intel
           </div>
-          <div className="mt-0.5 text-muted">Kapitanie, gdzie trzymamy dziennik pokładowy?</div>
+          <div className="mt-0.5 text-muted">Gdzie trzymamy dane budżetu?</div>
         </div>
         <div className="flex flex-col gap-3 p-4 text-[12.5px]">
           <p className="text-fg">

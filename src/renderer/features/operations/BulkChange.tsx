@@ -30,7 +30,7 @@ const ACTION_LABEL: Record<Exclude<Action, ''>, string> = {
   tagsClear: 'Wyczyść tagi',
   impulse: 'Plan / impuls',
   explained: 'Wyjaśniona korekta',
-  container: 'Ładownia',
+  container: 'Stała opłata',
   goal: 'Cel',
   loan: 'Pożyczka',
   titleRule: 'Reguła dla tytułu'
@@ -173,17 +173,17 @@ function BulkPreview({ preview, onClose }: { preview: NonNullable<ReturnType<typ
         </p>
         {effect && !noBulkEffect(effect) ? (
           <div className="flex flex-col gap-1 border-t border-line pt-2">
-            {effect.energy && line('Energia dziś', effect.energy, 'operations-bulk-energy')}
-            {effect.shields && line('Osłony', effect.shields, 'operations-bulk-shields')}
+            {effect.energy && line('Na dziś', effect.energy, 'operations-bulk-energy')}
+            {effect.shields && line('Bufor', effect.shields, 'operations-bulk-shields')}
             {effect.envelopes.map((e) => line(`Koperta: ${cats.label(e.categoryId) || 'codzienne'}`, e, 'operations-bulk-envelope', e.categoryId))}
             {effect.accounts.map((a) => line(`Saldo: ${a.name}`, a, 'operations-bulk-balance', a.id))}
             {effect.goals.map((g) => line(`Cel: ${g.name}`, g, 'operations-bulk-goal', g.id))}
-            {effect.cargo.map((c) => line(`Ładownia: ${c.name}`, c, 'operations-bulk-cargo', c.id))}
+            {effect.cargo.map((c) => line(`Stała opłata: ${c.name}`, c, 'operations-bulk-cargo', c.id))}
             {effect.loans.map((l) => line(`Pożyczka: ${l.name}, zostało`, l, 'operations-bulk-loan', l.id))}
             {/* The months the operations leave or come to (AP-38): their loot and what their envelopes have left. */}
             {effect.months.map((m) => (
               <div key={m.month} className="contents">
-                {m.loot && line(`Łupy – ${monthLabel(m.month)}`, m.loot, 'operations-bulk-loot', `loot-${m.month}`)}
+                {m.loot && line(`Nadwyżka miesiąca – ${monthLabel(m.month)}`, m.loot, 'operations-bulk-loot', `loot-${m.month}`)}
                 {m.envelopes.map((e) => line(`Koperta: ${cats.label(e.categoryId) || 'codzienne'} – ${monthLabel(m.month)}, zostało`, e, 'operations-bulk-month-envelope', `${m.month}-${e.categoryId}`))}
               </div>
             ))}
@@ -194,7 +194,7 @@ function BulkPreview({ preview, onClose }: { preview: NonNullable<ReturnType<typ
             ))}
           </div>
         ) : (
-          n > 0 && <p className="text-muted">Energia, koperty, łupy, cele, ładownia, pożyczki, osłony i salda kont bez zmian.</p>
+          n > 0 && <p className="text-muted">Budżet, koperty, nadwyżka miesiąca, cele, stałe koszty, pożyczki, bufor i salda kont bez zmian.</p>
         )}
         {confirmed.length > 0 && (
           <div className="flex flex-col gap-1 border-t border-line pt-2" data-testid="operations-bulk-confirmed">

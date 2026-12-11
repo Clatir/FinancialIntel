@@ -142,7 +142,7 @@ describe('R2-4: błąd widoku w globalnym oknie zamyka to okno, reszta aplikacji
     const b = mounted({ ...WINDOW_GUARDS.docking, children: null })
     fails(b, error)
     expect(dock.useDocking.getState().key).toBeNull()
-    expect(toasts()).toEqual([['error', `Okno dokowania zamknięte po błędzie widoku (note: wartość za duża). ${SAFE}`]])
+    expect(toasts()).toEqual([['error', `Okno podziału wpływu zamknięte po błędzie widoku (note: wartość za duża). ${SAFE}`]])
     // Drawn again – closed, it draws nothing; the next docking opens as before.
     expect(b.setState).toHaveBeenCalledWith({ error: null })
     expect(b.state.error).toBeNull()
@@ -275,8 +275,8 @@ describe('R2-4: błąd widoku w globalnym oknie zamyka to okno, reszta aplikacji
       expect(b.render()).toBeNull()
       expect(sent).toEqual([null, null])
       expect(toasts().map(([, t]) => t)).toEqual([
-        closedText('Stan energii przy ikonie w zasobniku odświeżony', 'boom'),
-        gaveUpText('Stan energii przy ikonie w zasobniku wyłączony', 'boom')
+        closedText('Kwota „Na dziś” przy ikonie w zasobniku odświeżona', 'boom'),
+        gaveUpText('Kwota „Na dziś” przy ikonie w zasobniku wyłączona', 'boom')
       ])
     } finally {
       api.setTrayStatus = real
@@ -321,7 +321,7 @@ describe('R2-4: błąd widoku w globalnym oknie zamyka to okno, reszta aplikacji
       expect(setState).toHaveBeenCalledWith({ error: null })
       await new Promise((resolve) => setTimeout(resolve, 10))
       expect(unhandled).not.toHaveBeenCalled()
-      expect(toasts()).toEqual([['error', closedText('Stan energii przy ikonie w zasobniku odświeżony', 'boom')]])
+      expect(toasts()).toEqual([['error', closedText('Kwota „Na dziś” przy ikonie w zasobniku odświeżona', 'boom')]])
     } finally {
       proc.off('unhandledRejection', unhandled)
       api.setTrayStatus = real

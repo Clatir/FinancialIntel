@@ -22,7 +22,7 @@ const zl = (g: number) => `${plnText(g)} zł`
 const HINT: Partial<Record<InboxKind, string>> = {
   fees:
     'Opłata stała 3 dni po terminie bez płatności. Zaległa zostaje, aż przyjdzie płatność – płatność przed dniem następnego terminu zamyka najpierw zaległą. „Zapłacone poza budżetem” – gotówką albo z konta spoza budżetu, bez operacji tutaj (terminy wcześniejszych miesięcy, z „Cofnij”).',
-  uncategorized: 'Wydatek bez kategorii liczy się do energii dnia jako codzienny i nie trafia do żadnej koperty.',
+  uncategorized: 'Wydatek bez kategorii liczy się do dziennego przydziału jako codzienny i nie trafia do żadnej koperty.',
   duplicates: 'Ta sama operacja wpisana ręcznie i z banku albo z dwóch komputerów – scalanie z jednym „Cofnij”.',
   // AP-27 (SA sp. 3): the rule said where it is used – a repeat only from two computers.
   corrections:
@@ -35,7 +35,7 @@ const HINT: Partial<Record<InboxKind, string>> = {
     'Dopłata do konta tradingowego, gdy bufor albo fundusz awaryjny nie są pełne, jest wbrew firewallowi – alert. „Potwierdź” mówi, że to Twoja decyzja (z „Cofnij”); alert zostaje.',
   advances:
     'Wpłaty zapisane jako zaliczka na przyszłość idą w całości do depozytu i nie spłacają długu – dawniej tak zapisywał się też wybór „reszta jako zaliczka” w imporcie. „Spłać” – najpierw wyrównają to, co osoba ma oddać, reszta zostanie zaliczką (z „Cofnij”); „zostaw” – zostają zaliczką i nie będą zgłaszane.',
-  refunds: 'Zakupy finansowane pieniędzmi osłon, których domownik jeszcze nie oddał (Ustawienia → Domownicy).',
+  refunds: 'Zakupy finansowane pieniędzmi bufora, których domownik jeszcze nie oddał (Ustawienia → Domownicy).',
   balances: 'Salda potwierdzone z bankiem ponad 30 dni temu – potwierdzenie pokazuje, czy operacje zgadzają się z kontem.'
 }
 
@@ -60,14 +60,14 @@ export function InboxPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-inbox">
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Meldunki do rozpatrzenia</h1>
+        <h1 className="text-[15px] font-medium text-fg-strong">Powiadomienia do rozpatrzenia</h1>
         <span className="text-[12px] text-muted" data-testid="inbox-count">
-          {items.length ? `${items.length} ${plural(items.length, 'meldunek', 'meldunki', 'meldunków')}` : 'wszystko rozpatrzone'}
+          {items.length ? `${items.length} ${plural(items.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}` : 'wszystko rozpatrzone'}
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {!sections.length ? (
-          <Empty>Brak meldunków – nic nie czeka na decyzję.</Empty>
+          <Empty>Brak powiadomień – nic nie czeka na decyzję.</Empty>
         ) : (
           <div className="flex max-w-[900px] flex-col">
             {sections.map(([kind, list]) => (

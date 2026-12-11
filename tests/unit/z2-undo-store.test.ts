@@ -272,7 +272,7 @@ describe('podział łupów i dopełnienie kadłuba – odmowa usunięcia założ
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} }, back)
     await data.writeNow('months', monthPlanId(BEFORE))
     api.deleteRecord.mockRejectedValueOnce(new Error(REFUSED))
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     // Before: the screen's draft back at once – the decision not gone yet (and, refused, never).
     expect(back).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(refusedSaid()).toBe(true))
@@ -285,7 +285,7 @@ describe('podział łupów i dopełnienie kadłuba – odmowa usunięcia założ
     const back = vi.fn()
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} }, back)
     await data.writeNow('months', monthPlanId(BEFORE))
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     await vi.waitFor(() => expect(back).toHaveBeenCalledTimes(1))
     expect(own(BEFORE)).toBeUndefined()
   })
@@ -296,7 +296,7 @@ describe('podział łupów i dopełnienie kadłuba – odmowa usunięcia założ
     expect(own(NOW.month)!.hullTopUps).toHaveLength(1)
     await data.writeNow('months', monthPlanId(NOW.month))
     api.deleteRecord.mockRejectedValueOnce(new Error(REFUSED))
-    undo('Kadłub dopełniony')
+    undo('Fundusz awaryjny dopełniony')
     await vi.waitFor(() => expect(refusedSaid()).toBe(true))
     // Before: the plan came back with the top-up – the shields' money still moved.
     await vi.waitFor(() => expect(own(NOW.month)?.hullTopUps ?? []).toEqual([]))
@@ -305,17 +305,17 @@ describe('podział łupów i dopełnienie kadłuba – odmowa usunięcia założ
 
 describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywracające plan miesiąca sprzed decyzji', () => {
   it('linia podsumowania w kolejności silnika (cele, zapas kopert, następny miesiąc), reszta do osłon zawsze', () => {
-    expect(month.lootSplitText({ goals: zl(300), envelopes: zl(50), nextMonth: zl(200), shields: zl(450) })).toBe('300,00 zł → cele · 50,00 zł → zapas kopert · 200,00 zł → następny miesiąc · 450,00 zł → osłony')
-    expect(month.lootSplitText({ goals: 0, envelopes: 0, nextMonth: zl(200), shields: zl(800) })).toBe('200,00 zł → następny miesiąc · 800,00 zł → osłony')
-    expect(month.lootSplitText({ goals: 0, envelopes: 0, nextMonth: 0, shields: zl(1000) })).toBe(nb('1 000,00 zł → osłony'))
+    expect(month.lootSplitText({ goals: zl(300), envelopes: zl(50), nextMonth: zl(200), shields: zl(450) })).toBe('300,00 zł → cele · 50,00 zł → zapas kopert · 200,00 zł → następny miesiąc · 450,00 zł → bufor')
+    expect(month.lootSplitText({ goals: 0, envelopes: 0, nextMonth: zl(200), shields: zl(800) })).toBe('200,00 zł → następny miesiąc · 800,00 zł → bufor')
+    expect(month.lootSplitText({ goals: 0, envelopes: 0, nextMonth: 0, shields: zl(1000) })).toBe(nb('1 000,00 zł → bufor'))
   })
 
   it('własny plan miesiąca bez decyzji: toast z podziałem i „Cofnij” – decyzja znika, plik zostaje', () => {
     open([plan(EARLIER), plan(BEFORE, { note: 'październik' })])
     expect(month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: { [GOAL]: zl(300) } })).toBe(true)
     expect(own(BEFORE)!.loot).toMatchObject({ nextMonth: zl(200), goals: { [GOAL]: zl(300) }, shields: zl(500) })
-    const t = toastOf('Podział łupów')!
-    expect(t.text).toBe('Podział łupów zatwierdzony: 300,00 zł → cele · 200,00 zł → następny miesiąc · 500,00 zł → osłony.')
+    const t = toastOf('Podział nadwyżki')!
+    expect(t.text).toBe('Podział nadwyżki zatwierdzony: 300,00 zł → cele · 200,00 zł → następny miesiąc · 500,00 zł → bufor.')
     // Before: no toast at all – the decision could not be taken back.
     expect(t.action?.label).toBe('Cofnij')
     t.action!.run()
@@ -328,7 +328,7 @@ describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywraca
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} })
     expect(own(BEFORE)).toMatchObject({ month: BEFORE, envelopes: { [FOOD]: zl(500) }, loot: { nextMonth: zl(200), shields: zl(800) } })
     expect(await data.writeNow('months', monthPlanId(BEFORE))).toBe(true)
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     expect(own(BEFORE)).toBeUndefined()
     await vi.waitFor(() => expect(api.deleteRecord).toHaveBeenCalledWith('months', monthPlanId(BEFORE)))
   })
@@ -338,7 +338,7 @@ describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywraca
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} })
     await data.writeNow('months', monthPlanId(BEFORE))
     arrives({ ...own(BEFORE)!, updatedAt: '2026-11-04T11:00:05.000Z', updatedBy: 'LAPTOP', note: 'Premia' })
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     expect(own(BEFORE)).toMatchObject({ note: 'Premia', loot: null })
     expect(api.deleteRecord).not.toHaveBeenCalled()
   })
@@ -349,7 +349,7 @@ describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywraca
     await data.writeNow('months', monthPlanId(BEFORE))
     arrives({ ...own(BEFORE)!, updatedAt: '2026-11-04T11:00:05.000Z', updatedBy: 'LAPTOP', salary: zl(4500) })
     expect(useRemote.getState().pending.map((p) => p.id)).toEqual([monthPlanId(BEFORE)])
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     expect(own(BEFORE)).toMatchObject({ loot: null })
     expect(useRemote.getState().pending.map((p) => p.id)).toEqual([monthPlanId(BEFORE)])
     expect(api.deleteRecord).not.toHaveBeenCalled()
@@ -360,14 +360,14 @@ describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywraca
     open([plan(EARLIER), plan(BEFORE, { loot: was })])
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(600), goals: {} })
     expect(own(BEFORE)!.loot).toMatchObject({ nextMonth: zl(600), shields: zl(400) })
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     expect(own(BEFORE)!.loot).toEqual(was)
   })
 
   it('decyzja zmieniona od tego czasu (drugi podział) – „Cofnij” pierwszego nic nie cofa, ze słowem', () => {
     open([plan(EARLIER), plan(BEFORE)])
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} })
-    const first = toastOf('Podział łupów')!
+    const first = toastOf('Podział nadwyżki')!
     useUi.setState({ toasts: [] })
     vi.setSystemTime(new Date('2026-11-04T11:05:00.000Z'))
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(700), goals: {} })
@@ -381,7 +381,7 @@ describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywraca
     open([plan(EARLIER), plan(BEFORE)])
     const back = vi.fn()
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} }, back)
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     expect(back).toHaveBeenCalledTimes(1)
     // Taken back on another computer meanwhile: nothing to give back – the draft stays as it is.
     const again = vi.fn()
@@ -389,14 +389,14 @@ describe('UX-8: podział łupów – linia podsumowania i „Cofnij” przywraca
     month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(300), goals: {} }, again)
     await data.writeNow('months', monthPlanId(BEFORE))
     arrives({ ...own(BEFORE)!, updatedAt: '2026-11-04T11:00:05.000Z', updatedBy: 'LAPTOP', loot: null })
-    undo('Podział łupów')
+    undo('Podział nadwyżki')
     expect(again).not.toHaveBeenCalled()
   })
 
   it('folder tylko do odczytu: nic nie zapisuje, bez toastu', () => {
     open([plan(EARLIER), plan(BEFORE)], { readOnly: true })
     expect(month.decideLoot(BEFORE, zl(1000), { nextMonth: zl(200), goals: {} })).toBe(false)
-    expect(toastOf('Podział łupów')).toBeUndefined()
+    expect(toastOf('Podział nadwyżki')).toBeUndefined()
   })
 })
 
@@ -409,7 +409,7 @@ describe('UX-9: „Pomiń wpis” w dokowaniu – toast z „Cofnij” przywraca
     expect(dock.skipDelivery({ entry: e, transaction: null, direction: 'in' })).toBe(true)
     expect(skipped()).toEqual([e.id])
     const t = toastOf('Pominięto wpis')!
-    expect(t.text).toBe(nb('Pominięto wpis z ICTTJ: 1 200,00 zł z 30.10.2026 – FI nie będzie go dokować.'))
+    expect(t.text).toBe(nb('Pominięto wpis z ICTTJ: 1 200,00 zł z 30.10.2026 – FI nie będzie go dzielić.'))
     // Before: the window closed without a word – brought back only from the folded list („przywróć”).
     expect(t.action?.label).toBe('Cofnij')
     t.action!.run()
@@ -419,11 +419,11 @@ describe('UX-9: „Pomiń wpis” w dokowaniu – toast z „Cofnij” przywraca
   it('wpis z parą w banku – toast mówi, że wpływ (wypływ przy zwrocie) zostaje w budżecie zwykłą kolejnością', () => {
     open()
     dock.skipDelivery({ entry: e, transaction: { date: '2026-10-31' } as never, direction: 'in' })
-    expect(toastOf('Pominięto wpis')!.text).toBe(nb('Pominięto wpis z ICTTJ: 1 200,00 zł z 30.10.2026 – wpływ w banku zostaje w budżecie zwykłą kolejnością dokowania.'))
+    expect(toastOf('Pominięto wpis')!.text).toBe(nb('Pominięto wpis z ICTTJ: 1 200,00 zł z 30.10.2026 – wpływ w banku zostaje w budżecie zwykłą kolejnością podziału.'))
     // A return to the trading capital paired with the bank's outflow: its own word.
     open()
     dock.skipDelivery({ entry: { ...e, kind: 'return' }, transaction: { date: '2026-10-31' } as never, direction: 'out' })
-    expect(toastOf('Pominięto wpis')!.text).toBe(nb('Pominięto wpis z ICTTJ: 1 200,00 zł z 30.10.2026 – wypływ w banku zostaje w budżecie zwykłą kolejnością dokowania.'))
+    expect(toastOf('Pominięto wpis')!.text).toBe(nb('Pominięto wpis z ICTTJ: 1 200,00 zł z 30.10.2026 – wypływ w banku zostaje w budżecie zwykłą kolejnością podziału.'))
   })
 
   it('wpis przywrócony już inaczej („przywróć” w panelu) – „Cofnij” nic nie zapisuje', () => {

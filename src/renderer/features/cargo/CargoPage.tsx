@@ -168,7 +168,7 @@ export function CargoPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-cargo">
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-3 border-b border-line px-4 py-2.5">
-        <h1 className="text-[15px] font-medium text-fg-strong">Ładownia</h1>
+        <h1 className="text-[15px] font-medium text-fg-strong">Stałe koszty</h1>
         <span className="text-[12px] text-muted">stałe koszty i opłaty okresowe</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -177,7 +177,7 @@ export function CargoPage() {
         <Columns id="cargo" tracks={['minmax(400px,1.2fr)', 'minmax(340px,1fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <Panel
-              title="Kontenery"
+              title="Stałe opłaty"
               testId="cargo-list"
               actions={
                 <>
@@ -185,26 +185,26 @@ export function CargoPage() {
                     <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.currentTarget.checked)} data-testid="cargo-show-archived" /> zarchiwizowane
                   </label>
                   <button className="btn h-[22px]" disabled={readOnly} onClick={() => (compact && draft && !formShown ? setFormShown(true) : openDraft(emptyDraft()))} data-testid="cargo-add">
-                    <IconPlus size={12} /> {compact && draft && !formShown ? 'Szkic kontenera' : 'Kontener'}
+                    <IconPlus size={12} /> {compact && draft && !formShown ? 'Szkic stałej opłaty' : 'Stała opłata'}
                   </button>
                 </>
               }
             >
               {!visible.length ? (
-                <Empty>Ładownia jest pusta. Dodaj stałe opłaty (czynsz, abonamenty, raty) albo opłaty okresowe (OC, przeglądy) – także z propozycji z historii.</Empty>
+                <Empty>Brak stałych kosztów. Dodaj stałe opłaty (czynsz, abonamenty, raty) albo opłaty okresowe (OC, przeglądy) – także z propozycji z historii.</Empty>
               ) : (
                 <div className="flex flex-col text-[12px]">
                   {/* The columns named (UX-35): the type, the cycle, the state, this month's amount and the monthly mass. */}
                   {!compact && (
                   <div className="flex items-center gap-2 border-b border-line px-1 pb-1 text-[10.5px] text-dim" data-testid="cargo-columns">
-                    <span className="min-w-0 flex-1">kontener</span>
+                    <span className="min-w-0 flex-1">stała opłata</span>
                     <span className="w-[66px]">rodzaj</span>
                     <span className="w-[90px] text-right">cykl</span>
                     <span className="w-[132px] text-right">stan</span>
                     <span className="w-[96px] text-right" title="Kwota płatności w tym miesiącu">
                       w tym miesiącu
                     </span>
-                    <span className="w-[112px] text-right" title="Średnio miesięcznie – masa ładunku (opłata okresowa: rata zbiornika)">
+                    <span className="w-[112px] text-right" title="Średnio miesięcznie – udział stałych kosztów (opłata okresowa: rata odkładki)">
                       średnio / mies.
                     </span>
                   </div>
@@ -260,7 +260,7 @@ export function CargoPage() {
                             title={
                               catchUp != null
                                 ? `Rata nominalna: ${zl(monthlyShare(c))}/mies. · rata wyrównawcza w tym cyklu (do terminu): ${zl(catchUp)}/mies.`
-                                : 'Średnio miesięcznie (opłata okresowa: rata zbiornika, ostatnia z resztą groszy)'
+                                : 'Średnio miesięcznie (opłata okresowa: rata odkładki, ostatnia z resztą groszy)'
                             }
                           >
                             <span className="whitespace-nowrap">{zl(monthlyWeight(c, month))}/mies.</span>
@@ -310,7 +310,7 @@ export function CargoPage() {
             <Tanks fleet={fleet} containers={containers} lateOf={lateOf} />
             <Panel title="Z historii – propozycje" testId="cargo-proposals">
               {!proposals.length ? (
-                <Empty>Brak powtarzających się płatności w historii (albo wszystkie są już w ładowni).</Empty>
+                <Empty>Brak powtarzających się płatności w historii (albo wszystkie są już w stałych kosztach).</Empty>
               ) : (
                 <div className="flex flex-col text-[12px]">
                   <p className="mb-1 text-[11px] text-dim">
@@ -342,7 +342,7 @@ export function CargoPage() {
                       </span>
                       <div className="flex flex-wrap gap-2 pl-[30px]">
                         <button className="btn" disabled={readOnly} onClick={() => openDraft(draftFromPayment(p))} data-testid="cargo-proposal-add">
-                          Do ładowni
+                          Do stałych kosztów
                         </button>
                         <button className="btn btn-ghost text-[12px]" disabled={readOnly} onClick={() => ignoreProposal(p)} data-testid="cargo-proposal-ignore">
                           Nie proponuj
@@ -362,7 +362,7 @@ export function CargoPage() {
                       </span>
                       <span className="num w-[90px] text-right">{zl(p.amount)}</span>
                       <button className="btn h-[22px]" disabled={readOnly} onClick={() => openDraft(draftFromPayment(p))} data-testid="cargo-proposal-add">
-                        Do ładowni
+                        Do stałych kosztów
                       </button>
                       <button className="btn btn-ghost h-[22px] px-1.5 text-[11px]" disabled={readOnly} onClick={() => ignoreProposal(p)} title="Ta płatność nie jest stałą opłatą – nie proponuj jej więcej" data-testid="cargo-proposal-ignore">
                         Nie proponuj
@@ -373,7 +373,7 @@ export function CargoPage() {
                     <div className={cx('mt-1.5 flex flex-col gap-1 border-l-2 pl-2', pickedOver ? 'border-down' : 'border-line-strong')} data-testid="cargo-proposals-sim">
                       {pickedOver && (
                         <div className="text-[12px] text-down" data-testid="cargo-proposals-over">
-                          Ponad linię zanurzenia: {fmtPct(pickedSim.after.pct)} pensji, limit {fleet.cargo.limitPct}%.
+                          Ponad limit stałych kosztów: {fmtPct(pickedSim.after.pct)} pensji, limit {fleet.cargo.limitPct}%.
                         </div>
                       )}
                       <SimulationLine sim={pickedSim} verb="po dodaniu" />
@@ -429,7 +429,7 @@ function SimulationLine({ sim, verb, note }: { sim: CargoSimulation; verb: strin
   return (
     <div className="flex flex-col gap-0.5 text-[11.5px]" data-testid="cargo-sim">
       <div>
-        Masa ładunku: <span className="num">{fmtPct(sim.before.pct)}</span> → <span className={cx('num', sim.after.over && 'text-down')}>{fmtPct(sim.after.pct)}</span> pensji (
+        Udział stałych kosztów: <span className="num">{fmtPct(sim.before.pct)}</span> → <span className={cx('num', sim.after.over && 'text-down')}>{fmtPct(sim.after.pct)}</span> pensji (
         {zl(sim.before.monthly)} → {zl(sim.after.monthly)} miesięcznie)
       </div>
       <div className="text-muted">
@@ -468,13 +468,13 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
     <div className="flex flex-col gap-2 text-[12px]">
       <Field label="Nazwa">
         {saved ? (
-          <NameInput value={c.name} onChange={(name) => set({ name })} emptyMessage="Kontener musi mieć nazwę – zostaje poprzednia." maxLength={80} aria-label="Nazwa kontenera" data-testid="container-name" />
+          <NameInput value={c.name} onChange={(name) => set({ name })} emptyMessage="Stała opłata musi mieć nazwę – zostaje poprzednia." maxLength={80} aria-label="Nazwa stałej opłaty" data-testid="container-name" />
         ) : (
           <TextField value={c.name} onChange={(name) => set({ name })} maxLength={80} placeholder="np. Czynsz, Netflix, OC" data-testid="container-name" />
         )}
       </Field>
       <Field label="Rodzaj">
-        <Segmented size="sm" value={c.type as ContainerType} onChange={(type) => set({ type })} options={CONTAINER_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} aria-label="Rodzaj kontenera" />
+        <Segmented size="sm" value={c.type as ContainerType} onChange={(type) => set({ type })} options={CONTAINER_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} aria-label="Rodzaj stałej opłaty" />
       </Field>
       <Field label="Kwota płatności">
         <div className="flex items-center gap-2">
@@ -482,7 +482,7 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
           <span className="text-muted">zł</span>
         </div>
       </Field>
-      <Field label="Cykl" hint={c.cycleMonths > 1 ? `Opłata okresowa: co miesiąc z energii idzie rata do zbiornika (${installmentText(c, catchUp)} – odkładka).` : undefined}>
+      <Field label="Cykl" hint={c.cycleMonths > 1 ? `Opłata okresowa: co miesiąc z budżetu idzie rata do odkładki (${installmentText(c, catchUp)} – odkładka).` : undefined}>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
             <select
@@ -541,7 +541,7 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
           )}
         </div>
       </Field>
-      <Field label="Kwota zmienna" hint={c.variable ? 'Rachunek o zmiennej kwocie (prąd, woda): kwota kontenera = 75. percentyl płatności z roku; Ładownia zaproponuje nową, gdy rok się zmieni o ponad 10%.' : undefined}>
+      <Field label="Kwota zmienna" hint={c.variable ? 'Rachunek o zmiennej kwocie (prąd, woda): kwota stałej opłaty = 75. percentyl płatności z roku; Stałe koszty zaproponują nową, gdy rok się zmieni o ponad 10%.' : undefined}>
         <Toggle checked={c.variable} onChange={(variable) => set({ variable })} label="rachunek – kwota z historii płatności" data-testid="container-variable" />
       </Field>
       <Field label="Płatność" hint={payHint}>
@@ -559,7 +559,7 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
       <Field label="Kategoria">
         <CategorySelect value={c.categoryId} onChange={(categoryId) => set({ categoryId })} />
       </Field>
-      <Field label="Odbiorca w banku" hint="Płatności tego odbiorcy z importu trafią do tego kontenera (nie do kopert).">
+      <Field label="Odbiorca w banku" hint="Płatności tego odbiorcy z importu trafią do tej stałej opłaty (nie do kopert).">
         <TextField commit value={c.counterparty} onChange={(counterparty) => set({ counterparty })} maxLength={300} placeholder="jak w wyciągu, np. NETFLIX.COM" data-testid="container-counterparty" />
       </Field>
       <Field label="Okres" hint="Puste = bez końca; rata z ostatnim miesiącem.">
@@ -625,7 +625,7 @@ function NewContainer({
   const off = !draft.name.trim() || draft.amount <= 0
   return (
     <PanelOrSheet
-      title="Nowy kontener"
+      title="Nowa stała opłata"
       testId="cargo-new"
       onClose={onHide}
       footer={
@@ -647,7 +647,7 @@ function NewContainer({
               }}
               data-testid={over ? 'cargo-new-confirm' : 'cargo-new-save'}
             >
-              {over ? 'Tak, dodaj ponad linię' : 'Dodaj do ładowni'}
+              {over ? 'Tak, dodaj ponad limit' : 'Dodaj do stałych kosztów'}
             </button>
           )}
           <button className="btn h-[24px]" onClick={() => setDraft(null)} data-testid="cargo-new-cancel">
@@ -662,7 +662,7 @@ function NewContainer({
         <div className={cx('mt-2 border-l-2 pl-2', over ? 'border-down' : 'border-line-strong')}>
           {over && (
             <div className="text-[12px] text-down" data-testid="cargo-over-warning">
-              Ponad linię zanurzenia: {fmtPct(sim.after.pct)} pensji, limit {limitPct}%.
+              Ponad limit stałych kosztów: {fmtPct(sim.after.pct)} pensji, limit {limitPct}%.
             </div>
           )}
           <SimulationLine sim={sim} verb="po dodaniu" />
@@ -671,7 +671,7 @@ function NewContainer({
       {/* The button is off: said why (AP-15, AF-79). */}
       {off && (
         <p className="mt-2 text-[11.5px] text-accent" data-testid="cargo-new-hint">
-          {!draft.name.trim() && draft.amount <= 0 ? 'Podaj nazwę i kwotę większą od 0,00 zł.' : !draft.name.trim() ? 'Podaj nazwę kontenera.' : 'Podaj kwotę większą od 0,00 zł – kontener bez kwoty niczego nie odkłada.'}
+          {!draft.name.trim() && draft.amount <= 0 ? 'Podaj nazwę i kwotę większą od 0,00 zł.' : !draft.name.trim() ? 'Podaj nazwę stałej opłaty.' : 'Podaj kwotę większą od 0,00 zł – stała opłata bez kwoty niczego nie odkłada.'}
         </p>
       )}
     </PanelOrSheet>
@@ -724,8 +724,8 @@ function ContainerEditor({
   const readOnly = folderLocked || newer
   return (
     <PanelOrSheet
-      title={`Kontener: ${c.name}`}
-      name="Kontener"
+      title={`Stała opłata: ${c.name}`}
+      name="Stała opłata"
       testId="cargo-editor"
       onClose={onClose}
       actions={
@@ -733,7 +733,7 @@ function ContainerEditor({
           <HistoryButton kind="containers" id={c.id} current={c} small />
           {!readOnly && (
             <DeleteButton
-              title="Usuń kontener"
+              title="Usuń stałą opłatę"
               onConfirm={() => {
                 onDeleted()
                 void deleteContainer(c)
@@ -753,11 +753,11 @@ function ContainerEditor({
         <ContainerFields c={c} set={(p) => patchContainer(c.id, p)} saved catchUp={catchUpOf(c, month, tank, taken)} due={due} />
         <AmountHistory c={c} />
         {c.counterparty.trim() && <LinkPayments c={c} />}
-        <Toggle checked={c.archived} onChange={(archived) => tap(`container-archive:${c.id}`, () => archiveContainer(c, archived))} label="Zarchiwizowany (zrzucony z ładowni)" data-testid="container-archived" />
+        <Toggle checked={c.archived} onChange={(archived) => tap(`container-archive:${c.id}`, () => archiveContainer(c, archived))} label="Zarchiwizowana (zrezygnowano ze stałej opłaty)" data-testid="container-archived" />
         {!c.archived && (
           <div className="border-l-2 border-line-strong pl-2">
-            <span className="label">Symulacja zrzutu</span>
-            <SimulationLine sim={sim} verb="po zrzucie" />
+            <span className="label">Symulacja rezygnacji</span>
+            <SimulationLine sim={sim} verb="po rezygnacji" />
           </div>
         )}
       </fieldset>
@@ -774,7 +774,7 @@ function PriceWatch({ c, p, sim }: { c: Container; p: PriceChange; sim: CargoSim
   const once = useTapGuard()
   return (
     <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="container-price">
-      <span className="label text-accent">Kontener {p.to > p.from ? 'cięższy' : 'lżejszy'} niż w manifeście</span>
+      <span className="label text-accent">Stała opłata {p.to > p.from ? 'wyższa' : 'niższa'} niż w planie</span>
       <span className="text-fg-strong">{priceText(p, c, zl)}</span>
       <span className="text-[11px] text-dim">
         {p.basis === 'variable' ? `Rok płatności (${p.payments.length}): 75. percentyl ${zl(p.to)}.` : `Płatności: ${p.payments.map((x) => `${dm(x.date)} ${zl(x.amount)}`).join(' · ')}.`}
@@ -797,13 +797,13 @@ function DeadWatch({ c, d, sim }: { c: Container; d: DeadContainer; sim: CargoSi
   const once = useTapGuard()
   return (
     <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="container-dead">
-      <span className="label text-accent">Kontener bez płatności</span>
+      <span className="label text-accent">Stała opłata bez płatności</span>
       <span className="text-fg-strong">{deadText(d)}</span>
       <span className="text-[11px] text-dim">Terminy bez płatności: {d.missed.map(dm).join(', ')}.</span>
-      <SimulationLine sim={sim} verb="po zrzucie" />
+      <SimulationLine sim={sim} verb="po rezygnacji" />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent h-[22px]" onClick={() => once(() => archiveContainer(c, true))} data-testid="container-dead-drop">
-          Zrzuć z ładowni
+          Zrezygnuj ze stałej opłaty
         </button>
         <button type="button" className="btn h-[22px]" onClick={() => once(() => keepContainer(c))} data-testid="container-dead-keep">
           Nadal płacę
@@ -992,7 +992,7 @@ function lateToday(late: readonly CargoStatus[]): string {
 /** The fee in this month (F1): its payments, its due and where it comes from; „Zapłacone” for a payment no file shows. */
 function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonly CargoStatus[] }) {
   const once = useTapGuard()
-  const day = s.dayFrom === 'history' ? `dzień płatności z historii: ${s.day}.` : `dzień płatności kontenera: ${s.day}.`
+  const day = s.dayFrom === 'history' ? `dzień płatności z historii: ${s.day}.` : `dzień płatności stałej opłaty: ${s.day}.`
   const today = warsawNow().date
   return (
     <div className={cx('flex flex-col gap-1 border-l-2 pl-2 text-[12px]', alarming(s) ? 'border-accent' : 'border-line-strong')} data-testid="container-month" data-state={s.state} data-planned={s.planned?.date}>
@@ -1053,7 +1053,7 @@ function LinkPayments({ c }: { c: Container }) {
   if (!n) return null
   return (
     <button type="button" className="self-start text-[11.5px] text-accent hover:underline" onClick={() => tap(`container-link:${c.id}`, () => linkPayments(c.id, c.counterparty))} data-testid="container-link">
-      Połącz płatności „{c.counterparty}” z tym kontenerem ({n})
+      Połącz płatności „{c.counterparty}” z tą stałą opłatą ({n})
     </button>
   )
 }
@@ -1061,20 +1061,20 @@ function LinkPayments({ c }: { c: Container }) {
 function LoadLine({ fleet }: { fleet: FleetState }) {
   const c = fleet.cargo
   return (
-    <Panel title="Linia zanurzenia" hint={glossaryOf('Stałe koszty')} testId="cargo-load-line">
+    <Panel title="Limit stałych kosztów" hint={glossaryOf('Ładownia')} testId="cargo-load-line">
       <div className="flex flex-col gap-1.5 text-[12px]">
         <div className="flex items-baseline gap-2">
-          <span className="text-muted">Masa ładunku</span>
+          <span className="text-muted">Udział stałych kosztów</span>
           <span className={cx('num text-[18px]', c.over ? 'text-down' : 'text-fg-strong')} data-testid="cargo-mass">
             {fmtPct(c.pct)}
           </span>
           <span className="text-[11.5px] text-dim">
-            pensji · linia {c.limitPct}% · {zl(c.monthly)} miesięcznie
+            pensji · limit {c.limitPct}% · {zl(c.monthly)} miesięcznie
           </span>
         </div>
         <Meter value={c.pct ?? 0} max={100} mark={c.limitPct / 100} />
         {c.pct == null && <p className="text-[11.5px] text-dim">Bez pensji w planie miesiąca nie ma z czym porównać.</p>}
-        {c.over && <p className="text-[11.5px] text-down">Ładunek (stałe koszty) ponad linią zanurzenia – zjadają za dużo pensji.</p>}
+        {c.over && <p className="text-[11.5px] text-down">Stałe koszty ponad limitem – pochłaniają za dużo pensji.</p>}
         <p className="text-[11px] text-dim">Opłaty okresowe liczą się miesięczną częścią (np. OC 1 240 zł rocznie ≈ 103,33 zł miesięcznie).</p>
       </div>
     </Panel>
@@ -1090,7 +1090,7 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
   return (
     <Panel title="Odkładki" hint={glossaryOf('Odkładka')} testId="cargo-tanks">
       {!fleet.tanks.length ? (
-        <Empty>Brak opłat okresowych – dodaj kontener z cyklem dłuższym niż miesiąc (np. OC co rok).</Empty>
+        <Empty>Brak opłat okresowych – dodaj stałą opłatę z cyklem dłuższym niż miesiąc (np. OC co rok).</Empty>
       ) : (
         <div className="flex flex-col gap-2 text-[12px]">
           {fleet.tanks.map((t) => {
@@ -1118,13 +1118,13 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
                 <Meter value={t.amount} max={t.due} />
                 {t.paidDue && (
                   <span className="text-[11px] text-dim" data-testid="cargo-tank-paid">
-                    Opłata za {monthLabel(t.paidDue)} zapłacona – zbiornik zbiera na następny termin.
+                    Opłata za {monthLabel(t.paidDue)} zapłacona – odkładka zbiera na następny termin.
                   </span>
                 )}
                 {/* An earlier cycle still unpaid (LA sp. 6): its money waits in the tank – the next cycle catches up after it. */}
                 {lateOf.get(t.containerId)?.map((s) => (
                   <span key={s.due} className="text-[11px] text-accent" data-testid="cargo-tank-late">
-                    Opłata za {monthLabel(s.due.slice(0, 7))} niezapłacona (termin {dm(s.due)}) – zbiornik trzyma na nią pieniądze; na następny termin dozbiera po jej zapłacie.
+                    Opłata za {monthLabel(s.due.slice(0, 7))} niezapłacona (termin {dm(s.due)}) – odkładka trzyma na nią pieniądze; na następny termin dozbiera po jej zapłacie.
                   </span>
                 ))}
                 {short > 0 && (
@@ -1138,10 +1138,10 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
                         type="button"
                         className="text-accent hover:underline"
                         onClick={() => tap(`tank-fill:${t.containerId}`, () => setInitialTank(t.containerId, t.name, preStart))}
-                        title="Przeznacz część obecnych osłon na stan początkowy tego zbiornika (za miesiące cyklu przed startem budżetu)"
+                        title="Przeznacz część obecnego bufora na stan początkowy tej odkładki (za miesiące cyklu przed startem budżetu)"
                         data-testid="cargo-tank-fill"
                       >
-                        Wyrównaj ze startu ({zl(preStart)} z osłon)
+                        Wyrównaj ze startu ({zl(preStart)} z bufora)
                       </button>
                     )}
                   </div>
@@ -1149,7 +1149,7 @@ function Tanks({ fleet, containers, lateOf }: { fleet: FleetState; containers: C
               </div>
             )
           })}
-          <p className="text-[11px] text-dim">Opłata płacona z kontenerem (w Operacjach „Ładownia”) idzie ze zbiornika; brak – z energii (żółty alarm).</p>
+          <p className="text-[11px] text-dim">Opłata płacona ze stałej opłaty (w Operacjach „Stałe koszty”) idzie z odkładki; brak – z budżetu (Ostrzeżenie).</p>
         </div>
       )}
     </Panel>

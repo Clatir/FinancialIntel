@@ -189,7 +189,7 @@ export function DuplicatesPanel() {
       <div className="flex flex-col gap-1.5 text-[12px]" data-testid="duplicates">
         <p className="text-[11.5px] text-muted">
           Ta sama operacja dwa razy: wpis ręczny i jego kopia z banku (±3 dni, ta sama kwota albo prawie ta sama przy podobnej nazwie) albo ten sam wiersz banku
-          zaimportowany dwa razy (np. na dwóch komputerach przed synchronizacją – zostaje zadokowana, potem ta z Twoimi danymi: kategorią, notatką, godziną,
+          zaimportowany dwa razy (np. na dwóch komputerach przed synchronizacją – zostaje podzielona, potem ta z Twoimi danymi: kategorią, notatką, godziną,
           potem nowsza). Zostaje jedna operacja z danymi banku i Twoją kategorią, notatką, godziną; kopie są usuwane – „Cofnij” je odzyskuje. Grupa, w której
           kopia ma inną decyzję, możliwy duplikat (jedno wspólne słowo nazwy przy innej kwocie) i ten sam wiersz na dwóch kontach bez znanego numeru
           rachunku (dwie osoby mogły kupić to samo) nie są zaznaczone – sprawdź je.

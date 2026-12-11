@@ -56,7 +56,7 @@ export function reopenEvening(): boolean {
       return { ...f, settings: { ...f.settings, game: { ...f.settings.game, noSpend: rest } } }
     })
   }
-  toast('Wznowiono raport wachty dnia.', 'info', 3000)
+  toast('Wznowiono wieczorne dopisanie.', 'info', 3000)
   return true
 }
 

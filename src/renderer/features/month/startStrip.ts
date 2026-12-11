@@ -41,11 +41,11 @@ export function startStrip(i: StartStripInput): StartStep[] | null {
     ? {
         key: 'debrief',
         state: 'info',
-        title: `Debriefing – ${monthLabel(brief.month)}`,
+        title: `Podsumowanie miesiąca – ${monthLabel(brief.month)}`,
         text: brief.plus === true ? 'miesiąc zamknięty na plus' : brief.plus === false ? 'miesiąc zamknięty na minus' : 'bez pensji – nie ma z czym porównać kosztów'
       }
-    : { key: 'debrief', state: 'skip', title: 'Debriefing', text: 'pierwszy debriefing po pierwszym miesiącu budżetu' }
-  const loot: StartStep = { key: 'loot', title: 'Łupy', ...lootStep(i) }
+    : { key: 'debrief', state: 'skip', title: 'Podsumowanie miesiąca', text: 'pierwsze podsumowanie po pierwszym miesiącu budżetu' }
+  const loot: StartStep = { key: 'loot', title: 'Nadwyżka miesiąca', ...lootStep(i) }
   const salaryText = i.salary != null && i.salary > 0 ? `pensja ${i.zl(i.salary)}` : ''
   const plan: StartStep = {
     key: 'plan',
@@ -58,10 +58,10 @@ export function startStrip(i: StartStripInput): StartStep[] | null {
   }
   const dock: StartStep = {
     key: 'dock',
-    title: 'Dokowanie',
+    title: 'Podział wpływu',
     ...(i.toDock > 0
-      ? { state: 'todo' as const, text: `${i.toDock} ${plural(i.toDock, 'dostawa czeka', 'dostawy czekają', 'dostaw czeka')} na dokowanie` }
-      : { state: 'skip' as const, text: 'brak dostaw do zadokowania' })
+      ? { state: 'todo' as const, text: `${i.toDock} ${plural(i.toDock, 'wpływ z XTB czeka', 'wpływy z XTB czekają', 'wpływów z XTB czeka')} na podział` }
+      : { state: 'skip' as const, text: 'brak wpływów z XTB do podziału' })
   }
   return [debrief, loot, plan, dock]
 }
@@ -69,6 +69,6 @@ export function startStrip(i: StartStripInput): StartStep[] | null {
 function lootStep(i: StartStripInput): { state: StartStepState; text: string } {
   if (i.lootDecided) return { state: 'done', text: 'podział zatwierdzony' }
   if (i.lootPending) return { state: 'todo', text: `do podziału ${i.zl(i.lootPending.amount)} – decyzja do ${dayLabel(i.lootPending.deadline)}` }
-  if (i.brief && (i.brief.loot ?? 0) > 0) return { state: 'done', text: 'trafiły do osłon' }
-  return { state: 'skip', text: 'bez łupów' }
+  if (i.brief && (i.brief.loot ?? 0) > 0) return { state: 'done', text: 'trafiła do bufora' }
+  return { state: 'skip', text: 'bez nadwyżki' }
 }

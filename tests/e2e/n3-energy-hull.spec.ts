@@ -105,10 +105,10 @@ test('AP-17: „Dopełnij kadłub z osłon” z „Cofnij”, podgląd celów wa
     await expect(page.getByTestId('state-hull-topup')).toHaveCount(0)
     await expect.poll(topUps).toEqual([zl(100)])
     // „Cofnij”: the entry gone, the layers as before.
-    await page.getByRole('status').filter({ hasText: 'Kadłub dopełniony z osłon: 100,00 zł.' }).getByTestId('toast-action').click()
+    await page.getByRole('status').filter({ hasText: 'Fundusz awaryjny dopełniony z bufora: 100,00 zł.' }).getByTestId('toast-action').click()
     await expect(page.getByTestId('state-hull')).toContainText('17 900,00 zł / 18 000,00 zł')
     await expect.poll(topUps).toEqual([])
-    await expect(page.getByTestId('state-hull-topup')).toHaveText('Dopełnij kadłub z osłon: 100,00 zł')
+    await expect(page.getByTestId('state-hull-topup')).toHaveText('Dopełnij fundusz z bufora: 100,00 zł')
 
     // The layers' targets: what a change does before it is saved (MO sp. 4), then „Cofnij” after it.
     await page.keyboard.press('Control+,')
@@ -160,7 +160,7 @@ test('AP-17: „Dopełnij kadłub z osłon” z „Cofnij”, podgląd celów wa
     await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.orders.firewall).toBe(false)
     await expect(page.getByTestId('orders-firewall-off')).toContainText('Firewall wyłączony – dopłaty do XTB nie są sprawdzane')
     await page.getByTestId('nav-bridge').click()
-    await expect(page.getByTestId('state-firewall-off')).toContainText('Firewall wyłączony – dopłaty do XTB bez sprawdzania osłon i kadłuba')
+    await expect(page.getByTestId('state-firewall-off')).toContainText('Firewall wyłączony – dopłaty do XTB bez sprawdzania bufora i funduszu')
 
     // „Pokryj z koperty…” (PM sp. 6): from Jedzenie (daily) – today's energy lower, as the plan counts it after the cover.
     await page.getByTestId('nav-month').click()
@@ -170,7 +170,7 @@ test('AP-17: „Dopełnij kadłub z osłon” z „Cofnij”, podgląd celów wa
     await expect(page.getByTestId('month-energy-today')).toHaveText(pln(before))
     await page.getByTestId('month-envelopes').getByTestId('envelope-cover').click()
     await expect(page.getByTestId('cover-from')).toHaveValue(FOOD)
-    await expect(page.getByTestId('cover-energy')).toHaveText(`Energia dziś: ${pln(before)} → ${pln(after)} – koperta codzienna oddaje limit puli dziennej, kolejne dni też dostaną mniej.`)
+    await expect(page.getByTestId('cover-energy')).toHaveText(`Na dziś: ${pln(before)} → ${pln(after)} – koperta codzienna oddaje limit puli dziennej, kolejne dni też dostaną mniej.`)
     await page.getByTestId('cover-confirm').click()
     await expect(page.getByTestId('month-energy-today')).toHaveText(pln(after))
     expect(errors).toEqual([])
