@@ -18,7 +18,7 @@ test('pierwsze uruchomienie: propozycja folderu, fi.json, menu boczne i puste ek
 
     await expect(page.getByTestId('side-menu')).toBeVisible()
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('Flagowiec')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Mój budżet')
     const dir = join(userData, '..', 'OneDrive', 'FinancialIntel')
     const fi = JSON.parse(await fs.readFile(join(dir, 'fi.json'), 'utf8'))
     expect(fi.schemaVersion).toBe(1)

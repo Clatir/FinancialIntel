@@ -5,7 +5,7 @@ import { openingFromNow } from '@shared/calc/start'
 import { openingOf } from '@shared/calc/balances'
 import { counterpartyKey } from '@shared/import/classify'
 import type { RecurringPayment } from '@shared/calc/plan'
-import { balanceSchema, SCHEMA_VERSION, type Balance, type Container, type MonthPlan, type Orders, type SettingsFile } from '@shared/schema'
+import { balanceSchema, budgetNameOf, SCHEMA_VERSION, type Balance, type Container, type MonthPlan, type Orders, type SettingsFile } from '@shared/schema'
 import { DEFAULT_QUICK_SHORTCUT } from '@shared/machine'
 import { newId } from '@shared/ids'
 import { api, errorMessage } from '../../lib/api'
@@ -209,7 +209,7 @@ export function startWizard(): void {
   useWizard.setState({
     ...initial(),
     active: true,
-    shipName: fi?.settings.shipName ?? 'Flagowiec',
+    shipName: budgetNameOf(fi?.settings.shipName),
     shieldSalaries: fi?.settings.layers.shieldSalaries ?? 3,
     hullMonths: fi?.settings.layers.hullMonths ?? 6,
     assumedCosts: fi?.settings.layers.assumedCosts ?? null,

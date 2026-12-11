@@ -318,7 +318,7 @@ function DebriefReport() {
       }
     },
     {
-      title: 'Dziennik kapitański',
+      title: 'Dziennik zakupów',
       lines: [
         ['Plan', `${d.log.plan.count} · ${money(d.log.plan.amount)}`],
         ['Impuls', `${d.log.impulse.count} · ${money(d.log.impulse.amount)}`],

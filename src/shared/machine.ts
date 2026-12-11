@@ -10,7 +10,7 @@ export const SOUND_LABEL: Record<SoundKind, string> = {
   entry: 'Wpis operacji',
   docking: 'Podział wpływu z XTB',
   alarm: 'Alert',
-  promotion: 'Awans',
+  promotion: 'Awans (wyłączony)',
   plus: 'Miesiąc zamknięty na plus'
 }
 

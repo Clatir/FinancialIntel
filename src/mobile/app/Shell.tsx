@@ -4,6 +4,7 @@
  * numbers) in one column; what the phone does not have yet says so. 1.24.0: the docking window (IP15) and the work in the
  * background of a computer in use (IP24 – `PhoneBackground`); the computers' Ustawienia → ICTTJ is „Telefon” here.
  */
+import { budgetNameOf } from '@shared/schema'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { create } from 'zustand'
 import { boot, useData } from '@renderer/store/data'
@@ -137,7 +138,7 @@ function TopBar() {
       <div className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-[13px] font-semibold text-fg-strong">Financial Intel</span>
         <span className="truncate text-[11px] text-muted" data-testid="phone-ship">
-          <span className="text-accent">{shipName}</span>
+          <span className="text-accent">{budgetNameOf(shipName)}</span>
           {conflicts > 0 && <span className="text-down"> · konflikty: {conflicts}</span>}
         </span>
       </div>

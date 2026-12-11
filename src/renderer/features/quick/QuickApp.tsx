@@ -1093,7 +1093,7 @@ export function QuickApp() {
           </Row>
           {(asks || night) && (
             <div ref={logRef} className={cx('flex flex-col gap-1 border-l-2 pl-2', night ? 'border-accent' : 'border-line-strong')} data-testid="quick-log">
-              <span className="label">Dziennik kapitański</span>
+              <span className="label">Dziennik zakupów</span>
               {asks && (
                 <div className="flex items-center gap-2" data-testid="quick-impulse" data-state={d.impulse ?? 'none'}>
                   <span className="text-[11.5px] text-accent">Plan czy impuls?</span>

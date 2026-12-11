@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/renderer/features/settings/SettingsPage.tsx and TransferTab.tsx @ 84a8339
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { BackupInfo, TrayPrefs } from '@shared/api'
-import { DEFAULT_SHIP_NAME } from '@shared/schema'
+import { budgetNameOf } from '@shared/schema'
 import { daysBetween, warsawNow } from '@shared/calc/dates'
 import { api, errorMessage } from '../../lib/api'
 import { countLabel, fmtBytes, plDateTime } from '../../lib/format'
@@ -107,7 +107,7 @@ function Row({ children, className }: { children: ReactNode; className?: string 
 // ---------------------------------------------------------------- general
 
 function GeneralTab() {
-  const shipName = useData((s) => s.fi?.settings.shipName ?? DEFAULT_SHIP_NAME)
+  const shipName = useData((s) => budgetNameOf(s.fi?.settings.shipName))
   return (
     <>
       <Panel title="Nazwa budżetu">

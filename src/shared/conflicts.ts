@@ -6,6 +6,7 @@
 import type { ConflictEntry, ConflictSide } from './api'
 import { sameContentAs } from './merge'
 import { isoMs } from './remoteChanges'
+import { budgetNameOf } from './schema'
 
 export type Keep = 'canonical' | 'copy'
 
@@ -139,7 +140,7 @@ export function conflictSubject(c: Pick<ConflictEntry, 'kind' | 'canonical' | 'c
       return parts(str(r.fileName), day(str(r.at).slice(0, 10)))
     case 'fi': {
       const settings = r.settings as { shipName?: unknown } | undefined
-      return parts('ustawienia budżetu', str(settings?.shipName) ? `budżet ${str(settings?.shipName)}` : '')
+      return parts('ustawienia budżetu', str(settings?.shipName) ? `budżet ${budgetNameOf(str(settings?.shipName))}` : '')
     }
     default:
       return ''

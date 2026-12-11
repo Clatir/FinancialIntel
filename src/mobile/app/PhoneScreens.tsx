@@ -13,7 +13,7 @@ import { HouseholdTab } from '@renderer/features/settings/HouseholdTab'
 import { LayersTab } from '@renderer/features/settings/MachineTabs'
 import { SETTINGS_TABS, rememberSettingsTab } from '@renderer/features/settings/settingsNav'
 import { Panel, NameInput, Field, cx } from '@renderer/components/ui'
-import { DEFAULT_SHIP_NAME } from '@shared/schema'
+import { budgetNameOf } from '@shared/schema'
 import { navigate, commitActiveField, useUi, type SettingsTab } from '@renderer/store/ui'
 import { updateSettings, useData, useFolderLocked } from '@renderer/store/data'
 
@@ -80,7 +80,7 @@ export const PHONE_SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string
 
 /** The budget's name (`shipName`) – Ustawienia → Ogólne (the computer's tab holds only this field; B3, T735). */
 function ShipTab() {
-  const shipName = useData((s) => s.fi?.settings.shipName ?? DEFAULT_SHIP_NAME)
+  const shipName = useData((s) => budgetNameOf(s.fi?.settings.shipName))
   return (
     <Panel title="Nazwa budżetu">
       <div className="flex flex-col gap-2">

@@ -1,4 +1,5 @@
 // adapted from ICTTJ src/renderer/app/App.tsx @ 84a8339
+import { budgetNameOf } from '@shared/schema'
 import { useEffect, type ReactNode } from 'react'
 import { boot, saveNow, useData } from '../store/data'
 import { goBack, goForward, navigate, setPalette, useUi, type Route } from '../store/ui'
@@ -200,7 +201,7 @@ function SideMenu({ route }: { route: Route }) {
       <div className="flex h-[52px] shrink-0 flex-col justify-center border-b border-line px-3">
         <span className="text-[13px] font-semibold tracking-wide text-fg-strong">Financial Intel</span>
         <span className="truncate text-[11px] text-muted" data-testid="menu-ship-name">
-          <span className="text-accent">{shipName}</span>
+          <span className="text-accent">{budgetNameOf(shipName)}</span>
         </span>
       </div>
       <div className="flex flex-col py-1">

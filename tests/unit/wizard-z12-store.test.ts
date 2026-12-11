@@ -87,7 +87,7 @@ describe('UX-79: kreator otwiera się sam w nowym pustym folderze – raz', () =
   it('pusty folder bez startu: kreator na pierwszym kroku, bez szybkiego startu wybranego z góry', () => {
     show(fresh())
     expect(page()).toBe('wizard')
-    expect(wizard.useWizard.getState()).toMatchObject({ active: true, step: 0, quick: false, shipName: 'Flagowiec' })
+    expect(wizard.useWizard.getState()).toMatchObject({ active: true, step: 0, quick: false, shipName: 'Mój budżet' })
   })
 
   it('przerwany kreator: ten sam folder pokazany ponownie (drugie uruchomienie) – bez kreatora, baner zostaje', () => {

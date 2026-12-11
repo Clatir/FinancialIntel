@@ -30,6 +30,9 @@ export const layoutPresetSchema = z.looseObject({
 export type LayoutPreset = z.infer<typeof layoutPresetSchema>
 
 export const DEFAULT_SHIP_NAME = 'Flagowiec'
+/** The name the screens show for the stored default (D113, T717): the old default is a ship's class – the record keeps it. */
+export const DEFAULT_BUDGET_LABEL = 'Mój budżet'
+export const budgetNameOf = (name: string | null | undefined): string => (!name || name === DEFAULT_SHIP_NAME ? DEFAULT_BUDGET_LABEL : name)
 
 export const settingsSchema = z.looseObject({
   /** The ship's name (decision D1), shown on the bridge and in the title of the sidebar. */

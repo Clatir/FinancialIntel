@@ -29,7 +29,7 @@ export const INTEL_TABS: ReadonlyArray<{
   {
     id: 'log',
     label: 'Dziennik',
-    title: 'Dziennik kapitański: trafność planów i wpisy'
+    title: 'Dziennik zakupów: trafność planów i wpisy'
   }
 ]
 

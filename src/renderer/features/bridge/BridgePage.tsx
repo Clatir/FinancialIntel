@@ -41,7 +41,7 @@ import { WealthChart } from '../intel/charts'
 import { useWealth } from '../intel/wealth'
 import { CAP_REASON, capNote, deliveryWhy, energyWhy, rangeWhy, targetsWhy, type WhyLine } from '@shared/calc/why'
 import { glossaryOf, ictOf } from '@shared/glossary'
-import { HOUSE_MEMBER_ID } from '@shared/schema'
+import { budgetNameOf, HOUSE_MEMBER_ID } from '@shared/schema'
 import { useInboxCount } from '../../store/inboxCount'
 import { EveningReport } from '../evening/EveningReport'
 import { monthBarOf } from './monthBar'
@@ -332,7 +332,7 @@ export function BridgePage() {
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
         <h1 className="text-[15px] font-medium text-fg-strong">Pulpit</h1>
         <span className="text-[12px] text-muted" data-testid="ship-name">
-          <span className="text-accent">{fi.settings.shipName}</span>
+          <span className="text-accent">{budgetNameOf(fi.settings.shipName)}</span>
         </span>
         <span className="flex-1" />
         <button className="btn h-[26px]" onClick={() => void newOperation()} title="Nowa operacja (Ctrl+N)">

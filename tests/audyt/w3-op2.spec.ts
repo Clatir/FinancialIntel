@@ -1,5 +1,5 @@
 // W3 (AU-11): OP.25 – czy odpowiedź „impuls” przy zakupie w całości finansowanym przez domownika trafia do Wywiadu
-// („Dziennik kapitański”: plan / impuls / bez oznaczenia). Narzędzie obserwacji.
+// („Dziennik zakupów”: plan / impuls / bez oznaczenia). Narzędzie obserwacji.
 import { test, type Page } from '@playwright/test'
 import { shot } from './lab'
 import { addRecords, ANNA, cat, goOps, run, say, WALLET } from './op-pomoc'
@@ -13,7 +13,7 @@ async function journal(page: Page): Promise<string[]> {
   return (await page.getByTestId('intel-log-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).slice(-3)
 }
 
-test('W3 OP.25 – zakup Anny 250 zł „impuls” a Wywiad → Dziennik kapitański', async () => {
+test('W3 OP.25 – zakup Anny 250 zł „impuls” a Wywiad → Dziennik zakupów', async () => {
   const r = await run('w3-op-dziennik', (d) =>
     addRecords(d, 'transactions', [
       { date: '2026-11-02', time: '14:00', accountId: WALLET, kind: 'expense', counterparty: 'Impuls Anny W3', amount: -25000, categoryId: cat('0101'), refundable: true, memberId: ANNA, impulse: 'impulse' }

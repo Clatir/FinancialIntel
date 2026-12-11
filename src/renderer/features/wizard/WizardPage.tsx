@@ -487,7 +487,7 @@ export function WizardPage() {
     </div>,
     // 6 – the ship and its orders
     <div key="6" className="flex flex-col gap-2">
-      <Field label="Nazwa okrętu" labelWidth={170}>
+      <Field label="Nazwa budżetu" labelWidth={170}>
         <TextField value={w.shipName} onChange={(shipName) => patchWizard({ shipName })} maxLength={40} data-testid="wizard-ship" />
       </Field>
       <span className="label mt-1">Limity i ostrzeżenia (zmienisz je później)</span>

@@ -58,7 +58,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
       ['Enter', 'zapisz i zamknij okno'],
       ['Ctrl+Enter', 'zapisz i zostaw okno na kolejny wpis'],
       ['Esc', 'zamknij okno (wpisane zostaje)'],
-      ['Alt+P / Alt+I', 'plan / impuls (dziennik kapitański)']
+      ['Alt+P / Alt+I', 'plan / impuls (dziennik zakupów)']
     ]
   },
   {

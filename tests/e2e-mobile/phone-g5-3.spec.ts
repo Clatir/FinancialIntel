@@ -129,7 +129,7 @@ test.describe('375×667', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
-  test('X-2: cisza nocna – odmowa w całości, pole „Dziennik kapitański” i potwierdzenie przewinięte do widoku', async ({ page }) => {
+  test('X-2: cisza nocna – odmowa w całości, pole „Dziennik zakupów” i potwierdzenie przewinięte do widoku', async ({ page }) => {
     await connect(page, '01:00')
     await page.getByTestId('phone-nav-quick').click()
     const sheet = page.getByTestId('phone-quick-sheet')

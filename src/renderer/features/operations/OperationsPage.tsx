@@ -363,7 +363,7 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
             </Badge>
           )}
           {orders && needsLog(t, orders) && (
-            <Badge tone="warn" title="Od progu dziennika kapitańskiego: plan czy impuls?">
+            <Badge tone="warn" title="Od progu dziennika zakupów: plan czy impuls?">
               ?
             </Badge>
           )}

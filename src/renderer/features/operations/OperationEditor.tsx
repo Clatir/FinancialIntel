@@ -590,7 +590,7 @@ export function OperationEditor({ id }: { id: string }) {
         )}
 
         {showLog && (
-          <Section title="Dziennik kapitański">
+          <Section title="Dziennik zakupów">
             <div className="flex items-center gap-2">
               <Segmented
                 size="sm"
