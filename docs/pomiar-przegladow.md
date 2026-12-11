@@ -12,6 +12,7 @@ zapisana” – dawny wpis podaje tylko liczbę uwag; „brak zapisu” – wpis
 
 | PR | Wersja / grupa | Rundy (poziom, zakres: uwagi – wagi; poprawione / na później) |
 | --- | --- | --- |
+| #89 | 1.25.0 (bez metafor gry i ICT, wygląd 6a) | R1 high, całość: 6 – important 1 · nit 5; poprawione 6 · R2 – poprawki sprawdzone testami · CI: 2 rundy poprawek (WebKit, okno 1024 px na Windows; T775–T777) |
 | #88 | G6 CI, bezpieczeństwo, dokumenty (bez wersji) | R1 xhigh, całość: 10 – important 1; istotne poprawione · R2 xhigh: 11 – important 4; poprawione · R3 (sesja główna): 1, poprawione z testem |
 | #87 | 1.24.5 (G5 telefon: ekrany i start) | R1 xhigh, całość: 8 – important 1 · nit 7; poprawione 8 · R2 xhigh: 9 – important 2 · pre_existing 1 · nit 6; poprawione 9 · R3 xhigh: 5 – important 3 · pre_existing 1 · nit 1; poprawione 3, na później 2 |
 | #86 | 1.24.4 (G4 import) | R1 xhigh, całość: 9 – important 3 · nit 6; poprawione 7 · R2 xhigh: 10 – important 1 · pre_existing 1 · nit 8; poprawione 2, na później 8 |

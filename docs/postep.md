@@ -5,116 +5,12 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (11.12.2026):** grupy 1 i 2 (bez metafor gry i ICT, wygląd 6a) jednym ciągiem – wersja 1.25.0, PR do scalenia. **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
+**Stan (11.12.2026):** wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
 `postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
-
-## Grupa 1 – bez metafor gry (1.25.0, D113, T715–T739) – kontrakt
-
-Prośba użytkownika 11.12.2026 (instrukcja wdrożenia 6a, wątek redesignu). Gałąź `claude/project-thread-vgfpx7` (wymóg
-środowiska). Sesja główna Opus 5.5 · high; wykonawcy w drzewach od tej gałęzi. Po grupie pauza (D67) – grupa 2
-(wygląd 6a, 1.26.0, T740–T769) dopiero na komendę.
-
-**Zasada (T715):** zmieniają się tylko teksty widoczne dla użytkownika (JSX, `title`, `aria-label`, toasty, komunikaty
-z `src/shared`, eksport, powiadomienia, pomoc F1, notatki „Co nowego” tylko dla nowej wersji). Identyfikatory, trasy,
-`data-testid`, pola rekordów, nazwy plików, komentarze – bez zmian. Stare wpisy `CHANGELOG.md` bez zmian. Testy
-(unit i E2E) poprawiane razem z tekstami: przed zmianą tekstu Grep po starym tekście w `tests/`. Odmiana po polsku
-(Pulpit – na Pulpicie; bufor – bufora – w buforze; fundusz awaryjny – funduszu awaryjnego).
-
-**Nazwy (D113):**
-
-| Dziś | Po zmianie |
-| --- | --- |
-| Mostek (na Mostku) | Pulpit (na Pulpicie) |
-| Osłony | Bufor płynności, krótko „bufor” (osłony pod minimum → bufor poniżej minimum) |
-| Kadłub | Fundusz awaryjny, krótko „fundusz” |
-| warstwy (okrętu) | warstwy budżetu; „Warstwy i rozkazy” → „Rezerwy i limity” |
-| Energia miesiąca / energia | Budżet miesiąca / budżet |
-| Energia dziś | Na dziś (dzienny przydział) |
-| Łupy | Nadwyżka miesiąca |
-| Ładownia, kontener(y) | Stałe koszty, stała opłata (stałe opłaty) |
-| Zbiornik(i ładowni) | Odkładka (odkładki) |
-| Linia zanurzenia, masa ładunku | Limit stałych kosztów, udział stałych kosztów |
-| Zrzut kontenera | Rezygnacja ze stałej opłaty |
-| Asteroida | Opłata okresowa |
-| Mapa gwiezdna, układy gwiezdne | Cele |
-| Radar (na Radarze) | Nadchodzące (w Nadchodzących), podtytuł „90 dni” |
-| Boja (boje) | Pozycja planowana (pozycje planowane) |
-| Kurs (na 12 miesięcy), manewr, symulator manewrów | Prognoza, zmiana, symulator zmian |
-| Siła floty netto | Rezerwy netto |
-| Plan kampanii | Plan roku |
-| Bilans paliwa, paliwo | Bilans miesiąca, przychód |
-| Silnik (w tekstach) | Budżet |
-| Dostawa (dostawy) | Wpływ z XTB (wpływy z XTB) |
-| Dokowanie, zadokuj, oddokuj, do zadokowania, zadokowane | Podział wpływu, Podziel, Cofnij podział, Do podziału, podzielone |
-| Odprawa | Podsumowanie dnia |
-| Raport wachty (wieczorem) | Wieczorne dopisanie |
-| Debriefing | Podsumowanie miesiąca |
-| Meldunki (meldunek) | Powiadomienia (powiadomienie) |
-| Wywiad | Analizy |
-| Alarm żółty / czerwony | Ostrzeżenie / Alert |
-| Rozkazy | Limity i ostrzeżenia |
-| Okręt, klasa okrętu (Zwiadowca…Flagowiec), kapitan, stopnie, seria, misje, osiągnięcia, naruszenia, dziennik wachty | usunąć (B3) |
-
-Zostają: Pensja, Koperty, Zasięg, Firewall, Depozyt, Wyprawa, Podatek, Dług; nazwy pul ICTTJ („Zwrot do masy”,
-„Nadwyżki w masie”, „Bieżące” – granica ICTTJ); terminy ICT (opisy w `ICT_GLOSSARY` – bez metafor i bez misji).
-
-**Menu (T716):** Pulpit, Operacje, Import, Plan miesiąca, Stałe koszty, Cele, Nadchodzące, Analizy, Raporty (bez
-Dowództwa); skróty Ctrl+1…0 bez zmian, Ctrl+8 wolne. Kolejność i grupowanie jak w 6a (Rezerwy) – grupa 2.
-
-| Krok | Zakres (pliki) | Wykonawca | T |
-| --- | --- | --- | --- |
-| B1 | lista nazw, D113–D116, T715–T716, ten kontrakt | sesja główna | T715–T716 |
-| B2a | teksty `src/shared/**` (bez `calc/game.ts`) i `src/main/**` + ich testy | `wykonawca-sonnet` · high | T717–T719 |
-| B2b | teksty renderera: `app/`, `components/`, `lib/`, `store/` (bez `game.ts`), `features/` bridge, month, cargo, dock, operations, import, wizard, quick, evening, household, inbox, history, tags, detach, balances, sensors, palette, screens, layout, setup | `wykonawca-sonnet` · high | T720–T723 |
-| B2c | teksty `features/` intel, radar, reports, starmap, sync + `src/mobile/**` | `wykonawca-sonnet` · high | T724–T727 |
-| B3 | warstwa gry: `features/command/**`, `store/game.ts`, wpisy `command` (menu, paleta, telefon „Więcej”, trasy), ekrany awansu, dźwięki, naruszenia, klasa okrętu i stopnie na ekranach, `features/settings/**` (rozkazy → „Limity i ostrzeżenia”); zostają ostrzeżenia z D113 | `wykonawca-opus` · xhigh | T728–T735 |
-| B4 | spec („Nazwy”, bez „Gra: Dowództwo”, wygląd D116), CLAUDE.md, `.claude/rules/ui.md`, `CHANGELOG.md` 1.25.0, testy E2E po scaleniu | sesja główna | T736–T739 |
-
-Gotowe, gdy: Grep po słowach z lewej kolumny w tekstach UI (`src/renderer`, `src/mobile`, teksty `src/shared`) nie
-znajduje metafor (poza identyfikatorami i komentarzami); nowy test `tests/unit/no-game-words.test.ts` (B4) to pilnuje;
-typecheck, `npm test`, build, E2E komputera i telefonu zielone.
-
-## Grupa 2 – wygląd 6a (w tym samym ciągu i wydaniu 1.25.0, D114–D116, T740–T769) – kontrakt
-
-Prośba użytkownika 11.12.2026 12:01: obie grupy jednym ciągiem – jeden CI, jeden lokalny instalator .exe (przed
-wydaniem na GitHubie), jedna wersja (1.25.0). 12:41: równolegle, ale jakość przed czasem. Wzorzec:
-`/mnt/project-files/redesign/6a/` (zrzuty, HTML, `gen6a.py`) i `/mnt/project-files/redesign/instrukcja-wdrozenia-6a.md`
-(tokeny, stopnie pisma, wymiary, układ) – źródło prawdy. Dane na mock-upach są przykładowe.
-
-| Krok | Zakres | Wykonawca | T | Zależy od |
-| --- | --- | --- | --- | --- |
-| W1 | tokeny 6a (jasny / ciemny) w `styles/index.css`, przełącznik „Systemowy / Jasny / Ciemny” (Ustawienia, config komputera), telefon według systemu, Inter 400 / 600 bez JetBrains Mono, kolory na sztywno (wykresy z `applyOptions` przy zmianie trybu), test trybu | `wykonawca-opus` · xhigh | T740–T747 | grupa 1 |
-| W2 | skorupa komputera: menu boczne 224 px, pasek górny (tytuł z datą, ‹ miesiąc ›, szukaj z Ctrl K, „Nowa operacja”), stan zapisu, przycisk konta | `wykonawca-sonnet` · high | T748–T751 | W1 |
-| W3 | Pulpit, Operacje, Plan miesiąca według zrzutów | `wykonawca-sonnet` · high | T752–T757 | W1 |
-| W4 | pozostałe ekrany, okna, paleta, toasty, banery, wykresy – te same tokeny i zasady | `wykonawca-sonnet` · high | T758–T763 | W1 |
-| B5 | bez języka ICT: teksty `src/shared`, `ICT_GLOSSARY`, F1, poprawki E2E po nazwach grupy 1, test „bez słów gry i ICT” | `wykonawca-sonnet` · high | T770–T774 | W2 |
-| W5 | iPhone: duży tytuł, karty, dolny pasek (Pulpit, Operacje, Plan, Rezerwy → Cele, Więcej), „+” | `wykonawca-opus` · xhigh | T764–T769 | W2–W4 |
-
-**Język ICT też znika (D117, prośba 11.12 13:49):** odpowiedniki w D117 (`docs/decyzje.md`). Krok B5 (`src/shared`,
-`ICT_GLOSSARY`, wywołania `ictOf`, F1 `ShortcutsHelp`, testy) – `wykonawca-sonnet`, T770–T774; W3 i W4 zmieniają terminy
-ICT w swoich plikach ekranów. „Dziennik zakupów” (wcześniejszy wybór) → „Plan czy impuls”.
-
-**Wynik ciągu (11.12.2026):** B1–B5 i W1–W5 scalone na gałęzi; testy: `npm test` 302 pliki / 3137, E2E komputera
-181/181 (po przebudowie z wersją 1.25.0), E2E telefonu 60/60, typecheck, `check-context`, build. Wykonawcy: 3× Sonnet
-(B2), Opus xhigh (B3, W1, W5), Sonnet (W2, W3, W4, B5, B4 – spec). Czas faktyczny ok. 4 h.
-- **Przegląd:** R1 high (całość main...HEAD): 6 uwag – important 1 · nit 5; poprawione 6 (korekta w kolorze wpływu
-  na telefonie i Pulpicie – wspólna mapa `AMOUNT_TONE_CLASS`, test; hooki przed wczesnym `return`; dwie etykiety
-  „Plan czy impuls” w konfliktach – test; data w pasku po północy – `useToday`; „jej płatności”; margines wieczornego
-  dopisania na telefonie). R2 – poprawki sprawdzone w sesji (testy powiązane i telefon zielone).
-- **CI PR #89, runda 1 (T775–T777):** WebKit – styl paska przewijania zabierał 8 px telefonu; Windows (okno 1024 ×
-  ~690) – przycisk „Ustaw na tym komputerze” na „Wczytanie”, całe okno przewijane pod menu Operacji, „Kierunek”
-  w edytorze ściśnięty do linii. Lokalnie odtworzone w Xvfb 1024 × 690; pełne E2E w tym oknie zielone.
-- **Uwagi na później:** w oknie 1024 px z edytorem obok lista Operacji ma ok. 370 px (menu 224 px); Sankey skraca
-  „Miesiąc” – układ wąskiego okna do decyzji użytkownika. `tests/audyt/**` (poza CI) ma stare teksty i testidy; nagłówek „Dziennik” w eksporcie
-  operacji (T772); na prawdziwym iPhonie: bezpieczne obszary, tryb ciemny według systemu, przyklejone nagłówki.
-
-Zasady: `data-testid` i teksty bez zmian (poza D113 / D117); nazwy klas Tailwinda zostają (zmieniają się wartości); bez cieni,
-gradientów, wersalików, emoji; fokus 2 px akcentem; animacje 120–160 ms z `prefers-reduced-motion`; kontrast tekstu
-≥ 4,5 : 1 (`antislop-human/contrast-check.py`). Zrzuty Playwright 1280×900 i 390×844, oba tryby, obok zrzutów 6a.
 
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
