@@ -35,7 +35,8 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
 - **Kod dla iOS 16 (T569):** telefon bundluje `src/renderer`, `src/shared` i część `src/main` z `target: 'safari16'`;
   esbuild nie przepisze wyrażenia regularnego z lookbehind (`(?<=`, `(?<!` – iOS 16.4) ani z flagą `v` (iOS 17) – cały
   moduł rzuca SyntaxError, telefon pokazuje biały ekran. Pilnuje `scripts/check-code.mjs` (źródła `src/` w jobie `test`,
-  zbudowane `out/mobile` z bibliotekami w `ios`); tekst podobny do `/x/v` rozdziel (`'/x/' + 'v'`).
+  zbudowane `out/mobile` z bibliotekami w `ios`); tekst podobny do `/x/v` rozdziel (`'/x/' + 'v'`). Tekst samych znaków
+  base64 (≥ 1000 – WebAssembly w `ocr/tesseract-core-*.wasm.js`, T789) to dane – sprawdzenie zbudowanego go pomija.
 - Testy: `tests/mobile/*` (udawany OneDrive `fakeGraph.ts` – `FakeDrive`), E2E `tests/e2e-mobile/*` (serwer `server.ts`
   z aplikacją i `FakeDrive`, `seedDrive`); `FI_PHONE_BROWSER` (webkit), w przeglądarce testów `window.__FI_PHONE_TEST__`.
   **Atrapa jest zbyt grzeczna (RD T4373):** pierwsza instalacja na prawdziwym OneDrive padła mimo zielonych testów –

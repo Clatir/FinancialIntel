@@ -6,6 +6,7 @@ import { defineConfig } from 'electron-vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { ocrAssets } from './scripts/ocr-assets.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
@@ -14,10 +15,15 @@ const alias = {
   '@renderer': resolve(root, 'src/renderer')
 }
 
-/** Strict Content-Security-Policy for the packaged app (dev server needs inline scripts for HMR). */
+/**
+ * Strict Content-Security-Policy for the packaged app (dev server needs inline scripts for HMR). `'wasm-unsafe-eval'`:
+ * the screenshot's recognition (T789) compiles WebAssembly in its worker – a worker of the app's own file (`'self'`, no
+ * `blob:`); where the worker keeps the page's policy (WebKit) it needs it too.
+ */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -60,7 +66,7 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias },
-    plugins: [react(), tailwindcss(), cspPlugin()],
+    plugins: [react(), tailwindcss(), cspPlugin(), ocrAssets(root)],
     define: { __FI_CHANGELOG__: JSON.stringify(recentChangelog()) },
     // The import's Web Worker (AP-35): an ES module of its own (`new Worker(new URL(…), { type: 'module' })`).
     worker: { format: 'es' },

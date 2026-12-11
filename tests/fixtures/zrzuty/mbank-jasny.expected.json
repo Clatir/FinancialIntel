@@ -1,0 +1,51 @@
+{
+  "today": "2026-12-06",
+  "source": "mbank",
+  "rows": [
+    {
+      "date": "2026-12-05",
+      "time": null,
+      "name": "Zwrot za bilety",
+      "amount": 7002,
+      "category": "Wpływy - inne",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-12-05",
+      "time": null,
+      "name": "Sklep Rowerowy Szprycha",
+      "amount": -26500,
+      "category": "Osobiste - inne",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-12-04",
+      "time": null,
+      "name": "Premia kwartalna",
+      "amount": 105000,
+      "category": "Wpływy - wynagrodzenie",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-12-03",
+      "time": null,
+      "name": "Kwiaciarnia Stokrotka",
+      "amount": -8990,
+      "category": "Osobiste - prezenty",
+      "cancelled": false,
+      "doubt": null
+    },
+    {
+      "date": "2026-12-03",
+      "time": null,
+      "name": "Stacja Paliw Pod Mostem",
+      "amount": -21045,
+      "category": "Transport - paliwo",
+      "cancelled": false,
+      "doubt": null
+    }
+  ]
+}
