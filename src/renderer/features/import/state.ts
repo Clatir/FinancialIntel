@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { newId } from '@shared/ids'
 import type { MbankFile } from '@shared/import/mbank'
-import { contextFor, ownNamesWith, type AnalyzePhase, type PlanSource } from '@shared/import/analyze'
+import { contextFor, ownNamesWith, type AnalyzeInput, type AnalyzePhase, type PlanSource } from '@shared/import/analyze'
 import { accountMapping, columnsFor, completeMapping, draftOf, guessCsv, previewRows, withHeaders, type CsvDraft, type CsvRole } from '@shared/import/csv'
 import type { Rows } from '@shared/import/text'
 import {
@@ -420,36 +420,55 @@ export function freeAccountName(base: string, accounts: ReadonlyArray<{ name: st
 }
 
 /**
- * Open a bank's file (AP-35, T463: read and planned in the Worker, the bar shows how far): mBank's, another bank's CSV
- * whose account's mapping fits it (AP-43), or – of neither – the wizard of its columns. `mapping` – read by it onto its
- * account (the wizard's „Zapisz i wczytaj”).
+ * What an open file is read from: a bank's bytes (mBank's, or another bank's CSV by an account's mapping – `mapping`, the
+ * wizard's), or the rows of a screenshot read already (D118, T797 – `parsed`, no bytes, no mapping).
  */
-export async function loadImportFile(name: string, bytes: Uint8Array, ref: string | null = null, opts: { mapping?: { accountId: string; mapping: CsvMapping } } = {}): Promise<void> {
+type FileFrom = { bytes: Uint8Array; mapping: { accountId: string; mapping: CsvMapping } | null } | { parsed: MbankFile }
+
+/**
+ * Open a file as the import's session (AP-35, T463: read and planned in the Worker, the bar shows how far): the guards
+ * of every file – the latest load wins (`loadSeq`), an import being written keeps its session (`busy`), the decisions of
+ * the file it replaces are one „Cofnij” away (`snapshot`), the deleted ones read first, a plan again when the budget
+ * changed meanwhile. `chosen` – the account chosen before ('' – none). True when the file is open now.
+ */
+async function openFile(name: string, ref: string | null, from: FileFrom, chosen: string): Promise<boolean> {
   const mine = ++loadSeq
-  const chosen = useImport.getState().accountId
   useImport.setState({ loading: { name, phase: null, done: 0, total: 0 } })
   try {
     const { deletedKeys, deletedRows, deletedUnread } = await deletedBankRows()
     const source = mine === loadSeq ? sourceNow() : null
-    if (!source) return
+    if (!source) return false
     const inputs = planInputsNow()
-    const { analysis, via } = await analyzeFile({ bytes, chosen, fallback: MBANK_ACCOUNT_ID, mapping: opts.mapping ?? null, source, deletedKeys, deletedRows }, (phase, done, total) => {
+    const common = { chosen, fallback: MBANK_ACCOUNT_ID, source, deletedKeys, deletedRows }
+    const input: AnalyzeInput = 'parsed' in from ? { ...common, parsed: from.parsed } : { ...common, bytes: from.bytes, mapping: from.mapping }
+    const { analysis, via } = await analyzeFile(input, (phase, done, total) => {
       if (mine === loadSeq) useImport.setState({ loading: { name, phase, done, total } })
     })
-    if (mine !== loadSeq) return
-    if (analysis.kind === 'error') return fileError(name, analysis.message)
+    if (mine !== loadSeq) return false
+    if (analysis.kind === 'error') {
+      fileError(name, analysis.message)
+      return false
+    }
     if (analysis.kind === 'csv') {
-      // Another bank's CSV no account reads yet (AP-43): its columns asked – the open file stays as it is (N12).
-      const guess = guessCsv(bytes)
-      if (!guess) return fileError(name, 'To nie jest plik CSV z banku: nie widać w nim kolumn. Pobierz w banku historię operacji jako CSV (w mBanku: lista operacji albo historia rachunku).')
+      // Another bank's CSV no account reads yet (AP-43): its columns asked – the open file stays as it is (N12). (Never of a
+      // screenshot's rows – they are read already.)
+      if (!('bytes' in from)) return false
+      const guess = guessCsv(from.bytes)
+      if (!guess) {
+        fileError(name, 'To nie jest plik CSV z banku: nie widać w nim kolumn. Pobierz w banku historię operacji jako CSV (w mBanku: lista operacji albo historia rachunku).')
+        return false
+      }
       // No account's mapping reads it – another bank, or a bank's new layout: a new account by default (przegląd R1 3); an
       // account chosen whose columns these would replace is asked about (`csvReplaces`).
-      useImport.setState({ csvSetup: { name, ref, bytes, draft: guess.draft, accountId: '', newName: freeAccountName('Drugi bank'), editing: null, rows: guess.rows }, error: null, errorName: null })
-      return
+      useImport.setState({ csvSetup: { name, ref, bytes: from.bytes, draft: guess.draft, accountId: '', newName: freeAccountName('Drugi bank'), editing: null, rows: guess.rows }, error: null, errorName: null })
+      return false
     }
     const cur = useImport.getState()
     // An import being written (B93): its session stays until it is done.
-    if (cur.busy) return void toast(IMPORT_BUSY, 'info', 4000)
+    if (cur.busy) {
+      toast(IMPORT_BUSY, 'info', 4000)
+      return false
+    }
     const prev = cur.file && hasDecisions(cur) ? snapshot(cur) : null
     const { file, accountId, mapping, plan } = analysis
     // Nothing is ticked by itself: pending operations the list no longer shows may only be filtered out of it.
@@ -457,7 +476,7 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
       fileName: name,
       fileRef: ref,
       file,
-      bytes: file.format === 'csv' ? bytes : null,
+      bytes: file.format === 'csv' && 'bytes' in from ? from.bytes : null,
       mapping,
       mappingAccountId: mapping ? accountId : null,
       via,
@@ -483,13 +502,30 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
     if (prev) toast(`Otwarto „${name}” – decyzje pliku „${prev.fileName}” nie zostały zaimportowane.`, 'info', 10000, { label: 'Cofnij', run: () => restore(prev) })
     // What changed while the file was analyzed (a save here, a change from another computer – B38): planned again.
     replanIfChanged(planInputsNow())
+    return true
   } catch (e) {
-    if (e instanceof AnalysisCancelled || mine !== loadSeq) return
+    if (e instanceof AnalysisCancelled || mine !== loadSeq) return false
     fileError(name, `Nie udało się odczytać pliku: ${errorMessage(e)}`)
+    return false
   } finally {
     if (mine === loadSeq) useImport.setState({ loading: null })
   }
 }
+
+/**
+ * Open a bank's file (AP-35, T463): mBank's, another bank's CSV whose account's mapping fits it (AP-43), or – of neither –
+ * the wizard of its columns. `mapping` – read by it onto its account (the wizard's „Zapisz i wczytaj”).
+ */
+export async function loadImportFile(name: string, bytes: Uint8Array, ref: string | null = null, opts: { mapping?: { accountId: string; mapping: CsvMapping } } = {}): Promise<void> {
+  await openFile(name, ref, { bytes, mapping: opts.mapping ?? null }, useImport.getState().accountId)
+}
+
+/**
+ * The rows of a screenshot taken from its review list (`screenFile`, D118, T797) as the import's session on `accountId`:
+ * the same plan, preview and „Cofnij import” as any file, no bytes, no mapping. The phone's list uses it too (Z4) – no
+ * DOM here. True when the file is open now.
+ */
+export const loadScreenFile = (name: string, file: MbankFile, accountId: string): Promise<boolean> => openFile(name, null, { parsed: file }, accountId)
 
 // ------------------------------------------------------------------ the wizard of another bank's CSV (AP-43)
 
@@ -1600,7 +1636,10 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     const ownName = client && !imp.ownNames.some((n) => n.toLowerCase() === client.toLowerCase()) ? client : null
     const learned = result.rules.length - rulesBefore.length
     // What the file covers (B18): its period, else its latest row – never less than an earlier file did.
-    const covered = plan.period?.to ?? plan.rows.reduce<string | null>((m, p) => (m == null || p.row.date > m ? p.row.date : m), null)
+    // A screenshot shows a few operations, not a period (D118, T798): it covers no days and is no import of the account – the
+    // reminder to import the bank's file goes on.
+    const shot = st.file.format === 'zrzut'
+    const covered = shot ? null : (plan.period?.to ?? plan.rows.reduce<string | null>((m, p) => (m == null || p.row.date > m ? p.row.date : m), null))
     // A hand-typed operation the user kept apart from its row (N88): the pair is no duplicate for the panel either.
     const createdKey = new Map(result.create.map((t) => [t.bank?.key ?? '', t.id]))
     const apart = plan.rows.flatMap((p) => (p.status === 'merge' && cur.choices.noMerge[p.key] === true && createdKey.has(p.key) ? [duplicateKey([p.tx.id, createdKey.get(p.key)!])] : []))
@@ -1617,7 +1656,7 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
           ...f.settings.import,
           rules: result.rules,
           ownNames: ownName && !f.settings.import.ownNames.includes(ownName) ? [...f.settings.import.ownNames, ownName] : f.settings.import.ownNames,
-          lastImport: { ...f.settings.import.lastImport, [acc]: now },
+          lastImport: shot ? f.settings.import.lastImport : { ...f.settings.import.lastImport, [acc]: now },
           coveredTo: covered && covered > (f.settings.import.coveredTo[acc] ?? '') ? { ...f.settings.import.coveredTo, [acc]: covered } : f.settings.import.coveredTo,
           // The account's number (F4): a file of another account is said before its import.
           accountNumbers: number ? pruneStaleAccountNumbers(f.settings.import.accountNumbers, listOf(useData.getState().records.transactions), acc, number) : f.settings.import.accountNumbers,

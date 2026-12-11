@@ -72,6 +72,11 @@ paths:
   (`screenFile` – `MbankFile` 'zrzut') → `analyzeImport({ parsed })`, dalej ten sam plan. Klucz `scr:` (`keyKindOf`);
   **pułapka:** `bank.source` dla zrzutu nie zapisuj (jak CSV); miara B5 łączy zrzut też ze zrzutem (`byMeasure`), nazwy
   przez `alikeNames(…, screen)` – tolerancja błędów rozpoznania (`misreadAlike`) tylko przy wierszu zrzutu.
+  Komputer (T797–T799): `features/import/screen.ts` (sklep „Sprawdź odczytane operacje”, osobny od `useImport`; rozpoznanie
+  ładowane dynamicznym `import()`) → `screenToImport` → `loadScreenFile(name, file, accountId)` w `state.ts` (te same strażniki
+  co `loadImportFile` – wspólne `openFile`; bez DOM, używa go też telefon). **Pułapka:** `runImport` dla `zrzut` nie rusza
+  `lastImport` ani `coveredTo` konta (zrzut to kilka operacji, nie okres – przypomnienie o pliku z banku działa dalej); teksty
+  „znalezione w innym formacie” (`useOtherFormat`) biorą format z operacji, nie z formatu planu.
 - Kwota w walucie (AP-48, T494): import jej nie pisze – znane pliki mBanku jej nie mają (wiersz w innej walucie pominięty);
   usuwana kopia oddaje ją zostającej operacji (`takeUserData`), jak notatkę.
 
