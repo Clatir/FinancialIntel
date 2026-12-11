@@ -564,3 +564,15 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   i Liquidity sweep – usunięte; pule ICTTJ „Zwrot do masy” → Dopłata do konta maklerskiego, „Nadwyżki w masie” →
   Nadwyżka z konta maklerskiego; „Dziennik kapitański” → Plan czy impuls; podział łupów → podział nadwyżki. Połączenie
   z ICTTJ (odczyt folderu, pule, podział wypłat) bez zmian.
+- **D118** (11.12.2026, użytkownik: „uzupełnienie transakcji na podstawie screenshotu z serwisu transakcyjnego”, zrzuty
+  XTB i mBanku; rozstrzygnięcia według rekomendacji – tryb autonomiczny z 05.12) Import ze zrzutu ekranu (1.26.0):
+  (1) rozpoznawanie tekstu lokalnie (Tesseract w WebAssembly, słownik polski w aplikacji) – obraz nie opuszcza
+  urządzenia, bez klucza API i kosztów, działa offline na komputerze i iPhonie; (2) najpierw „Sprawdź odczytane
+  operacje” – lista do poprawienia (data, nazwa, kwota, „bierz”), potem zwykły podgląd importu (rozpoznanie, duplikaty,
+  „Cofnij import”); (3) kwota przekreślona (XTB: płatność anulowana albo zwolniona blokada) – na liście z opisem
+  „Anulowana – kwota przekreślona”, domyślnie niebrana; (4) data bez roku („20 listopada”) – najbliższy rok, w którym
+  dzień nie wypada po dzisiejszym; godziny pomijane (jak w imporcie CSV); (5) konto wybierane na liście, domyślnie
+  według rozpoznanego serwisu (XTB → konto z „XTB” w nazwie); (6) ponowny zrzut tych samych operacji i późniejszy plik
+  CSV z banku nie dublują operacji ze zrzutu (te same zasady co między formatami mBanku); (7) iPhone: „Więcej” → „Dodaj
+  ze zrzutu ekranu” – zdjęcie z Galerii, ta sama lista, zapis jak import (bez kopii zapasowej przed importem – kopie
+  robi komputer), nierozpoznane trafiają do Powiadomień do opisania.

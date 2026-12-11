@@ -5,12 +5,63 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (11.12.2026):** wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
+**Stan (11.12.2026):** w toku grupa **1.26.0** – import ze zrzutu ekranu (niżej). Wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
 `postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
+
+## Grupa 1.26.0 – import ze zrzutu ekranu (D118, T778–T809) – w toku
+
+**Przed grupą (11.12.2026):** prośba użytkownika (zrzuty XTB i mBanku) – rozstrzygnięcia według rekomendacji (D118).
+Technika: Tesseract.js 7 (WebAssembly) w oknie, słownik `pol` 4.0.0_best_int; próba na zrzutach użytkownika (poza
+repo): bez obróbki „Goose”, „-26500PLN”; po obróbce (szarość, odwrócenie ciemnego tła, ×3, wymazanie kresek) – wszystkie
+wiersze bezbłędnie, kreska przekreślenia jako jeden wiersz pikseli długości kwoty. Gałąź `claude/project-thread-64hawq`
+(wymóg środowiska), jedno CI, wersja 1.26.0. Zrzuty użytkownika nie trafiają do repo – fikstury są syntetyczne.
+
+| Krok | Zakres | Wykonawca | T |
+| --- | --- | --- | --- |
+| Z1 | Rdzeń w `src/shared/import/screen/` (obróbka obrazu, kreski, układ wierszy XTB / mBank / inny, plik `zrzut`) + format `zrzut` w planie importu | `wykonawca-opus` · xhigh | T778–T787 |
+| Z2 | Rozpoznawanie w oknie (Tesseract, pliki w `out/`, CSP), fikstury syntetyczne PNG, test w node na prawdziwym Tesseract | `wykonawca-opus` · high | T788–T793 |
+| Z3 | Komputer: wejście w Imporcie (przycisk, wklejenie, upuszczenie obrazu), „Sprawdź odczytane operacje”, przejście do podglądu, E2E | `wykonawca-sonnet` · high | T794–T799 |
+| Z4 | iPhone: „Więcej” → „Dodaj ze zrzutu ekranu”, zapis jak import bez kopii przed importem, E2E telefonu | `wykonawca-opus` · xhigh | T800–T809 |
+
+**Kontrakt (wspólne typy – `src/shared/import/screen/types.ts`):** `Raster { width; height; data: Uint8ClampedArray }`
+(RGBA); `OcrWord { text; confidence (0–100); x0; y0; x1; y1 }`, `OcrLine { words }` – współrzędne obrazu
+przygotowanego; `Stroke { y; x0; x1; thickness }` – w tych samych współrzędnych; `ScreenSource = 'xtb' | 'mbank' | 'inny'`;
+`ScreenRow { date: string | null; time: string | null; name; amount: number | null (grosze ze znakiem); category;
+cancelled; doubt: 'amount' | 'date' | 'name' | null; text (wiersz z OCR) }`; `ScreenRead { source; rows }`.
+- Z1 `pixels.ts`: `prepare(r: Raster): { image: Raster; strokes: Stroke[]; scale }` – tło = mediana jasności, tusz =
+  |jasność − tło|, ciemne tło odwrócone (czarny tekst na białym), kreski: poziomy ciąg tuszu ≥ 1,5 × wysokość tekstu,
+  grubość ≤ 3 px, nad i pod pustko, < 40 % szerokości obrazu (linie oddzielające) – wymazane przed OCR; powiększenie, aby
+  wysokość tekstu ≈ 30–40 px (×1…×4, najwyżej 16 Mpx). `layout.ts`: `readScreen(lines, strokes, today): ScreenRead` – komórki
+  wiersza po przerwach w osi x; data (`d.mm.rrrr`, `rrrr-mm-dd`, „20 listopada[, 14:03]”, „dzisiaj”, „wczoraj”, nagłówek
+  dnia XTB nad wierszami), rok według D118 (4); kwota – ostatnia kwota wiersza (`-24.99 PLN`, `-265,00 PLN`, `1 050,00 zł`,
+  poprawki OCR: O→0, `PŁN`→PLN, półpauza = minus; kwota bez separatora groszy → `doubt: 'amount'`); bez znaku = wpływ;
+  śmieci ikon i „Szczegóły”, „v”, „|”, „>” poza nazwą; kategoria mBanku (komórka „X - Y” przed kwotą) w `category`;
+  `cancelled` – kreska przecina słowo kwoty w 25–85 % jego wysokości i pokrywa ≥ 50 % szerokości. `file.ts`:
+  `screenFile(rows): MbankFile` (`format: 'zrzut'`, `counterparty` = `description` = nazwa, bez numeru rachunku).
+- Z1 format `zrzut`: `MbankFile.format` + `'zrzut'`, `KeyKind` + `'scr'` (`scr:` w `keyKindOf`, `keyKindOfFile`),
+  `byMeasure` jak CSV (ten sam format też miarą – nazwy z OCR się różnią), `formatOfBanks`, `bank.source` nie zapisywany
+  (jak CSV – `reconcile.ts:1690`), `fileKeys` usuniętych (`reconcile.ts:677`), `duplicates.ts`, `deleted.ts`, `inbox.ts`
+  (`cameWith`), `analyze.ts` – żądanie z gotowym plikiem (`parsed: MbankFile`, bez bajtów). **Klucze mBanku i CSV bez
+  zmian** (`import-g4-keys.test.ts` przechodzi bez zapisu od nowa). Testy: dwa razy ten sam zrzut → znane; zrzut, potem
+  lista operacji mBanku z tymi wierszami → znane (drugi format), zero nowych; odwrotnie; dwa identyczne wiersze jednego
+  dnia → dwie operacje, ponownie → obie znane; nazwa z OCR „Googie” zamiast „Google” → znana.
+- Z2 `src/renderer/lib/ocr/`: `recognizeImage(blob, onProgress?): Promise<{ lines; strokes; width; height; scale }>`
+  (createImageBitmap → canvas → `prepare` → Tesseract z `blocks`); jeden pracownik leniwie, zamykany po 60 s bezczynności;
+  pliki (pracownik, rdzeń simd-lstm i lstm, `pol.traineddata.gz`) kopiowane do `out/renderer/ocr/` i `out/mobile/ocr/`
+  pod stałymi nazwami, nic z sieci; CSP obu buildów: `'wasm-unsafe-eval'`, bez `blob:` gdy się da (`workerBlobURL:
+  false`). Zależności dokładnie przypięte w `devDependencies`. Fikstury: `tests/fixtures/zrzuty/` – PNG wygenerowane
+  skryptem z HTML (ciemna lista z nagłówkami dni i przekreślonymi kwotami, jasna lista z kategoriami; zmyślone nazwy i
+  kwoty) + oczekiwane wiersze JSON; test w node na prawdziwym Tesseract (pngjs tylko w testach).
+- Z3: `FilePanel` – „Zrzut ekranu…”, wklejenie obrazu na stronie Importu, upuszczony obraz → rozpoznanie (pasek
+  postępu), panel „Sprawdź odczytane operacje”: serwis i liczba, miniatura, konto (D118 (5)), wiersze z polami data /
+  nazwa / kwota i „bierz”, oznaczenia „Anulowana – kwota przekreślona”, „Sprawdź kwotę / datę”; „Wczytaj do podglądu (N)”
+  → zwykła sesja importu z plikiem `zrzut` (`FORMAT_TEXT`: „Zrzut ekranu”). Wygląd 6a, antislop.
+- Z4: telefon – ten sam panel w `CompactContext`, „Dodaj N operacji” = plan + `runImport` z propozycjami reguł,
+  `importBackup` pomijany na telefonie (pcOnly), „Cofnij” przez paczkę importu; checklista UX telefonu (`telefon-ekrany.md`).
 
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
