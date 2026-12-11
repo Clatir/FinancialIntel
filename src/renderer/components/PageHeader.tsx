@@ -1,6 +1,26 @@
 import type { ReactNode } from 'react'
 import { IconBack, IconNext } from './icons'
 
+/**
+ * The head of a screen on the phone (6a, W5 – T764): the large title of iOS (28 px / 600) with its line under it, at the
+ * top of the screen's scroll – it leaves with the content, the phone's bar and „+” stay. The phone's window (`Shell`)
+ * draws it over a screen; a screen with a scroll of its own (Operacje, Plan miesiąca) draws it inside that scroll.
+ */
+export function CompactTitle({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
+  return (
+    <header className="flex min-w-0 flex-col gap-0.5 px-4 pt-1 pb-4" data-testid="phone-title">
+      <h1 className="text-[28px] leading-[34px] font-semibold text-fg-strong" data-testid="page-title">
+        {title}
+      </h1>
+      {subtitle && (
+        <span className="text-[13px] text-muted" data-testid="page-subtitle">
+          {subtitle}
+        </span>
+      )}
+    </header>
+  )
+}
+
 /** The month switcher of the bar: ‹ Grudzień 2026 ›. */
 export interface PageHeaderMonth {
   label: string

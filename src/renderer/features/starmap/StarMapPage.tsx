@@ -82,8 +82,9 @@ export function StarMapPage() {
   const inArchived = archived.reduce((n, g) => n + (amounts.get(g.id) ?? 0), 0)
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-starmap">
-      <div className="shrink-0 px-8 pb-4 text-[13px] text-muted">
+    // The phone (6a, T766): the screen scrolls with the window – its large title leaves with it.
+    <div className={cx('flex flex-col', compact ? 'min-h-full' : 'h-full min-h-0')} data-testid="page-starmap">
+      <div className={cx('shrink-0 pb-4 text-[13px] text-muted', compact ? '-mt-3 px-4' : 'px-8')}>
         w celach <span className="num font-semibold text-fg-strong" data-testid="starmap-total">{zl(total)}</span>
         {inArchived > 0 && <span className="text-dim"> (w tym zarchiwizowane {zl(inArchived)})</span>}
         {/* ICTTJ payouts not docked yet (AP-12, MG sp. 1): in the goals by their pool already – said apart. */}
@@ -94,7 +95,7 @@ export function StarMapPage() {
           </span>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className={compact ? undefined : 'min-h-0 flex-1 overflow-auto'}>
         <Columns id="starmap" tracks={['minmax(460px,2fr)', 'minmax(280px,1fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <Panel

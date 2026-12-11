@@ -14,12 +14,15 @@ body {
  * modes are at least 4.5 : 1 on every surface (`tests/unit/w1-theme.test.ts`).
  */
 
-/* The notch and the home indicator: the bars stay out of them. */
+/* The notch and the home indicator: the bars stay out of them (the sides too – a phone turned, an iPad). */
 .phone-safe {
   padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
+/* The bar over the screen (6a, T764): 44 pt, as iOS's own; the large title is the screen's. */
 .phone-top {
-  min-height: 46px;
+  min-height: 44px;
 }
 .phone-bottom {
   height: calc(54px + env(safe-area-inset-bottom));
@@ -28,6 +31,8 @@ body {
 .phone-sheet {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /*
@@ -46,10 +51,16 @@ body {
   right: min(0px, calc((100% - 44px) / 2));
 }
 
-/* The panels of the computers in one column: full width, no side borders. */
-[data-testid='phone-shell'] main section {
-  border-left: 0;
-  border-right: 0;
+/*
+ * The panels of the computers in one column as 6a's cards (W5, T766): a surface with a 1 px line all round and an 8 px radius,
+ * 16 px from the screen's edges and 16 px under each other – also across the stacked columns of a page (`Columns` on the phone
+ * is a column of columns), so the spacing is each card's own bottom margin, never the computer's 24 px between siblings.
+ */
+html[data-phone] main [data-panel]:not([hidden]) {
+  margin: 0 16px 16px;
+}
+html[data-phone] main [data-panel]:not([hidden]) ~ [data-panel]:not([hidden]) {
+  margin-top: 0;
 }
 
 /*

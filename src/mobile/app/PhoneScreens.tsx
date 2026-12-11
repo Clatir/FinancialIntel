@@ -13,14 +13,15 @@ import { HouseholdTab } from '@renderer/features/settings/HouseholdTab'
 import { LayersTab } from '@renderer/features/settings/MachineTabs'
 import { SETTINGS_TABS, rememberSettingsTab } from '@renderer/features/settings/settingsNav'
 import { Panel, NameInput, Field, cx } from '@renderer/components/ui'
+import { CompactTitle } from '@renderer/components/PageHeader'
 import { budgetNameOf } from '@shared/schema'
 import { navigate, commitActiveField, useUi, type SettingsTab } from '@renderer/store/ui'
 import { updateSettings, useData, useFolderLocked } from '@renderer/store/data'
 
-/** A small phone for the „Telefon” row of „Więcej” (the computers' icons have none). */
+/** A small phone for the „Telefon” row of „Więcej” (the computers' icons have none) – a 1.5 px line at any size (6a). */
 export function PhoneGlyph({ size = 18 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={(1.5 * 16) / size} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="4.5" y="1.8" width="7" height="12.4" rx="1.2" />
       <path d="M7 12.2h2" />
     </svg>
@@ -114,13 +115,9 @@ export function PhoneBudgetSettings() {
   return (
     <div data-testid="phone-budget-settings">
       <div className="flex flex-col" data-testid="page-settings">
-        <div className="flex flex-col gap-1 border-b border-line px-3 py-2">
-          <h1 className="text-[15px] font-semibold text-fg-strong">Ustawienia</h1>
-          <p className="text-[11.5px] leading-snug text-dim" data-testid="settings-autosave">
-            Zmiany zapisują się od razu – po wyjściu z pola albo dotknięciu przełącznika.
-          </p>
-        </div>
-        <div role="tablist" aria-label="Zakładki Ustawień" className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2" data-testid="settings-tabs">
+        <CompactTitle title="Ustawienia" subtitle={<span data-testid="settings-autosave">Zmiany zapisują się od razu – po wyjściu z pola albo dotknięciu przełącznika.</span>} />
+        {/* The tabs as the screens' switches of 6a (W4): the chosen one on `selected`. */}
+        <div role="tablist" aria-label="Zakładki Ustawień" className="flex flex-wrap gap-1.5 px-4 pb-1" data-testid="settings-tabs">
           {PHONE_SETTINGS_TABS.map((t) => (
             <button
               key={t.id}
@@ -131,7 +128,7 @@ export function PhoneBudgetSettings() {
                 commitActiveField()
                 navigate({ page: 'settings', tab: t.id })
               }}
-              className={cx('border px-3 text-[13px]', tab === t.id ? 'border-accent bg-accent-soft text-accent' : 'border-line-strong text-muted')}
+              className={cx('rounded-lg border px-3 text-[14px]', tab === t.id ? 'border-line bg-selected font-semibold text-fg-strong' : 'border-line bg-panel text-fg')}
               data-testid={`settings-tab-${t.id}`}
             >
               {t.label}
@@ -139,23 +136,23 @@ export function PhoneBudgetSettings() {
           ))}
         </div>
         {readOnly && (
-          <p className="px-3 pt-2 text-[11.5px] text-accent" data-testid="settings-read-only">
+          <p className="px-4 pt-2 text-[13px] text-warn" data-testid="settings-read-only">
             Folder jest tylko do odczytu – ustawienia budżetu można tylko oglądać.
           </p>
         )}
-        <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-3 p-3" data-tab={tab}>
+        <fieldset disabled={readOnly} className="flex min-w-0 flex-col pt-3" data-tab={tab}>
           {tab === 'general' && <ShipTab />}
           {tab === 'accounts' && <AccountsTab />}
           {tab === 'categories' && <CategoriesTab />}
           {tab === 'layers' && <LayersTab />}
           {tab === 'household' && <HouseholdTab />}
           {!phoneTab && (
-            <p className="text-[13px] text-fg" data-testid="phone-settings-computer-only">
+            <p className="px-4 pb-4 text-[14px] text-fg" data-testid="phone-settings-computer-only">
               Tej zakładki Ustawień nie ma na telefonie – folder danych, kopie zapasowe, import z banku, ICTTJ i aktualizacje ustawiasz na komputerze.
             </p>
           )}
         </fieldset>
-        <p className="px-3 pb-4 text-[11.5px] leading-snug text-dim" data-testid="settings-computer-note">
+        <p className="px-4 pb-4 text-[13px] leading-snug text-muted" data-testid="settings-computer-note">
           Folder danych, kopie zapasowe, import z banku, ICTTJ i aktualizacje ustawiasz na komputerze. Ustawienia tego telefonu (konto, synchronizacja, powiadomienia) są w „Więcej” → „Telefon”.
         </p>
       </div>
@@ -166,12 +163,12 @@ export function PhoneBudgetSettings() {
 /** The wizard's route on the phone (IP21): the budget starts on a computer; the phone shows it once it runs and has synced. */
 export function PhoneStartNote() {
   return (
-    <div className="flex flex-col items-start gap-3 p-4 text-[13px]" data-testid="phone-start-note">
-      <h1 className="text-[15px] font-semibold text-fg-strong">Start budżetu jest na komputerze</h1>
-      <p className="text-fg">
+    <div className="flex flex-col items-start gap-3 pb-4 text-[14px]" data-testid="phone-start-note">
+      <CompactTitle title="Start budżetu jest na komputerze" />
+      <p className="px-4 text-fg">
         Kreator startu (salda, pensja, warstwy budżetu, koperty) działa tylko w aplikacji na komputerze. Uruchom tam budżet – telefon pokaże go po synchronizacji przez OneDrive.
       </p>
-      <button className="btn h-[44px] px-4 text-[13px]" onClick={() => navigate({ page: 'bridge' })} data-testid="phone-start-back">
+      <button className="btn mx-4 h-[44px] px-4 text-[13px]" onClick={() => navigate({ page: 'bridge' })} data-testid="phone-start-back">
         Wróć na Pulpit
       </button>
     </div>

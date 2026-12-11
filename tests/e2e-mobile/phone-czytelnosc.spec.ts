@@ -35,8 +35,12 @@ async function connect(page: Page): Promise<void> {
 }
 
 async function openMore(page: Page, item: string): Promise<void> {
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId(`phone-more-${item}`).click()
+  // Plan miesiąca is a tab of its own (6a, T765); the rest – rows of „Więcej”.
+  if (item === 'month') await page.getByTestId('phone-nav-month').click()
+  else {
+    await page.getByTestId('phone-nav-more').click()
+    await page.getByTestId(`phone-more-${item}`).click()
+  }
   await expect(page.getByTestId(`page-${item}`)).toBeVisible()
 }
 
@@ -87,11 +91,14 @@ async function tinySvgTexts(page: Page, root: string): Promise<string[]> {
 
 test('X-4: Mostek, menu i Meldunki mówią tę samą liczbę meldunków – dokowanie na komputerze osobno na końcu ekranu', async ({ page }) => {
   await connect(page)
-  const badge = page.getByTestId('phone-nav-inbox')
+  // The count on „Więcej” (6a, T765) and on its row Powiadomienia.
+  const badge = page.getByTestId('phone-nav-more')
   await expect(badge).toHaveAttribute('data-badge', /\d+/)
   const n = Number(await badge.getAttribute('data-badge'))
   await expect(page.getByTestId('briefing-reports')).toHaveAttribute('data-count', String(n))
   await badge.click()
+  await expect(page.getByTestId('phone-nav-inbox')).toHaveAttribute('data-badge', String(n))
+  await page.getByTestId('phone-nav-inbox').click()
   await expect(page.getByTestId('inbox-count')).toHaveText(new RegExp(`^${n} `))
   await expect(page.getByTestId('inbox-item')).toHaveCount(n)
   await expect(page.getByTestId('inbox-elsewhere')).toContainText('Na komputerze: 1 powiadomienie (podział wpływu)')

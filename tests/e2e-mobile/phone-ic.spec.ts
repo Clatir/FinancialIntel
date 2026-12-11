@@ -120,6 +120,7 @@ test('Operacje: zaznaczone dostają kategorię, widok zapisany, eksport CSV do u
 
 test('Meldunki: pary przelewów połączone, duplikat scalony', async ({ page }) => {
   await connect(page)
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   // The pair of the old transfer: listed, joined into one operation with both sides.
   const pair = page.locator('[data-testid="inbox-item"][data-kind="transfers"]')
@@ -143,8 +144,7 @@ test('Meldunki: pary przelewów połączone, duplikat scalony', async ({ page })
 
 test('Plan miesiąca i Radar – zmiany z telefonu idą na OneDrive', async ({ page }) => {
   await connect(page)
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId('phone-more-month').click()
+  await page.getByTestId('phone-nav-month').click()
   await expect(page.getByTestId('page-month')).toBeVisible()
   const salary = page.getByTestId('month-salary')
   await expect(salary).toBeEnabled()

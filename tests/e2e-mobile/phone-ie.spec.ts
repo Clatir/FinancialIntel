@@ -112,7 +112,9 @@ test('Więcej: Wywiad, Ustawienia i Telefon obok siebie (bez Dowództwa), każdy
   seed(true)
   await connect(page)
   await page.getByTestId('phone-nav-more').click()
-  for (const id of ['phone-more-month', 'phone-more-radar', 'phone-more-intel', 'phone-more-budget-settings', 'phone-nav-settings']) await expect(page.getByTestId(id)).toBeVisible()
+  // Plan miesiąca is a tab (6a, T765) – not a row here too; Powiadomienia is a row.
+  for (const id of ['phone-more-cargo', 'phone-more-radar', 'phone-more-intel', 'phone-nav-inbox', 'phone-more-budget-settings', 'phone-nav-settings']) await expect(page.getByTestId(id)).toBeVisible()
+  await expect(page.getByTestId('phone-more-month')).toHaveCount(0)
   await expect(page.getByTestId('phone-more-command')).toHaveCount(0)
   // „Ustawienia” (the budget's) and „Telefon” (this phone's) are named apart.
   await expect(page.getByTestId('phone-more-budget-settings')).toContainText('Ustawienia')

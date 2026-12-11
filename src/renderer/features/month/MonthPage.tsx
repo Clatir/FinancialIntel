@@ -23,6 +23,7 @@ import { Columns } from '../../components/layout'
 import { Badge, CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { Modal } from '../../components/Modal'
 import { IconBack, IconCheck, IconNext } from '../../components/icons'
+import { CompactTitle } from '../../components/PageHeader'
 import { useHeaderMonth } from '../../store/pageHeader'
 import { dayLabel, monthGenLabel, monthLabel, plDate } from '../../lib/format'
 import { openFirstDocking, useDeliveries } from '../dock/state'
@@ -60,7 +61,7 @@ export function MonthPage() {
   const current = today.slice(0, 7)
   const [month, setMonth] = useState(current)
   const compact = useContext(CompactContext)
-  // 6a: the month's ‹ › are the page bar's; the phone has no bar yet and keeps its own switcher (below).
+  // 6a: the month's ‹ › are the page bar's; the phone has no bar and keeps its own switcher under its title (below).
   useHeaderMonth(compact ? null : { label: monthLabel(month), onPrev: () => setMonth(addMonths(month, -1)), onNext: () => setMonth(addMonths(month, 1)) })
   const plans = usePlans()
   const transactions = useRecordList('transactions')
@@ -127,7 +128,7 @@ export function MonthPage() {
       <button className={cx('btn', year && 'border-accent/60 text-accent')} aria-pressed={year} onClick={() => setYear(!year)} title="Plan roku: pensja i koperty na 12 miesięcy roku" data-testid="month-year-toggle">
         Plan roku
       </button>
-      {!compact && month !== current && (
+      {month !== current && (
         <button className="btn" onClick={() => setMonth(current)} data-testid="month-current">
           bieżący miesiąc
         </button>
@@ -142,7 +143,7 @@ export function MonthPage() {
   // A month without a plan of its own uses the latest earlier one (UX-48) – said, with what a change does.
   const inherited =
     !own && plan ? (
-      <div className={cx('shrink-0 rounded-lg bg-tint px-5 py-3 text-[14px]', compact ? 'm-3' : 'mx-8')} data-testid="month-inherited" data-from={plan.month}>
+      <div className={cx('shrink-0 rounded-lg bg-tint px-5 py-3 text-[14px]', compact ? 'mx-4 mb-4 px-4' : 'mx-8')} data-testid="month-inherited" data-from={plan.month}>
         Ten miesiąc korzysta z planu {monthGenLabel(plan.month)} – zmiana pensji albo koperty utworzy własny plan tego miesiąca.
       </div>
     ) : null
@@ -174,7 +175,7 @@ export function MonthPage() {
     </Panel>
   )
   const hint = overrun && (
-    <section aria-label="Podpowiedź" className={cx('flex items-center gap-4 rounded-lg bg-tint py-3 pr-4 pl-5', compact ? 'm-3' : 'mx-8')} data-testid="month-cover-hint">
+    <section aria-label="Podpowiedź" className={cx('flex rounded-lg bg-tint', compact ? 'mx-4 mb-4 flex-col items-stretch gap-3 p-4' : 'mx-8 items-center gap-4 py-3 pr-4 pl-5')} data-testid="month-cover-hint">
       <span className="min-w-0 flex-1">
         <span className="font-semibold">
           {overrun.name} ponad plan o <span className="num text-down">{zl(overrun.over)}</span>.
@@ -182,7 +183,7 @@ export function MonthPage() {
         {overrun.source ? ` Największy zapas: ${overrun.source.name}, zostało ${zl(overrun.source.left)}.` : ' Żadna koperta nie ma zapasu.'}
       </span>
       {overrun.source && (
-        <button type="button" className="btn font-semibold text-accent" onClick={() => setCovering(overrun.id)} data-testid="month-cover-hint-open">
+        <button type="button" className={cx('btn font-semibold text-accent', compact && 'justify-center')} onClick={() => setCovering(overrun.id)} data-testid="month-cover-hint-open">
           Pokryj z koperty…
         </button>
       )}
@@ -191,33 +192,29 @@ export function MonthPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-month">
-      {compact && (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2">
-          <h1 className="text-[20px] leading-7 font-semibold text-fg-strong">Plan miesiąca</h1>
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button className="btn btn-ghost px-1" onClick={() => setMonth(addMonths(month, -1))} title="Poprzedni miesiąc" data-testid="month-prev">
-              <IconBack size={14} />
-            </button>
-            <span className="min-w-0 flex-1 text-center text-[14px] text-fg-strong" data-testid="month-label">
-              {monthLabel(month)}
-            </span>
-            <button className="btn btn-ghost px-1" onClick={() => setMonth(addMonths(month, 1))} title="Następny miesiąc" data-testid="month-next">
-              <IconNext size={14} />
-            </button>
-            {month !== current && (
-              <button className="btn" onClick={() => setMonth(current)}>
-                bieżący
-              </button>
-            )}
-          </div>
-        </div>
-      )}
       <NewerNote show={planNewer} />
       <div className="min-h-0 flex-1 overflow-auto" data-testid="month-scroll">
+        {/* The phone (6a, T769): the large title scrolls away, ‹ month › under it stays at the top of the plan. */}
+        {compact && (
+          <>
+            <CompactTitle title="Plan miesiąca" />
+            <div role="group" aria-label="Okres" className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-bg px-2 pb-1" data-testid="month-switch">
+              <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent active:bg-hover" onClick={() => setMonth(addMonths(month, -1))} aria-label="Poprzedni miesiąc" data-testid="month-prev">
+                <IconBack size={20} strokeWidth={1.2} />
+              </button>
+              <span className="min-w-0 truncate text-center text-[16px] font-semibold text-fg-strong" data-testid="month-label">
+                {monthLabel(month).charAt(0).toUpperCase() + monthLabel(month).slice(1)}
+              </span>
+              <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent active:bg-hover" onClick={() => setMonth(addMonths(month, 1))} aria-label="Następny miesiąc" data-testid="month-next">
+                <IconNext size={20} strokeWidth={1.2} />
+              </button>
+            </div>
+          </>
+        )}
         <div className={cx('flex flex-col', !compact && 'gap-6 pb-2')}>
           {compact ? (
             <>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2" data-testid="month-tools">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2" data-testid="month-tools">
                 {tools}
               </div>
               {inherited}
@@ -251,20 +248,19 @@ export function MonthPage() {
             </div>
           )}
           <Columns id="month" tracks={compact ? ['minmax(380px,1.1fr)', 'minmax(340px,1fr)'] : ['minmax(0,2fr)', 'minmax(0,1fr)']} className="grid min-h-full items-start">
-            {/* The phone keeps its order (the salary first); a computer: the envelopes at the left, the salary and the day at the right. */}
+            {/* A computer: the envelopes at the left, the salary and the day at the right. The phone (6a, T769): the envelopes
+                first, then the salary and its split, the day, the month's summary, the income and the flow – one column. */}
             <div className="flex min-w-0 flex-col">
+              {envelopesPanel}
               {compact && salaryPanel}
-              {compact && month === current && incomePanel}
-              {!compact && envelopesPanel}
               {splitPanel}
-              {!compact && debriefPanel}
+              {compact && month === current && <DailyPanel fleet={fleet} />}
+              {debriefPanel}
             </div>
             <div className="flex min-w-0 flex-col">
               {!compact && salaryPanel}
-              {month === current && <DailyPanel fleet={fleet} />}
-              {compact && envelopesPanel}
-              {compact && debriefPanel}
-              {!compact && month === current && incomePanel}
+              {!compact && month === current && <DailyPanel fleet={fleet} />}
+              {month === current && incomePanel}
               {sankeyPanel}
             </div>
           </Columns>
@@ -303,7 +299,7 @@ function StartStrip({ steps }: { steps: StartStep[] | null }) {
     document.querySelector(`[data-testid="${STEP_TARGET[step.key]}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
   return (
-    <div className={cx('rounded-lg bg-tint px-5 py-3', compact ? 'm-3' : 'mx-8')} data-testid="month-start-strip">
+    <div className={cx('rounded-lg bg-tint py-3', compact ? 'mx-4 mb-4 px-4' : 'mx-8 px-5')} data-testid="month-start-strip">
       <div className="pb-1 text-[13px] font-semibold">Na początek miesiąca</div>
       <ol className="flex flex-wrap gap-x-6 gap-y-1 text-[14px]">
         {steps.map((step, i) => (
@@ -568,14 +564,16 @@ function EnvelopesPanel({ month, current, fleet, brief, readOnly, covering, onCo
   // „Razem” (6a): what the envelopes took of their limits together.
   const spent = rows.reduce((a, e) => a + e.spent, 0)
   const limit = rows.reduce((a, e) => a + e.limit, 0)
+  // The phone (6a, T769): the tiles fill the card to its edges, „Razem” and the spending without an envelope under them.
+  const compact = useContext(CompactContext)
   return (
-    <Panel title="Koperty" hint={glossaryOf('Koperty')} testId="month-envelopes">
+    <Panel title="Koperty" hint={glossaryOf('Koperty')} testId="month-envelopes" bodyClassName={compact ? 'p-0' : undefined}>
       {!rows.length ? (
         <Empty>Brak kopert w tym miesiącu.</Empty>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className={cx('flex flex-col', compact ? 'gap-0' : 'gap-3')}>
           <EnvelopeBars rows={rows} elapsed={month === current ? monthElapsed(fleet.today) : undefined} month={month} onCover={month === current && !readOnly ? onCovering : undefined} />
-          <div className="flex items-baseline gap-4 px-1 text-[14px]" data-testid="month-envelopes-total">
+          <div className={cx('flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[14px]', compact ? 'border-t border-line px-4 py-3' : 'px-1')} data-testid="month-envelopes-total">
             <span className="mr-auto font-semibold">Razem</span>
             <span className="num text-[13px] text-muted">wydano {zl(spent)}</span>
             <span className="num">
@@ -584,7 +582,7 @@ function EnvelopesPanel({ month, current, fleet, brief, readOnly, covering, onCo
           </div>
         </div>
       )}
-      {outside.length > 0 && <OutsideRow outside={outside} label={cats.label} />}
+      {outside.length > 0 && (compact ? <div className="border-t border-line px-4 py-3"><OutsideRow outside={outside} label={cats.label} /></div> : <OutsideRow outside={outside} label={cats.label} />)}
       {covering && <CoverDialog month={month} to={covering} fleet={fleet} onClose={() => onCovering(null)} />}
     </Panel>
   )

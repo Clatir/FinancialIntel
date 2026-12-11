@@ -259,8 +259,11 @@ export function leadWeeks(weeks: number, pane: number): number {
 const DAYS = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']
 const LEFT = 34
 const TOP = 18
-/** The phone's map (X-9, T698): the days across, the hours down – every cell 44 pt for a finger, its words 11 px. */
-const PHONE = { left: 26, top: 18, cell: 46, font: 11 }
+/**
+ * The phone's map (X-9, T698): the days across, the hours down – every cell 44 pt for a finger, its words 11 px; 338 px
+ * wide (no gap after the last day) – inside its card (6a, T766: 16 px from the screen's edges, 8 px inside) on 390 pt.
+ */
+const PHONE = { left: 18, top: 18, cell: 46, font: 11 }
 
 /** Weekday × hour of the purchases with a time (when one spends the most): the costs in the accent's intensity, details on hover. */
 export function KillzoneMap({
@@ -290,7 +293,7 @@ export function KillzoneMap({
   const g = compact
     ? { left: PHONE.left, top: PHONE.top, w: PHONE.cell, h: PHONE.cell, font: PHONE.font, at: (di: number, i: number) => ({ x: PHONE.left + di * PHONE.cell, y: PHONE.top + i * PHONE.cell }) }
     : { left: LEFT, top: TOP, w: 26, h: 20, font: 9, at: (di: number, i: number) => ({ x: LEFT + i * 26, y: TOP + di * 20 }) }
-  const W = compact ? g.left + 7 * g.w : g.left + hours.length * g.w
+  const W = compact ? g.left + 7 * g.w - 2 : g.left + hours.length * g.w
   const H = compact ? g.top + hours.length * g.h : g.top + 7 * g.h
   const hh = (h: number) => String(h).padStart(2, '0')
   return (

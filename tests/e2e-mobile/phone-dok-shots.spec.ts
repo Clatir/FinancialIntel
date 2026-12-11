@@ -63,6 +63,8 @@ test('Dokowanie: Mostek z panelem, arkusz z podziałem, Portfel XTB, Meldunki, T
   await shot(page, '3-portfel-xtb.png')
   await page.getByTestId('docking-dialog-close').click()
 
+  await page.getByTestId('phone-nav-more').click()
+
   await page.getByTestId('phone-nav-inbox').click()
   await expect(page.getByTestId('inbox-dock')).toBeVisible()
   await shot(page, '4-meldunki-dokowanie.png')

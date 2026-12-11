@@ -93,6 +93,7 @@ test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB
   await fitsWidth(page)
 
   // Meldunki: „Dokowanie” decided on the phone – the two payouts to dock (the waiting one is no report).
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   const reports = page.locator('[data-testid="inbox-item"][data-kind="dock"]')
   await expect(reports).toHaveCount(2)
@@ -142,7 +143,7 @@ test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB
   })
   await expect(sheet).toHaveCount(0)
   await expect(late).toHaveAttribute('data-state', 'docked')
-  const docked = page.getByTestId('toast').filter({ hasText: 'Zadokowano 500,00' })
+  const docked = page.getByTestId('toast').filter({ hasText: 'Podzielono 500,00' })
   await expect(docked).toHaveCount(1)
   await expect(docked).toContainText('na Portfelu XTB')
   await docked.getByTestId('toast-action').click()
@@ -161,8 +162,7 @@ test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB
   await expect.poll(() => driveRecords('dockings').filter((d) => d.ictjEntryId === OLD).map((d) => d.pool), { timeout: 20_000 }).toEqual(['goals'])
 
   // Mapa gwiezdna: the scenario read on the phone, its goal with the docked money.
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId('phone-more-starmap').click()
+  await page.getByTestId('phone-nav-starmap').click()
   await expect(page.getByTestId('starmap-scenario')).toHaveText('Plan wakacyjny')
   await expect(page.locator('[data-testid="starmap-goal"][data-name="Wakacje"]').getByTestId('starmap-amount')).toHaveText('500,00 zł')
   await expect(page.getByTestId('starmap-ictj-phone')).toHaveCount(0)
@@ -194,9 +194,10 @@ test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na 
   await expect(state).toContainText('Podział wpływu na komputerze')
   await expect(page.getByTestId('docking-row')).toHaveCount(0)
   expect(await smallTargets(page, '[data-testid="bridge-docking"]')).toEqual([])
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   await expect(page.getByTestId('inbox-dock')).toHaveCount(0)
-  await expect(page.getByTestId('inbox-elsewhere')).toContainText('dokowanie')
+  await expect(page.getByTestId('inbox-elsewhere')).toContainText('podział wpływu')
 
   // Its words lead to „Telefon” → Folder ICT Trade Journal: none found.
   await page.getByTestId('phone-nav-bridge').click()
@@ -225,6 +226,7 @@ test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na 
   const rows = page.getByTestId('bridge-docking').getByTestId('docking-row')
   await expect(rows).toHaveCount(3)
   await expect(rows.filter({ hasText: '1 000,00' })).toHaveAttribute('data-state', 'pending')
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   await expect(page.locator('[data-testid="inbox-item"][data-kind="dock"]')).toHaveCount(2)
   await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)

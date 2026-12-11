@@ -4,7 +4,7 @@
  * the expeditions, the personal inflation. The 3 / 6 / 12 months switch reads the spending table, the brands and the
  * weekday × hour map.
  */
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { addMonths, monthRange } from '@shared/calc/dates'
 import type { FleetState } from '@shared/calc/fleet'
 import { killzoneNote } from '@shared/calc/game'
@@ -16,7 +16,7 @@ import type { Settings } from '@shared/schema'
 import { amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Columns } from '../../components/layout'
 import { Meter } from '../../components/meters'
-import { Empty, Panel, cx } from '../../components/ui'
+import { CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { monthLabel, plDate } from '../../lib/format'
 import { useRecordList } from '../../store/records'
 import { useCategories } from '../operations/pickers'
@@ -37,6 +37,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
   const plans = useRecordList('months')
   const containers = useRecordList('containers')
   const cats = useCategories()
+  const compact = useContext(CompactContext)
   // The day and the month only: the fleet is a new object every minute, the analyses change with the day.
   const { today, month } = fleet
   const months = useMemo(() => periodMonths(month, period), [month, period])
@@ -76,7 +77,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
           <SpendingTable months={months} spending={spending} max={maxSpend} />
         </Panel>
         <TargetsPanel from={`${months[0] ?? month}-01`} to={today} aliases={settings.import.aliases} />
-        <Panel title="Kiedy wydajesz najwięcej" name="Kiedy wydajesz najwięcej" testId="intel-killzones-panel">
+        <Panel title="Kiedy wydajesz najwięcej" name="Kiedy wydajesz najwięcej" testId="intel-killzones-panel" bodyClassName={compact ? 'px-2 py-4' : undefined}>
           {!killzones || !killzones.withTime ? (
             <Empty>Brak zakupów z godziną w tym okresie – godzinę mają wpisy z szybkiego wpisu i Operacji (import z mBanku jej nie ma).</Empty>
           ) : (

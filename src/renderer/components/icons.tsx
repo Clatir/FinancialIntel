@@ -278,6 +278,14 @@ export const IconDoc = base(
     <path d="M9 2v3h3M6 9h4M6 11.5h4" />
   </>
 )
+/** „Więcej” of the phone's tabs (6a, `ICONS.wiecej`): three dots, filled. */
+export const IconMore = base(
+  <>
+    <circle cx="3.5" cy="8" r=".9" fill="currentColor" />
+    <circle cx="8" cy="8" r=".9" fill="currentColor" />
+    <circle cx="12.5" cy="8" r=".9" fill="currentColor" />
+  </>
+)
 export const IconSliders = base(
   <>
     <path d="M2.5 4.5h11M2.5 11.5h11" />

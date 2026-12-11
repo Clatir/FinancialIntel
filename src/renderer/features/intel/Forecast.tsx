@@ -368,9 +368,12 @@ function AssumptionsTable({
 
 // ------------------------------------------------------------------ the chart
 
-/** The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. */
+/**
+ * The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. The
+ * phone's card (6a, T766) stands 16 px from the screen's edges: its body is 300–324 px wide on an iPhone (375–390 pt).
+ */
 const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 12 }
-const PHONE = { W: 340, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
+const PHONE = { W: 300, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
 /** The phone's years on the axis at least this far apart (a year at 11 px is about 27 px wide). */
 const PHONE_LABEL_GAP = 34
 /**

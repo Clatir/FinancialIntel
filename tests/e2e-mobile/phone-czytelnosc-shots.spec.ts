@@ -41,8 +41,12 @@ async function connect(page: Page): Promise<void> {
 }
 
 async function openMore(page: Page, item: string): Promise<void> {
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId(`phone-more-${item}`).click()
+  // Plan miesiąca is a tab of its own (6a, T765); the rest – rows of „Więcej”.
+  if (item === 'month') await page.getByTestId('phone-nav-month').click()
+  else {
+    await page.getByTestId('phone-nav-more').click()
+    await page.getByTestId(`phone-more-${item}`).click()
+  }
   await expect(page.getByTestId(`page-${item}`)).toBeVisible()
 }
 
@@ -50,6 +54,7 @@ test('Meldunki: Mostek, menu i ekran; pasek u góry', async ({ page }) => {
   await connect(page)
   await expect(page.getByTestId('briefing-reports')).toBeVisible()
   await shot(page, 'meldunki-mostek')
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   await expect(page.getByTestId('page-inbox')).toBeVisible()
   await shot(page, 'meldunki-ekran')

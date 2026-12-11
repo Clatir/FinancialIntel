@@ -166,8 +166,9 @@ export function CargoPage() {
   const sinkingTaken = sinkingOf(fleet.log, month)
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-cargo">
-      <div className="min-h-0 flex-1 overflow-auto">
+    // The phone (6a, T766): the screen scrolls with the window – its large title leaves with it.
+    <div className={cx('flex flex-col', compact ? 'min-h-full' : 'h-full min-h-0')} data-testid="page-cargo">
+      <div className={compact ? undefined : 'min-h-0 flex-1 overflow-auto'}>
         {/* The phone: the load line first – the hold's state before its list. */}
         {compact && <LoadLine fleet={fleet} />}
         <Columns id="cargo" tracks={['minmax(480px,1.5fr)', 'minmax(320px,1fr)']} className="grid min-h-full items-start">

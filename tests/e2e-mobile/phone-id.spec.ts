@@ -42,8 +42,12 @@ function driveRecords(dir: string): Array<Record<string, unknown>> {
 const record = (dir: string, rid: string) => driveRecords(dir).find((r) => r.id === rid)
 
 async function openMore(page: Page, item: 'cargo' | 'starmap'): Promise<void> {
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId(`phone-more-${item}`).click()
+  // Cele is a tab of its own (6a, T765); Stałe koszty – a row of „Więcej”.
+  if (item === 'starmap') await page.getByTestId('phone-nav-starmap').click()
+  else {
+    await page.getByTestId('phone-nav-more').click()
+    await page.getByTestId(`phone-more-${item}`).click()
+  }
   await expect(page.getByTestId(`page-${item}`)).toBeVisible()
 }
 
@@ -163,6 +167,7 @@ test('Ładownia: nowa cena zaktualizowana raz, propozycja z historii jako karta'
 
 test('Meldunki: „Ładownia” rozpatrywana na telefonie – nowa cena i kontener bez płatności', async ({ page }) => {
   await connect(page)
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   const items = page.locator('[data-testid="inbox-item"][data-kind="cargo"]')
   await expect(items).toHaveCount(2)
@@ -177,6 +182,7 @@ test('Meldunki: „Ładownia” rozpatrywana na telefonie – nowa cena i konten
   await page.getByTestId('container-price-update').click()
   await expect.poll(() => record('containers', NETFLIX)?.amount, { timeout: 20_000 }).toBe(zl(49))
   await page.getByTestId('cargo-editor-close').click()
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   await expect(items).toHaveCount(1)
   // The quiet container: dropped from the hold from its report.
@@ -250,6 +256,7 @@ test('Mapa gwiezdna: kolejność przyciskami ↑ ↓, nowy cel w arkuszu, archiw
 
 test('Meldunki: zaległe opłaty rozpatrywane na telefonie – prowadzą do Ładowni', async ({ page }) => {
   await connect(page)
+  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
   const items = page.locator('[data-testid="inbox-item"][data-kind="fees"]')
   await expect(items.first()).toBeVisible()

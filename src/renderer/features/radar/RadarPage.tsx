@@ -46,6 +46,8 @@ const zl = (g: number) => `${plnText(g)} zł`
 
 export function RadarPage() {
   const fleet = useFleet()
+  // The phone (6a, T766): the screen scrolls with the window – its large title leaves with it.
+  const compact = useContext(CompactContext)
   // Opened from the palette (F19): the loan marked (a closed one's list opened).
   useFocusRecord('loan')
   // The buoy a radar row opened (UX-74): its panel is on this screen – a closed „Pozostałe boje” list opens.
@@ -68,9 +70,9 @@ export function RadarPage() {
   const pit = pit38Deadline(fleet.today)
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-radar">
-      <div className="shrink-0 px-8 pb-4 text-[13px] text-muted">90 dni – do {plDate(addDays(fleet.today, 90))}</div>
-      <div className="min-h-0 flex-1 overflow-auto">
+    <div className={cx('flex flex-col', compact ? 'min-h-full' : 'h-full min-h-0')} data-testid="page-radar">
+      <div className={cx('shrink-0 pb-4 text-[13px] text-muted', compact ? '-mt-3 px-4' : 'px-8')}>90 dni – do {plDate(addDays(fleet.today, 90))}</div>
+      <div className={compact ? undefined : 'min-h-0 flex-1 overflow-auto'}>
         <Columns id="radar" tracks={['minmax(420px,3fr)', 'minmax(340px,2fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <Panel

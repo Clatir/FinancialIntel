@@ -19,6 +19,7 @@ import { api } from '../../lib/api'
 import { AMOUNT_MASK, amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
+import { IconChevronRight } from '../../components/icons'
 import { CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
 import { KEYS } from '../../components/shortcuts'
@@ -343,7 +344,7 @@ const BIAS_HINT = 'Ocena dnia: dobry – budżet na dziś co najmniej podstawowy
 /** A figure of the strip: its name over its value. */
 function StripStat({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1" data-figure="">
       <span className="text-[13px] text-muted">{label}</span>
       <span className="num text-[16px] font-semibold text-fg-strong" data-testid={testId}>
         {value}
@@ -362,10 +363,12 @@ function DayStrip({ fleet }: { fleet: BridgeFleet }) {
   if (!fleet.started) return null
   const d = fleet.daily
   const tomorrow = tomorrowAllowance(fleet)
+  // The phone (6a): the hero figure over the three others in one row.
+  const compact = useContext(CompactContext)
   return (
-    <section aria-label="Na dziś" className="flex flex-col gap-3 rounded-lg bg-tint px-6 py-5" data-testid="bridge-day">
-      <div className="grid grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] items-end gap-x-6 gap-y-3 max-[900px]:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-1 max-[900px]:col-span-2">
+    <section aria-label="Na dziś" className={cx('flex flex-col gap-3 rounded-lg bg-tint', compact ? 'p-4' : 'px-6 py-5')} data-testid="bridge-day">
+      <div className={cx('grid items-end', compact ? 'grid-cols-3 gap-x-3 gap-y-3' : 'grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] gap-x-6 gap-y-3 max-[900px]:grid-cols-2')}>
+        <div className={cx('flex min-w-0 flex-col gap-1', compact ? 'col-span-3' : 'max-[900px]:col-span-2')}>
           <span className="text-[13px] text-muted">Na dziś zostało</span>
           <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
             {d ? zl(d.energy) : '—'}
@@ -437,7 +440,8 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
     </Panel>
   )
   const envelopesPanel = (
-    <Panel title="Koperty" hint={glossaryOf('Koperty')} testId="bridge-envelopes" detach={specs.envelopes}>
+    // The phone's tiles fill the card to its edges (T767).
+    <Panel title="Koperty" hint={glossaryOf('Koperty')} testId="bridge-envelopes" detach={specs.envelopes} bodyClassName={single && fleet.envelopes.length ? 'p-0' : undefined}>
       <Envelopes rows={fleet.envelopes} elapsed={monthElapsed(fleet.today)} month={fleet.month} />
     </Panel>
   )
@@ -450,21 +454,32 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
         <div className="-my-1 flex flex-col text-[14px]">
           {recent.map((t) => {
             const tone = amountTone(t)
+            const toneClass = tone === 'up' ? 'text-up' : tone === 'muted' ? 'text-muted' : tone === 'accent' ? 'text-accent' : 'text-fg'
+            const open = () => {
+              showFilter({ period: { kind: 'month', month: t.date.slice(0, 7) }, ...noNarrowing() })
+              navigate({ page: 'operations' })
+              selectOperation(t.id)
+            }
+            // The phone (T767): two lines – the name and the amount, under them the day and the category – the name never cut to nothing.
+            if (single)
+              return (
+                <button key={t.id} className="flex min-h-[52px] flex-col justify-center gap-0.5 border-b border-line py-1.5 text-left last:border-b-0 active:bg-hover" onClick={open} data-testid="bridge-recent-row">
+                  <span className="flex w-full items-baseline gap-3">
+                    <span className="min-w-0 flex-1 truncate text-fg-strong">{t.counterparty || t.title || '—'}</span>
+                    <span className={cx('num shrink-0 text-right', toneClass)}>{signedPln(t.amount)} zł</span>
+                  </span>
+                  <span className="truncate text-[13px] text-muted">
+                    <span className="num">{plDate(t.date).slice(0, 5)}</span>
+                    {noteOf(t) && ` · ${noteOf(t)}`}
+                  </span>
+                </button>
+              )
             return (
-              <button
-                key={t.id}
-                className="flex h-10 items-center gap-3 border-b border-line text-left last:border-b-0 hover:bg-hover"
-                onClick={() => {
-                  showFilter({ period: { kind: 'month', month: t.date.slice(0, 7) }, ...noNarrowing() })
-                  navigate({ page: 'operations' })
-                  selectOperation(t.id)
-                }}
-                data-testid="bridge-recent-row"
-              >
+              <button key={t.id} className="flex h-10 items-center gap-3 border-b border-line text-left last:border-b-0 hover:bg-hover" onClick={open} data-testid="bridge-recent-row">
                 <span className="num w-[44px] shrink-0 text-[13px] text-muted">{plDate(t.date).slice(0, 5)}</span>
                 <span className="min-w-0 flex-1 truncate text-fg-strong">{t.counterparty || t.title || '—'}</span>
-                <span className={cx('truncate text-[13px] text-muted', single ? 'w-[90px]' : 'w-[150px]')}>{noteOf(t)}</span>
-                <span className={cx('num text-right', single ? 'w-[96px]' : 'w-[110px]', tone === 'up' ? 'text-up' : tone === 'muted' ? 'text-muted' : tone === 'accent' ? 'text-accent' : 'text-fg')}>{signedPln(t.amount)} zł</span>
+                <span className="w-[150px] truncate text-[13px] text-muted">{noteOf(t)}</span>
+                <span className={cx('num w-[110px] text-right', toneClass)}>{signedPln(t.amount)} zł</span>
               </button>
             )
           })}
@@ -472,16 +487,19 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
       )}
     </Panel>
   )
+  // The phone (6a, T767): the strip, the month and the envelopes first, then what is to do as a list, the docking, the latest
+  // operations; the state of the budget, the accounts and the rest under them – one column of cards.
   if (single)
     return (
       <div className="flex min-w-0 flex-col" data-testid="bridge-panels">
-        {fleet.started && <div className="mb-6">{strip}</div>}
+        {fleet.started && <div className="px-4 pb-4">{strip}</div>}
         {monthBar}
-        {briefingPanel}
-        {statePanel}
-        {fleet.started && docking && <DockPanel />}
         {envelopesPanel}
+        {briefingPanel}
+        {fleet.started && docking && <DockPanel />}
         {recentPanel}
+        {statePanel}
+        {accountsPanel}
         <Receivables fleet={fleet} />
         <IncomePanel fleet={fleet} salary={fleet.plan?.salary ?? null} testId="bridge-income" zeroTrading={false} />
         <BridgeWealth today={fleet.today} />
@@ -568,6 +586,7 @@ function SpeakButton({ onClick }: { onClick: () => void }) {
  * engine's numbers (`monthBarOf`; today against the allowance is the day's strip); a click: the month's operations in Operacje.
  */
 function MonthBar({ fleet }: { fleet: FleetState }) {
+  const compact = useContext(CompactContext)
   const bar = monthBarOf(fleet)
   if (!bar) return null
   const open = () => {
@@ -577,7 +596,7 @@ function MonthBar({ fleet }: { fleet: FleetState }) {
   return (
     <button
       type="button"
-      className="mb-6 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border border-line bg-panel px-4 py-2.5 text-left text-[13px] text-muted hover:bg-hover"
+      className={cx('flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border border-line bg-panel px-4 py-2.5 text-left text-[13px] text-muted hover:bg-hover', compact ? 'mx-4 mb-4' : 'mb-6')}
       onClick={open}
       title="Operacje tego miesiąca"
       data-testid="bridge-month"
@@ -710,18 +729,20 @@ function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet:
 
 /** A line of the briefing (AP-16): its level's mark; the same matter's other lines under it. */
 function BriefingLine({ row, onOpen, hidden = false }: { row: BriefingRow; onOpen: (t: BridgeTarget, key?: string) => void; hidden?: boolean }) {
+  // The phone (6a, T767): a row of a list – a finger's height, a chevron at the right.
+  const compact = useContext(CompactContext)
   if (row.kind === 'start') return null
   return (
     <button
-      className={cx(hidden ? 'hidden' : 'flex', 'items-start gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong')}
+      className={cx(hidden ? 'hidden' : 'flex', 'gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong', compact ? 'min-h-[52px] items-center' : 'items-start')}
       onClick={() => onOpen(row.kind, row.key)}
       data-testid="briefing-item"
       data-kind={row.kind}
       data-tier={row.tier}
       data-level={row.level}
     >
-      <span className={cx('mt-[7px] h-[6px] w-[6px] shrink-0 rounded-full', row.level === 'red' ? 'bg-down' : row.level === 'yellow' ? 'bg-warn' : 'bg-line-strong')} />
-      <span className="flex min-w-0 flex-col">
+      <span className={cx('h-[6px] w-[6px] shrink-0 rounded-full', !compact && 'mt-[7px]', row.level === 'red' ? 'bg-down' : row.level === 'yellow' ? 'bg-warn' : 'bg-line-strong')} />
+      <span className={cx('flex min-w-0 flex-col', compact && 'flex-1')}>
         <span className={cx(row.level === 'red' ? 'text-down' : 'text-fg')}>{row.text}</span>
         {row.also.map((t) => (
           <span key={t} className="text-[13px] text-muted" data-testid="briefing-item-also">
@@ -729,6 +750,7 @@ function BriefingLine({ row, onOpen, hidden = false }: { row: BriefingRow; onOpe
           </span>
         ))}
       </span>
+      {compact && <IconChevronRight size={16} className="shrink-0 self-center text-muted" />}
     </button>
   )
 }
