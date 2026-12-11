@@ -43,8 +43,11 @@ export interface MbankRow {
 }
 
 export interface MbankFile {
-  /** mBank's list of operations or account history, or another bank's CSV read by the account's mapping (AP-43). */
-  format: 'lista' | 'historia' | 'csv'
+  /**
+   * mBank's list of operations or account history, another bank's CSV read by the account's mapping (AP-43), or the rows
+   * read from a screenshot (D118, `screen/file.ts`).
+   */
+  format: 'lista' | 'historia' | 'csv' | 'zrzut'
   /** The account holder (`#Klient`): transfers to and from them are own transfers. */
   client: string | null
   account: string | null
@@ -352,16 +355,17 @@ export function accountForNumber(
 }
 
 /**
- * Whose row a key is (AP-43, T461): mBank's files (`mbank:`) or another bank's CSV (`csv:` – its rows' identity is of the
- * mapped columns, another than mBank's description). The key – kept by every version – tells the format of the row.
+ * Whose row a key is (AP-43, T461): mBank's files (`mbank:`), another bank's CSV (`csv:` – its rows' identity is of the
+ * mapped columns, another than mBank's description) or a screenshot (`scr:` – D118, T787: the name as the recognition
+ * read it). The key – kept by every version – tells the format of the row.
  */
-export type KeyKind = 'mbank' | 'csv'
+export type KeyKind = 'mbank' | 'csv' | 'scr'
 
 /** The kind of a row's key (`KeyKind`). */
-export const keyKindOf = (key: string): KeyKind => (key.startsWith('csv:') ? 'csv' : 'mbank')
+export const keyKindOf = (key: string): KeyKind => (key.startsWith('csv:') ? 'csv' : key.startsWith('scr:') ? 'scr' : 'mbank')
 
 /** The kind of keys of a file's rows. */
-export const keyKindOfFile = (format: MbankFile['format']): KeyKind => (format === 'csv' ? 'csv' : 'mbank')
+export const keyKindOfFile = (format: MbankFile['format']): KeyKind => (format === 'csv' ? 'csv' : format === 'zrzut' ? 'scr' : 'mbank')
 
 /** The key a row has on an account (`rowKeys`): its identity (`rowIdentity`) and its occurrence among identical rows. */
 export const keyOnAccount = (accountId: string, identity: string, n: number, kind: KeyKind = 'mbank'): string => `${kind}:${fingerprint(`${accountId}|${identity}`)}:${n}`

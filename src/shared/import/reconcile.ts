@@ -135,8 +135,17 @@ export function looseMatch(own: { amount: number; date: string; counterparty: st
 export const looseSure = (m: Pick<LooseMatch, 'similar' | 'strong' | 'days'>, operation: string): boolean =>
   (m.similar && m.strong) || (m.days <= 1 && /^(ZAKUP|BLIK ZAKUP|PŁATNOŚĆ|PLATNOSC)/.test(operation))
 
-/** What a bank's row tells of the file it came from (`formatOfBanks`); `key` – another bank's CSV (`csv:`, T461). */
+/**
+ * What a bank's row tells of the file it came from (`formatOfBanks`); `key` – another bank's CSV (`csv:`, T461) or a
+ * screenshot (`scr:`, T787).
+ */
 export type FormatBank = Pick<BankRow, 'source' | 'operation' | 'description' | 'importedAt'> & { key?: string }
+
+/** The format a row's key tells by itself: another bank's CSV, a screenshot; null – mBank's (its file's format apart). */
+const keyFormat = (b: FormatBank): MbankFile['format'] | null => {
+  const kind = b.key ? keyKindOf(b.key) : 'mbank'
+  return kind === 'csv' ? 'csv' : kind === 'scr' ? 'zrzut' : null
+}
 
 /**
  * The file format of bank's rows (B5): a row's own (`bank.source`, 1.4.2), else the format of the import it came with –
@@ -145,15 +154,15 @@ export type FormatBank = Pick<BankRow, 'source' | 'operation' | 'description' | 
  */
 export function formatOfBanks(banks: Iterable<FormatBank | null | undefined>): (bank: FormatBank | null | undefined) => MbankFile['format'] {
   const votes = new Map<string, number>()
-  const csv = (b: FormatBank) => !!b.key && keyKindOf(b.key) === 'csv'
   for (const b of banks) {
-    if (!b || b.source || csv(b)) continue
+    if (!b || b.source || keyFormat(b)) continue
     const op = b.operation.trim().toUpperCase()
     const history = !!op && b.description.trim().toUpperCase().startsWith(op)
     votes.set(b.importedAt, (votes.get(b.importedAt) ?? 0) + (history ? 1 : -1))
   }
-  // Another bank's CSV (AP-43) by its row's key – written by every version, `source` of it is none (T461).
-  return (b) => (b && csv(b) ? 'csv' : (b?.source ?? ((votes.get(b?.importedAt ?? '') ?? 0) > 0 ? 'historia' : 'lista')))
+  // Another bank's CSV (AP-43) and a screenshot (D118) by its row's key – written by every version, `source` of them is
+  // none (T461, T787).
+  return (b) => (b && keyFormat(b)) || (b?.source ?? ((votes.get(b?.importedAt ?? '') ?? 0) > 0 ? 'historia' : 'lista'))
 }
 
 /** The file format of each bank's operation (B5, `formatOfBanks`). */
@@ -163,14 +172,20 @@ export function formatsOf(txs: readonly Transaction[]): (t: Transaction) => Mban
 }
 
 /**
- * The bank's operations a file's rows are matched to by the B5 measure (the same row in other words – the amount, ±3
- * days, a similar name) when no key finds them: of mBank's other format; of another bank's CSV any – its own too (T461,
- * przegląd R1 1): a bank that rewrote a row's cells (a pending one booked – its balance, its state) gives it another
- * key, the measure finds it still – never a second operation. A deleted one of the CSV's own format only when the file
- * has not its row by its key (`DeletedRow.keys`): by the measure a new purchase like it (the same shop and amount a day
- * later) would stay out with it.
+ * A format whose rows the B5 measure matches to its own too (T461, T787): another bank's CSV (a bank rewrites a row's
+ * cells – another key) and a screenshot (the recognition reads a name otherwise – „Googie” for „Google”).
  */
-export const byMeasure = (operation: MbankFile['format'], file: MbankFile['format']): boolean => operation !== file || file === 'csv'
+const measuresOwn = (format: MbankFile['format']): boolean => format === 'csv' || format === 'zrzut'
+
+/**
+ * The bank's operations a file's rows are matched to by the B5 measure (the same row in other words – the amount, ±3
+ * days, a similar name) when no key finds them: of mBank's other format; of another bank's CSV or of a screenshot any –
+ * its own too (T461, przegląd R1 1, T787): a bank that rewrote a row's cells (a pending one booked – its balance, its
+ * state) gives it another key, as does a name read otherwise from a screenshot – the measure finds it still, never a
+ * second operation. A deleted one of the file's own format only when the file has not its row by its key
+ * (`DeletedRow.keys`): by the measure a new purchase like it (the same shop and amount a day later) would stay out with it.
+ */
+export const byMeasure = (operation: MbankFile['format'], file: MbankFile['format']): boolean => operation !== file || measuresOwn(file)
 
 /** The days a file covers: its period, else its rows' first and last day. */
 export function coverageOf(file: Pick<MbankFile, 'period' | 'rows'>): (date: string) => boolean {
@@ -223,6 +238,39 @@ export function counterpartySimilarity(a: string, b: string): 'empty' | 'key' | 
   for (const w of nameWords(b)) if (wa.has(w)) common++
   return common > 1 ? 'words' : common || inOther ? 'word' : null
 }
+
+/** The edits a name read from a screenshot may differ by (T787): one in 4–11 letters, two in 12–17… */
+const misreadEdits = (letters: number): number => Math.max(1, Math.floor(letters / 6))
+
+/** Levenshtein's distance of `a` and `b`; `substring` – of `a` and the closest part of `b` (its ends free). */
+function editDistance(a: string, b: string, substring = false): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => (substring ? 0 : j))
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+    prev = cur
+  }
+  return substring ? Math.min(...prev) : prev[b.length]!
+}
+
+/**
+ * Two names one but for the recognition's misreadings (D118 (6), T787): their keys (`counterpartyKey`) a letter or two
+ * apart by their length („Googie” – „Google”, „Bo1t” – „BOLT”, „M0KKA” – „Mokka”), or the shorter one so within the
+ * longer when it tells who (5 letters at least – „Googie” in „GOOGLE*YOUTUBE PREMIUM”). Keys under 4 letters never
+ * („KFC” – „KFG”). Only where a screenshot's row is matched – never between the bank's own rows.
+ */
+export function misreadAlike(a: string, b: string): boolean {
+  const ka = counterpartyKey(a)
+  const kb = counterpartyKey(b)
+  const [short, long] = ka.length <= kb.length ? [ka, kb] : [kb, ka]
+  if (short.length < 4) return false
+  const edits = misreadEdits(short.length)
+  if (long.length - short.length <= edits) return editDistance(short, long) <= edits
+  return short.length >= 5 && telling(short) && editDistance(short, long, true) <= edits
+}
+
+/** The same counterparty for the B5 measure (`similarCounterparty`); `screen` – a screenshot's name in it (`misreadAlike`). */
+export const alikeNames = (a: string, b: string, screen: boolean): boolean => similarCounterparty(a, b) || (screen && misreadAlike(a, b))
 
 /** A word of a name that tells who (B102): no generic word, kind of place, keyword's word or town. */
 const telling = (w: string) => !isGenericWord(w) && !isKindWord(w) && !isKeywordWord(w) && !isCityWord(w)
@@ -607,13 +655,16 @@ export function planImport(
   const covers = coverageOf(file)
   const nameOf = (t: Transaction) => t.bank!.counterparty || t.bank!.description
   const rowName = (row: MbankRow) => row.counterparty || row.description
-  /** The B5 pairs of the rows `open` lets in with the operations of `byDay` (`${date}|${amount}`), the closest first. */
-  const formatPairs = (byDay: ReadonlyMap<string, Transaction[]>, open: (i: number) => boolean) => {
+  // A screenshot's name – the file's or the operation's – may be misread (T787).
+  const screen = file.format === 'zrzut'
+  /** The B5 pairs of the rows `open` lets in with the operations of `byDay` (`${date}|${amount}`, of `formatOfTx`), the closest first. */
+  const formatPairs = (byDay: ReadonlyMap<string, Transaction[]>, open: (i: number) => boolean, formatOfTx: (t: Transaction) => MbankFile['format']) => {
     const pairs: Array<{ i: number; tx: Transaction; days: number }> = []
     file.rows.forEach((row, i) => {
       if (!open(i)) return
       for (let d = -MATCH_DAYS; d <= MATCH_DAYS; d++)
-        for (const tx of byDay.get(`${addDays(row.date, d)}|${row.amount}`) ?? []) if (similarCounterparty(nameOf(tx), rowName(row))) pairs.push({ i, tx, days: Math.abs(d) })
+        for (const tx of byDay.get(`${addDays(row.date, d)}|${row.amount}`) ?? [])
+          if (alikeNames(nameOf(tx), rowName(row), screen || formatOfTx(tx) === 'zrzut')) pairs.push({ i, tx, days: Math.abs(d) })
     })
     return pairs.sort((a, b) => a.days - b.days || a.i - b.i)
   }
@@ -635,7 +686,7 @@ export function planImport(
     return !p || (p.status === 'elsewhere' && !p.other)
   }
   if (other.size)
-    for (const c of formatPairs(other, openHere)) {
+    for (const c of formatPairs(other, openHere, formatOf)) {
       if (!openHere(c.i) || used.has(c.tx.id)) continue
       used.add(c.tx.id)
       const there = plans[c.i]
@@ -655,7 +706,7 @@ export function planImport(
       for (const t of list) if (sameNumber.has(t.accountId) && !used.has(t.id) && !t.bank!.pending && byMeasure(formatAll(t), file.format)) push(there, `${t.date}|${t.amount}`, t)
     }
     if (there.size)
-      for (const c of formatPairs(there, (i) => !plans[i])) {
+      for (const c of formatPairs(there, (i) => !plans[i], formatAll)) {
         if (plans[c.i] || used.has(c.tx.id)) continue
         used.add(c.tx.id)
         plans[c.i] = { status: 'elsewhere', row: file.rows[c.i]!, key: keys[c.i]!, tx: c.tx, move: false, other: true }
@@ -672,9 +723,10 @@ export function planImport(
   //   format (by its key) takes its deleted one as well – the row is there, its deleted copy hides no other purchase.
   const deletedOut = new Set<number>()
   const deletedOther = new Set<number>()
-  // Of another bank's CSV also of its own format (drugi przegląd R1, 1 – a row whose cells the bank changed, another key):
-  // only a deleted one whose row the file has not by its key – else a new purchase like it would stay out with it.
-  const fileKeys = file.format === 'csv' ? new Set(keys) : null
+  // Of another bank's CSV and a screenshot also of its own format (drugi przegląd R1, 1 – a row whose cells the bank
+  // changed, a name read otherwise – another key): only a deleted one whose row the file has not by its key – else a new
+  // purchase like it would stay out with it.
+  const fileKeys = measuresOwn(file.format) ? new Set(keys) : null
   const byKeyHere = (d: DeletedRow) => !!fileKeys && !!d.keys?.some((k) => fileKeys.has(k))
   const gone = deletedRows.filter((d) => d.accountId === accountId && (!d.format || (byMeasure(d.format, file.format) && !byKeyHere(d) && covers(d.date))))
   if (gone.length) {
@@ -690,7 +742,7 @@ export function planImport(
         for (const at of goneOn.get(addDays(row.date, d)) ?? []) {
           const del = gone[at]!
           const score = del.format
-            ? (p && !thisFormat) || del.amount !== row.amount || !similarCounterparty(del.name, rowName(row))
+            ? (p && !thisFormat) || del.amount !== row.amount || !alikeNames(del.name, rowName(row), screen || del.format === 'zrzut')
               ? null
               : Math.abs(d)
             : since != null && since <= del.deletedAt
@@ -1686,8 +1738,9 @@ export function buildImport(
     category: p.row.category,
     pending: p.row.pending,
     importedAt: opts.now,
-    // Another bank's CSV: told by its key (`csv:`, T461) – no value of `source` an older version would drop.
-    ...(plan.format === 'csv' ? {} : { source: plan.format })
+    // Another bank's CSV and a screenshot: told by their keys (`csv:`, `scr:` – T461, T787) – no value of `source` an
+    // older version would drop.
+    ...(plan.format === 'lista' || plan.format === 'historia' ? { source: plan.format } : {})
   })
   const create: Transaction[] = []
   const update: Transaction[] = []

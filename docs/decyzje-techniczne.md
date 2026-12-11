@@ -559,3 +559,31 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   200 px), zamiast przewijać całe okno pod menu; edytor operacji nie ściska swoich wierszy (`shrink-0`, panel obok
   przewija się – „Kierunek” nie znika do linii). Testy: menu wiersza po przewinięciu go do widoku (`menuOn`), Sankey
   w 75 % na ekranie węższym niż 1280 px (Windows: `setSize` liczy ramkę – 1008 px strony).
+- **T779** (D118, Z1) Zrzut ekranu – obróbka (`import/screen/pixels.ts`, czyste TS na RGBA): tło = mediana jasności
+  (0,299 / 0,587 / 0,114), tusz = |jasność − tło| / 110 (do 1), obraz szary: biały = brak tuszu – ciemne tło odwrócone,
+  kolorowy tekst szary.
+- **T780** Kreska (przekreślona kwota): w wierszu pikseli ciąg tuszu > 0,5 ≥ 1,5 × wysokość tekstu (mediana wysokości
+  bloków tuszu – słów, bez pionowych ciągów > 80 px i > 1/12 wysokości: pasek przewijania, ramka; bez bloków 20 px),
+  ≤ 3 wiersze grubości, 2 wiersze nad i pod w większości bez tuszu, < 40 % szerokości (dłuższa – linia listy, też
+  wymazana). Wymazana przed powiększeniem; kreska litery przez nią (tusz nad i pod) zostaje.
+- **T781** Powiększenie dwuliniowe ×(35 px ÷ wysokość tekstu) w 1…4, wynik ≤ 16 Mpx – obraz większy niż 16 Mpx bywa
+  zmniejszony (pamięć Tesseracta w WebAssembly). `Stroke` we współrzędnych wyniku: `y` – górny wiersz, `x1` – wyłącznie.
+- **T782** Układ (`screen/layout.ts`): linie rozpoznania łączone po wysokości (kolumny wiersza bywają w osobnych blokach),
+  komórki po przerwach > 1,5 × wysokość tekstu. Linia bez kwoty z datą – nagłówek dnia; wiersz = linia z kwotą i datą
+  (własną albo nagłówka), „Szczegóły” albo kategorią – saldo nad listą nie jest wierszem.
+- **T783** Data: `d.mm.rrrr`, `rrrr-mm-dd`, „20 listopada[ 2026][, 14:03]” (dopełniacz, mianownik, skróty, bez ogonków),
+  „dzisiaj”, „wczoraj”; bez roku – D118 (4) (29 lutego – ostatni rok przestępny). Z dwóch dat ta sama w swojej komórce
+  („Kino 3 Maja” to nazwa). Godzina tylko do sprawdzenia.
+- **T784** Kwota: ostatnia w wierszu (słowa jednej komórki razem); O→0 w cyfrach, „PŁN”, „zł” / „zl”, każda pauza = minus,
+  spacje tysięcy, przecinek / kropka groszy; bez separatora groszy – dwie ostatnie cyfry i `doubt: 'amount'`; sama liczba
+  (bez znaku, groszy i PLN) nie jest kwotą.
+- **T785** Nazwa: reszta wiersza bez śmieci ikony (nawias i ≤ 3 litery), „Szczegóły”, „v”, „|”, „>”, daty i kwoty;
+  kategoria mBanku – komórka „X - Y” przed kwotą, gdy obok jest nazwa. Słowo nazwy < 60 % – `doubt: 'name'`
+  (kolejność: kwota, data, nazwa). `cancelled` – środek kreski w 25–85 % wysokości słów kwoty, ≥ 50 % ich szerokości.
+- **T786** `screenFile` (`screen/file.ts`): `MbankFile` 'zrzut' z wierszy z datą i kwotą, `line` kolejno od 1,
+  `counterparty` = `description` = nazwa, `operation` ''; tożsamość – `rowIdentity` (data, nazwa, kwota).
+- **T787** Format `zrzut` w planie: klucz `scr:` (`keyKindOf`, `keyKindOfFile`, `formatOfBanks`), bez `bank.source`
+  (jak CSV); miara B5 także do zrzutów (`byMeasure`, `fileKeys` usuniętych), nazwy z tolerancją błędów rozpoznania
+  (`misreadAlike`: klucze o 1 zmianę na 6 liter, co najmniej 4 litery, krótsza w dłuższej od 5 – tylko przy wierszu
+  zrzutu). Panel duplikatów: zrzut ↔ inny format tylko na tym samym koncie, nigdy zrzut ↔ zrzut. `Returned.format`
+  – „wróciła z importem zrzutu ekranu” („pliku CSV”). `analyzeImport({ parsed })` – plan na koncie `chosen`.

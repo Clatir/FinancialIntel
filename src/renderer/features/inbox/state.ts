@@ -73,7 +73,7 @@ export function useInbox(duplicates: number, money: (grosze: number) => string =
   // The bank's operations come back after their deletion (AF-1): the deleted ones read from the history.
   const back = useReturned()
   const returned = useMemo(
-    () => back.map(({ tx, deleted }) => ({ id: tx.id, accountId: tx.accountId, date: tx.date, amount: tx.amount, name: tx.counterparty || tx.bank?.counterparty || tx.title, deletedAt: deleted.deletedAt, cameWith: deleted.format === 'lista' ? ('historia' as const) : ('lista' as const) })),
+    () => back.map(({ tx, deleted, format }) => ({ id: tx.id, accountId: tx.accountId, date: tx.date, amount: tx.amount, name: tx.counterparty || tx.bank?.counterparty || tx.title, deletedAt: deleted.deletedAt, cameWith: format })),
     [back]
   )
   // The cargo hold's watch (F9): a new price, a container gone quiet.

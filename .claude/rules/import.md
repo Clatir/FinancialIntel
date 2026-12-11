@@ -67,6 +67,11 @@ paths:
   zapisuj (1.15.9 by je zgubiło). Tożsamość – cały wiersz pliku (`rowText`, w limicie 2000 z odciskiem), nigdy role
   kolumn; rodzaj operacji słowami, które czyta `classify.ts` (`readsOperation`, `operationOf`) – nowe słowo rozpoznania
   dodaj w `classify.ts` (`isTransferOperation`…), nie listą w `csv.ts`.
+- Zrzut ekranu (D118, T779–T787): `screen/pixels.ts` (`prepare` – szary obraz, kreski wymazane, powiększenie) →
+  rozpoznanie w oknie → `screen/layout.ts` (`readScreen` – wiersze, daty, kwota, `cancelled`) → `screen/file.ts`
+  (`screenFile` – `MbankFile` 'zrzut') → `analyzeImport({ parsed })`, dalej ten sam plan. Klucz `scr:` (`keyKindOf`);
+  **pułapka:** `bank.source` dla zrzutu nie zapisuj (jak CSV); miara B5 łączy zrzut też ze zrzutem (`byMeasure`), nazwy
+  przez `alikeNames(…, screen)` – tolerancja błędów rozpoznania (`misreadAlike`) tylko przy wierszu zrzutu.
 - Kwota w walucie (AP-48, T494): import jej nie pisze – znane pliki mBanku jej nie mają (wiersz w innej walucie pominięty);
   usuwana kopia oddaje ją zostającej operacji (`takeUserData`), jak notatkę.
 

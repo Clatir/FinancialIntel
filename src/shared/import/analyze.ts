@@ -1,6 +1,7 @@
 /**
  * Reading a bank's file for the import (AP-35, T463): its bytes → the file's rows (mBank's, or another bank's CSV by an
- * account's mapping – AP-43) → the account it goes to → the plan. One function for both ways it runs – in the window's
+ * account's mapping – AP-43) → the account it goes to → the plan; a file read already (a screenshot's rows – D118,
+ * `screen/file.ts`) → the plan on the account chosen for it. One function for both ways it runs – in the window's
  * Web Worker (`renderer/features/import/worker.ts`) and, without one, in the window itself: the same plan either way
  * (`tests/unit/import-worker-ap35.test.ts`). Pure: what it reads of the budget comes in `PlanSource` – plain data a
  * message can carry (no functions, no indexes).
@@ -80,18 +81,27 @@ export function csvAccountsFor(bytes: Uint8Array, accounts: readonly Account[], 
   return out.sort((a, b) => Number(b.accountId === chosen) - Number(a.accountId === chosen))
 }
 
-export interface AnalyzeInput {
-  bytes: Uint8Array
-  /** The account chosen before ('' – none). */
+interface AnalyzeCommon {
+  /** The account chosen before ('' – none); a file read already goes to it. */
   chosen: string
   /** The account mBank's file goes to when nothing tells another (`MBANK_ACCOUNT_ID`). */
   fallback: string
-  /** Read by this mapping onto this account (the wizard's „Zapisz i wczytaj”); none – mBank's file, else an account's mapping. */
-  mapping?: { accountId: string; mapping: CsvMapping } | null
   source: PlanSource
   deletedKeys: ReadonlySet<string>
   deletedRows: readonly DeletedRow[]
 }
+
+/** A bank's file by its bytes, or a file read already (T787: a screenshot's rows – `parsed`, no bytes). */
+export type AnalyzeInput = AnalyzeCommon &
+  (
+    | {
+        bytes: Uint8Array
+        /** Read by this mapping onto this account (the wizard's „Zapisz i wczytaj”); none – mBank's file, else an account's mapping. */
+        mapping?: { accountId: string; mapping: CsvMapping } | null
+        parsed?: undefined
+      }
+    | { parsed: MbankFile; bytes?: undefined; mapping?: undefined }
+  )
 
 export type Analysis =
   | { kind: 'plan'; file: MbankFile; accountId: string; mapping: CsvMapping | null; plan: ImportPlan }
@@ -110,6 +120,8 @@ export function analyzeImport(input: AnalyzeInput, progress?: AnalyzeProgress): 
     const plan = planImport(file, accountId, input.source.transactions, contextFor(input.source, file), input.deletedKeys, input.deletedRows, (done, total) => progress?.('plan', done, total))
     return { kind: 'plan', file, accountId, mapping, plan }
   }
+  // A screenshot's rows (D118 (5)): on the account chosen in their review list.
+  if (input.parsed) return planOf(input.parsed, input.chosen || input.fallback, null)
   if (input.mapping) return planOf(parseMappedCsv(decodeAs(input.bytes, input.mapping.mapping.encoding), input.mapping.mapping, read), input.mapping.accountId, input.mapping.mapping)
   try {
     const file = parseMbank(decodeText(input.bytes), read)

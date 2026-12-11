@@ -105,8 +105,8 @@ const OP_LABEL: Record<'in' | 'out', Record<OpKind, string>> = {
 }
 const STATUS_LABEL: Record<ThemeStatus, string> = { todo: 'Do decyzji', check: 'Rozpoznane – sprawdź', done: 'Gotowe' }
 
-/** What a file is (AP-43): mBank's list of operations, its account history, another bank's CSV. */
-const FORMAT_TEXT = { lista: 'lista operacji', historia: 'historia rachunku', csv: 'CSV innego banku' } as const
+/** What a file is (AP-43, D118): mBank's list of operations, its account history, another bank's CSV, a screenshot. */
+const FORMAT_TEXT = { lista: 'lista operacji', historia: 'historia rachunku', csv: 'CSV innego banku', zrzut: 'zrzut ekranu' } as const
 
 /** Where a row found by the B5 measure came from – the other format of the file than this plan's. */
 const otherFormatText = (format: keyof typeof FORMAT_TEXT): string => (format === 'historia' ? 'z listy operacji' : format === 'lista' ? 'z historii rachunku' : 'z innego pliku – po kwocie, dacie i nazwie')

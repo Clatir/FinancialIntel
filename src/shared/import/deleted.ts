@@ -9,7 +9,8 @@
  */
 import { addDays } from '../calc/dates'
 import type { BankRow, Transaction } from '../schema/records'
-import { formatOfBanks, MATCH_DAYS, similarCounterparty, type DeletedRow, type FormatBank } from './reconcile'
+import type { MbankFile } from './mbank'
+import { alikeNames, formatOfBanks, MATCH_DAYS, type DeletedRow, type FormatBank } from './reconcile'
 
 /** A deleted version of the history (`HistoryEntry` with its record). */
 export interface DeletedVersion {
@@ -75,6 +76,8 @@ export function deletedBankRows(deleted: readonly DeletedVersion[], existing: re
 export interface Returned {
   tx: Transaction
   deleted: DeletedRow
+  /** The format of the file it came back with (the inbox says it – T787). */
+  format: MbankFile['format']
 }
 
 /** The key of „zostaw” for an operation that came back (`settings.import.notDuplicates`). */
@@ -135,7 +138,8 @@ export function returnedOf(txs: readonly Transaction[], rows: readonly DeletedRo
         if (t.bank!.importedAt <= d.deletedAt || formatOf(t.bank) === d.format) continue
         const span = spans.get(`${t.accountId}|${t.bank!.importedAt}`)
         if (!span || d.date < span.from || d.date > span.to) continue
-        if (similarCounterparty(t.bank!.counterparty || t.bank!.description, d.name)) pairs.push({ tx: t, at, days: Math.abs(i) })
+        // A screenshot's name – the deleted one's or this one's – may be misread (T787).
+        if (alikeNames(t.bank!.counterparty || t.bank!.description, d.name, formatOf(t.bank) === 'zrzut' || d.format === 'zrzut')) pairs.push({ tx: t, at, days: Math.abs(i) })
       }
   })
   pairs.sort((a, b) => a.days - b.days || a.tx.date.localeCompare(b.tx.date) || a.tx.id.localeCompare(b.tx.id) || a.at - b.at)
@@ -146,7 +150,7 @@ export function returnedOf(txs: readonly Transaction[], rows: readonly DeletedRo
     if (txTaken.has(c.tx.id) || goneTaken.has(c.at)) continue
     txTaken.add(c.tx.id)
     goneTaken.add(c.at)
-    out.push({ tx: c.tx, deleted: gone[c.at]! })
+    out.push({ tx: c.tx, deleted: gone[c.at]!, format: formatOf(c.tx.bank) })
   }
   return out.sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.id.localeCompare(b.tx.id))
 }
