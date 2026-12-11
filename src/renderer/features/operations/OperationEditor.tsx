@@ -629,15 +629,15 @@ export function OperationEditor({ id }: { id: string }) {
             {night && t.logNote.trim() !== '' && (
               <div className="flex flex-wrap items-center gap-2 text-[11.5px]" data-testid="operation-night-status">
                 {nightVerdict(t) === 'justified' ? (
-                  <span className="text-muted">Wydatek w ciszy nocnej uzasadniony (plan) – wpis w dzienniku wyjaśnia zakup bez naruszenia w grze.</span>
+                  <span className="text-muted">Wydatek w ciszy nocnej uzasadniony (plan) – wpis wyjaśnia zakup.</span>
                 ) : nightVerdict(t) === 'member' ? (
-                  // AF-23: a household member's purchase is not mine – the game counts no violation of it.
-                  <span className="text-muted">Zakup domownika w ciszy nocnej – to nie Twój wydatek, w grze bez naruszenia.</span>
+                  // AF-23: a household member's purchase is not mine.
+                  <span className="text-muted">Zakup domownika w ciszy nocnej – to nie Twój wydatek.</span>
                 ) : (
                   <>
-                    <span className="text-accent">Potwierdzony zakup w ciszy nocnej – liczy się jako naruszenie w grze.</span>
+                    <span className="text-accent">Potwierdzony zakup w ciszy nocnej – zostaje oznaczony jako zakup w nocy.</span>
                     <button type="button" className="text-accent underline" onClick={() => patch({ impulse: 'plan' })} data-testid="operation-night-justify">
-                      uzasadniony (plan – bez kary)
+                      uzasadniony (plan)
                     </button>
                   </>
                 )}
@@ -715,7 +715,6 @@ export function GuardDialog() {
           </p>
         ))}
         {ask.bankAmount != null && <p>Kwota pochodzi z banku ({plnText(ask.bankAmount)} zł) – po zmianie operacja nie zgodzi się z wyciągiem.</p>}
-        <p className="text-dim">Zamrożone dni gry zostają bez zmian.</p>
       </div>
     </Modal>
   )

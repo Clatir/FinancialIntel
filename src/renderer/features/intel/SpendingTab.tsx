@@ -4,7 +4,7 @@
  * inflation. The 3 / 6 / 12 months switch reads the spending table, the brands and the killzones.
  */
 import { useMemo, useState } from 'react'
-import { addMonths, isoWeekOf, monthRange } from '@shared/calc/dates'
+import { addMonths, monthRange } from '@shared/calc/dates'
 import type { FleetState } from '@shared/calc/fleet'
 import { killzoneNote } from '@shared/calc/game'
 import { killzoneGrid, spendingByMonth } from '@shared/calc/intel'
@@ -17,7 +17,6 @@ import { Columns } from '../../components/layout'
 import { Meter } from '../../components/meters'
 import { Empty, Panel, cx } from '../../components/ui'
 import { monthLabel, plDate } from '../../lib/format'
-import { useGameRecords } from '../../store/game'
 import { useRecordList } from '../../store/records'
 import { useCategories } from '../operations/pickers'
 import { openOperation } from '../operations/state'
@@ -41,9 +40,6 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
   const { today, month } = fleet
   const months = useMemo(() => periodMonths(month, period), [month, period])
   const killzones = useMemo(() => (months.length ? killzoneGrid(transactions, `${months[0]}-01`, today) : null), [transactions, months, today])
-  // The week's mission (AP-30): a killzone mission's hour said beside the period's – one „Twoja killzone”.
-  const game = useGameRecords()
-  const weekMission = useMemo(() => game.flatMap((g) => g.missions).find((m) => m.week === isoWeekOf(today)) ?? null, [game, today])
   // The month in progress up to today (AP-36), as the debriefing and the fuel balance beside it.
   const spending = useMemo(() => spendingByMonth(upToDay(transactions, today), settings.categories, months), [transactions, settings.categories, months, today])
   const [fvgMonth, setFvgMonth] = useState<string | null>(null)
@@ -86,7 +82,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
             <div className="flex flex-col gap-1.5 text-[12px]">
               <KillzoneMap cells={killzones.cells} selected={cell} onCell={(d, h) => setCell((c) => (c === `${d}:${h}` ? null : `${d}:${h}`))} />
               <span className="text-[11px] text-dim">
-                Zakupy z godziną: {killzones.withTime}, bez godziny: {killzones.withoutTime}. {killzoneNote(Number(period), weekMission)}
+                Zakupy z godziną: {killzones.withTime}, bez godziny: {killzones.withoutTime}. {killzoneNote(Number(period), null)}
               </span>
               {/* UX-74: a cell's purchases – Operacje has no filter by the hour, so they are listed here. */}
               {cell && (

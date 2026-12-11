@@ -1,10 +1,9 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/shallow'
 import { arrangeBriefing, BIAS_LABEL, briefing, briefingSpeech, confirmationsOf, dailyBias, silverBullet, topAlarm, type BriefingItem, type BriefingRow } from '@shared/calc/briefing'
-import { daysBetween, isoWeekOf } from '@shared/calc/dates'
+import { daysBetween } from '@shared/calc/dates'
 import { financersText, memberName, payerOf } from '@shared/calc/household'
-import { missionText, missionTitle } from '@shared/calc/game'
-import { dockingsByTx, HULL_TOLERANCE_PCT, hullCountsFull, SHIP_CLASS_LABEL, type FleetState } from '@shared/calc/fleet'
+import { dockingsByTx, HULL_TOLERANCE_PCT, hullCountsFull, type FleetState } from '@shared/calc/fleet'
 import { sum } from '@shared/calc/operations'
 import { amountTone, newestOperations, noNarrowing } from '@shared/operationsView'
 import { shortcutLabel } from '@shared/machine'
@@ -21,7 +20,7 @@ import { api } from '../../lib/api'
 import { AMOUNT_MASK, amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
-import { Badge, CompactContext, Empty, Panel, cx } from '../../components/ui'
+import { CompactContext, Empty, Panel, cx } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
 import { KEYS } from '../../components/shortcuts'
 import { useCategories } from '../operations/pickers'
@@ -37,7 +36,6 @@ import { openSensor } from '../sensors/open'
 import { useAnomalies, useReturns } from '../sensors/state'
 import { useFuture } from '../radar/future'
 import { useIctj } from '../../store/ictj'
-import { useGameRecords } from '../../store/game'
 import { useMembers } from '../household/actions'
 import { WealthChart } from '../intel/charts'
 import { useWealth } from '../intel/wealth'
@@ -144,7 +142,6 @@ function openTarget(t: BridgeTarget, key?: string): void {
   }
   // „X: do oddania …” (AP-19, AF-58): that member's purchases still to be paid back (`house:<member>:<since>`).
   else if (t === 'house') openRefundables(key?.split(':')[1] ?? null)
-  else if (t === 'mission') navigate({ page: 'command' })
   else if (t === 'alarm') openAlarm(key)
   // The matters older than 30 days (AP-16): only in Meldunki.
   else if (t === 'inbox') navigate({ page: 'inbox' })
@@ -322,7 +319,7 @@ function BridgeWealthChart({ today }: { today: string }) {
 
 /**
  * Mostek (spec, „Ekrany”): the morning briefing, the ship's state (the shields, today's energy, the hull, the range,
- * the cargo's mass, the class), the docking, the wealth curve, the envelopes, what the household owes, the income and the
+ * the cargo's mass, the average costs), the docking, the wealth curve, the envelopes, what the household owes, the income and the
  * latest operations. The metaphor always with the real name and the amount (D34).
  */
 export function BridgePage() {
@@ -335,13 +332,8 @@ export function BridgePage() {
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
         <h1 className="text-[15px] font-medium text-fg-strong">Mostek</h1>
         <span className="text-[12px] text-muted" data-testid="ship-name">
-          okręt <span className="text-accent">{fi.settings.shipName}</span>
+          <span className="text-accent">{fi.settings.shipName}</span>
         </span>
-        {fleet.shipClass && (
-          <Badge tone="accent" title={`Klasa według zasięgu: ${fmtRange(fleet.range)}`} data-testid="ship-class">
-            {SHIP_CLASS_LABEL[fleet.shipClass]}
-          </Badge>
-        )}
         <span className="flex-1" />
         <button className="btn h-[26px]" onClick={() => void newOperation()} title="Nowa operacja (Ctrl+N)">
           Nowa operacja
@@ -675,7 +667,6 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
   const cats = useCategories()
   const deliveries = useDeliveries()
   const ictjProblem = useIctj((s) => (s.snap.dir && s.snap.status !== 'ok' ? s.snap.message : null))
-  const game = useGameRecords()
   const cargo = useCargoStatuses()
   const days = useCargoDays()
   // The dues a payment written ahead pays (T398): no asteroid of them – as on the Radar.
@@ -692,10 +683,6 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
     if (!fleet || !fi) return []
     const imports = fi.settings.accounts.filter((a) => !a.archived && a.importFormat === 'mbank').map((a) => ({ name: a.name, last: fi.settings.import.lastImport[a.id] ?? null }))
     const label = (id: string) => containers.find((c) => c.id === id)?.name ?? cats.label(id)
-    // This week's mission of the command (E7).
-    const week = isoWeekOf(fleet.today)
-    const m = game.flatMap((g) => g.missions).find((x) => x.week === week)
-    const mission = m ? { week, title: missionTitle(m.template), text: missionText(m, cats.label, zl) } : null
     return briefing({
       fleet,
       containers,
@@ -705,7 +692,6 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
       money: zl,
       deliveries,
       ictjProblem,
-      mission,
       members: fi.settings.household.members,
       cargo,
       payDays: days,
@@ -719,7 +705,7 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
       firewallOff: !fi.settings.orders.firewall
     })
     // `hidden`: the amounts of the texts mask on a change.
-  }, [fleet, fi, containers, balances, cats, hidden, deliveries, ictjProblem, game, cargo, days, planned, future, watch, bankFiles, anomalies, returns])
+  }, [fleet, fi, containers, balances, cats, hidden, deliveries, ictjProblem, cargo, days, planned, future, watch, bankFiles, anomalies, returns])
 }
 
 /** Silver Bullet (D73, ICT): opened between 10:00 and 11:00 New York time – the briefing in three sentences. */
@@ -891,10 +877,11 @@ function ShipState({ fleet, onOpen, onTopUp }: { fleet: BridgeFleet; onOpen: (t:
           </span>
           <span className="text-[10.5px] text-dim">{fleet.debt > 0 ? '(osłony − dług + kadłub) / koszty' : '(osłony + kadłub) / koszty'}</span>
         </button>
-        <div className="flex flex-col" title={glossaryOf('Klasa okrętu')}>
-          <span className="label">Klasa</span>
-          <span className="text-[14px] text-fg-strong">{fleet.shipClass ? SHIP_CLASS_LABEL[fleet.shipClass] : '—'}</span>
-          <span className="text-[10.5px] text-dim">średnie koszty {fleet.costs.average != null ? zl(fleet.costs.average) : '—'}</span>
+        {/* The ship's class is gone with the game (B3, T732): the average costs the range is counted by stay here. */}
+        <div className="flex flex-col" data-testid="state-costs">
+          <span className="label">Średnie koszty</span>
+          <span className="num text-[14px] text-fg-strong">{fleet.costs.average != null ? zl(fleet.costs.average) : '—'}</span>
+          <span className="text-[10.5px] text-dim">miesięcznie</span>
         </div>
         <button className="flex flex-col text-left hover:text-accent" onClick={() => onOpen('cargo')} title={glossaryOf('Masa ładunku')}>
           <span className="label">Masa ładunku</span>

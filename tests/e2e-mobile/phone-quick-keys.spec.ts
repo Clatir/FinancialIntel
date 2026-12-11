@@ -100,7 +100,7 @@ test('U-1: Enter w wyszukiwarce Operacji nie zapisuje szkicu zamkniętego „×�
 
 test('U-1: Esc w polu ekranu przy zamkniętym arkuszu cofa wpis pola; w otwartym arkuszu zamyka arkusz', async ({ page }) => {
   await connect(page)
-  // Ustawienia → Okręt: Esc takes the typed name back (the field's own Esc), never applies it.
+  // Ustawienia → Ogólne: Esc takes the typed name back (the field's own Esc), never applies it.
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-more-budget-settings').click()
   const name = page.getByTestId('ship-name-input')

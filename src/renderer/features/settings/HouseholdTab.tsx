@@ -50,8 +50,8 @@ export function HouseholdTab() {
       }
     >
       <p className="mb-2 text-[11.5px] text-muted">
-        Wydatek, który finansuje domownik (cały albo część paragonu), nie zjada energii i nie jest Twoim kosztem: najpierw bierze z jego zaliczki, resztę
-        pożyczają osłony, aż odda. Jego wpłata najpierw wyrównuje to, co ma oddać, reszta to zaliczka albo przychód. Zakupy oznaczone dawnym „do
+        Wydatek, który finansuje domownik (cały albo część paragonu), nie zjada budżetu i nie jest Twoim kosztem: najpierw bierze z jego zaliczki, resztę
+        pożycza bufor płynności, aż odda. Jego wpłata najpierw wyrównuje to, co ma oddać, reszta to zaliczka albo przychód. Zakupy oznaczone dawnym „do
         zwrotu” należą do pierwszej osoby z listy – zmień jej imię, jeśli to konkretna osoba.
       </p>
       <SinceRow />
@@ -90,7 +90,7 @@ function AssignFromRow() {
         <span className="text-dim">ustawi się przy pierwszym otwarciu folderu</span>
       )}
       <span className="basis-full text-muted">
-        Zwrot domownika (także jego część w przelewie innej osoby) spłaca zakupy, które wskazuje – sam, gdy kwota pasuje pewnie, inaczej czeka w Meldunkach
+        Zwrot domownika (także jego część w przelewie innej osoby) spłaca zakupy, które wskazuje – sam, gdy kwota pasuje pewnie, inaczej czeka w Powiadomieniach
         na przypisanie. Wcześniejsze zwroty spłacają też najstarsze zakupy, jak dotąd.
       </span>
     </div>

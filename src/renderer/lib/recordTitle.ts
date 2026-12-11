@@ -32,7 +32,7 @@ export function recordTitle(kind: HistoryKind, record: unknown): string {
     case 'balances':
       return `Saldo ${day(r.date)}`
     case 'game':
-      return `Dowództwo ${month(r.month)}`
+      return `Gra (wyłączona) ${month(r.month)}`
     case 'scheduled':
       return `Boja ${day(r.date)}${s(r.name) ? `: ${s(r.name)}` : ''}`
     case 'imports':

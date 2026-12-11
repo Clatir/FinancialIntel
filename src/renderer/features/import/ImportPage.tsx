@@ -1386,7 +1386,7 @@ function ImportBar() {
           void runImport().then(() => noteImportTrace(before, useImport.getState().done?.batchId ?? null))
         }}
         // A file with nothing new is imported too (N13): the time of the import and what the file covers are saved.
-        title={counts.nothing ? 'W pliku nie ma nic nowego – zapis zapamięta czas importu i okres pliku (odprawa, Portfel XTB, misja „Łączność z bazą”)' : undefined}
+        title={counts.nothing ? 'W pliku nie ma nic nowego – zapis zapamięta czas importu i okres pliku (podsumowanie dnia, Portfel XTB)' : undefined}
         data-testid="import-run"
       >
         {busy ? 'Importuję…' : readOnly ? 'Folder tylko do odczytu' : counts.nothing ? 'Zapisz import (bez zmian)' : `Importuj (${counts.total})`}

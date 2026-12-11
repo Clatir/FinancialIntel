@@ -110,20 +110,20 @@ function GeneralTab() {
   const shipName = useData((s) => s.fi?.settings.shipName ?? DEFAULT_SHIP_NAME)
   return (
     <>
-      <Panel title="Okręt">
+      <Panel title="Nazwa budżetu">
         <div className="flex flex-col gap-2">
-          <Field label="Nazwa okrętu">
+          <Field label="Nazwa budżetu">
             <NameInput
               className="w-[260px]"
               value={shipName}
               maxLength={40}
-              emptyMessage="Okręt musi mieć nazwę."
+              emptyMessage="Budżet musi mieć nazwę."
               onChange={(name) => updateSettings((f) => ({ ...f, settings: { ...f.settings, shipName: name } }))}
-              aria-label="Nazwa okrętu"
+              aria-label="Nazwa budżetu"
               data-testid="ship-name-input"
             />
           </Field>
-          <p className="text-[11.5px] text-muted">Widać ją w menu bocznym i na mostku. Wspólna dla wszystkich Twoich komputerów (zapisana w fi.json).</p>
+          <p className="text-[11.5px] text-muted">Widać ją w menu bocznym i na Pulpicie. Wspólna dla wszystkich Twoich komputerów (zapisana w fi.json).</p>
         </div>
       </Panel>
     </>
@@ -157,7 +157,7 @@ function TwoComputersPanel() {
         {others.length > 0 && (
           <div className="text-[11.5px] text-accent" data-testid="settings-other-machines">
             Folder otwarty też na: {others.map((m) => `${m.machine} (${m.inUse !== false ? 'w użyciu' : 'w zasobniku'})`).join(', ')}. Komputer w zasobniku nie zapisuje
-            nic w tle (dni gry, cele z ICTTJ) i zostawia powiadomienia komputerowi w użyciu.
+            nic w tle (cele z ICTTJ) i zostawia powiadomienia komputerowi w użyciu.
           </div>
         )}
       </fieldset>
@@ -521,7 +521,7 @@ function SystemTab() {
           {!prefs.loginSupported && <p className="text-[11.5px] text-dim">Start z systemem działa w zainstalowanej albo przenośnej wersji dla Windows.</p>}
           <p className="text-[11.5px] text-muted">
             Te ustawienia są zapisane na tym komputerze (nie w folderze danych). Start z Windows włączysz też w kreatorze startu. Ikona pokazuje w
-            dymku „energię dziś”, a jej menu – szybki wpis.
+            dymku kwotę „na dziś” (dzienny przydział), a jej menu – szybki wpis.
           </p>
         </div>
       </Panel>

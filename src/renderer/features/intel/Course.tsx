@@ -6,7 +6,7 @@
 import { useMemo } from 'react'
 import { addMonths } from '@shared/calc/dates'
 import { course, COURSE_KINDS, COURSE_LABEL, courseIncome, courseInputOf, maneuver, MANEUVER_GOAL, type Course, type CourseInput, type CourseKind, type Maneuver } from '@shared/calc/course'
-import { SHIP_CLASS_LABEL, shipClass, type FleetState } from '@shared/calc/fleet'
+import type { FleetState } from '@shared/calc/fleet'
 import { CAP_REASON } from '@shared/calc/why'
 import { rangeText } from '@shared/format'
 import { AmountField, MonthField, plnText } from '../../components/fields'
@@ -209,9 +209,8 @@ const maneuverOf = (f: Form): Maneuver => ({
   container: f.container ? { amount: f.container, cycleMonths: f.containerCycle } : null
 })
 
-const rangeClass = (r: number | null) => (r == null ? '—' : `${rangeText(r)} · ${classOf(r)}`)
-
-const classOf = (range: number | null) => (range == null ? '—' : SHIP_CLASS_LABEL[shipClass(range)])
+/** The range alone – the ship's class is gone with the game (B3, T732). */
+const rangeClass = (r: number | null) => (r == null ? '—' : rangeText(r))
 
 export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: CourseInput | null }) {
   // The salary written once however the finger taps (the phone).
@@ -299,7 +298,7 @@ export function ManeuverPanel({ fleet, input }: { fleet: FleetState; input: Cour
             <tbody>
               {/* AF-33: „teraz” is the engine's range now – Mostek's; the month's rest (its plan over the month's energy – T390,
                   the buoys, the repayments) apart. */}
-              <Compare label="Zasięg i klasa" a={before.rangeNow} b={after.rangeNow} text={rangeClass} worse={(a, b) => (b ?? 0) < (a ?? 0)} testId="maneuver-range" />
+              <Compare label="Zasięg" a={before.rangeNow} b={after.rangeNow} text={rangeClass} worse={(a, b) => (b ?? 0) < (a ?? 0)} testId="maneuver-range" />
               {(rangeClass(before.rangeRest) !== rangeClass(before.rangeNow) || rangeClass(after.rangeRest) !== rangeClass(after.rangeNow)) && (
                 <Compare
                   label="Zasięg po resztce miesiąca"

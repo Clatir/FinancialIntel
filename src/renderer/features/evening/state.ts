@@ -12,7 +12,7 @@ import { plnText } from '../../components/fields'
 const SNOOZE_KEY = 'fi.evening.snooze'
 /** „Przypomnij za 30 min”. */
 export const SNOOZE_MINUTES = 30
-/** Confirmed days kept this long (the watch log has frozen them long before). */
+/** Confirmed days kept this long (the evening's answers of the days long past serve nothing). */
 const KEEP_DAYS = 400
 
 /** The reminder put off today on this computer (null = not put off, or another day's). */
@@ -61,16 +61,16 @@ export function reopenEvening(): boolean {
 }
 
 /**
- * Today's expense when „Dziś bez wydatków” is said over it (AP-30, RY sp. 1): the evening report closes, but the day gets
- * no mark and no mission's day – said so, never a silent „na zero”. Null – today has no expense.
+ * Today's expense when „Dziś bez wydatków” is said over it (AP-30, RY sp. 1): the evening report closes, but the day is
+ * no day without spending – said so, never a silent „na zero”. Null – today has no expense.
  */
 export function noSpendWarning(): string | null {
   const { date: today } = warsawNow()
   const cost = costOn(listOf(useData.getState().records.transactions), today)
-  return cost > 0 ? `Raport wachty zamknięty, ale dziś jest już wydatek ${plnText(cost)} zł – dzień nie liczy się jako bez wydatków (misja, dziennik wachty).` : null
+  return cost > 0 ? `Wieczorne dopisanie zamknięte, ale dziś jest już wydatek ${plnText(cost)} zł – to nie jest dzień bez wydatków.` : null
 }
 
-/** „Dziś bez wydatków”: today confirmed (the watch log marks it, no evening reminder); „Cofnij” takes it back. */
+/** „Dziś bez wydatków”: today confirmed (no evening reminder any more today); „Cofnij” takes it back. */
 export function confirmNoSpend(): boolean {
   const { date: today } = warsawNow()
   const cut = addDays(today, -KEEP_DAYS)
@@ -80,7 +80,7 @@ export function confirmNoSpend(): boolean {
   })
   const warning = ok ? noSpendWarning() : null
   if (ok)
-    toast(warning ?? 'Dziś bez wydatków – zapisane w dzienniku wachty.', warning ? 'info' : 'success', warning ? 10_000 : 6000, {
+    toast(warning ?? 'Dziś bez wydatków – zapisane.', warning ? 'info' : 'success', warning ? 10_000 : 6000, {
       label: 'Cofnij',
       run: () =>
         void updateSettings((f) => {

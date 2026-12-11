@@ -166,7 +166,7 @@ export function undockDelivery(d: Delivery): boolean {
 /**
  * A top-up of XTB against the firewall found only in the bank, confirmed (DO sp. 12, T438): a docking record of its
  * operation without an ICTTJ entry (`topUpConfirmation` – one id per operation, counted from the operation's arrival).
- * It changes no money – the red alarm and the game's serious violation stay; the report goes. „Cofnij” takes it back.
+ * It changes no money – the alert stays; the report goes. „Cofnij” takes it back.
  */
 export function confirmTopUp(txId: string): boolean {
   if (!canWrite()) return false
@@ -174,7 +174,7 @@ export function confirmTopUp(txId: string): boolean {
   if (!t) return false
   const docking = topUpConfirmation(t, new Date().toISOString())
   if (!addRecord('dockings', docking)) return false
-  toast(`Potwierdzono dopłatę do XTB ${plnText(Math.abs(t.amount))} zł – wbrew rozkazowi firewall, w grze zostaje poważnym naruszeniem.`, 'success', 8000, {
+  toast(`Potwierdzono dopłatę do XTB ${plnText(Math.abs(t.amount))} zł – wbrew firewallowi; alert zostaje.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => deleteOrSay('dockings', docking.id)
   })

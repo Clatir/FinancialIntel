@@ -4,7 +4,6 @@ paths:
   - "src/shared/schema/**"
   - "src/shared/operationsView.ts"
   - "src/renderer/store/fleet.ts"
-  - "src/renderer/store/game.ts"
   - "src/renderer/features/sensors/**"
   - "tests/unit/fleet.test.ts"
   - "tests/unit/fleet-n*.test.ts"
@@ -56,14 +55,11 @@ paths:
 - Nowe pole kwoty w groszach dopisz do `AMOUNT_FIELDS` (`shared/merge.ts`) – inaczej historia, konflikty i zmiany z
   drugiego komputera pokażą surowe grosze i zignorują ukrycie kwot.
 - Rekordy pochodne ze stałym id (`fixedId`, `derivedId`, `monthPlanId`, `gameMonthId`).
-- Gra: dni zamrożone przez `advanceGame` nie zmieniają się po późniejszej edycji operacji; miesiące nowszej wersji
-  pomijane. Zapisy w tle tylko „w użyciu” (`writesInBackground`).
-- Gra (1.15.7): porcja zamrażania (`DAYS_PER_PASS`) zawsze w osobnym zadaniu (`schedulePortion`, T380) – zapis w ciele
-  efektu przy zaległości > 100 dni to #185. Dni bez danych z banku (`importWait`) czekają na pytanie najwyżej 7 dni
-  (`waitImport`, T381), misja tygodnia z nimi; nowe wstrzymanie – opcja `advanceGame`, nigdy przeliczanie zamrożonych.
-  Zmiana klasy z nowych danych (`GameDay.clsBefore`, T382) nie jest świętowana. Potwierdzenie salda w misji – po chwili
-  potwierdzenia (`confirmedAt` – każdy zapis potwierdzenia ją ustawia, także import), nie wcześniej niż dnia salda (jak
-  1.15.6 – mieszane wersje), nigdy po `updatedAt` (scalanie); rekord bez niej – dzień salda (T383, przeglądy 2–3 N3).
+- Gra wyłączona (1.25.0, D113, T715, T729): okno i telefon nie oceniają ani nie zamrażają dni, nie piszą `game/*.json`
+  ani `settings.game.start` (`store/game.ts` usunięty); pliki gry zostają w folderze – czytane, synchronizowane, w kopiach.
+  `calc/game.ts` z testami zostaje (silnik); ekrany biorą z niego tylko `WEEKDAY_NAME`, `costOn`, `killzoneNote`.
+  Z `settings.game` czytane są tylko `seriousEnvelopePct` (próg alertu koperty – silnik, powiadomienia, Ustawienia)
+  i `noSpend` (wieczorne „Dziś bez wydatków”). Strażnik: `tests/unit/b3-game-hidden-sources.test.ts`.
 - Kurs i symulator (1.15.7, T385–T387): osłony w kursie nigdy poniżej zera – czego brak, to `short`, pensja bez
   pieniędzy `partial`; „teraz” symulatora = stan silnika (`rangeNow` z `courseInputOf`), boje i spłaty reszty miesiąca
   tylko w `rangeRest`; warstwa pełna teraz – data tego miesiąca. Resztka miesiąca płaci plan z energii miesiąca
@@ -81,12 +77,12 @@ paths:
   przeniesieniu widzą cel jak ekran.
 - Para do zadokowania (T341, od 1.15.6): silnik nie czyta ICTTJ – pary niezadokowane dostaje jako
   `FleetInput.pendingPairs` (`pendingPairsOf` z `deliveries`; w oknie `store/fleet.ts` `pendingPairsFor` z listy panelu
-  Dokowanie – jedna pamięć `store/deliveries.ts`, gra przez `gameInputOf`) i liczy je jak dokowanie z pulą wpisu
+  Dokowanie – jedna pamięć `store/deliveries.ts`) i liczy je jak dokowanie z pulą wpisu
   (`dockByPool`, tylko rodzaje `countsByPool`); rekord dokowania decyduje nad parą – dokowanie pary liczonej według puli
   liczy się od chwili jej operacji (`countedFrom` z `dockingOf` – ten sam `countsByPool`, T363), bez pola od swojego
   utworzenia (T128). **Pułapka:** rekord dokowania, który tylko potwierdza (dopłata z meldunku – `topUpConfirmation`,
   T438), też z `countedFrom` = utworzenie operacji – inaczej przeniesienia dnia (T340) wchodzą przed operację. Nowe
-  wejście silnika z ICTTJ dopisz do klucza (`keyOf`, `useEngineParts`, `engineParts` w `game.ts`).
+  wejście silnika z ICTTJ dopisz do klucza (`keyOf`, `useEngineParts`).
 - Rata zbiornika (T29) tylko przez `tankWant` – silnik, kreator (`startTanks`) i plan liczą jedną regułą; cykl zapłacony
   (także płatnością sprzed startu – `paidBeforeStart`, T345) nie ma rat, zbiornik zbiera na następny. Cykle zapłacone
   tylko z reguły Ładowni (`paidDuesOf`, T393 – na przełomie płatności sprzed niego), nigdy własną regułą; która płatność
@@ -189,7 +185,7 @@ z domownikami), `repayments.ts` (zwroty przypisane do zakupów), `share.ts` (wsp
 `course.ts` (kurs i manewry), `forecast.ts` (prognoza wieloletnia), `cushion.ts` (osłony + kadłub i zasięg na koniec
 miesięcy), `yearPlan.ts` (plan roczny), `cargoStatus.ts` / `cargoWatch.ts` (opłaty, ceny, ciche kontenery), `anomalies.ts`, `returns.ts` (zwroty
 w drodze), `tags.ts` (tagi i wyprawy), `drill.ts`, `fuel.ts` (bilans paliwa), `netWorth.ts`, `inflation.ts`, `why.ts`
-(„skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje), `intel.ts` (analizy ICT), `inbox.ts` (meldunki), `quick.ts`
+(„skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje – w oknie wyłączone, T729), `intel.ts` (analizy ICT), `inbox.ts` (meldunki), `quick.ts`
 (szablony szybkiego wpisu), `effect.ts` (skutek zmiany zbiorczej), `sankey.ts` (Sankey miesiąca – tylko liczby
 debriefingu, Bilansu paliwa i części operacji, każdy węzeł zbilansowany – T490; nowy przepływ z liczby, którą już mają).
 

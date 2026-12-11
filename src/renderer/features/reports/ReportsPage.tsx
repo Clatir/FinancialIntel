@@ -1,18 +1,16 @@
 /**
  * Raporty (spec „Wywiad i raporty”, E8, D73): the morning briefing, the watch report of a week (on Sunday), the
- * debriefing of a month (plan against fact – the FVG –, the game, the log, the loot), the year's review; the exports –
+ * debriefing of a month (plan against fact – the FVG –, the log, the loot), the year's review; the exports –
  * CSV and Excel (operations, months), PDF (debriefing, year's review), the whole data as a ZIP. The files carry the real
  * amounts (the hidden amounts are the screen's).
  */
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
-import { addDays, addMonths, isoWeekOf, monthOf, monthRange, warsawNow, weekdayOf } from '@shared/calc/dates'
-import { missionStatus, missionText, missionTitle, sundayOf, ACHIEVEMENT_INFO, ACHIEVEMENTS, type AchievementId } from '@shared/calc/game'
+import { addDays, addMonths, monthOf, monthRange, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { defaultWatchMonday, goalsReachedIn, killzoneGrid, logAccuracy, nextWeekEnvelopes, weekCovers, weekNumbers, yearNumbers, yearSpan, yearWealth } from '@shared/calc/intel'
 import { debriefMonthOf, readExportPeriod, setDebriefMonth, setReportTab, setWatchMonday, storeExportPeriod, useReportsUi, watchMondayOf, type ReportTab } from './state'
 import { debriefing, lootApplied, lootChange, monthToDate, planFor } from '@shared/calc/plan'
 import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { memberName } from '@shared/calc/household'
-import { SHIP_CLASS_LABEL } from '@shared/calc/fleet'
 import { arrangeBriefing, BIAS_LABEL, dailyBias } from '@shared/calc/briefing'
 import { categoryIndex, sum } from '@shared/calc/operations'
 import { fuelSummary, rateText, savingsRate } from '@shared/calc/fuel'
@@ -22,7 +20,6 @@ import { formatPln, rangeText } from '@shared/format'
 import { ictOf } from '@shared/glossary'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
-import { useGameView } from '../../store/game'
 import { useRecordList } from '../../store/records'
 import { toast } from '../../store/ui'
 import { api, errorMessage } from '../../lib/api'
@@ -130,7 +127,6 @@ function BriefingReport() {
 
 function WatchReport() {
   const fleet = useFleet()!
-  const game = useGameView()
   const settings = useData((s) => s.fi!.settings)
   const transactions = useRecordList('transactions')
   const cats = useCategories()
@@ -142,10 +138,6 @@ function WatchReport() {
   const w = useMemo(() => weekNumbers(transactions, settings.categories, monday, fleet.incomeContext), [transactions, settings, monday, fleet.incomeContext])
   const kz = useMemo(() => killzoneGrid(transactions, monday, sunday), [transactions, monday, sunday])
   const top = [...kz.cells.values()].sort((a, b) => b.cost - a.cost)[0] ?? null
-  const week = isoWeekOf(monday)
-  const mission = game?.view.missions.find((m) => m.week === week) ?? null
-  const status = useMemo(() => (mission && game ? missionStatus(game.input, mission, fleet.today) : null), [mission, game, fleet.today])
-  const days = game ? new Map(game.input.game.flatMap((g) => Object.entries(g.days))) : new Map()
   // One „current” week (AP-24, RY sp. 2): the week due – its plan for the next days; a week in progress is not reported.
   const next = monday === due ? nextWeekEnvelopes(fleet.envelopes, fleet.today) : []
   // The covers of the week's overruns (PM sp. 12, F28): as the command's log says them.
@@ -173,21 +165,17 @@ function WatchReport() {
             <Line label="Koszty netto" value={zl(w.costs)} strong testId="reports-watch-costs" />
             <Line label={<span title="Przychód: praca i trading netto – bez zwrotów, pożyczek i pieniędzy domowników">Przychody</span>} value={zl(w.income)} />
             <div className="flex flex-col pt-1">
-              {w.days.map((d) => {
-                const g = days.get(d.date)
-                return (
-                  <div key={d.date} className="flex items-center gap-2 text-[11.5px]" data-testid="reports-watch-day">
-                    <span className="w-[54px] text-dim">
-                      {WEEKDAY_PL[weekdayOf(d.date)]} {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
-                    </span>
-                    <div className="h-[5px] flex-1 bg-line">
-                      <div className="h-full bg-accent" style={{ width: `${(d.costs / maxDay) * 100}%` }} />
-                    </div>
-                    <span className="num w-[96px] text-right">{zl(d.costs)}</span>
-                    <span className={cx('w-[64px] text-right text-[10.5px]', g?.status === 'broken' ? 'text-accent' : 'text-dim')}>{g ? (g.status === 'ok' ? 'zgodny' : 'naruszenie') : '—'}</span>
+              {w.days.map((d) => (
+                <div key={d.date} className="flex items-center gap-2 text-[11.5px]" data-testid="reports-watch-day">
+                  <span className="w-[54px] text-dim">
+                    {WEEKDAY_PL[weekdayOf(d.date)]} {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
+                  </span>
+                  <div className="h-[5px] flex-1 bg-line">
+                    <div className="h-full bg-accent" style={{ width: `${(d.costs / maxDay) * 100}%` }} />
                   </div>
-                )
-              })}
+                  <span className="num w-[96px] text-right">{zl(d.costs)}</span>
+                </div>
+              ))}
             </div>
             {w.categories.length > 0 && (
               <div className="flex flex-col border-t border-line pt-1.5">
@@ -214,13 +202,6 @@ function WatchReport() {
             {top
               ? `${WEEKDAY_PL[top.weekday]} ${String(top.hour).padStart(2, '0')}:00–${String(top.hour + 1).padStart(2, '0')}:00 – ${zl(top.cost)} (${top.count} zak.)`
               : 'Brak zakupów z godziną w tym tygodniu.'}
-          </span>
-        </Panel>
-        <Panel title="Misja tygodnia" testId="reports-watch-mission">
-          <span className="text-[12px]">
-            {mission
-              ? `${missionTitle(mission.template)}: ${missionText(mission, cats.label, zl).replace(/\.$/, '')} ${mission.evaluatedAt ? (mission.done ? '– wykonana.' : '– niewykonana.') : status?.ok ? '– na razie na kursie.' : '– na razie chybiona.'}`
-              : 'Bez misji w tym tygodniu.'}
           </span>
         </Panel>
         {next.length > 0 && (
@@ -253,15 +234,9 @@ function useDebrief(month: string) {
   const plans = useRecordList('months')
   const containers = useRecordList('containers')
   const loans = useRecordList('loans')
-  const game = useGameView()
   return useMemo(() => {
     const brief = debriefing(month, { transactions, categories: settings.categories, plans, log: fleet.log, alarms: fleet.alarms, containers, today: fleet.today })
     const log = logAccuracy(transactions, settings.orders, [month])[0]!
-    const g = game?.input.game.find((x) => x.month === month)
-    const days = Object.values(g?.days ?? {})
-    // The missions judged in the month (their Sunday in it).
-    const missions = (game?.input.game ?? []).flatMap((x) => x.missions).filter((m) => m.evaluatedAt && sundayOf(m.week).startsWith(month))
-    const achievements = (game?.input.game ?? []).flatMap((x) => x.achievements).filter((a) => (a.day ?? '').startsWith(month))
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, fleet.today)
     // AP-46 (T490): the month's flows from these numbers – the operations the debriefing reads (up to the budget's day).
     const ops = monthToDate(transactions, month, fleet.today)
@@ -272,17 +247,9 @@ function useDebrief(month: string) {
       log,
       fuel,
       flows: { money, energy: energyFlows(brief) },
-      plan: planFor(plans, month),
-      game: {
-        ok: days.filter((d) => d.status === 'ok').length,
-        broken: days.filter((d) => d.status === 'broken').length,
-        serious: days.reduce((n, d) => n + d.violations.filter((v) => v.serious).length, 0),
-        missions: missions.filter((m) => m.done).length,
-        missionsAll: missions.length,
-        achievements: achievements.map((a) => a.id).filter((id): id is AchievementId => (ACHIEVEMENTS as readonly string[]).includes(id))
-      }
+      plan: planFor(plans, month)
     }
-  }, [month, fleet, settings, transactions, plans, containers, game])
+  }, [month, fleet, settings, transactions, plans, containers])
 }
 
 function DebriefReport() {
@@ -349,15 +316,6 @@ function DebriefReport() {
         ],
         numeric: [1, 2, 3]
       }
-    },
-    {
-      title: 'Dowództwo',
-      lines: [
-        ['Dni zgodne / z naruszeniem', `${d.game.ok} / ${d.game.broken}`],
-        ['Poważne naruszenia', String(d.game.serious)],
-        ['Misje wykonane', `${d.game.missions} z ${d.game.missionsAll}`],
-        ['Osiągnięcia', d.game.achievements.map((id) => ACHIEVEMENT_INFO[id].name).join(', ') || '—']
-      ]
     },
     {
       title: 'Dziennik kapitański',
@@ -483,7 +441,6 @@ function YearReport() {
   const settings = useData((s) => s.fi!.settings)
   const transactions = useRecordList('transactions')
   const balances = useRecordList('balances')
-  const game = useGameView()
   const cats = useCategories()
   const thisYear = fleet.today.slice(0, 4)
   // In January the review of the year just closed (spec).
@@ -505,7 +462,6 @@ function YearReport() {
     const adj = netAdjustments(ends, { loans, transactions, containers, household: fleet.household, today })
     return { start: wealth.start + adj[0]!, end: wealth.end + adj[1]! }
   }, [wealth, year, today, loans, transactions, containers, fleet.household])
-  const achievements = (game?.input.game ?? []).flatMap((g) => g.achievements).filter((a) => (a.day ?? '').startsWith(year) && (ACHIEVEMENTS as readonly string[]).includes(a.id))
   // Every goal reached in the year – archived since, or marked achieved, too (RY sp. 5).
   const reached = goalsReachedIn(fleet.log, goalRecords, year, (iso) => warsawNow(iso).date)
   const endLabel = `${year}-12-31` < today ? '31.12' : 'dziś'
@@ -529,7 +485,7 @@ function YearReport() {
         [`Siła floty netto na końcu (${endLabel})`, money(net.end)],
         // F25: what the year added to the ship.
         ['Bilans paliwa roku (przychody − koszty netto)', `${signed(money, y.income - y.costs)} · stopa oszczędności ${rateText(savingsRate(y.income - y.costs, y.income))}`],
-        ['Zasięg teraz', fleet.range == null ? '—' : `${rangeText(fleet.range)}${fleet.shipClass ? ` (${SHIP_CLASS_LABEL[fleet.shipClass]})` : ''}`]
+        ['Zasięg teraz', fleet.range == null ? '—' : rangeText(fleet.range)]
       ]
     },
     {
@@ -549,11 +505,8 @@ function YearReport() {
     cushionSection('Osłony i kadłub na koniec miesięcy', cushion, money, false),
     { title: 'Kategorie', table: { head: ['Kategoria', 'Koszty'], rows: y.categories.slice(0, 12).map((c) => [c.id === 'cargo' ? CARGO_LABEL : c.id === '-' ? 'bez kategorii' : cats.label(c.id), money(c.cost)]), numeric: [1] } },
     {
-      title: 'Cele i osiągnięcia',
-      lines: [
-        ['Cele osiągnięte w roku', reached.join(', ') || '—'],
-        ['Osiągnięcia roku', achievements.map((a) => ACHIEVEMENT_INFO[a.id as AchievementId].name).join(', ') || '—']
-      ]
+      title: 'Cele',
+      lines: [['Cele osiągnięte w roku', reached.join(', ') || '—']]
     },
     { title: 'PIT-38', text: `Rozliczenie za ${year}: termin 30 kwietnia ${Number(year) + 1}. Kwotę liczy ICT Trade Journal (rezerwa podatkowa).` }
   ]

@@ -15,8 +15,6 @@ describe('R2-4: granice błędów globalnych okien (T707)', () => {
       ['banners', 'Banners'],
       ['palette', 'CommandPalette'],
       ['docking', 'DockingDialog'],
-      ['celebration', 'GameCelebrations'],
-      ['freeze', 'FreezeQuestion'],
       ['tray', 'TrayStatus'],
       ['detached', 'BridgeDetachHost'],
       ['shortcuts', 'ShortcutsHelp'],

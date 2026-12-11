@@ -101,7 +101,7 @@ export function IctjTab() {
       </Panel>
       <Panel title="Cele z prognozy ICTTJ">
         <div className="flex flex-col gap-2 text-[12px]">
-          <Field label="Scenariusz" labelWidth={120} hint="Jego cele są układami gwiezdnymi okrętu (tylko do odczytu). Wspólne dla wszystkich komputerów.">
+          <Field label="Scenariusz" labelWidth={120} hint="Jego cele są na ekranie Cele (tylko do odczytu). Wspólne dla wszystkich komputerów.">
             <select
               className="input h-[26px] w-[320px]"
               value={pending ?? forecastId ?? ''}
@@ -127,7 +127,7 @@ export function IctjTab() {
           {pending && current && (
             <div className="flex flex-col gap-2 border border-accent/40 bg-accent-soft px-2 py-1.5" data-testid="ictj-forecast-confirm">
               <span>
-                Cele scenariusza „{current.name}” zostaną zarchiwizowane: ich środki zostają w nich (przeniesiesz je na Mapie gwiezdnej), a nowe pieniądze
+                Cele scenariusza „{current.name}” zostaną zarchiwizowane: ich środki zostają w nich (przeniesiesz je w Celach), a nowe pieniądze
                 trafią do celów scenariusza „{snap.forecasts.find((f) => f.id === pending)?.name ?? '—'}”.
               </span>
               <span className="flex gap-2">
@@ -150,7 +150,7 @@ export function IctjTab() {
           {forecastId && snap.status === 'ok' && !current && <p className="text-accent">Wybranego scenariusza nie ma w folderze ICTTJ – cele zostają, jakie były, dopóki nie wybierzesz innego.</p>}
           {current && current.currency !== 'PLN' && (
             <p className="text-accent" data-testid="ictj-currency">
-              Scenariusz „{current.name}” jest w {current.currency}: FI liczy tylko w PLN, więc jego cele są na Mapie gwiezdnej bez kwoty. Wybierz scenariusz w PLN
+              Scenariusz „{current.name}” jest w {current.currency}: FI liczy tylko w PLN, więc jego cele są w Celach bez kwoty. Wybierz scenariusz w PLN
               albo dodaj własne cele.
             </p>
           )}

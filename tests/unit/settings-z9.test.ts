@@ -56,13 +56,13 @@ describe('UX-44: Ustawienia w grupach', () => {
     expect(nav.SETTINGS_TABS.map((t) => t.id).sort()).toEqual([...ALL_TABS].sort())
   })
 
-  it('nazwy zakładek bez zmian (słownik się nie zmienia)', () => {
+  it('nazwy zakładek (D113, B3: „Ogólne” i „Rezerwy i limity”; identyfikatory bez zmian)', () => {
     const label = Object.fromEntries(nav.SETTINGS_TABS.map((t) => [t.id, t.label]))
     expect(label).toEqual({
-      general: 'Okręt',
+      general: 'Ogólne',
       accounts: 'Konta',
       categories: 'Kategorie',
-      layers: 'Warstwy i rozkazy',
+      layers: 'Rezerwy i limity',
       household: 'Domownicy',
       import: 'Import z banku',
       ictj: 'ICTTJ',
@@ -145,10 +145,12 @@ describe('UX-19 / UX-78: indeks ustawień w palecie', () => {
     for (const t of ALL_TABS) expect(items.SETTINGS_ITEMS.some((i) => i.tab === t), t).toBe(true)
   })
 
-  it('brakujące wcześniej: tryb scalania, progi gry, pliki w Pobranych, „Ustaw na tym komputerze” – na swoich zakładkach', () => {
+  it('brakujące wcześniej: tryb scalania, alert koperty, pliki w Pobranych, „Ustaw na tym komputerze” – na swoich zakładkach', () => {
     const tab = (id: string) => items.SETTINGS_ITEMS.find((i) => i.id === id)?.tab
     expect(tab('merge-mode')).toBe('folder')
-    expect(tab('game')).toBe('layers')
+    // The game's thresholds are hidden (B3, T730): of them only the envelope's alert stays.
+    expect(tab('game')).toBeUndefined()
+    expect(tab('envelope-alert')).toBe('layers')
     expect(tab('bank-files')).toBe('import')
     expect(tab('machine-setup')).toBe('folder')
     // The quick entry's shortcut moved to the tray's tab.
@@ -167,7 +169,7 @@ describe('UX-19 / UX-78: indeks ustawień w palecie', () => {
         ctx: {} as never
       }).settings.map((s) => s.id)
     expect(find('tryb scalania')).toContain('merge-mode')
-    expect(find('progi gry')).toContain('game')
+    expect(find('alert koperty')).toContain('envelope-alert')
     expect(find('pobrane')).toContain('bank-files')
     expect(find('ustaw na tym komputerze')).toContain('machine-setup')
   })

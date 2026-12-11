@@ -29,7 +29,7 @@ months/RRRR-MM.json                      plan miesiąca: pensja, koperty, podzia
 dockings/RRRR/RRRR-MM-DD_ULID.json       dokowanie: źródło (wpis ICTTJ albo wiersz CSV), konto, podział
 loans/ULID.json                          pożyczka w jedną albo drugą stronę, z harmonogramem
 balances/RRRR/RRRR-MM-DD_ULID.json       saldo otwarcia albo potwierdzenie salda konta
-game/RRRR-MM.json                        oceny dni, naruszenia, misje, awanse (zamrożone)
+game/RRRR-MM.json                        gra wcześniejszych wersji (od 1.25.0 tylko czytana – T729)
 scheduled/ULID.json                      boja: zaplanowany wydatek, wpływ albo termin (1.8.0)
 imports/ULID.json                        paczka importu z mBanku (do „Cofnij import”, 1.5.1)
 backups/  .history/  .presence/          kopie ZIP, poprzednie wersje, obecność komputerów
@@ -49,8 +49,8 @@ backups/  .history/  .presence/          kopie ZIP, poprzednie wersje, obecnoś�
   krok migracji + test. Wartości enumów nowszej wersji zachowane (`openEnum`); wpis nowszej wersji jest tylko do odczytu
   (`NewerFileError`), nigdy nadpisywany.
 - Rekordy pochodne mają stałe id (`fixedId`, `derivedId`) – dwa komputery nie tworzą duplikatów.
-- Zapisy w tle (gra, cele ICTTJ, salda na start) tylko na komputerze „w użyciu” i nie w trakcie zapisu wszystkiego
-  (`writesInBackground`); od 1.24.0 także telefon (gra i cele ICTTJ, po pełnej synchronizacji – `telefon-sync.md`,
+- Zapisy w tle (cele ICTTJ, salda na start; gra – do 1.24.x) tylko na komputerze „w użyciu” i nie w trakcie zapisu
+  wszystkiego (`writesInBackground`); od 1.24.0 także telefon (cele ICTTJ, po pełnej synchronizacji – `telefon-sync.md`,
   „Folder ICTTJ i zapisy w tle”).
 - Nigdy nie commituj danych użytkownika. Przykładowe pliki (CSV z mBanku, folder ICTTJ) tylko zanonimizowane,
   w `tests/fixtures/`.

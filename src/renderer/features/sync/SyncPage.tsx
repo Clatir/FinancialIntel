@@ -27,7 +27,8 @@ const KIND_LABEL: Record<string, string> = {
   dockings: 'Dokowanie',
   loans: 'Pożyczka',
   balances: 'Saldo',
-  game: 'Dowództwo',
+  // The game's months (an earlier version's – B3, T734): kept in the folder, nothing writes them now.
+  game: 'Gra (wyłączona)',
   imports: 'Import z banku',
   scheduled: 'Boja (zaplanowane)',
   fi: 'Ustawienia (fi.json)'

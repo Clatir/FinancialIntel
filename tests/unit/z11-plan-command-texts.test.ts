@@ -1,9 +1,8 @@
 // 1.21.0 Z11 (T545): the texts and rules of the Plan miesiąca's „Na początek miesiąca” strip (UX-48), the wizard's step
-// marks (UX-49), the Dowództwo's „Dziś” line and dates with a year (UX-51, UX-55), the docking's one-line effect (UX-52)
-// and the freezing question's sentence (UX-54) – pure modules, no window needed.
+// marks (UX-49) and the docking's one-line effect (UX-52) – pure modules, no window needed. (The Dowództwo's „Dziś” line,
+// its weeks with a year – UX-51, UX-55 – and the freezing question's sentence – UX-54 – went with the game's layer: B3, T728.)
 import { describe, expect, it } from 'vitest'
 import { blockedSteps, finishBlockers } from '../../src/renderer/features/wizard/blockers'
-import { commandSummary, freezeEffectText, weekLabel } from '../../src/renderer/features/command/texts'
 import { dockEffectText } from '../../src/renderer/features/dock/effect'
 import { START_STRIP_LAST_DAY, startStrip, type StartStripInput } from '../../src/renderer/features/month/startStrip'
 
@@ -74,20 +73,6 @@ describe('UX-49: znak „!” przy kroku kreatora z brakami', () => {
   })
 })
 
-describe('UX-51, UX-55: Dowództwo', () => {
-  it('pasek „Dziś”: ocena dnia, seria, misja', () => {
-    expect(commandSummary({ today: { violations: 0, serious: false }, streak: 12, mission: { title: 'Bez zakupów w ciszy', status: 'na razie: 3 z 5' } })).toBe('Dziś: zgodny · seria 12 dni · misja: Bez zakupów w ciszy – na razie: 3 z 5')
-    expect(commandSummary({ today: { violations: 2, serious: false }, streak: 1, mission: null })).toBe('Dziś: naruszenie · seria 1 dzień')
-    expect(commandSummary({ today: { violations: 1, serious: true }, streak: 0, mission: { title: 'Kurs', status: null } })).toBe('Dziś: poważne naruszenie · seria 0 dni · misja: Kurs')
-    expect(commandSummary({ today: null, streak: 4, mission: null })).toBe('seria 4 dni')
-  })
-
-  it('tydzień misji słowami i z rokiem, nie „W47”', () => {
-    expect(weekLabel('2026-W47')).toBe('tydzień 47 (od 16.11.2026)')
-    expect(weekLabel('2027-W01')).toBe('tydzień 1 (od 04.01.2027)')
-  })
-})
-
 describe('UX-52: jedna linia skutku dokowania', () => {
   it('osłony i kadłub z przed → po; cele i podatek tylko gdy się zmieniają', () => {
     expect(dockEffectText({ shields: { before: 100_000, after: 160_000 }, hull: { before: 50_000, after: 90_000 }, goals: 0, taxHold: 0 }, zl)).toBe('osłony 1000 zł → 1600 zł, kadłub 500 zł → 900 zł')
@@ -96,13 +81,5 @@ describe('UX-52: jedna linia skutku dokowania', () => {
 
   it('zwrot do ICTTJ zmniejsza warstwy (minus typograficzny)', () => {
     expect(dockEffectText({ shields: { before: 100_000, after: 60_000 }, hull: { before: 50_000, after: 50_000 }, goals: -10_000, taxHold: 0 }, zl)).toBe('osłony 1000 zł → 600 zł, kadłub bez zmian, cele −100 zł')
-  })
-})
-
-describe('UX-54: zdanie o skutku zamrożenia', () => {
-  it('mówi, że ocena liczy się z operacji teraz w budżecie, a późniejszy import jej nie zmieni', () => {
-    const text = freezeEffectText('dzień 02.11.2026')
-    expect(text).toContain('dzień 02.11.2026')
-    expect(text).toContain('nie ocenę')
   })
 })

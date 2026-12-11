@@ -141,8 +141,8 @@ describe('AP-23: tytuły, różnice i podsumowania bez ISO ani błędów odmiany
       Array.from({ length: n }, (_, i) => ({ collection, id: `${collection}${i}`, change, backup: null }))
     expect(summary(item('months', 'changed', 1))).toEqual(['1 plan miesiąca zmieniony'])
     expect(summary(item('transactions', 'changed', 1))).toEqual(['1 operacja zmieniona'])
-    expect(summary(item('dockings', 'deleted', 1))).toEqual(['1 dokowanie usunięte'])
-    expect(summary(item('containers', 'deleted', 3))).toEqual(['3 kontenery usunięte'])
+    expect(summary(item('dockings', 'deleted', 1))).toEqual(['1 podział wpływu usunięty'])
+    expect(summary(item('containers', 'deleted', 3))).toEqual(['3 stałe opłaty usunięte'])
     expect(summary([...item('transactions', 'changed', 5), ...item('transactions', 'deleted', 1)])).toEqual(['5 operacji zmienionych, 1 operacja usunięta'])
     expect(countOf('months', 5)).toBe('5 planów miesięcy')
   })
@@ -151,14 +151,18 @@ describe('AP-23: tytuły, różnice i podsumowania bez ISO ani błędów odmiany
 describe('AP-23: słowniczek Terminy ICT i dymki', () => {
   it('każdy termin ICT ma objaśnienie po polsku, termin zostaje po angielsku (WY sp. 2, MO.33)', () => {
     const terms = ICT_GLOSSARY.map((g) => g.term)
-    for (const t of ['Daily Bias', 'BOS', 'CHoCH', 'FVG', 'Killzone', 'Order Block', 'Silver Bullet', 'Judas Swing', 'Turtle Soup', 'Liquidity sweep', 'Premium / Discount', 'DOL']) expect(terms).toContain(t)
+    for (const t of ['Daily Bias', 'BOS', 'CHoCH', 'FVG', 'Killzone', 'Order Block', 'Silver Bullet', 'Turtle Soup', 'Premium / Discount', 'DOL']) expect(terms).toContain(t)
+    // The watch log's marks only (the game is switched off – D113, B3): no term the screens no longer show.
+    for (const t of ['Judas Swing', 'Liquidity sweep']) expect(terms).not.toContain(t)
     expect(ICT_GLOSSARY.every((g) => g.meaning.length > 20 && !/\b[TDBF]\d{2}\b|spec/.test(g.meaning))).toBe(true)
     expect(ictOf('Daily Bias')).toMatch(/^Daily Bias – Kierunek dnia/)
   })
 
   it('wszystkie linie „Stanu okrętu” mają objaśnienie w słowniczku okrętu (PR sp. 4)', () => {
     const terms = GLOSSARY.map((g) => g.term)
-    for (const t of ['Osłony', 'Energia', 'Kadłub', 'Układy gwiezdne', 'Zbiornik', 'Podatek', 'Depozyt', 'Łupy', 'Dług', 'Klasa okrętu', 'Masa ładunku', 'Zasięg', 'Do zadokowania']) expect(terms).toContain(t)
+    for (const t of ['Osłony', 'Energia', 'Kadłub', 'Układy gwiezdne', 'Zbiornik', 'Podatek', 'Depozyt', 'Łupy', 'Dług', 'Masa ładunku', 'Zasięg', 'Do zadokowania']) expect(terms).toContain(t)
+    // The ship's class is gone from the screens (D113, B3, T732).
+    expect(terms).not.toContain('Klasa okrętu')
     expect(glossaryOf('Dług')).toMatch(/^Dług – /)
   })
 })

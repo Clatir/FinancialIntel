@@ -46,13 +46,13 @@ export function CategoriesTab() {
       }
     >
       <p className="mb-2 text-[11.5px] text-muted">
-        Koperta kategorii głównej: <b className="text-fg">codzienna</b> – jej wydatki tworzą „energię dziś” (dzienny przydział), <b className="text-fg">planowa</b> –
-        własny limit miesięczny, nie rusza energii dnia. Archiwizacja ukrywa kategorię, a dawne operacje ją zachowują; usunąć można tylko kategorię, której
-        nic nie używa (operacje, plany miesięcy, reguły importu, Ładownia, boje, widoki). Kategorie są wspólne dla wszystkich komputerów.
+        Koperta kategorii głównej: <b className="text-fg">codzienna</b> – jej wydatki tworzą kwotę „na dziś” (dzienny przydział), <b className="text-fg">planowa</b> –
+        własny limit miesięczny, nie rusza dziennego przydziału. Archiwizacja ukrywa kategorię, a dawne operacje ją zachowują; usunąć można tylko kategorię, której
+        nic nie używa (operacje, plany miesięcy, reguły importu, stałe koszty, pozycje planowane, widoki). Kategorie są wspólne dla wszystkich komputerów.
       </p>
       {!cats.mains.some((c) => !c.archived && envelopeKind(c) === 'daily') && (
         <p className="mb-2 text-[11.5px] text-accent" data-testid="categories-no-daily-warning">
-          Uwaga: żadna aktywna kategoria główna nie ma koperty <b>codzienna</b> – „Energia dziś” na Mostku będzie wynosić 0,00 zł, a wydatki bez kategorii dadzą przekroczenie dnia.
+          Uwaga: żadna aktywna kategoria główna nie ma koperty <b>codzienna</b> – „Na dziś” na Pulpicie będzie wynosić 0,00 zł, a wydatki bez kategorii dadzą przekroczenie dnia.
         </p>
       )}
       <div className="flex flex-col" data-testid="categories">

@@ -131,7 +131,7 @@ export function Banners() {
         wizardStep != null
           ? `Kreator startu jest w toku (krok ${wizardStep + 1} z ${WIZARD_STEPS.length}) – wpisane odpowiedzi czekają; wróć do niego, żeby uruchomić budżet.`
           : fromOpening
-            ? 'Budżet liczy się na razie od salda otwarcia, bez planu: kreator startu ustawi od dziś salda, pensję, warstwy okrętu i koperty. Dowództwo zacznie się po kreatorze.'
+            ? 'Budżet liczy się na razie od salda otwarcia, bez planu: kreator startu ustawi od dziś salda, pensję, warstwy budżetu i koperty.'
             : 'Budżet jeszcze nie wystartował: kreator startu ustawi salda, pensję, warstwy okrętu i koperty.',
       actions: [{ label: wizardStep != null ? 'Wróć do kreatora' : 'Kreator startu', onClick: startWizard, accent: true, testId: 'banner-wizard-start' }]
     })

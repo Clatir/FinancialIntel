@@ -36,7 +36,7 @@ paths:
   Zapis dłuższy niż 900 ms nie jest chroniony – drugie dotknięcie przechodzi (RD potrzebował na to `useHeldBusy`,
   D946–D949); czasu zapisu na telefonie nie mierzono. Nowa akcja pieniężna – przez haki z `lib/useTapGuard.ts`.
 
-## Klawiatura (RD `telefon-klawiatura.md`, T5240–T5250) – przed ekranami z polami kwot (Ładownia, Dowództwo)
+## Klawiatura (RD `telefon-klawiatura.md`, T5240–T5250) – przed ekranami z polami kwot (Ładownia, Ustawienia)
 - `@capacitor/keyboard` z `resize: none`, jeden hak `useKeyboardInset` (zmienna `--kb-inset`), `visualViewport` jako
   zapas; wtyczka przez `ios/App/CapApp-SPM/Package.swift` + `npx cap sync ios`.
 

@@ -48,7 +48,7 @@ test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownicze
       for (const line of text.split('\n')) if (WORKING.test(line.replace(/\S+\.zip/g, ''))) leaks.push(`${name}: ${line.trim().slice(0, 140)}`)
     }
     await scan('bridge')
-    for (const id of ['operations', 'month', 'cargo', 'starmap', 'radar', 'command', 'intel', 'reports', 'import', 'sync']) {
+    for (const id of ['operations', 'month', 'cargo', 'starmap', 'radar', 'intel', 'reports', 'import', 'sync']) {
       await page.getByTestId(`nav-${id}`).click()
       await page.waitForTimeout(350)
       await scan(id)
@@ -63,13 +63,15 @@ test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownicze
     // Stan okrętu: each line says what it is on hover (PR sp. 4, MO.33).
     await expect(page.locator('[title^="Osłony – "]').first()).toBeVisible()
     await expect(page.locator('[title^="Układy gwiezdne – "]').first()).toBeVisible()
-    await expect(page.locator('[title^="Klasa okrętu – "]').first()).toBeVisible()
+    // The ship's class is gone with the game's layer (B3, T732).
+    await expect(page.locator('[title^="Klasa okrętu – "]')).toHaveCount(0)
     await expect(page.locator('[title^="Masa ładunku – "]').first()).toBeVisible()
     await expect(page.getByTestId('bridge-bias')).toHaveAttribute('title', /^Daily Bias – Kierunek dnia/)
     // F1: the glossary of the ship, and the ICT terms apart, each in Polish.
     await page.keyboard.press('F1')
     await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Terminy ICT')
-    await expect(page.getByTestId('ict-term')).toHaveCount(16)
+    // 14: the watch log's marks (Judas Swing, Liquidity sweep) went with the game's layer (B3).
+    await expect(page.getByTestId('ict-term')).toHaveCount(14)
     await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Daily Bias – Kierunek dnia')
     await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Fair Value Gap')
     expect(errors).toEqual([])
@@ -78,32 +80,26 @@ test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownicze
   }
 })
 
-test('AP-23: Esc w polach progów gry cofa wpis; cisza nocna „od = do” mówi, że jest wyłączona', async () => {
+test('AP-23: Esc w polach limitów cofa wpis; cisza nocna „od = do” mówi, że jest wyłączona', async () => {
   const { app, page, errors } = await launch({ dataDir: folder() })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.getByTestId('nav-settings').click()
     await page.getByTestId('settings-tab-layers').click()
-    // The game's thresholds sit in Ustawienia → Warstwy i rozkazy since AP-16: Esc takes the typing back (AP-15).
-    const days = page.getByTestId('game-promote-days')
-    const was = await days.inputValue()
-    await days.click()
-    await days.fill('7')
-    await days.press('Escape')
-    await expect(days).toHaveValue(was)
-    await page.waitForTimeout(300)
-    await expect(days).toHaveValue(was)
+    // The envelope's alert sits in Ustawienia → Rezerwy i limity (the game's own thresholds hidden – B3, T730): Esc takes
+    // the typing back (AP-15).
+    await expect(page.getByTestId('game-promote-days')).toHaveCount(0)
     const pct = page.getByTestId('game-serious-pct')
     const wasPct = await pct.inputValue()
     await pct.click()
     await pct.fill('250')
     await pct.press('Escape')
     await expect(pct).toHaveValue(wasPct)
-    // Enter, on the other hand, keeps it.
-    await days.click()
-    await days.fill('20')
-    await days.press('Tab')
-    await expect(days).toHaveValue('20')
+    // Tab, on the other hand, keeps it.
+    await pct.click()
+    await pct.fill('40')
+    await pct.press('Tab')
+    await expect(pct).toHaveValue('40')
     // US.9: the quiet hours from = to are accepted, but not in silence.
     const from = page.getByLabel('Cisza od')
     const to = page.getByLabel('Cisza do')

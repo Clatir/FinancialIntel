@@ -142,7 +142,7 @@ test('AP-17: „Dopełnij kadłub z osłon” z „Cofnij”, podgląd celów wa
     await page.getByTestId('layers-hull').press('Enter')
     await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.layers.hullMonths).toBe(12)
     await expect(preview).toHaveCount(0)
-    await page.getByRole('status').filter({ hasText: 'Cele warstw zmienione: Wolne do decyzji 2 100,00 → 0,00 zł.' }).getByTestId('toast-action').click()
+    await page.getByRole('status').filter({ hasText: 'Cele warstw budżetu zmienione: Wolne do decyzji 2 100,00 → 0,00 zł.' }).getByTestId('toast-action').click()
     await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.layers.hullMonths).toBe(6)
     await expect(preview).toHaveCount(0)
     // The first key after a save (przegląd 3 N3): the box at once, „liczę…” – before: nothing until the value settled.

@@ -591,7 +591,7 @@ export function startLeftText(left: StartLeft, missing: readonly string[]): stri
   const records = left.records.filter((r) => keys.has(`${r.collection}:${r.record.id}`))
   const labels = [...new Set(records.map(startRecordLabel))]
   const why = records.map((r) => unsavedOf(r.collection, r.record.id)).find((x) => x != null)
-  return `Start budżetu niedokończony – w folderze brakuje: ${labels.join(', ')}${why ? ` (${why})` : ''}. Do ich zapisu gra, cele ICTTJ i rozliczenia czekają.`
+  return `Start budżetu niedokończony – w folderze brakuje: ${labels.join(', ')}${why ? ` (${why})` : ''}. Do ich zapisu cele ICTTJ i rozliczenia czekają.`
 }
 
 /**

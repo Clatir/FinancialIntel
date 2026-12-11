@@ -25,14 +25,10 @@ import { StarMapPage } from '../features/starmap/StarMapPage'
 import { RadarPage } from '../features/radar/RadarPage'
 import { useIctjGoalSync } from '../features/starmap/sync'
 import { useHouseholdSinceSeed } from '../features/household/actions'
-import { CommandPage } from '../features/command/CommandPage'
 import { IntelPage } from '../features/intel/IntelPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { InboxPage } from '../features/inbox/InboxPage'
 import { useInboxCountHost } from '../features/inbox/state'
-import { GameCelebrations } from '../features/command/Celebration'
-import { FreezeQuestion } from '../features/command/FreezeQuestion'
-import { useGameAdvance, useGameCelebrations } from '../store/game'
 import { DockingDialog } from '../features/dock/DockingDialog'
 import { initIctj, openIctj } from '../store/ictj'
 import { noticeReplacedShortcut, toggleHideAmounts, useMachine } from '../store/machine'
@@ -194,7 +190,7 @@ function NavItem({
   )
 }
 
-/** The side menu (decision D44): the ship's name, the screens in order, Synchronizacja and Ustawienia at the bottom. */
+/** The side menu (decision D44): the budget's name, the screens in order, Synchronizacja and Ustawienia at the bottom. */
 function SideMenu({ route }: { route: Route }) {
   const shipName = useData((s) => s.fi?.settings.shipName ?? '')
   const issues = useData((s) => s.conflicts.length + s.problems.filter((p) => p.kind !== 'unknown-file').length)
@@ -204,7 +200,7 @@ function SideMenu({ route }: { route: Route }) {
       <div className="flex h-[52px] shrink-0 flex-col justify-center border-b border-line px-3">
         <span className="text-[13px] font-semibold tracking-wide text-fg-strong">Financial Intel</span>
         <span className="truncate text-[11px] text-muted" data-testid="menu-ship-name">
-          okręt <span className="text-accent">{shipName}</span>
+          <span className="text-accent">{shipName}</span>
         </span>
       </div>
       <div className="flex flex-col py-1">
@@ -268,10 +264,10 @@ function Page({ route }: { route: Route }) {
   if (route.page === 'bridge') return <BridgePage />
   if (route.page === 'starmap') return <StarMapPage />
   if (route.page === 'radar') return <RadarPage />
-  if (route.page === 'command') return <CommandPage />
   if (route.page === 'intel') return <IntelPage />
   if (route.page === 'reports') return <ReportsPage />
-  return null
+  // A screen this version does not have (Dowództwo's route – B3, T728): Pulpit, never an empty window.
+  return <BridgePage />
 }
 
 /** Today's energy in the tray's tooltip (masked with the amounts). */
@@ -291,14 +287,12 @@ function TrayStatus() {
 }
 
 /**
- * The work in the background (the game's days, the ICTTJ goals, the household's start, the celebrations): its own
- * component – a change of the records renders it, never the whole window (W5).
+ * The work in the background (the ICTTJ goals, the household's start): its own component – a change of the records
+ * renders it, never the whole window (W5). The game freezes no day any more (B3, T715, T729): its files stay as they are.
  */
 function Background() {
   useIctjGoalSync()
   useHouseholdSinceSeed()
-  useGameAdvance()
-  useGameCelebrations()
   return null
 }
 
@@ -366,13 +360,6 @@ function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) 
       </WindowBoundary>
       <WindowBoundary {...WINDOW_GUARDS.docking}>
         <DockingDialog />
-      </WindowBoundary>
-      <WindowBoundary {...WINDOW_GUARDS.celebration}>
-        <GameCelebrations />
-      </WindowBoundary>
-      {/* Days without the bank's data due to freeze (AP-14): asked before they freeze. */}
-      <WindowBoundary {...WINDOW_GUARDS.freeze}>
-        <FreezeQuestion />
       </WindowBoundary>
       <WindowBoundary {...WINDOW_GUARDS.tray}>
         <TrayStatus />

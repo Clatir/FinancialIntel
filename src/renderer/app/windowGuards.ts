@@ -5,7 +5,6 @@
  */
 import { closeDocking } from '../features/dock/state'
 import { api } from '../lib/api'
-import { dismissFreezeAsk, useCelebrations } from '../store/game'
 import { answerGuard, useGuard } from '../store/guard'
 import { setRemoteDialog } from '../store/remote'
 import { closeToast, setPalette, useUi } from '../store/ui'
@@ -16,10 +15,6 @@ export const WINDOW_GUARDS = {
   banners: { closed: 'Paski komunikatów nad ekranem ukryte' },
   palette: { closed: 'Paleta poleceń zamknięta', onClose: () => setPalette(false) },
   docking: { closed: 'Okno dokowania zamknięte', onClose: closeDocking },
-  // The promotion's screen shown first: the next one in the queue comes after it, as after „Zamknij”.
-  celebration: { closed: 'Okno awansu zamknięte', onClose: () => useCelebrations.setState((s) => ({ queue: s.queue.slice(1) })) },
-  // As the dialog's own close: the days keep waiting, no question again while the window lives.
-  freeze: { closed: 'Pytanie o dni bez danych z banku zamknięte', onClose: dismissFreezeAsk },
   // The icon's tooltip would go on saying an old number: cleared (a failed call – nothing more to do; R1 of G6), then drawn
   // again – the number said anew; given up, it stays cleared.
   tray: {

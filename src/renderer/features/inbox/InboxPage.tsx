@@ -32,7 +32,7 @@ const HINT: Partial<Record<InboxKind, string>> = {
   transfers:
     'Przelew między kontami budżetu to jedna operacja z obiema stronami. Przelewy zapisane dawniej jako osobne strony łączysz tutaj (z „Cofnij”); brakującą stronę zgłaszamy tylko po ostatnim potwierdzonym saldzie konta.',
   firewall:
-    'Dopłata do konta tradingowego, gdy osłony albo kadłub nie są pełne, łamie rozkaz firewall – czerwony alarm i poważne naruszenie w grze. „Potwierdź” mówi, że to Twoja decyzja (z „Cofnij”); naruszenie zostaje.',
+    'Dopłata do konta tradingowego, gdy bufor albo fundusz awaryjny nie są pełne, jest wbrew firewallowi – alert. „Potwierdź” mówi, że to Twoja decyzja (z „Cofnij”); alert zostaje.',
   advances:
     'Wpłaty zapisane jako zaliczka na przyszłość idą w całości do depozytu i nie spłacają długu – dawniej tak zapisywał się też wybór „reszta jako zaliczka” w imporcie. „Spłać” – najpierw wyrównają to, co osoba ma oddać, reszta zostanie zaliczką (z „Cofnij”); „zostaw” – zostają zaliczką i nie będą zgłaszane.',
   refunds: 'Zakupy finansowane pieniędzmi osłon, których domownik jeszcze nie oddał (Ustawienia → Domownicy).',

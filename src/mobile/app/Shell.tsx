@@ -41,7 +41,7 @@ import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
 import { CargoPage } from '@renderer/features/cargo/CargoPage'
 import { StarMapPage } from '@renderer/features/starmap/StarMapPage'
-import { PhoneBudgetSettings, PhoneCommand, PhoneGlyph, PhoneIntel, PhoneStartNote, PhoneTip } from './PhoneScreens'
+import { PhoneBudgetSettings, PhoneGlyph, PhoneIntel, PhoneStartNote, PhoneTip } from './PhoneScreens'
 import { NoticePlanner, installPlannedDue } from './notices'
 import { PhoneBackground } from './PhoneBackground'
 
@@ -50,7 +50,7 @@ type PhoneTab = 'main' | 'more' | 'settings'
 export const usePhoneTab = create<{ tab: PhoneTab; focus: string | null }>(() => ({ tab: 'main', focus: null }))
 
 /** The screens the phone has (the rest says it is on a computer). */
-type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo' | 'starmap' | 'command' | 'intel' | 'settings'
+type PhonePage = 'bridge' | 'operations' | 'inbox' | 'month' | 'radar' | 'cargo' | 'starmap' | 'intel' | 'settings'
 
 /** Another tab: the field being typed in saves first (the screen goes without a blur). */
 export function setPhoneTab(tab: PhoneTab): void {
@@ -137,7 +137,7 @@ function TopBar() {
       <div className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-[13px] font-semibold text-fg-strong">Financial Intel</span>
         <span className="truncate text-[11px] text-muted" data-testid="phone-ship">
-          okręt <span className="text-accent">{shipName}</span>
+          <span className="text-accent">{shipName}</span>
           {conflicts > 0 && <span className="text-down"> · konflikty: {conflicts}</span>}
         </span>
       </div>
@@ -165,7 +165,7 @@ const icon = (page: string) => PAGES.find((p) => p.page === page)?.icon(18)
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
   // The count Mostek reads (X-4, T694) – published by `PhoneInboxWatcher`.
   const reports = useInboxCount()
-  const more = tab !== 'main' || ['month', 'radar', 'cargo', 'starmap', 'command', 'intel', 'settings'].includes(page)
+  const more = tab !== 'main' || ['month', 'radar', 'cargo', 'starmap', 'intel', 'settings'].includes(page)
   return (
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
       <NavButton active={tab === 'main' && page === 'bridge'} onClick={goBridge} label="Mostek" icon={icon('bridge')} testId="phone-nav-bridge" />
@@ -192,7 +192,7 @@ function MoreItem({ onClick, label, sub, glyph, testId }: { onClick: () => void;
   )
 }
 
-/** „Więcej”: the month's plan, the radar, the hold, the star map, the command, the intelligence, the budget's settings, this phone's settings. */
+/** „Więcej”: the month's plan, the radar, the hold, the star map, the intelligence, the budget's settings, this phone's settings (no Dowództwo – B3, T728). */
 function MoreScreen() {
   return (
     <div className="flex flex-col" data-testid="phone-more">
@@ -200,9 +200,8 @@ function MoreScreen() {
       <MoreItem onClick={() => goPage('radar')} label="Radar" sub="90 dni, pożyczki, boje, salda kont" glyph={icon('radar')} testId="phone-more-radar" />
       <MoreItem onClick={() => goPage('cargo')} label="Ładownia" sub="stałe koszty, linia zanurzenia, zbiorniki" glyph={icon('cargo')} testId="phone-more-cargo" />
       <MoreItem onClick={() => goPage('starmap')} label="Mapa gwiezdna" sub="cele, kolejność, ETA" glyph={icon('starmap')} testId="phone-more-starmap" />
-      <MoreItem onClick={() => goPage('command')} label="Dowództwo" sub="stopień, seria, misja, rozkazy" glyph={icon('command')} testId="phone-more-command" />
       <MoreItem onClick={() => goPage('intel')} label="Wywiad" sub="krzywa majątku, wydatki, prognozy" glyph={icon('intel')} testId="phone-more-intel" />
-      <MoreItem onClick={() => goPage('settings')} label="Ustawienia" sub="okręt, konta, kategorie, warstwy, domownicy" glyph={<IconGear size={18} />} testId="phone-more-budget-settings" />
+      <MoreItem onClick={() => goPage('settings')} label="Ustawienia" sub="nazwa, konta, kategorie, rezerwy i limity, domownicy" glyph={<IconGear size={18} />} testId="phone-more-budget-settings" />
       <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, konto, powiadomienia" glyph={<PhoneGlyph size={18} />} testId="phone-nav-settings" />
     </div>
   )
@@ -314,8 +313,6 @@ export function Shell() {
       <CargoPage />
     ) : route.page === 'starmap' ? (
       <StarMapPage />
-    ) : route.page === 'command' ? (
-      <PhoneCommand />
     ) : route.page === 'intel' ? (
       <PhoneIntel />
     ) : route.page === 'settings' ? (

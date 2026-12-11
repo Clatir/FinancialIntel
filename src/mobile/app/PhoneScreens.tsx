@@ -1,12 +1,11 @@
 /**
- * The phone's command screens (iE, IP18–IP22): Dowództwo, Wywiad and the budget's Ustawienia as the computers' screens in
+ * The phone's command screens (iE, IP18–IP22): Wywiad and the budget's Ustawienia as the computers' screens in
  * one column (`CompactContext`), under the finger's rules of the whole phone window (`html[data-phone]` in `phone.css`: 44 pt targets). The start of the budget (IP21) is not here – it is the computer's: the wizard's
  * route says so. Ustawienia hold the budget's own tabs only (fi.json: the ship, the accounts, the categories, the layers
  * and the orders, the household); the folder, the backups, ICTTJ's program, the import's rules, the tray and the updates
  * are of a computer, this phone's own settings – ICTTJ's folder on OneDrive too (1.24.0, IP15) – are „Telefon” in „Więcej”.
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { CommandPage } from '@renderer/features/command/CommandPage'
 import { IntelPage } from '@renderer/features/intel/IntelPage'
 import { AccountsTab } from '@renderer/features/settings/AccountsTab'
 import { CategoriesTab } from '@renderer/features/settings/CategoriesTab'
@@ -74,30 +73,28 @@ export function PhoneTip({ children }: { children: ReactNode }) {
   )
 }
 
-export const PhoneCommand = () => <CommandPage />
-
 export const PhoneIntel = () => <IntelPage />
 
 /** The budget's tabs of Ustawienia the phone has, in the computers' order and names. */
 export const PHONE_SETTINGS_TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = SETTINGS_TABS.filter((t) => ['general', 'accounts', 'categories', 'layers', 'household'].includes(t.id))
 
-/** The ship's name – Ustawienia → Okręt (the computer's tab holds only this field). */
+/** The budget's name (`shipName`) – Ustawienia → Ogólne (the computer's tab holds only this field; B3, T735). */
 function ShipTab() {
   const shipName = useData((s) => s.fi?.settings.shipName ?? DEFAULT_SHIP_NAME)
   return (
-    <Panel title="Okręt">
+    <Panel title="Nazwa budżetu">
       <div className="flex flex-col gap-2">
-        <Field label="Nazwa okrętu">
+        <Field label="Nazwa budżetu">
           <NameInput
             value={shipName}
             maxLength={40}
-            emptyMessage="Okręt musi mieć nazwę."
+            emptyMessage="Budżet musi mieć nazwę."
             onChange={(name) => updateSettings((f) => ({ ...f, settings: { ...f.settings, shipName: name } }))}
-            aria-label="Nazwa okrętu"
+            aria-label="Nazwa budżetu"
             data-testid="ship-name-input"
           />
         </Field>
-        <p className="text-[11.5px] text-muted">Widać ją u góry i na mostku. Wspólna dla wszystkich Twoich urządzeń (zapisana w fi.json).</p>
+        <p className="text-[11.5px] text-muted">Widać ją u góry i na Pulpicie. Wspólna dla wszystkich Twoich urządzeń (zapisana w fi.json).</p>
       </div>
     </Panel>
   )

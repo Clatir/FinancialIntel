@@ -41,7 +41,7 @@ describe('różnice pól', () => {
 
   it('etykiety i wartości po polsku', () => {
     expect(fieldLabel(['note'])).toBe('Notatka')
-    expect(fieldLabel(['settings', 'shipName'])).toBe('Nazwa okrętu')
+    expect(fieldLabel(['settings', 'shipName'])).toBe('Nazwa budżetu')
     expect(fieldLabel(['settings', 'sync', 'remoteChanges'])).toBe('Zmiany z drugiego komputera')
     expect(fieldLabel(['settings', 'layoutPresets', '#x', 'name'])).toBe('Zapisane układy – nazwa')
     expect(fieldLabel(['settings', 'accounts'])).toBe('Konta')

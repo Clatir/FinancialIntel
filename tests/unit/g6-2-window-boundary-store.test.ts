@@ -15,7 +15,6 @@ const { WINDOW_GUARDS } = await import('../../src/renderer/app/windowGuards')
 const ui = await import('../../src/renderer/store/ui')
 const dock = await import('../../src/renderer/features/dock/state')
 const { walletOperation } = await import('../../src/renderer/features/dock/actions')
-const game = await import('../../src/renderer/store/game')
 const remote = await import('../../src/renderer/store/remote')
 const guard = await import('../../src/renderer/store/guard')
 const { isConflictBinError, errorMessage } = await import('../../src/renderer/lib/api')
@@ -207,14 +206,6 @@ describe('R2-4: błąd widoku w globalnym oknie zamyka to okno, reszta aplikacji
     dock.openDocking('k')
     WINDOW_GUARDS.docking.onClose()
     expect(dock.useDocking.getState().key).toBeNull()
-    const big = { key: 'a', kind: 'rank', change: 'up' } as never
-    const next = { key: 'b', kind: 'rank', change: 'up' } as never
-    game.useCelebrations.setState({ queue: [big, next] })
-    WINDOW_GUARDS.celebration.onClose()
-    expect(game.useCelebrations.getState().queue).toEqual([next])
-    game.useFreezeAsk.setState({ ask: { key: 'k1', late: [] } as never, dismissed: null })
-    WINDOW_GUARDS.freeze.onClose()
-    expect(game.useFreezeAsk.getState().dismissed).toBe('k1')
     remote.setRemoteDialog(true)
     WINDOW_GUARDS.remote.onClose()
     expect(remote.useRemote.getState().open).toBe(false)
@@ -255,16 +246,19 @@ describe('R2-4: błąd widoku w globalnym oknie zamyka to okno, reszta aplikacji
     ])
   })
 
-  it('R2 G6: część bez własnego porzucenia porzuca jak zamknięcie (awans: następny z kolejki zdjęty, i to mówi toast)', () => {
-    const big = { key: 'a', kind: 'rank', change: 'up' } as never
-    const next = { key: 'b', kind: 'rank', change: 'up' } as never
-    game.useCelebrations.setState({ queue: [big, next] })
-    const c = mounted({ ...WINDOW_GUARDS.celebration, children: null })
+  it('R2 G6: część bez własnego porzucenia porzuca jak zamknięcie (zmiany z drugiego komputera: okno otwarte znowu – zamknięte, i to mówi toast)', () => {
+    // Before B3 (T729) the game's celebration was the example here; the window of the changes has no give-up of its own either.
+    remote.setRemoteDialog(true)
+    const c = mounted({ ...WINDOW_GUARDS.remote, children: null })
     fails(c, new Error('boom'))
-    expect(game.useCelebrations.getState().queue).toEqual([next])
+    expect(remote.useRemote.getState().open).toBe(false)
+    remote.setRemoteDialog(true)
     fails(c, new Error('boom'))
-    expect(game.useCelebrations.getState().queue).toEqual([])
-    expect(toasts().map(([, t]) => t)).toEqual([closedText('Okno awansu zamknięte', 'boom'), gaveUpText('Okno awansu zamknięte', 'boom')])
+    expect(remote.useRemote.getState().open).toBe(false)
+    expect(toasts().map(([, t]) => t)).toEqual([
+      closedText('Okno zmian z drugiego komputera zamknięte', 'boom'),
+      gaveUpText('Okno zmian z drugiego komputera zamknięte', 'boom')
+    ])
   })
 
   it('R2 G6: część pada w efekcie przy każdym rysowaniu (zasobnik) – drugi raz porzucona i schowana, bez pętli zamknięć i toastów', () => {

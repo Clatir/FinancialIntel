@@ -119,7 +119,7 @@ export function RecoverDialog({ backup, label, onClose, onFolder }: { backup: Ba
               <label className="flex items-center gap-2 border-b border-line/60 py-1" data-testid="recover-settings">
                 <input type="checkbox" checked={settings} onChange={(e) => setSettings(e.currentTarget.checked)} />
                 <span className="text-fg-strong">Ustawienia</span>
-                <span className="text-muted">– inne niż w kopii (konta, kategorie, reguły importu, warstwy, rozkazy, domownicy)</span>
+                <span className="text-muted">– inne niż w kopii (konta, kategorie, reguły importu, warstwy budżetu, limity, domownicy)</span>
               </label>
             )}
             {items.slice(0, shown).map((i) => (

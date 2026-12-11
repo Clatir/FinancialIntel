@@ -19,7 +19,7 @@ test('Ustawienia: grupy, pamięć ostatniej zakładki, tryb scalania w „Folder
     await expect(page.getByTestId('settings-group-budget').getByTestId('settings-tab-general')).toBeVisible()
     await expect(page.getByTestId('settings-group-machine').getByTestId('settings-tab-notify')).toBeVisible()
     await expect(page.getByTestId('settings-group-data').getByTestId('settings-tab-folder')).toBeVisible()
-    // The first time: „Okręt”, and the mode is not there any more.
+    // The first time: „Ogólne”, and the mode is not there any more.
     await expect(page.getByTestId('ship-name-input')).toBeVisible()
     await expect(page.getByTestId('settings-two-computers')).toHaveCount(0)
 
@@ -80,7 +80,7 @@ test('powiadomienia: grupy, „włączone N z 20”, włącz / wyłącz wszystki
     await expect(count).toHaveText('włączone 20 z 20')
 
     await page.getByTestId('notify-quiet-link').click()
-    await expect(page.getByTestId('settings-game')).toBeVisible()
+    await expect(page.getByTestId('settings-limits')).toBeVisible()
     expect(errors).toEqual([])
   } finally {
     await app.close()
@@ -99,7 +99,7 @@ test('pierwszy start na drugim komputerze: budżet z OneDrive znaleziony – „
     await expect(button).toHaveAttribute('data-found', 'yes')
     await button.click()
     await expect(page.getByTestId('page-bridge')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Z drugiego komputera')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Z drugiego komputera')
     expect(errors).toEqual([])
   } finally {
     await app.close()

@@ -4,7 +4,7 @@ import { countLabel, salariesText } from '@shared/format'
 import { HIDE_IDLE_CHOICES, SOUND_KINDS, SOUND_LABEL, ZOOM_MAX, ZOOM_MIN, shortcutLabel } from '@shared/machine'
 import { briefingAt, eveningAt } from '@shared/notify'
 import { BRIEFING_FROM } from '@shared/notifyPlan'
-import type { GameSettings, LayersSettings, Orders } from '@shared/schema'
+import type { LayersSettings, Orders } from '@shared/schema'
 import { api } from '../../lib/api'
 import { playSound } from '../../lib/sounds'
 import { updateSettings, useData, useFolderLocked } from '../../store/data'
@@ -22,10 +22,13 @@ type LayersPatch = Partial<Pick<LayersSettings, 'shieldSalaries' | 'hullMonths' 
 /** The preview counts a typed target once it stays this long (the whole history runs again – never on each key). */
 const PREVIEW_SETTLE_MS = 300
 
-/** „Osłony 13 000,00 → 6 500,00 zł” – a line of the layers' effect (the hidden amounts mask it). */
+/** „Bufor płynności 13 000,00 → 6 500,00 zł” – a line of the layers' effect (the hidden amounts mask it). */
 const effectText = (l: LayersLine) => `${l.label} ${l.before == null ? '—' : plnText(l.before)} → ${l.after == null ? '—' : `${plnText(l.after)} zł`}`
 
-/** Ustawienia → Warstwy i rozkazy (fi.json – the same on every computer): the layers' targets and the orders. */
+/**
+ * Ustawienia → Rezerwy i limity (fi.json – the same on every computer; B3, T731): the layers' targets, and the orders as
+ * „Limity i ostrzeżenia”. The game's own thresholds (promotion, demotion, mission) are gone with the game (T730).
+ */
 export function LayersTab() {
   const fi = useData((s) => s.fi)
   const readOnly = useFolderLocked()
@@ -47,16 +50,16 @@ export function LayersTab() {
     updateSettings((f) => ({ ...f, settings: { ...f.settings, layers: { ...f.settings.layers, ...p } } }))
     const lines = before && after ? layersEffect(before, after).filter((l) => !l.label.startsWith('Cel ')) : []
     if (lines.length)
-      toast(`Cele warstw zmienione: ${lines.map(effectText).join(', ')}.`, 'info', 10000, {
+      toast(`Cele warstw budżetu zmienione: ${lines.map(effectText).join(', ')}.`, 'info', 10000, {
         label: 'Cofnij',
         run: () => updateSettings((f) => ({ ...f, settings: { ...f.settings, layers: { ...f.settings.layers, ...was } } }))
       })
   }
   return (
     <fieldset disabled={readOnly} className="flex flex-col gap-3">
-      <Panel title="Warstwy okrętu">
+      <Panel title="Warstwy budżetu">
         <div className="flex flex-col gap-2 text-[12px]">
-          <Field label="Osłony – cel" labelWidth={200} hint="Bufor na pensje: tyle pensji.">
+          <Field label="Bufor płynności – cel" labelWidth={200} hint="Pieniądze na pensję od siebie na kolejne miesiące: tyle pensji.">
             <NumberField
               className="w-[80px]"
               value={layers.shieldSalaries}
@@ -65,13 +68,13 @@ export function LayersTab() {
               commitOnBlur
               isValid={(v) => v != null && v >= 1 && v <= 24 && v >= orders.minShieldSalaries}
               onChange={(v) => v != null && setLayers({ shieldSalaries: v })}
-              onReject={(v) => toast(v != null && v >= 1 && v < orders.minShieldSalaries ? `Cel osłon nie może być mniejszy niż minimalne osłony (${salariesText(orders.minShieldSalaries)}) – najpierw zmniejsz minimum.` : 'Cel osłon to od 1 do 24 pensji – zostaje poprzedni.', 'error', 6000)}
+              onReject={(v) => toast(v != null && v >= 1 && v < orders.minShieldSalaries ? `Cel bufora nie może być mniejszy niż minimalny bufor (${salariesText(orders.minShieldSalaries)}) – najpierw zmniejsz minimum.` : 'Cel bufora to od 1 do 24 pensji – zostaje poprzedni.', 'error', 6000)}
               onDraft={(v) => setDraft((d) => ({ ...d, shieldSalaries: v }))}
-              aria-label="Osłony w pensjach"
+              aria-label="Bufor płynności w pensjach"
               data-testid="layers-shields"
             />
           </Field>
-          <Field label="Kadłub – cel" labelWidth={200} hint="Fundusz awaryjny: tyle miesięcy średnich kosztów netto.">
+          <Field label="Fundusz awaryjny – cel" labelWidth={200} hint="Na nieprzewidziane: tyle miesięcy średnich kosztów netto.">
             <NumberField
               className="w-[80px]"
               value={layers.hullMonths}
@@ -82,7 +85,7 @@ export function LayersTab() {
               isValid={(v) => v != null && v >= 1 && v <= 36}
               onChange={(v) => v != null && setLayers({ hullMonths: v })}
               onDraft={(v) => setDraft((d) => ({ ...d, hullMonths: v }))}
-              aria-label="Kadłub w miesiącach"
+              aria-label="Fundusz awaryjny w miesiącach"
               data-testid="layers-hull"
             />
           </Field>
@@ -92,12 +95,10 @@ export function LayersTab() {
           <LayersPreview shieldSalaries={draft.shieldSalaries ?? layers.shieldSalaries} hullMonths={draft.hullMonths ?? layers.hullMonths} saved={layers} />
         </div>
       </Panel>
-      <Panel title="Rozkazy">
+      {/* The orders as limits and warnings (D113, T731): their warnings come from the budget (the briefing, the
+          notifications, the quiet hours' question) – never from the game, which is gone. */}
+      <Panel title="Limity i ostrzeżenia" testId="settings-limits">
         <OrdersFields labelWidth={200} />
-      </Panel>
-      {/* The orders and the game's thresholds only here (D84 C9, D99 pkt 7): Dowództwo reads them. */}
-      <Panel title="Progi gry" testId="settings-game">
-        <GameFields labelWidth={200} />
       </Panel>
     </fieldset>
   )
@@ -154,8 +155,10 @@ function LayersPreview({ shieldSalaries, hullMonths, saved }: { shieldSalaries: 
 }
 
 /**
- * The orders' fields (fi.json): only in Ustawienia → Warstwy i rozkazy (D84 C9, D99 pkt 7 – Dowództwo reads them).
- * Disabled by the fieldset around them in a folder only to read.
+ * The orders' fields (fi.json) as „Limity i ostrzeżenia” – only in Ustawienia → Rezerwy i limity (D84 C9, D99 pkt 7,
+ * B3 – T731): the daily allowance (counted, said), the buffer's minimum, the fixed costs' limit, the quiet hours, the
+ * question „plan czy impuls?”, the firewall and the envelope's alert. Disabled by the fieldset around them in a folder
+ * only to read.
  */
 export function OrdersFields({ labelWidth }: { labelWidth: number }) {
   const settings = useData((s) => s.fi?.settings ?? null)
@@ -164,10 +167,18 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
   const setOrders = (p: Partial<Orders>) => updateSettings((f) => ({ ...f, settings: { ...f.settings, orders: { ...f.settings.orders, ...p } } }))
   return (
     <div className="flex flex-col gap-2 text-[12px]">
+      {/* What the daily allowance is (N29, AP-13 – T371, T392): counted by the budget, nothing to set – said here, where
+          Dowództwo said it before. */}
+      <Field label="Dzienny przydział" labelWidth={labelWidth}>
+        <span className="text-[11.5px] text-muted" data-testid="orders-daily">
+          Przydział dnia = koperty codzienne, które zostały, ÷ dni do końca miesiąca (z dziś). Na dziś = przydział − wydane dziś, ale nie więcej niż zostało budżetu
+          miesiąca (przy pensji częściowej mniej, nawet 0,00 zł). Wydatki dnia ponad przydział – ostrzeżenie, kolejne dni dostaną mniej.
+        </span>
+      </Field>
       <Field
-        label="Minimalne osłony (pensje)"
+        label="Minimalny bufor (pensje)"
         labelWidth={labelWidth}
-        hint={orders.minShieldSalaries > layers.shieldSalaries - 1 ? 'Minimum blisko celu osłon – po każdej pensji osłony mogą spaść poniżej minimum (alarm, Bearish).' : undefined}
+        hint={orders.minShieldSalaries > layers.shieldSalaries - 1 ? 'Minimum blisko celu bufora – po każdej pensji bufor może spaść poniżej minimum (alert, Bearish).' : 'Bufor płynności poniżej tego minimum – alert.'}
       >
         <NumberField
           className="w-[80px]"
@@ -177,15 +188,15 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
           commitOnBlur
           isValid={(v) => v != null && v >= 0 && v <= 24 && v <= layers.shieldSalaries}
           onChange={(v) => v != null && setOrders({ minShieldSalaries: v })}
-          onReject={(v) => toast(v != null && v > layers.shieldSalaries ? `Minimalne osłony nie mogą przekraczać celu osłon (${salariesText(layers.shieldSalaries)}) – zostaje poprzednie.` : 'Minimalne osłony to od 0 do 24 pensji – zostaje poprzednie.', 'error', 6000)}
-          aria-label="Minimalne osłony"
+          onReject={(v) => toast(v != null && v > layers.shieldSalaries ? `Minimalny bufor nie może przekraczać celu bufora (${salariesText(layers.shieldSalaries)}) – zostaje poprzedni.` : 'Minimalny bufor to od 0 do 24 pensji – zostaje poprzedni.', 'error', 6000)}
+          aria-label="Minimalny bufor"
           data-testid="orders-min-shields"
         />
       </Field>
-      <Field label="Linia zanurzenia (% pensji)" labelWidth={labelWidth}>
-        <NumberField className="w-[80px]" value={orders.cargoLimitPct} decimals={0} step={5} commitOnBlur isValid={(v) => v != null && v >= 1 && v <= 100} onChange={(v) => v != null && setOrders({ cargoLimitPct: v })} aria-label="Linia zanurzenia" data-testid="orders-cargo" />
+      <Field label="Limit stałych kosztów (% pensji)" labelWidth={labelWidth} hint="Stałe koszty ponad ten udział w pensji – ostrzeżenie.">
+        <NumberField className="w-[80px]" value={orders.cargoLimitPct} decimals={0} step={5} commitOnBlur isValid={(v) => v != null && v >= 1 && v <= 100} onChange={(v) => v != null && setOrders({ cargoLimitPct: v })} aria-label="Limit stałych kosztów" data-testid="orders-cargo" />
       </Field>
-      <Field label="Cisza nocna" labelWidth={labelWidth} hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu.">
+      <Field label="Cisza nocna" labelWidth={labelWidth} hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu; w tym oknie nie ma też powiadomień.">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <TimeField className="w-[70px]" value={orders.quietHours.from} onChange={(from) => from && setOrders({ quietHours: { ...orders.quietHours, from } })} aria-label="Cisza od" />
@@ -200,100 +211,62 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
           )}
         </div>
       </Field>
-      <Field label="Dziennik kapitański od kwoty" labelWidth={labelWidth} hint="„Plan czy impuls?” od tej kwoty; 0 albo puste – dziennik nie pyta.">
+      <Field label="„Plan czy impuls?” od kwoty" labelWidth={labelWidth} hint="Od tej kwoty zakup pyta: plan czy impuls; 0 albo puste – bez pytania.">
         <AmountField className="w-[120px]" value={orders.impulseThreshold} onChange={(v) => setOrders({ impulseThreshold: v ?? 0 })} aria-label="Próg dziennika" />
       </Field>
-      <Toggle checked={orders.firewall} onChange={(firewall) => setOrders({ firewall })} label="Firewall: dopłata do XTB tylko z „wolnego do decyzji”, gdy osłony i kadłub są pełne" data-testid="orders-firewall" />
-      {/* DW.12 (AP-17): switched off, nothing checks a top-up – said here, on the bridge and in the briefing. */}
+      <EnvelopeAlertField labelWidth={labelWidth} />
+      <Toggle checked={orders.firewall} onChange={(firewall) => setOrders({ firewall })} label="Firewall: dopłata do XTB tylko z „wolnego do decyzji”, gdy bufor płynności i fundusz awaryjny są pełne" data-testid="orders-firewall" />
+      {/* DW.12 (AP-17): switched off, nothing checks a top-up – said here, on Pulpit and in the day's summary. */}
       {orders.firewall ? (
-        <p className="text-[11px] text-muted">Kadłub od 99 % celu liczy się jako pełny – cel rośnie ze średnimi kosztami.</p>
+        <p className="text-[11px] text-muted">Dopłata do XTB, gdy bufor albo fundusz awaryjny nie są pełne – alert. Fundusz awaryjny od 99 % celu liczy się jako pełny – cel rośnie ze średnimi kosztami.</p>
       ) : (
         <p className="text-[11.5px] text-accent" data-testid="orders-firewall-off">
-          Firewall wyłączony – dopłaty do XTB nie są sprawdzane: bez czerwonego alarmu i bez naruszenia w grze, choćby osłony albo kadłub nie były pełne.
+          Firewall wyłączony – dopłaty do XTB nie są sprawdzane: bez alertu, choćby bufor albo fundusz awaryjny nie były pełne.
         </p>
       )}
     </div>
   )
 }
 
-type Threshold = 'promoteDays' | 'windowDays' | 'seriousEnvelopePct' | 'demoteSerious' | 'missionDays'
+/** The envelope alert's limits (`settings.game.seriousEnvelopePct` – the record's field as it was, T730). */
+const ALERT_PCT = { min: 0, max: 500 } as const
 
-/** The game's thresholds (fi.json): their limits, and why a value is refused (AP-15 – never back without a word, DW sp. 5). */
-const THRESHOLDS: Record<Threshold, { min: number; max: number; what: string }> = {
-  promoteDays: { min: 1, max: 366, what: 'Dni zgodnych do awansu' },
-  windowDays: { min: 1, max: 366, what: 'Okno awansu' },
-  seriousEnvelopePct: { min: 0, max: 500, what: 'Próg poważnego przekroczenia koperty' },
-  demoteSerious: { min: 1, max: 31, what: 'Degradacja' },
-  missionDays: { min: 0, max: 30, what: 'Dni za wykonaną misję' }
+/** Why an envelope alert's threshold typed is refused – the previous one stays (AP-15 – never back without a word). */
+export function envelopeAlertRefusal(v: number | null): string {
+  if (v == null) return 'Alert koperty: pole nie może być puste – zostaje poprzednia wartość.'
+  if (!Number.isInteger(v)) return 'Alert koperty: tylko liczby całkowite – zostaje poprzednia wartość.'
+  return `Alert koperty: od ${ALERT_PCT.min} do ${ALERT_PCT.max} % – zostaje poprzednia wartość.`
 }
 
-/** Why a threshold typed is refused – the previous one stays. */
-export function thresholdRefusal(key: Threshold, v: number | null, game: Pick<GameSettings, 'promoteDays' | 'windowDays'>): string {
-  const t = THRESHOLDS[key]
-  if (v == null) return `${t.what}: pole nie może być puste – zostaje poprzednia wartość.`
-  if (!Number.isInteger(v)) return `${t.what}: tylko liczby całkowite – zostaje poprzednia wartość.`
-  if (v < t.min || v > t.max) return `${t.what}: od ${t.min} do ${t.max} – zostaje poprzednia wartość.`
-  if (key === 'promoteDays' && v > game.windowDays) return `Dni zgodnych do awansu nie może być więcej niż dni okna (${game.windowDays}) – zostaje poprzednia wartość.`
-  if (key === 'windowDays' && v < game.promoteDays) return `Okno awansu nie może być krótsze niż dni zgodnych do awansu (${game.promoteDays}) – zostaje poprzednia wartość.`
-  return `${t.what}: wartość odrzucona – zostaje poprzednia.`
-}
-
-/** A threshold the game takes (the same rules as its refusal). */
-const thresholdOk = (key: Threshold, v: number | null, game: Pick<GameSettings, 'promoteDays' | 'windowDays'>) =>
-  v != null && Number.isInteger(v) && v >= THRESHOLDS[key].min && v <= THRESHOLDS[key].max && (key !== 'promoteDays' || v <= game.windowDays) && (key !== 'windowDays' || v >= game.promoteDays)
+const envelopeAlertOk = (v: number | null): v is number => v != null && Number.isInteger(v) && v >= ALERT_PCT.min && v <= ALERT_PCT.max
 
 /**
- * The game's thresholds (fi.json): only in Ustawienia → Warstwy i rozkazy since AP-16 (D84 C9 – Dowództwo reads them).
- * Disabled by the fieldset around them in a folder only to read.
+ * An envelope's alert (N102, T730): a planned envelope over its limit is a warning, over this share above it – an alert
+ * (the budget's red, the notification's „ponad próg alertu”). The one of the game's thresholds the budget reads – kept
+ * where the game was, in `settings.game` (no field moved, no migration).
  */
-function GameFields({ labelWidth }: { labelWidth: number }) {
-  const game = useData((s) => s.fi?.settings.game ?? null)
-  if (!game) return null
-  const setGame = (patch: Partial<GameSettings>) => updateSettings((f) => ({ ...f, settings: { ...f.settings, game: { ...f.settings.game, ...patch } } }))
-  const field = (key: Threshold, testId: string) => (
-    <NumberField
-      className="h-[24px] w-[64px]"
-      value={game[key]}
-      decimals={0}
-      step={1}
-      commitOnBlur
-      isValid={(v) => thresholdOk(key, v, game)}
-      onChange={(v) => v != null && setGame({ [key]: v })}
-      onReject={(v) => toast(thresholdRefusal(key, v, game), 'error', 6000)}
-      aria-label={testId}
-      data-testid={testId}
-    />
-  )
+function EnvelopeAlertField({ labelWidth }: { labelWidth: number }) {
+  const pct = useData((s) => s.fi?.settings.game.seriousEnvelopePct ?? null)
+  if (pct == null) return null
+  const setPct = (seriousEnvelopePct: number) => updateSettings((f) => ({ ...f, settings: { ...f.settings, game: { ...f.settings.game, seriousEnvelopePct } } }))
   return (
-    <div className="flex flex-col gap-2 text-[12px]">
-      <Field label="Awans: dni zgodnych" labelWidth={labelWidth}>
-        <div className="flex items-center gap-2">
-          {field('promoteDays', 'game-promote-days')}
-          <span className="text-muted">w ostatnich</span>
-          {field('windowDays', 'game-window-days')}
-          <span className="text-muted">dniach</span>
-        </div>
-      </Field>
-      <Field label="Koperta poważnie ponad" labelWidth={labelWidth}>
-        <div className="flex items-center gap-2">
-          {field('seriousEnvelopePct', 'game-serious-pct')}
-          <span className="text-muted">% limitu</span>
-        </div>
-      </Field>
-      <Field label="Degradacja po" labelWidth={labelWidth}>
-        <div className="flex items-center gap-2">
-          {field('demoteSerious', 'game-demote')}
-          <span className="text-muted">poważnych w miesiącu</span>
-        </div>
-      </Field>
-      <Field label="Wykonana misja" labelWidth={labelWidth}>
-        <div className="flex items-center gap-2">
-          {field('missionDays', 'game-mission-days')}
-          <span className="text-muted">dni zgodnych</span>
-        </div>
-      </Field>
-      <span className="text-[11px] text-dim">Progi działają od kolejnych zamrożonych dni – zamrożone oceny i awanse zostają.</span>
-    </div>
+    <Field label="Alert koperty od" labelWidth={labelWidth} hint="Koperta planowa ponad limit – ostrzeżenie; ponad limit o więcej niż ten próg – alert.">
+      <div className="flex items-center gap-2">
+        <NumberField
+          className="h-[24px] w-[64px]"
+          value={pct}
+          decimals={0}
+          step={1}
+          commitOnBlur
+          isValid={envelopeAlertOk}
+          onChange={(v) => envelopeAlertOk(v) && setPct(v)}
+          onReject={(v) => toast(envelopeAlertRefusal(v), 'error', 6000)}
+          aria-label="Alert koperty od (% ponad limit)"
+          data-testid="game-serious-pct"
+        />
+        <span className="text-muted">% ponad limit</span>
+      </div>
+    </Field>
   )
 }
 
@@ -496,7 +469,7 @@ export function NotifyTab() {
               </span>{' '}
               (wspólna dla budżetu).{' '}
               <button type="button" className="text-accent hover:underline" onClick={() => navigate({ page: 'settings', tab: 'layers' })} data-testid="notify-quiet-link">
-                Zmień w Warstwy i rozkazy ›
+                Zmień w Rezerwy i limity ›
               </button>
             </p>
           )}
@@ -523,7 +496,7 @@ export function NotifyTab() {
                         className="input h-[24px] w-[260px]"
                         value={n.briefingTime ? 'time' : 'open'}
                         onChange={(e) => void setMachinePrefs({ notify: { ...n, briefingTime: e.currentTarget.value === 'time' ? BRIEFING_FROM : null } })}
-                        aria-label="Kiedy odprawa poranna"
+                        aria-label="Kiedy poranne podsumowanie dnia"
                         data-testid="notify-briefing-when"
                       >
                         <option value="open">przy pierwszym otwarciu okna po ciszy nocnej</option>
@@ -531,7 +504,7 @@ export function NotifyTab() {
                       </select>
                     )}
                     {key === 'briefing' && n.briefingTime && (
-                      <TimeField className="w-[70px]" value={n.briefingTime} onChange={(briefingTime) => briefingTime && void setMachinePrefs({ notify: { ...n, briefingTime } })} aria-label="Godzina odprawy porannej" data-testid="notify-briefing-time" />
+                      <TimeField className="w-[70px]" value={n.briefingTime} onChange={(briefingTime) => briefingTime && void setMachinePrefs({ notify: { ...n, briefingTime } })} aria-label="Godzina porannego podsumowania dnia" data-testid="notify-briefing-time" />
                     )}
                     {key === 'briefing' && briefingShift && quiet && (
                       <span className="text-[11px] text-accent" data-testid="notify-briefing-quiet">
@@ -559,7 +532,8 @@ export function NotifyTab() {
           <Field label="Głośność" labelWidth={120}>
             <VolumeSlider />
           </Field>
-          {SOUND_KINDS.map((k) => (
+          {/* The promotion's fanfare is gone with the game (B3, T733): its switch stays in config.json, unshown. */}
+          {SOUND_KINDS.filter((k) => k !== 'promotion').map((k) => (
             <div key={k} className="flex items-center gap-2">
               <Toggle checked={s.events[k]} onChange={(on) => void setMachinePrefs({ sounds: { ...s, events: { ...s.events, [k]: on } } })} label={SOUND_LABEL[k]} />
               <button className="btn btn-ghost h-[22px] px-1.5 text-[11px]" onClick={() => playSound(k, true)} title="Odsłuchaj">

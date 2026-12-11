@@ -17,15 +17,16 @@ type Gender = 'm' | 'f' | 'n'
 /** A collection's records in the summary: the noun (1 / 2–4 / 5+) and its gender – the participle that follows agrees. */
 const NOUN: Record<Collection, { forms: [string, string, string]; gender: Gender }> = {
   transactions: { forms: ['operacja', 'operacje', 'operacji'], gender: 'f' },
-  containers: { forms: ['kontener', 'kontenery', 'kontenerów'], gender: 'm' },
+  containers: { forms: ['stała opłata', 'stałe opłaty', 'stałych opłat'], gender: 'f' },
   goals: { forms: ['cel', 'cele', 'celów'], gender: 'm' },
   months: { forms: ['plan miesiąca', 'plany miesięcy', 'planów miesięcy'], gender: 'm' },
-  dockings: { forms: ['dokowanie', 'dokowania', 'dokowań'], gender: 'n' },
+  dockings: { forms: ['podział wpływu', 'podziały wpływów', 'podziałów wpływów'], gender: 'm' },
   loans: { forms: ['pożyczka', 'pożyczki', 'pożyczek'], gender: 'f' },
   balances: { forms: ['saldo', 'salda', 'sald'], gender: 'n' },
-  game: { forms: ['miesiąc gry', 'miesiące gry', 'miesięcy gry'], gender: 'm' },
+  // The game's months (an earlier version's – B3, T734): still in the folder and in its backups.
+  game: { forms: ['miesiąc wyłączonej gry', 'miesiące wyłączonej gry', 'miesięcy wyłączonej gry'], gender: 'm' },
   imports: { forms: ['import', 'importy', 'importów'], gender: 'm' },
-  scheduled: { forms: ['boja', 'boje', 'boi'], gender: 'f' }
+  scheduled: { forms: ['pozycja planowana', 'pozycje planowane', 'pozycji planowanych'], gender: 'f' }
 }
 
 /** „3 operacje”, „1 plan miesiąca”. */

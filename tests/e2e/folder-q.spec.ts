@@ -129,7 +129,7 @@ test('uszkodzony fi.json (1.6.5, B109): ekran folderu mówi, co się stało, „
     await expect(page.getByTestId('setup-message')).toContainText('fi.json')
     await page.getByTestId('repair-settings').click()
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Orzeł')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Orzeł')
     // The broken file kept for a look – in Synchronizacja.
     expect(readdirSync(dataDir).some((n) => /^fi-uszkodzona-.*\.json$/.test(n))).toBe(true)
     expect(errors.filter((e) => !/fi\.json/.test(e))).toEqual([])

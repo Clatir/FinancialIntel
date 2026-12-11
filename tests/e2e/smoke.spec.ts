@@ -18,7 +18,7 @@ test('pierwsze uruchomienie: propozycja folderu, fi.json, menu boczne i puste ek
 
     await expect(page.getByTestId('side-menu')).toBeVisible()
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Flagowiec')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Flagowiec')
     const dir = join(userData, '..', 'OneDrive', 'FinancialIntel')
     const fi = JSON.parse(await fs.readFile(join(dir, 'fi.json'), 'utf8'))
     expect(fi.schemaVersion).toBe(1)
@@ -35,7 +35,7 @@ test('pierwsze uruchomienie: propozycja folderu, fi.json, menu boczne i puste ek
     await page.getByTestId('nav-import').click()
     await expect(page.getByTestId('page-import')).toBeVisible()
     // Plan miesiąca and Ładownia are real screens from E3.
-    for (const page_ of ['month', 'cargo', 'starmap', 'radar', 'command', 'intel', 'reports']) {
+    for (const page_ of ['month', 'cargo', 'starmap', 'radar', 'intel', 'reports']) {
       await page.getByTestId(`nav-${page_}`).click()
       await expect(page.getByTestId(`page-${page_}`)).toBeVisible()
       await expect(page.getByTestId('page-stage')).toHaveCount(0)
@@ -70,7 +70,7 @@ test('ustawienia: nazwa okrętu zapisana w fi.json, zasobnik, paleta i skróty',
     const input = page.getByTestId('ship-name-input')
     await input.fill('Sokół')
     await input.press('Enter')
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Sokół')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Sokół')
     await expect.poll(async () => JSON.parse(await fs.readFile(join(dataDir, 'fi.json'), 'utf8')).settings.shipName).toBe('Sokół')
     const fi = JSON.parse(await fs.readFile(join(dataDir, 'fi.json'), 'utf8'))
     expect(fi.updatedBy).toBe('E2E-PC')
@@ -226,7 +226,7 @@ test('folder danych przy dzienniku ICTTJ (T627, T628 – przegląd 1.24.0, M-3 a
 
     // M-4: the proposal under another app's journal.json opens – the budget there.
     await page.getByTestId('setup-default').click()
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Obok dziennika')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Obok dziennika')
     expect(errors).toEqual([])
   } finally {
     await app.close()

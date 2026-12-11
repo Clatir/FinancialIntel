@@ -13,7 +13,6 @@ export const GLOSSARY = [
   { term: 'Łupy', meaning: 'Energia, która została na koniec miesiąca – do podziału na cele, koperty i osłony.' },
   { term: 'Dostawa', meaning: 'Wypłata z XTB (wpis w ICTTJ) zadokowana w budżecie: rezerwa na PIT-38, osłony, kadłub, cele.' },
   { term: 'Zasięg', meaning: 'Na ile miesięcy kosztów starczą osłony i kadłub bez żadnej wypłaty (po odjęciu długu).' },
-  { term: 'Klasa okrętu', meaning: 'Zasięg w stopniach: od Zwiadowcy (poniżej miesiąca) do Flagowca (rok i więcej).' },
   { term: 'Mapa gwiezdna', meaning: 'Cele oszczędnościowe – własne i z prognozy ICTTJ – w kolejności priorytetu.' },
   { term: 'Radar', meaning: 'Co przed budżetem w 90 dniach: pensje, opłaty, raty, boje, PIT-38.' },
   { term: 'Boja', meaning: 'Zaplanowany wydatek, wpływ albo termin na Radarze.' },
@@ -36,7 +35,7 @@ export const GLOSSARY = [
 export const ICT_GLOSSARY = [
   { term: 'Daily Bias', meaning: 'Kierunek dnia z odprawy: Bullish – energia dziś co najmniej podstawowa i koperty w planie; Bearish – energia poniżej połowy podstawowej albo osłony pod minimum; w innym razie Neutral.' },
   { term: 'Bullish / Neutral / Bearish', meaning: 'Dobry, spokojny i zły dzień dla budżetu – wynik Daily Bias.' },
-  { term: 'Killzone', meaning: 'Godzina tygodnia, w której wydajesz najwięcej; misja „Killzone” prosi o niższy wydatek w tej godzinie.' },
+  { term: 'Killzone', meaning: 'Godzina tygodnia, w której wydajesz najwięcej.' },
   { term: 'BOS', meaning: 'Break of Structure: majątek przebił ostatni szczyt albo dołek zgodnie z trendem – trend trwa.' },
   { term: 'CHoCH', meaning: 'Change of Character: pierwsze przebicie przeciw trendowi majątku – możliwa zmiana kierunku.' },
   { term: 'FVG', meaning: 'Fair Value Gap: luka między planem a faktem w kopercie (+ zostało, − ponad plan).' },
@@ -44,9 +43,7 @@ export const ICT_GLOSSARY = [
   { term: 'Premium / Discount', meaning: 'Wydane ponad część miesiąca, która minęła (Equilibrium), to Premium – za szybko; poniżej niej to Discount – zapas.' },
   { term: 'DOL', meaning: 'Draw on Liquidity: cel, do którego popłynie następna dostawa z puli Cele.' },
   { term: 'Silver Bullet', meaning: 'Odprawa otwarta między 10:00 a 11:00 czasu nowojorskiego – skrót w trzech zdaniach.' },
-  { term: 'Judas Swing', meaning: 'Zakup oznaczony jako impuls – znacznik w dzienniku wachty, nie naruszenie.' },
   { term: 'Turtle Soup', meaning: 'Zwrot towaru: pieniądze oczekiwane z zakupu wracają i zamykają się z wpływem tej samej marki.' },
-  { term: 'Liquidity sweep', meaning: 'Energia dnia zebrana co do grosza – znacznik w dzienniku wachty.' },
   { term: 'Zwrot do masy', meaning: 'Dopłata z budżetu do konta tradingowego (wpis w ICTTJ); sprawdza ją rozkaz „firewall”.' },
   { term: 'Nadwyżki w masie', meaning: 'Pula wypłaty z ICTTJ – nadwyżka z konta tradingowego; dokuje się w zwykłej kolejności (osłony, kadłub, cele).' },
   { term: 'Bieżące', meaning: 'Pula wypłaty z ICTTJ na bieżące potrzeby; dokuje się w zwykłej kolejności (osłony, kadłub, cele).' }

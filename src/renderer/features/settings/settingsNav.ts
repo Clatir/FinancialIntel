@@ -4,8 +4,8 @@ export { isSettingsTab, readSettingsTab, rememberSettingsTab }
 
 /**
  * The navigation of Ustawienia in groups (UX-44): what the budget shares between computers (fi.json), what only this
- * computer holds (config.json), and the data and the system. Names of the tabs stay as they were (the vocabulary does
- * not change); only their order and the headings are new.
+ * computer holds (config.json), and the data and the system. Without the game's words since B3 (D113, T731): „Okręt” is
+ * „Ogólne”, „Warstwy i rozkazy” – „Rezerwy i limity”; the ids stay.
  */
 export interface SettingsGroup {
   id: 'budget' | 'machine' | 'data'
@@ -18,10 +18,10 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     id: 'budget',
     label: 'Budżet (wspólne)',
     tabs: [
-      { id: 'general', label: 'Okręt' },
+      { id: 'general', label: 'Ogólne' },
       { id: 'accounts', label: 'Konta' },
       { id: 'categories', label: 'Kategorie' },
-      { id: 'layers', label: 'Warstwy i rozkazy' },
+      { id: 'layers', label: 'Rezerwy i limity' },
       { id: 'household', label: 'Domownicy' },
       { id: 'import', label: 'Import z banku' }
     ]

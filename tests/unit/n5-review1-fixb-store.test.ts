@@ -5,13 +5,13 @@
  *   keeps its place after it: the layers, the firewall's alarm and the game's day are the same before and after;
  * - KR.29 (T446, przegląd 3 N5): „Uruchom budżet” writes fi.json first, and only once the folder took it does the window
  *   get the start together with its records – a refusal leaves nothing of the start in the folder nor in the window
- *   (nothing to take back), a record refused after it is retried while the background writes (the game) wait for it, a slow
+ *   (nothing to take back), a record refused after it is retried while the background writes wait for it, a slow
  *   folder is awaited, a close in the middle waits for the records (here a small folder answering as the main process).
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecordEntry, Snapshot } from '@shared/api'
 import type { FleetState } from '@shared/calc/fleet'
-import { rateDay } from '@shared/calc/game'
+import { rateDay, type GameInput } from '@shared/calc/game'
 import { transferGoal } from '@shared/calc/goals'
 import type { RecurringPayment } from '@shared/calc/plan'
 import { createDefaultSettings } from '@shared/defaults'
@@ -63,7 +63,6 @@ vi.setSystemTime(new Date('2026-11-03T19:00:00.000Z'))
 afterAll(() => vi.useRealTimers())
 const data = await import('../../src/renderer/store/data')
 const fleet = await import('../../src/renderer/store/fleet')
-const { advancePortion, gameInputOf } = await import('../../src/renderer/store/game')
 const { useRemote } = await import('../../src/renderer/store/remote')
 const { useUi } = await import('../../src/renderer/store/ui')
 const cargo = await import('../../src/renderer/features/cargo/actions')
@@ -134,10 +133,25 @@ const money = (s: FleetState) => ({
   log: s.log.filter((e) => e.date === DAY)
 })
 const firewall = (s: FleetState) => s.alarms.filter((a) => a.kind === 'firewall').map((a) => [a.txId, a.amount])
-/** The game's day as `rateDay` judges it from the records now (the serious violation „firewall”). */
+/**
+ * The day as the game's engine (`rateDay`, kept in `calc/game.ts` – the game is switched off in the window, D113, T729)
+ * judges it from the records now (the serious violation „firewall”).
+ */
 const gameDay = () => {
   const s = data.useData.getState()
-  return rateDay(gameInputOf(s.fi!, s.records), DAY).violations.filter((v) => v.order === 'firewall').map((v) => [v.serious, v.amount, v.ref])
+  const input: GameInput = {
+    settings: s.fi!.settings,
+    pendingPairs: fleet.pendingPairsNow(),
+    transactions: data.listOf(s.records.transactions),
+    containers: data.listOf(s.records.containers),
+    goals: data.listOf(s.records.goals),
+    months: data.listOf(s.records.months),
+    dockings: data.listOf(s.records.dockings),
+    loans: data.listOf(s.records.loans),
+    balances: data.listOf(s.records.balances),
+    game: data.listOf(s.records.game)
+  }
+  return rateDay(input, DAY).violations.filter((v) => v.order === 'firewall').map((v) => [v.serious, v.amount, v.ref])
 }
 
 describe('przegląd N5 5: „Potwierdź” dopłaty do XTB niczego nie zmienia w silniku (T438, T363)', () => {
@@ -341,24 +355,19 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       expect(openings).toHaveLength(2)
       for (const b of openings) expect(data.unsavedOf('balances', b.id)).toContain('zajęty')
       expect(toasts().at(-1)).toMatch(/^Budżet uruchomiony – część zmian nie zapisała się jeszcze w folderze \(.+\) – aplikacja ponawia zapis automatycznie\.$/)
-      // The window counts the budget from them meanwhile; the folder does not have them yet – nothing in the background: the
-      // game neither starts nor freezes a day (without the wait it would write its start at once).
+      // The window counts the budget from them meanwhile; the folder does not have them yet – nothing in the background.
       expect(fleet.fleetNow()!.started).toBe(true)
       expect(held()).toBe(true)
-      expect(advancePortion(null, new Date('2026-11-07T12:00:00.000Z'))).toBe(false)
-      expect(data.useData.getState().fi!.settings.game.start).toBeNull()
       // Retried by itself, still refused: still waited for.
       await vi.advanceTimersByTimeAsync(5_000)
       expect(startFiles()).toEqual(['containers', 'months'])
       expect(held()).toBe(true)
-      // The folder takes them at the next retry: the background writes go on – the game starts the next day.
+      // The folder takes them at the next retry: the background writes go on.
       refuse.clear()
       await vi.advanceTimersByTimeAsync(20_000)
       expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
       expect(data.hasUnsaved()).toBe(false)
       expect(held()).toBe(false)
-      advancePortion(null)
-      expect(data.useData.getState().fi!.settings.game.start).toBe('2026-11-04')
     })
 
     it('fi.json zapisuje się dłużej niż 15 s: komunikat, start czeka na odpowiedź folderu – nic ze startu przed nią; odmowa po czasie – nic ze startu', async () => {
@@ -373,7 +382,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       expect([list('balances'), list('months'), list('containers')]).toEqual([[], [], []])
       expect(api.saveRecord).not.toHaveBeenCalled()
       expect(api.saveRecords).not.toHaveBeenCalled()
-      // The window has no start either while the folder has not answered: the engine, the game and the notifications see
+      // The window has no start either while the folder has not answered: the engine and the notifications see
       // the folder as it is (before: the budget ran in the window without the openings); the background writes wait for
       // the start's answer (przegląd 4 N5 1).
       expect(data.useData.getState().fi!.settings.budget.start).toBeNull()
@@ -437,15 +446,14 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       api.saveSettings.mockImplementationOnce(async (f: SettingsFile) => {
         // Main sends the change of its own write before it answers (`sendFrom` – a change set that carries fi.json).
         data.applyChange({ upserts: [], removals: [], fi: f, problems: [], conflicts: [], status: data.useData.getState().status!, origin: 'local' })
-        advancePortion(null)
         const s = data.useData.getState()
-        during.push(held(), s.fi!.settings.budget.start, s.fi!.settings.game.start)
+        during.push(held(), s.fi!.settings.budget.start)
         return saveSettings(f)
       })
       expect(await finish()).toBe(true)
-      // Before: the background writes free during the write, the start in the window before its openings (the game wrote
-      // its start), fi.json written a second time.
-      expect(during).toEqual([true, null, null])
+      // Before: the background writes free during the write, the start in the window before its openings, fi.json written
+      // a second time.
+      expect(during).toEqual([true, null])
       await data.flushSaves()
       expect(api.saveSettings).toHaveBeenCalledTimes(1)
       expect(list('balances')).toHaveLength(2)
@@ -476,12 +484,10 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       const s = data.useData.getState()
       expect(s.startMissing.map((k) => k.slice(0, k.indexOf(':')))).toEqual(['balances', 'balances'])
       expect(wizard.startLeftText(s.startLeft!, s.startMissing)).toBe(
-        'Start budżetu niedokończony – w folderze brakuje: saldo otwarcia „mBank”, saldo otwarcia „Portfel XTB”. Do ich zapisu gra, cele ICTTJ i rozliczenia czekają.'
+        'Start budżetu niedokończony – w folderze brakuje: saldo otwarcia „mBank”, saldo otwarcia „Portfel XTB”. Do ich zapisu cele ICTTJ i rozliczenia czekają.'
       )
-      // Before: the budget ran from today without its openings, the game free to start – nothing told.
+      // Before: the budget ran from today without its openings – nothing told.
       expect(held()).toBe(true)
-      advancePortion(null)
-      expect(data.useData.getState().fi!.settings.game.start).toBeNull()
       // „Dokończ”: only what the folder lacks – the plan and the container there are not written again.
       refuse.clear()
       api.saveRecord.mockClear()
@@ -568,7 +574,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       // Before: the background writes held for the whole session, nothing said.
       expect(held()).toBe(false)
       expect(toasts().at(-1)).toBe(
-        'Start budżetu: folder ma już swoją wersję części rekordów startu (czeka na Twoją decyzję o zmianie z drugiego komputera) – gra, cele ICTTJ i rozliczenia nie czekają na nie dłużej.'
+        'Start budżetu: folder ma już swoją wersję części rekordów startu (czeka na Twoją decyzję o zmianie z drugiego komputera) – cele ICTTJ i rozliczenia nie czekają na nie dłużej.'
       )
       expect([data.useData.getState().startLeft, kept()]).toEqual([null, undefined])
     })

@@ -1,6 +1,6 @@
-// The phone's command (iE, IP18–IP22): Dowództwo, Wywiad and Ustawienia of the budget from „Więcej”; the start of the
-// budget stays on the computer (IP21) and says so; Ustawienia without the folder, the backups, ICTTJ's program and the
-// updates (a computer's).
+// The phone's screens of iE (IP18–IP22): Wywiad and Ustawienia of the budget from „Więcej” (Dowództwo gone with the
+// game's layer – B3, T728); the start of the budget stays on the computer (IP21) and says so; Ustawienia without the
+// folder, the backups, ICTTJ's program and the updates (a computer's).
 import type { Page } from '@playwright/test'
 import { expect, test } from './page-errors'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
@@ -16,7 +16,7 @@ let srv: PhoneServer
 let today: string
 let month: string
 
-/** The seed: a running budget three months old, the game started 40 days ago (no day frozen – the phone freezes nothing). */
+/** The seed: a running budget three months old, the game started 40 days ago by an earlier version (nothing frozen). */
 function seed(running: boolean): void {
   const start = `${addMonths(month, -3)}-01`
   const gameStart = addDays(today, -40)
@@ -108,18 +108,16 @@ function fiJson(): { settings: Record<string, any> } {
   return JSON.parse(srv.drive.read(`${FOLDER}/fi.json`)!) as { settings: Record<string, any> }
 }
 
-test('Więcej: Dowództwo, Wywiad, Ustawienia i Telefon obok siebie, każdy ekran się otwiera', async ({ page }) => {
+test('Więcej: Wywiad, Ustawienia i Telefon obok siebie (bez Dowództwa), każdy ekran się otwiera', async ({ page }) => {
   seed(true)
   await connect(page)
   await page.getByTestId('phone-nav-more').click()
-  for (const id of ['phone-more-month', 'phone-more-radar', 'phone-more-command', 'phone-more-intel', 'phone-more-budget-settings', 'phone-nav-settings']) await expect(page.getByTestId(id)).toBeVisible()
+  for (const id of ['phone-more-month', 'phone-more-radar', 'phone-more-intel', 'phone-more-budget-settings', 'phone-nav-settings']) await expect(page.getByTestId(id)).toBeVisible()
+  await expect(page.getByTestId('phone-more-command')).toHaveCount(0)
   // „Ustawienia” (the budget's) and „Telefon” (this phone's) are named apart.
   await expect(page.getByTestId('phone-more-budget-settings')).toContainText('Ustawienia')
   await expect(page.getByTestId('phone-nav-settings')).toContainText('Telefon')
   expect(await smallControls(page, '[data-testid=phone-more]')).toEqual([])
-  await page.getByTestId('phone-more-command').click()
-  await expect(page.getByTestId('page-command')).toBeVisible()
-  await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-more-intel').click()
   await expect(page.getByTestId('page-intel')).toBeVisible()
   await page.getByTestId('phone-nav-more').click()
@@ -131,26 +129,24 @@ test('Więcej: Dowództwo, Wywiad, Ustawienia i Telefon obok siebie, każdy ekra
   await expect(page.getByTestId('phone-settings')).toBeVisible()
 })
 
-test('Dowództwo: stopień, seria, misja bez klawiszy i bocznego przewijania; progi z „Rozkazów” zapisują się na OneDrive', async ({ page }) => {
+test('Rezerwy i limity: alert koperty zapisuje się na OneDrive, bez progów gry; gra niczego nie zapisuje (B3)', async ({ page }) => {
   seed(true)
   await connect(page)
-  await openMore(page, 'command')
-  await expect(page.getByTestId('command-rank-name')).toBeVisible()
-  await expect(page.getByTestId('command-summary')).toContainText('seria')
-  // No hover over a day's square: the counts are said under the strip.
-  await expect(page.getByTestId('command-strip-legend')).toContainText('zgodne')
+  await openMore(page, 'budget-settings')
+  await page.getByTestId('settings-tab-layers').click()
+  await expect(page.getByTestId('settings-limits')).toContainText('Limity i ostrzeżenia')
+  for (const id of ['settings-game', 'game-promote-days', 'game-window-days', 'game-demote', 'game-mission-days']) await expect(page.getByTestId(id)).toHaveCount(0)
   await expectNoSideScroll(page)
   await expectNoKeyWords(page)
-  expect(await smallControls(page, '[data-testid=page-command]')).toEqual([])
-  // The thresholds are changed in Ustawienia → Warstwy i rozkazy: the link opens the phone's tab.
-  await page.getByTestId('command-orders-edit').click()
-  await expect(page.getByTestId('phone-budget-settings')).toBeVisible()
-  await expect(page.getByTestId('settings-tab-layers')).toHaveAttribute('aria-selected', 'true')
-  const days = page.getByTestId('game-promote-days')
-  await days.click()
-  await days.fill('25')
-  await days.press('Tab')
-  await expect.poll(() => fiJson().settings.game.promoteDays, { timeout: 20_000 }).toBe(25)
+  expect(await smallControls(page, '[data-testid=settings-limits]')).toEqual([])
+  const pct = page.getByTestId('game-serious-pct')
+  await pct.click()
+  await pct.fill('35')
+  await pct.press('Tab')
+  await expect.poll(() => fiJson().settings.game.seriousEnvelopePct, { timeout: 20_000 }).toBe(35)
+  // The game's start stays as the earlier version wrote it; no file of the game appears.
+  expect(fiJson().settings.game.start).toBe(addDays(today, -40))
+  expect(srv.drive.files(FOLDER).filter((f) => f.startsWith('game/'))).toEqual([])
 })
 
 test('Wywiad: krzywa majątku w szerokości telefonu, dotyk zamiast najechania, mapa Killzones i okres', async ({ page }) => {
@@ -203,14 +199,14 @@ test('Ustawienia: tylko zakładki budżetu, zmiany zapisują się na OneDrive, p
   await connect(page)
   await openMore(page, 'budget-settings')
   const tabs = page.getByTestId('settings-tabs').getByRole('tab')
-  await expect(tabs).toHaveText(['Okręt', 'Konta', 'Kategorie', 'Warstwy i rozkazy', 'Domownicy'])
+  await expect(tabs).toHaveText(['Ogólne', 'Konta', 'Kategorie', 'Rezerwy i limity', 'Domownicy'])
   // The computer's tabs (the folder, the backups, ICTTJ, the import's rules, the tray, the updates) are not here.
   for (const id of ['folder', 'ictj', 'import', 'system', 'updates', 'notify', 'view']) await expect(page.getByTestId(`settings-tab-${id}`)).toHaveCount(0)
   await expect(page.getByTestId('settings-computer-note')).toContainText('na komputerze')
   expect(await smallControls(page, '[data-testid=phone-budget-settings]')).toEqual([])
   await expectNoKeyWords(page)
 
-  // The ship's name: saved when the field is left, sent to OneDrive, shown in the bar.
+  // The budget's name: saved when the field is left, sent to OneDrive, shown in the bar.
   const name = page.getByTestId('ship-name-input')
   await name.click()
   await name.fill('Orzeł')
@@ -263,9 +259,6 @@ test('Start budżetu jest na komputerze: Mostek przed startem mówi to bez kreat
   await expect(note).toContainText('Budżet jeszcze nie wystartował')
   await expect(note).toContainText('na komputerze')
   await expect(page.getByTestId('bridge-wizard')).toHaveCount(0)
-  // Dowództwo before the start says so too (the game starts with the budget).
-  await openMore(page, 'command')
-  await expect(page.getByTestId('page-command')).toContainText('gra wystartuje, gdy budżet działa')
 })
 
 test('Pusty folder na OneDrive: telefon mówi, że budżet startuje na komputerze', async ({ page }) => {

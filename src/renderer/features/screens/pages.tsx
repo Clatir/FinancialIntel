@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { IconBox, IconCalendar, IconChart, IconHelm, IconImport, IconList, IconRadar, IconRank, IconReport, IconStar } from '../../components/icons'
+import { IconBox, IconCalendar, IconChart, IconHelm, IconImport, IconList, IconRadar, IconReport, IconStar } from '../../components/icons'
 import type { Page } from '../../store/ui'
 
 export interface PageDef {
@@ -12,7 +12,7 @@ export interface PageDef {
   key: string
 }
 
-/** Screens of the side menu in their order (docs/specyfikacja.md, „Ekrany”). */
+/** Screens of the side menu in their order (docs/specyfikacja.md, „Ekrany”); Ctrl+8 free since Dowództwo went (T716, T728). */
 export const PAGES: readonly PageDef[] = [
   { page: 'bridge', label: 'Mostek', sub: 'stan okrętu', icon: (s) => <IconHelm size={s} />, key: '1' },
   { page: 'operations', label: 'Operacje', sub: 'wydatki i wpływy', icon: (s) => <IconList size={s} />, key: '2' },
@@ -21,7 +21,6 @@ export const PAGES: readonly PageDef[] = [
   { page: 'cargo', label: 'Ładownia', sub: 'stałe koszty', icon: (s) => <IconBox size={s} />, key: '5' },
   { page: 'starmap', label: 'Mapa gwiezdna', sub: 'cele', icon: (s) => <IconStar size={s} />, key: '6' },
   { page: 'radar', label: 'Radar', sub: '90 dni', icon: (s) => <IconRadar size={s} />, key: '7' },
-  { page: 'command', label: 'Dowództwo', sub: 'rozkazy i stopnie', icon: (s) => <IconRank size={s} />, key: '8' },
   { page: 'intel', label: 'Wywiad', sub: 'analizy ICT', icon: (s) => <IconChart size={s} />, key: '9' },
   { page: 'reports', label: 'Raporty', sub: 'odprawy i eksport', icon: (s) => <IconReport size={s} />, key: '0' }
 ]

@@ -568,7 +568,7 @@ function CoverDialog({ month, to, fleet, onClose }: { month: string; to: string;
     >
       <div className="flex flex-col gap-2 text-[12px]">
         <p className="text-muted">
-          Ponad limit: <span className="num text-fg-strong">{zl(over)}</span>. Limit tej koperty rośnie, wybranej maleje – razem z planem miesiąca; ocena dnia w grze liczy stan sprzed przesunięcia.
+          Ponad limit: <span className="num text-fg-strong">{zl(over)}</span>. Limit tej koperty rośnie, wybranej maleje – razem z planem miesiąca.
         </p>
         {!sources.length ? (
           <p className="text-accent">Żadna koperta nie ma zapasu w tym miesiącu.</p>

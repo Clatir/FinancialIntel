@@ -113,7 +113,7 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
   }
 })
 
-test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z „Cofnij” i dziennikiem wachty, rata celu z terminem, plan kampanii z „kopiuj dalej”', async () => {
+test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z „Cofnij”, rata celu z terminem, plan kampanii z „kopiuj dalej”', async () => {
   const { date: today, month } = warsawNow()
   const start = `${addMonths(month, -3)}-01`
   const next = addMonths(month, 1)
@@ -162,8 +162,6 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
     await expect
       .poll(async () => (await records(dir, 'months')).filter((m) => m.month === month).flatMap((m) => (m.envelopeCovers as Array<Record<string, unknown>>).map((c) => [c.from, c.to, c.amount])))
       .toEqual([[DOM, ZDROWIE, zl(150)]])
-    await page.keyboard.press('Control+8')
-    await expect(page.locator('[data-testid="command-log-entry"][data-kind="cover"]')).toHaveText(/Pokrycie przekroczenia: Zdrowie z koperty Dom – 150,00 zł limitu/)
 
     // A goal with a deadline: the rate it needs, „rata z pensji” – next month's split shows it.
     await page.keyboard.press('Control+6')

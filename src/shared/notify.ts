@@ -85,7 +85,7 @@ export interface NotifyInput extends Omit<BriefingInput, 'fleet'> {
   money: (grosze: number) => string
   /** The evening report (F13): none – the plain reminder. */
   evening?: EveningState
-  /** The game's serious overrun threshold (N102, `settings.game.seriousEnvelopePct`); none – the default 20%. */
+  /** The envelope's alert threshold (N102, T730 – `settings.game.seriousEnvelopePct`); none – the default 20%. */
   seriousPct?: number
   /** Today's briefing shown already on this computer (its key remembered): the other notices no longer wait for it. */
   briefingShown?: boolean
@@ -159,7 +159,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
                 tag: 'overrun',
                 alarm: true,
                 title: `Koperta ${name} przekroczona`,
-                body: `Wydane ${o.money(e.spent)} z ${o.money(e.limit)}${overrun.serious ? ' – ponad próg poważnego naruszenia' : ''}.`
+                body: `Wydane ${o.money(e.spent)} z ${o.money(e.limit)}${overrun.serious ? ' – ponad próg alertu' : ''}.`
               }
         )
     } else if (p.low && e.limit > 0 && e.spent > e.limit * 0.8)
@@ -205,10 +205,10 @@ export function dueNotices(o: NotifyInput): Notice[] {
   // The year's review (spec „Rytuały”: in January – AP-24, RY.25): once, for the year just closed, when the budget ran in it.
   const year = Number(today.slice(0, 4)) - 1
   if (p.yearReview && today.slice(5, 7) === '01' && f.start && f.start <= `${year}-12-31`)
-    out.push({ key: `year:${year}`, tag: 'year', title: 'Przegląd roczny', body: `Rok ${year} zamknięty – koszty, przychody, bilans paliwa, cele i osiągnięcia roku (Raporty → Przegląd roczny).` })
+    out.push({ key: `year:${year}`, tag: 'year', title: 'Przegląd roczny', body: `Rok ${year} zamknięty – koszty, przychody, bilans paliwa, cele roku (Raporty → Przegląd roczny).` })
   // The watch report (spec: on Sunday; E8): from 18:00, once a week.
   if (p.watch && weekdayOf(today) === 7 && o.time >= WATCH_TIME)
-    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport wachty', body: 'Tydzień w liczbach, killzone, koperty na następny tydzień i misja – Raporty.' })
+    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport wachty', body: 'Tydzień w liczbach, killzone i koperty na następny tydzień – Raporty.' })
   // A new payout in ICTTJ (spec: at once): each entry once, still to dock.
   if (p.ictj)
     for (const d of o.deliveries ?? []) {

@@ -1,22 +1,22 @@
 import type { SettingsItem } from '@shared/search'
 
 /**
- * The settings found by what they set (F19: „cisza nocna” → Warstwy i rozkazy). Every panel of Ustawienia that holds a
- * setting has a line here (UX-19), on the tab where the panel is.
+ * The settings found by what they set (F19: „cisza nocna” → Rezerwy i limity). Every panel of Ustawienia that holds a
+ * setting has a line here (UX-19), on the tab where the panel is. The game's thresholds are gone with the game (B3, T730).
  */
 export const SETTINGS_ITEMS: readonly SettingsItem[] = [
-  { id: 'ship-name', label: 'Nazwa okrętu', tab: 'general' },
+  { id: 'ship-name', label: 'Nazwa budżetu', tab: 'general' },
   { id: 'opening', label: 'Saldo otwarcia konta', tab: 'accounts', words: 'konta saldo potwierdzenie salda korekta' },
   { id: 'accounts', label: 'Konta budżetu', tab: 'accounts', words: 'konto dodaj archiwum' },
   { id: 'categories', label: 'Kategorie i koperty', tab: 'categories', words: 'podkategoria koperta archiwizacja' },
-  { id: 'shields', label: 'Osłony – cel (pensje)', tab: 'layers', words: 'bufor warstwy' },
-  { id: 'hull', label: 'Kadłub – cel (miesiące)', tab: 'layers', words: 'fundusz awaryjny warstwy' },
-  { id: 'min-shields', label: 'Minimalne osłony', tab: 'layers', words: 'rozkazy' },
-  { id: 'cargo-line', label: 'Linia zanurzenia (% pensji)', tab: 'layers', words: 'ładownia rozkazy' },
-  { id: 'quiet', label: 'Cisza nocna', tab: 'layers', words: 'noc rozkazy zakupy w nocy powiadomienia' },
-  { id: 'impulse', label: 'Dziennik kapitański od kwoty (plan / impuls)', tab: 'layers', words: 'próg dziennika impuls' },
-  { id: 'firewall', label: 'Firewall dopłat do XTB', tab: 'layers', words: 'rozkazy xtb' },
-  { id: 'game', label: 'Progi gry (awans, degradacja, misja)', tab: 'layers', words: 'dowództwo dni zgodnych koperta poważnie okno awansu' },
+  { id: 'shields', label: 'Bufor płynności – cel (pensje)', tab: 'layers', words: 'bufor warstwy rezerwy' },
+  { id: 'hull', label: 'Fundusz awaryjny – cel (miesiące)', tab: 'layers', words: 'fundusz awaryjny warstwy rezerwy' },
+  { id: 'min-shields', label: 'Minimalny bufor', tab: 'layers', words: 'limity ostrzeżenia' },
+  { id: 'cargo-line', label: 'Limit stałych kosztów (% pensji)', tab: 'layers', words: 'stałe koszty udział limity ostrzeżenia' },
+  { id: 'quiet', label: 'Cisza nocna', tab: 'layers', words: 'noc limity zakupy w nocy powiadomienia' },
+  { id: 'impulse', label: '„Plan czy impuls?” od kwoty', tab: 'layers', words: 'próg dziennika impuls limity ostrzeżenia' },
+  { id: 'firewall', label: 'Firewall dopłat do XTB', tab: 'layers', words: 'limity ostrzeżenia xtb' },
+  { id: 'envelope-alert', label: 'Alert koperty (% ponad limit)', tab: 'layers', words: 'koperta przekroczona ostrzeżenie alert próg limity' },
   { id: 'members', label: 'Domownicy i rozliczenia', tab: 'household', words: 'data rozliczeń saldo na start depozyt' },
   { id: 'import-rules', label: 'Reguły importu z banku', tab: 'import', words: 'słowa kluczowe połączone nazwy nazwiska duplikaty mbank' },
   { id: 'bank-files', label: 'Pliki z mBanku w Pobranych', tab: 'import', words: 'pobrane download szukaj nowych plików csv' },

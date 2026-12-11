@@ -99,15 +99,13 @@ paths:
   jeden naraz; odczyt i szukanie wyboru już zmienionego albo po `stop()` nie pytają dalej (`live` → `IctjStopped`) i nic
   nie zapisują ani nie publikują (`generation`); własny `Sleeper` klienta ICTTJ – `stop()` przerywa `Retry-After`.
   Migawka do okna: `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt` – ten sam odczyt nie budzi ekranów).
-- Zapisy w tle (IP24 – `PhoneBackground`): zamrażanie dni gry (`useGameAdvance`) i cele scenariusza (`useIctjGoalSync`)
-  tym samym kodem co komputer w użyciu (D86, T199: 3 min po otwarciu, minuta po zmianie z zewnątrz, bez konfliktu gry),
-  tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony
+- Zapisy w tle (IP24 – `PhoneBackground`): cele scenariusza (`useIctjGoalSync`; gra nic nie zamraża od 1.25.0 – T729)
+  tym samym kodem co komputer w użyciu (D86, T199), tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony
   bez nieudanych pobrań (`SyncStatus.pullFailed` = 0 – inaczej `pulledAt` bez zmian), synchronizacja działa, a budżet
   z ICTTJ (`ictjUsed` – także wpływ wpisany ręcznie na Portfel XTB, `isWalletTyped`) – folder ICTTJ przeczytany po
-  powrocie w całości (`okAt` tylko przy `IctjRead.fresh`: każdy plik pobrany, każdy folder wylistowany). Telefon nie startuje gry
-  (`start: false`), dni czekające na dane banku trzyma dla komputera (`importWait: 'hold'` – bez pytania) i nie wybiera
-  scenariusza (`choose: false`). Te same id (miesiące gry, cele z id ICTTJ) i sprawdzenie wersji w `syncIctjGoals` –
-  telefon i komputer na jednym folderze nie piszą sprzecznie (`tests/unit/game-phone-store.test.ts`).
+  powrocie w całości (`okAt` tylko przy `IctjRead.fresh`: każdy plik pobrany, każdy folder wylistowany). Telefon nie wybiera
+  scenariusza (`choose: false`). Te same id (cele z id ICTTJ) i sprawdzenie wersji w `syncIctjGoals` – telefon i komputer
+  na jednym folderze nie piszą sprzecznie (`tests/unit/phone-ictj-goals-store.test.ts`).
 - `FakeDrive` (T608): `search` (z `searchLag`), `$select` w `children`, `guard(ścieżka)` + `writesInto` – każde zapytanie
   inne niż GET w strzeżonym folderze (nieznana postać zapisu też) – test granicy czyta `writesInto`.
 - Folder danych nigdy w folderze ICTTJ (T626, `ictj.md` – „Granica”): `checkOutside` w `chooseFolder` (po `fi.json`),
