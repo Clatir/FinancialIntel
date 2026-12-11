@@ -17,7 +17,7 @@ export type SankeyView = 'money' | 'energy'
 
 const VIEWS: Array<{ value: SankeyView; label: string }> = [
   { value: 'money', label: 'Przychód i koszty' },
-  { value: 'energy', label: 'Pensja i energia' }
+  { value: 'energy', label: 'Pensja i budżet miesiąca' }
 ]
 
 /** The narrowest the chart is drawn (a narrower window scrolls it sideways – the phone). */
@@ -106,10 +106,10 @@ export function MonthSankey({
       <div ref={box} className="relative overflow-x-auto" onMouseLeave={() => setHover(null)}>
         {!layout || !shown ? (
           <p className="py-2 text-muted" data-testid="reports-sankey-empty">
-            {view === 'energy' ? 'Silnik nie wypłacił pensji w tym miesiącu – energia bez przepływów.' : empty}
+            {view === 'energy' ? 'Pensja nie została wypłacona w tym miesiącu – budżet miesiąca bez przepływów.' : empty}
           </p>
         ) : (
-          <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={view === 'energy' ? 'Pensja i energia miesiąca' : 'Przychód i koszty miesiąca'} className="block">
+          <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={view === 'energy' ? 'Pensja i budżet miesiąca' : 'Przychód i koszty miesiąca'} className="block">
             {layout.links.map((k, i) => (
               <path
                 key={`${k.from}>${k.to}`}

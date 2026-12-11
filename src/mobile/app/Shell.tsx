@@ -168,13 +168,13 @@ function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
   const more = tab !== 'main' || ['month', 'radar', 'cargo', 'starmap', 'intel', 'settings'].includes(page)
   return (
     <nav className="phone-bottom flex shrink-0 items-stretch border-t border-line bg-panel" data-testid="phone-nav">
-      <NavButton active={tab === 'main' && page === 'bridge'} onClick={goBridge} label="Mostek" icon={icon('bridge')} testId="phone-nav-bridge" />
+      <NavButton active={tab === 'main' && page === 'bridge'} onClick={goBridge} label="Pulpit" icon={icon('bridge')} testId="phone-nav-bridge" />
       <NavButton active={tab === 'main' && page === 'operations'} onClick={() => goPage('operations')} label="Operacje" icon={icon('operations')} testId="phone-nav-operations" />
       <button className="mx-1 my-1.5 flex w-[64px] shrink-0 flex-col items-center justify-center bg-accent text-bg" onClick={() => void api.quickOpen()} aria-label="Szybki wpis" data-testid="phone-nav-quick">
         <span className="text-[20px] leading-none">+</span>
         <span className="text-[10.5px] font-medium">Wpis</span>
       </button>
-      <NavButton active={tab === 'main' && page === 'inbox'} onClick={() => goPage('inbox')} label="Meldunki" icon={<IconInbox size={18} />} badge={reports} testId="phone-nav-inbox" />
+      <NavButton active={tab === 'main' && page === 'inbox'} onClick={() => goPage('inbox')} label="Powiadomienia" icon={<IconInbox size={18} />} badge={reports} testId="phone-nav-inbox" />
       <NavButton active={more} onClick={() => setPhoneTab('more')} label="Więcej" icon={<span className="text-[20px] leading-[18px] tracking-[1px]">⋯</span>} testId="phone-nav-more" />
     </nav>
   )
@@ -196,11 +196,11 @@ function MoreItem({ onClick, label, sub, glyph, testId }: { onClick: () => void;
 function MoreScreen() {
   return (
     <div className="flex flex-col" data-testid="phone-more">
-      <MoreItem onClick={() => goPage('month')} label="Plan miesiąca" sub="pensja, koperty, łupy, plan kampanii" glyph={icon('month')} testId="phone-more-month" />
-      <MoreItem onClick={() => goPage('radar')} label="Radar" sub="90 dni, pożyczki, boje, salda kont" glyph={icon('radar')} testId="phone-more-radar" />
-      <MoreItem onClick={() => goPage('cargo')} label="Ładownia" sub="stałe koszty, linia zanurzenia, zbiorniki" glyph={icon('cargo')} testId="phone-more-cargo" />
-      <MoreItem onClick={() => goPage('starmap')} label="Mapa gwiezdna" sub="cele, kolejność, ETA" glyph={icon('starmap')} testId="phone-more-starmap" />
-      <MoreItem onClick={() => goPage('intel')} label="Wywiad" sub="krzywa majątku, wydatki, prognozy" glyph={icon('intel')} testId="phone-more-intel" />
+      <MoreItem onClick={() => goPage('month')} label="Plan miesiąca" sub="pensja, koperty, nadwyżka, plan roku" glyph={icon('month')} testId="phone-more-month" />
+      <MoreItem onClick={() => goPage('radar')} label="Nadchodzące" sub="90 dni, pożyczki, pozycje planowane, salda kont" glyph={icon('radar')} testId="phone-more-radar" />
+      <MoreItem onClick={() => goPage('cargo')} label="Stałe koszty" sub="stałe opłaty, limit stałych kosztów, odkładki" glyph={icon('cargo')} testId="phone-more-cargo" />
+      <MoreItem onClick={() => goPage('starmap')} label="Cele" sub="cele, kolejność, ETA" glyph={icon('starmap')} testId="phone-more-starmap" />
+      <MoreItem onClick={() => goPage('intel')} label="Analizy" sub="krzywa majątku, wydatki, prognozy" glyph={icon('intel')} testId="phone-more-intel" />
       <MoreItem onClick={() => goPage('settings')} label="Ustawienia" sub="nazwa, konta, kategorie, rezerwy i limity, domownicy" glyph={<IconGear size={18} />} testId="phone-more-budget-settings" />
       <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, konto, powiadomienia" glyph={<PhoneGlyph size={18} />} testId="phone-nav-settings" />
     </div>
@@ -213,14 +213,14 @@ const COMPUTER_ONLY: ReadonlySet<string> = new Set(['import', 'reports', 'sync']
 /** A screen of the computers the phone does not have (yet, or for good – `COMPUTER_ONLY`): said, with the way back. */
 function NotOnPhone({ page }: { page: string }) {
   const def = PAGES.find((p) => p.page === page)
-  const name = def?.label ?? (page === 'inbox' ? 'Meldunki' : page === 'sync' ? 'Synchronizacja' : page === 'settings' ? 'Ustawienia' : page)
+  const name = def?.label ?? (page === 'inbox' ? 'Powiadomienia' : page === 'sync' ? 'Synchronizacja' : page === 'settings' ? 'Ustawienia' : page)
   return (
     <div className="flex flex-col items-start gap-3 p-4 text-[13px]" data-testid="phone-not-here" data-page={page}>
       <p className="text-fg">
         {COMPUTER_ONLY.has(page) ? `Ekran „${name}” jest tylko na komputerze.` : `Ekran „${name}” jest na razie tylko na komputerze – na telefonie dochodzi w kolejnych wersjach.`}
       </p>
       <button className="btn h-[40px] px-4 text-[13px]" onClick={goBridge}>
-        Wróć na Mostek
+        Wróć na Pulpit
       </button>
     </div>
   )

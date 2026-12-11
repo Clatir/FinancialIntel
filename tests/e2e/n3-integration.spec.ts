@@ -94,7 +94,7 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
     // Wywiad: „teraz” = Mostek; the month's rest – the envelopes 3 500 zł and the two rents 1 600 zł over the month's
     // energy (0 zł): 2 000 zł from the shields, 3 100 zł lacking; the course starts from it.
     await openIntel(page, 'forecasts')
-    await expect(page.getByTestId('intel-course-rest')).toHaveText('Resztka miesiąca: koperty i opłaty 5 100,00 zł ponad energię miesiąca (pensja częściowa) – z osłon, brakuje 3 100,00 zł.')
+    await expect(page.getByTestId('intel-course-rest')).toHaveText('Resztka miesiąca: koperty i opłaty 5 100,00 zł ponad budżet miesiąca (pensja częściowa) – z bufora, brakuje 3 100,00 zł.')
     const sim = page.getByTestId('intel-maneuver')
     await expect(sim.getByTestId('maneuver-range').locator('td').nth(1)).toHaveText('0,5 mies.')
     await expect(sim.getByTestId('maneuver-range-rest').locator('td').nth(1)).toHaveText('0,0 mies.')
@@ -129,7 +129,7 @@ test('N3: kadłub 99,4 % celu – „liczy się jako pełny” na Mostku i „Ka
     // Before: „Kadłub pełny —” – no income in the course fills the last 100 zł.
     const hull = page.getByTestId('intel-course-hull-full').locator('td')
     for (const i of [1, 2, 3]) await expect(hull.nth(i)).toHaveText('teraz')
-    await expect(page.getByTestId('intel-maneuver').locator('tr').filter({ hasText: 'Kadłub pełny' }).locator('td').nth(1)).toHaveText('teraz')
+    await expect(page.getByTestId('intel-maneuver').locator('tr').filter({ hasText: 'Fundusz pełny' }).locator('td').nth(1)).toHaveText('teraz')
     // The month's energy pays its rest: nothing said over it.
     await expect(page.getByTestId('intel-course-rest')).toHaveCount(0)
     expect(errors).toEqual([])

@@ -250,9 +250,9 @@ test('Plan miesiąca (1.4.2): zmiana minionego miesiąca nie zmienia bieżącego
     await expect(page.getByTestId('month-debrief-other')).toContainText('trwa')
     // The reports' debriefing says the loot changed after its decision too (AP-24, RY sp. 3).
     await page.keyboard.press('Control+0')
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await page.getByTestId('reports-debrief-month').selectOption(m2)
-    await expect(page.getByTestId('reports-debrief')).toContainText('Łupy zmieniły się po decyzji (było 1 900,00 zł, jest 4 000,00 zł')
+    await expect(page.getByTestId('reports-debrief')).toContainText('Nadwyżka miesiąca zmieniła się po decyzji (było 1 900,00 zł, jest 4 000,00 zł')
     expect(errors).toEqual([])
   } finally {
     await app.close()

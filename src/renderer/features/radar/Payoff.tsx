@@ -77,7 +77,7 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
         </div>
         {free > 0 && (
           <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-dim" data-testid="radar-payoff-free">
-            <span>Osłony · wolne do decyzji {zl(free)}</span>
+            <span>Bufor · wolne do decyzji {zl(free)}</span>
             {o.once !== free && (
               <button type="button" className="text-accent hover:underline" onClick={() => setO((x) => ({ ...x, once: free }))} data-testid="radar-payoff-free-use">
                 wstaw jako jednorazową
@@ -159,7 +159,7 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
         <ShowMore shown={shown} total={plan.months.length} page={PAGE} onMore={() => setShown((n) => n + PAGE)} testId="radar-payoff-more" />
         <span className="text-[11px] text-dim">
           Co miesiąc: odsetki od tego, co zostało (oprocentowanie ÷ 12, do grosza), raty z harmonogramu (ostatnia płaci resztę), potem nadpłata według strategii. Nadpłatę zapiszesz w wierszu pożyczki – „zapłać
-          ratę” (przy racie w Ładowni: „z osłon (nadpłata)”).
+          ratę” (przy racie w Stałych kosztach: „z bufora (nadpłata)”).
         </span>
       </div>
     </Panel>

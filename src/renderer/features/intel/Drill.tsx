@@ -68,7 +68,7 @@ export function SpendingTable({ months, spending, max }: { months: readonly stri
           </tr>
         </thead>
         <tbody>
-          <SpendRow label="Order Block · ładownia" values={spending.cargo} max={max} accent title="Kontenery ładowni – stała strefa kosztów (Order Block)" testId="intel-order-block" onCell={(i) => showSpending(months[i]!, 'cargo', containerIds)} />
+          <SpendRow label="Order Block · stałe koszty" values={spending.cargo} max={max} accent title="Stałe opłaty – stała strefa kosztów (Order Block)" testId="intel-order-block" onCell={(i) => showSpending(months[i]!, 'cargo', containerIds)} />
           {spending.rows.map((r) => {
             // Subcategories to open: one beyond the main's own money (a single line of the main itself says nothing new).
             const children = r.children.filter((c) => c.total || c.values.some(Boolean))
@@ -238,7 +238,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
           )}
           <MergeNames stats={stats.slice(0, 100)} />
           <span className="pt-1 text-[11px] text-dim">
-            Marki z połączonymi nazwami importu; w nawiasie udział w wydatkach kategorii. Trend – wobec tak samo długiego okresu wcześniej. Opłaty ładowni pominięte.
+            Marki z połączonymi nazwami importu; w nawiasie udział w wydatkach kategorii. Trend – wobec tak samo długiego okresu wcześniej. Stałe koszty pominięte.
           </span>
         </div>
       )}
@@ -288,7 +288,7 @@ function MergeNames({ stats }: { stats: readonly BrandStat[] }) {
         onClick={() => {
           if (!a || !b) return
           const undo = mergeNames([{ into: { key: b.key, label: b.name }, from: [{ key: a.key, label: a.name }] }])
-          if (undo) toast(`Połączono „${a.name}” z „${b.name}” – jedna marka w Wywiadzie, Operacjach i imporcie.`, 'success', 8000, { label: 'Cofnij', run: undo })
+          if (undo) toast(`Połączono „${a.name}” z „${b.name}” – jedna marka w Analizach, Operacjach i imporcie.`, 'success', 8000, { label: 'Cofnij', run: undo })
           setFrom('')
           setInto('')
           setOpen(false)
@@ -352,7 +352,7 @@ export function ComparisonPanel({ month, start, covered }: { month: string; star
                 const over = isOver(r.value, r.avg3) || isOver(r.value, r.avg12) || isOver(r.value, r.yearAgo)
                 return (
                   <tr key={r.id} className="border-t border-line/50" data-testid="intel-comparison-row" data-id={r.id} data-over={over ? 'true' : 'false'}>
-                    <td className="max-w-[150px] truncate py-0.5">{r.id === 'cargo' ? 'Ładownia (kontenery)' : r.id === '-' ? 'bez kategorii' : cats.label(r.id)}</td>
+                    <td className="max-w-[150px] truncate py-0.5">{r.id === 'cargo' ? 'Stałe koszty (stałe opłaty)' : r.id === '-' ? 'bez kategorii' : cats.label(r.id)}</td>
                     <td className={cx('num px-1 text-right', over ? 'text-accent' : 'text-fg-strong')}>
                       {/* UX-74: „skąd te 340 zł w Jedzeniu?” – the category's operations of the month. */}
                       <button type="button" className="num hover:underline" onClick={() => showSpending(of, r.id, containerIds)} title="Pokaż operacje tej kategorii w miesiącu" data-testid="intel-comparison-open">

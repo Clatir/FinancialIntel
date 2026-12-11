@@ -54,7 +54,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
   // What became of the one-offs long past (RA sp. 4): once per buoys, operations and day – never per row (przegląd 2 N3).
   const pastOf = pastStates(list, transactions, today)
   return (
-    <Panel title={open.length ? `Boje nawigacyjne (${open.length})` : 'Boje nawigacyjne'} name="Boje nawigacyjne" testId="radar-buoys" actions={actions}>
+    <Panel title={open.length ? `Pozycje planowane (${open.length})` : 'Pozycje planowane'} name="Pozycje planowane" testId="radar-buoys" actions={actions}>
       <div className="flex flex-col text-[12px]">
         {!open.length && <Empty>Żadnej boi w najbliższych 90 dniach – dodaj zaplanowany wydatek, wpływ albo termin.</Empty>}
         {open.map((d) => (
@@ -98,7 +98,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
                   </button>
                 )}
                 {d.matched && d.txId && !readOnly && (
-                  <button className="text-muted hover:text-fg-strong" onClick={() => notThis(d.scheduled, d.txId!)} title="Ta operacja to nie ta boja – szukaj dalej" data-testid="buoy-not-this">
+                  <button className="text-muted hover:text-fg-strong" onClick={() => notThis(d.scheduled, d.txId!)} title="Ta operacja to nie ta pozycja – szukaj dalej" data-testid="buoy-not-this">
                     to nie ta
                   </button>
                 )}
@@ -108,7 +108,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
         )}
         {later.length > 0 && (
           <details className="pt-1.5 text-[11.5px]" data-testid="buoys-later">
-            <summary className="cursor-pointer text-muted select-none">Pozostałe boje ({later.length})</summary>
+            <summary className="cursor-pointer text-muted select-none">Pozostałe pozycje planowane ({later.length})</summary>
             {later.map((s) => {
               const next = nextDayOf(s, today)
               // A one-off long past says what became of it (RA sp. 4): never read as a day ahead.
@@ -120,7 +120,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
                     <span className="min-w-0 flex-1 truncate">{s.name}</span>
                     {past && (
                       <span className="text-[11px] text-dim" data-testid="buoy-later-state">
-                        {past === 'done' ? 'zrobiona' : past === 'late' ? 'po terminie' : `minęła bez operacji – po ${LAPSE_DAYS} dniach zniknęła z radaru`}
+                        {past === 'done' ? 'zrobiona' : past === 'late' ? 'po terminie' : `minęła bez operacji – po ${LAPSE_DAYS} dniach zniknęła z Nadchodzących`}
                       </span>
                     )}
                     <span className="num text-muted">{amountText(s)}</span>
@@ -144,7 +144,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
 function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
   const [o, setO] = useState(() => formOf(s))
   const save = () => {
-    if (!o.name.trim()) return toast('Nazwij boję.', 'error')
+    if (!o.name.trim()) return toast('Nazwij pozycję.', 'error')
     if (o.kind !== 'term' && !o.amount) return toast('Podaj kwotę albo wybierz „termin”.', 'error')
     patchScheduled(s.id, {
       name: o.name.trim().slice(0, 80),
@@ -171,7 +171,7 @@ function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
         </button>
         <span className="flex-1" />
         <button className="text-[11.5px] text-muted hover:text-fg-strong" onClick={() => void deleteScheduled(s).then((ok) => ok && onDone())} data-testid="buoy-delete">
-          usuń boję
+          usuń pozycję
         </button>
       </div>
     </div>
@@ -223,7 +223,7 @@ function BuoyFields({ o, set }: { o: Form; set: (p: Partial<Form>) => void }) {
           <LimitHint length={o.counterparty.length} max={300} />
         </Field>
       )}
-      <Field label="Przypomnij" labelWidth={110} hint="Dni przed terminem, po przecinku (odprawa i powiadomienia).">
+      <Field label="Przypomnij" labelWidth={110} hint="Dni przed terminem, po przecinku (podsumowanie dnia i powiadomienia).">
         <input
           className="input h-[24px] w-[90px]"
           value={remind}
@@ -249,7 +249,7 @@ export function NewBuoyPanel({ today: day, onDone }: { today: string; onDone: ()
   // Kept while another screen is looked at (N36).
   const [o, setO, clear] = useDraft<Form>('radar:newBuoy', blank)
   const save = () => {
-    if (!o.name.trim()) return toast('Nazwij boję (np. „Wesele Kasi”).', 'error')
+    if (!o.name.trim()) return toast('Nazwij pozycję (np. „Wesele Kasi”).', 'error')
     if (o.kind !== 'term' && !o.amount) return toast('Podaj kwotę albo wybierz „Termin bez kwoty”.', 'error')
     const made = addScheduled({ ...o, amount: o.kind === 'term' ? null : o.amount, direction: o.kind === 'in' ? 'in' : 'out', categoryId: o.kind === 'out' ? o.categoryId : null })
     if (made) {
@@ -258,11 +258,11 @@ export function NewBuoyPanel({ today: day, onDone }: { today: string; onDone: ()
     }
   }
   return (
-    <Panel title="Nowa boja" testId="radar-new-buoy">
+    <Panel title="Nowa pozycja planowana" testId="radar-new-buoy">
       <div className="flex flex-col gap-2 text-[12px]">
         <BuoyFields o={o} set={(p) => setO((x) => ({ ...x, ...p }))} />
         <button className="btn btn-accent h-[26px] self-start" onClick={save} data-testid="buoy-save">
-          Dodaj boję
+          Dodaj pozycję
         </button>
       </div>
     </Panel>

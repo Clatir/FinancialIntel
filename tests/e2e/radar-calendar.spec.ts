@@ -48,7 +48,7 @@ test('Radar – kalendarz miesiąca: energia dnia jak na Mostku, opłata w swoim
     // Today chosen at first: its energy as Mostek's.
     const day = page.getByTestId('radar-calendar-day')
     await expect(day).toHaveAttribute('data-date', today)
-    await expect(page.getByTestId('radar-calendar-day-energy')).toContainText(`Energia dziś: ${energy}`)
+    await expect(page.getByTestId('radar-calendar-day-energy')).toContainText(`Na dziś: ${energy}`)
     await expect(page.getByTestId('radar-calendar-day-energy')).toContainText(`przydział ${allowance} zł − wydane 18,00 zł`)
     await page.screenshot({ path: join('test-results', 'screens', '12a-radar-calendar.png') })
 

@@ -47,20 +47,20 @@ export function RadarCalendar({ fleet, items }: { fleet: FleetState; items: read
   return (
     <div className="flex flex-col gap-2 text-[12px]" data-testid="radar-calendar" data-month={month}>
       <div className="flex items-center gap-2">
-        <button type="button" className="btn btn-ghost h-[22px] px-2" disabled={at <= 0} onClick={() => go(-1)} title={at <= 0 ? 'Wcześniejsze miesiące są poza Radarem' : 'Poprzedni miesiąc'} data-testid="radar-calendar-prev">
+        <button type="button" className="btn btn-ghost h-[22px] px-2" disabled={at <= 0} onClick={() => go(-1)} title={at <= 0 ? 'Wcześniejsze miesiące są poza Nadchodzącymi' : 'Poprzedni miesiąc'} data-testid="radar-calendar-prev">
           ‹
         </button>
         <span className="min-w-[130px] text-center font-medium text-fg-strong" data-testid="radar-calendar-month">
           {monthLabel(month)}
         </span>
-        <button type="button" className="btn btn-ghost h-[22px] px-2" disabled={at >= months.length - 1} onClick={() => go(1)} title={at >= months.length - 1 ? 'Dalsze miesiące są poza 90 dniami Radaru' : 'Następny miesiąc'} data-testid="radar-calendar-next">
+        <button type="button" className="btn btn-ghost h-[22px] px-2" disabled={at >= months.length - 1} onClick={() => go(1)} title={at >= months.length - 1 ? 'Dalsze miesiące są poza zakresem 90 dni' : 'Następny miesiąc'} data-testid="radar-calendar-next">
           ›
         </button>
         {/* Why ‹ and › stop (AP-15): the radar's window, said beside them. */}
         <span className="text-[11px] text-dim" data-testid="radar-calendar-window">
-          Radar do {plDate(addDays(fleet.today, RADAR_DAYS))}
+          Nadchodzące do {plDate(addDays(fleet.today, RADAR_DAYS))}
         </span>
-        {!compact && <span className="ml-auto text-[11px] text-dim">w dniu: przydział energii i wydane z puli dziennej · płatności i wpływy z Radaru</span>}
+        {!compact && <span className="ml-auto text-[11px] text-dim">w dniu: przydział na dziś i wydane z puli dziennej · płatności i wpływy z Nadchodzących</span>}
       </div>
       {grid.earlier.length > 0 && (
         <div className="flex flex-col gap-0.5 border border-line px-2 py-1" data-testid="radar-calendar-earlier">
@@ -84,7 +84,7 @@ export function RadarCalendar({ fleet, items }: { fleet: FleetState; items: read
           )
         )}
       </div>
-      {selected ? <DayDetails c={selected} today={fleet.today} /> : <span className="text-[11.5px] text-dim">{compact ? 'Dotknij dnia – jego pozycje Radaru i operacje.' : 'Kliknij dzień – jego pozycje Radaru i operacje.'}</span>}
+      {selected ? <DayDetails c={selected} today={fleet.today} /> : <span className="text-[11.5px] text-dim">{compact ? 'Dotknij dnia – jego nadchodzące pozycje i operacje.' : 'Kliknij dzień – jego nadchodzące pozycje i operacje.'}</span>}
     </div>
   )
 }
@@ -167,10 +167,10 @@ const amountText = (i: RadarItem): string => (i.amount == null ? '—' : `${i.di
 /** What the day's energy is, in words (T472, T473). */
 function energyText(c: CalendarDay, today: string): string {
   const e = c.energy
-  if (!e) return c.date.slice(0, 7) > today.slice(0, 7) ? 'Energia dnia: przydział tego miesiąca policzy jego plan po pensji 1. dnia' : 'Energia dnia: brak planu miesiąca – bez przydziału'
-  if (e.state === 'ahead') return `Energia dnia (prognoza): ok. ${zl(e.allowance)} – przydział od jutra, jeśli dziś nic więcej nie wydasz`
+  if (!e) return c.date.slice(0, 7) > today.slice(0, 7) ? 'Przydział dnia: przydział tego miesiąca policzy jego plan po pensji 1. dnia' : 'Przydział dnia: brak planu miesiąca – bez przydziału'
+  if (e.state === 'ahead') return `Przydział dnia (prognoza): ok. ${zl(e.allowance)} – obowiązuje od jutra, jeśli dziś nic więcej nie wydasz`
   const left = e.allowance - e.spent
-  const head = e.state === 'today' ? `Energia dziś: ${zl(e.energy)}` : `Energia dnia: zostało ${zl(left)}`
+  const head = e.state === 'today' ? `Na dziś: ${zl(e.energy)}` : `Przydział dnia: zostało ${zl(left)}`
   return `${head} (przydział ${zl(e.allowance)} − wydane ${zl(e.spent)})${left < 0 ? ` – ponad przydział o ${zl(-left)}` : ''}`
 }
 
@@ -202,8 +202,8 @@ function DayDetails({ c, today }: { c: CalendarDay; today: string }) {
       <span className={cx('text-[11.5px]', overOf(c.energy) ? 'text-accent' : 'text-muted')} data-testid="radar-calendar-day-energy">
         {energyText(c, today)}
       </span>
-      {c.beyond && <span className="text-[11.5px] text-dim">Poza 90 dniami Radaru – pozycji tego dnia Radar jeszcze nie pokazuje.</span>}
-      {c.items.length ? c.items.map((i) => <ItemRow key={i.key} i={i} />) : !c.beyond && <span className="text-[11.5px] text-dim">Nic na radarze tego dnia.</span>}
+      {c.beyond && <span className="text-[11.5px] text-dim">Poza zakresem 90 dni – pozycji tego dnia jeszcze nie pokazujemy.</span>}
+      {c.items.length ? c.items.map((i) => <ItemRow key={i.key} i={i} />) : !c.beyond && <span className="text-[11.5px] text-dim">Nic nadchodzącego tego dnia.</span>}
     </div>
   )
 }

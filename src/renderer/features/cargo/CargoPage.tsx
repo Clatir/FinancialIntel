@@ -1061,7 +1061,7 @@ function LinkPayments({ c }: { c: Container }) {
 function LoadLine({ fleet }: { fleet: FleetState }) {
   const c = fleet.cargo
   return (
-    <Panel title="Limit stałych kosztów" hint={glossaryOf('Ładownia')} testId="cargo-load-line">
+    <Panel title="Limit stałych kosztów" hint={glossaryOf('Stałe koszty')} testId="cargo-load-line">
       <div className="flex flex-col gap-1.5 text-[12px]">
         <div className="flex items-baseline gap-2">
           <span className="text-muted">Udział stałych kosztów</span>

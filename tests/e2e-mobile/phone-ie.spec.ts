@@ -164,7 +164,7 @@ test('Wywiad: krzywa majątku w szerokości telefonu, dotyk zamiast najechania, 
   // What the computer says on hover (a title) a tap says in a note above the menu – the shields of a month.
   await page.getByTestId('intel-cushion-amount').first().scrollIntoViewIfNeeded()
   await page.getByTestId('intel-cushion-amount').first().click()
-  await expect(page.getByTestId('phone-tip')).toContainText('Osłony')
+  await expect(page.getByTestId('phone-tip')).toContainText('Bufor')
   await page.getByTestId('phone-tip-close').click()
   await expect(page.getByTestId('phone-tip')).toHaveCount(0)
   await expectNoSideScroll(page)

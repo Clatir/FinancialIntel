@@ -62,7 +62,7 @@ test('Cele (1.4.2): wydatek z pieniędzy celu, archiwizacja z pytaniem o środki
     const trip = async () => (await records(dir, 'goals')).find((g) => g.id === TRIP)!
     const moved = (g: Record<string, unknown>) => (g.transfers as Array<{ at: string; to: string; amount: number }>).map((t) => [t.at.slice(0, 10) <= today, t.to, t.amount])
     await expect.poll(async () => [(await trip()).archived, moved(await trip()), ((await trip()).past as unknown[]).length]).toEqual([true, [[true, 'shields', zl(2100)]], 1])
-    await page.getByRole('status').filter({ hasText: 'wracają do osłon' }).getByTestId('toast-action').click()
+    await page.getByRole('status').filter({ hasText: 'wracają do bufora' }).getByTestId('toast-action').click()
     await expect(goal('Wakacje').getByTestId('starmap-amount')).toHaveText('2 100,00 zł')
     await expect.poll(async () => [(await trip()).archived, moved(await trip())]).toEqual([false, []])
 

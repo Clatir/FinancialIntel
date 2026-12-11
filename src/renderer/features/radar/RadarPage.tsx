@@ -70,14 +70,14 @@ export function RadarPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-radar">
       <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Radar</h1>
+        <h1 className="text-[15px] font-medium text-fg-strong">Nadchodzące</h1>
         <span className="text-[12px] text-muted">90 dni – do {plDate(addDays(fleet.today, 90))}</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <Columns id="radar" tracks={['minmax(420px,3fr)', 'minmax(340px,2fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <Panel
-              title="Na radarze"
+              title="Nadchodzące"
               hint={glossaryOf('Nadchodzące')}
               testId="radar-items"
               actions={
@@ -89,14 +89,14 @@ export function RadarPage() {
                     { value: 'calendar', label: 'kalendarz' }
                   ]}
                   onChange={setView}
-                  aria-label="Widok Radaru"
+                  aria-label="Widok Nadchodzących"
                 />
               }
             >
               {view === 'calendar' ? (
                 <RadarCalendar fleet={fleet} items={items} />
               ) : !items.length ? (
-                <Empty>Nic na radarze w najbliższych 90 dniach.</Empty>
+                <Empty>Nic nadchodzącego w najbliższych 90 dniach.</Empty>
               ) : (
                 <Timeline items={items} today={fleet.today} />
               )}
@@ -115,10 +115,10 @@ export function RadarPage() {
                       setBuoyOpen(true)
                       revealField('buoy-name')
                     }}
-                    title="Nowa boja – zaplanowany wydatek, wpływ albo termin"
+                    title="Nowa pozycja planowana – zaplanowany wydatek, wpływ albo termin"
                     data-testid="radar-new-buoy-open"
                   >
-                    <IconPlus size={12} /> Boja
+                    <IconPlus size={12} /> Pozycja planowana
                   </button>
                 )
               }
@@ -205,7 +205,7 @@ export function RadarPage() {
             <ReturnsPanel readOnly={readOnly} />
             <Panel title="PIT-38" testId="radar-pit38">
               <div className="flex flex-col gap-1 text-[12px]">
-                <span className="text-fg-strong">{pit ? `Termin: 30 kwietnia ${pit.slice(0, 4)} (za ${Number(pit.slice(0, 4)) - 1})` : `Na radarze od 1 lutego (termin 30 kwietnia).`}</span>
+                <span className="text-fg-strong">{pit ? `Termin: 30 kwietnia ${pit.slice(0, 4)} (za ${Number(pit.slice(0, 4)) - 1})` : `W Nadchodzących od 1 lutego (termin 30 kwietnia).`}</span>
                 <span className="text-[11.5px] text-muted">Kwotę liczy ICTTJ (rezerwa podatkowa); FI przypomina tylko o terminie.</span>
                 {fleet.taxHold > 0 && <span className="text-[11.5px] text-muted">Wypłacone na podatek (poza budżetem): {zl(fleet.taxHold)}</span>}
               </div>
@@ -284,7 +284,7 @@ function AccountsPanel({ accounts, readOnly }: { accounts: readonly AccountAhead
             )}
           </div>
         ))}
-        <span className="text-[11px] text-dim">Liczą się płatności kontenerów i pożyczek z kontem, boje z kontem i operacje z późniejszą datą; bez wydatków codziennych.</span>
+        <span className="text-[11px] text-dim">Liczą się płatności stałych opłat i pożyczek z kontem, pozycje planowane z kontem i operacje z późniejszą datą; bez wydatków codziennych.</span>
       </div>
     </Panel>
   )
@@ -328,8 +328,8 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
           <span className={cx(NAME_MIN, 'flex-1')}>pozycja</span>
           <span className={NOTE_COL}>uwagi</span>
           <span className={AMOUNT_COL}>kwota</span>
-          <span className={SHIELDS_COL} title="Osłony po tym zdarzeniu (bez wpływów, których dnia nie znamy)">
-            osłony po
+          <span className={SHIELDS_COL} title="Bufor po tym zdarzeniu (bez wpływów, których dnia nie znamy)">
+            bufor po
           </span>
         </div>
       )}
@@ -372,7 +372,7 @@ function Timeline({ items, today }: { items: RadarItem[]; today: string }) {
         const shields = (
           <span
             className={cx('num text-right text-[11px]', compact ? 'shrink-0 whitespace-nowrap' : SHIELDS_COL, i.shieldsAfter != null && i.shieldsAfter < 0 ? 'text-accent' : 'text-dim')}
-            title="Osłony po tym zdarzeniu (bez wpływów, których dnia nie znamy)"
+            title="Bufor po tym zdarzeniu (bez wpływów, których dnia nie znamy)"
             data-testid="radar-shields-after"
           >
             {i.shieldsAfter != null ? zl(i.shieldsAfter) : ''}
@@ -452,10 +452,10 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
                 type="button"
                 className="text-accent hover:underline"
                 onClick={() => ensureLoanContainer(s)}
-                title="Utwórz kontener raty w Ładowni, żeby spłacać pożyczkę z bieżącej pensji"
+                title="Utwórz stałą opłatę raty w Stałych kosztach, żeby spłacać pożyczkę z bieżącej pensji"
                 data-testid="loan-create-container"
               >
-                do Ładowni
+                do Stałych kosztów
               </button>
             )}
             <button
@@ -499,8 +499,8 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
               aria-label="Źródło spłaty"
               data-testid="loan-pay-source"
             >
-              <option value="cargo">z pensji (Ładownia)</option>
-              <option value="shields">z osłon (nadpłata)</option>
+              <option value="cargo">z pensji (Stałe koszty)</option>
+              <option value="shields">z bufora (nadpłata)</option>
             </select>
           )}
           <button
@@ -630,16 +630,16 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
             <DateField className="h-[24px] w-[100px]" value={o.firstDue} onChange={(firstDue) => set({ firstDue })} aria-label="Pierwsza rata" />
           </div>
         </Field>
-        <Toggle checked={o.withOperation} onChange={(withOperation) => set({ withOperation })} label={taken ? 'Pieniądze już na koncie (operacja wpływu)' : 'Pieniądze już przelane (operacja wypływu z osłon)'} />
+        <Toggle checked={o.withOperation} onChange={(withOperation) => set({ withOperation })} label={taken ? 'Pieniądze już na koncie (operacja wpływu)' : 'Pieniądze już przelane (operacja wypływu z bufora)'} />
         {taken && (
           <Toggle
             checked={o.withContainer ?? true}
             onChange={(withContainer) => set({ withContainer })}
-            label="Raty jako kontener w Ładowni (spłata z pensji; wyłączone = spłata z osłon)"
+            label="Raty jako stała opłata w Stałych kosztach (spłata z pensji; wyłączone = spłata z bufora)"
             data-testid="loan-with-container"
           />
         )}
-        {taken && <p className="text-[11px] text-dim">{(o.withContainer ?? true) ? 'Raty trafią do Ładowni jako kontener na czas spłaty; zasięg liczy osłony pomniejszone o dług.' : 'Spłaty pożyczki będą schodzić z osłon; zasięg liczy osłony pomniejszone o dług.'}</p>}
+        {taken && <p className="text-[11px] text-dim">{(o.withContainer ?? true) ? 'Raty trafią do Stałych kosztów jako stała opłata na czas spłaty; zasięg liczy bufor pomniejszony o dług.' : 'Spłaty pożyczki będą schodzić z bufora; zasięg liczy bufor pomniejszony o dług.'}</p>}
         <button className="btn btn-accent h-[26px] self-start" onClick={save} data-testid="loan-save">
           Zapisz pożyczkę
         </button>

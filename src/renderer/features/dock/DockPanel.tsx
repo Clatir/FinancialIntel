@@ -45,7 +45,7 @@ export function DockPanel() {
   const toSettings = () => navigate({ page: 'settings', tab: 'ictj' })
   if (compact && snap.status !== 'ok')
     return (
-      <Panel title="Podział wpływu" name="Podział wpływu" hint={glossaryOf('Dostawa')} testId="bridge-docking">
+      <Panel title="Podział wpływu" name="Podział wpływu" hint={glossaryOf('Wpływ z XTB')} testId="bridge-docking">
         <button className="self-start text-left text-[12px] leading-snug text-muted" onClick={toSettings} data-testid="docking-ictj-state">
           {DOCK_ELSEWHERE}
           {snap.status !== 'off' && snap.message ? ` (${snap.message})` : ''}. Folder na OneDrive wybierzesz w Telefon → Folder ICT Trade Journal ›
@@ -53,7 +53,7 @@ export function DockPanel() {
       </Panel>
     )
   return (
-    <Panel title={open.length ? `Podział wpływu (${open.length})` : 'Podział wpływu'} name="Podział wpływu" hint={glossaryOf('Dostawa')} testId="bridge-docking">
+    <Panel title={open.length ? `Podział wpływu (${open.length})` : 'Podział wpływu'} name="Podział wpływu" hint={glossaryOf('Wpływ z XTB')} testId="bridge-docking">
       <div className="flex flex-col gap-1 text-[12px]">
         {snap.status !== 'ok' && (
           <button className="self-start text-left text-[11.5px] text-muted hover:text-fg-strong" onClick={toSettings} data-testid="docking-ictj-state">
