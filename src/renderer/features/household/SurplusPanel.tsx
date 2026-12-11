@@ -101,7 +101,7 @@ export function SurplusPanel({
   }
   const setAmount = (p: SurplusPerson, value: number) => apply(new Map([[p.memberId, { amount: value, as: p.as }]]))
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[11.5px]" data-testid="surplus-panel">
+    <div className="flex flex-col gap-1 border-l-2 border-accent pl-2 text-[12px]" data-testid="surplus-panel">
       <span className="label">Nadwyżka</span>
       <span className="text-muted" data-testid="surplus-summary">
         {summary}
@@ -173,7 +173,7 @@ function SurplusLine({
       <Segmented size="sm" value={p.as} onChange={onAs} options={options} aria-label={`Nadwyżka jako – ${name}`} />
       {loan && forLoan <= 0 && <span className="text-dim">bez nadwyżki – spłata pożyczki niedostępna</span>}
       {p.as === null && p.amount > 0 && (
-        <span className="text-accent" data-testid="surplus-ask">
+        <span className="text-warn" data-testid="surplus-ask">
           pytaj: wybierz (do wyboru liczona jako przychód)
         </span>
       )}

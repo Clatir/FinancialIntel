@@ -160,7 +160,7 @@ test('Wywiad: krzywa majątku w szerokości telefonu, dotyk zamiast najechania, 
   expect(chart.x + chart.width).toBeLessThanOrEqual(width)
   // The chart's readout (a finger instead of the pointer): the latest week until a touch moves it.
   await expect(page.getByTestId('intel-wealth-readout')).toContainText('tydzień do')
-  await expect(page.getByTestId('intel-wealth-readout')).toContainText('drawdown')
+  await expect(page.getByTestId('intel-wealth-readout')).toContainText('spadek od szczytu')
   // What the computer says on hover (a title) a tap says in a note above the menu – the shields of a month.
   await page.getByTestId('intel-cushion-amount').first().scrollIntoViewIfNeeded()
   await page.getByTestId('intel-cushion-amount').first().click()

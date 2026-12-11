@@ -72,7 +72,7 @@ export function ChangeLogPanel() {
               {PERIOD_LABEL[p]}
             </button>
           ))}
-          <select className="input h-[22px] w-[130px] py-0" value={machine ?? ''} onChange={(e) => setMachine(e.currentTarget.value || null)} aria-label="Komputer" data-testid="changelog-machine">
+          <select className="input w-[160px] py-0" value={machine ?? ''} onChange={(e) => setMachine(e.currentTarget.value || null)} aria-label="Komputer" data-testid="changelog-machine">
             <option value="">każdy komputer</option>
             {machines.map((m) => (
               <option key={m} value={m}>
@@ -80,7 +80,7 @@ export function ChangeLogPanel() {
               </option>
             ))}
           </select>
-          <select className="input h-[22px] w-[130px] py-0" value={kind ?? ''} onChange={(e) => setKind((e.currentTarget.value || null) as ChangeLogKind | null)} aria-label="Rodzaj" data-testid="changelog-kind">
+          <select className="input w-[150px] py-0" value={kind ?? ''} onChange={(e) => setKind((e.currentTarget.value || null) as ChangeLogKind | null)} aria-label="Rodzaj" data-testid="changelog-kind">
             <option value="">każdy rodzaj</option>
             {CHANGELOG_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -104,7 +104,7 @@ export function ChangeLogPanel() {
           <ShowMore shown={Math.min(limit, shown.length)} total={shown.length} page={PAGE} onMore={() => setLimit((n) => n + PAGE)} testId="changelog-more" />
         </div>
       )}
-      <p className="mt-1 text-[11px] text-dim">
+      <p className="mt-1 text-[12px] text-dim">
         Ostatni zapis każdego wpisu i komputer, który go zrobił; „Zmiany” porównuje z wersją sprzed zmiany z historii (odkładaną najwyżej co 10 min edycji
         tego komputera, zawsze przy zmianie z innego komputera).
       </p>
@@ -117,15 +117,15 @@ function ChangeRow({ entry }: { entry: ChangeLogEntry }) {
   return (
     <div className="flex flex-col border-b border-line/60 py-1 text-[12px] last:border-b-0" data-testid="changelog-row" data-kind={entry.kind}>
       <div className="flex items-center gap-2">
-        <span className="num w-[110px] shrink-0 text-[11px] text-muted">{when(entry.at)}</span>
-        <span className="w-[100px] shrink-0 truncate text-[11px] text-muted" title="Komputer, który zapisał">
+        <span className="num w-[110px] shrink-0 text-[12px] text-muted">{when(entry.at)}</span>
+        <span className="w-[100px] shrink-0 truncate text-[12px] text-muted" title="Komputer, który zapisał">
           {entry.by ?? 'nieznany'}
         </span>
         <Badge>{CHANGELOG_KIND_LABEL[entry.kind]}</Badge>
         {entry.created && <Badge tone="accent">nowy</Badge>}
         <span className="min-w-0 flex-1 truncate">{recordTitle(entry.kind, entry.record)}</span>
         <OpenRecord entry={entry} />
-        <button type="button" className="btn h-[22px]" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="changelog-changes">
+        <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="changelog-changes">
           {open ? 'Zwiń' : 'Zmiany'}
         </button>
       </div>
@@ -147,7 +147,7 @@ function OpenRecord({ entry }: { entry: ChangeLogEntry }) {
   const run = go[entry.kind]
   if (!run) return null
   return (
-    <button type="button" className="text-[11px] text-accent hover:underline" onClick={run} data-testid="changelog-open">
+    <button type="button" className="text-[12px] text-accent hover:underline" onClick={run} data-testid="changelog-open">
       pokaż
     </button>
   )
@@ -174,23 +174,23 @@ function Changes({ entry }: { entry: ChangeLogEntry }) {
     }
   }, [entry.kind, entry.id, entry.at])
   const changes = useMemo(() => (before ? diffRecords(before.record, entry.record) : []), [before, entry.record])
-  if (before === undefined) return <div className="py-1 text-[11.5px] text-muted">Wczytywanie historii…</div>
+  if (before === undefined) return <div className="py-1 text-[12px] text-muted">Wczytywanie historii…</div>
   if (!before)
     return (
-      <div className="py-1 text-[11.5px] text-muted" data-testid="changelog-no-version">
+      <div className="py-1 text-[12px] text-muted" data-testid="changelog-no-version">
         {entry.created ? 'Nowy wpis – nie ma wcześniejszej wersji.' : 'Historia nie ma wcześniejszej wersji tego wpisu.'}
       </div>
     )
   return (
     <div className="flex flex-col gap-1.5 py-1.5" data-testid="changelog-detail">
-      <div className="flex items-center gap-2 text-[11.5px] text-muted">
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <span className="min-w-0 flex-1">
           Wersja sprzed zmiany: zapisana {before.entry.updatedAt ? when(before.entry.updatedAt) : '—'} ({before.entry.updatedBy ?? 'nieznany komputer'}), odłożona{' '}
           {when(before.entry.savedAt)} ({before.entry.savedBy ?? '?'}).
         </span>
         <button
           type="button"
-          className="btn h-[22px]"
+          className="btn"
           disabled={busy || readOnly}
           onClick={async () => {
             setBusy(true)

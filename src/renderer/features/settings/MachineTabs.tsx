@@ -131,7 +131,7 @@ function LayersPreview({ shieldSalaries, hullMonths, saved }: { shieldSalaries: 
   if (!fleet?.started || typedSaved) return null
   const lines = after ? layersEffect(fleet, after) : null
   return (
-    <div className="flex flex-col border-l-2 border-accent pl-2 text-[11.5px]" data-testid="layers-preview" data-pending={pending ? 'yes' : undefined}>
+    <div className="flex flex-col border-l-2 border-accent pl-2 text-[12px]" data-testid="layers-preview" data-pending={pending ? 'yes' : undefined}>
       <span className="text-muted" data-testid="layers-preview-head">
         {pending ? 'Po zmianie – liczę…' : 'Po zmianie (zapisze się po wyjściu z pola – cała historia policzy się od startu z nowymi celami):'}
       </span>
@@ -171,7 +171,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
       {/* What the daily allowance is (N29, AP-13 – T371, T392): counted by the budget, nothing to set – said here, where
           Dowództwo said it before. */}
       <Field label="Dzienny przydział" labelWidth={labelWidth}>
-        <span className="text-[11.5px] text-muted" data-testid="orders-daily">
+        <span className="text-[12px] text-muted" data-testid="orders-daily">
           Przydział dnia = koperty codzienne, które zostały, ÷ dni do końca miesiąca (z dziś). Na dziś = przydział − wydane dziś, ale nie więcej niż zostało budżetu
           miesiąca (przy pensji częściowej mniej, nawet 0,00 zł). Wydatki dnia ponad przydział – ostrzeżenie, kolejne dni dostaną mniej.
         </span>
@@ -206,7 +206,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
           </div>
           {/* US.9 (AP-23): the same hour twice is a window of no length – accepted, but said: no quiet hours at all. */}
           {orders.quietHours.from === orders.quietHours.to && (
-            <span className="text-[11.5px] text-accent" role="status" data-testid="orders-quiet-off">
+            <span className="text-[12px] text-warn" role="status" data-testid="orders-quiet-off">
               „Od” i „do” to ta sama godzina – cisza nocna wyłączona: zakupy o każdej porze bez potwierdzenia i wpisu.
             </span>
           )}
@@ -219,9 +219,9 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
       <Toggle checked={orders.firewall} onChange={(firewall) => setOrders({ firewall })} label="Firewall: dopłata do XTB tylko z „wolnego do decyzji”, gdy bufor płynności i fundusz awaryjny są pełne" data-testid="orders-firewall" />
       {/* DW.12 (AP-17): switched off, nothing checks a top-up – said here, on Pulpit and in the day's summary. */}
       {orders.firewall ? (
-        <p className="text-[11px] text-muted">Dopłata do XTB, gdy bufor albo fundusz awaryjny nie są pełne – alert. Fundusz awaryjny od 99 % celu liczy się jako pełny – cel rośnie ze średnimi kosztami.</p>
+        <p className="text-[12px] text-muted">Dopłata do XTB, gdy bufor albo fundusz awaryjny nie są pełne – alert. Fundusz awaryjny od 99 % celu liczy się jako pełny – cel rośnie ze średnimi kosztami.</p>
       ) : (
-        <p className="text-[11.5px] text-accent" data-testid="orders-firewall-off">
+        <p className="text-[12px] text-warn" data-testid="orders-firewall-off">
           Firewall wyłączony – dopłaty do XTB nie są sprawdzane: bez alertu, choćby bufor albo fundusz awaryjny nie były pełne.
         </p>
       )}
@@ -254,7 +254,7 @@ function EnvelopeAlertField({ labelWidth }: { labelWidth: number }) {
     <Field label="Alert koperty od" labelWidth={labelWidth} hint="Koperta planowa ponad limit – ostrzeżenie; ponad limit o więcej niż ten próg – alert.">
       <div className="flex items-center gap-2">
         <NumberField
-          className="h-[24px] w-[64px]"
+          className="w-[64px]"
           value={pct}
           decimals={0}
           step={1}
@@ -306,7 +306,7 @@ export function ViewTab() {
         <div className="flex flex-col gap-2 text-[12px]">
           <Toggle checked={prefs.hideAmounts} onChange={(hideAmounts) => void setMachinePrefs({ hideAmounts })} label="Ukryj kwoty w oknach i w dymku zasobnika (Ctrl+$)" data-testid="settings-hide-amounts" />
           <Field label="Ukryj po bezczynności" labelWidth={160} hint="Bez ruchu myszy i klawiatury w systemie przez tyle minut albo po zablokowaniu ekranu kwoty chowają się same.">
-            <select className="input h-[24px] w-[160px]" value={prefs.hideIdleMin} onChange={(e) => void setMachinePrefs({ hideIdleMin: Number(e.currentTarget.value) })} data-testid="settings-hide-idle">
+            <select className="input w-[160px]" value={prefs.hideIdleMin} onChange={(e) => void setMachinePrefs({ hideIdleMin: Number(e.currentTarget.value) })} data-testid="settings-hide-idle">
               {/* A time set elsewhere (a hand-edited file, a later version) shown as it is, not as „nigdy”. */}
               {[...new Set<number>([...HIDE_IDLE_CHOICES, prefs.hideIdleMin])]
                 .sort((a, b) => a - b)
@@ -318,7 +318,7 @@ export function ViewTab() {
             </select>
           </Field>
           <Toggle checked={prefs.hideOnStart} onChange={(hideOnStart) => void setMachinePrefs({ hideOnStart })} label="Startuj z ukrytymi kwotami (także przy starcie z Windows)" data-testid="settings-hide-start" />
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[12px] text-muted">
             To nie blokada: Ctrl+$ albo „Pokaż na 5 min” / „do końca sesji” na pasku u góry odsłania kwoty. Ukryte kwoty są też zamaskowane w dymku
             zasobnika, w powiadomieniach i w szybkim wpisie.
           </p>
@@ -356,7 +356,7 @@ function ZoomSlider() {
       <span className="num w-[44px] text-muted" data-testid="settings-zoom-value">
         {shown}%
       </span>
-      <button className="btn h-[24px]" disabled={zoom === 100 && draft == null} onClick={() => void setMachinePrefs({ zoom: 1 })} data-testid="settings-zoom-reset">
+      <button className="btn" disabled={zoom === 100 && draft == null} onClick={() => void setMachinePrefs({ zoom: 1 })} data-testid="settings-zoom-reset">
         100 %
       </button>
     </div>
@@ -415,11 +415,11 @@ export function QuickEntryPanel() {
               data-testid="settings-shortcut"
             />
             {state && state.accelerator === prefs.quickShortcut && prefs.quickShortcut && (
-              <span className={state.registered ? 'text-[11.5px] text-muted' : 'text-[11.5px] text-accent'} data-testid="settings-shortcut-state">
+              <span className={state.registered ? 'text-[12px] text-muted' : 'text-[12px] text-warn'} data-testid="settings-shortcut-state">
                 {state.registered ? 'działa' : `zajęty przez inny program – wybierz inny niż ${shortcutLabel(prefs.quickShortcut)}`}
               </span>
             )}
-            <button className="btn h-[24px]" onClick={() => void api.quickOpen()}>
+            <button className="btn" onClick={() => void api.quickOpen()}>
               Otwórz szybki wpis
             </button>
           </div>
@@ -458,22 +458,22 @@ export function NotifyTab() {
         actions={
           <span className="flex items-center gap-2">
             <MachineOnly />
-            <span className="num text-[11.5px] text-muted" data-testid="notify-count" data-on={total.on} data-all={total.all}>
+            <span className="num text-[12px] text-muted" data-testid="notify-count" data-on={total.on} data-all={total.all}>
               włączone {total.on} z {total.all}
             </span>
-            <button className="btn h-[22px]" disabled={total.on === total.all} onClick={() => setAll(NOTIFY_KEYS, true)} data-testid="notify-all-on">
+            <button className="btn" disabled={total.on === total.all} onClick={() => setAll(NOTIFY_KEYS, true)} data-testid="notify-all-on">
               Włącz wszystkie
             </button>
-            <button className="btn h-[22px]" disabled={total.on === 0} onClick={() => setAll(NOTIFY_KEYS, false)} data-testid="notify-all-off">
+            <button className="btn" disabled={total.on === 0} onClick={() => setAll(NOTIFY_KEYS, false)} data-testid="notify-all-off">
               Wyłącz wszystkie
             </button>
           </span>
         }
       >
         <div className="flex flex-col gap-1.5 text-[12px]">
-          <p className="text-[11.5px] text-muted">Tylko na tym komputerze; działają w tle, gdy aplikacja jest w zasobniku. Nic w ciszy nocnej.</p>
+          <p className="text-[12px] text-muted">Tylko na tym komputerze; działają w tle, gdy aplikacja jest w zasobniku. Nic w ciszy nocnej.</p>
           {quiet && (
-            <p className="text-[11.5px] text-muted" data-testid="notify-quiet-hours">
+            <p className="text-[12px] text-muted" data-testid="notify-quiet-hours">
               Cisza nocna:{' '}
               <span className="num">
                 {quiet.from}–{quiet.to}
@@ -491,10 +491,10 @@ export function NotifyTab() {
               <div key={g.id} className="mt-1 flex flex-col gap-1.5" data-testid={`notify-group-${g.id}`}>
                 <div className="flex items-center gap-2 border-b border-line/70 pb-0.5">
                   <span className="label">{g.label}</span>
-                  <span className="num text-[11px] text-dim" data-testid={`notify-group-count-${g.id}`}>
+                  <span className="num text-[12px] text-dim" data-testid={`notify-group-count-${g.id}`}>
                     {c.on} z {c.all}
                   </span>
-                  <button type="button" className="ml-auto text-[11px] text-accent hover:underline" onClick={() => setAll(keys, c.on !== c.all)} data-testid={`notify-group-toggle-${g.id}`}>
+                  <button type="button" className="ml-auto text-[12px] text-accent hover:underline" onClick={() => setAll(keys, c.on !== c.all)} data-testid={`notify-group-toggle-${g.id}`}>
                     {c.on === c.all ? 'wyłącz wszystkie' : 'włącz wszystkie'}
                   </button>
                 </div>
@@ -504,7 +504,7 @@ export function NotifyTab() {
                     {/* When the briefing comes (D99 pkt 7, D84 C9): at the first opening (the default) or at its hour. */}
                     {key === 'briefing' && (
                       <select
-                        className="input h-[24px] w-[260px]"
+                        className="input w-[260px]"
                         value={n.briefingTime ? 'time' : 'open'}
                         onChange={(e) => void setMachinePrefs({ notify: { ...n, briefingTime: e.currentTarget.value === 'time' ? BRIEFING_FROM : null } })}
                         aria-label="Kiedy poranne podsumowanie dnia"
@@ -518,7 +518,7 @@ export function NotifyTab() {
                       <TimeField className="w-[70px]" value={n.briefingTime} onChange={(briefingTime) => briefingTime && void setMachinePrefs({ notify: { ...n, briefingTime } })} aria-label="Godzina porannego podsumowania dnia" data-testid="notify-briefing-time" />
                     )}
                     {key === 'briefing' && briefingShift && quiet && (
-                      <span className="text-[11px] text-accent" data-testid="notify-briefing-quiet">
+                      <span className="text-[12px] text-warn" data-testid="notify-briefing-quiet">
                         w ciszy nocnej ({quiet.from}–{quiet.to}) – przyjdzie o {briefingShift}
                       </span>
                     )}
@@ -526,7 +526,7 @@ export function NotifyTab() {
                       <TimeField className="w-[70px]" value={n.eveningTime} onChange={(eveningTime) => eveningTime && void setMachinePrefs({ notify: { ...n, eveningTime } })} aria-label="Godzina wieczornego dopisania" data-testid="notify-evening-time" />
                     )}
                     {key === 'evening' && eveningShift && quiet && (
-                      <span className="text-[11px] text-accent" data-testid="notify-evening-quiet">
+                      <span className="text-[12px] text-warn" data-testid="notify-evening-quiet">
                         w ciszy nocnej ({quiet.from}–{quiet.to}) – przyjdzie o {eveningShift}
                       </span>
                     )}
@@ -547,7 +547,7 @@ export function NotifyTab() {
           {SOUND_KINDS.filter((k) => k !== 'promotion').map((k) => (
             <div key={k} className="flex items-center gap-2">
               <Toggle checked={s.events[k]} onChange={(on) => void setMachinePrefs({ sounds: { ...s, events: { ...s.events, [k]: on } } })} label={SOUND_LABEL[k]} />
-              <button className="btn btn-ghost h-[22px] px-1.5 text-[11px]" onClick={() => playSound(k, true)} title="Odsłuchaj">
+              <button className="btn btn-ghost px-1.5 text-[12px]" onClick={() => playSound(k, true)} title="Odsłuchaj">
                 ▶
               </button>
             </div>

@@ -56,13 +56,13 @@ export function KeywordRules() {
   const decision = (r: ImportRule) => ruleDecisionText(r, (id) => cats.label(id))
   return (
     <div className="flex flex-col gap-1.5 text-[12px]" data-testid="keyword-rules">
-      <p className="text-[11.5px] text-muted">
+      <p className="text-[12px] text-muted">
         Słowo w nazwie albo w tytule operacji („cukiernia”, „czynsz”) → decyzja. Twoje słowa mają pierwszeństwo przed wbudowanymi i przed słownikiem sieci;
         reguły konkretnych kontrahentów przed nimi. Wielkość liter i polskie znaki bez znaczenia, końcówka słowa może być dłuższa.
       </p>
       {/* AP-15: why „też ręczne” is off – once for the list. */}
       {locked && (
-        <span className="text-[11px] text-dim" data-testid="keyword-rules-locked">
+        <span className="text-[12px] text-dim" data-testid="keyword-rules-locked">
           {locked}
         </span>
       )}
@@ -72,31 +72,31 @@ export function KeywordRules() {
           <span className="text-muted">{directionText(r.direction)} →</span>
           <span className="min-w-0 flex-1 truncate text-muted">{decision(r)}</span>
           {/* AP-45 (T470): the quick entry and the operation's editor propose its decision – to accept. */}
-          <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Także dla wpisów ręcznych: szybki wpis i edytor operacji podpowiedzą tę decyzję">
+          <label className="flex shrink-0 items-center gap-1 text-[12px] text-muted" title="Także dla wpisów ręcznych: szybki wpis i edytor operacji podpowiedzą tę decyzję">
             <input type="checkbox" checked={!!r.manual} disabled={readOnly} onChange={(e) => setRuleManual(r.id, e.currentTarget.checked)} data-testid="keyword-rule-manual" />
             też ręczne
           </label>
-          <button type="button" className="btn btn-ghost h-[22px] px-1.5 text-[11px] hover:text-down" onClick={() => removeRule(r.id)} data-testid="keyword-rule-delete">
+          <button type="button" className="btn btn-ghost px-1.5 text-[12px] hover:text-down" onClick={() => removeRule(r.id)} data-testid="keyword-rule-delete">
             usuń
           </button>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2">
         <TextField className="w-[150px]" value={word} onChange={setWord} placeholder="słowo, np. cukiernia" maxLength={60} data-testid="keyword-input" />
-        <select className="input h-[24px] w-[170px] py-0" value={option} onChange={(e) => setOption(e.currentTarget.value)} aria-label="Co to jest" data-testid="keyword-kind">
+        <select className="input w-[170px] py-0" value={option} onChange={(e) => setOption(e.currentTarget.value)} aria-label="Co to jest" data-testid="keyword-kind">
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
         </select>
-        {opt.kind === 'expense' && <CategorySelect className="h-[24px] min-w-[170px] py-0" value={categoryId} onChange={setCategoryId} data-testid="keyword-category" />}
-        <button type="button" className="btn h-[24px]" disabled={!word.trim()} onClick={add} data-testid="keyword-add">
+        {opt.kind === 'expense' && <CategorySelect className="min-w-[170px] py-0" value={categoryId} onChange={setCategoryId} data-testid="keyword-category" />}
+        <button type="button" className="btn" disabled={!word.trim()} onClick={add} data-testid="keyword-add">
           <IconPlus size={12} /> Dodaj
         </button>
       </div>
-      {error && <span className="text-[11.5px] text-down">{error}</span>}
-      <details className="text-[11.5px] text-dim">
+      {error && <span className="text-[12px] text-down">{error}</span>}
+      <details className="text-[12px] text-dim">
         <summary className="cursor-pointer select-none text-muted">Wbudowane słowa ({KEYWORDS.length}) i sieci ze słownika ({BRANDS.length})</summary>
         <div className="mt-1 flex flex-col gap-0.5">
           {KEYWORDS.map((k) => (

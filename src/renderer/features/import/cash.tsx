@@ -61,12 +61,12 @@ export function CashOffer({ accountName }: { accountName: string }) {
   if (!offer) return null
   const label = offer.kind === 'create' ? 'Załóż konto Gotówka' : offer.kind === 'restore' ? `Przywróć konto „${offer.account.name}”` : `Ustaw „${offer.account.name}” jako konto gotówki`
   return (
-    <div className="flex flex-wrap items-center gap-2 border border-accent/50 px-2 py-1.5 text-[11.5px]" data-testid="import-cash-offer" data-state={offer.kind}>
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-tint px-2 py-1.5 text-[12px]" data-testid="import-cash-offer" data-state={offer.kind}>
       <span className="min-w-0 flex-1 text-muted">
         {countLabel(atm, 'wypłata', 'wypłaty', 'wypłat')} z bankomatu w pliku. Bez konta gotówki to wydatki „Gotówka”. Z kontem „Gotówka” wypłata jest przelewem własnym {accountName} → Gotówka
         (bez kosztu), a zakupy gotówką dopisujesz z tego konta.
       </span>
-      <button className="btn h-[22px]" disabled={readOnly || busy} onClick={() => addCashAccount()} data-testid="import-cash-add">
+      <button className="btn" disabled={readOnly || busy} onClick={() => addCashAccount()} data-testid="import-cash-add">
         {label}
       </button>
     </div>

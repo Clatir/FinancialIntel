@@ -97,9 +97,9 @@ function RuleEditor({ rule, onDone }: { rule: ImportRule; onDone: () => void }) 
     onDone()
   }
   return (
-    <div className="flex flex-col gap-1.5 border border-line-strong bg-raised px-2 py-1.5" data-testid="import-rule-editor">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line-strong bg-raised px-2 py-1.5" data-testid="import-rule-editor">
       <div className="flex flex-wrap items-center gap-2">
-        <select className="input h-[24px] w-[110px] py-0" value={direction ?? ''} onChange={(e) => setDirection((e.currentTarget.value || null) as 'in' | 'out' | null)} aria-label="Kierunek" data-testid="import-rule-direction">
+        <select className="input w-[110px] py-0" value={direction ?? ''} onChange={(e) => setDirection((e.currentTarget.value || null) as 'in' | 'out' | null)} aria-label="Kierunek" data-testid="import-rule-direction">
           <option value="out">wydatki</option>
           <option value="in">wpływy</option>
           <option value="">oba kierunki</option>
@@ -125,13 +125,13 @@ function RuleEditor({ rule, onDone }: { rule: ImportRule; onDone: () => void }) 
         także dla wpisów ręcznych (podpowiedź w szybkim wpisie i w edytorze operacji)
       </label>
       <div className="flex items-center gap-2">
-        <button type="button" className="btn btn-accent h-[24px]" disabled={rule.mode === 'amount' && !limit} onClick={save} data-testid="import-rule-save">
+        <button type="button" className="btn btn-accent" disabled={rule.mode === 'amount' && !limit} onClick={save} data-testid="import-rule-save">
           Zapisz
         </button>
-        <button type="button" className="btn h-[24px]" onClick={onDone}>
+        <button type="button" className="btn" onClick={onDone}>
           Anuluj
         </button>
-        <span className="text-[11px] text-dim">Zmieniona reguła działa przy kolejnych importach; operacje z historii zmienia „Zastosuj do historii”.</span>
+        <span className="text-[12px] text-dim">Zmieniona reguła działa przy kolejnych importach; operacje z historii zmienia „Zastosuj do historii”.</span>
       </div>
     </div>
   )
@@ -148,15 +148,15 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
   const review = audit.review.some((r) => r.id === rule.id)
   const closedLoan = audit.closedLoan?.get(rule.id)
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-line-strong py-1 pl-2 text-[11.5px]" data-testid="import-rule-details">
+    <div className="flex flex-col gap-1 border-l-2 border-line-strong py-1 pl-2 text-[12px]" data-testid="import-rule-details">
       {closedLoan && (
         <div className="flex flex-wrap items-center gap-2" data-testid="import-rule-closed-loan-note">
-          <span className="text-accent">
+          <span className="text-warn">
             {closedLoan.status === 'closed'
               ? `Pożyczka „${closedLoan.loan?.name ?? rule.label}” jest już zamknięta – reguła nie ma już czego spłacać.`
               : 'Pożyczka, do której prowadzi ta reguła, została usunięta.'}
           </span>
-          <button type="button" className="btn h-[24px] hover:text-down" disabled={readOnly} onClick={() => removeRule(rule.id)} data-testid="import-rule-closed-loan-remove">
+          <button type="button" className="btn hover:text-down" disabled={readOnly} onClick={() => removeRule(rule.id)} data-testid="import-rule-closed-loan-remove">
             Usuń regułę
           </button>
         </div>
@@ -164,15 +164,15 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
       {review && (
         <>
           {/* AP-4 (AF-8): „reszta jako zaliczka” of 1.15.3–1.15.5 learned such rules – the debt never went down. */}
-          <span className="text-accent" data-testid="import-rule-review-note">
+          <span className="text-warn" data-testid="import-rule-review-note">
             Zaliczka na przyszłość: wpłaty tej osoby idą w całości do depozytu i nie spłacają tego, co ma oddać. Dawniej tak zapisywał się też wybór „reszta jako zaliczka”. Spłata – wpłata najpierw
             wyrówna dług, a reszta pójdzie jak w ustawieniu osoby (Ustawienia → Domownicy); zapisane już wpłaty zgłaszają Powiadomienia.
           </span>
           <span className="flex gap-2">
-            <button type="button" className="btn h-[24px]" disabled={readOnly} onClick={() => repayingRule(rule)} data-testid="import-rule-review-repay">
+            <button type="button" className="btn" disabled={readOnly} onClick={() => repayingRule(rule)} data-testid="import-rule-review-repay">
               Zmień na spłatę
             </button>
-            <button type="button" className="btn btn-ghost h-[24px]" disabled={readOnly} onClick={() => keepAdvanceRule(rule)} data-testid="import-rule-review-keep">
+            <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={() => keepAdvanceRule(rule)} data-testid="import-rule-review-keep">
               zostaw zaliczkę na przyszłość
             </button>
           </span>
@@ -181,7 +181,7 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
       {borrower.length > 0 && (
         <>
           {/* AP-6: a rule on a borrower's name – the next imports recognize the loan first; these were kept by the rule. */}
-          <span className="text-accent" data-testid="import-rule-borrower-note">
+          <span className="text-warn" data-testid="import-rule-borrower-note">
             Reguła na nazwisko osoby z pożyczką z Nadchodzących ({loans.join(', ')}): te wpływy przyszły, gdy pożyczka była otwarta, a reguła zapisała je jako „{ruleDecisionText(rule, label)}” – to zwykle
             zwroty pożyczki. Popraw je w Operacjach (rodzaj „Pożyczka”, ta pożyczka); kolejne importy same rozpoznają zwrot pożyczki. Reguła z pomyłki – usuń ją.
           </span>
@@ -219,7 +219,7 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
           <span className="text-muted" data-testid="import-rule-differ-summary">
             {historyChangesText(differ)}
           </span>
-          <button type="button" className="btn h-[24px] self-start" disabled={readOnly} onClick={() => applyRuleToHistory(differ, rule.label || rule.match)} data-testid="import-rule-apply">
+          <button type="button" className="btn self-start" disabled={readOnly} onClick={() => applyRuleToHistory(differ, rule.label || rule.match)} data-testid="import-rule-apply">
             Zastosuj do historii ({differ.length})
           </button>
         </>
@@ -282,7 +282,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
   const closedLoanOf = (r: ImportRule) => audit?.closedLoan?.get(r.id)
   return (
     <Panel title="Reguły importu">
-      <p className="mb-2 text-[11.5px] text-muted">
+      <p className="mb-2 text-[12px] text-muted">
         Powstają z Twoich decyzji przy imporcie z mBanku („zapamiętaj”, „Przyjmij pewne”) i z przycisku „Zapamiętaj” w Operacjach – dla marki: sieć w każdym
         mieście to jedna reguła. Kategoria mBanku nie tworzy reguł – jest tylko podpowiedzią. Liczba przy regule to operacje z banku, które łapie dziś. Własną regułę z kilkoma
         warunkami (kontrahent, tytuł, kwota, konto – wszystkie albo którykolwiek) dodasz przyciskiem „Nowa reguła z warunkami”.
@@ -290,18 +290,18 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <TextField className="w-[240px]" value={query} onChange={setQuery} placeholder="szukaj reguły, marki, kategorii" maxLength={80} data-testid="import-rules-search" />
         {(['all', 'differ', 'idle'] as const).map((k) => (
-          <button key={k} type="button" className={cx('btn h-[22px] px-2 text-[11px]', show === k && 'border-accent/60 text-fg-strong')} onClick={() => setShow(k)} data-testid={`import-rules-show-${k}`}>
+          <button key={k} type="button" className={cx('btn px-2 text-[12px]', show === k && 'border-accent/60 text-fg-strong')} onClick={() => setShow(k)} data-testid={`import-rules-show-${k}`}>
             {k === 'all' ? 'wszystkie' : k === 'differ' ? `niespójne${audit ? ` (${differCount})` : ''}` : `bez trafień${audit ? ` (${audit.idle.filter((r) => r.mode !== 'keyword').length})` : ''}`}
           </button>
         ))}
-        {!audit && <span className="text-[11px] text-dim">sprawdzam reguły… {Math.round(progress * 100)}%</span>}
+        {!audit && <span className="text-[12px] text-dim">sprawdzam reguły… {Math.round(progress * 100)}%</span>}
         <span className="flex-1" />
-        <button type="button" className="btn h-[22px] px-2 text-[11px]" disabled={readOnly} onClick={() => setAdding(!adding)} data-testid="import-rule-new">
+        <button type="button" className="btn px-2 text-[12px]" disabled={readOnly} onClick={() => setAdding(!adding)} data-testid="import-rule-new">
           + Nowa reguła z warunkami
         </button>
         {/* AP-15: why the rules' buttons are off – once for the list. */}
         {locked && (
-          <span className="text-[11px] text-dim" data-testid="import-rules-locked">
+          <span className="text-[12px] text-dim" data-testid="import-rules-locked">
             {locked}
           </span>
         )}
@@ -311,7 +311,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
           <ConditionsEditor onDone={() => setAdding(false)} />
         </div>
       )}
-      {listed.length === 0 && <span className="text-[11.5px] text-dim">{rules.length ? 'Brak reguł dla tego wyboru.' : 'Brak reguł – pojawią się po pierwszym imporcie.'}</span>}
+      {listed.length === 0 && <span className="text-[12px] text-dim">{rules.length ? 'Brak reguł dla tego wyboru.' : 'Brak reguł – pojawią się po pierwszym imporcie.'}</span>}
       <div className="flex flex-col" data-testid="import-rules">
         {listed.slice(0, limit).map((r) => (
           <div key={r.id} className="flex flex-col border-b border-line/60 py-[3px] last:border-b-0" data-testid="import-rule" data-match={r.match} data-mode={r.mode}>
@@ -321,9 +321,9 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                 title={r.mode === 'conditions' ? `${conditionsText(r, accountName)}${r.manual ? ' · także dla wpisów ręcznych' : ''}` : `klucz: ${r.match}${r.mode === 'contains' ? ' (zawiera)' : ''} · nauczona na ${r.hits} operacjach${r.manual ? ' · także dla wpisów ręcznych' : ''}`}
               >
                 {r.label || r.match}
-                {r.mode === 'amount' && typeof r.maxAmount === 'number' && r.maxAmount > 0 ? <span className="ml-1 text-[11px] text-accent">do {plnText(r.maxAmount)} zł</span> : null}
+                {r.mode === 'amount' && typeof r.maxAmount === 'number' && r.maxAmount > 0 ? <span className="ml-1 text-[12px] text-accent">do {plnText(r.maxAmount)} zł</span> : null}
                 {r.manual === true ? (
-                  <span className="ml-1 text-[11px] text-muted" data-testid="import-rule-manual-mark">
+                  <span className="ml-1 text-[12px] text-muted" data-testid="import-rule-manual-mark">
                     · też ręczne
                   </span>
                 ) : null}
@@ -341,7 +341,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                   <>
                     <button
                       type="button"
-                      className="btn btn-ghost h-[22px] px-1 text-[11px]"
+                      className="btn btn-ghost px-1 text-[12px]"
                       disabled={readOnly || condIds[0] === r.id}
                       title="Przesuń regułę wyżej"
                       onClick={() => moveConditionalRule(r.id, -1)}
@@ -351,7 +351,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                     </button>
                     <button
                       type="button"
-                      className="btn btn-ghost h-[22px] px-1 text-[11px]"
+                      className="btn btn-ghost px-1 text-[12px]"
                       disabled={readOnly || condIds.at(-1) === r.id}
                       title="Przesuń regułę niżej"
                       onClick={() => moveConditionalRule(r.id, 1)}
@@ -364,7 +364,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                 {closedLoanOf(r) && (
                   <button
                     type="button"
-                    className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-accent"
+                    className="btn btn-ghost px-1.5 text-[12px] text-accent"
                     onClick={() => setOpen(open === r.id ? null : r.id)}
                     title={closedLoanOf(r)!.status === 'closed' ? `Pożyczka „${closedLoanOf(r)!.loan?.name ?? r.label}” jest już zamknięta` : 'Pożyczka została usunięta'}
                     data-testid="import-rule-closed-loan"
@@ -375,7 +375,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                 {reviewOf(r) && (
                   <button
                     type="button"
-                    className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-accent"
+                    className="btn btn-ghost px-1.5 text-[12px] text-accent"
                     onClick={() => setOpen(open === r.id ? null : r.id)}
                     title="Zaliczka na przyszłość – wpłaty nie spłacają długu"
                     data-testid="import-rule-review"
@@ -386,7 +386,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                 {borrowerOf(r) > 0 && (
                   <button
                     type="button"
-                    className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-accent"
+                    className="btn btn-ghost px-1.5 text-[12px] text-accent"
                     onClick={() => setOpen(open === r.id ? null : r.id)}
                     title="Wpływy od osoby z pożyczką z Nadchodzących zapisane przez tę regułę – do sprawdzenia"
                     data-testid="import-rule-borrower"
@@ -395,18 +395,18 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                   </button>
                 )}
                 {differOf(r) > 0 && (
-                  <button type="button" className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-accent" onClick={() => setOpen(open === r.id ? null : r.id)} title="Operacje tej reguły z inną decyzją" data-testid="import-rule-differ">
+                  <button type="button" className="btn btn-ghost px-1.5 text-[12px] text-accent" onClick={() => setOpen(open === r.id ? null : r.id)} title="Operacje tej reguły z inną decyzją" data-testid="import-rule-differ">
                     {differOf(r)} inaczej
                   </button>
                 )}
                 {!differOf(r) && (audit?.otherKind.get(r.id)?.length ?? 0) > 0 && (
-                  <button type="button" className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-muted" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                  <button type="button" className="btn btn-ghost px-1.5 text-[12px] text-muted" onClick={() => setOpen(open === r.id ? null : r.id)}>
                     inny rodzaj
                   </button>
                 )}
                 <button
                   type="button"
-                  className="btn btn-ghost h-[22px] px-1.5 text-[11px]"
+                  className="btn btn-ghost px-1.5 text-[12px]"
                   disabled={readOnly || unreadable(r)}
                   title={unreadable(r) ? LOCKED_RULE_TEXT : undefined}
                   onClick={() => setEditing(editing === r.id ? null : r.id)}
@@ -414,13 +414,13 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
                 >
                   zmień
                 </button>
-                <button type="button" className="btn btn-ghost h-[22px] px-1.5 text-[11px] hover:text-down" disabled={readOnly} onClick={() => removeRule(r.id)} data-testid="import-rule-delete">
+                <button type="button" className="btn btn-ghost px-1.5 text-[12px] hover:text-down" disabled={readOnly} onClick={() => removeRule(r.id)} data-testid="import-rule-delete">
                   usuń
                 </button>
               </span>
             </div>
             {r.mode === 'conditions' && (
-              <span className="truncate pl-2 text-[11px] text-muted" data-testid="import-rule-conditions-text">
+              <span className="truncate pl-2 text-[12px] text-muted" data-testid="import-rule-conditions-text">
                 {unreadable(r) ? `${LOCKED_RULE_TEXT} ` : ''}
                 {conditionsText(r, accountName)}
               </span>
@@ -445,7 +445,7 @@ export function MixedBrandsPanel({ audit }: { audit: RuleAudit | null }) {
   const hasLimit = (brand: string) => rules.some((r) => r.mode === 'amount' && r.match === brand)
   return (
     <Panel title="Marki z kilkoma kategoriami">
-      <p className="mb-2 text-[11.5px] text-muted">
+      <p className="mb-2 text-[12px] text-muted">
         Wydatki jednej marki w różnych kategoriach. Gdy kwoty je rozdzielają (np. Orlen do 40 zł – kawa, więcej – paliwo), FI proponuje regułę z progiem kwoty.
       </p>
       <div className="flex flex-col" data-testid="import-mixed">
@@ -458,7 +458,7 @@ export function MixedBrandsPanel({ audit }: { audit: RuleAudit | null }) {
             {m.limit && !hasLimit(m.brand) && (
               <button
                 type="button"
-                className="btn h-[22px] text-[11px]"
+                className="btn text-[12px]"
                 disabled={readOnly}
                 onClick={() => addAmountRule({ brand: m.brand, label: m.label, maxAmount: m.limit!.maxAmount, categoryId: m.limit!.categoryId })}
                 data-testid="import-mixed-limit"

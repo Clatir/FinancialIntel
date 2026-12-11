@@ -59,7 +59,7 @@ export function SimilarPanel() {
   return (
     <Panel title="Podobne nazwy">
       <div className="flex flex-col gap-1 text-[12px]" data-testid="similar-names">
-        <p className="text-[11.5px] text-muted">
+        <p className="text-[12px] text-muted">
           Te nazwy wyglądają na jednego sprzedawcę albo jedną osobę (inna kolejność słów, ucięta nazwa, literówka). Sprawdź każdą parę: „Połącz” – jedna grupa i jedna reguła,
           także w kolejnych importach; połączenie cofniesz w Ustawieniach → Import z banku.
         </p>
@@ -72,10 +72,10 @@ export function SimilarPanel() {
               <Badge>{WHY[p.why]}</Badge>
             </span>
             <span className="flex shrink-0 gap-1.5">
-              <button className="btn h-[22px]" disabled={readOnly} onClick={() => mergePair(p)} data-testid="similar-merge">
+              <button className="btn" disabled={readOnly} onClick={() => mergePair(p)} data-testid="similar-merge">
                 Połącz
               </button>
-              <button className="btn btn-ghost h-[22px]" disabled={readOnly} onClick={() => dismissSimilar(p.key)} data-testid="similar-dismiss">
+              <button className="btn btn-ghost" disabled={readOnly} onClick={() => dismissSimilar(p.key)} data-testid="similar-dismiss">
                 To nie to samo
               </button>
             </span>
@@ -166,13 +166,13 @@ export function RuleProposal({ g, choice }: { g: ImportGroup; choice: Choice }) 
     closeProposal(g.group)
   }
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-12 text-[11px] text-muted" data-testid="import-proposal">
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-12 text-[12px] text-muted" data-testid="import-proposal">
       <span>Reguła na słowo – {decision}:</span>
       {proposals.map((p) => (
         <button
           key={p.keyword}
           type="button"
-          className="btn h-[20px] px-1.5 text-[11px]"
+          className="btn px-1.5 text-[12px]"
           disabled={readOnly}
           title={`Obejmie też: ${p.groups.map(label).join(', ')}. Kolejne importy rozpoznają to słowo w nazwie albo tytule same.`}
           onClick={() => take(p.text, p.rows.length)}

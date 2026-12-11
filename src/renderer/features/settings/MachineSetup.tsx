@@ -82,7 +82,7 @@ export function MachineSetupDialog() {
     navigate({ page: 'settings', tab })
   }
   const set = (tab: SettingsTab) => (
-    <button className="btn h-[22px]" onClick={() => go(tab)} data-testid={`machine-setup-go-${tab}`}>
+    <button className="btn" onClick={() => go(tab)} data-testid={`machine-setup-go-${tab}`}>
       Ustaw…
     </button>
   )
@@ -124,7 +124,7 @@ export function MachineSetupDialog() {
       >
         {tray?.loginSupported && (
           <button
-            className="btn h-[22px]"
+            className="btn"
             onClick={() => void setTrayPrefs({ launchAtLogin: !autostart?.on }).catch((e: unknown) => toast(`Nie udało się zapisać: ${errorMessage(e)}`, 'error'))}
             data-testid="machine-setup-autostart-toggle"
           >

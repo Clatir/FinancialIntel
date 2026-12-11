@@ -8,7 +8,7 @@ import { IconTrash } from '../../components/icons'
 
 export function DeleteButton({ title, onConfirm, testId }: { title: string; onConfirm: () => void; testId?: string }) {
   return (
-    <ConfirmButton className="btn btn-ghost h-[22px] px-1.5 hover:text-down" title={title} confirmLabel="Usuń na pewno" onConfirm={onConfirm} testId={testId}>
+    <ConfirmButton className="btn btn-ghost px-1.5 hover:text-down" title={title} confirmLabel="Usuń na pewno" onConfirm={onConfirm} testId={testId}>
       <IconTrash size={13} />
     </ConfirmButton>
   )

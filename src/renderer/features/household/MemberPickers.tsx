@@ -57,7 +57,7 @@ export function FinancerSelect({
   const offered = useOffered(current)
   return (
     <select
-      className={cx('input py-0', compact ? 'h-[22px] w-[110px] text-[11px]' : 'h-[24px] min-w-0 flex-1')}
+      className={cx('input py-0', compact ? ' w-[110px] text-[12px]' : ' min-w-0 flex-1')}
       value={current ? `${gift ? 'gift' : 'pay'}:${current}` : ''}
       onChange={(e) => {
         const [how, id] = e.currentTarget.value.split(':')
@@ -89,7 +89,7 @@ export function FinancedNote({ t }: { t: Transaction }) {
   const flows = ledger?.byTx.get(t.id) ?? []
   if (!flows.length) return null
   return (
-    <div className="text-[11.5px] text-muted" data-testid="operation-financed">
+    <div className="text-[12px] text-muted" data-testid="operation-financed">
       {flows.map((f) => {
         const parts = [
           f.fromDeposit ? `z zaliczki ${plnText(f.fromDeposit)} zł` : '',
@@ -184,7 +184,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
   return (
     <div className="flex flex-col gap-1.5 border-t border-line pt-2" data-testid="operation-member-income">
       <span className="label">Od domownika</span>
-      <select className="input h-[24px] w-[240px] py-0" value={payer ?? ''} onChange={(e) => setMember(e.currentTarget.value)} aria-label="Od domownika" data-testid="operation-payer">
+      <select className="input w-[240px] py-0" value={payer ?? ''} onChange={(e) => setMember(e.currentTarget.value)} aria-label="Od domownika" data-testid="operation-payer">
         <option value="">— nie, zwykły wpływ —</option>
         {offered.map((m) => (
           <option key={m.id} value={m.id}>
@@ -193,7 +193,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
         ))}
       </select>
       {payer && (
-        <div className="flex flex-col gap-1.5 pt-1 text-[11.5px] text-muted">
+        <div className="flex flex-col gap-1.5 pt-1 text-[12px] text-muted">
           <span>Cel wpłaty:</span>
           <Segmented
             size="sm"
@@ -224,7 +224,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
         </div>
       )}
       {payer && (t.inflowKind === 'repay' || !t.inflowKind) && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 text-[11.5px] text-muted">
+        <div className="flex flex-wrap items-center gap-2 pt-2 text-[12px] text-muted">
           <span>{parts.length ? `Reszta (${memberName(payer, members)}) ponad to, co ma oddać:` : 'Reszta ponad to, co ma oddać:'}</span>
           <Segmented
             size="sm"
@@ -240,23 +240,23 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
             aria-label="Reszta wpłaty domownika"
           />
           {askRest && (
-            <span className="text-accent" data-testid="operation-inflow-ask">
+            <span className="text-warn" data-testid="operation-inflow-ask">
               {memberName(payer, members)} – pytaj: wybierz (do wyboru liczona jako przychód)
             </span>
           )}
         </div>
       )}
       {payer && t.inflowKind === 'income' && (
-        <div className="pt-1.5 text-[11px] text-dim" data-testid="inflow-kind-note">
+        <div className="pt-1.5 text-[12px] text-dim" data-testid="inflow-kind-note">
           Niezależny przychód do budżetu od {memberName(payer, members)} – nie spłaca zakupów, dług domownika pozostaje bez zmian{namedBefore ? NAMED_NOTE : '.'}
         </div>
       )}
       {payer && t.inflowKind === 'advance' && (
-        <div className="pt-1.5 text-[11px] text-dim" data-testid="inflow-kind-note">
+        <div className="pt-1.5 text-[12px] text-dim" data-testid="inflow-kind-note">
           Zaliczka na przyszłe zakupy od {memberName(payer, members)} – zasila depozyt, nie spłaca dotychczasowych zakupów{namedBefore ? NAMED_NOTE : '.'}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
         {through.map((m) => {
           const owed = before ? balanceOf(before, m.id).owed : 0
           return (
@@ -296,7 +296,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
             <div key={x.id} className="flex flex-wrap items-center gap-1.5" data-testid="income-split-line">
               <AmountField className="w-[96px]" value={x.amount} onChange={(v) => setPart(x.id, { amount: Math.max(0, v ?? 0) })} aria-label={`Kwota części ${i + 1}`} data-testid="income-split-amount" />
               <select
-                className="input h-[22px] w-[160px] py-0 text-[11px]"
+                className="input w-[160px] py-0 text-[12px]"
                 value={x.loanId ? `loan:${x.loanId}` : (x.memberId ?? '')}
                 onChange={(e) => setWhose(x, e.currentTarget.value)}
                 aria-label="Czyja część"
@@ -323,7 +323,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
                   const owes = loan && !loan.closed ? loan.openWithout(t.id) : 0
                   const over = loan && !loan.closed ? x.amount - owes : 0
                   return (
-                    <span className={cx('text-[11px]', over > 0 ? 'text-accent' : 'text-dim')} data-testid="income-split-loan-note">
+                    <span className={cx('text-[12px]', over > 0 ? 'text-warn' : 'text-dim')} data-testid="income-split-loan-note">
                       {!loan ? 'pożyczki nie ma w Nadchodzących – liczy się jako przychód' : loan.closed ? 'pożyczka zamknięta' : `do spłaty ${plnText(owes)} zł${over > 0 ? ` · ponad dług ${plnText(over)} zł – przychód` : ''}`}
                     </span>
                   )
@@ -344,13 +344,13 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
               {x.memberId && !x.loanId && (!x.inflowKind || x.inflowKind === 'repay') && (
                 <Segmented size="sm" value={x.advance ? 'advance' : 'income'} onChange={(v) => setPart(x.id, { advance: v === 'advance' })} options={[...INCOME_REST]} aria-label="Reszta części domownika" />
               )}
-              <button type="button" className="btn btn-ghost h-[22px] px-1" title="Usuń część" onClick={() => setParts(parts.filter((y) => y.id !== x.id))} data-testid="income-split-remove">
+              <button type="button" className="btn btn-ghost px-1" title="Usuń część" onClick={() => setParts(parts.filter((y) => y.id !== x.id))} data-testid="income-split-remove">
                 <IconClose size={12} />
               </button>
             </div>
             )
           })}
-          <div className={cx('text-[11px]', rest < 0 ? 'text-down' : 'text-muted')} data-testid="income-split-rest">
+          <div className={cx('text-[12px]', rest < 0 ? 'text-down' : 'text-muted')} data-testid="income-split-rest">
             {rest < 0 ? `Części przekraczają kwotę o ${plnText(-rest)} zł.` : `Reszta ${plnText(rest)} zł – ${payer ? memberName(payer, members) : 'mój przychód'}.`}
           </div>
         </div>
@@ -358,7 +358,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
       {/* D102: one transfer repaying several members – the surplus beyond all the debts, whose „as” what. */}
       {surplus && rest >= 0 && <SurplusPanel input={surplus} members={members} loanToName={toName} setParts={setParts} patch={patch} />}
       {flows.length > 0 && (
-        <div className="flex flex-col text-[11.5px] text-muted" data-testid="operation-member-flow">
+        <div className="flex flex-col text-[12px] text-muted" data-testid="operation-member-flow">
           {flows.map((f) => (
             <span key={f.memberId}>
               {flows.length > 1 || parts.length ? `${memberName(f.memberId, members)}: ` : ''}
@@ -371,7 +371,7 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
         shareMembers.map((id) => {
           const balance = balanceOf(ledger, id)
           return (
-            <div key={id} className="text-[11px] text-dim" data-testid="operation-member-balance">
+            <div key={id} className="text-[12px] text-dim" data-testid="operation-member-balance">
               {/* Both at once (AF-16). */}
               {memberName(id, members)} teraz: {balanceText(balance, plnText)}
             </div>

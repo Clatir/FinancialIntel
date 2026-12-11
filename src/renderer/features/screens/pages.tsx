@@ -21,7 +21,7 @@ export const PAGES: readonly PageDef[] = [
   { page: 'cargo', label: 'Stałe koszty', sub: 'cykliczne opłaty', icon: (s) => <IconBox size={s} />, key: '5' },
   { page: 'starmap', label: 'Cele', sub: 'oszczędzanie', icon: (s) => <IconStar size={s} />, key: '6' },
   { page: 'radar', label: 'Nadchodzące', sub: '90 dni', icon: (s) => <IconRadar size={s} />, key: '7' },
-  { page: 'intel', label: 'Analizy', sub: 'wskaźniki ICT', icon: (s) => <IconBars size={s} />, key: '9' },
+  { page: 'intel', label: 'Analizy', sub: 'wskaźniki i trendy', icon: (s) => <IconBars size={s} />, key: '9' },
   { page: 'reports', label: 'Raporty', sub: 'podsumowania i eksport', icon: (s) => <IconDoc size={s} />, key: '0' }
 ]
 

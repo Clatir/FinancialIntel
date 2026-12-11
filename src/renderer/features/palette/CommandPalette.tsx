@@ -26,7 +26,7 @@ import { readRecent, rememberRecent } from './recent'
 import { SETTINGS_ITEMS } from './settingsItems'
 
 const GROUP =
-  '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted'
+  '[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:text-muted'
 
 const NO_PRESETS: LayoutPreset[] = []
 
@@ -37,7 +37,7 @@ interface Action {
   run: () => void
 }
 
-const ITEM = 'flex h-[30px] items-center gap-2 px-2 text-[12.5px] data-[selected=true]:bg-accent-soft data-[selected=true]:text-fg-strong'
+const ITEM = 'flex h-8 items-center gap-2 rounded-lg px-2.5 text-[14px] data-[selected=true]:bg-selected data-[selected=true]:text-fg-strong'
 const NO_HITS: SearchHits = { operations: [], containers: [], goals: [], loans: [], members: [], settings: [] }
 
 /**
@@ -140,8 +140,8 @@ function Palette() {
   }
   const any = shownActions.length + hits.operations.length + hits.containers.length + hits.goals.length + hits.loans.length + hits.members.length + hits.settings.length > 0
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-black/55 pt-[12vh]" onMouseDown={() => setPalette(false)}>
-      <div ref={box} className="w-[640px] animate-pop-in border border-line-strong bg-panel" onMouseDown={(e) => e.stopPropagation()} data-trap data-testid="palette">
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center scrim pt-[12vh]" onMouseDown={() => setPalette(false)}>
+      <div ref={box} className="w-[640px] animate-pop-in overflow-hidden rounded-lg border border-line-strong bg-panel" onMouseDown={(e) => e.stopPropagation()} data-trap data-testid="palette">
         <Command
           label="Paleta komend"
           loop
@@ -158,7 +158,7 @@ function Palette() {
             value={query}
             onValueChange={setQuery}
             placeholder="Komenda, ekran albo wpis: kontrahent, kwota, stała opłata, cel…"
-            className="h-[40px] w-full border-b border-line bg-transparent px-3 text-[13px] text-fg-strong outline-none placeholder:text-dim"
+            className="h-12 w-full border-b border-line bg-transparent px-4 text-[14px] text-fg-strong outline-none placeholder:text-dim"
             data-testid="palette-input"
           />
           <Command.List className="max-h-[52vh] overflow-y-auto p-1">
@@ -226,7 +226,7 @@ function RecordGroups({ hits, run }: { hits: SearchHits; run: (fn: () => void) =
             <Command.Item key={t.id} value={`operation:${t.id}`} onSelect={() => run(() => openOperation(t))} className={ITEM} data-testid="palette-operation">
               <span className="num w-[78px] shrink-0 text-muted">{plDate(t.date)}</span>
               <span className="min-w-0 flex-1 truncate">{t.counterparty || t.title || '—'}</span>
-              <span className="w-[90px] shrink-0 truncate text-right text-[11px] text-dim">{name(t.accountId)}</span>
+              <span className="w-[90px] shrink-0 truncate text-right text-[12px] text-dim">{name(t.accountId)}</span>
               <span className="num w-[100px] shrink-0 text-right text-fg-strong">{zl(t.amount)}</span>
             </Command.Item>
           ))}
@@ -237,7 +237,7 @@ function RecordGroups({ hits, run }: { hits: SearchHits; run: (fn: () => void) =
           {hits.containers.map((c) => (
             <Command.Item key={c.id} value={`container:${c.id}`} onSelect={() => run(() => focusRecord('container', c.id, { page: 'cargo' }))} className={ITEM} data-testid="palette-container">
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              {c.archived && <span className="text-[11px] text-dim">archiwum</span>}
+              {c.archived && <span className="text-[12px] text-dim">archiwum</span>}
               <span className="num w-[100px] shrink-0 text-right">{zl(c.amount)}</span>
             </Command.Item>
           ))}
@@ -248,7 +248,7 @@ function RecordGroups({ hits, run }: { hits: SearchHits; run: (fn: () => void) =
           {hits.goals.map((g) => (
             <Command.Item key={g.id} value={`goal:${g.id}`} onSelect={() => run(() => focusRecord('goal', g.id, { page: 'starmap' }))} className={ITEM} data-testid="palette-goal">
               <span className="min-w-0 flex-1 truncate">{g.name}</span>
-              {g.archived && <span className="text-[11px] text-dim">archiwum</span>}
+              {g.archived && <span className="text-[12px] text-dim">archiwum</span>}
               {g.target > 0 && <span className="num w-[100px] shrink-0 text-right">{zl(g.target)}</span>}
             </Command.Item>
           ))}
@@ -259,7 +259,7 @@ function RecordGroups({ hits, run }: { hits: SearchHits; run: (fn: () => void) =
           {hits.loans.map((l) => (
             <Command.Item key={l.id} value={`loan:${l.id}`} onSelect={() => run(() => focusRecord('loan', l.id, { page: 'radar' }))} className={ITEM} data-testid="palette-loan">
               <span className="min-w-0 flex-1 truncate">{l.name}</span>
-              {l.closedAt && <span className="text-[11px] text-dim">zamknięta</span>}
+              {l.closedAt && <span className="text-[12px] text-dim">zamknięta</span>}
               <span className="num w-[100px] shrink-0 text-right">{zl(l.amount)}</span>
             </Command.Item>
           ))}
@@ -270,7 +270,7 @@ function RecordGroups({ hits, run }: { hits: SearchHits; run: (fn: () => void) =
           {hits.members.map((m) => (
             <Command.Item key={m.id} value={`member:${m.id}`} onSelect={() => run(() => focusRecord('member', m.id, { page: 'settings', tab: 'household' }))} className={ITEM} data-testid="palette-member">
               <span className="min-w-0 flex-1 truncate">{m.name}</span>
-              {m.archived && <span className="text-[11px] text-dim">archiwum</span>}
+              {m.archived && <span className="text-[12px] text-dim">archiwum</span>}
             </Command.Item>
           ))}
         </Command.Group>
@@ -280,7 +280,7 @@ function RecordGroups({ hits, run }: { hits: SearchHits; run: (fn: () => void) =
           {hits.settings.map((x) => (
             <Command.Item key={x.id} value={`setting:${x.id}`} onSelect={() => run(() => navigate({ page: 'settings', tab: x.tab as SettingsTab }))} className={ITEM} data-testid="palette-setting">
               <span className="min-w-0 flex-1 truncate">{x.label}</span>
-              <span className="text-[11px] text-dim">{SETTINGS_TABS.find((t) => t.id === x.tab)?.label}</span>
+              <span className="text-[12px] text-dim">{SETTINGS_TABS.find((t) => t.id === x.tab)?.label}</span>
             </Command.Item>
           ))}
         </Command.Group>

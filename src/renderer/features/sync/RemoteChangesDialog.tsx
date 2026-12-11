@@ -70,7 +70,7 @@ function NewerBadge({ item, machine }: { item: PendingRemote; machine: string | 
           ? `nowsza: ${fromText(machine)}`
           : 'nowsza: Twoja'
   return (
-    <Badge tone="accent" data-testid="remote-newer">
+    <Badge tone="warn" data-testid="remote-newer">
       {text}
     </Badge>
   )
@@ -115,12 +115,12 @@ const ItemCard = memo(function ItemCard({
 
   if (item.type === 'removal') {
     return (
-      <div className="flex flex-col gap-2 border border-line p-2.5" data-testid="remote-item" data-type="removal">
+      <div className="flex flex-col gap-2 rounded-lg border border-line p-2.5" data-testid="remote-item" data-type="removal">
         <div className="flex items-center gap-2">
           <SelectBox checked={selected} onChange={(v) => onSelect(item.key, v)} label={`Zaznacz: ${title}`} />
-          <span className="text-[12.5px] text-fg-strong">{title}</span>
+          <span className="text-[13px] text-fg-strong">{title}</span>
           <Badge tone="warn">usunięty na innym komputerze</Badge>
-          {local && <Badge tone="accent">masz niezapisane zmiany</Badge>}
+          {local && <Badge tone="warn">masz niezapisane zmiany</Badge>}
           <NewerBadge item={item} machine={machine} />
           <span className="flex-1" />
           <HistoryButton kind={item.collection} id={item.id} current={mine ?? theirs} variant="link" />
@@ -139,12 +139,12 @@ const ItemCard = memo(function ItemCard({
   }
 
   return (
-    <div className="flex flex-col gap-2 border border-line p-2.5" data-testid="remote-item" data-type="update">
+    <div className="flex flex-col gap-2 rounded-lg border border-line p-2.5" data-testid="remote-item" data-type="update">
       <div className="flex flex-wrap items-center gap-2">
         <SelectBox checked={selected} onChange={(v) => onSelect(item.key, v)} label={`Zaznacz: ${title}`} />
-        <span className="text-[12.5px] text-fg-strong">{title}</span>
+        <span className="text-[13px] text-fg-strong">{title}</span>
         <Badge>{machine ? `z komputera ${machine}` : 'z drugiego komputera'}</Badge>
-        {local ? <Badge tone="accent">masz niezapisane zmiany ({localChanges.length})</Badge> : <Badge>bez Twoich zmian</Badge>}
+        {local ? <Badge tone="warn">masz niezapisane zmiany ({localChanges.length})</Badge> : <Badge>bez Twoich zmian</Badge>}
         {conflicts.length > 0 && <Badge tone="warn">to samo pole zmienione po obu stronach: {conflicts.length}</Badge>}
         <NewerBadge item={item} machine={machine} />
         {/* The versions set aside so far – the one dropped here goes there too (N18). */}
@@ -169,8 +169,8 @@ const ItemCard = memo(function ItemCard({
         }
       />
       {shown === 'merge' && conflicts.length > 0 && (
-        <div className="border border-accent/40 text-[11.5px]" data-testid="remote-conflicts">
-          <div className="grid grid-cols-[170px_1fr_1fr] gap-2 border-b border-line bg-raised px-2 py-1 text-[10.5px] tracking-wide text-muted uppercase">
+        <div className="rounded-lg border border-warn/40 text-[12px]" data-testid="remote-conflicts">
+          <div className="grid grid-cols-[170px_1fr_1fr] gap-2 border-b border-line bg-raised px-2 py-1 text-[12px] text-muted">
             <span>Pole</span>
             <span>Moja wersja</span>
             <span>{FromText(machine)}</span>
@@ -184,7 +184,7 @@ const ItemCard = memo(function ItemCard({
                 {(['mine', 'theirs'] as const).map((s) => (
                   <button
                     key={s}
-                    className={cx('truncate border px-1.5 py-0.5 text-left', side === s ? 'border-accent bg-accent-soft text-fg-strong' : 'border-line hover:bg-hover')}
+                    className={cx('truncate rounded-md border px-1.5 py-0.5 text-left', side === s ? 'border-accent bg-accent-soft text-fg-strong' : 'border-line hover:bg-hover')}
                     onClick={() => onField(item.key, k, s)}
                     data-testid={`remote-pick-${s}`}
                   >
@@ -197,7 +197,7 @@ const ItemCard = memo(function ItemCard({
         </div>
       )}
       <details>
-        <summary className="cursor-default text-[11.5px] text-muted">
+        <summary className="cursor-default text-[12px] text-muted">
           Zmiany {fromText(machine)}: {remoteChanges.length}
         </summary>
         <div className="mt-1">
@@ -255,7 +255,7 @@ export function RemoteChangesDialog() {
       testId="remote-dialog"
       footer={
         <>
-          <span className="text-[11.5px] text-muted">
+          <span className="text-[12px] text-muted">
             Wybrana do odrzucenia wersja nie ginie – jest w historii wpisu. Dopóki nie zdecydujesz, te wpisy nie są zapisywane.
           </span>
           <button className="btn btn-ghost ml-auto" onClick={() => setRemoteDialog(false)}>
@@ -268,7 +268,7 @@ export function RemoteChangesDialog() {
       }
     >
       <div className="flex flex-col gap-2">
-        <p className="text-[11.5px] text-muted">
+        <p className="text-[12px] text-muted">
           Ten folder danych zmienił się na innym komputerze, gdy był otwarty tutaj. „Scal” łączy zmiany z obu komputerów (pola zmienione po obu stronach –
           według Twojego wyboru), „Zachowaj moją” zapisuje wersję z tego komputera, „Weź z…” przyjmuje wersję z drugiego.
         </p>
@@ -282,7 +282,7 @@ export function RemoteChangesDialog() {
             />
             zaznacz wszystkie
           </label>
-          <span className="text-[11.5px] text-dim">
+          <span className="text-[12px] text-dim">
             „Zaakceptuj nowsze” bierze wersję zmienioną później (z Twoimi niezapisanymi zmianami – scala, a pola zmienione po obu stronach bierze z nowszej).
           </span>
           <div className="flex-1" />
@@ -306,7 +306,7 @@ export function RemoteChangesDialog() {
           />
         ))}
         {pending.length > limit && (
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted" data-testid="remote-hidden">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="remote-hidden">
             <ShowMore shown={limit} total={pending.length} page={PAGE} onMore={() => setLimit((l) => l + PAGE)} testId="remote-more" />
             <span>„Zastosuj” rozstrzyga wszystkie {pending.length} – te jeszcze niepokazane z wyborem domyślnym.</span>
           </div>

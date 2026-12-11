@@ -114,23 +114,23 @@ export function ShortcutsHelp() {
   }, [open])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/60" onMouseDown={() => setOpen(false)} data-testid="shortcuts">
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center scrim" onMouseDown={() => setOpen(false)} data-testid="shortcuts">
       <HelpBox>
-        <div className="flex h-[34px] items-center border-b border-line px-3">
-          <span className="label flex-1">Skróty klawiszowe i słowniczek</span>
-          <button className="btn btn-ghost h-[24px] px-1.5" onClick={() => setOpen(false)} aria-label="Zamknij">
+        <div className="flex h-12 items-center border-b border-line pr-2 pl-4">
+          <span className="flex-1 text-[16px] font-semibold text-fg-strong">Skróty klawiszowe i słowniczek</span>
+          <button className="btn btn-ghost px-1.5" onClick={() => setOpen(false)} aria-label="Zamknij">
             <IconClose />
           </button>
         </div>
         <div className="grid max-h-[calc(100vh-120px)] grid-cols-3 gap-x-6 gap-y-4 overflow-y-auto p-4">
           {GROUPS.map((g) => (
             <div key={g.title} className="flex flex-col gap-1">
-              <span className="label mb-1 text-accent">{g.title}</span>
+              <span className="mb-1 text-[14px] font-semibold text-fg-strong">{g.title}</span>
               {g.items.map(([keys, what]) => (
                 <div key={keys} className="flex items-baseline justify-between gap-3 text-[12px]">
                   <span className="text-fg">
                     {what}
-                    {keys === QUICK_ROW && !registered && quickShortcut && <span className="block text-[11px] text-accent">zajęty przez inny program – zmień go w Ustawieniach</span>}
+                    {keys === QUICK_ROW && !registered && quickShortcut && <span className="block text-[12px] text-warn">zajęty przez inny program – zmień go w Ustawieniach</span>}
                   </span>
                   <Kbd>{keys === QUICK_ROW ? quickKeys : keys}</Kbd>
                 </div>
@@ -139,7 +139,7 @@ export function ShortcutsHelp() {
           ))}
           {/* F29: the one glossary of plain terms – each with what it means for the money (D117). */}
           <div className="col-span-3 flex flex-col gap-1 border-t border-line pt-3" data-testid="shortcuts-glossary">
-            <span className="label mb-1 text-accent">Słowniczek pojęć</span>
+            <span className="mb-1 text-[14px] font-semibold text-fg-strong">Słowniczek pojęć</span>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1">
               {GLOSSARY.map((g) => (
                 <div key={g.term} className="text-[12px]" data-testid="glossary-term">
@@ -159,7 +159,7 @@ function HelpBox({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   useFocusTrap(box)
   return (
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal aria-label="Skróty klawiszowe" className="w-[860px] animate-pop-in border border-line-strong bg-panel outline-none" onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal aria-label="Skróty klawiszowe" className="w-[860px] animate-pop-in rounded-lg border border-line-strong bg-panel outline-none" onMouseDown={(e) => e.stopPropagation()}>
       {children}
     </div>
   )

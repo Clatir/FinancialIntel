@@ -17,7 +17,6 @@ import { fuelSummary, rateText, savingsRate } from '@shared/calc/fuel'
 import { netAdjustments } from '@shared/calc/netWorth'
 import { budgetWorkbook, monthRows, monthsCsv, operationRows, operationsCsv, operationsOfPeriod, partRowsOf, partsCsv, reportHtml, type ReportSection } from '@shared/export/budget'
 import { formatPln, rangeText } from '@shared/format'
-import { glossaryOf } from '@shared/glossary'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
@@ -60,7 +59,7 @@ const CARGO_LABEL = 'Stałe koszty (stałe opłaty i opłaty okresowe)'
 /** The net costs of operations dated after today (AP-36): apart, as the balances and the engine see them. */
 const PLANNED_LABEL = 'Zaplanowane (operacje z datą po dziś – poza kosztami)'
 
-/** A gap of the plan (FVG) as on the screens (N33): a plus sign on the plus – unless the amounts are hidden. */
+/** A gap of the plan against the execution as on the screens (N33): a plus sign on the plus – unless the amounts are hidden. */
 const signed = (money: (g: number) => string, g: number): string => {
   const text = money(g)
   return g > 0 && /\d/.test(text) ? `+${text}` : text
@@ -72,9 +71,8 @@ export function ReportsPage() {
   if (!fleet) return <Empty>Wczytywanie…</Empty>
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-reports">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-semibold text-fg-strong">Raporty</h1>
-        <Segmented size="sm" value={tab} onChange={setReportTab} options={TABS} aria-label="Raport" />
+      <div className="flex shrink-0 items-center gap-3 px-8 pb-4">
+        <Segmented value={tab} onChange={setReportTab} options={TABS} aria-label="Raport" />
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {tab === 'briefing' && <BriefingReport />}
@@ -112,7 +110,7 @@ function BriefingReport() {
         <div className="flex flex-col text-[12px]">
           {fleet.daily && <Line label="Na dziś" value={zl(fleet.daily.energy)} strong />}
           {/* The briefing's first element (spec, N26) – as on the bridge. */}
-          {bias && <Line label={<span title={glossaryOf('Ocena dnia')}>Ocena dnia</span>} value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
+          {bias && <Line label="Ocena dnia" value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
           {!rows.length && <span className="text-muted">Bez ostrzeżeń – budżet stabilny.</span>}
           {rows.map((i) => (
             <span key={i.key} className={cx('py-0.5', i.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-tier={i.tier}>
@@ -150,14 +148,14 @@ function WatchReport() {
         <Panel title={`Raport tygodnia – ${plDate(monday)} – ${plDate(sunday)}`} name="Raport tygodnia" testId="reports-watch">
           <div className="flex flex-col gap-1.5 text-[12px]">
             <div className="flex items-center gap-2">
-              <button className="btn h-[22px]" onClick={() => setMonday(addDays(monday, -7))} data-testid="reports-watch-prev">
+              <button className="btn" onClick={() => setMonday(addDays(monday, -7))} data-testid="reports-watch-prev">
                 ‹ tydzień wcześniej
               </button>
-              <button className="btn h-[22px]" disabled={monday >= due} onClick={() => setMonday(addDays(monday, 7))} data-testid="reports-watch-next">
+              <button className="btn" disabled={monday >= due} onClick={() => setMonday(addDays(monday, 7))} data-testid="reports-watch-next">
                 później ›
               </button>
               {monday !== due && (
-                <button className="btn btn-ghost h-[22px]" onClick={() => setMonday(due)} data-testid="reports-watch-current">
+                <button className="btn btn-ghost" onClick={() => setMonday(due)} data-testid="reports-watch-current">
                   bieżący
                 </button>
               )}
@@ -166,11 +164,11 @@ function WatchReport() {
             <Line label={<span title="Przychód: praca i trading netto – bez zwrotów, pożyczek i pieniędzy domowników">Przychody</span>} value={zl(w.income)} />
             <div className="flex flex-col pt-1">
               {w.days.map((d) => (
-                <div key={d.date} className="flex items-center gap-2 text-[11.5px]" data-testid="reports-watch-day">
-                  <span className="w-[54px] text-dim">
+                <div key={d.date} className="flex items-center gap-2 text-[12px]" data-testid="reports-watch-day">
+                  <span className="w-[72px] whitespace-nowrap text-dim">
                     {WEEKDAY_PL[weekdayOf(d.date)]} {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
                   </span>
-                  <div className="h-[5px] flex-1 bg-line">
+                  <div className="h-1 flex-1 overflow-hidden rounded-sm bg-line">
                     <div className="h-full bg-accent" style={{ width: `${(d.costs / maxDay) * 100}%` }} />
                   </div>
                   <span className="num w-[96px] text-right">{zl(d.costs)}</span>
@@ -197,7 +195,7 @@ function WatchReport() {
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col">
-        <Panel title="Killzone tygodnia" testId="reports-watch-killzone">
+        <Panel title="Kiedy wydajesz najwięcej" name="Killzone tygodnia" testId="reports-watch-killzone">
           <span className="text-[12px]">
             {top
               ? `${WEEKDAY_PL[top.weekday]} ${String(top.hour).padStart(2, '0')}:00–${String(top.hour + 1).padStart(2, '0')}:00 – ${zl(top.cost)} (${top.count} zak.)`
@@ -210,7 +208,7 @@ function WatchReport() {
               {next.map((e) => (
                 <Line key={e.categoryId} label={cats.label(e.categoryId)} value={`${zl(e.week)} na ${countLabel(e.days, 'dzień', 'dni', 'dni')} (zostało ${zl(e.left)})`} />
               ))}
-              <span className="text-[11px] text-dim">To, co zostało w kopercie, rozłożone na dni do końca miesiąca – na najbliższe dni (od 1. koperty startują od nowa).</span>
+              <span className="text-[12px] text-dim">To, co zostało w kopercie, rozłożone na dni do końca miesiąca – na najbliższe dni (od 1. koperty startują od nowa).</span>
             </div>
           </Panel>
         )}
@@ -306,9 +304,9 @@ function DebriefReport() {
       ]
     },
     {
-      title: 'FVG kopert (plan − fakt)',
+      title: 'Plan a wykonanie kopert (plan − fakt)',
       table: {
-        head: ['Koperta', 'Limit', 'Wydane', 'FVG'],
+        head: ['Koperta', 'Limit', 'Wydane', 'Różnica'],
         rows: [
           ...b.envelopes.map((e) => [label(e.categoryId), money(e.limit), money(e.spent), signed(money, e.gap)]),
           // The daily pool as the engine's daily energy (N11): the daily envelopes, the loot, the spending without a category.
@@ -318,7 +316,7 @@ function DebriefReport() {
       }
     },
     {
-      title: 'Dziennik zakupów',
+      title: 'Plan czy impuls',
       lines: [
         ['Plan', `${d.log.plan.count} · ${money(d.log.plan.amount)}`],
         ['Impuls', `${d.log.impulse.count} · ${money(d.log.impulse.amount)}`],
@@ -362,30 +360,30 @@ function DebriefReport() {
         name="Podsumowanie miesiąca"
         testId="reports-debrief"
         actions={
-          <button className="btn h-[22px]" onClick={pdf} data-testid="reports-debrief-pdf">
+          <button className="btn" onClick={pdf} data-testid="reports-debrief-pdf">
             PDF
           </button>
         }
       >
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex flex-wrap items-center gap-2">
-            <select className="input h-[24px] self-start" value={month} onChange={(e) => setMonth(e.currentTarget.value)} aria-label="Miesiąc podsumowania" data-testid="reports-debrief-month">
+            <select className="input self-start" value={month} onChange={(e) => setMonth(e.currentTarget.value)} aria-label="Miesiąc podsumowania" data-testid="reports-debrief-month">
               {months.map((m) => (
                 <option key={m} value={m}>
                   {monthLabel(m)}
                 </option>
               ))}
             </select>
-            <span className="text-[11.5px] text-muted" data-testid="reports-debrief-month-note" data-state={month === fleet.month ? 'current' : month === months[1] ? 'last-closed' : 'closed'}>
+            <span className="text-[12px] text-muted" data-testid="reports-debrief-month-note" data-state={month === fleet.month ? 'current' : month === months[1] ? 'last-closed' : 'closed'}>
               {month === fleet.month ? 'miesiąc bieżący (w toku – do dziś)' : month === months[1] ? 'ostatni zamknięty miesiąc' : 'miesiąc zamknięty'}
             </span>
             {month !== fleet.month && (
-              <button className="btn btn-ghost h-[22px]" onClick={() => setMonth(fleet.month)} data-testid="reports-debrief-current">
+              <button className="btn btn-ghost" onClick={() => setMonth(fleet.month)} data-testid="reports-debrief-current">
                 bieżący
               </button>
             )}
             {month === fleet.month && months[1] && (
-              <button className="btn btn-ghost h-[22px]" onClick={() => setMonth(months[1]!)} data-testid="reports-debrief-last-closed">
+              <button className="btn btn-ghost" onClick={() => setMonth(months[1]!)} data-testid="reports-debrief-last-closed">
                 ostatni zamknięty
               </button>
             )}
@@ -408,7 +406,7 @@ function SectionView({ s }: { s: ReportSection }) {
       <span className="label pb-0.5">{s.title}</span>
       {s.lines?.map(([k, v]) => <Line key={k} label={k} value={v} />)}
       {s.table && (
-        <table className="w-full text-[11.5px]">
+        <table className="w-full text-[12px]">
           <thead>
             <tr className="text-dim">
               {s.table.head.map((h, i) => (
@@ -519,13 +517,13 @@ function YearReport() {
         name="Przegląd roczny"
         testId="reports-year"
         actions={
-          <button className="btn h-[22px]" onClick={pdf} data-testid="reports-year-pdf">
+          <button className="btn" onClick={pdf} data-testid="reports-year-pdf">
             PDF
           </button>
         }
       >
         <div className="flex flex-col gap-2 text-[12px]">
-          <select className="input h-[24px] self-start" value={year} onChange={(e) => setYear(e.currentTarget.value)} aria-label="Rok przeglądu" data-testid="reports-year-select">
+          <select className="input self-start" value={year} onChange={(e) => setYear(e.currentTarget.value)} aria-label="Rok przeglądu" data-testid="reports-year-select">
             {years.map((x) => (
               <option key={x} value={x}>
                 {x}
@@ -578,30 +576,30 @@ function ExportPanel() {
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex items-center gap-2">
             <span className="text-muted">Okres</span>
-            <DateField className="h-[24px] w-[100px]" value={from} onChange={(d) => setEnds(d, to)} aria-label="Od" data-testid="export-from" />
+            <DateField className="w-[100px]" value={from} onChange={(d) => setEnds(d, to)} aria-label="Od" data-testid="export-from" />
             <span className="text-muted">–</span>
-            <DateField className="h-[24px] w-[100px]" value={to} onChange={(d) => setEnds(from, d)} aria-label="Do" data-testid="export-to" />
+            <DateField className="w-[100px]" value={to} onChange={(d) => setEnds(from, d)} aria-label="Do" data-testid="export-to" />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="btn h-[26px]" onClick={() => save(some(ops()), NO_OPERATIONS, (rows) => api.saveTextFile(name('operacje', 'csv'), operationsCsv(rows), csv))} data-testid="export-operations-csv">
+            <button className="btn" onClick={() => save(some(ops()), NO_OPERATIONS, (rows) => api.saveTextFile(name('operacje', 'csv'), operationsCsv(rows), csv))} data-testid="export-operations-csv">
               Operacje – CSV
             </button>
             <button
-              className="btn h-[26px]"
+              className="btn"
               onClick={() => save(some(parts()), NO_OPERATIONS, (rows) => api.saveTextFile(name('czesci', 'csv'), partsCsv(rows), csv))}
               title="Każda część paragonu i wspólnego zakupu osobno, z kwotą i kategorią – operacja bez części jako jeden wiersz"
               data-testid="export-parts-csv"
             >
               Części – CSV
             </button>
-            <button className="btn h-[26px]" onClick={() => save(some(months()), NO_MONTHS, (rows) => api.saveTextFile(name('miesiace', 'csv'), monthsCsv(rows), csv))} data-testid="export-months-csv">
+            <button className="btn" onClick={() => save(some(months()), NO_MONTHS, (rows) => api.saveTextFile(name('miesiace', 'csv'), monthsCsv(rows), csv))} data-testid="export-months-csv">
               Miesiące – CSV
             </button>
-            <button className="btn h-[26px]" onClick={() => save(budgetWorkbook(ops(), months(), parts()), NO_DATA, (sheets) => api.saveXlsx(name('budzet', 'xlsx'), sheets))} data-testid="export-xlsx">
+            <button className="btn" onClick={() => save(budgetWorkbook(ops(), months(), parts()), NO_DATA, (sheets) => api.saveXlsx(name('budzet', 'xlsx'), sheets))} data-testid="export-xlsx">
               Excel (operacje + części + miesiące)
             </button>
             <button
-              className="btn h-[26px]"
+              className="btn"
               onClick={() => api.exportZip().then(saved, failed)}
               title="Cały folder danych (wszystkie lata i historia zmian) – okres powyżej nie dotyczy kopii"
               data-testid="export-zip"
@@ -609,12 +607,12 @@ function ExportPanel() {
               Pełna kopia danych – ZIP
             </button>
           </div>
-          <span className="text-[11px] text-dim">
+          <span className="text-[12px] text-dim">
             Pliki zawsze z prawdziwymi kwotami – ukrycie kwot (Ctrl+$) dotyczy tylko ekranu. CSV dla polskiego Excela (średnik, przecinek dziesiętny). „Części” – wiersz na
             każdą część paragonu (suma części = kwota operacji), do sumowania kategorii. Okres zapamiętany na tym komputerze. Podsumowanie miesiąca i przegląd roczny jako PDF – w
             ich zakładkach.
           </span>
-          <span className="text-[11px] text-dim" data-testid="export-zip-note">
+          <span className="text-[12px] text-dim" data-testid="export-zip-note">
             Pełna kopia (ZIP) to cały folder danych – wszystkie lata i historia zmian; okres powyżej dotyczy tylko plików CSV i Excela.
           </span>
         </div>

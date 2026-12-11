@@ -20,7 +20,7 @@ export function UndoImportButton({ batch, testId = 'import-undo' }: { batch: Imp
   const readOnly = useFolderLocked()
   return (
     <>
-      <button className="btn h-[24px]" disabled={readOnly} onClick={() => setOpen(true)} title="Usuwa operacje z tego importu i cofa jego zmiany – z „Cofnij” po wszystkim" data-testid={testId}>
+      <button className="btn" disabled={readOnly} onClick={() => setOpen(true)} title="Usuwa operacje z tego importu i cofa jego zmiany – z „Cofnij” po wszystkim" data-testid={testId}>
         Cofnij import
       </button>
       {open && <UndoImportDialog batch={batch} onClose={() => setOpen(false)} />}
@@ -53,11 +53,11 @@ function UndoImportDialog({ batch, onClose }: { batch: ImportBatch; onClose: () 
       testId="import-undo-dialog"
       footer={
         <>
-          <span className="flex-1 text-[11px] text-dim">Po cofnięciu toast ma „Cofnij” – import wraca w całości.</span>
-          <button className="btn h-[26px]" disabled={busy} onClick={onClose}>
+          <span className="flex-1 text-[12px] text-dim">Po cofnięciu toast ma „Cofnij” – import wraca w całości.</span>
+          <button className="btn" disabled={busy} onClick={onClose}>
             Anuluj
           </button>
-          <button className="btn h-[26px] border-down/60 text-down" disabled={busy} onClick={() => void confirm()} data-testid="import-undo-confirm">
+          <button className="btn border-down/60 text-down" disabled={busy} onClick={() => void confirm()} data-testid="import-undo-confirm">
             {busy ? 'Cofam…' : 'Cofnij import'}
           </button>
         </>
@@ -73,12 +73,12 @@ function UndoImportDialog({ batch, onClose }: { batch: ImportBatch; onClose: () 
           <li>
             usunie operacje, które utworzył: <b className="num">{plan.remove.length}</b>
             {plan.changed > 0 && (
-              <span className="text-accent" data-testid="import-undo-changed">
+              <span className="text-warn" data-testid="import-undo-changed">
                 {' '}
                 – w tym zmienione później przez Ciebie: {plan.changed} (te zmiany też znikną)
               </span>
             )}
-            {plan.docked > 0 && <span className="text-accent"> – podzielone z ICTTJ: {plan.docked} (wpływ z XTB znów poczeka na operację)</span>}
+            {plan.docked > 0 && <span className="text-warn"> – podzielone z ICTTJ: {plan.docked} (wpływ z XTB znów poczeka na operację)</span>}
           </li>
           {plan.restore.length > 0 && (
             <li>
@@ -99,7 +99,7 @@ function UndoImportDialog({ batch, onClose }: { batch: ImportBatch; onClose: () 
           {plan.confirmations.length > 0 && <li>usunie potwierdzenie salda z pliku banku</li>}
           {plan.missing > 0 && <li className="text-muted">operacji tego importu już nie ma (usunięte albo jeszcze się synchronizują): {plan.missing}</li>}
         </ul>
-        <span className="text-[11px] text-dim">Kolejny import tego pliku wczyta te operacje od nowa.</span>
+        <span className="text-[12px] text-dim">Kolejny import tego pliku wczyta te operacje od nowa.</span>
       </div>
     </Modal>
   )
@@ -119,14 +119,14 @@ export function RecentImports() {
   const accounts = useAccounts()
   return (
     <Panel title="Ostatnie importy">
-      <p className="mb-2 text-[11.5px] text-muted">
+      <p className="mb-2 text-[12px] text-muted">
         Ostatnie dziesięć importów z banku. Cofnąć można ostatni, który stoi – cały plik naraz: utworzone operacje znikają, połączone i rozliczone wpisy są jak przed
         importem, reguły też.
       </p>
-      {batches.length === 0 && <span className="text-[11.5px] text-dim">Brak – pojawią się po pierwszym imporcie.</span>}
+      {batches.length === 0 && <span className="text-[12px] text-dim">Brak – pojawią się po pierwszym imporcie.</span>}
       {/* The rotation (AP-22, DA sp. 5): the eleventh import takes the oldest one's „Cofnij import” with it. */}
       {batches.length >= KEEP_IMPORTS && (
-        <p className="mb-2 text-[11.5px] text-accent" data-testid="recent-imports-full">
+        <p className="mb-2 text-[12px] text-warn" data-testid="recent-imports-full">
           Lista jest pełna ({KEEP_IMPORTS} importów): następny import usunie z niej najstarszy – jego „Cofnij import” przepadnie.
         </p>
       )}
@@ -140,13 +140,13 @@ export function RecentImports() {
             </span>
             <span className="truncate text-muted">{countsText(b)}</span>
             {b.undoneAt ? (
-              <span className="text-[11px] text-dim" data-testid="recent-import-undone">
+              <span className="text-[12px] text-dim" data-testid="recent-import-undone">
                 cofnięty {when(b.undoneAt)}
               </span>
             ) : latest?.id === b.id ? (
               <UndoImportButton batch={b} testId="recent-import-undo" />
             ) : (
-              <span className="text-[11px] text-dim" title="Importy cofa się od ostatniego">
+              <span className="text-[12px] text-dim" title="Importy cofa się od ostatniego">
                 —
               </span>
             )}

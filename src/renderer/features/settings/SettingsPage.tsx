@@ -29,7 +29,7 @@ import { SETTINGS_GROUPS, SETTINGS_TABS, readSettingsTab, rememberSettingsTab } 
 export { SETTINGS_TABS }
 
 export function SettingsPage() {
-  const nav = usePaneWidth('menu', 190, 150, 320)
+  const nav = usePaneWidth('menu', 224, 180, 320)
   const route = useUi((s) => s.route)
   // No tab named (Ctrl+, the menu): the one shown last on this computer (UX-78).
   const tab = (route.page === 'settings' && route.tab) || readSettingsTab()
@@ -45,22 +45,21 @@ export function SettingsPage() {
   const locked = readOnly && budgetTab
   return (
     <div className="flex h-full min-h-0">
-      <nav className="flex shrink-0 flex-col border-r border-line bg-panel py-1" style={{ width: nav.width }}>
-        <div className="label px-3 py-2">Ustawienia</div>
+      <nav className="flex shrink-0 flex-col overflow-y-auto border-r border-line bg-side p-3" style={{ width: nav.width }}>
         {/* UX-68: where the changes are saved – the fields keep a draft until they are left, the switches act at once. */}
-        <p className="px-3 pb-1 text-[11px] leading-snug text-dim" data-testid="settings-autosave">
+        <p className="px-2.5 pb-1 text-[12px] leading-snug text-muted" data-testid="settings-autosave">
           Zmiany zapisują się od razu – po wyjściu z pola, puszczeniu suwaka albo kliknięciu.
         </p>
         {SETTINGS_GROUPS.map((g) => (
           <div key={g.id} className="flex flex-col" data-testid={`settings-group-${g.id}`}>
-            <div className="label mt-2 px-3 py-1">{g.label}</div>
+            <div className="label mt-3 px-2.5 py-1">{g.label}</div>
             {g.tabs.map((t) => (
               <button
                 key={t.id}
                 onClick={() => navigate({ page: 'settings', tab: t.id })}
                 className={cx(
-                  'h-[28px] border-l-2 px-3 text-left transition-colors duration-150',
-                  tab === t.id ? 'border-accent bg-accent-soft text-fg-strong' : 'border-transparent text-muted hover:bg-hover hover:text-fg-strong'
+                  'min-h-8 rounded-lg px-2.5 py-1 text-left text-[14px] leading-tight transition-colors duration-150',
+                  tab === t.id ? 'bg-selected font-semibold text-fg-strong' : 'text-fg hover:bg-selected'
                 )}
                 data-testid={`settings-tab-${t.id}`}
               >
@@ -71,11 +70,11 @@ export function SettingsPage() {
         ))}
       </nav>
       <PaneEdge pane={nav} side="left" />
-      <div className="min-w-0 flex-1 overflow-y-auto p-3">
-        <div className="mx-auto flex max-w-[980px] flex-col gap-3">
+      <div className="min-w-0 flex-1 overflow-y-auto px-8 pb-6">
+        <div className="flex max-w-[980px] flex-col">
           {/* On every tab (AP-28, US.31): Import z banku and ICTTJ hold the budget's settings beside this computer's. */}
           {readOnly && (
-            <p className="text-[11.5px] text-accent" data-testid="settings-read-only" data-tab={budgetTab ? 'budget' : 'machine'}>
+            <p className="mb-4 text-[13px] text-warn" data-testid="settings-read-only" data-tab={budgetTab ? 'budget' : 'machine'}>
               {switching ? 'Trwa otwieranie innego folderu – ustawień budżetu nie można teraz zmieniać.' : 'Folder jest tylko do odczytu – ustawienia budżetu można tylko oglądać.'}
               {!budgetTab && ' Ustawienia oznaczone „tylko ten komputer” działają jak zwykle.'}
             </p>
@@ -123,7 +122,7 @@ function GeneralTab() {
               data-testid="ship-name-input"
             />
           </Field>
-          <p className="text-[11.5px] text-muted">Widać ją w menu bocznym i na Pulpicie. Wspólna dla wszystkich Twoich komputerów (zapisana w fi.json).</p>
+          <p className="text-[12px] text-muted">Widać ją w menu bocznym i na Pulpicie. Wspólna dla wszystkich Twoich komputerów (zapisana w fi.json).</p>
         </div>
       </Panel>
     </>
@@ -148,14 +147,14 @@ function TwoComputersPanel() {
           ]}
           aria-label="Zmiany z drugiego komputera"
         />
-        <p className="text-[11.5px] text-muted">
+        <p className="text-[12px] text-muted">
           Gdy na jednym komputerze zmienisz wpis, drugi dostaje tę zmianę przez OneDrive. „Scalaj”: zmiana jest przyjmowana od razu, a gdy ten sam wpis
           edytujesz właśnie tutaj, zmiany z obu komputerów łączą się pole po polu – pytanie pojawia się tylko o pola zmienione po obu stronach. „Zawsze
           pytaj”: każdą zmianę z drugiego komputera najpierw widzisz i wybierasz scal / zachowaj moją / weź z drugiego. Odrzucona wersja zostaje w
           historii wpisu.
         </p>
         {others.length > 0 && (
-          <div className="text-[11.5px] text-accent" data-testid="settings-other-machines">
+          <div className="text-[12px] text-warn" data-testid="settings-other-machines">
             Folder otwarty też na: {others.map((m) => `${m.machine} (${m.inUse !== false ? 'w użyciu' : 'w zasobniku'})`).join(', ')}. Komputer w zasobniku nie zapisuje
             nic w tle (cele z ICTTJ) i zostawia powiadomienia komputerowi w użyciu.
           </div>
@@ -193,13 +192,13 @@ function BackupAge({ files, failure }: { files: readonly BackupInfo[]; failure: 
   return (
     <>
       {age && (
-        <p className={cx('mb-2 text-[11.5px]', stale ? 'text-accent' : 'text-muted')} data-testid="backup-age" data-stale={stale ? '1' : '0'}>
+        <p className={cx('mb-2 text-[12px]', stale ? 'text-warn' : 'text-muted')} data-testid="backup-age" data-stale={stale ? '1' : '0'}>
           Ostatnia kopia: {age.text}
           {stale && ' – starsza niż 3 dni: sprawdź folder kopii albo zrób kopię teraz.'}
         </p>
       )}
       {failure && (
-        <p className="mb-2 text-[11.5px] text-accent" data-testid="backup-failure">
+        <p className="mb-2 text-[12px] text-warn" data-testid="backup-failure">
           Kopia dzienna nie powstała ({plDateTime(failure.at, true)}): {failure.message} – sprawdź, czy folder kopii jest dostępny (np. dysk podłączony).
         </p>
       )}
@@ -216,7 +215,7 @@ function BackupRow({ b, disabled, onRecover }: { b: BackupInfo; disabled: boolea
       </button>
       <span className="num text-right text-muted">{fmtBytes(b.bytes)}</span>
       <span className="num text-right text-dim">{plDateTime(b.mtimeMs, true)}</span>
-      <button className="btn h-[20px] px-1.5 text-[11px]" disabled={disabled} title="Porównaj z bieżącym folderem i odzyskaj wybrane wpisy albo cały folder" onClick={() => onRecover(b)} data-testid="backup-recover">
+      <button className="btn px-1.5 text-[12px]" disabled={disabled} title="Porównaj z bieżącym folderem i odzyskaj wybrane wpisy albo cały folder" onClick={() => onRecover(b)} data-testid="backup-recover">
         Odzyskaj…
       </button>
     </div>
@@ -306,12 +305,12 @@ function FolderTab() {
             </button>
           </div>
           {switching && progress && <OpenProgressPanel progress={progress} />}
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[12px] text-muted">
             Żeby przenieść dane, zamknij aplikację, przenieś cały folder w Eksploratorze i wskaż go tutaj. Wszystkie ścieżki w plikach są względne, więc
             folder działa w nowym miejscu bez zmian.
           </p>
           {/* The folder's format for one's own tools (AP-47, T476): the description in the public repository. */}
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[12px] text-muted">
             Własne narzędzia (skrypt, arkusz) mogą czytać pliki folderu – tylko do odczytu, nie zapisuj do niego, gdy aplikacja działa.{' '}
             <button type="button" className="text-accent hover:underline" onClick={() => openExternalSafe(FOLDER_FORMAT_PAGE)} data-testid="settings-folder-format">
               Opis formatu folderu i przykładowy skrypt ›
@@ -335,7 +334,7 @@ function FolderTab() {
           <Field label="Ten komputer">
             <span className="flex min-w-0 items-center gap-2">
               <span className="num">{info?.machineName}</span>
-              <button type="button" className="btn h-[22px] shrink-0 text-[11px]" onClick={openMachineSetup} title="ICTTJ, skrót, start z Windows, powiadomienia, token – ustawienia tego komputera" data-testid="machine-setup-open">
+              <button type="button" className="btn shrink-0 text-[12px]" onClick={openMachineSetup} title="ICTTJ, skrót, start z Windows, powiadomienia, token – ustawienia tego komputera" data-testid="machine-setup-open">
                 Ustaw na tym komputerze…
               </button>
             </span>
@@ -347,12 +346,12 @@ function FolderTab() {
           </Field>
           <Field label="Ustawienia lokalne">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="num truncate text-[11px] text-muted" title={info?.userDataDir}>
+              <span className="num truncate text-[12px] text-muted" title={info?.userDataDir}>
                 {info?.userDataDir}
               </span>
               <button
                 type="button"
-                className="btn h-[22px] shrink-0 text-[11px]"
+                className="btn shrink-0 text-[12px]"
                 title="Folder logs z plikiem main.log (do zgłaszania problemów)"
                 onClick={() => api.openLogs().catch((e) => toast(errorMessage(e), 'error'))}
                 data-testid="open-logs"
@@ -368,7 +367,7 @@ function FolderTab() {
         actions={
           <div className="flex gap-1">
             <button
-              className="btn h-[22px]"
+              className="btn"
               disabled={busy}
               onClick={() =>
                 run(async () => {
@@ -383,14 +382,14 @@ function FolderTab() {
               Kopia teraz
             </button>
             {backups && (
-              <button className="btn h-[22px]" title="Pokaż folder kopii" onClick={() => api.showPath(backups.dir)}>
+              <button className="btn" title="Pokaż folder kopii" onClick={() => api.showPath(backups.dir)}>
                 <IconFolder size={12} />
               </button>
             )}
           </div>
         }
       >
-        <p className="mb-2 text-[11.5px] text-muted">
+        <p className="mb-2 text-[12px] text-muted">
           Raz dziennie – przy starcie i w tle, gdy aplikacja działa w zasobniku – ZIP danych bez historii zmian (zostaje 14 dziennych i 8
           tygodniowych); „Kopia teraz” – 5 ostatnich ręcznych (szósta usuwa najstarszą); przed każdym importem z banku (10 ostatnich) i przed migracją formatu
           zawsze. Folder kopii wybierasz na każdym komputerze osobno:{' '}
@@ -398,17 +397,17 @@ function FolderTab() {
         </p>
         {backups && <BackupAge files={[...backups.files, ...(backups.earlier ?? []).flatMap((e) => e.files)]} failure={backups.failure} />}
         {backups && backups.files.length === 0 && (
-          <span className="text-[11.5px] text-dim">{backups.earlier?.length ? 'W tym folderze kopii jeszcze nie ma – wcześniejsze są niżej.' : 'Brak kopii.'}</span>
+          <span className="text-[12px] text-dim">{backups.earlier?.length ? 'W tym folderze kopii jeszcze nie ma – wcześniejsze są niżej.' : 'Brak kopii.'}</span>
         )}
         {backups?.files.map((b) => <BackupRow key={b.path} b={b} disabled={switching} onRecover={setRecovering} />)}
         {/* The folder of backups changed (AP-28, DA.14): the backups made before stay on the list, under their folder. */}
         {backups?.earlier?.map((e) => (
           <div key={e.dir} className="mt-2" data-testid="backup-earlier">
-            <div className="mb-1 flex items-center gap-2 text-[11.5px] text-muted">
+            <div className="mb-1 flex items-center gap-2 text-[12px] text-muted">
               <span className="min-w-0 truncate">
                 Wcześniejszy folder kopii ({countLabel(e.files.length, 'kopia', 'kopie', 'kopii')}): <span className="num">{e.dir}</span>
               </span>
-              <button className="btn btn-ghost h-[20px] shrink-0 px-1.5" title="Pokaż ten folder" onClick={() => api.showPath(e.dir)}>
+              <button className="btn btn-ghost shrink-0 px-1.5" title="Pokaż ten folder" onClick={() => api.showPath(e.dir)}>
                 <IconFolder size={12} />
               </button>
             </div>
@@ -432,17 +431,17 @@ function FolderTab() {
           />
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button className="btn h-[22px]" disabled={busy} onClick={() => run(async () => void (await api.setBackupDir('pick'), await loadBackups()))}>
+          <button className="btn" disabled={busy} onClick={() => run(async () => void (await api.setBackupDir('pick'), await loadBackups()))}>
             Zmień folder kopii…
           </button>
-          <button className="btn h-[22px]" disabled={busy} onClick={() => run(async () => void (await api.setBackupDir('default'), await loadBackups()))}>
+          <button className="btn" disabled={busy} onClick={() => run(async () => void (await api.setBackupDir('default'), await loadBackups()))}>
             Domyślny (backups/ w folderze danych)
           </button>
-          <span className="text-[11px] text-dim">ustawienie tego komputera – np. dysk lokalny zamiast OneDrive</span>
+          <span className="text-[12px] text-dim">ustawienie tego komputera – np. dysk lokalny zamiast OneDrive</span>
         </div>
         <div className="mt-2 flex items-center gap-2">
           <button
-            className="btn h-[22px]"
+            className="btn"
             disabled={busy}
             onClick={() =>
               run(async () => {
@@ -455,7 +454,7 @@ function FolderTab() {
           >
             Eksport: ZIP całego folderu…
           </button>
-          <span className="text-[11px] text-dim">
+          <span className="text-[12px] text-dim">
             Z historią zmian (kopie dzienne są bez niej). Odzyskanie: „Odzyskaj…” przy kopii – wybrane wpisy albo cały folder do nowego folderu obok.
           </span>
         </div>
@@ -467,7 +466,7 @@ function FolderTab() {
             .map((d) => (
               <Row key={d} className="grid-cols-[1fr_auto]">
                 <span className="num truncate text-[12px]">{d}</span>
-                <button className="btn h-[22px]" disabled={switching} onClick={() => switchTo(() => api.openDataDir(d, false))} data-testid="recent-folder-open">
+                <button className="btn" disabled={switching} onClick={() => switchTo(() => api.openDataDir(d, false))} data-testid="recent-folder-open">
                   Otwórz
                 </button>
               </Row>
@@ -514,12 +513,12 @@ function SystemTab() {
             data-testid="tray-login"
           />
           {autostart.note && (
-            <p className="text-[11.5px] text-accent" data-testid="tray-login-note">
+            <p className="text-[12px] text-warn" data-testid="tray-login-note">
               {autostart.note}
             </p>
           )}
-          {!prefs.loginSupported && <p className="text-[11.5px] text-dim">Start z systemem działa w zainstalowanej albo przenośnej wersji dla Windows.</p>}
-          <p className="text-[11.5px] text-muted">
+          {!prefs.loginSupported && <p className="text-[12px] text-dim">Start z systemem działa w zainstalowanej albo przenośnej wersji dla Windows.</p>}
+          <p className="text-[12px] text-muted">
             Te ustawienia są zapisane na tym komputerze (nie w folderze danych). Start z Windows włączysz też w kreatorze startu. Ikona pokazuje w
             dymku kwotę „na dziś” (dzienny przydział), a jej menu – szybki wpis.
           </p>

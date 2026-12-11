@@ -68,8 +68,8 @@ export function ChangeList({ changes: all, beforeLabel, afterLabel, testId }: { 
   const changes = useMemo(() => readableChanges(all), [all])
   if (changes.length === 0) return <div className="py-3 text-center text-[12px] text-muted">Bez różnic w treści (zmienił się tylko czas zapisu).</div>
   return (
-    <div className="border border-line text-[11.5px]" data-testid={testId}>
-      <div className="grid grid-cols-[180px_1fr_1fr] gap-2 border-b border-line bg-raised px-2 py-1 text-[10.5px] tracking-wide text-muted uppercase">
+    <div className="rounded-lg border border-line text-[12px]" data-testid={testId}>
+      <div className="grid grid-cols-[180px_1fr_1fr] gap-2 border-b border-line bg-raised px-2 py-1 text-[12px] text-muted">
         <span>Pole</span>
         <span>{beforeLabel}</span>
         <span>{afterLabel}</span>
@@ -139,7 +139,7 @@ export function HistoryDialog({ kind, id, current, onClose }: { kind: HistoryKin
       testId="history-dialog"
       footer={
         <>
-          <span className="text-[11.5px] text-muted">
+          <span className="text-[12px] text-muted">
             Wersje zostają zapisane przed każdą zmianą (najwyżej co 10 min edycji, zawsze gdy zapisał je inny komputer) i przed usunięciem – w folderze
             .history obok danych.
           </span>
@@ -168,7 +168,7 @@ export function HistoryDialog({ kind, id, current, onClose }: { kind: HistoryKin
         </div>
       ) : (
         <div className="grid grid-cols-[250px_minmax(0,1fr)] gap-3">
-          <div className="flex max-h-[60vh] flex-col overflow-y-auto border border-line">
+          <div className="flex max-h-[60vh] flex-col overflow-y-auto rounded-lg border border-line">
             {entries.map((e) => (
               <button
                 key={e.file}
@@ -177,7 +177,7 @@ export function HistoryDialog({ kind, id, current, onClose }: { kind: HistoryKin
                 data-testid="history-version"
               >
                 <span className="num text-[12px] text-fg-strong">{when(e.updatedAt ?? e.savedAt)}</span>
-                <span className="flex items-center gap-1.5 text-[11px] text-muted">
+                <span className="flex items-center gap-1.5 text-[12px] text-muted">
                   {e.updatedBy ?? 'nieznany komputer'}
                   <Badge>{REASON[e.reason] ?? e.reason}</Badge>
                 </span>
@@ -186,7 +186,7 @@ export function HistoryDialog({ kind, id, current, onClose }: { kind: HistoryKin
           </div>
           <div className="flex min-w-0 flex-col gap-2">
             {entry && (
-              <div className="text-[11.5px] text-muted">
+              <div className="text-[12px] text-muted">
                 Wersja zapisana {when(entry.updatedAt)} na komputerze <b className="text-fg">{entry.updatedBy ?? 'nieznany'}</b>, odłożona {when(entry.savedAt)} (
                 {entry.savedBy ?? '?'}). Poniżej: co się zmieniło od tej wersji do obecnej.
               </div>
@@ -217,7 +217,7 @@ export function HistoryButton({
   variant?: 'button' | 'icon' | 'link'
 }) {
   const [open, setOpen] = useState(false)
-  const className = variant === 'link' ? 'hover:text-fg-strong' : variant === 'icon' ? 'btn btn-ghost h-[20px] px-1' : cx('btn', small && 'h-[22px]')
+  const className = variant === 'link' ? 'hover:text-fg-strong' : variant === 'icon' ? 'btn btn-ghost px-1' : cx('btn', small && '')
   return (
     <>
       <button type="button" className={className} disabled={disabled} onClick={() => setOpen(true)} title="Wcześniejsze wersje tego wpisu" data-testid="history-open">
