@@ -347,6 +347,8 @@ test('okno 1100 × 680: menu i podmenu w granicach okna', async () => {
     }
     // The last row's right end: the menu opens against the window's corner.
     const last = row(page, 'Sklep Delta')
+    // In the evening the reminder banner over the list pushes the last row under the list's own scroll (T777): into view first.
+    await last.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const at = await last.boundingBox()
     await page.mouse.click(at!.x + at!.width - 12, at!.y + at!.height / 2, { button: 'right' })
     await expect(page.getByTestId('operations-menu')).toBeVisible()

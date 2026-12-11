@@ -34,7 +34,8 @@ Gałąź `claude/project-thread-sle161` (wymóg środowiska), jedna wersja **1.2
   główna – wersja, CHANGELOG, D118, T780/T788/T790, notatka mapy bez „killzone” (D117), poprawki przeglądu.
 - **Testy:** `npm test` 307 plików / 3188 testów; typecheck, build, `check-context`; E2E komputera 181/182 – pada
   `operations-bulk-menu.spec.ts:333` (okno 1100 × 680), tak samo na czystym `main` w tym środowisku (Linux, Node 22) –
-  nie od tej grupy; E2E telefonu 61 + 9 pominiętych.
+  nie od tej grupy: wieczorem (ok. 20–24) baner „Wieczorne dopisanie” spycha ostatni wiersz pod stopkę listy i prawy
+  klik trafia w stopkę; test przewija wiersz na środek (T796); E2E telefonu 61 + 9 pominiętych.
 - **Przegląd:** R1 high (całość main...HEAD): 7 uwag – important 3 · nit 4; poprawione 5 (hover prognozy po zmianie lat,
   „0 zł” przy ukrytych kwotach, mapa telefonu 44 × 44 – pory w poprzek, dni w dół; kolor zmiany przy ukrytych kwotach),
   na później 2. R2 high (poprawki): 5 uwag – important 1 · nit 3 · pre_existing 1; poprawione wszystkie (noc → 7 kolumn

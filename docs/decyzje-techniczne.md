@@ -566,3 +566,5 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `net`) i `Forecast.purchases` (miesiąc zakupu celu z terminem wg T498, kwota = cel) – liczby silnika bez zmian.
 - **T790** (1.26.0) Mapa „Kiedy wydajesz”: kroki rampy z kwartyli kosztów komórek, najdroższa – krok 4; telefon – pory
   dnia po 3 h w poprzek, dni w dół, komórka ≥ 44 × 44 px (kolumna 00–06 tylko z zakupami nocnymi – wtedy mapa przewija się w bok), wybór pory = zakres godzin (`d:h-h2`).
+- **T796** (1.26.0) Test okna 1100 × 680 (`operations-bulk-menu.spec.ts`) przewija ostatni wiersz na środek listy przed
+  prawym klikiem – wieczorem baner przypomnienia spycha go pod stopkę sum (test zależny od pory dnia, czerwony też na `main`).
