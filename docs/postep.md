@@ -78,6 +78,25 @@ Gotowe, gdy: Grep po słowach z lewej kolumny w tekstach UI (`src/renderer`, `sr
 znajduje metafor (poza identyfikatorami i komentarzami); nowy test `tests/unit/no-game-words.test.ts` (B4) to pilnuje;
 typecheck, `npm test`, build, E2E komputera i telefonu zielone.
 
+## Grupa 2 – wygląd 6a (w tym samym ciągu i wydaniu 1.25.0, D114–D116, T740–T769) – kontrakt
+
+Prośba użytkownika 11.12.2026 12:01: obie grupy jednym ciągiem – jeden CI, jeden lokalny instalator .exe (przed
+wydaniem na GitHubie), jedna wersja (1.25.0). 12:41: równolegle, ale jakość przed czasem. Wzorzec:
+`/mnt/project-files/redesign/6a/` (zrzuty, HTML, `gen6a.py`) i `/mnt/project-files/redesign/instrukcja-wdrozenia-6a.md`
+(tokeny, stopnie pisma, wymiary, układ) – źródło prawdy. Dane na mock-upach są przykładowe.
+
+| Krok | Zakres | Wykonawca | T | Zależy od |
+| --- | --- | --- | --- | --- |
+| W1 | tokeny 6a (jasny / ciemny) w `styles/index.css`, przełącznik „Systemowy / Jasny / Ciemny” (Ustawienia, config komputera), telefon według systemu, Inter 400 / 600 bez JetBrains Mono, kolory na sztywno (wykresy z `applyOptions` przy zmianie trybu), test trybu | `wykonawca-opus` · xhigh | T740–T747 | grupa 1 |
+| W2 | skorupa komputera: menu boczne 224 px, pasek górny (tytuł z datą, ‹ miesiąc ›, szukaj z Ctrl K, „Nowa operacja”), stan zapisu, przycisk konta | `wykonawca-sonnet` · high | T748–T751 | W1 |
+| W3 | Pulpit, Operacje, Plan miesiąca według zrzutów | `wykonawca-sonnet` · high | T752–T757 | W1 |
+| W4 | pozostałe ekrany, okna, paleta, toasty, banery, wykresy – te same tokeny i zasady | `wykonawca-sonnet` · high | T758–T763 | W1 |
+| W5 | iPhone: duży tytuł, karty, dolny pasek (Pulpit, Operacje, Plan, Rezerwy → Cele, Więcej), „+” | `wykonawca-opus` · xhigh | T764–T769 | W2–W4 |
+
+Zasady: `data-testid` i teksty bez zmian; nazwy klas Tailwinda zostają (zmieniają się wartości); bez cieni,
+gradientów, wersalików, emoji; fokus 2 px akcentem; animacje 120–160 ms z `prefers-reduced-motion`; kontrast tekstu
+≥ 4,5 : 1 (`antislop-human/contrast-check.py`). Zrzuty Playwright 1280×900 i 390×844, oba tryby, obok zrzutów 6a.
+
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
 - Wieloagentowy przegląd komputera i telefonu (16 recenzentów, 6 weryfikatorów, nadzór Fable): **`docs/przeglad-1.24.0.md`**
