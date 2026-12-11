@@ -323,16 +323,33 @@ async function deletedBankRows(): Promise<{ deletedKeys: ReadonlySet<string>; de
 /** What to do when the history of the deleted cannot be read (T674) – the preview's and the import's word. */
 const DELETED_UNREAD_TODO = 'Sprawdź, czy folder danych jest dostępny na tym komputerze (OneDrive włączony, pliki zsynchronizowane)'
 
+/**
+ * The import run on the iPhone (D118 (7), Z4 – T801): the phone's window says so by its platform (`PhoneHost.appInfo`).
+ * There the import makes no backup before it (the backups are a computer's – `importBackup` is not the phone's) and its
+ * words are a finger's: the phone starts it with „Dodaj …” of the screenshot's list (no „Importuj”, no click).
+ */
+export const importOnPhone = (): boolean => useData.getState().appInfo?.platform === 'ios'
+
+/** How the import is started again – the computer's button or the phone's. */
+const again = (): string => (importOnPhone() ? 'dotknij „Dodaj” jeszcze raz' : 'kliknij „Importuj” jeszcze raz')
+
 /** Why an import waits (review I2-3, T674): the history of the deleted not read – `reason` its error. */
 export const deletedUnreadRefusal = (reason: string): string =>
-  `Import wstrzymany: nie udało się odczytać historii usuniętych operacji (${reason}) – operacje z banku usunięte przez Ciebie wróciłyby jako nowe. ${DELETED_UNREAD_TODO}, i kliknij „Importuj” jeszcze raz.`
+  `Import wstrzymany: nie udało się odczytać historii usuniętych operacji (${reason}) – operacje z banku usunięte przez Ciebie wróciłyby jako nowe. ${importOnPhone() ? 'Sprawdź synchronizację z OneDrive (Więcej → Telefon)' : DELETED_UNREAD_TODO}, i ${again()}.`
 
 /** The preview's warning of the history not read (T674): what it means and what to do. */
 export const deletedUnreadWarning = (reason: string): string =>
   `Nie udało się odczytać historii usuniętych operacji (${reason}). Bez niej operacje z banku usunięte przez Ciebie wróciłyby z tym plikiem jako nowe – import jest wstrzymany. ${DELETED_UNREAD_TODO}, i odczytaj historię jeszcze raz.`
 
 /** The history read at the import after it was not (T674): the preview changed with the deleted ones – shown first. */
-const DELETED_READ_NOW = 'Historia usuniętych operacji jest już odczytana – podgląd się zmienił (operacje z banku usunięte przez Ciebie zostają poza importem). Sprawdź go i kliknij „Importuj” jeszcze raz.'
+const deletedReadNow = (): string =>
+  `Historia usuniętych operacji jest już odczytana – podgląd się zmienił (operacje z banku usunięte przez Ciebie zostają poza importem). Sprawdź go i ${again()}.`
+
+/** The data changed after the preview was shown (B38): imported only once the new one is seen. */
+const changedMeanwhile = (): string =>
+  importOnPhone()
+    ? `Operacje albo reguły zmieniły się w trakcie (synchronizacja z komputerem, zmiana na telefonie) – sprawdź listę i ${again()}.`
+    : `Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i ${again()}.`
 
 /**
  * „Odczytaj historię jeszcze raz” (review I2-3, T674): the deleted ones read again for the open file and its plan made
@@ -1553,17 +1570,25 @@ useImport.subscribe((s, prev) => {
 
 /**
  * The import of the open file. `anyway` – the answer „Importuj mimo to” to the question of rows already in the budget
- * under other keys (`reimportAsk`, I1-3).
+ * under other keys (`reimportAsk`, I1-3). `quiet` – no „Zaimportowano: …” of its own: the caller says what was done (the
+ * phone's „Dodano …” – Z4, T802). Returns what was done when the whole of it was taken by the folder; null – nothing
+ * imported (refused, said in a toast; the question asked), or a part the folder refused (said).
  */
-export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> {
+export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}): Promise<ImportDone | null> {
   const st = useImport.getState()
-  if (!st.file || st.busy) return
+  if (!st.file || st.busy) return null
   // Another file being read (AP-35): its plan would take the session's place under the import.
-  if (st.loading) return void toast(`Trwa wczytywanie pliku „${st.loading.name}” – poczekaj, aż się skończy.`, 'info', 5000)
+  if (st.loading) {
+    toast(`Trwa wczytywanie pliku „${st.loading.name}” – poczekaj, aż się skończy.`, 'info', 5000)
+    return null
+  }
   // The file is this folder's (I2-1, T635): never imported while another folder opens, and no other folder opens until
   // the import ends.
   const endHold = holdFolder(IMPORT_BUSY)
-  if (!endHold) return void toast(SWITCHING_MESSAGE, 'error', 5000)
+  if (!endHold) {
+    toast(SWITCHING_MESSAGE, 'error', 5000)
+    return null
+  }
   const dir = useData.getState().status?.dataDir ?? null
   // After each wait (T636): still the folder the import began in, and no other one opening – else nothing more is
   // written; what of it already is, said.
@@ -1594,11 +1619,14 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     const plan = cur.plan
     const s = useData.getState()
     if (!plan || !s.fi) throw new Error('Brak danych do importu.')
-    if (planSignature(plan) !== shown) throw new Error(st.deletedUnread ? DELETED_READ_NOW : 'Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i kliknij „Importuj” jeszcze raz.')
+    if (planSignature(plan) !== shown) throw new Error(st.deletedUnread ? deletedReadNow() : changedMeanwhile())
     // More than half of the file's rows already in the budget under other keys (I1-3, D112 Q6, T666): a question before
     // anything is written – the backup, the records, the batch.
     const doubt = opts.anyway ? null : reimportSuspicion(plan, listOf(s.records.transactions), cur.choices)
-    if (doubt) return void useImport.setState({ reimportAsk: { doubt, plan } })
+    if (doubt) {
+      useImport.setState({ reimportAsk: { doubt, plan } })
+      return null
+    }
     const now = new Date().toISOString()
     const acc = st.accountId
     const rulesBefore = s.fi.settings.import.rules
@@ -1611,7 +1639,8 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     // Nothing new (N13): no backup, no records – only the time of the import and what the file covers; the other
     // format's keys remembered only (AF-63) are nothing new either – written, but no backup and no import to take back.
     const changes = result.create.length + result.remove.length > 0 || result.update.some((t) => !keysOnly(txBefore[t.id]?.record, t)) || result.rules !== rulesBefore
-    const backup = changes ? await api.importBackup() : ''
+    // The phone makes no backup (D118 (7), T801): the computers do – `importBackup` is theirs; its batch („Cofnij”) is kept all the same.
+    const backup = changes && !importOnPhone() ? await api.importBackup() : ''
     stay()
     // The folder read only since (gone, no right to write – T636): nothing written, the file stays open.
     const statusNow = useData.getState().status
@@ -1704,8 +1733,9 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     // closed with its result all the same (B95 – never a second import of the same rows with no decisions left).
     if (note) toast(`Import: ${note}.`, 'error', 10000)
     if (removal?.error) toast(`Nie udało się usunąć części operacji (nierozliczonych, których bank już nie pokazuje, albo kopii z innego konta): ${removal.error}`, 'error', 10000)
+    const done: ImportDone = { counts: result.counts, backup, accountId: acc, rules: learned, batchId, statement, confirmed: confirmation?.date ?? null }
     useImport.setState({
-      done: { counts: result.counts, backup, accountId: acc, rules: learned, batchId, statement, confirmed: confirmation?.date ?? null },
+      done,
       file: null,
       plan: null,
       choices: emptyChoices(),
@@ -1717,14 +1747,16 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     })
     // „Zaimportowano” only with all of it in memory (T636): a part the folder refused meanwhile (gone, read only) is said.
     if (refused.length) toast(`Import niepełny: folder przestał przyjmować zmiany w trakcie – operacje z pliku są zaimportowane, ale nie zapisano ${refused.join(' ani ')}.`, 'error', 10000)
-    else
+    else if (!opts.quiet)
       toast(
         `Zaimportowano: ${countLabel(result.counts.created, 'nowa operacja', 'nowe operacje', 'nowych operacji')}; połączone z wpisami: ${result.counts.merged}, rozliczone: ${result.counts.settled}${result.counts.sides ? `, drugie strony przelewów: ${result.counts.sides}` : ''}.`,
         'success',
         6000
       )
+    return refused.length ? null : done
   } catch (e) {
     toast(errorMessage(e), 'error', 8000)
+    return null
   } finally {
     endHold()
     useImport.setState({ busy: false })

@@ -16,8 +16,8 @@ import { IMPORT_BUSY, useImport } from './state'
 const operations = (n: number) => countLabel(n, 'operacja', 'operacje', 'operacji')
 
 /** Why a row taken cannot go on, as the line under it says it. */
-const MISSING: Record<ScreenField, string> = { date: 'Brak daty – wpisz ją albo odznacz wiersz', name: 'Brak nazwy – wpisz ją albo odznacz wiersz', amount: 'Brak kwoty (nie może być 0) – wpisz ją albo odznacz wiersz' }
-const DOUBT: Record<NonNullable<ReviewRow['doubt']>, string> = { amount: 'Sprawdź kwotę', date: 'Sprawdź datę', name: 'Sprawdź nazwę' }
+export const MISSING: Record<ScreenField, string> = { date: 'Brak daty – wpisz ją albo odznacz wiersz', name: 'Brak nazwy – wpisz ją albo odznacz wiersz', amount: 'Brak kwoty (nie może być 0) – wpisz ją albo odznacz wiersz' }
+export const DOUBT: Record<NonNullable<ReviewRow['doubt']>, string> = { amount: 'Sprawdź kwotę', date: 'Sprawdź datę', name: 'Sprawdź nazwę' }
 
 const Row = memo(function Row({ row, problem }: { row: ReviewRow; problem: ScreenField | null }) {
   const dim = row.cancelled && !row.take ? 'opacity-60' : undefined

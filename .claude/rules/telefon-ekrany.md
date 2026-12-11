@@ -12,8 +12,9 @@ paths:
 # iPhone – ekrany i dotyk
 
 - Ekrany telefonu: `app/` (`PhoneApp`, `Shell`, `Connect`, `PhoneBridge`, `PhoneOperations`, `PhoneInbox`,
-  `PhoneDuplicates`, `PhoneSettings`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
-  (`components/compact.ts`) – renderer komputera bez zmian.
+  `PhoneDuplicates`, `PhoneSettings`, `PhoneScreenshot`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
+  (`components/compact.ts`) – renderer komputera bez zmian. Ekran tylko telefonu (bez trasy w menu komputera – `PAGE_IDS`)
+  to wartość `PhoneTab` (`app/tabs.ts`: `settings` = „Telefon”, `screenshot` = „Dodaj ze zrzutu ekranu”, T800).
 
 ## Checklista UX każdego ekranu (RD X-1…X-21, D862–D883) – wpisz ją do kontraktu kroku
 - Cel dotyku ≥ 44 × 44 pt (także „×”, ‹ ›, ikony; mniejszy przycisk – pole dotyku przez `::after`).

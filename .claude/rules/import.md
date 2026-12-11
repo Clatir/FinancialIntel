@@ -77,6 +77,12 @@ paths:
   co `loadImportFile` – wspólne `openFile`; bez DOM, używa go też telefon). **Pułapka:** `runImport` dla `zrzut` nie rusza
   `lastImport` ani `coveredTo` konta (zrzut to kilka operacji, nie okres – przypomnienie o pliku z banku działa dalej); teksty
   „znalezione w innym formacie” (`useOtherFormat`) biorą format z operacji, nie z formatu planu.
+  Telefon (Z4, T800–T809): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z wziętymi wierszami przy każdej zmianie
+  listy, `planned = { sig, file }`) → `screenPreview` (wiersz planu ↔ wiersz listy po `row.line`) → `addScreen` = `runImport({
+  quiet })` z pustymi `choices` (propozycje jak „Importuj” bez decyzji, bez uczenia reguł), tylko z czymś nowym; na telefonie
+  (`importOnPhone` – `appInfo.platform === 'ios'`) bez `importBackup`, paczka do „Cofnij” zostaje. `runImport` zwraca
+  `ImportDone | null` (null też przy części odmówionej). **Pułapka:** plik planu z Workera to jego kopia – porównuj
+  `useImport.file` z zapamiętanym po wczytaniu, nigdy z obiektem wysłanym do `loadScreenFile`.
 - Kwota w walucie (AP-48, T494): import jej nie pisze – znane pliki mBanku jej nie mają (wiersz w innej walucie pominięty);
   usuwana kopia oddaje ją zostającej operacji (`takeUserData`), jak notatkę.
 

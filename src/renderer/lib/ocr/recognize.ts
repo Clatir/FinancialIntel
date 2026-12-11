@@ -160,7 +160,9 @@ async function recognizeNow(blob: Blob, onProgress?: (p: number) => void): Promi
   try {
     const result = await new Promise<Awaited<ReturnType<TessWorker['recognize']>>>((resolve, reject) => {
       current = { onProgress, fail: reject }
-      w.recognize(input, {}, { blocks: true, text: false }).then(resolve, (e: unknown) => reject(new Error(`Rozpoznawanie tekstu nie powiodło się: ${errorText(e)}`)))
+      // The image's bytes (a PGM): Tesseract reads a Uint8Array as it reads Node's `Buffer` (its subclass) – the phone's build
+      // checks this file with Node's types, where `ImageLike` names `Buffer` and not its parent.
+      w.recognize(input as Parameters<TessWorker['recognize']>[0], {}, { blocks: true, text: false }).then(resolve, (e: unknown) => reject(new Error(`Rozpoznawanie tekstu nie powiodło się: ${errorText(e)}`)))
     })
     blocks = result.data.blocks as TessBlock[] | null
   } catch (e) {

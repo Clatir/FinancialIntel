@@ -4,17 +4,27 @@
  * code), its rows to check and correct, the account they go to; then `screenToImport` hands the rows taken to the import
  * as a file of the format `zrzut` (`loadScreenFile`), and the ordinary session – the preview, „Importuj”, „Cofnij import” –
  * goes on from there. Nothing here touches the DOM beyond the image's address: the phone's list (Z4) reuses it.
+ *
+ * The iPhone (D118 (7), Z4 – T800–T809): the same list, then „Dodaj N operacji” in place of the import's screen – the rows
+ * taken planned against the budget as soon as the list changes (`planScreen`: what is new, what is in the budget already –
+ * `screenPreview`), then imported with the decisions a computer's „Importuj” takes when nothing was decided (`addScreen`).
  */
 import { create } from 'zustand'
 import { warsawNow } from '@shared/calc/dates'
 import { MBANK_ACCOUNT_ID } from '@shared/schema'
+import type { MbankFile } from '@shared/import/mbank'
+import { createsRow, importGroups, joins, type ImportChoices, type ImportPlan } from '@shared/import/reconcile'
+import { isUncategorized } from '@shared/operationsView'
 import { readScreen } from '@shared/import/screen/layout'
 import { screenFile } from '@shared/import/screen/file'
 import type { ScreenRead, ScreenRow, ScreenSource } from '@shared/import/screen/types'
 import { errorMessage } from '../../lib/api'
+import { countLabel } from '../../lib/format'
 import { useData } from '../../store/data'
 import { toast } from '../../store/ui'
-import { IMPORT_BUSY, loadScreenFile, useImport } from './state'
+import { undoImport } from './batches'
+import { uncategorizedIn } from './counts'
+import { IMPORT_BUSY, loadScreenFile, runImport, useImport } from './state'
 
 /** A row of the review list: what was read, whether it is taken into the import, and its own id (the list's key). */
 export type ReviewRow = ScreenRow & { take: boolean; id: string }
@@ -26,7 +36,26 @@ export type ScreenSession =
   | { phase: 'review'; name: string; source: ScreenSource; rows: ReviewRow[]; accountId: string; imageUrl: string }
   | { phase: 'error'; name: string; message: string }
 
-export const useScreen = create<{ session: ScreenSession }>(() => ({ session: { phase: 'idle' } }))
+/** What the phone's „Dodaj” wrote last (Z4): said on its screen until closed or another image is read. */
+export interface ScreenAdded {
+  /** Its import's batch – „Cofnij” takes it back (`undoImport`). */
+  batchId: string
+  created: number
+  accountId: string
+  accountName: string
+  /** The expenses of it without a category (Powiadomienia → „Bez kategorii”, Operacje). */
+  uncategorized: number
+}
+
+export const useScreen = create<{
+  session: ScreenSession
+  /**
+   * The rows of the list the import's session holds the plan of (the phone, `planScreen`): the list's signature and the file
+   * made of it; null – none (the summary before „Dodaj” waits for it).
+   */
+  planned: { sig: string; file: MbankFile } | null
+  added: ScreenAdded | null
+}>(() => ({ session: { phase: 'idle' }, planned: null, added: null }))
 
 const sessionNow = (): ScreenSession => useScreen.getState().session
 const setSession = (session: ScreenSession): void => useScreen.setState({ session })
@@ -68,8 +97,11 @@ function release(session: ScreenSession): void {
 export function discardScreen(): void {
   seq++
   release(sessionNow())
-  setSession({ phase: 'idle' })
+  useScreen.setState({ session: { phase: 'idle' }, planned: null })
 }
+
+/** The phone's note of what was added closed (its „×”). */
+export const closeScreenAdded = (): void => useScreen.setState({ added: null })
 
 /** The rows read of an image, as the review list (the session's start). */
 function startReview(name: string, blob: Blob, read: ScreenRead): void {
@@ -89,7 +121,8 @@ export async function openScreenshot(name: string, blob: Blob): Promise<void> {
   }
   const mine = ++seq
   release(sessionNow())
-  setSession({ phase: 'reading', name, progress: 0 })
+  // Another image: the note of the one added before goes (its „Cofnij” stays in Ostatnie importy on a computer).
+  useScreen.setState({ session: { phase: 'reading', name, progress: 0 }, planned: null, added: null })
   try {
     // Tesseract (WebAssembly, some MB of script) is loaded with the first image, not with the window.
     const { recognizeImage } = await import('../../lib/ocr/recognize')
@@ -178,7 +211,127 @@ export async function screenToImport(): Promise<boolean> {
   return opened
 }
 
-// Another folder: the accounts of the list are the old folder's – the review (and an image being read) goes.
+// ------------------------------------------------------------------ the phone's „Dodaj N operacji” (D118 (7), Z4)
+
+/** The rows of the list the import takes: ticked, with a date and an amount (`screenFile` numbers them so – `row.line`). */
+const fileRows = (rows: readonly ReviewRow[]): ReviewRow[] => rows.filter((r) => r.take && !!r.date && r.amount != null)
+
+/** The list as the import would read it now – its image, account and rows taken; null – no list. */
+export function screenSig(s: ScreenSession): string | null {
+  if (s.phase !== 'review') return null
+  const taken = s.rows.filter((r) => r.take).map((r) => `${r.id}|${r.date ?? ''}|${r.name.replace(/\s+/g, ' ').trim()}|${r.amount ?? ''}`)
+  return [s.imageUrl, s.accountId, ...taken].join('\n')
+}
+
+/**
+ * Is the import's plan the one of the list as it is now (the summary before „Dodaj” is of these rows, on this account)?
+ * Its re-plans against the data now (a sync, the import's own before it writes) keep it so.
+ */
+export function screenPlanned(): boolean {
+  const { session, planned } = useScreen.getState()
+  const imp = useImport.getState()
+  const sig = screenSig(session)
+  return !!sig && !!planned && planned.sig === sig && imp.file === planned.file && !!imp.plan
+}
+
+/**
+ * The rows taken planned against the budget (the phone – before „Dodaj”): the import's session opened with them on the
+ * account chosen, as `screenToImport` does, the list staying. False – nothing to plan (no row taken, a row taken lacking
+ * a field: the list says it), an import being written, the file not opened (its error is the import's), or the list
+ * changed meanwhile (the next plan is of it).
+ */
+export async function planScreen(): Promise<boolean> {
+  const cur = sessionNow()
+  if (cur.phase !== 'review') return false
+  const sig = screenSig(cur)!
+  const taken = cur.rows.filter((r) => r.take)
+  if (!taken.length || screenProblems(cur.rows).length) {
+    useScreen.setState({ planned: null })
+    return false
+  }
+  if (useImport.getState().busy) return false
+  if (!(await loadScreenFile(cur.name, screenFile(taken), cur.accountId))) return false
+  // The session's file now is this load's (the latest load wins – `openFile`), as the Worker sent it back: its own copy,
+  // never the object given.
+  const file = useImport.getState().file
+  if (screenSig(sessionNow()) !== sig || !file) return false
+  useScreen.setState({ planned: { sig, file } })
+  return true
+}
+
+/** What becomes of a row taken: a new operation, one in the budget already, its typed entry's, apart from a similar one, left out. */
+export type ScreenFate = 'new' | 'known' | 'merged' | 'apart' | 'deleted'
+
+export interface ScreenPreview {
+  /** New operations („Dodaj N”) – a row kept apart from a similar entry too. */
+  created: number
+  /** In the budget already (imported before – from this screen, a bank's file, another account). */
+  known: number
+  /** An entry typed by hand the row joins (it takes the row's data, keeps its category). */
+  merged: number
+  /** Of the new ones, expenses without a category. */
+  uncategorized: number
+  /** By the review's row id; a row not taken – none. */
+  fate: Record<string, ScreenFate>
+}
+
+/**
+ * The summary before „Dodaj” (the phone): what the import of `plan` does with each row taken, with the decisions as they
+ * are (`choices` – none on the phone: the proposals). Pure: the import's session gives the plan.
+ */
+export function screenPreview(session: ScreenSession, plan: ImportPlan | null, choices: ImportChoices): ScreenPreview | null {
+  if (session.phase !== 'review' || !plan) return null
+  const ids = fileRows(session.rows).map((r) => r.id)
+  const fate: Record<string, ScreenFate> = {}
+  for (const p of plan.rows) {
+    const id = ids[p.row.line - 1]
+    if (!id) continue
+    fate[id] = createsRow(p, choices) ? (p.status === 'merge' ? 'apart' : 'new') : p.status === 'merge' && joins(p, choices) ? 'merged' : p.status === 'deleted' ? 'deleted' : 'known'
+  }
+  const n = (f: ScreenFate) => Object.values(fate).filter((x) => x === f).length
+  return { created: n('new') + n('apart'), known: n('known'), merged: n('merged'), uncategorized: uncategorizedIn(plan, choices, importGroups(plan, choices.restoreDeleted)), fate }
+}
+
+/**
+ * „Dodaj N operacji” (the phone, D118 (7)): the rows of the summary shown imported – the proposals taken (the user's rules,
+ * the app's recognition), a row without one an expense without a category, no rule learned, no backup before it (the
+ * computers make them – `importOnPhone`), its batch kept for „Cofnij”. Only with something new (nothing new – nothing
+ * written, not even the import's time) and the summary of the list as it is. „Dodano …” with „Cofnij” said; the list
+ * closed. Null – nothing written: refused (said by the import), asked first (`reimportAsk` – `anyway` its „Dodaj mimo
+ * to”), or nothing to write.
+ */
+export async function addScreen(opts: { anyway?: boolean } = {}): Promise<ScreenAdded | null> {
+  const cur = sessionNow()
+  if (cur.phase !== 'review' || !screenPlanned()) return null
+  const imp = useImport.getState()
+  if (imp.busy) {
+    toast(IMPORT_BUSY, 'info', 4000)
+    return null
+  }
+  const view = screenPreview(cur, imp.plan, imp.choices)
+  if (!view || view.created === 0) return null
+  const done = await runImport({ anyway: opts.anyway, quiet: true })
+  if (!done?.batchId) return null
+  const batchId = done.batchId
+  const s = useData.getState()
+  const created = s.records.imports[batchId]?.record.created ?? []
+  const uncategorized = created.filter((id) => {
+    const t = s.records.transactions[id]?.record
+    return !!t && isUncategorized(t)
+  }).length
+  const accountName = s.fi?.settings.accounts.find((a) => a.id === done.accountId)?.name ?? ''
+  const added: ScreenAdded = { batchId, created: done.counts.created, accountId: done.accountId, accountName, uncategorized }
+  const now = sessionNow()
+  if (now.phase === 'review' && now.imageUrl === cur.imageUrl) discardScreen()
+  useScreen.setState({ added })
+  toast(`Dodano ${countLabel(added.created, 'operację', 'operacje', 'operacji')}${accountName ? ` z konta ${accountName}` : ''}.`, 'success', 10000, { label: 'Cofnij', run: () => void undoImport(batchId) })
+  return added
+}
+
+// Another folder: the accounts of the list are the old folder's – the review (and an image being read) goes; so does the
+// note of what was added there.
 useData.subscribe((s, prev) => {
-  if (s.status?.dataDir !== prev.status?.dataDir && sessionNow().phase !== 'idle') discardScreen()
+  if (s.status?.dataDir === prev.status?.dataDir) return
+  if (sessionNow().phase !== 'idle') discardScreen()
+  if (useScreen.getState().added) closeScreenAdded()
 })
