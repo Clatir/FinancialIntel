@@ -467,3 +467,10 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   autoryzacji z PKCE i przekierowaniem `financialintel://auth` (`auth.ts`); przełącznik tylko na czas skryptu kontrolnego
   z kodem urządzenia (Z-2), potem wyłączony (R1 G6, zgodnie z `telefon.md`). Niesprawdzone na prawdziwym Entra – razem
   z Z-2 (skrypt na prawdziwym OneDrive).
+- **T715** (11.12.2026, D113) Wyłączenie metafor tylko w tekstach interfejsu: identyfikatory w kodzie (`fleet`, `cargo`,
+  `starmap`, `radar`, `bridge`, `dock`…), trasy, `data-testid`, pola rekordów i nazwy plików zostają – zmiana nazw
+  kosztowna i bez korzyści dla użytkownika. Teksty liczone w `src/shared` (podsumowania, ostrzeżenia, słownik) zmieniają
+  się bez zmiany logiki. Ekran `command` znika z menu, palety i tras; gra nie zamraża nowych dni (`game/*.json`
+  nietknięte – zgodność ze starszą wersją na innym komputerze).
+- **T716** (11.12.2026, D113) Menu bez Dowództwa: kolejność ekranów i skróty Ctrl+1…0 jak dotąd (Ctrl+8 wolne); Cele
+  i Nadchodzące zostają osobnymi ekranami do grupy 2 (6a łączy je w „Rezerwy”) – w grupie 1 tylko nazwy.
