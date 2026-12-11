@@ -27,7 +27,7 @@ export function FuelPanel({ fleet }: { fleet: FleetState }) {
   const rows = useMemo(() => fuelMonths(transactions, ctx, months, fleet.today).reverse(), [transactions, ctx, months, fleet.today])
   const summary = useMemo(() => fuelSummary(transactions, ctx, fleet.month, covered, fleet.today), [transactions, ctx, fleet.month, covered, fleet.today])
   return (
-    <Panel title="Bilans paliwa" hint={glossaryOf('Bilans paliwa')} testId="intel-fuel">
+    <Panel title="Bilans miesiąca" hint={glossaryOf('Bilans miesiąca')} testId="intel-fuel">
       {!rows.length ? (
         <Empty>Bilans pojawi się po pierwszym pełnym miesiącu historii.</Empty>
       ) : (
@@ -38,7 +38,7 @@ export function FuelPanel({ fleet }: { fleet: FleetState }) {
             <Fact label="bez tradingu · 6 mies." value={rateText(summary.workMedian6)} testId="intel-fuel-work" />
             {summary.trend && <Fact label="trend (3 mies.)" value={summary.trend === 'up' ? 'rośnie' : 'spada'} />}
           </div>
-          <table className="w-full text-[11.5px]">
+          <table className="w-full text-[12px]">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal">Miesiąc</th>
@@ -71,8 +71,8 @@ export function FuelPanel({ fleet }: { fleet: FleetState }) {
               ))}
             </tbody>
           </table>
-          <span className="text-[11px] text-dim">
-            Przychód – praca i trading netto (bez pieniędzy domowników); koszty netto jak w debriefingu. Bilans – ile miesiąc dołożył do okrętu, stopa oszczędności – bilans w % przychodu. Bez
+          <span className="text-[12px] text-dim">
+            Przychód – praca i trading netto (bez pieniędzy domowników); koszty netto jak w podsumowaniu miesiąca. Bilans – ile miesiąc dołożył do budżetu, stopa oszczędności – bilans w % przychodu. Bez
             tradingu – czy praca sama pokrywa koszty.
           </span>
         </div>

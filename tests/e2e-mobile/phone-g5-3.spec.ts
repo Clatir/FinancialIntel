@@ -129,7 +129,7 @@ test.describe('375×667', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
-  test('X-2: cisza nocna – odmowa w całości, pole „Dziennik kapitański” i potwierdzenie przewinięte do widoku', async ({ page }) => {
+  test('X-2: cisza nocna – odmowa w całości, pole „Plan czy impuls” i potwierdzenie przewinięte do widoku', async ({ page }) => {
     await connect(page, '01:00')
     await page.getByTestId('phone-nav-quick').click()
     const sheet = page.getByTestId('phone-quick-sheet')
@@ -198,12 +198,12 @@ test('U-7: przełączniki, pola godziny i „zł” z nazwą; arkusze filtrów i
   await expect(page.getByRole('button', { name: 'Ukryj kwoty' })).toHaveAttribute('aria-pressed', 'false')
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-settings').click()
-  await expect(page.getByRole('switch', { name: /Raport wachty/ })).toHaveCount(1)
-  for (const name of ['Ukryj kwoty', 'Ukrywaj kwoty przy starcie', 'Odprawa poranna', 'Płatności i opłaty z Radaru', 'Raty pożyczek', 'Boje (zaplanowane wydatki i terminy)', 'Przekroczenia i koniec energii']) {
+  await expect(page.getByRole('switch', { name: /Wieczorne dopisanie/ })).toHaveCount(1)
+  for (const name of ['Ukryj kwoty', 'Ukrywaj kwoty przy starcie', 'Poranne podsumowanie dnia', 'Płatności i opłaty z Nadchodzących', 'Raty pożyczek', 'Pozycje planowane (wydatki i terminy)', 'Przekroczenia i koniec przydziału na dziś']) {
     await expect(page.getByRole('switch', { name, exact: true })).toHaveCount(1)
   }
-  await expect(page.getByTestId('phone-notify-evening-time')).toHaveAccessibleName('Godzina raportu wachty')
-  await expect(page.getByTestId('phone-briefing-time')).toHaveAccessibleName('Godzina odprawy porannej')
+  await expect(page.getByTestId('phone-notify-evening-time')).toHaveAccessibleName('Godzina wieczornego dopisania')
+  await expect(page.getByTestId('phone-briefing-time')).toHaveAccessibleName('Godzina porannego podsumowania dnia')
 
   await page.getByTestId('phone-nav-operations').click()
   await page.getByTestId('phone-operations-filters').click()

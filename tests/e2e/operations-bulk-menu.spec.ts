@@ -35,6 +35,17 @@ function seed(tagged: readonly string[] = ['Sklep Alfa']) {
 
 const row = (page: Page, name: string) => page.getByTestId('operation-row').filter({ hasText: name })
 
+/**
+ * The menu of a row. In a short window (Windows CI: 1024 × ~690) the row can be below the column's fold: it is scrolled
+ * to first and the scroll's event (a frame later) let through – the menu closes on a scroll outside it (T777).
+ */
+async function menuOn(page: Page, name: string): Promise<void> {
+  const target = row(page, name)
+  await target.scrollIntoViewIfNeeded()
+  await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))')
+  await target.click({ button: 'right' })
+}
+
 async function openList(page: Page): Promise<void> {
   await expect(page.getByTestId('page-bridge')).toBeVisible()
   await page.keyboard.press('Control+2')
@@ -99,7 +110,7 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
   try {
     await openList(page)
     // A row outside the ticked ones becomes the only one ticked.
-    await row(page, 'Sklep Beta').click({ button: 'right' })
+    await menuOn(page, 'Sklep Beta')
     await expect(menu).toBeVisible()
     await expect(page.getByTestId('operations-menu-header')).toHaveText('Zmień 1 operację')
     await expect(ticked).toHaveCount(1)
@@ -111,7 +122,7 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
     await page.keyboard.press('Control+a')
     // The bar's chosen change must survive the menu's switches (the ticks are never emptied on the way).
     await page.getByTestId('operations-bulk-change').selectOption('shift')
-    await row(page, 'Sklep Alfa').click({ button: 'right' })
+    await menuOn(page, 'Sklep Alfa')
     await expect(page.getByTestId('operations-menu-header')).toHaveText('Zmień 4 operacje')
     await page.getByTestId('operations-menu-tags').hover()
     // One of the four has the tag: „—”; a click puts it on all four – and the menu stays open.
@@ -137,12 +148,12 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
     await expect.poll(tagsOf).toEqual({ 'Sklep Alfa': 1, 'Sklep Beta': 1, 'Sklep Gamma': 1, 'Sklep Delta': 1 })
 
     // The cargo goes through the preview.
-    await row(page, 'Sklep Alfa').click({ button: 'right' })
+    await menuOn(page, 'Sklep Alfa')
     await page.getByTestId('operations-menu-container').hover()
     await page.getByTestId(`operations-menu-container-${CARGO}`).click()
     await expect(menu).toHaveCount(0)
     const dialog = page.getByTestId('operations-bulk-dialog')
-    await expect(dialog).toContainText('Ładownia „Czynsz”')
+    await expect(dialog).toContainText('Stała opłata „Czynsz”')
     await expect(page.getByTestId('operations-bulk-effect')).toContainText('4 operacje')
     await page.getByTestId('operations-bulk-confirm').click()
     const cargoOf = async () => (await records(dir, 'transactions')).map((t) => (t.containerId as string | null | undefined) ?? null)
@@ -161,7 +172,7 @@ test('menu: data z kalendarza i konto przez wspólny podgląd; pasek zaznaczonyc
   try {
     await openList(page)
     const target = addDays(today, -1)
-    await row(page, 'Sklep Beta').click({ button: 'right' })
+    await menuOn(page, 'Sklep Beta')
     await page.getByTestId('operations-menu-date').hover()
     await expect(page.getByTestId('operations-menu-date-calendar')).toBeVisible()
     // The calendar opens on the operation's month; „today” is marked.
@@ -195,7 +206,7 @@ test('lista filtrowana tagiem: zdjęcie tagu chowa wiersze, zaznaczenie odpada, 
     await row(page, 'Sklep Alfa').click()
     await page.keyboard.press('Control+a')
     await expect(page.locator('[data-testid="operation-row"][data-ticked="1"]')).toHaveCount(2)
-    await row(page, 'Sklep Alfa').click({ button: 'right' })
+    await menuOn(page, 'Sklep Alfa')
     await page.getByTestId('operations-menu-tags').hover()
     const tag = page.getByTestId('operations-menu-tags-tag-remont')
     await expect(tag).toHaveAttribute('data-state', 'on')
@@ -260,7 +271,7 @@ test('przełącznik menu przycina tylko to, co sam ukrył – wcześniej ukryte 
     await counterparty.press('Enter')
     await expect(page.getByTestId('operation-row')).toHaveCount(3)
     // A switch on the others hides nothing: Alfa stays ticked.
-    await row(page, 'Sklep Beta').click({ button: 'right' })
+    await menuOn(page, 'Sklep Beta')
     await expect(page.getByTestId('operations-menu-header')).toHaveText('Zmień 3 operacje')
     await page.getByTestId('operations-menu-tags').hover()
     const tag = page.getByTestId('operations-menu-tags-tag-remont')
@@ -285,7 +296,7 @@ test('menu: Enter na przyciskach widżetów działa jak klik; limit nazwy nowego
   const { app, page, errors } = await launch({ dataDir })
   try {
     await openList(page)
-    await row(page, 'Sklep Beta').click({ button: 'right' })
+    await menuOn(page, 'Sklep Beta')
     await page.getByTestId('operations-menu-date').hover()
     const month = page.getByTestId('operations-menu-date-month')
     const before = await month.textContent()
@@ -304,7 +315,7 @@ test('menu: Enter na przyciskach widżetów działa jak klik; limit nazwy nowego
     await page.keyboard.press('Escape')
 
     // The new tag's field stops at the tag's limit and says so.
-    await row(page, 'Sklep Beta').click({ button: 'right' })
+    await menuOn(page, 'Sklep Beta')
     await page.getByTestId('operations-menu-tags').hover()
     const field = page.getByTestId('operations-menu-tags-new')
     await expect(field).toBeVisible()

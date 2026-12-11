@@ -87,7 +87,7 @@ describe('UX-79: kreator otwiera się sam w nowym pustym folderze – raz', () =
   it('pusty folder bez startu: kreator na pierwszym kroku, bez szybkiego startu wybranego z góry', () => {
     show(fresh())
     expect(page()).toBe('wizard')
-    expect(wizard.useWizard.getState()).toMatchObject({ active: true, step: 0, quick: false, shipName: 'Flagowiec' })
+    expect(wizard.useWizard.getState()).toMatchObject({ active: true, step: 0, quick: false, shipName: 'Mój budżet' })
   })
 
   it('przerwany kreator: ten sam folder pokazany ponownie (drugie uruchomienie) – bez kreatora, baner zostaje', () => {
@@ -224,27 +224,27 @@ describe('UX-79: „Szybki start” – trzy pola, reszta z wartości domyślnyc
     expect(quickBlockers({ missing: ['mBank', 'Portfel XTB'], salary: null, overSplit: false })).toEqual(['saldo teraz: mBank, Portfel XTB', 'pensja'])
     expect(quickBlockers({ missing: [], salary: 0, overSplit: false })).toEqual(['pensja'])
     expect(quickBlockers({ missing: [], salary: 500_000, overSplit: false })).toEqual([])
-    expect(quickBlockers({ missing: [], salary: 500_000, overSplit: true })).toEqual(['kadłub, cele i zbiorniki w granicach środków (wszystkie kroki – krok 6)'])
+    expect(quickBlockers({ missing: [], salary: 500_000, overSplit: true })).toEqual(['fundusz, cele i odkładki w granicach środków (wszystkie kroki – krok 6)'])
   })
 
   it('reszta startu nazwana na ekranie – nic po cichu', () => {
     expect(
       quickRestLines({ shieldSalaries: 3, hullMonths: 6, shields: 2_000_000, hull: 500_000, others: 0, planned: { count: 0, total: 0 }, containers: 0, autostart: true }, zl)
     ).toEqual([
-      'Cele warstw: osłony – 3 pensje, kadłub – 6 miesięcy średnich kosztów.',
-      'Podział środków na start: osłony 20000,00 zł, kadłub 5000,00 zł.',
+      'Cele warstw: bufor – 3 pensje, fundusz – 6 miesięcy średnich kosztów.',
+      'Podział środków na start: bufor 20000,00 zł, fundusz 5000,00 zł.',
       'Koperty planowe bez kwot – ustawisz je w Planie miesiąca.',
-      'Ładownia pusta – stałe opłaty dodasz w Ładowni.',
-      'Rozkazy i nazwa okrętu – z ustawień budżetu; start z Windows włączony (Ustawienia → Zasobnik i start).'
+      'Stałe koszty puste – stałe opłaty dodasz w Stałych kosztach.',
+      'Limity i ostrzeżenia – z ustawień budżetu; start z Windows włączony (Ustawienia → Zasobnik i start).'
     ])
     expect(
       quickRestLines({ shieldSalaries: 1.5, hullMonths: 1, shields: 0, hull: 0, others: 12_000, planned: { count: 2, total: 80_000 }, containers: 1, autostart: false }, zl)
     ).toEqual([
-      'Cele warstw: osłony – 1,5 pensji, kadłub – 1 miesiąc średnich kosztów.',
-      'Podział środków na start: osłony 0,00 zł, kadłub 0,00 zł, cele i zbiorniki 120,00 zł.',
+      'Cele warstw: bufor – 1,5 pensji, fundusz – 1 miesiąc średnich kosztów.',
+      'Podział środków na start: bufor 0,00 zł, fundusz 0,00 zł, cele i odkładki 120,00 zł.',
       'Koperty planowe ze średnich: 2 koperty, razem 800,00 zł.',
-      'Ładownia: 1 kontener z wybranych płatności.',
-      'Rozkazy i nazwa okrętu – z ustawień budżetu; start z Windows wyłączony (Ustawienia → Zasobnik i start).'
+      'Stałe koszty: 1 stała opłata z wybranych płatności.',
+      'Limity i ostrzeżenia – z ustawień budżetu; start z Windows wyłączony (Ustawienia → Zasobnik i start).'
     ])
   })
 

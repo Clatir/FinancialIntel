@@ -277,7 +277,7 @@ export async function quickAdd(draft: QuickDraft): Promise<void> {
   if (s.status?.readOnly) return answer({ ok: false, message: s.status.readOnlyReason ?? 'Folder jest tylko do odczytu.' })
   // Typed with the lists of another folder (opened meanwhile – AF-75): never saved into this one unseen.
   if (draft.folder && s.status && draft.folder !== s.status.dataDir)
-    return answer({ ok: false, message: 'W międzyczasie otwarto inny folder danych – sprawdź wpis (listy i energia są już z tego folderu) i zapisz ponownie.' })
+    return answer({ ok: false, message: 'W międzyczasie otwarto inny folder danych – sprawdź wpis (listy i budżet są już z tego folderu) i zapisz ponownie.' })
   // Sent again (a second Enter before the answer came, B51): it is there already – said as it is on the disk.
   if (draft.id && s.records.transactions[draft.id]) return answer(savedAnswer(draft.id, await writeNow('transactions', draft.id)))
   const t = quickTransaction(draft)

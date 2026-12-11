@@ -578,7 +578,7 @@ export function classifyRow(row: MbankRow, ctx: ClassifyContext): Classified {
       containerId: c.id,
       categoryId: known ? d.categoryId ?? usable(c.categoryId ?? '', ctx.categories) : usable(c.categoryId ?? '', ctx.categories) ?? d.categoryId,
       source: known ? d.source : 'builtin',
-      reason: known ? d.reason : `opłata z ładowni: ${c.name}`
+      reason: known ? d.reason : `stała opłata: ${c.name}`
     }
   }
 }

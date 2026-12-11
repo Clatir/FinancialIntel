@@ -21,15 +21,16 @@ import { rescanWithToast } from './rescan'
 
 const KIND_LABEL: Record<string, string> = {
   transactions: 'Operacja',
-  containers: 'Kontener',
+  containers: 'Stała opłata',
   goals: 'Cel',
   months: 'Plan miesiąca',
-  dockings: 'Dokowanie',
+  dockings: 'Podział wpływu',
   loans: 'Pożyczka',
   balances: 'Saldo',
-  game: 'Dowództwo',
+  // The game's months (an earlier version's – B3, T734): kept in the folder, nothing writes them now.
+  game: 'Gra (wyłączona)',
   imports: 'Import z banku',
-  scheduled: 'Boja (zaplanowane)',
+  scheduled: 'Pozycja planowana',
   fi: 'Ustawienia (fi.json)'
 }
 const PROBLEM_LABEL: Record<string, string> = {
@@ -107,7 +108,7 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
       alive = false
     }
   }, [opened])
-  if (!state) return <div className="mt-2 text-[11.5px] text-muted">Szukam wspólnej wersji w historii…</div>
+  if (!state) return <div className="mt-2 text-[12px] text-muted">Szukam wspólnej wersji w historii…</div>
   const save = async () => {
     if (changedSide) return toast(changedText(changedSide), 'error', 8000)
     setBusy(true)
@@ -134,15 +135,15 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
     }
   }
   return (
-    <div className="mt-2 flex flex-col gap-1.5 border border-accent/40 p-2" data-testid="conflict-merge">
-      <div className="text-[11.5px] text-muted">
+    <div className="mt-2 flex flex-col gap-1.5 rounded-lg border border-line-strong p-2" data-testid="conflict-merge">
+      <div className="text-[12px] text-muted">
         Pola, którymi wersje się różnią – przy każdym wybierz wersję. Zaznaczona jest ta, która pole zmieniła (według historii wpisu), a przy zmianie po obu
         stronach – nowsza.
       </div>
       {changedSide && (
-        <div className="flex items-center gap-2 border border-accent/50 px-2 py-1 text-[11.5px] text-accent" data-testid="conflict-merge-changed" data-side={changedSide}>
+        <div className="flex items-center gap-2 rounded-lg border border-warn/50 px-2 py-1 text-[12px] text-warn" data-testid="conflict-merge-changed" data-side={changedSide}>
           <span className="min-w-0 flex-1">{changedText(changedSide)}</span>
-          <button className="btn h-[22px] shrink-0" onClick={() => setOpened(c)} data-testid="conflict-merge-restart">
+          <button className="btn shrink-0" onClick={() => setOpened(c)} data-testid="conflict-merge-restart">
             Scal od nowa
           </button>
         </div>
@@ -152,7 +153,7 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
         const key = pathKey(x.path)
         const pick = (side: Side) => setState((s) => (s ? { ...s, choices: { ...s.choices, [key]: side } } : s))
         return (
-          <div key={key} className="grid grid-cols-[180px_1fr_1fr] items-baseline gap-2 text-[11.5px]" data-testid="conflict-merge-field" data-path={key}>
+          <div key={key} className="grid grid-cols-[180px_1fr_1fr] items-baseline gap-2 text-[12px]" data-testid="conflict-merge-field" data-path={key}>
             <span className="truncate text-muted" title={key}>
               {fieldLabel(x.path, names)}
             </span>
@@ -169,10 +170,10 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
         )
       })}
       <div className="flex gap-2">
-        <button className="btn btn-accent h-[24px]" disabled={busy || readOnly || !!changedSide} onClick={() => void save()} data-testid="conflict-merge-save">
+        <button className="btn btn-accent" disabled={busy || readOnly || !!changedSide} onClick={() => void save()} data-testid="conflict-merge-save">
           Zapisz scalone
         </button>
-        <button className="btn h-[24px]" onClick={onClose}>
+        <button className="btn" onClick={onClose}>
           Anuluj
         </button>
       </div>
@@ -253,7 +254,7 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2">
         <span className="label">{label}</span>
-        <span className="truncate text-[11px] text-muted" title={`Plik: ${s.relPath}`} data-testid={`conflict-by-${keep}`}>
+        <span className="truncate text-[12px] text-muted" title={`Plik: ${s.relPath}`} data-testid={`conflict-by-${keep}`}>
           {by(s) ? `wersja z komputera ${by(s)}` : ''}
         </span>
         {newer === keep && (
@@ -262,11 +263,11 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
           </Badge>
         )}
       </div>
-      <div className="num text-[11px] text-dim">
+      <div className="num text-[12px] text-dim">
         zmieniony: {s.updatedAt ? plDateTime(s.updatedAt, true) : '—'}
         {s.mtimeMs ? ` · plik: ${plDateTime(s.mtimeMs, true)}` : ''}
       </div>
-      {s.error && <div className="text-[11.5px] text-down">{s.error}</div>}
+      {s.error && <div className="text-[12px] text-down">{s.error}</div>}
       {keep === 'canonical' && copyWithoutOriginal(c) ? (
         <div className="self-start">
           <ConfirmButton
@@ -310,11 +311,11 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
       actions={
         <>
           {c.canonical.record != null && c.copy.record != null && (
-            <button className="btn h-[22px]" disabled={busy || readOnly} onClick={() => setMerging((m) => !m)} title="Połącz obie wersje pole po polu" data-testid="conflict-merge-open">
+            <button className="btn" disabled={busy || readOnly} onClick={() => setMerging((m) => !m)} title="Połącz obie wersje pole po polu" data-testid="conflict-merge-open">
               Scal…
             </button>
           )}
-          <button className="btn btn-ghost h-[22px] px-1.5" title="Pokaż w folderze" onClick={() => api.showInFolder(c.copy.relPath)}>
+          <button className="btn btn-ghost px-1.5" title="Pokaż w folderze" onClick={() => api.showInFolder(c.copy.relPath)}>
             <IconFolder size={13} />
           </button>
         </>
@@ -331,7 +332,7 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
         </div>
       )}
       {changes.length === 0 && c.canonical.record != null && c.copy.record != null && (
-        <div className="mt-2 text-[11.5px] text-muted" data-testid="conflict-same">
+        <div className="mt-2 text-[12px] text-muted" data-testid="conflict-same">
           Treść identyczna (różni się tylko czas zapisu albo komputer) – można bezpiecznie zachować oryginał.
         </div>
       )}
@@ -346,19 +347,19 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
 function ProblemAction({ p, locked }: { p: Problem; locked: boolean }) {
   if (p.unreadable)
     return (
-      <button className="btn h-[22px]" onClick={() => void rescanWithToast('Folder przeczytany ponownie.')} data-testid="problem-reread">
+      <button className="btn" onClick={() => void rescanWithToast('Folder przeczytany ponownie.')} data-testid="problem-reread">
         <IconSync size={12} /> Wczytaj ponownie
       </button>
     )
   if (p.kind === 'too-new')
     return (
-      <span className="text-[11px] text-muted" data-testid="problem-too-new">
+      <span className="text-[12px] text-muted" data-testid="problem-too-new">
         zaktualizuj aplikację
       </span>
     )
   return (
     <ConfirmButton
-      className="btn h-[22px] hover:text-down"
+      className="btn hover:text-down"
       disabled={locked}
       confirmLabel="Do Kosza na pewno"
       onConfirm={() => void api.trashProblemFile(p.relPath).then(() => toast('Plik przeniesiony do Kosza.', 'success'), (e) => toast(errorMessage(e), 'error'))}
@@ -403,16 +404,16 @@ function DeletedRecords() {
       actions={
         <span className="flex items-center gap-1">
           {items && items.length > 0 && (
-            <input className="input h-[22px] w-[180px]" placeholder="Szukaj…" value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-testid="deleted-search" />
+            <input className="input w-[180px]" placeholder="Szukaj…" value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-testid="deleted-search" />
           )}
-          <button className="btn h-[22px]" disabled={busy} onClick={() => void load()} data-testid="deleted-load">
+          <button className="btn" disabled={busy} onClick={() => void load()} data-testid="deleted-load">
             {items ? 'Odśwież' : 'Pokaż'}
           </button>
         </span>
       }
     >
       {!items ? (
-        <div className="text-[11.5px] text-muted">Usunięte wpisy można przywrócić z historii (folder .history w folderze danych).</div>
+        <div className="text-[12px] text-muted">Usunięte wpisy można przywrócić z historii (folder .history w folderze danych).</div>
       ) : items.length === 0 ? (
         <div className="text-[12px] text-muted">Brak usuniętych wpisów w historii.</div>
       ) : (
@@ -421,11 +422,11 @@ function DeletedRecords() {
           {shown?.map((d) => (
             <div key={`${d.kind}:${d.id}`} className="flex items-center gap-3 border-b border-line/60 py-1 text-[12px] last:border-b-0" data-testid="deleted-row">
               <span className="min-w-0 flex-1 truncate">{recordTitle(d.kind, d.record)}</span>
-              <span className="num text-[11px] text-muted">
+              <span className="num text-[12px] text-muted">
                 {d.reason === 'undo' ? 'usunięty przy cofnięciu importu' : d.byImport ? 'usunięty przez import' : 'usunięty'} {plDateTime(d.savedAt)} · {d.savedBy ?? '?'}
               </span>
               <button
-                className="btn h-[22px]"
+                className="btn"
                 disabled={readOnly}
                 onClick={async () => {
                   if (await restoreVersion(d.kind, d.id, d.file, recordTitle(d.kind, d.record))) setItems((xs) => xs?.filter((x) => x !== d) ?? null)
@@ -494,7 +495,7 @@ function BulkConflicts({ conflicts, sel, busy, setBusy }: { conflicts: ConflictE
     else toast(`Zaakceptowano nowsze wersje: ${done} – odrzucone są w historii wpisów (i w Koszu).${skipped ? ` ${skipped}` : ''}`, skipped ? 'info' : 'success', skipped ? 6000 : 3200)
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 border border-line bg-panel px-2.5 py-1.5" data-testid="conflicts-bulk">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5" data-testid="conflicts-bulk">
       <label className="flex items-center gap-1.5 text-[12px] text-muted">
         <input
           type="checkbox"
@@ -504,7 +505,7 @@ function BulkConflicts({ conflicts, sel, busy, setBusy }: { conflicts: ConflictE
         />
         zaznacz wszystkie
       </label>
-      <span className="text-[11.5px] text-dim">„Zaakceptuj nowsze” bierze wersję zmienioną później (czas zapisu w pliku, inaczej czas pliku).</span>
+      <span className="text-[12px] text-dim">„Zaakceptuj nowsze” bierze wersję zmienioną później (czas zapisu w pliku, inaczej czas pliku).</span>
       <div className="flex-1" />
       <button className="btn" disabled={busy || readOnly || chosen.length === 0} onClick={() => void run(chosen.map((c) => c.id))} data-testid="conflicts-newer-selected">
         Zaakceptuj nowsze: zaznaczone ({chosen.length})
@@ -534,20 +535,19 @@ export function SyncPage() {
     void api.listBackups().then((b) => setBackupsDir(b.dir), () => undefined)
   }, [status?.dataDir])
   return (
-    <div className="h-full overflow-y-auto p-3">
-      <div className="mx-auto flex max-w-[1080px] flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-[14px] font-medium text-fg-strong">Synchronizacja i problemy</h1>
-          <button className="btn ml-auto" onClick={() => void rescanWithToast()} data-testid="sync-rescan">
+    <div className="h-full overflow-y-auto px-8 pb-6">
+      <div className="flex max-w-[1080px] flex-col gap-6 [&>[data-panel]]:mt-0!">
+        <div className="flex items-start gap-4">
+          <p className="flex-1 text-[13px] text-muted">
+            Gdy ten sam plik zmieni się na dwóch komputerach, usługa synchronizacji (OneDrive, Dropbox, Google Drive) tworzy jego kopię zamiast
+            nadpisywać. Aplikacja pokazuje takie kopie tutaj – wybierz, którą wersję zachować; druga trafia do historii wpisu (widać ją na każdym komputerze) i do Kosza.
+          </p>
+          <button className="btn shrink-0" onClick={() => void rescanWithToast()} data-testid="sync-rescan">
             <IconSync size={13} /> Przeskanuj teraz
           </button>
         </div>
-        <p className="text-[11.5px] text-muted">
-          Gdy ten sam plik zmieni się na dwóch komputerach, usługa synchronizacji (OneDrive, Dropbox, Google Drive) tworzy jego kopię zamiast
-          nadpisywać. Aplikacja pokazuje takie kopie tutaj – wybierz, którą wersję zachować; druga trafia do historii wpisu (widać ją na każdym komputerze) i do Kosza.
-        </p>
         {fi && (
-          <p className="text-[11.5px] text-muted" data-testid="sync-mode">
+          <p className="text-[13px] text-muted" data-testid="sync-mode">
             Tryb pracy na kilku komputerach:{' '}
             <button type="button" className="text-accent hover:underline" onClick={() => navigate({ page: 'settings', tab: 'folder' })} data-testid="sync-mode-link" data-mode={fi.settings.sync.remoteChanges}>
               {fi.settings.sync.remoteChanges === 'ask' ? 'zawsze pytaj przed przyjęciem zmian' : 'scalaj zmiany, pytaj tylko przy konflikcie'} ›
@@ -555,7 +555,7 @@ export function SyncPage() {
           </p>
         )}
         {(status?.readOnlyFiles ?? 0) > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border border-warn/50 bg-raised px-3 py-2 text-[12px]" data-testid="sync-readonly-files">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/50 bg-raised px-3 py-2 text-[12px]" data-testid="sync-readonly-files">
             <div>
               <div className="font-semibold text-warn">
                 Pliki z atrybutem „tylko do odczytu”: {status!.readOnlyFiles}
@@ -566,7 +566,7 @@ export function SyncPage() {
             </div>
             <button
               type="button"
-              className="btn h-[26px]"
+              className="btn"
               disabled={unlocking}
               onClick={async () => {
                 setUnlocking(true)
@@ -586,8 +586,8 @@ export function SyncPage() {
             </button>
           </div>
         )}
-        <h2 className="label mt-1">Konflikty ({conflicts.length})</h2>
-        {conflicts.length === 0 && <div className="border border-line bg-panel p-3 text-muted">Brak konfliktów.</div>}
+        <h2 className="mt-2 text-[16px] font-semibold text-fg-strong">Konflikty ({conflicts.length})</h2>
+        {conflicts.length === 0 && <div className="rounded-lg border border-line bg-panel p-3 text-muted">Brak konfliktów.</div>}
         {conflicts.length > 0 && <BulkConflicts conflicts={conflicts} sel={sel} busy={busy} setBusy={setBusy} />}
         {conflicts.map((c) => (
           <ConflictCard
@@ -599,21 +599,21 @@ export function SyncPage() {
             onSelect={(v) => sel.toggle(c.id, v)}
           />
         ))}
-        <h2 className="label mt-1">Pliki z problemami ({problems.length})</h2>
-        {problems.length === 0 && <div className="border border-line bg-panel p-3 text-muted">Wszystkie pliki wczytane poprawnie.</div>}
+        <h2 className="mt-2 text-[16px] font-semibold text-fg-strong">Pliki z problemami ({problems.length})</h2>
+        {problems.length === 0 && <div className="rounded-lg border border-line bg-panel p-3 text-muted">Wszystkie pliki wczytane poprawnie.</div>}
         {problems.length > 0 && (
-          <div className="border border-line bg-panel">
+          <div className="rounded-lg border border-line bg-panel">
             {problems.map((p) => (
               <div key={p.relPath} className="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line/70 px-2.5 py-1.5 last:border-b-0" data-testid="problem-row">
                 <Badge tone={p.kind === 'unknown-file' ? 'default' : 'down'}>{problemLabel(p)}</Badge>
                 <div className="min-w-0">
                   <div className="num truncate text-[12px] text-fg-strong">{p.relPath}</div>
-                  <div className={cx('truncate text-[11.5px]', p.kind === 'unknown-file' ? 'text-muted' : 'text-down')} title={p.message}>
+                  <div className={cx('truncate text-[12px]', p.kind === 'unknown-file' ? 'text-muted' : 'text-down')} title={p.message}>
                     {p.message}
                   </div>
                 </div>
                 <div className="flex gap-1">
-                  <button className="btn h-[22px]" onClick={() => api.showInFolder(p.relPath)}>
+                  <button className="btn" onClick={() => api.showInFolder(p.relPath)}>
                     <IconFolder size={12} /> Pokaż
                   </button>
                   <ProblemAction p={p} locked={locked} />
@@ -622,7 +622,7 @@ export function SyncPage() {
             ))}
           </div>
         )}
-        <p className="text-[11.5px] text-muted">
+        <p className="text-[12px] text-muted">
           Uszkodzone pliki są pomijane i nigdy nie są nadpisywane – możesz je naprawić w edytorze tekstu (to zwykły JSON) albo odzyskać z kopii
           zapasowej (Ustawienia → Folder i kopie{backupsDir ? `: ${backupsDir}` : ''}).
         </p>

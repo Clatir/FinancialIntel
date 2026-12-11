@@ -34,7 +34,7 @@ export function HouseholdTab() {
       title="Domownicy"
       actions={
         <button
-          className="btn h-[22px]"
+          className="btn"
           disabled={readOnly}
           onClick={() =>
             tap('member-add', () => {
@@ -49,9 +49,9 @@ export function HouseholdTab() {
         </button>
       }
     >
-      <p className="mb-2 text-[11.5px] text-muted">
-        Wydatek, który finansuje domownik (cały albo część paragonu), nie zjada energii i nie jest Twoim kosztem: najpierw bierze z jego zaliczki, resztę
-        pożyczają osłony, aż odda. Jego wpłata najpierw wyrównuje to, co ma oddać, reszta to zaliczka albo przychód. Zakupy oznaczone dawnym „do
+      <p className="mb-2 text-[12px] text-muted">
+        Wydatek, który finansuje domownik (cały albo część paragonu), nie zjada budżetu i nie jest Twoim kosztem: najpierw bierze z jego zaliczki, resztę
+        pożycza bufor płynności, aż odda. Jego wpłata najpierw wyrównuje to, co ma oddać, reszta to zaliczka albo przychód. Zakupy oznaczone dawnym „do
         zwrotu” należą do pierwszej osoby z listy – zmień jej imię, jeśli to konkretna osoba.
       </p>
       <SinceRow />
@@ -70,7 +70,7 @@ function AssignFromRow() {
   const assignFrom = useData((s) => s.fi?.settings.household.assignFrom)
   const readOnly = useFolderLocked()
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-line/70 pb-2 text-[11.5px]" data-testid="household-assign-row">
+    <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-line/70 pb-2 text-[12px]" data-testid="household-assign-row">
       <span className="text-fg-strong">Zwrot spłaca wskazany zakup od:</span>
       {assignFrom ? (
         <>
@@ -90,7 +90,7 @@ function AssignFromRow() {
         <span className="text-dim">ustawi się przy pierwszym otwarciu folderu</span>
       )}
       <span className="basis-full text-muted">
-        Zwrot domownika (także jego część w przelewie innej osoby) spłaca zakupy, które wskazuje – sam, gdy kwota pasuje pewnie, inaczej czeka w Meldunkach
+        Zwrot domownika (także jego część w przelewie innej osoby) spłaca zakupy, które wskazuje – sam, gdy kwota pasuje pewnie, inaczej czeka w Powiadomieniach
         na przypisanie. Wcześniejsze zwroty spłacają też najstarsze zakupy, jak dotąd.
       </span>
     </div>
@@ -109,7 +109,7 @@ function SinceRow() {
   const late = fleet?.household.late.length ?? 0
   const readOnly = useFolderLocked()
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-2 border-y border-line/70 py-2 text-[11.5px]" data-testid="household-since-row">
+    <div className="mb-2 flex flex-wrap items-center gap-2 border-y border-line/70 py-2 text-[12px]" data-testid="household-since-row">
       <span className="text-fg-strong">Rozliczenia od:</span>
       {since ? (
         <>
@@ -130,7 +130,7 @@ function SinceRow() {
       )}
       {/* The engine never settles before the budget's start (N47): a date before it said with the day that counts. */}
       {since && budgetStart && since < budgetStart && (
-        <span className="basis-full text-accent" data-testid="household-since-before-start">
+        <span className="basis-full text-warn" data-testid="household-since-before-start">
           Data sprzed startu budżetu – rozliczenia liczą się od startu ({plDate(budgetStart)}).
         </span>
       )}
@@ -199,26 +199,26 @@ function MemberRow({ m, taken, others }: { m: HouseholdMember; taken: Set<string
           aria-label="Imię domownika"
           data-testid="member-name"
         />
-        <span className="text-[11.5px] text-muted">reszta wpłaty ponad to, co ma oddać:</span>
+        <span className="text-[12px] text-muted">reszta wpłaty ponad to, co ma oddać:</span>
         <Segmented size="sm" value={inflowOf(m)} onChange={(inflow) => patchMember(m.id, { inflow })} options={INFLOW_OPTIONS} aria-label="Reszta wpłaty domownika" />
         <span className="flex-1" />
         {b && (b.owed > 0 || b.deposit > 0) && (
-          <span className={cx('num text-[11.5px]', b.owed > 0 ? 'text-accent' : 'text-muted')} data-testid="member-balance">
+          <span className={cx('num text-[12px]', b.owed > 0 ? 'text-warn' : 'text-muted')} data-testid="member-balance">
             {/* Both at once (AF-16). */}
             {balanceText(b, plnText)}
           </span>
         )}
         {b && b.unassigned.length > 0 && (
-          <span className="num text-[11.5px] text-accent" data-testid="member-unassigned">
+          <span className="num text-[12px] text-warn" data-testid="member-unassigned">
             do przypisania {plnText(b.unassigned.reduce((a, u) => a + u.amount, 0))} zł
           </span>
         )}
         <Toggle checked={m.archived} onChange={(archived) => tap(`member-archive:${m.id}`, () => patchMember(m.id, { archived }))} label="archiwum" data-testid="member-archived" />
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+      <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
         <span className="text-muted">Nazwy w banku:</span>
         {m.bankNames.map((n) => (
-          <span key={n} className="flex items-center gap-1 border border-line px-1.5 py-[1px]" data-testid="member-bank-name">
+          <span key={n} className="flex items-center gap-1 rounded-md border border-line px-1.5 py-[1px]" data-testid="member-bank-name">
             {n}
             <button type="button" className="text-dim hover:text-down" onClick={() => removeBankName(m.id, n)} aria-label={`Usuń ${n}`}>
               ×
@@ -237,17 +237,17 @@ function MemberRow({ m, taken, others }: { m: HouseholdMember; taken: Set<string
           aria-label="Nazwa domownika w banku"
           data-testid="member-bank-input"
         />
-        <button type="button" className="btn h-[22px]" onClick={add} data-testid="member-bank-add">
+        <button type="button" className="btn" onClick={add} data-testid="member-bank-add">
           Dodaj
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
         <OpeningField m={m} />
         <span className="flex items-center gap-1.5">
           <span className="text-muted" title="Bez własnego konta: jego pieniądze przychodzą przelewem innego domownika. Przy jego wpłacie pojawi się „+ także za …” – nic nie dzieje się samo.">
             Pieniądze przekazuje przez:
           </span>
-          <select className="input h-[22px] w-[150px] py-0 text-[11.5px]" value={m.via ?? ''} onChange={(e) => patchMember(m.id, { via: e.currentTarget.value || null })} aria-label="Przekazuje przez" data-testid="member-via">
+          <select className="input w-[150px] py-0 text-[12px]" value={m.via ?? ''} onChange={(e) => patchMember(m.id, { via: e.currentTarget.value || null })} aria-label="Przekazuje przez" data-testid="member-via">
             <option value="">— sam(a) —</option>
             {others.map((o) => (
               <option key={o.id} value={o.id}>

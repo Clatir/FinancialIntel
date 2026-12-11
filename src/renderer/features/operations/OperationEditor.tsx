@@ -189,7 +189,7 @@ export function OperationEditor({ id }: { id: string }) {
             </Badge>
           )}
           {fleet && t.date > fleet.today && (
-            <Badge tone="warn" title="Operacja z przyszłą datą nie liczy się do sald, energii i warstw do tego dnia" data-testid="operation-future">
+            <Badge tone="warn" title="Operacja z przyszłą datą nie liczy się do sald, budżetu i warstw do tego dnia" data-testid="operation-future">
               w przyszłości
             </Badge>
           )}
@@ -221,7 +221,8 @@ export function OperationEditor({ id }: { id: string }) {
 
   return (
     <div
-      className="flex min-h-0 flex-col gap-2.5 p-3 text-[12px]"
+      // shrink-0: in a short window the panel beside the list scrolls; its rows never squeeze (the direction to a line, T777).
+      className="flex shrink-0 flex-col gap-2.5 p-3 text-[12px]"
       data-testid="operation-editor"
       // Ctrl+Enter (UX-73, as in the quick entry): the field in focus is saved and a new entry begins.
       onKeyDown={(e) => {
@@ -234,7 +235,7 @@ export function OperationEditor({ id }: { id: string }) {
       }}
     >
       <div className="flex items-center gap-2">
-        <span className="text-[13px] font-medium text-fg-strong" data-testid="operation-editor-title">
+        <span className="text-[13px] font-semibold text-fg-strong" data-testid="operation-editor-title">
           {isDraft ? 'Nowa operacja' : TX_KIND_LABEL[t.kind]}
         </span>
         {t.bank && <Badge tone={t.bank.pending ? 'warn' : 'default'}>{t.bank.pending ? 'nierozliczona' : 'z banku'}</Badge>}
@@ -263,7 +264,7 @@ export function OperationEditor({ id }: { id: string }) {
             aria-label="Rodzaj operacji"
           />
           <select
-            className={cx('input h-[22px] w-auto py-0 text-[11.5px]', OTHER_KINDS.includes(t.kind) && 'border-accent/60 text-accent')}
+            className={cx('input w-auto py-0 text-[13px]', OTHER_KINDS.includes(t.kind) && 'border-accent/60 text-accent')}
             value={OTHER_KINDS.includes(t.kind) ? t.kind : ''}
             onChange={(e) => {
               const k = e.currentTarget.value as TxKind | ''
@@ -284,7 +285,7 @@ export function OperationEditor({ id }: { id: string }) {
         </div>
         {/* The kinds off say why beside them (AP-15). */}
         {docked && (
-          <p className="text-[11.5px] text-muted" data-testid="operation-kind-docked">
+          <p className="text-[13px] text-muted" data-testid="operation-kind-docked">
             {DOCKED_KIND_REFUSAL}
           </p>
         )}
@@ -316,8 +317,8 @@ export function OperationEditor({ id }: { id: string }) {
           </div>
           {/* 0 zł is saved (a note, a bank's line), but not silently (AP-15, AF-25): it moves no balance and no energy. */}
           {!isDraft && t.amount === 0 && (
-            <p className="mt-0.5 text-[11px] text-accent" data-testid="operation-zero">
-              Kwota 0,00 zł – operacja nie zmienia sald ani energii.
+            <p className="mt-0.5 text-[12px] text-accent" data-testid="operation-zero">
+              Kwota 0,00 zł – operacja nie zmienia sald ani budżetu.
             </p>
           )}
           <ForeignField
@@ -360,7 +361,7 @@ export function OperationEditor({ id }: { id: string }) {
             {!isDraft && (t.counterparty || t.title) && (
               <button
                 type="button"
-                className="shrink-0 text-[11px] text-accent hover:underline"
+                className="shrink-0 text-[12px] text-accent hover:underline"
                 onClick={() => showBrand(t, aliases)}
                 title="Wszystkie operacje tego kontrahenta (cała historia) – filtr „Kontrahent” w „Więcej filtrów”"
                 data-testid="operation-same-brand"
@@ -426,7 +427,7 @@ export function OperationEditor({ id }: { id: string }) {
                 {!share && t.bank && bankNameOf(t) && t.categoryId && rules && ruleFor(t)?.categoryId !== t.categoryId && (
                   <button
                     type="button"
-                    className="self-start text-[11.5px] text-accent hover:underline"
+                    className="self-start text-[13px] text-accent hover:underline"
                     onClick={() => rememberCategory(t, cats.label(t.categoryId))}
                     title="Kolejne importy z banku dadzą temu kontrahentowi tę kategorię – po nazwie, którą pisze bank"
                     data-testid="operation-remember"
@@ -438,7 +439,7 @@ export function OperationEditor({ id }: { id: string }) {
                 {ruleHint && (
                   <button
                     type="button"
-                    className="self-start text-left text-[11.5px] text-accent hover:underline"
+                    className="self-start text-left text-[13px] text-accent hover:underline"
                     onClick={() => takeHint(ruleHint)}
                     title="Reguła importu „także dla wpisów ręcznych” – kliknij, by przyjąć"
                     data-testid="operation-rule-hint"
@@ -449,7 +450,7 @@ export function OperationEditor({ id }: { id: string }) {
                 {officer && !ruleHint && (
                   <button
                     type="button"
-                    className="self-start text-[11.5px] text-accent hover:underline"
+                    className="self-start text-[13px] text-accent hover:underline"
                     onClick={() => update((r) => (shareOf(r) ? withShare({ ...r, categoryId: officer.categoryId }, r.share!) : { ...r, categoryId: officer.categoryId }))}
                     title={`Oficer: ${OFFICER_SOURCE_LABEL[officer.source]}`}
                     data-testid="operation-officer"
@@ -458,14 +459,14 @@ export function OperationEditor({ id }: { id: string }) {
                   </button>
                 )}
                 {!t.containerId && !t.goalId && !t.refundable && !share && t.categoryId && cats.mainOf(t.categoryId) && envelopeKind(cats.mainOf(t.categoryId)!) === null && (
-                  <span className="text-[11px] text-dim" data-testid="operation-outside-envelope">
-                    Kategoria bez koperty – nie zmniejsza energii dziś ani żadnej koperty, ale pomniejsza ogólną energię miesiąca (a gdy jej zabraknie – osłony).
+                  <span className="text-[12px] text-dim" data-testid="operation-outside-envelope">
+                    Kategoria bez koperty – nie zmniejsza kwoty „Na dziś” ani żadnej koperty, ale pomniejsza ogólny budżet miesiąca (a gdy go zabraknie – bufor).
                   </span>
                 )}
                 {outgoing && <CargoSelect value={t.containerId} onChange={(containerId) => patch({ containerId, goalId: containerId ? null : t.goalId })} />}
                 {share ? (
                   <div className="flex flex-col gap-1 border-l-2 border-line-strong pl-2">
-                    <span className="text-[11.5px] text-muted">{outgoing ? 'Wspólnie – kto ile płaci' : 'Zwrot wspólnego zakupu – dla kogo ile'}</span>
+                    <span className="text-[13px] text-muted">{outgoing ? 'Wspólnie – kto ile płaci' : 'Zwrot wspólnego zakupu – dla kogo ile'}</span>
                     <ShareEditor
                       share={share}
                       total={abs}
@@ -480,7 +481,7 @@ export function OperationEditor({ id }: { id: string }) {
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="w-[64px] shrink-0 text-[11.5px] text-muted">{outgoing ? 'Finansuje' : 'Czyj zakup'}</span>
+                    <span className="w-[64px] shrink-0 text-[13px] text-muted">{outgoing ? 'Finansuje' : 'Czyj zakup'}</span>
                     {/* A product return (DM sp. 6): whose purchase comes back – never „Zwrot dla … finansuje: X”. */}
                     <FinancerSelect refundable={t.refundable} memberId={t.memberId} gift={t.gift} onChange={(p) => patch(p)} testId="operation-financer" back={!outgoing} />
                   </div>
@@ -492,8 +493,8 @@ export function OperationEditor({ id }: { id: string }) {
                 {/* A container's payment split into lines (B79): the whole operation is the cargo's – the lines' categories do not count. */}
                 {(outgoing || t.containerId) && <CargoSelect value={t.containerId} onChange={(containerId) => patch({ containerId, goalId: containerId ? null : t.goalId })} />}
                 {t.containerId && (
-                  <span className="text-[11px] text-dim" data-testid="operation-split-cargo">
-                    Cała operacja liczy się do ładowni – kategorie części nie mają znaczenia.
+                  <span className="text-[12px] text-dim" data-testid="operation-split-cargo">
+                    Cała operacja liczy się do stałych kosztów – kategorie części nie mają znaczenia.
                   </span>
                 )}
                 <SplitEditor t={t} sign={sign} update={update} />
@@ -508,9 +509,9 @@ export function OperationEditor({ id }: { id: string }) {
               return (
                 <button
                   type="button"
-                  className="self-start text-[11.5px] text-accent hover:underline"
+                  className="self-start text-[13px] text-accent hover:underline"
                   onClick={() => patch({ goalId: m.goalId, containerId: null })}
-                  title="Tag tej operacji jest połączony z tym celem w Wywiad → Wyprawy – kliknij, żeby rozliczyć wydatek ze środków celu"
+                  title="Tag tej operacji jest połączony z tym celem w Analizy → Wyprawy – kliknij, żeby rozliczyć wydatek ze środków celu"
                   data-testid="operation-tag-goal"
                 >
                   wyprawa #{m.tag} → rozlicz z celu: {goal.name}
@@ -551,16 +552,16 @@ export function OperationEditor({ id }: { id: string }) {
           </>
         )}
         {t.kind === 'trading' && (
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[13px] text-muted">
             {outgoing
-              ? 'Dopłata do konta tradingowego XTB – tylko z „wolnego do decyzji”, gdy osłony i kadłub są pełne (rozkaz „firewall”).'
-              : 'Wypłata z konta tradingowego dokuje jak każda dostawa; FI łączy ją z wpisem w ICTTJ (pula Cele, Podatek…) – Mostek → Dokowanie.'}
+              ? 'Dopłata do konta tradingowego XTB – tylko z „wolnego do decyzji”, gdy bufor i fundusz są pełne (reguła „firewall”).'
+              : 'Wypłata z konta tradingowego jest dzielona jak każdy wpływ z XTB; FI łączy ją z wpisem w ICTTJ (pula Cele, Podatek…) – Pulpit → Podział wpływu.'}
           </p>
         )}
         {t.kind === 'loan' && (
           <Field label="Pożyczka">
             <select className="input w-[240px]" value={t.loanId ?? ''} disabled={readOnly} onChange={(e) => patch({ loanId: e.currentTarget.value || null })} data-testid="operation-loan">
-              <option value="">— bez pożyczki z radaru —</option>
+              <option value="">— bez pożyczki z Nadchodzących —</option>
               {loans.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name} ({l.direction === 'given' ? 'udzielona' : 'wzięta'})
@@ -571,26 +572,26 @@ export function OperationEditor({ id }: { id: string }) {
           </Field>
         )}
         {t.kind === 'correction' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-bg px-2.5 py-1.5 text-[11.5px]" data-testid="operation-correction-box">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-bg px-2.5 py-1.5 text-[13px]" data-testid="operation-correction-box">
             <span className={t.explained ? 'text-muted' : 'text-accent'}>
               {t.explained
-                ? 'Korekta salda wyjaśniona – nie świeci żółtym alarmem w Odprawie na Mostku.'
-                : 'Korekta salda wyrównuje rachunek i osłony – dopóki jej nie oznaczysz jako wyjaśnionej, świeci żółtym alarmem w Odprawie.'}
+                ? 'Korekta salda wyjaśniona – nie pokazuje Ostrzeżenia w podsumowaniu dnia na Pulpicie.'
+                : 'Korekta salda wyrównuje rachunek i bufor – dopóki jej nie oznaczysz jako wyjaśnionej, pokazuje Ostrzeżenie w podsumowaniu dnia.'}
             </span>
             <button
               type="button"
-              className={cx('btn h-[22px] shrink-0', !t.explained && 'btn-accent')}
+              className={cx('btn shrink-0', !t.explained && 'btn-accent')}
               disabled={readOnly}
               onClick={() => patch({ explained: t.explained ? undefined : true })}
               data-testid="operation-correction-explained"
             >
-              {t.explained ? 'Przywróć alarm' : 'Oznacz jako wyjaśnioną'}
+              {t.explained ? 'Przywróć ostrzeżenie' : 'Oznacz jako wyjaśnioną'}
             </button>
           </div>
         )}
 
         {showLog && (
-          <Section title="Dziennik kapitański">
+          <Section title="Plan czy impuls">
             <div className="flex items-center gap-2">
               <Segmented
                 size="sm"
@@ -603,11 +604,11 @@ export function OperationEditor({ id }: { id: string }) {
                 aria-label="Plan czy impuls"
               />
               {t.impulse && (
-                <button type="button" className="text-[11px] text-dim hover:text-fg-strong" onClick={() => patch({ impulse: null })}>
+                <button type="button" className="text-[12px] text-dim hover:text-fg-strong" onClick={() => patch({ impulse: null })}>
                   wyczyść
                 </button>
               )}
-              {asksImpulse(t, orders) && !t.impulse && <span className="text-[11.5px] text-accent">od {plnText(orders.impulseThreshold)} zł: plan czy impuls?</span>}
+              {asksImpulse(t, orders) && !t.impulse && <span className="text-[13px] text-accent">od {plnText(orders.impulseThreshold)} zł: plan czy impuls?</span>}
             </div>
             <TextArea
               commit
@@ -619,7 +620,7 @@ export function OperationEditor({ id }: { id: string }) {
               data-testid="operation-log"
             />
             {night && !t.logNote.trim() && (
-              <p className="text-[11.5px] text-accent" data-testid="operation-night-confirm">
+              <p className="text-[13px] text-accent" data-testid="operation-night-confirm">
                 Godzina w ciszy nocnej ({orders.quietHours.from}–{orders.quietHours.to}): zakup o tej porze potwierdź krótkim wpisem wyżej. Dopisujesz zakup z dnia?{' '}
                 <button type="button" className="text-accent underline" onClick={() => patch({ time: null })} data-testid="operation-night-clear">
                   usuń godzinę
@@ -627,17 +628,17 @@ export function OperationEditor({ id }: { id: string }) {
               </p>
             )}
             {night && t.logNote.trim() !== '' && (
-              <div className="flex flex-wrap items-center gap-2 text-[11.5px]" data-testid="operation-night-status">
+              <div className="flex flex-wrap items-center gap-2 text-[13px]" data-testid="operation-night-status">
                 {nightVerdict(t) === 'justified' ? (
-                  <span className="text-muted">Wydatek w ciszy nocnej uzasadniony (plan) – wpis w dzienniku wyjaśnia zakup bez naruszenia w grze.</span>
+                  <span className="text-muted">Wydatek w ciszy nocnej uzasadniony (plan) – wpis wyjaśnia zakup.</span>
                 ) : nightVerdict(t) === 'member' ? (
-                  // AF-23: a household member's purchase is not mine – the game counts no violation of it.
-                  <span className="text-muted">Zakup domownika w ciszy nocnej – to nie Twój wydatek, w grze bez naruszenia.</span>
+                  // AF-23: a household member's purchase is not mine.
+                  <span className="text-muted">Zakup domownika w ciszy nocnej – to nie Twój wydatek.</span>
                 ) : (
                   <>
-                    <span className="text-accent">Potwierdzony zakup w ciszy nocnej – liczy się jako naruszenie w grze.</span>
+                    <span className="text-accent">Potwierdzony zakup w ciszy nocnej – zostaje oznaczony jako zakup w nocy.</span>
                     <button type="button" className="text-accent underline" onClick={() => patch({ impulse: 'plan' })} data-testid="operation-night-justify">
-                      uzasadniony (plan – bez kary)
+                      uzasadniony (plan)
                     </button>
                   </>
                 )}
@@ -659,17 +660,17 @@ export function OperationEditor({ id }: { id: string }) {
 
         {t.bank && (
           <Section title={`Z banku${account ? ` (${account.name})` : ''}`}>
-            <div className="text-[11.5px] break-words text-muted" data-testid="operation-bank">
+            <div className="text-[13px] break-words text-muted" data-testid="operation-bank">
               {t.bank.description}
             </div>
-            <div className="flex flex-wrap gap-x-3 text-[11px] text-dim">
+            <div className="flex flex-wrap gap-x-3 text-[12px] text-dim">
               {t.bank.operation && <span>{t.bank.operation}</span>}
               {t.bank.category && <span>kategoria mBanku: {t.bank.category}</span>}
             </div>
           </Section>
         )}
         {!isDraft && (
-          <div className="text-[10.5px] text-dim">
+          <div className="text-[12px] text-dim">
             zapisano {plDateTime(t.updatedAt)}
             {t.updatedBy ? ` · ${t.updatedBy}` : ''}
           </div>
@@ -711,11 +712,10 @@ export function GuardDialog() {
         {ask.changes.map((c) => (
           <p key={c.accountId}>
             To zmieni potwierdzone saldo konta {accounts?.find((a) => a.id === c.accountId)?.name ?? '?'} z {plDate(c.date)} o{' '}
-            <span className="num">{signedPln(c.delta)} zł</span> i stan osłon.
+            <span className="num">{signedPln(c.delta)} zł</span> i stan bufora.
           </p>
         ))}
         {ask.bankAmount != null && <p>Kwota pochodzi z banku ({plnText(ask.bankAmount)} zł) – po zmianie operacja nie zgodzi się z wyciągiem.</p>}
-        <p className="text-dim">Zamrożone dni gry zostają bez zmian.</p>
       </div>
     </Modal>
   )
@@ -728,16 +728,16 @@ function CargoSelect({ value, onChange }: { value: string | null; onChange: (id:
   if (!shown.length && !value) return null
   return (
     <div className="flex items-center gap-2">
-      <span className="w-[64px] shrink-0 text-[11.5px] text-muted">Ładownia</span>
-      <select className="input min-w-0 flex-1" value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Kontener ładowni" data-testid="operation-container">
-        <option value="">— nie z ładowni —</option>
+      <span className="w-[78px] shrink-0 text-[13px] text-muted">Stała opłata</span>
+      <select className="input min-w-0 flex-1" value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Stała opłata" data-testid="operation-container">
+        <option value="">— nie ze stałej opłaty —</option>
         {shown.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
-            {c.cycleMonths > 1 ? ' (ze zbiornika)' : ''}
+            {c.cycleMonths > 1 ? ' (z odkładki)' : ''}
           </option>
         ))}
-        {value && !containers.some((c) => c.id === value) && <option value={value}>(usunięty kontener)</option>}
+        {value && !containers.some((c) => c.id === value) && <option value={value}>(usunięta stała opłata)</option>}
       </select>
     </div>
   )
@@ -754,7 +754,7 @@ function GoalSelect({ value, outgoing, goals, onChange }: { value: string | null
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex items-center gap-2">
-        <span className="w-[64px] shrink-0 text-[11.5px] text-muted">Z celu</span>
+        <span className="w-[64px] shrink-0 text-[13px] text-muted">Z celu</span>
         <select className="input min-w-0 flex-1" value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value || null)} aria-label="Z pieniędzy celu" data-testid="operation-goal">
           <option value="">— nie z pieniędzy celu —</option>
           {shown.map((g) => (
@@ -766,8 +766,8 @@ function GoalSelect({ value, outgoing, goals, onChange }: { value: string | null
         </select>
       </div>
       {chosen && (
-        <span className="pl-[72px] text-[11px] text-dim" data-testid="operation-goal-note">
-          {outgoing ? 'Wydatek schodzi z celu – bez energii i koperty; czego w celu brakuje, bierze osłony.' : 'Zwrot towaru wraca do celu.'}
+        <span className="pl-[72px] text-[12px] text-dim" data-testid="operation-goal-note">
+          {outgoing ? 'Wydatek schodzi z celu – bez budżetu dnia i koperty; czego w celu brakuje, bierze bufor.' : 'Zwrot towaru wraca do celu.'}
         </span>
       )}
     </div>
@@ -801,7 +801,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
             <FinancerSelect refundable={s.refundable} memberId={s.memberId} gift={s.gift} onChange={(p) => setLine(s.id, p)} compact testId="split-financer" />
             <button
               type="button"
-              className={cx('btn btn-ghost h-[22px] px-1 text-[11px]', (!!s.tags?.length || tagLines.has(s.id)) && 'text-accent')}
+              className={cx('btn btn-ghost px-1 text-[12px]', (!!s.tags?.length || tagLines.has(s.id)) && 'text-accent')}
               title="Tagi tej części – np. jedna rzecz z paragonu na wyprawę"
               onClick={() => setTagLines((x) => (x.has(s.id) ? new Set([...x].filter((y) => y !== s.id)) : new Set([...x, s.id])))}
               data-testid="split-tags-open"
@@ -810,7 +810,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
             </button>
             <button
               type="button"
-              className="btn btn-ghost h-[22px] px-1"
+              className="btn btn-ghost px-1"
               title="Usuń część"
               onClick={() =>
                 update((r) => {
@@ -839,30 +839,30 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
             </button>
             {/* D89: what this line of the receipt is – the list shows it when the operation has no note of its own. */}
             <div className="col-span-full flex flex-wrap items-center gap-1.5 pl-[100px]">
-              <TextField commit className="h-[24px] min-w-[140px] flex-1 text-[11.5px]" value={s.note} onChange={(note) => setLine(s.id, { note })} placeholder="opis części – co to jest…" maxLength={500} aria-label={`Opis części ${i + 1}`} data-testid="split-note" />
+              <TextField commit className="min-w-[140px] flex-1 text-[13px]" value={s.note} onChange={(note) => setLine(s.id, { note })} placeholder="opis części – co to jest…" maxLength={500} aria-label={`Opis części ${i + 1}`} data-testid="split-note" />
               {t.kind === 'expense' && !s.refundable && (shownContainers.length > 0 || !!s.containerId) && (
                 <select
-                  className="input h-[24px] w-[125px] py-0 text-[11px]"
+                  className="input w-[125px] py-0 text-[12px]"
                   value={s.containerId ?? ''}
                   onChange={(e) => {
                     const containerId = e.currentTarget.value || undefined
                     setLine(s.id, { containerId, ...(containerId ? { goalId: undefined } : {}) })
                   }}
-                  aria-label={`Kontener części ${i + 1}`}
-                  title="Rozlicz tę część z kontenera Ładowni"
+                  aria-label={`Stała opłata części ${i + 1}`}
+                  title="Rozlicz tę część ze stałej opłaty"
                   data-testid="split-container"
                 >
-                  <option value="">— nie z ładowni —</option>
+                  <option value="">— nie ze stałej opłaty —</option>
                   {shownContainers.map((c) => (
                     <option key={c.id} value={c.id}>
-                      Ładownia: {c.name}
+                      Stała opłata: {c.name}
                     </option>
                   ))}
                 </select>
               )}
               {t.kind === 'expense' && !s.refundable && (goals.length > 0 || !!s.goalId) && (
                 <select
-                  className="input h-[24px] w-[125px] py-0 text-[11px]"
+                  className="input w-[125px] py-0 text-[12px]"
                   value={s.goalId ?? ''}
                   onChange={(e) => {
                     const goalId = e.currentTarget.value || undefined
@@ -889,8 +889,8 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
           </div>
         )
       })}
-      <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
-        <button type="button" className="btn h-[22px]" onClick={() => update((r) => ({ ...r, splits: [...r.splits, { id: newId(), amount: Math.sign(rest) === sign ? rest : 0, categoryId: null, refundable: false, memberId: null, advance: false, note: '' }] }))} data-testid="split-add">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <button type="button" className="btn" onClick={() => update((r) => ({ ...r, splits: [...r.splits, { id: newId(), amount: Math.sign(rest) === sign ? rest : 0, categoryId: null, refundable: false, memberId: null, advance: false, note: '' }] }))} data-testid="split-add">
           <IconPlus size={12} /> część
         </button>
         {rest === 0 ? (
@@ -931,8 +931,8 @@ function LoanHint({ t, fleet, loans, readOnly, onPick }: { t: Transaction; fleet
   const open = (fleet?.loans ?? []).filter((l) => l.loan.direction === 'given' && l.open > 0).map((l) => loans.find((x) => x.id === l.loan.id)).filter((l): l is Loan => !!l)
   const likely = t.amount > 0 && open.length === 1 ? open[0]! : null
   return (
-    <span className="text-[11px] text-muted" data-testid="operation-loan-hint">
-      Bez pożyczki z Radaru liczy się tylko w osłonach (nie jako przychód ani należność).
+    <span className="text-[12px] text-muted" data-testid="operation-loan-hint">
+      Bez pożyczki z Nadchodzących liczy się tylko w buforze (nie jako przychód ani należność).
       {likely && (
         <button className="ml-1 text-accent hover:underline" disabled={readOnly} onClick={() => onPick(likely.id)} data-testid="operation-loan-likely">
           zwrot pożyczki „{likely.name}”? przypisz
@@ -959,20 +959,20 @@ function TransferSides({ t, readOnly, guarded }: { t: Transaction; readOnly: boo
   if (!t.counterAccountId) return null
   if (isTwoSided(t))
     return (
-      <p className="text-[11.5px] text-muted" data-testid="operation-transfer-both">
+      <p className="text-[13px] text-muted" data-testid="operation-transfer-both">
         Jedna operacja dla obu kont: {signedPln(t.amount)} zł na {name(t.accountId)}, {signedPln(-t.amount)} zł na {name(t.counterAccountId)}
         {t.counterBank ? ` · druga strona z banku${t.counterDate && t.counterDate !== t.date ? ` (${t.counterDate.slice(8, 10)}.${t.counterDate.slice(5, 7)})` : ''}` : ''}.
       </p>
     )
   const other = issue ? (issue.keep.id === t.id ? issue.drop : issue.keep) : null
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11.5px]" data-testid="operation-transfer-legacy">
+    <div className="flex flex-wrap items-center gap-2 text-[13px]" data-testid="operation-transfer-legacy">
       <span className="text-accent">Zapisany dawniej jako jedna strona – liczy się tylko na koncie {name(t.accountId)}.</span>
       {!readOnly &&
         (other ? (
           <button
             type="button"
-            className="btn h-[22px]"
+            className="btn"
             onClick={() =>
               guarded(transferEdits(issue!), () => {
                 void joinTransfers([issue!])
@@ -988,7 +988,7 @@ function TransferSides({ t, readOnly, guarded }: { t: Transaction; readOnly: boo
         ) : (
           <button
             type="button"
-            className="btn h-[22px]"
+            className="btn"
             onClick={() => guarded(transferEdits({ kind: 'lone', tx: t }), () => addOtherSide(t))}
             title={`Konto ${name(t.counterAccountId)} dostanie kwotę tego przelewu – jego saldo się zmieni`}
             data-testid="operation-transfer-add"

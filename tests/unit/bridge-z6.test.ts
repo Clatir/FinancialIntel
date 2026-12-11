@@ -10,7 +10,7 @@ import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { dueNotices } from '@shared/notify'
 import { balanceSchema, containerSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Container, type Settings, type Transaction } from '@shared/schema'
-import { monthBarOf } from '../../src/renderer/features/bridge/monthBar'
+import { monthBarOf, tomorrowAllowance } from '../../src/renderer/features/bridge/monthBar'
 import { overPace } from '../../src/renderer/features/month/envelopePace'
 
 const zl = (v: number) => Math.round(v * 100)
@@ -100,7 +100,7 @@ describe('zaległe opłaty po kontenerze (UX-30, UX-31, D106 pkt 5)', () => {
       `cargo:${netflix.id}:2026-10-12`,
       `cargo:${rent.id}:2026-11-10`
     ])
-    expect(alerts[0]!.text).toBe('Kontener niezaładowany: Czynsz 2000.00 zł – termin 10.08 minął, brak płatności.')
+    expect(alerts[0]!.text).toBe('Stała opłata niezapłacona: Czynsz 2000.00 zł – termin 10.08 minął, brak płatności.')
     expect(alerts.map((i) => i.fee?.containerId)).toEqual([rent.id, rent.id, rent.id, netflix.id, rent.id])
     const notices = dueNotices({ fleet, containers, imports: [], lastConfirmation: TODAY, label: () => '', prefs: DEFAULT_MACHINE_PREFS.notify, quietHours: { from: '23:00', to: '06:00' }, time: '12:00', opened: false, money, cargo }).filter((n) => n.tag === 'cargo')
     expect(notices.map((n) => n.key)).toEqual(alerts.map((i) => i.key))
@@ -108,8 +108,8 @@ describe('zaległe opłaty po kontenerze (UX-30, UX-31, D106 pkt 5)', () => {
     const view = arrangeBriefing(items, TODAY)
     const rows = [...view.shown, ...view.rest].filter((r) => r.kind === 'cargo')
     expect(rows.map((r) => [r.key, r.text])).toEqual([
-      [`cargo:${rent.id}:2026-08-10`, 'Kontener niezaładowany – Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.'],
-      [`cargo:${netflix.id}:2026-10-12`, 'Kontener niezaładowany: Netflix 60.00 zł – termin 12.10 minął, brak płatności.']
+      [`cargo:${rent.id}:2026-08-10`, 'Stała opłata niezapłacona – Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.'],
+      [`cargo:${netflix.id}:2026-10-12`, 'Stała opłata niezapłacona: Netflix 60.00 zł – termin 12.10 minął, brak płatności.']
     ])
     expect(rows.map((r) => r.tier)).toEqual(['alarm', 'alarm'])
   })
@@ -130,14 +130,14 @@ describe('zaległe opłaty po kontenerze (UX-30, UX-31, D106 pkt 5)', () => {
     ...over
   })
 
-  it('Meldunki: „Zaległe opłaty” – meldunek na kontener, „Pokaż w Ładowni”; „Zapłacone poza budżetem” – ostatni zaległy termin wcześniejszego miesiąca', () => {
+  it('Meldunki: „Zaległe opłaty” – meldunek na kontener, „Pokaż w Stałych kosztach”; „Zapłacone poza budżetem” – ostatni zaległy termin wcześniejszego miesiąca', () => {
     expect(INBOX_TITLE.fees).toBe('Zaległe opłaty')
     // A deadline gone by: right after the loot, before the data's health.
     expect(INBOX_KINDS.indexOf('fees')).toBe(INBOX_KINDS.indexOf('loot') + 1)
     const items = inboxItems(inbox({ fees: cargo })).filter((i) => i.kind === 'fees')
     expect(items.map((i) => [i.key, i.ref, i.text, i.action, i.due])).toEqual([
-      [`fees:${rent.id}`, rent.id, 'Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.', 'Pokaż w Ładowni', '2026-10-10'],
-      [`fees:${netflix.id}`, netflix.id, 'Netflix 60.00 zł – termin 12.10 minął, brak płatności.', 'Pokaż w Ładowni', '2026-10-12']
+      [`fees:${rent.id}`, rent.id, 'Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.', 'Pokaż w Stałych kosztach', '2026-10-10'],
+      [`fees:${netflix.id}`, netflix.id, 'Netflix 60.00 zł – termin 12.10 minął, brak płatności.', 'Pokaż w Stałych kosztach', '2026-10-12']
     ])
     // Only this month's due overdue: paid in the budget („Zapłacone poza budżetem” settles earlier months' only – T375).
     const now = cargoStatuses(input({ containers: [rent], transactions: [pay(rent, '2026-08-10'), pay(rent, '2026-09-10'), pay(rent, '2026-10-10')] }))
@@ -167,6 +167,16 @@ describe('pasek miesiąca nad odprawą (UX-32)', () => {
   it('koperty codzienne: wydano (do wczoraj + dziś) z limitu, dzień N z M, dziś / przydział', () => {
     expect(monthBarOf({ started: true, today: TODAY, month: '2026-11', daily: daily() })).toEqual({ spent: zl(1840), limit: zl(3000), day: 21, days: 30, today: zl(40), allowance: zl(120) })
     expect(monthBarOf({ started: true, today: '2026-02-03', month: '2026-02', daily: daily() })).toMatchObject({ day: 3, days: 28 })
+  })
+
+  it('od jutra dziennie (W3): przydział jutra po dzisiejszych wydatkach, bez zwrotów dnia; w ostatnim dniu miesiąca nic', () => {
+    // 3000 zł limit, 1840 zł spent to the end of today: 1160 zł over the 9 days from the 22nd.
+    expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: daily() })).toBe(Math.floor(zl(1160) / 9))
+    // A refund of today's returns to the days' pool: 1160 + 20 zł.
+    expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: daily({ returned: zl(20) }) })).toBe(Math.floor(zl(1180) / 9))
+    expect(tomorrowAllowance({ started: true, today: '2026-11-30', month: '2026-11', daily: daily() })).toBeNull()
+    expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: null })).toBeNull()
+    expect(tomorrowAllowance({ started: false, today: TODAY, month: '2026-11', daily: daily() })).toBeNull()
   })
 
   it('bez planu tego miesiąca albo przed startem – bez paska', () => {

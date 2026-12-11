@@ -103,13 +103,13 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
   }
   const full = d.conditions.length >= MAX_RULE_CONDITIONS
   return (
-    <div className="flex flex-col gap-1.5 border border-line-strong bg-raised px-2 py-1.5 text-[12px]" data-testid="import-rule-conditions">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line-strong bg-raised px-2 py-1.5 text-[12px]" data-testid="import-rule-conditions">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted">Nazwa</span>
         <TextField className="w-[220px]" value={d.label} onChange={(label) => setD((x) => ({ ...x, label }))} placeholder="np. Orlen – kawa" maxLength={200} data-testid="import-rule-conditions-label" />
         <span className="text-muted">Dla</span>
         <select
-          className="input h-[24px] w-[120px] py-0"
+          className="input w-[120px] py-0"
           value={d.direction ?? ''}
           onChange={(e) => setD((x) => ({ ...x, direction: (e.currentTarget.value || null) as 'in' | 'out' | null }))}
           aria-label="Kierunek"
@@ -121,7 +121,7 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
         </select>
         <span className="text-muted">gdy spełnione</span>
         <select
-          className="input h-[24px] w-[190px] py-0"
+          className="input w-[190px] py-0"
           value={d.combine}
           onChange={(e) => setD((x) => ({ ...x, combine: e.currentTarget.value === 'any' ? 'any' : 'all' }))}
           aria-label="Łączenie warunków"
@@ -138,7 +138,7 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
           const warning = why ? null : patternWarning(c)
           return (
             <div key={i} className="flex flex-wrap items-center gap-2" data-testid="import-rule-condition" data-field={c.field}>
-              {i > 0 && <span className="w-[26px] text-[11px] text-dim">{d.combine === 'any' ? 'lub' : 'i'}</span>}
+              {i > 0 && <span className="w-[26px] text-[12px] text-dim">{d.combine === 'any' ? 'lub' : 'i'}</span>}
               {i === 0 && <span className="w-[26px]" />}
               <span className="w-[120px] text-muted">{FIELD_LABEL[c.field as RuleCondition['field']] ?? 'warunek nowszej wersji'}</span>
               {(c.field === 'counterparty' || c.field === 'title') && (
@@ -154,7 +154,7 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
                   {((c.value && !c.value.startsWith('/')) || (c.field === 'title' ? fromRow?.title : fromRow?.counterparty)) && (
                     <button
                       type="button"
-                      className="btn btn-ghost h-[22px] px-1.5 text-[11px] text-accent"
+                      className="btn btn-ghost px-1.5 text-[12px] text-accent"
                       title="Zamień tekst na wyrażenie regularne (/…/i), w którym liczby (np. numer faktury lub miesiąc) pasują do dowolnych cyfr"
                       onClick={() => {
                         const raw = (c.value && !c.value.startsWith('/') ? c.value : c.field === 'title' ? fromRow?.title : fromRow?.counterparty) ?? ''
@@ -178,7 +178,7 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
                 </span>
               )}
               {c.field === 'account' && (
-                <select className="input h-[24px] w-[200px] py-0" value={c.value ?? ''} onChange={(e) => setCondition(i, { ...c, value: e.currentTarget.value })} aria-label="Konto" data-testid="import-rule-condition-account">
+                <select className="input w-[200px] py-0" value={c.value ?? ''} onChange={(e) => setCondition(i, { ...c, value: e.currentTarget.value })} aria-label="Konto" data-testid="import-rule-condition-account">
                   <option value="">— wybierz konto —</option>
                   {accounts
                     .filter((a) => !a.archived || a.id === c.value)
@@ -191,25 +191,25 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
               )}
               <button
                 type="button"
-                className="btn btn-ghost h-[22px] px-1 hover:text-down"
+                className="btn btn-ghost px-1 hover:text-down"
                 title="Usuń warunek"
                 onClick={() => setD((x) => ({ ...x, conditions: x.conditions.filter((_, j) => j !== i) }))}
                 data-testid="import-rule-condition-remove"
               >
                 <IconClose size={11} />
               </button>
-              {why && <span className="text-[11px] text-dim">{why}</span>}
+              {why && <span className="text-[12px] text-dim">{why}</span>}
               {warning && (
-                <span className="text-[11px] text-warn" data-testid="import-rule-condition-warning">
+                <span className="text-[12px] text-warn" data-testid="import-rule-condition-warning">
                   {warning}
                 </span>
               )}
-              {swapped?.at === i && <span className="text-[11px] text-accent">{swapped.text}</span>}
+              {swapped?.at === i && <span className="text-[12px] text-accent">{swapped.text}</span>}
             </div>
           )
         })}
         <div className="flex items-center gap-2">
-          <select className="input h-[22px] w-[160px] py-0 text-[11.5px]" value={adding} onChange={(e) => setAdding(e.currentTarget.value as RuleCondition['field'])} aria-label="Nowy warunek" data-testid="import-rule-condition-field">
+          <select className="input w-[160px] py-0 text-[12px]" value={adding} onChange={(e) => setAdding(e.currentTarget.value as RuleCondition['field'])} aria-label="Nowy warunek" data-testid="import-rule-condition-field">
             {FIELDS.map((f) => (
               <option key={f} value={f}>
                 {FIELD_LABEL[f]}
@@ -218,14 +218,14 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
           </select>
           <button
             type="button"
-            className="btn h-[22px] px-1.5 text-[11px]"
+            className="btn px-1.5 text-[12px]"
             disabled={full}
             onClick={() => setD((x) => ({ ...x, conditions: [...x.conditions, blankCondition(adding)] }))}
             data-testid="import-rule-condition-add"
           >
             + warunek
           </button>
-          {full && <span className="text-[11px] text-dim">najwyżej {MAX_RULE_CONDITIONS} warunków</span>}
+          {full && <span className="text-[12px] text-dim">najwyżej {MAX_RULE_CONDITIONS} warunków</span>}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -247,25 +247,25 @@ export function ConditionsEditor({ rule, fromRow, onDone }: { rule?: ImportRule;
         także dla wpisów ręcznych (podpowiedź w szybkim wpisie i w edytorze operacji)
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-accent h-[24px]" disabled={readOnly} onClick={save} data-testid="import-rule-conditions-save">
+        <button type="button" className="btn btn-accent" disabled={readOnly} onClick={save} data-testid="import-rule-conditions-save">
           Zapisz
         </button>
-        <button type="button" className="btn h-[24px]" onClick={done} data-testid="import-rule-conditions-cancel">
+        <button type="button" className="btn" onClick={done} data-testid="import-rule-conditions-cancel">
           Anuluj
         </button>
         {/* AP-15: „Zapisz” off – why, beside it (the folder became read only while the editor was open). */}
         {locked && (
-          <span className="text-[11.5px] text-dim" data-testid="import-rule-conditions-locked">
+          <span className="text-[12px] text-dim" data-testid="import-rule-conditions-locked">
             {locked}
           </span>
         )}
         {error && (
-          <span className="text-[11.5px] text-down" data-testid="import-rule-conditions-error">
+          <span className="text-[12px] text-down" data-testid="import-rule-conditions-error">
             {error}
           </span>
         )}
       </div>
-      <span className="text-[11px] text-dim">
+      <span className="text-[12px] text-dim">
         Pierwszeństwo: reguła, w której muszą być spełnione wszystkie z co najmniej dwóch warunków, działa przed regułami marek i słowami (więcej warunków – wcześniej); reguła z jednym warunkiem albo
         „którykolwiek” – dopiero gdy żadna reguła marki ani słowo nie pasuje. Działa przy kolejnych importach; operacje z historii zmienia „Zastosuj do historii”.
       </span>

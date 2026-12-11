@@ -54,7 +54,7 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     // UX-30: the three dues in one line (the notifications keep each due – unit tests).
     const rent = page.locator('[data-testid="briefing-item"][data-kind="cargo"]')
     await expect(rent).toHaveCount(1)
-    await expect(rent).toHaveText(`Kontener niezaładowany – ${rentText}`)
+    await expect(rent).toHaveText(`Stała opłata niezapłacona – ${rentText}`)
 
     // UX-32: the month's bar over the briefing – the daily envelopes, the day, today against its allowance.
     await expect(page.getByTestId('bridge-month-spent')).toHaveText('35,00 zł')
@@ -62,8 +62,8 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     await expect(page.getByTestId('bridge-month-today')).toHaveText('35,00 zł')
 
     // UX-33: „Energia miesiąca” with today's energy in its row; UX-66: the curve's base in its title, its layout's name kept.
-    await expect(page.getByTestId('state-energy')).toContainText('Energia miesiąca')
-    await expect(page.getByTestId('state-energy-today')).toContainText('energia dziś:')
+    await expect(page.getByTestId('state-energy')).toContainText('Budżet miesiąca')
+    await expect(page.getByTestId('state-energy-today')).toContainText('na dziś:')
     await expect(page.locator('[data-testid="bridge-wealth"] h2')).toHaveText('Krzywa majątku (na kontach)')
     await expect(page.getByTestId('bridge-wealth')).toHaveAttribute('data-panel', 'bridge:Krzywa majątku')
 
@@ -77,7 +77,7 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     const envelope = (name: string) => page.locator(`[data-testid="bridge-envelopes"] [data-testid="envelope-state"][data-name="${name}"]`)
     const pace = Math.round(zl(100) * (dayOfMonth(today) / daysInMonth(month)))
     await expect(envelope('Prezenty i inne').getByTestId('envelope-zone')).toHaveText(`+${formatPln(zl(150) - pace)} zł ponad tempo`)
-    await expect(envelope('Prezenty i inne').getByTestId('envelope-zone')).toHaveAttribute('title', /^Premium \/ Discount – /)
+    await expect(envelope('Prezenty i inne').getByTestId('envelope-zone')).toHaveAttribute('title', /^Wydajesz szybciej, niż mija miesiąc/)
     await expect(envelope('Jedzenie').getByTestId('envelope-zone')).toHaveCount(0)
     // UX-74: an envelope → its operations of the month in Operacje; the month's bar → every operation of the month.
     await envelope('Jedzenie').getByTestId('envelope-open').click()

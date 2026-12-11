@@ -48,7 +48,7 @@ test('podgląd zmiany zbiorczej: łupy i koperta miesiąca, z którego operacja 
     await expect(effect).toContainText('1 operacja')
     // The month it leaves: its loot grows by what it no longer spends, its envelope has that much more left.
     await expect(effect.getByTestId('operations-bulk-loot')).toHaveCount(1)
-    await expect(effect.getByTestId('operations-bulk-loot')).toContainText('Łupy –')
+    await expect(effect.getByTestId('operations-bulk-loot')).toContainText('Nadwyżka miesiąca –')
     await expect(effect.getByTestId('operations-bulk-month-envelope')).toHaveCount(1)
     await expect(effect.getByTestId('operations-bulk-month-envelope')).toContainText('Koperta: Jedzenie')
     await page.getByTestId('operations-bulk-confirm').click()
@@ -108,7 +108,7 @@ test('podgląd usunięcia: wypłata z ICTTJ straci parę w banku', async () => {
     await page.getByTestId('operations-bulk-change').selectOption('delete')
     await page.getByTestId('operations-bulk-preview').click()
     const plDay = `${before.slice(8, 10)}.${before.slice(5, 7)}.${before.slice(0, 4)}`
-    await expect(page.getByTestId('operations-bulk-pair')).toHaveText(`Wypłata z ICTTJ z ${plDay} (800,00 zł) straci parę w banku – Dokowanie pokaże ją bez pary.`)
+    await expect(page.getByTestId('operations-bulk-pair')).toHaveText(`Wypłata z ICTTJ z ${plDay} (800,00 zł) straci parę w banku – Podział wpływu pokaże ją bez pary.`)
     expect(errors).toEqual([])
   } finally {
     await app.close()

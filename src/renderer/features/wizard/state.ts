@@ -5,7 +5,7 @@ import { openingFromNow } from '@shared/calc/start'
 import { openingOf } from '@shared/calc/balances'
 import { counterpartyKey } from '@shared/import/classify'
 import type { RecurringPayment } from '@shared/calc/plan'
-import { balanceSchema, SCHEMA_VERSION, type Balance, type Container, type MonthPlan, type Orders, type SettingsFile } from '@shared/schema'
+import { balanceSchema, budgetNameOf, SCHEMA_VERSION, type Balance, type Container, type MonthPlan, type Orders, type SettingsFile } from '@shared/schema'
 import { DEFAULT_QUICK_SHORTCUT } from '@shared/machine'
 import { newId } from '@shared/ids'
 import { api, errorMessage } from '../../lib/api'
@@ -18,7 +18,7 @@ import { editPlan, plannedOf } from '../month/actions'
 import { playSound } from '../../lib/sounds'
 import { folderIsEmpty } from './quick'
 
-export const WIZARD_STEPS = ['Konta i salda', 'Historia z mBanku', 'Pensja i warstwy', 'Ładownia i koperty', 'ICTTJ i cele', 'Podział środków', 'Okręt i rozkazy'] as const
+export const WIZARD_STEPS = ['Konta i salda', 'Historia z mBanku', 'Pensja i warstwy', 'Stałe koszty i koperty', 'ICTTJ i cele', 'Podział środków', 'Limity i ostrzeżenia'] as const
 
 /** The start wizard's answers (spec, „Kreator startu”); applied together at the end. */
 export interface WizardState {
@@ -209,7 +209,7 @@ export function startWizard(): void {
   useWizard.setState({
     ...initial(),
     active: true,
-    shipName: fi?.settings.shipName ?? 'Flagowiec',
+    shipName: budgetNameOf(fi?.settings.shipName),
     shieldSalaries: fi?.settings.layers.shieldSalaries ?? 3,
     hullMonths: fi?.settings.layers.hullMonths ?? 6,
     assumedCosts: fi?.settings.layers.assumedCosts ?? null,
@@ -296,9 +296,9 @@ export function noteImportTrace(before: string | null, after: string | null): vo
  * answers are all that is lost: „Uruchom budżet” writes nothing of the start before the folder took fi.json (T446).
  */
 export function cancelWizardText(traces: readonly string[]): string {
-  const where = ['w Ustawieniach', 'na Mapie gwiezdnej', ...(traces.includes(IMPORT_TRACE) ? ['w Imporcie („Cofnij import”)'] : [])]
+  const where = ['w Ustawieniach', 'w Celach', ...(traces.includes(IMPORT_TRACE) ? ['w Imporcie („Cofnij import”)'] : [])]
   const whereText = `${where.slice(0, -1).join(', ')} albo ${where.at(-1)}`
-  return `Odpowiedzi kreatora (salda, plan, wybór kontenerów) przepadną, budżet się nie uruchomi.${traces.length ? ` Zostaje w folderze: ${traces.join(', ')} – usuniesz to ${whereText}.` : ''}`
+  return `Odpowiedzi kreatora (salda, plan, wybór stałych opłat) przepadną, budżet się nie uruchomi.${traces.length ? ` Zostaje w folderze: ${traces.join(', ')} – usuniesz to ${whereText}.` : ''}`
 }
 
 export function cancelWizard(): void {
@@ -312,7 +312,7 @@ export { blockedSteps, finishBlockers, quickBlockers } from './blockers'
 /** How long the start waits for fi.json on the disk before it says the folder is slow (and waits on – T446). */
 const START_WRITE_MS = 15_000
 /** A slow folder at „Uruchom budżet” (T446): the start waits for fi.json – nothing of it is written before the folder took it. */
-export const SLOW_START_TEXT = 'Folder zapisuje wolno – start czeka, aż przyjmie ustawienia budżetu; salda otwarcia, plan i kontenery zapiszą się zaraz po nich.'
+export const SLOW_START_TEXT = 'Folder zapisuje wolno – start czeka, aż przyjmie ustawienia budżetu; salda otwarcia, plan i stałe opłaty zapiszą się zaraz po nich.'
 
 /** The wizard's answers kept for the folder shown again (a start the folder refused – they must outlive a restart). */
 function keepShownDraft(): void {
@@ -392,7 +392,7 @@ function buildStart(w: WizardState, o: StartInput, today: string, month: string)
   const containers = Object.values(w.cargo).map((proposal): StartContainer => {
     const there = containerOfPayee(proposal.key)
     if (there) return { proposal, id: there.id, record: null }
-    const record = checked(`kontener „${proposal.label}”`, () => containerRecord(draftFromPayment(proposal), newId(), now))
+    const record = checked(`stała opłata „${proposal.label}”`, () => containerRecord(draftFromPayment(proposal), newId(), now))
     return { proposal, id: record.id, record }
   })
   const tanks: Record<string, number> = {}
@@ -449,7 +449,7 @@ function applyStart(b: BuiltStart, o: StartInput, month: string): void {
 
 /** The budget started in a folder no longer shown (T446): true – its records wait for it on this computer. */
 const ELSEWHERE_TEXT =
-  'Budżet wystartował w poprzednim folderze (ustawienia zapisane), ale w trakcie pokazano inny folder – salda otwarcia, plan i kontenery startu dopisze baner „Dokończ” po ponownym otwarciu tamtego folderu.'
+  'Budżet wystartował w poprzednim folderze (ustawienia zapisane), ale w trakcie pokazano inny folder – salda otwarcia, plan i stałe opłaty startu dopisze baner „Dokończ” po ponownym otwarciu tamtego folderu.'
 
 /**
  * Start the budget: the opening balances at the start of today (the balance now without today's operations), the
@@ -541,7 +541,7 @@ export async function finishWizard(o: StartInput): Promise<boolean> {
   dropDraft(shownDir())
   navigate({ page: 'bridge' })
   playSound('docking')
-  toast(note ? `Budżet uruchomiony – ${note}.` : 'Okręt wypłynął: budżet działa od dziś.', note ? 'info' : 'success', note ? 9000 : 5000)
+  toast(note ? `Budżet uruchomiony – ${note}.` : 'Budżet uruchomiony – działa od dziś.', note ? 'info' : 'success', note ? 9000 : 5000)
   return true
 }
 
@@ -581,8 +581,8 @@ function startRecordLabel(r: StartRecord): string {
     return `saldo otwarcia „${fi?.settings.accounts.find((a) => a.id === accountId)?.name ?? 'konto'}”`
   }
   if (r.collection === 'months') return `plan miesiąca (${monthLabel((r.record as MonthPlan).month)})`
-  if (r.collection === 'containers') return `kontener „${(r.record as Container).name}”`
-  return 'płatności połączone z kontenerami'
+  if (r.collection === 'containers') return `stała opłata „${(r.record as Container).name}”`
+  return 'płatności połączone ze stałymi opłatami'
 }
 
 /** The banner of a start the folder does not have whole (T446): what it lacks, and why when the folder refused it. */
@@ -591,7 +591,7 @@ export function startLeftText(left: StartLeft, missing: readonly string[]): stri
   const records = left.records.filter((r) => keys.has(`${r.collection}:${r.record.id}`))
   const labels = [...new Set(records.map(startRecordLabel))]
   const why = records.map((r) => unsavedOf(r.collection, r.record.id)).find((x) => x != null)
-  return `Start budżetu niedokończony – w folderze brakuje: ${labels.join(', ')}${why ? ` (${why})` : ''}. Do ich zapisu gra, cele ICTTJ i rozliczenia czekają.`
+  return `Start budżetu niedokończony – w folderze brakuje: ${labels.join(', ')}${why ? ` (${why})` : ''}. Do ich zapisu cele ICTTJ i rozliczenia czekają.`
 }
 
 /**
@@ -611,5 +611,5 @@ export async function finishStart(): Promise<void> {
     else if (!there && r.collection === 'months') addRecord('months', r.record as MonthPlan)
   }
   const note = await unsavedNote()
-  toast(note ? `Start budżetu – ${note}.` : 'Start budżetu dokończony – salda otwarcia, plan i kontenery są w folderze.', note ? 'info' : 'success', 8000)
+  toast(note ? `Start budżetu – ${note}.` : 'Start budżetu dokończony – salda otwarcia, plan i stałe opłaty są w folderze.', note ? 'info' : 'success', 8000)
 }

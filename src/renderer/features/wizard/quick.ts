@@ -33,12 +33,12 @@ export interface QuickRest {
 
 export function quickRestLines(r: QuickRest, zl: (grosze: number) => string): string[] {
   return [
-    `Cele warstw: osłony – ${salariesText(r.shieldSalaries)}, kadłub – ${countLabel(r.hullMonths, 'miesiąc', 'miesiące', 'miesięcy')} średnich kosztów.`,
-    `Podział środków na start: osłony ${zl(r.shields)}, kadłub ${zl(r.hull)}${r.others > 0 ? `, cele i zbiorniki ${zl(r.others)}` : ''}.`,
+    `Cele warstw: bufor – ${salariesText(r.shieldSalaries)}, fundusz – ${countLabel(r.hullMonths, 'miesiąc', 'miesiące', 'miesięcy')} średnich kosztów.`,
+    `Podział środków na start: bufor ${zl(r.shields)}, fundusz ${zl(r.hull)}${r.others > 0 ? `, cele i odkładki ${zl(r.others)}` : ''}.`,
     r.planned.count > 0
       ? `Koperty planowe ze średnich: ${countLabel(r.planned.count, 'koperta', 'koperty', 'kopert')}, razem ${zl(r.planned.total)}.`
       : 'Koperty planowe bez kwot – ustawisz je w Planie miesiąca.',
-    r.containers > 0 ? `Ładownia: ${countLabel(r.containers, 'kontener', 'kontenery', 'kontenerów')} z wybranych płatności.` : 'Ładownia pusta – stałe opłaty dodasz w Ładowni.',
-    `Rozkazy i nazwa okrętu – z ustawień budżetu; start z Windows ${r.autostart ? 'włączony' : 'wyłączony'} (Ustawienia → Zasobnik i start).`
+    r.containers > 0 ? `Stałe koszty: ${countLabel(r.containers, 'stała opłata', 'stałe opłaty', 'stałych opłat')} z wybranych płatności.` : 'Stałe koszty puste – stałe opłaty dodasz w Stałych kosztach.',
+    `Limity i ostrzeżenia – z ustawień budżetu; start z Windows ${r.autostart ? 'włączony' : 'wyłączony'} (Ustawienia → Zasobnik i start).`
   ]
 }

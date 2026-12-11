@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { DEFAULT_MACHINE_PREFS, patchMachinePrefs, shortcutLabel, zoomKeyOf, type MachinePrefs, type ZoomKey } from '@shared/machine'
+import { resolveTheme } from '@shared/theme'
 import { api } from '../lib/api'
+import { systemDark } from '../lib/theme'
+import { applyTheme } from './theme'
 import { toast } from './ui'
 
 /** Preferences of this computer (config.json): the shortcut, notifications, sounds, hidden amounts. */
@@ -88,16 +91,26 @@ export function noticeReplacedShortcut(): void {
   )
 }
 
-/** The look of this computer (F30): the higher contrast as an attribute of the page – the styles do the rest. */
+/**
+ * The look of this computer (F30, D114): the higher contrast and the mode (`data-theme`) as attributes of the page – the
+ * styles do the rest. Called before the first render (no frame in the other mode); the mode follows the choice and, for
+ * „Systemowy”, the system's change at once. In Electron the main process sets `nativeTheme.themeSource` from config.json
+ * before the windows exist (T743), so the system's mode read here before the preferences come is already the chosen one.
+ * The phone's host keeps „Systemowy” (D114: the phone follows the system).
+ */
 export function installLook(): void {
   const apply = (on: boolean) => {
     if (on) document.documentElement.dataset.contrast = 'high'
     else delete document.documentElement.dataset.contrast
   }
+  const theme = () => applyTheme(resolveTheme(useMachine.getState().prefs.theme, systemDark()))
   apply(useMachine.getState().prefs.highContrast)
+  theme()
   useMachine.subscribe((s, prev) => {
     if (s.prefs.highContrast !== prev.prefs.highContrast) apply(s.prefs.highContrast)
+    if (s.prefs.theme !== prev.prefs.theme) theme()
   })
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme)
 }
 
 /**

@@ -104,13 +104,13 @@ export function skipReason(c: BulkChange): string {
       return 'rodzaj bez tagów albo pełna lista'
     case 'titleRule':
       // The rule's direction (T549): a refund's rule never takes a purchase, an expense's never an inflow.
-      return 'zadokowane, przelew na własne konto, podział albo kwota w drugą stronę niż reguła'
+      return 'podzielone, przelew na własne konto, podział albo kwota w drugą stronę niż reguła'
     case 'kind':
       // The bank's amount keeps its sign (T656): its outflow never becomes an income.
-      if (c.to === 'income') return 'zadokowane albo kwota z banku na minus – wpływ jest zawsze na plus'
-      return 'zadokowane, przelew na własne konto'
+      if (c.to === 'income') return 'podzielone albo kwota z banku na minus – wpływ jest zawsze na plus'
+      return 'podzielone, przelew na własne konto'
     default:
-      return 'zadokowane, przelew na własne konto'
+      return 'podzielone, przelew na własne konto'
   }
 }
 
@@ -257,12 +257,12 @@ export function buildMenu(input: MenuInput): MenuNode[] {
   const containers = input.containers.filter((c) => !c.archived || usedContainers.has(c.id))
   const container = group(
     'container',
-    'Ładownia',
+    'Stałe koszty',
     [
-      changeLeaf('container-none', 'nie z ładowni', { kind: 'container', containerId: null }, '', 'preview'),
-      ...containers.map((c) => changeLeaf(`container-${c.id}`, `${c.name}${c.cycleMonths > 1 ? ' (ze zbiornika)' : ''}`, { kind: 'container', containerId: c.id }, quoted(c.name), 'preview'))
+      changeLeaf('container-none', 'nie ze stałej opłaty', { kind: 'container', containerId: null }, '', 'preview'),
+      ...containers.map((c) => changeLeaf(`container-${c.id}`, `${c.name}${c.cycleMonths > 1 ? ' (z odkładki)' : ''}`, { kind: 'container', containerId: c.id }, quoted(c.name), 'preview'))
     ],
-    !containers.length ? 'Brak kontenerów ładowni.' : fits({ kind: 'container', containerId: null }) ? null : noFit('przyjmie ładowni (tylko wydatki – wypływ, bez podziału paragonu)')
+    !containers.length ? 'Brak stałych opłat.' : fits({ kind: 'container', containerId: null }) ? null : noFit('przyjmie stałej opłaty (tylko wydatki – wypływ, bez podziału paragonu)')
   )
 
   const usedGoals = new Set(records.flatMap((t) => (t.goalId ? [t.goalId] : [])))
@@ -281,10 +281,10 @@ export function buildMenu(input: MenuInput): MenuNode[] {
     'loan',
     'Pożyczka',
     [
-      changeLeaf('loan-none', 'bez pożyczki z radaru', { kind: 'loan', loanId: null }, '', 'preview'),
+      changeLeaf('loan-none', 'bez pożyczki z Nadchodzących', { kind: 'loan', loanId: null }, '', 'preview'),
       ...input.loans.map((l) => changeLeaf(`loan-${l.id}`, `${l.name} (${l.direction === 'given' ? 'udzielona' : 'wzięta'})`, { kind: 'loan', loanId: l.id }, quoted(l.name), 'preview'))
     ],
-    !input.loans.length ? 'Brak pożyczek na radarze.' : fits({ kind: 'loan', loanId: null }) ? null : noFit('jest operacją pożyczki (bez podziału paragonu)')
+    !input.loans.length ? 'Brak pożyczek w Nadchodzących.' : fits({ kind: 'loan', loanId: null }) ? null : noFit('jest operacją pożyczki (bez podziału paragonu)')
   )
 
   const del: MenuLeaf = withOff({ type: 'leaf', id: 'delete', label: 'Usuń zaznaczone', command: { type: 'preview', change: { kind: 'delete' }, what: '' }, danger: true } as MenuLeaf, off)

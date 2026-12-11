@@ -304,7 +304,7 @@ describe('przegląd N1 3, 6: kopia, której zakupów operacja tutaj nie przejmie
     const copy = { conflict: true, otherCovers: false, dropsCovers: true, blocked: null }
     expect(state.copyNotes(copy)).toEqual(['inna decyzja w kopii', 'po usunięciu spłacane przez nią zakupy będą znów do oddania'])
     expect(state.copyNotes({ ...copy, conflict: false, otherCovers: true })).toEqual(['kopia spłaca inne zakupy niż operacja tutaj'])
-    expect(state.copyNotes({ conflict: false, otherCovers: false, dropsCovers: false, blocked: 'docked' })).toEqual(['zadokowana – zostaje (usuń ją sam po przeniesieniu dokowania)'])
+    expect(state.copyNotes({ conflict: false, otherCovers: false, dropsCovers: false, blocked: 'docked' })).toEqual(['podzielona – zostaje (usuń ją sam po przeniesieniu podziału)'])
     expect(state.copyNotes({ conflict: false, otherCovers: false, dropsCovers: false, blocked: null })).toEqual([])
   })
 })

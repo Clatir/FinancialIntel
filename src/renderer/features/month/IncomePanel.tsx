@@ -33,13 +33,13 @@ export function IncomePanel({ fleet, salary, testId = 'income-panel', zeroTradin
   return (
     <Panel title="Przychody" testId={testId}>
       {!s.months.length ? (
-        <p className="text-[11.5px] text-muted">Średnie będą po pierwszym pełnym miesiącu historii.</p>
+        <p className="text-[13px] text-muted">Średnie będą po pierwszym pełnym miesiącu historii.</p>
       ) : (
         <div className="flex flex-col gap-1.5 text-[12px]">
           <div className="grid grid-cols-[minmax(0,1fr)_repeat(4,minmax(64px,auto))] items-baseline gap-x-3 gap-y-0.5">
             <span />
             {COLUMNS.map((c) => (
-              <span key={c.key} className="text-right text-[11px] text-muted" title={cols[c.key].months < Number(c.key) ? `z ${cols[c.key].months} pełnych mies.` : undefined}>
+              <span key={c.key} className="text-right text-[12px] text-muted" title={cols[c.key].months < Number(c.key) ? `z ${cols[c.key].months} pełnych mies.` : undefined}>
                 {c.label}
               </span>
             ))}
@@ -47,15 +47,15 @@ export function IncomePanel({ fleet, salary, testId = 'income-panel', zeroTradin
               <IncomeRow key={l.key} label={l.label} title={l.title} values={COLUMNS.map((c) => cols[c.key][l.key])} strong={l.key === 'total'} testId={`income-${l.key}`} />
             ))}
           </div>
-          {s.months.length < 12 && <span className="text-[11px] text-dim">Pełnych miesięcy historii: {s.months.length} – dłuższe okna liczą tyle, ile jest.</span>}
+          {s.months.length < 12 && <span className="text-[12px] text-dim">Pełnych miesięcy historii: {s.months.length} – dłuższe okna liczą tyle, ile jest.</span>}
           {monthsAverage != null && (
-            <span className="text-[11px] text-dim" data-testid="income-window-note">
-              „12 mies.” liczy trading netto z całego okna – dopłata do XTB pomniejsza wypłaty innych miesięcy. Średnia miesięcy jak w Bilansie paliwa (miesiąc z
+            <span className="text-[12px] text-dim" data-testid="income-window-note">
+              „12 mies.” liczy trading netto z całego okna – dopłata do XTB pomniejsza wypłaty innych miesięcy. Średnia miesięcy jak w Bilansie miesiąca (miesiąc z
               dopłatą – trading 0): {zl(monthsAverage)}.
             </span>
           )}
           {diff != null && (
-            <span className="text-[11.5px] text-muted" data-testid="income-vs-salary">
+            <span className="text-[13px] text-muted" data-testid="income-vs-salary">
               Pensja {zl(salary)} · średni przychód (6 mies.) {zl(avg6)} →{' '}
               <span className={cx('num', diff < 0 ? 'text-down' : 'text-up')}>
                 {diff < 0 ? '−' : '+'}

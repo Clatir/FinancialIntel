@@ -184,13 +184,13 @@ export function IncomeSharesEditor({
     setShares([...loanLines, ...nextMemberLines], mode === 'sender' ? undefined : mode)
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid={`${testId}-also-for`}>
+    <div className="flex flex-wrap items-center gap-1.5 text-[12px]" data-testid={`${testId}-also-for`}>
       {shares.map((s, i) =>
         s.loanId ? (
           <span key={`loan:${s.loanId}:${i}`} className="flex flex-wrap items-center gap-1" data-testid={`${testId}-loan-part`}>
             <span className="text-muted">w tym spłata pożyczki</span>
             <select
-              className="input h-[22px] w-[150px] py-0 text-[11px]"
+              className="input w-[150px] py-0 text-[12px]"
               value={s.loanId}
               onChange={(e) => {
                 const loanId = e.currentTarget.value
@@ -204,17 +204,17 @@ export function IncomeSharesEditor({
                   {l.name}
                 </option>
               ))}
-              {!loans.some((l) => l.id === s.loanId) && <option value={s.loanId}>pożyczka spoza Radaru</option>}
+              {!loans.some((l) => l.id === s.loanId) && <option value={s.loanId}>pożyczka spoza Nadchodzących</option>}
             </select>
             <AmountField
-              className="h-[22px] w-[88px] text-[11px]"
+              className="w-[88px] text-[12px]"
               value={s.amount || null}
               allowEmpty
               onChange={(v) => setShares(shares.map((x, j) => (j === i ? changedLine(x, { amount: Math.max(0, v ?? 0) }) : x)))}
               aria-label="Kwota spłaty pożyczki"
               data-testid={`${testId}-loan-part-amount`}
             />
-            <button type="button" className="btn btn-ghost h-[20px] px-1" title="Usuń część" onClick={() => setShares(shares.filter((_, j) => j !== i))} data-testid={`${testId}-loan-part-remove`}>
+            <button type="button" className="btn btn-ghost px-1" title="Usuń część" onClick={() => setShares(shares.filter((_, j) => j !== i))} data-testid={`${testId}-loan-part-remove`}>
               <IconClose size={11} />
             </button>
             {(() => {
@@ -234,7 +234,7 @@ export function IncomeSharesEditor({
           <span key={`${s.memberId}:${i}`} className="flex flex-wrap items-center gap-1" data-testid={`${testId}-also-for-line`}>
             <span className="text-muted">{s.surplus ? 'nadwyżka za' : 'w tym za'}</span>
             <select
-              className="input h-[22px] w-[110px] py-0 text-[11px]"
+              className="input w-[110px] py-0 text-[12px]"
               value={s.memberId}
               onChange={(e) => {
                 const m = others.find((x) => x.id === e.currentTarget.value)
@@ -256,7 +256,7 @@ export function IncomeSharesEditor({
             ) : (
               <>
                 <AmountField
-                  className="h-[22px] w-[88px] text-[11px]"
+                  className="w-[88px] text-[12px]"
                   value={(s.each && s.amount === 0 ? owedOf?.(s.memberId) : s.amount) || null}
                   allowEmpty
                   onChange={(v) => setShares(shares.map((x, j) => (j === i ? changedLine(x, { amount: Math.max(0, v ?? 0) }) : x)))}
@@ -264,7 +264,7 @@ export function IncomeSharesEditor({
                   data-testid={`${testId}-also-for-amount`}
                 />
                 <select
-                  className="input h-[22px] w-[108px] py-0 text-[11px]"
+                  className="input w-[108px] py-0 text-[12px]"
                   value={s.surplus ? (s.inflowKind ?? '') : (s.inflowKind ?? 'repay')}
                   onChange={(e) => {
                     const v = e.currentTarget.value
@@ -336,7 +336,7 @@ export function IncomeSharesEditor({
                       )}
                       <button
                         type="button"
-                        className={`btn h-[20px] px-1.5 text-[10.5px] ${currentAs === 'income' ? 'btn-accent' : 'btn-ghost'}`}
+                        className={`btn px-1.5 text-[12px] ${currentAs === 'income' ? 'btn-accent' : 'btn-ghost'}`}
                         onClick={() => pickAs('income')}
                         data-testid={`${testId}-also-for-as-income`}
                       >
@@ -344,7 +344,7 @@ export function IncomeSharesEditor({
                       </button>
                       <button
                         type="button"
-                        className={`btn h-[20px] px-1.5 text-[10.5px] ${currentAs === 'advance' ? 'btn-accent' : 'btn-ghost'}`}
+                        className={`btn px-1.5 text-[12px] ${currentAs === 'advance' ? 'btn-accent' : 'btn-ghost'}`}
                         onClick={() => pickAs('advance')}
                         data-testid={`${testId}-also-for-as-advance`}
                       >
@@ -357,7 +357,7 @@ export function IncomeSharesEditor({
             )}
             <button
               type="button"
-              className="btn btn-ghost h-[20px] px-1"
+              className="btn btn-ghost px-1"
               title="Usuń część"
               onClick={() => setShares(shares.filter((_, j) => j !== i))}
               data-testid={`${testId}-also-for-remove`}
@@ -382,7 +382,7 @@ export function IncomeSharesEditor({
         <span className="flex items-center gap-1" data-testid={`${testId}-surplus-split`}>
           <span className="text-muted">nadwyżka:</span>
           <select
-            className="input h-[22px] w-[170px] py-0 text-[11px]"
+            className="input w-[170px] py-0 text-[12px]"
             value={choice.surplusSplit ?? ''}
             onChange={(e) => {
               const v = e.currentTarget.value
@@ -402,7 +402,7 @@ export function IncomeSharesEditor({
           <span className="text-muted">{free > 0 ? `nadwyżka ${plnText(free)} zł:` : 'nadwyżka:'}</span>
           <button
             type="button"
-            className={`btn h-[20px] px-1.5 text-[10.5px] ${!choice.surplusSplit ? 'btn-accent' : 'btn-ghost'}`}
+            className={`btn px-1.5 text-[12px] ${!choice.surplusSplit ? 'btn-accent' : 'btn-ghost'}`}
             onClick={() => applySurplus('sender')}
             data-testid={`${testId}-surplus-sender`}
           >
@@ -410,7 +410,7 @@ export function IncomeSharesEditor({
           </button>
           <button
             type="button"
-            className={`btn h-[20px] px-1.5 text-[10.5px] ${choice.surplusSplit === 'even' ? 'btn-accent' : 'btn-ghost'}`}
+            className={`btn px-1.5 text-[12px] ${choice.surplusSplit === 'even' ? 'btn-accent' : 'btn-ghost'}`}
             onClick={() => applySurplus('even')}
             data-testid={`${testId}-surplus-even`}
           >
@@ -418,7 +418,7 @@ export function IncomeSharesEditor({
           </button>
           <button
             type="button"
-            className={`btn h-[20px] px-1.5 text-[10.5px] ${choice.surplusSplit === 'debts' ? 'btn-accent' : 'btn-ghost'}`}
+            className={`btn px-1.5 text-[12px] ${choice.surplusSplit === 'debts' ? 'btn-accent' : 'btn-ghost'}`}
             disabled={totalOwed <= 0}
             onClick={() => applySurplus('debts')}
             data-testid={`${testId}-surplus-debts`}
@@ -451,7 +451,7 @@ export function IncomeSharesEditor({
           type="button"
           className="flex items-center gap-0.5 text-muted hover:text-fg-strong hover:underline"
           onClick={addLoan}
-          title="Część tej wpłaty spłaca pożyczkę udzieloną z Radaru – także gdy płaci ktoś inny niż pożyczkobiorca"
+          title="Część tej wpłaty spłaca pożyczkę udzieloną w Nadchodzących – także gdy płaci ktoś inny niż pożyczkobiorca"
           data-testid={`${testId}-loan-part-add`}
         >
           <IconPlus size={10} /> w tym spłata pożyczki
@@ -573,7 +573,7 @@ export function RowShares({ p, choice, mine }: { p: NewRow; choice: Choice; mine
         owedOf={(id) => view?.owed[id] ?? 0}
       />
       {mine && (
-        <button type="button" className="shrink-0 text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={() => chooseRow(p.key, null)} data-testid="import-row-reset">
+        <button type="button" className="shrink-0 text-[12px] text-muted hover:text-fg-strong hover:underline" onClick={() => chooseRow(p.key, null)} data-testid="import-row-reset">
           jak grupa
         </button>
       )}
@@ -626,7 +626,7 @@ function SkipsDebt({ choice, testId }: { choice: Choice; testId: string }) {
   const memberId = choice.kind === 'income' && choice.household ? (choice.memberId ?? HOUSE_MEMBER_ID) : null
   const text = memberId && ledger ? skipsDebtText(choice, balanceOf(ledger, memberId).owed, memberName(memberId, members), plnText) : null
   return text ? (
-    <span className="text-[11px] text-accent" data-testid={`${testId}-skips-debt`}>
+    <span className="text-[12px] text-warn" data-testid={`${testId}-skips-debt`}>
       {text}
     </span>
   ) : null
@@ -636,7 +636,7 @@ function SkipsDebt({ choice, testId }: { choice: Choice; testId: string }) {
 function BrandsShares({ choice, testId }: { choice: Choice; testId: string }) {
   const { text, title } = linesInBrands(choice.shares)
   return (
-    <span className="text-[11px] text-muted" title={title} data-testid={`${testId}-also-for-brands`}>
+    <span className="text-[12px] text-muted" title={title} data-testid={`${testId}-also-for-brands`}>
       {text}
     </span>
   )
@@ -674,7 +674,7 @@ export function DecisionFields({
   return (
     <>
       <select
-        className="input h-[24px] w-[230px] py-0"
+        className="input w-[230px] py-0"
         value={option}
         onChange={(e) => onChange(listChoice(e.currentTarget.value as Option, choice, first ? startShare(first.id) : null))}
         aria-label="Co to jest"
@@ -692,11 +692,11 @@ export function DecisionFields({
       {direction === 'in' && <SkipsDebt choice={choice} testId={testId} />}
       {choice.kind === 'transfer' && otherAccounts.length > 0 && (
         <select
-          className="input h-[24px] w-[195px] py-0 text-[11.5px]"
+          className="input w-[195px] py-0 text-[12px]"
           value={choice.counterAccountId ?? ''}
           onChange={(e) => onChange({ ...choice, counterAccountId: e.currentTarget.value || null })}
           aria-label={direction === 'out' ? 'Na konto' : 'Z konta'}
-          title="Wybierz drugie konto w budżecie, aby przelew od razu był dwustronny i nie ruszał osłon"
+          title="Wybierz drugie konto w budżecie, aby przelew od razu był dwustronny i nie ruszał bufora"
           data-testid={`${testId}-counter-account`}
         >
           <option value="">— konto spoza budżetu —</option>
@@ -708,7 +708,7 @@ export function DecisionFields({
         </select>
       )}
       {choice.kind === 'expense' && (
-        <CategorySelect className="h-[24px] min-w-[180px] flex-1 py-0" value={choice.categoryId} onChange={(categoryId) => onChange({ ...choice, categoryId })} data-testid={`${testId}-category`} />
+        <CategorySelect className="min-w-[180px] flex-1 py-0" value={choice.categoryId} onChange={(categoryId) => onChange({ ...choice, categoryId })} data-testid={`${testId}-category`} />
       )}
       {choice.kind === 'expense' && choice.share && (
         <div className="basis-full pl-1">

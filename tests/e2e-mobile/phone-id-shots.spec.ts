@@ -36,7 +36,9 @@ async function open(page: Page, item: 'cargo' | 'starmap'): Promise<void> {
   await expect(page.getByTestId('page-bridge')).toBeVisible()
   await page.getByTestId('phone-nav-more').click()
   await page.screenshot({ animations: 'disabled', path: join(DIR, '0-wiecej.png') })
-  await page.getByTestId(`phone-more-${item}`).click()
+  // Cele is a tab of its own (6a, T765).
+  if (item === 'starmap') await page.getByTestId('phone-nav-starmap').click()
+  else await page.getByTestId(`phone-more-${item}`).click()
   await expect(page.getByTestId(`page-${item}`)).toBeVisible()
 }
 

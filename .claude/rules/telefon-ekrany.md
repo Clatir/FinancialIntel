@@ -36,7 +36,7 @@ paths:
   Zapis dłuższy niż 900 ms nie jest chroniony – drugie dotknięcie przechodzi (RD potrzebował na to `useHeldBusy`,
   D946–D949); czasu zapisu na telefonie nie mierzono. Nowa akcja pieniężna – przez haki z `lib/useTapGuard.ts`.
 
-## Klawiatura (RD `telefon-klawiatura.md`, T5240–T5250) – przed ekranami z polami kwot (Ładownia, Dowództwo)
+## Klawiatura (RD `telefon-klawiatura.md`, T5240–T5250) – przed ekranami z polami kwot (Ładownia, Ustawienia)
 - `@capacitor/keyboard` z `resize: none`, jeden hak `useKeyboardInset` (zmienna `--kb-inset`), `visualViewport` jako
   zapas; wtyczka przez `ios/App/CapApp-SPM/Package.swift` + `npx cap sync ios`.
 
@@ -81,4 +81,13 @@ paths:
   przygaszony tekst – kolory „Wyższego kontrastu” w `html[data-phone]` (test `phone-contrast.test.ts`); mała kontrolka
   paska – `data-dense` + `.phone-hit` (`::after` do 44 pt); tekst SVG liczy się z rysunkiem (rozmiar × skala `viewBox`) –
   w `compact` ≥ 11 px; tabela z miesiącami w kolumnach – `data-scroll-end` (otwiera się przy najnowszym, `tableEdges.ts`);
-  nagłówek ekranu na telefonie: stały tylko tytuł / szukanie, reszta w przewijanej treści. E2E `phone-czytelnosc.spec.ts`.
+  nagłówek ekranu na telefonie: stały tylko szukanie / przełącznik miesiąca, reszta w przewijanej treści. E2E
+  `phone-czytelnosc.spec.ts`.
+- **Wygląd 6a (W5, T764–T769):** pasek u góry 44 pt (nazwa budżetu, synchronizacja, „zł”, „+” = szybki wpis,
+  `phone-nav-quick`); duży tytuł `CompactTitle` (`components/PageHeader.tsx`, 28 px) przewija się z ekranem – ekran z własnym
+  przewijaniem (Operacje, Plan) rysuje go w nim, sticky zostaje tylko szukanie / ‹ miesiąc ›. Zakładki: `app/tabs.ts`
+  (Pulpit, Operacje, Plan, Cele, Więcej; ikony 24 px z linią 1,5 px – `strokeWidth = 1.5 × 16 / rozmiar`); Powiadomienia
+  to wiersz „Więcej” (`phone-nav-inbox`), licznik na `phone-nav-more`. Karta (`[data-panel]`) 16 px od krawędzi, kreska
+  1 px, promień 8 px (`phone.css`) – treść karty ma 324 px przy 390 pt (300 przy 375): stała szerokość SVG / siatki
+  (Killzones, Forecast) liczy się z tego, test X-9. Operacje: dni z `app/opsDays.ts` – nagłówek dnia w pierwszym
+  wierszu (wirtualizer liczy operacje, nie dni). Zrzuty: `phone-6a-shots.spec.ts`; E2E `phone-6a.spec.ts`.

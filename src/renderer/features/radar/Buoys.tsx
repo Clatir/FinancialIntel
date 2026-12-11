@@ -54,20 +54,20 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
   // What became of the one-offs long past (RA sp. 4): once per buoys, operations and day – never per row (przegląd 2 N3).
   const pastOf = pastStates(list, transactions, today)
   return (
-    <Panel title={open.length ? `Boje nawigacyjne (${open.length})` : 'Boje nawigacyjne'} name="Boje nawigacyjne" testId="radar-buoys" actions={actions}>
+    <Panel title={open.length ? `Pozycje planowane (${open.length})` : 'Pozycje planowane'} name="Pozycje planowane" testId="radar-buoys" actions={actions}>
       <div className="flex flex-col text-[12px]">
         {!open.length && <Empty>Żadnej boi w najbliższych 90 dniach – dodaj zaplanowany wydatek, wpływ albo termin.</Empty>}
         {open.map((d) => (
           <div key={`${d.scheduled.id}:${d.date}`} className="flex flex-col border-b border-line/60 py-1 last:border-b-0" data-testid="buoy-day" data-name={d.scheduled.name} data-state={d.state} data-focus={`buoy:${d.scheduled.id}`}>
             <div className="flex items-baseline gap-2">
-              <span className="num w-[44px] shrink-0 text-[11px] text-muted">{dm(d.date)}</span>
+              <span className="num w-[44px] shrink-0 text-[12px] text-muted">{dm(d.date)}</span>
               <span className="min-w-0 flex-1 truncate text-fg-strong">{d.scheduled.name}</span>
               {d.scheduled.yearly && <Badge>co roku</Badge>}
-              <span className={cx('text-[11px]', d.state === 'late' ? 'text-accent' : 'text-dim')}>{whenText(d)}</span>
+              <span className={cx('text-[12px]', d.state === 'late' ? 'text-warn' : 'text-dim')}>{whenText(d)}</span>
               <span className={cx('num w-[100px] text-right', d.scheduled.amount != null && d.scheduled.amount > 0 ? 'text-up' : 'text-fg')}>{amountText(d.scheduled)}</span>
             </div>
             {!readOnly && (
-              <div className="flex items-center gap-3 pl-[52px] text-[11.5px]">
+              <div className="flex items-center gap-3 pl-[52px] text-[12px]">
                 {d.scheduled.amount != null && (
                   <button className="text-accent hover:underline" onClick={() => executeDay(d.scheduled, d.date)} title="Zapisz operację z tej boi (dziś) i otwórz ją w Operacjach" data-testid="buoy-execute">
                     Wykonaj teraz
@@ -85,7 +85,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
           </div>
         ))}
         {done.length > 0 && (
-          <details className="pt-1.5 text-[11.5px]" data-testid="buoys-done">
+          <details className="pt-1.5 text-[12px]" data-testid="buoys-done">
             <summary className="cursor-pointer text-muted select-none">Zrobione ostatnio ({done.length})</summary>
             {done.map((d) => (
               <div key={`${d.scheduled.id}:${d.date}`} className="flex items-baseline gap-2 py-0.5" data-testid="buoy-done" data-name={d.scheduled.name}>
@@ -98,7 +98,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
                   </button>
                 )}
                 {d.matched && d.txId && !readOnly && (
-                  <button className="text-muted hover:text-fg-strong" onClick={() => notThis(d.scheduled, d.txId!)} title="Ta operacja to nie ta boja – szukaj dalej" data-testid="buoy-not-this">
+                  <button className="text-muted hover:text-fg-strong" onClick={() => notThis(d.scheduled, d.txId!)} title="Ta operacja to nie ta pozycja – szukaj dalej" data-testid="buoy-not-this">
                     to nie ta
                   </button>
                 )}
@@ -107,8 +107,8 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
           </details>
         )}
         {later.length > 0 && (
-          <details className="pt-1.5 text-[11.5px]" data-testid="buoys-later">
-            <summary className="cursor-pointer text-muted select-none">Pozostałe boje ({later.length})</summary>
+          <details className="pt-1.5 text-[12px]" data-testid="buoys-later">
+            <summary className="cursor-pointer text-muted select-none">Pozostałe pozycje planowane ({later.length})</summary>
             {later.map((s) => {
               const next = nextDayOf(s, today)
               // A one-off long past says what became of it (RA sp. 4): never read as a day ahead.
@@ -119,8 +119,8 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
                     <span className="num w-[70px] shrink-0 text-dim">{next ? plDate(next) : plDate(s.date)}</span>
                     <span className="min-w-0 flex-1 truncate">{s.name}</span>
                     {past && (
-                      <span className="text-[11px] text-dim" data-testid="buoy-later-state">
-                        {past === 'done' ? 'zrobiona' : past === 'late' ? 'po terminie' : `minęła bez operacji – po ${LAPSE_DAYS} dniach zniknęła z radaru`}
+                      <span className="text-[12px] text-dim" data-testid="buoy-later-state">
+                        {past === 'done' ? 'zrobiona' : past === 'late' ? 'po terminie' : `minęła bez operacji – po ${LAPSE_DAYS} dniach zniknęła z Nadchodzących`}
                       </span>
                     )}
                     <span className="num text-muted">{amountText(s)}</span>
@@ -144,7 +144,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
 function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
   const [o, setO] = useState(() => formOf(s))
   const save = () => {
-    if (!o.name.trim()) return toast('Nazwij boję.', 'error')
+    if (!o.name.trim()) return toast('Nazwij pozycję.', 'error')
     if (o.kind !== 'term' && !o.amount) return toast('Podaj kwotę albo wybierz „termin”.', 'error')
     patchScheduled(s.id, {
       name: o.name.trim().slice(0, 80),
@@ -160,18 +160,18 @@ function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
     onDone()
   }
   return (
-    <div className="mt-1 flex flex-col gap-1.5 border border-line bg-raised p-2" data-testid="buoy-editor">
+    <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-line bg-raised p-2" data-testid="buoy-editor">
       <BuoyFields o={o} set={(p) => setO((x) => ({ ...x, ...p }))} />
       <div className="flex items-center gap-2">
-        <button className="btn btn-accent h-[24px]" onClick={save} data-testid="buoy-update">
+        <button className="btn btn-accent" onClick={save} data-testid="buoy-update">
           Zapisz
         </button>
-        <button className="btn h-[24px]" onClick={onDone}>
+        <button className="btn" onClick={onDone}>
           Anuluj
         </button>
         <span className="flex-1" />
-        <button className="text-[11.5px] text-muted hover:text-fg-strong" onClick={() => void deleteScheduled(s).then((ok) => ok && onDone())} data-testid="buoy-delete">
-          usuń boję
+        <button className="text-[12px] text-muted hover:text-fg-strong" onClick={() => void deleteScheduled(s).then((ok) => ok && onDone())} data-testid="buoy-delete">
+          usuń pozycję
         </button>
       </div>
     </div>
@@ -195,37 +195,37 @@ function BuoyFields({ o, set }: { o: Form; set: (p: Partial<Form>) => void }) {
         aria-label="Rodzaj boi"
       />
       <Field label="Nazwa" labelWidth={110}>
-        <input className="input h-[24px] w-full" value={o.name} maxLength={80} onChange={(e) => set({ name: e.currentTarget.value })} placeholder={o.kind === 'term' ? 'np. Wymiana dowodu' : o.kind === 'in' ? 'np. Zwrot PIT-37' : 'np. Wesele Kasi'} data-testid="buoy-name" />
+        <input className="input w-full" value={o.name} maxLength={80} onChange={(e) => set({ name: e.currentTarget.value })} placeholder={o.kind === 'term' ? 'np. Wymiana dowodu' : o.kind === 'in' ? 'np. Zwrot PIT-37' : 'np. Wesele Kasi'} data-testid="buoy-name" />
         <LimitHint length={o.name.length} max={80} />
       </Field>
       <Field label="Dzień" labelWidth={110}>
         <div className="flex items-center gap-3">
-          <DateField className="h-[24px] w-[100px]" value={o.date} onChange={(date) => set({ date })} aria-label="Dzień boi" data-testid="buoy-date" />
+          <DateField className="w-[100px]" value={o.date} onChange={(date) => set({ date })} aria-label="Dzień boi" data-testid="buoy-date" />
           <Toggle checked={o.yearly} onChange={(yearly) => set({ yearly })} label="co roku" data-testid="buoy-yearly" />
         </div>
       </Field>
       {o.kind !== 'term' && (
         <Field label="Kwota i konto" labelWidth={110}>
           <div className="flex gap-2">
-            <AmountField className="h-[24px] w-[110px]" value={o.amount} allowEmpty onChange={(amount) => set({ amount })} aria-label="Kwota boi" data-testid="buoy-amount" />
-            <AccountSelect className="h-[24px]" value={o.accountId} none="konto dowolne" onChange={(accountId) => set({ accountId })} aria-label="Konto boi" data-testid="buoy-account" />
+            <AmountField className="w-[110px]" value={o.amount} allowEmpty onChange={(amount) => set({ amount })} aria-label="Kwota boi" data-testid="buoy-amount" />
+            <AccountSelect value={o.accountId} none="konto dowolne" onChange={(accountId) => set({ accountId })} aria-label="Konto boi" data-testid="buoy-account" />
           </div>
         </Field>
       )}
       {o.kind === 'out' && (
         <Field label="Kategoria" labelWidth={110}>
-          <CategorySelect className="h-[24px] w-full" value={o.categoryId} onChange={(categoryId) => set({ categoryId })} aria-label="Kategoria boi" />
+          <CategorySelect className="w-full" value={o.categoryId} onChange={(categoryId) => set({ categoryId })} aria-label="Kategoria boi" />
         </Field>
       )}
       {o.kind !== 'term' && (
         <Field label="Kontrahent" labelWidth={110} hint="Jak w wyciągu – operacja z banku dopasuje się łatwiej (kwota i ±3 dni).">
-          <input className="input h-[24px] w-full" value={o.counterparty} maxLength={300} onChange={(e) => set({ counterparty: e.currentTarget.value })} data-testid="buoy-counterparty" />
+          <input className="input w-full" value={o.counterparty} maxLength={300} onChange={(e) => set({ counterparty: e.currentTarget.value })} data-testid="buoy-counterparty" />
           <LimitHint length={o.counterparty.length} max={300} />
         </Field>
       )}
-      <Field label="Przypomnij" labelWidth={110} hint="Dni przed terminem, po przecinku (odprawa i powiadomienia).">
+      <Field label="Przypomnij" labelWidth={110} hint="Dni przed terminem, po przecinku (podsumowanie dnia i powiadomienia).">
         <input
-          className="input h-[24px] w-[90px]"
+          className="input w-[90px]"
           value={remind}
           onChange={(e) => setRemind(e.currentTarget.value)}
           onBlur={() => {
@@ -249,7 +249,7 @@ export function NewBuoyPanel({ today: day, onDone }: { today: string; onDone: ()
   // Kept while another screen is looked at (N36).
   const [o, setO, clear] = useDraft<Form>('radar:newBuoy', blank)
   const save = () => {
-    if (!o.name.trim()) return toast('Nazwij boję (np. „Wesele Kasi”).', 'error')
+    if (!o.name.trim()) return toast('Nazwij pozycję (np. „Wesele Kasi”).', 'error')
     if (o.kind !== 'term' && !o.amount) return toast('Podaj kwotę albo wybierz „Termin bez kwoty”.', 'error')
     const made = addScheduled({ ...o, amount: o.kind === 'term' ? null : o.amount, direction: o.kind === 'in' ? 'in' : 'out', categoryId: o.kind === 'out' ? o.categoryId : null })
     if (made) {
@@ -258,11 +258,11 @@ export function NewBuoyPanel({ today: day, onDone }: { today: string; onDone: ()
     }
   }
   return (
-    <Panel title="Nowa boja" testId="radar-new-buoy">
+    <Panel title="Nowa pozycja planowana" testId="radar-new-buoy">
       <div className="flex flex-col gap-2 text-[12px]">
         <BuoyFields o={o} set={(p) => setO((x) => ({ ...x, ...p }))} />
-        <button className="btn btn-accent h-[26px] self-start" onClick={save} data-testid="buoy-save">
-          Dodaj boję
+        <button className="btn btn-accent self-start" onClick={save} data-testid="buoy-save">
+          Dodaj pozycję
         </button>
       </div>
     </Panel>

@@ -5,13 +5,42 @@ paths:
 
 # Okno (renderer)
 
-- Wygląd = ICTTJ (przeniesione z CLAUDE.md 08.11.2026, T527): tokeny z jego `src/renderer/styles/index.css` (tło `#0b0d10`,
-  panel `#111418`, podniesione `#161b21`, linia `#1e232a`, tekst `#c3cbd4` / `#e8edf2`, przygaszony `#7a838e`, akcent
-  `#e8a33d`, plus `#2ebd85`, minus `#f6465d`); liczby `.num` (JetBrains Mono, cyfry tabelaryczne); jeden akcent; zieleń /
-  czerwień tylko dla kwot na plus / minus; bez gradientów i cieni; panele z nagłówkiem, linie 1 px; animacje 120–160 ms
-  (zdarzenia: dokowanie, awans, „miesiąc na plus” – dłużej, ale bez efekciarstwa).
+- Wygląd 6a (D116, od 1.25.0; W1 – T740–T747): tokeny jasny / ciemny w jednej tabeli `@shared/theme` (`THEME_TOKENS`),
+  te same wartości w `styles/index.css` (`@theme static` – jasny, `:root[data-theme='dark']` – ciemny; zgodność pilnuje
+  `w1-theme.test.ts`). Klasy bez zmian nazw (`bg-panel`, `text-muted`, `text-up`…) plus `tint`, `side`, `selected`,
+  `on-accent` (tekst na `bg-accent`). Tryb (D114): `data-theme` na `html` z `prefs.theme` komputera („Systemowy” według
+  systemu) – `installLook` przed pierwszym `render()`; proces główny ustawia `nativeTheme.themeSource` i tło okien.
+  Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`, zmiana
+  trybu – `applyOptions`, bez rysowania od nowa); hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście.
+  Inter 400 / 600 (bez 500 – `font-semibold`), liczby `.num` z cyframi tabelarycznymi; bez gradientów i cieni; fokus
+  2 px akcentem z odstępem 2 px; promienie 8 px (przyciski, pola), 6 px (`chip`), 4 px (`kbd`); animacje ≤ 160 ms.
+  Kontrast tekstu ≥ 4,5 : 1 na każdej powierzchni w obu trybach (test). E2E: Playwright emuluje „light” – „Systemowy”
+  w teście to jasny, chyba że `page.emulateMedia({ colorScheme: null })`.
 - Nawigacja: menu boczne (D44, inaczej niż pasek u góry w ICTTJ); reszta komponentów jak ICTTJ (`components/`).
-- Metafora zawsze z prawdziwą nazwą i kwotą obok („Osłony · bufor 8 640 zł”).
+  Skorupa 6a (W2, T748–T751): menu 224 px na `bg-side`, wiersze 32 px bez podtytułów (podtytuł i skrót w `title`), Import pod
+  kreską z Powiadomieniami, Synchronizacją, Ustawieniami i ICTTJ; na dole stan zapisu (`save-state`) i menu „Folder
+  i synchronizacja” (`account-menu`: `data-dir`, szybki wpis, skróty). Nagłówek ekranu – tylko `PageHeader` (`app/PageBar.tsx`
+  wypełnia go dla każdej trasy): tytuł 20 px, data i „dzień N z M”, ‹ miesiąc › (`store/pageHeader.ts` `useHeaderMonth` albo
+  okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`header-new-operation`); ekran nie rysuje własnego
+  `<h1>`. Panele: karta z linią i promieniem 8 px, odstęp 24 px (siatki `data-columns` z bokami 32 px). Ostrzeżenie –
+  `warn`, nigdy akcent (akcent = wpływ, wybór, główny przycisk).
+- Ekrany 6a (W3, T752–T757): **Pulpit** – pas „Na dziś zostało” (`DayStrip`, `bg-tint`, liczba 32 px; `bridge-energy`, `bridge-month-today`),
+  `MonthBar`, koperty jako kafle (`EnvelopeBars`: reszta z limitu, pasek 4 px bez znaczników, „+X zł ponad tempo” w `warn`),
+  kolumna „Do zrobienia (N)” (panel o nazwie `Podsumowanie dnia`), Stan budżetu, Konta; tytułu i „Nowa operacja” ekran nie rysuje.
+  **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia
+  (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca
+  – tylko pasek, `header-month-*`), lista nadal wirtualna (wiersz 45 px, `ROW`), kolumny w kolejności 6a (kategoria przed kontem),
+  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). **Plan miesiąca** –
+  miesiąc w pasku przez `useHeaderMonth` (telefon, bez paska, zostaje przy własnym przełączniku `month-prev` / `month-next`),
+  podpowiedź `month-cover-hint` otwiera to samo okno „Pokryj…” co koperta. Kontrolki 32 px (bez `h-[22px]` / `h-[24px]` / `h-[26px]`),
+  teksty 12 / 13 / 14 px, bez wersalików; ostrzeżenia w `warn`, przekroczenia w `down`.
+- Pozostałe ekrany (W4, T758–T763): bez własnego tytułu – narzędzia dawnego wiersza tytułu (zakładki, okres, „ostatni import”)
+  w pasku treści `px-8 pb-4` pod nagłówkiem; elementy poza panelami `px-8`, siatki `Columns` bez własnego `px-4`; kontrolki
+  32 px (bez `h-[22px]`…), tekst nie mniejszy niż 12 px, ramki ostrzeżeń i informacji `rounded-lg`, informacja `bg-tint border-line`;
+  kolor stanu: `warn` ostrzeżenie, `down` błąd i przekroczenie, akcent tylko wpływ / wybór / akcja; zasłona okna – `scrim`;
+  zakładki ekranu jak „Wszystkie / Do uzupełnienia” (`bg-selected` z białą pigułką); długa tabela w panelu chowa kolumny
+  kontenerowym `@[640px]:` zamiast ściskać nazwę.
+- Zwykłe nazwy pojęć (D113, D117; tabela w `docs/specyfikacja.md`, „Nazwy”) – bez metafor gry i terminów ICT; pilnuje `tests/unit/no-game-words.test.ts`.
 - Nowy wpis jest szkicem do pierwszej edycji; opuszczenie ekranu nigdy nie gubi zmian. Sklepy w `store/` (zustand,
   autozapis jak ICTTJ), ekrany w `features/<ekran>/`.
 
@@ -91,5 +120,5 @@ paths:
   liczebniki `countLabel` / `salariesText`, imiesłów zgodny z rzeczownikiem. Kody decyzji (D…, T…, B…, F…, AF-…) i „spec”
   tylko w komentarzach (`tests/unit/ui-no-codes.test.ts` pada na każdym w tekście); numer wersji („przed 1.7.0”) też –
   tekst mówi, co się zmieniło („zapisany dawniej …”, UX-67). Błąd systemu, JSON, ZIP i zod
-  przechodzi przez `plainError` (`errorMessage` w oknie robi to sam); nowy termin ICT – do `ICT_GLOSSARY`, nowa linia
+  przechodzi przez `plainError` (`errorMessage` w oknie robi to sam); nowe pojęcie – do `GLOSSARY` (zwykła nazwa, D117), nowa linia
   Stanu okrętu – dymek z `glossaryOf`.

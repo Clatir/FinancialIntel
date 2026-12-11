@@ -33,11 +33,13 @@ test('Z3: Alt+← / Alt+→ bez duplikatów, skróty nie działają nad oknem, t
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('shortcuts')).toHaveCount(0)
 
-    // UX-43: the bottom items of the menu have the shortcut in the tooltip only.
+    // UX-43: the items of the menu have the shortcut in the tooltip only.
     await expect(page.getByTestId('nav-sync')).toHaveAttribute('title', 'Synchronizacja (Ctrl+Shift+Y)')
     await expect(page.getByTestId('nav-sync')).not.toContainText('Ctrl')
     await expect(page.getByTestId('nav-settings')).not.toContainText('Ctrl')
-    await expect(page.getByTestId('nav-operations')).toContainText('Ctrl+2')
+    // 6a: no subtitles and no shortcuts in the rows – both are in the tooltip.
+    await expect(page.getByTestId('nav-operations')).toHaveAttribute('title', 'Operacje – wydatki i wpływy (Ctrl+2)')
+    await expect(page.getByTestId('nav-operations')).not.toContainText('Ctrl')
 
     // UX-10: a toast stays longer than 3.2 s and a click closes it.
     await page.keyboard.press('Control+s')

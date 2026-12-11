@@ -1,7 +1,8 @@
 // adapted from ICTTJ src/renderer/app/App.tsx @ 84a8339
+import { budgetNameOf } from '@shared/schema'
 import { useEffect, type ReactNode } from 'react'
 import { boot, saveNow, useData } from '../store/data'
-import { goBack, goForward, navigate, setPalette, useUi, type Route } from '../store/ui'
+import { goBack, goForward, navigate, setPalette, toast, useUi, type Route } from '../store/ui'
 import { KEYS, pageKeys } from '../components/shortcuts'
 import { initUpdates } from '../store/update'
 import { initBankFiles } from '../store/bankFiles'
@@ -25,27 +26,26 @@ import { StarMapPage } from '../features/starmap/StarMapPage'
 import { RadarPage } from '../features/radar/RadarPage'
 import { useIctjGoalSync } from '../features/starmap/sync'
 import { useHouseholdSinceSeed } from '../features/household/actions'
-import { CommandPage } from '../features/command/CommandPage'
 import { IntelPage } from '../features/intel/IntelPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { InboxPage } from '../features/inbox/InboxPage'
 import { useInboxCountHost } from '../features/inbox/state'
-import { GameCelebrations } from '../features/command/Celebration'
-import { FreezeQuestion } from '../features/command/FreezeQuestion'
-import { useGameAdvance, useGameCelebrations } from '../store/game'
 import { DockingDialog } from '../features/dock/DockingDialog'
 import { initIctj, openIctj } from '../store/ictj'
 import { noticeReplacedShortcut, toggleHideAmounts, useMachine } from '../store/machine'
 import { initQuickHost } from '../store/quickHost'
 import { initNotifier } from '../store/notifier'
 import { useFleet } from '../store/fleet'
-import { api } from '../lib/api'
+import { api, errorMessage } from '../lib/api'
 import { plnText, setAmountsHidden } from '../components/fields'
 import { capNote } from '@shared/calc/why'
+import { shortcutLabel } from '@shared/machine'
 import { Toasts } from '../components/Toasts'
-import { IconExternal, IconGear, IconInbox, IconSync } from '../components/icons'
-import { cx } from '../components/ui'
+import { IconChevronDown, IconExternal, IconInbox, IconSliders, IconSync } from '../components/icons'
+import { Kbd, cx } from '../components/ui'
+import { Popover } from '../components/Popover'
 import { PageBar } from './PageBar'
+import { SaveIndicator } from './SaveIndicator'
 import { Banners } from './Banners'
 import { ErrorBoundary } from './ErrorBoundary'
 import { WindowBoundary } from './WindowBoundary'
@@ -152,7 +152,6 @@ function NavItem({
   icon,
   label,
   sub,
-  keys,
   hint,
   badge,
   testId
@@ -161,78 +160,143 @@ function NavItem({
   onClick: () => void
   icon: ReactNode
   label: string
+  /** What the screen holds – only in the tooltip (6a: no subtitles under the names). */
   sub?: string
-  /** The shortcut written in the row (the screens' Ctrl+digit). */
-  keys?: string
-  /** The shortcut only in the tooltip (UX-43): the bottom rows have no room for it beside their names. */
+  /** The shortcut, only in the tooltip (UX-43). */
   hint?: string
   badge?: number
   testId?: string
 }) {
-  const shortcut = keys ?? hint
+  const named = sub ? `${label} – ${sub}` : label
   return (
     <button
       onClick={onClick}
-      title={shortcut ? `${label} (${shortcut})` : label}
+      title={hint ? `${named} (${hint})` : named}
       data-testid={testId}
       data-badge={badge || undefined}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'relative flex h-[38px] w-full shrink-0 items-center gap-2.5 border-l-2 px-3 text-left transition-colors duration-150',
-        active ? 'border-accent bg-accent-soft text-accent' : 'border-transparent hover:bg-hover hover:text-fg-strong',
-        !active && 'text-fg'
+        'relative flex h-8 w-full shrink-0 items-center gap-2.5 rounded-lg border px-2.5 text-left text-[14px] transition-colors duration-150',
+        active ? 'border-line bg-panel font-semibold text-fg-strong' : 'border-transparent text-fg hover:bg-line/50'
       )}
     >
-      <span className="shrink-0">{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="truncate text-[12.5px]">{label}</span>
-        {sub && <span className={cx('truncate text-[10.5px]', active ? 'text-accent/70' : 'text-dim')}>{sub}</span>}
-      </span>
-      {keys && <span className="num text-[10px] text-dim">{keys}</span>}
-      {badge ? <span className="num min-w-[16px] bg-accent px-1 text-center text-[10px] text-bg">{badge}</span> : null}
+      <span className={cx('shrink-0', active ? 'text-accent' : 'text-muted')}>{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {badge ? <span className="num min-w-[20px] rounded-md bg-accent px-1.5 text-center text-[12px] leading-[20px] font-semibold text-on-accent">{badge}</span> : null}
     </button>
   )
 }
 
-/** The side menu (decision D44): the ship's name, the screens in order, Synchronizacja and Ustawienia at the bottom. */
+/** A row of the foot menu (the data folder, the quick entry, the help): a text and its shortcut. */
+function FootRow({ onClick, children, keys, testId, title }: { onClick: () => void; children: ReactNode; keys?: string; testId: string; title?: string }) {
+  return (
+    <button className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-fg hover:bg-hover" onClick={onClick} title={title} data-testid={testId}>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {keys && <Kbd>{keys}</Kbd>}
+    </button>
+  )
+}
+
+/** The button at the foot of the menu (6a's „Konto i synchronizacja”): the data folder, the quick entry and the help. */
+function FootMenu() {
+  const dataDir = useData((s) => s.status?.dataDir ?? '')
+  const quick = useMachine((s) => s.prefs.quickShortcut)
+  return (
+    <Popover
+      label={
+        <>
+          <span className="min-w-0 flex-1 truncate text-left">Folder i synchronizacja</span>
+          <IconChevronDown size={16} className="shrink-0 text-muted" />
+        </>
+      }
+      title="Folder danych, szybki wpis, skróty klawiszowe"
+      buttonClassName="btn h-9 w-full justify-between bg-panel px-2.5 font-normal"
+      wrapperClassName="w-full"
+      side="up"
+      width={200}
+      testId="account-menu"
+      panelTestId="account-menu-panel"
+    >
+      {(close) => (
+        <>
+          <div className="flex flex-col gap-1 px-1">
+            <span className="text-[12px] text-muted">Folder danych</span>
+            {/* UX-83: the folder opens in the file manager. */}
+            <button
+              className="num min-w-0 text-left text-[12px] break-all text-fg hover:underline"
+              title={dataDir ? `${dataDir} – kliknij, żeby pokazać folder w Eksploratorze` : undefined}
+              onClick={() => void api.showInFolder(null).catch((e) => toast(errorMessage(e), 'error'))}
+              data-testid="data-dir"
+            >
+              {dataDir}
+            </button>
+          </div>
+          <div className="h-px bg-line" />
+          <FootRow
+            onClick={() => {
+              close()
+              void api.quickOpen()
+            }}
+            keys={quick ? shortcutLabel(quick) : undefined}
+            title="Szybki wpis – okno nad wszystkimi"
+            testId="menu-quick"
+          >
+            Szybki wpis
+          </FootRow>
+          <FootRow
+            onClick={() => {
+              close()
+              window.dispatchEvent(new Event('fi:shortcuts'))
+            }}
+            keys="F1"
+            title={`Skróty klawiszowe (${KEYS.help})`}
+            testId="nav-help"
+          >
+            Skróty klawiszowe
+          </FootRow>
+        </>
+      )}
+    </Popover>
+  )
+}
+
+/**
+ * The side menu (6a, decisions D44, D116): 224 px on the `side` ground; the app's name and the budget's at the top, the
+ * screens in order, a line, then Import and the side trips (Powiadomienia, Synchronizacja, Ustawienia, ICTTJ); the
+ * save state and the foot menu at the bottom. Rows of 32 px, no subtitles (they are the tooltips), the shortcuts only
+ * in the tooltips too.
+ */
 function SideMenu({ route }: { route: Route }) {
   const shipName = useData((s) => s.fi?.settings.shipName ?? '')
   const issues = useData((s) => s.conflicts.length + s.problems.filter((p) => p.kind !== 'unknown-file').length)
   const reports = useInboxCountHost()
+  const row = (p: (typeof PAGES)[number]) => (
+    <NavItem key={p.page} active={route.page === p.page} onClick={() => navigate({ page: p.page })} icon={p.icon(16)} label={p.label} sub={p.sub} hint={pageKeys(p.key)} testId={`nav-${p.page}`} />
+  )
   return (
-    <nav className="flex w-[208px] shrink-0 flex-col overflow-y-auto border-r border-line bg-panel [scrollbar-width:none]" data-testid="side-menu">
-      <div className="flex h-[52px] shrink-0 flex-col justify-center border-b border-line px-3">
-        <span className="text-[13px] font-semibold tracking-wide text-fg-strong">Financial Intel</span>
-        <span className="truncate text-[11px] text-muted" data-testid="menu-ship-name">
-          okręt <span className="text-accent">{shipName}</span>
+    <nav className="flex w-[224px] shrink-0 flex-col overflow-y-auto border-r border-line bg-side px-3 pt-5 pb-4 [scrollbar-width:none]" data-testid="side-menu">
+      <div className="flex shrink-0 flex-col px-2.5">
+        <span className="text-[14px] leading-6 font-semibold text-fg-strong">Financial Intel</span>
+        <span className="truncate text-[12px] text-muted" data-testid="menu-ship-name">
+          {budgetNameOf(shipName)}
         </span>
       </div>
-      <div className="flex flex-col py-1">
-        {PAGES.map((p) => (
-          <NavItem
-            key={p.page}
-            active={route.page === p.page}
-            onClick={() => navigate({ page: p.page })}
-            icon={p.icon(16)}
-            label={p.label}
-            sub={p.sub}
-            keys={pageKeys(p.key)}
-            testId={`nav-${p.page}`}
-          />
-        ))}
-      </div>
-      <div className="flex-1" />
-      <div className="flex flex-col border-t border-line py-1">
+      <div className="mt-5 flex flex-col gap-0.5">{PAGES.filter((p) => p.page !== 'import').map(row)}</div>
+      <div className="mx-2.5 my-2.5 h-px shrink-0 bg-line" />
+      <div className="flex flex-col gap-0.5">
+        {PAGES.filter((p) => p.page === 'import').map(row)}
         <NavItem
           active={route.page === 'inbox'}
           onClick={() => navigate({ page: 'inbox' })}
           icon={<IconInbox size={16} />}
-          label="Meldunki"
+          label="Powiadomienia"
           sub="do rozpatrzenia"
           hint={KEYS.inbox}
           badge={reports}
           testId="nav-inbox"
         />
+        <NavItem active={route.page === 'sync'} onClick={() => navigate({ page: 'sync' })} icon={<IconSync size={16} />} label="Synchronizacja" hint={KEYS.sync} badge={issues} testId="nav-sync" />
+        <NavItem active={route.page === 'settings'} onClick={() => navigate({ page: 'settings' })} icon={<IconSliders size={16} />} label="Ustawienia" hint={KEYS.settings} testId="nav-settings" />
         <NavItem
           active={false}
           onClick={() => void openIctj(() => navigate({ page: 'settings', tab: 'ictj' }))}
@@ -241,16 +305,13 @@ function SideMenu({ route }: { route: Route }) {
           sub="ICT Trade Journal"
           testId="nav-open-ictj"
         />
-        <NavItem active={route.page === 'sync'} onClick={() => navigate({ page: 'sync' })} icon={<IconSync size={16} />} label="Synchronizacja" hint={KEYS.sync} badge={issues} testId="nav-sync" />
-        <NavItem active={route.page === 'settings'} onClick={() => navigate({ page: 'settings' })} icon={<IconGear size={16} />} label="Ustawienia" hint={KEYS.settings} testId="nav-settings" />
-        <button
-          className="mx-3 my-1.5 flex h-[22px] items-center justify-center border border-line-strong text-[11px] text-muted hover:text-fg-strong"
-          title={`Skróty klawiszowe (${KEYS.help})`}
-          onClick={() => window.dispatchEvent(new Event('fi:shortcuts'))}
-          data-testid="nav-help"
-        >
-          ? skróty
-        </button>
+      </div>
+      <div className="min-h-4 flex-1" />
+      <div className="flex shrink-0 flex-col gap-2.5 pt-4">
+        <span className="px-2.5">
+          <SaveIndicator />
+        </span>
+        <FootMenu />
       </div>
     </nav>
   )
@@ -268,10 +329,10 @@ function Page({ route }: { route: Route }) {
   if (route.page === 'bridge') return <BridgePage />
   if (route.page === 'starmap') return <StarMapPage />
   if (route.page === 'radar') return <RadarPage />
-  if (route.page === 'command') return <CommandPage />
   if (route.page === 'intel') return <IntelPage />
   if (route.page === 'reports') return <ReportsPage />
-  return null
+  // A screen this version does not have (Dowództwo's route – B3, T728): Pulpit, never an empty window.
+  return <BridgePage />
 }
 
 /** Today's energy in the tray's tooltip (masked with the amounts). */
@@ -282,7 +343,7 @@ function TrayStatus() {
   // energy and why (AP-13, T371).
   const d = fleet?.daily
   const text = d
-    ? `Energia dziś: ${plnText(d.energy)} zł${d.cap ? ` (${capNote(d.cap, (g) => `${plnText(g)} zł`)})` : d.spentToday ? ` (przydział ${plnText(d.allowance)} − dziś ${plnText(d.spentToday)})` : ''}`
+    ? `Na dziś: ${plnText(d.energy)} zł${d.cap ? ` (${capNote(d.cap, (g) => `${plnText(g)} zł`)})` : d.spentToday ? ` (przydział ${plnText(d.allowance)} − dziś ${plnText(d.spentToday)})` : ''}`
     : null
   useEffect(() => {
     void api.setTrayStatus(text)
@@ -291,14 +352,12 @@ function TrayStatus() {
 }
 
 /**
- * The work in the background (the game's days, the ICTTJ goals, the household's start, the celebrations): its own
- * component – a change of the records renders it, never the whole window (W5).
+ * The work in the background (the ICTTJ goals, the household's start): its own component – a change of the records
+ * renders it, never the whole window (W5). The game freezes no day any more (B3, T715, T729): its files stay as they are.
  */
 function Background() {
   useIctjGoalSync()
   useHouseholdSinceSeed()
-  useGameAdvance()
-  useGameCelebrations()
   return null
 }
 
@@ -366,13 +425,6 @@ function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) 
       </WindowBoundary>
       <WindowBoundary {...WINDOW_GUARDS.docking}>
         <DockingDialog />
-      </WindowBoundary>
-      <WindowBoundary {...WINDOW_GUARDS.celebration}>
-        <GameCelebrations />
-      </WindowBoundary>
-      {/* Days without the bank's data due to freeze (AP-14): asked before they freeze. */}
-      <WindowBoundary {...WINDOW_GUARDS.freeze}>
-        <FreezeQuestion />
       </WindowBoundary>
       <WindowBoundary {...WINDOW_GUARDS.tray}>
         <TrayStatus />

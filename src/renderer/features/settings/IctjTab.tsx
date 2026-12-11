@@ -65,45 +65,45 @@ export function IctjTab() {
           {snap.message && <p className="text-muted">{snap.message}</p>}
           {snap.status === 'ok' && (
             <p className="text-muted" data-testid="ictj-counts">
-              Wypłaty: {withdrawals}, zwroty do masy: {snap.entries.length - withdrawals}, scenariusze prognozy: {snap.forecasts.length}.
+              Wypłaty: {withdrawals}, dopłaty do konta maklerskiego: {snap.entries.length - withdrawals}, scenariusze prognozy: {snap.forecasts.length}.
             </p>
           )}
           {snap.warnings.map((w) => (
-            <p key={w} className="text-accent">
+            <p key={w} className="text-warn">
               {w}
             </p>
           ))}
           {suggested && suggested !== snap.dir && (
-            <div className="flex items-center gap-2 border border-accent/40 bg-accent-soft px-2 py-1.5">
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-tint px-2 py-1.5">
               <span className="min-w-0 flex-1">
                 ICTTJ na tym komputerze używa folderu <span className="num text-fg-strong">{suggested}</span>
               </span>
-              <button className="btn btn-accent h-[24px]" onClick={() => void setIctjDir(suggested)} data-testid="ictj-use-suggested">
+              <button className="btn btn-accent" onClick={() => void setIctjDir(suggested)} data-testid="ictj-use-suggested">
                 Użyj tego folderu
               </button>
             </div>
           )}
           <div className="flex gap-2">
-            <button className="btn h-[26px]" onClick={() => void pick()} data-testid="ictj-pick">
+            <button className="btn" onClick={() => void pick()} data-testid="ictj-pick">
               Wskaż folder…
             </button>
             {snap.dir && (
-              <button className="btn h-[26px]" onClick={() => void setIctjDir(null)} data-testid="ictj-off">
+              <button className="btn" onClick={() => void setIctjDir(null)} data-testid="ictj-off">
                 Nie czytaj ICTTJ na tym komputerze
               </button>
             )}
           </div>
-          <p className="text-[11.5px] text-dim">
-            Ustawienie tego komputera. FI czyta tylko wypłaty (z pulą) i zwroty do masy oraz cele prognoz – nic tam nie zapisuje, a w ICTTJ nic się nie
-            zmienia. Każda wypłata dokuje najwyżej raz, także z drugiego komputera.
+          <p className="text-[12px] text-dim">
+            Ustawienie tego komputera. FI czyta tylko wypłaty (z pulą) i dopłaty do konta maklerskiego oraz cele prognoz – nic tam nie zapisuje, a w ICTTJ nic się nie
+            zmienia. Każdą wypłatę dzielisz najwyżej raz, także z drugiego komputera.
           </p>
         </div>
       </Panel>
       <Panel title="Cele z prognozy ICTTJ">
         <div className="flex flex-col gap-2 text-[12px]">
-          <Field label="Scenariusz" labelWidth={120} hint="Jego cele są układami gwiezdnymi okrętu (tylko do odczytu). Wspólne dla wszystkich komputerów.">
+          <Field label="Scenariusz" labelWidth={120} hint="Jego cele są na ekranie Cele (tylko do odczytu). Wspólne dla wszystkich komputerów.">
             <select
-              className="input h-[26px] w-[320px]"
+              className="input w-[320px]"
               value={pending ?? forecastId ?? ''}
               disabled={readOnly}
               onChange={(e) => {
@@ -125,14 +125,14 @@ export function IctjTab() {
             </select>
           </Field>
           {pending && current && (
-            <div className="flex flex-col gap-2 border border-accent/40 bg-accent-soft px-2 py-1.5" data-testid="ictj-forecast-confirm">
+            <div className="flex flex-col gap-2 rounded-lg border border-line bg-tint px-2 py-1.5" data-testid="ictj-forecast-confirm">
               <span>
-                Cele scenariusza „{current.name}” zostaną zarchiwizowane: ich środki zostają w nich (przeniesiesz je na Mapie gwiezdnej), a nowe pieniądze
+                Cele scenariusza „{current.name}” zostaną zarchiwizowane: ich środki zostają w nich (przeniesiesz je w Celach), a nowe pieniądze
                 trafią do celów scenariusza „{snap.forecasts.find((f) => f.id === pending)?.name ?? '—'}”.
               </span>
               <span className="flex gap-2">
                 <button
-                  className="btn btn-accent h-[24px]"
+                  className="btn btn-accent"
                   onClick={() => {
                     chooseForecast(pending)
                     setPending(null)
@@ -141,16 +141,16 @@ export function IctjTab() {
                 >
                   Zmień scenariusz
                 </button>
-                <button className="btn h-[24px]" onClick={() => setPending(null)}>
+                <button className="btn" onClick={() => setPending(null)}>
                   Anuluj
                 </button>
               </span>
             </div>
           )}
-          {forecastId && snap.status === 'ok' && !current && <p className="text-accent">Wybranego scenariusza nie ma w folderze ICTTJ – cele zostają, jakie były, dopóki nie wybierzesz innego.</p>}
+          {forecastId && snap.status === 'ok' && !current && <p className="text-warn">Wybranego scenariusza nie ma w folderze ICTTJ – cele zostają, jakie były, dopóki nie wybierzesz innego.</p>}
           {current && current.currency !== 'PLN' && (
-            <p className="text-accent" data-testid="ictj-currency">
-              Scenariusz „{current.name}” jest w {current.currency}: FI liczy tylko w PLN, więc jego cele są na Mapie gwiezdnej bez kwoty. Wybierz scenariusz w PLN
+            <p className="text-warn" data-testid="ictj-currency">
+              Scenariusz „{current.name}” jest w {current.currency}: FI liczy tylko w PLN, więc jego cele są w Celach bez kwoty. Wybierz scenariusz w PLN
               albo dodaj własne cele.
             </p>
           )}
@@ -168,19 +168,19 @@ export function IctjTab() {
             )}
           </p>
           <div className="flex gap-2">
-            <button className="btn h-[26px]" onClick={() => void pickExe('pick')} data-testid="ictj-pick-exe">
+            <button className="btn" onClick={() => void pickExe('pick')} data-testid="ictj-pick-exe">
               Wskaż plik .exe…
             </button>
             {program?.source === 'chosen' && (
-              <button className="btn h-[26px]" onClick={() => void pickExe('clear')}>
+              <button className="btn" onClick={() => void pickExe('clear')}>
                 Zapomnij wybór
               </button>
             )}
-            <button className="btn h-[26px]" onClick={() => void openIctj(() => navigate({ page: 'settings', tab: 'ictj' }))} disabled={!program?.exe} data-testid="ictj-open">
+            <button className="btn" onClick={() => void openIctj(() => navigate({ page: 'settings', tab: 'ictj' }))} disabled={!program?.exe} data-testid="ictj-open">
               Otwórz ICTTJ
             </button>
           </div>
-          <p className="text-[11.5px] text-dim">Przycisk „Otwórz ICTTJ” jest też w menu bocznym. Ustawienie tego komputera.</p>
+          <p className="text-[12px] text-dim">Przycisk „Otwórz ICTTJ” jest też w menu bocznym. Ustawienie tego komputera.</p>
         </div>
       </Panel>
     </>

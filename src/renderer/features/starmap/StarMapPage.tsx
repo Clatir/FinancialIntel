@@ -69,7 +69,7 @@ export function StarMapPage() {
   // The goal whose money is being moved (C2, B30): archiving it, or an archived one.
   const [moving, setMoving] = useState<{ goal: Goal; archive: boolean } | null>(null)
   const archiveOrAsk = (g: Goal) => ((amounts.get(g.id) ?? 0) > 0 ? setMoving({ goal: g, archive: true }) : archiveGoal(g, true))
-  // Draw on Liquidity (D73, ICT): the first goal not reached yet – where the next delivery for the goals flows.
+  // The next goal to fund (D73, D117): the first goal not reached yet – where the next inflow for the goals goes.
   const open = (g: Goal) => g.target > 0 && (amounts.get(g.id) ?? 0) < g.target
   const dol = active.find(open)?.id ?? null
   // A payout of the pool Cele fills the ICTTJ goals first (N42, D72): its own mark when it goes elsewhere.
@@ -82,33 +82,29 @@ export function StarMapPage() {
   const inArchived = archived.reduce((n, g) => n + (amounts.get(g.id) ?? 0), 0)
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="page-starmap">
-      <div className={cx('flex shrink-0 items-center gap-3 border-b border-line px-4 py-2', compact && 'flex-wrap gap-y-0.5')}>
-        <h1 className="text-[15px] font-medium text-fg-strong">Mapa gwiezdna</h1>
-        <span className="text-[12px] text-muted">cele – układy gwiezdne</span>
-        <span className={compact ? 'basis-full' : 'flex-1'} />
-        <span className="text-[12px] text-muted">
-          w celach <span className="num text-fg-strong" data-testid="starmap-total">{zl(total)}</span>
-          {inArchived > 0 && <span className="text-dim"> (w tym zarchiwizowane {zl(inArchived)})</span>}
-          {/* ICTTJ payouts not docked yet (AP-12, MG sp. 1): in the goals by their pool already – said apart. */}
-          {fleet.toDock.goals > 0 && (
-            <span className="text-dim" title="Wypłaty z ICTTJ sparowane z bankiem, a jeszcze niezadokowane – liczone według puli wpisu; „Zadokuj” na Mostku potwierdza podział albo go zmienia" data-testid="starmap-to-dock">
-              {' '}
-              (w tym do zadokowania {zl(fleet.toDock.goals)})
-            </span>
-          )}
-        </span>
+    // The phone (6a, T766): the screen scrolls with the window – its large title leaves with it.
+    <div className={cx('flex flex-col', compact ? 'min-h-full' : 'h-full min-h-0')} data-testid="page-starmap">
+      <div className={cx('shrink-0 pb-4 text-[13px] text-muted', compact ? '-mt-3 px-4' : 'px-8')}>
+        w celach <span className="num font-semibold text-fg-strong" data-testid="starmap-total">{zl(total)}</span>
+        {inArchived > 0 && <span className="text-dim"> (w tym zarchiwizowane {zl(inArchived)})</span>}
+        {/* ICTTJ payouts not docked yet (AP-12, MG sp. 1): in the goals by their pool already – said apart. */}
+        {fleet.toDock.goals > 0 && (
+          <span className="text-dim" title="Wypłaty z ICTTJ sparowane z bankiem, a jeszcze niepodzielone – liczone według puli wpisu; „Podziel” na Pulpicie potwierdza podział albo go zmienia" data-testid="starmap-to-dock">
+            {' '}
+            (w tym do podziału {zl(fleet.toDock.goals)})
+          </span>
+        )}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className={compact ? undefined : 'min-h-0 flex-1 overflow-auto'}>
         <Columns id="starmap" tracks={['minmax(460px,2fr)', 'minmax(280px,1fr)']} className="grid min-h-full items-start">
           <div className="flex min-w-0 flex-col">
             <Panel
               title="Kolejność wypełniania"
-              hint={glossaryOf('Mapa gwiezdna')}
+              hint={glossaryOf('Cele')}
               testId="starmap-goals"
               actions={
                 <button
-                  className="btn h-[22px]"
+                  className="btn"
                   aria-expanded={formOpen}
                   disabled={readOnly}
                   onClick={() => {
@@ -162,8 +158,8 @@ export function StarMapPage() {
                       }}
                     />
                   )}
-                  <p className="text-[11px] text-dim">
-                    Nadwyżka ponad pełny kadłub wypełnia cele w tej kolejności{compact ? ' (kolejność zmieniasz strzałkami ↑ ↓ przy celu)' : ''}. Wypłata z puli Cele w ICTTJ idzie najpierw do celów z prognozy ICTTJ, potem do
+                  <p className="text-[12px] text-dim">
+                    Nadwyżka ponad pełny fundusz wypełnia cele w tej kolejności{compact ? ' (kolejność zmieniasz strzałkami ↑ ↓ przy celu)' : ''}. Wypłata z puli Cele w ICTTJ idzie najpierw do celów z prognozy ICTTJ, potem do
                     własnych.
                   </p>
                 </div>
@@ -175,22 +171,22 @@ export function StarMapPage() {
                   {archived.map((g) => (
                     <div key={g.id} className={cx('flex items-baseline gap-2 border-b border-line/60 py-1 last:border-b-0', compact && 'flex-wrap items-center gap-y-0')} data-testid="starmap-archived-row" data-focus={`goal:${g.id}`}>
                       <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                      {g.source === 'ictj' ? <span className="text-[11px] text-dim">poza wybranym scenariuszem ICTTJ</span> : null}
+                      {g.source === 'ictj' ? <span className="text-[12px] text-dim">poza wybranym scenariuszem ICTTJ</span> : null}
                       <span className="num text-muted">{zl(amounts.get(g.id) ?? 0)}</span>
                       {(amounts.get(g.id) ?? 0) > 0 && !readOnly && !goalEntries[g.id]?.readOnly && (
-                        <button className="text-[11.5px] text-accent hover:underline" onClick={() => setMoving({ goal: g, archive: false })} data-testid="starmap-archived-move">
+                        <button className="text-[12px] text-accent hover:underline" onClick={() => setMoving({ goal: g, archive: false })} data-testid="starmap-archived-move">
                           przenieś środki
                         </button>
                       )}
                       {g.source === 'own' && !readOnly && !goalEntries[g.id]?.readOnly && (
-                        <button className="text-[11.5px] text-accent hover:underline" onClick={() => tap(`goal-restore:${g.id}`, () => archiveGoal(g, false))}>
+                        <button className="text-[12px] text-accent hover:underline" onClick={() => tap(`goal-restore:${g.id}`, () => archiveGoal(g, false))}>
                           przywróć
                         </button>
                       )}
                     </div>
                   ))}
-                  <p className="pt-1 text-[11px] text-dim">
-                    Środki zarchiwizowanego celu zostają w nim, dopóki ich nie przeniesiesz (wydatek z tego celu też je zużywa); nowe dostawy już do niego nie
+                  <p className="pt-1 text-[12px] text-dim">
+                    Środki zarchiwizowanego celu zostają w nim, dopóki ich nie przeniesiesz (wydatek z tego celu też je zużywa); nowe wpływy z XTB już do niego nie
                     trafiają.
                   </p>
                 </div>
@@ -204,7 +200,7 @@ export function StarMapPage() {
                 <span className="num text-[16px] text-fg-strong" data-testid="starmap-monthly">
                   {monthly != null ? `${zl(monthly)} / mies.` : '—'}
                 </span>
-                <span className="text-[11.5px] text-muted">
+                <span className="text-[12px] text-muted">
                   {monthly != null
                     ? 'Średnio do celów w ostatnich pełnych miesiącach budżetu (do 6). ETA zakłada to samo tempo.'
                     : 'Za mało historii: ETA pojawi się po pierwszym pełnym miesiącu budżetu.'}
@@ -228,7 +224,7 @@ export function StarMapPage() {
                     <span className="text-fg-strong" data-testid="starmap-scenario">
                       {forecast.name}
                     </span>
-                    <span className="text-[11.5px] text-muted">
+                    <span className="text-[12px] text-muted">
                       {countLabel(forecast.goals.filter((g) => g.enabled).length, 'cel', 'cele', 'celów')}; nazwy i kwoty zmieniasz w ICTTJ.{forecast.currency !== 'PLN' ? ` Scenariusz w ${forecast.currency} – cele bez kwoty w PLN.` : ''}
                     </span>
                   </>
@@ -303,10 +299,10 @@ function GoalMoneyDialog({
       footer={
         <>
           <span className="flex-1" />
-          <button className="btn h-[26px]" onClick={onClose}>
+          <button className="btn" onClick={onClose}>
             Anuluj
           </button>
-          <button className="btn btn-accent h-[26px]" disabled={(!archive && to === 'stay') || (to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount))} onClick={confirm} data-testid="starmap-money-ok">
+          <button className="btn btn-accent" disabled={(!archive && to === 'stay') || (to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount))} onClick={confirm} data-testid="starmap-money-ok">
             {archive ? 'Zarchiwizuj' : 'Przenieś'}
           </button>
         </>
@@ -319,10 +315,10 @@ function GoalMoneyDialog({
         {to !== 'stay' && (
           <label className={cx('flex items-center gap-2', compact && 'flex-wrap')}>
             <span className="text-muted">Kwota do przeniesienia</span>
-            <AmountField className="h-[24px] w-[120px]" value={moveAmount} onChange={setMoveAmount} aria-label="Kwota do przeniesienia" data-testid="starmap-money-amount" />
+            <AmountField className="w-[120px]" value={moveAmount} onChange={setMoveAmount} aria-label="Kwota do przeniesienia" data-testid="starmap-money-amount" />
             <span className="text-muted">zł</span>
             {chosenAmount !== amount && (
-              <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => setMoveAmount(amount)} data-testid="starmap-money-full">
+              <button type="button" className="text-[12px] text-accent hover:underline" onClick={() => setMoveAmount(amount)} data-testid="starmap-money-full">
                 całość ({zl(amount)})
               </button>
             )}
@@ -330,18 +326,18 @@ function GoalMoneyDialog({
         )}
         {/* The button is off for this amount: said why (AP-15, MG.8), not left grey. */}
         {to !== 'stay' && (chosenAmount <= 0 || chosenAmount > amount) && (
-          <p className="text-[11.5px] text-accent" data-testid="starmap-money-error">
+          <p className="text-[12px] text-warn" data-testid="starmap-money-error">
             Podaj kwotę od 0,01 zł do {zl(amount)}.
           </p>
         )}
         <label className="flex items-center gap-2">
           <input type="radio" checked={to === 'shields'} onChange={() => setTo('shields')} data-testid="starmap-money-shields" />
-          do osłon (bufor)
+          do bufora płynności
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" checked={to === 'goal'} disabled={!others.length} onChange={() => setTo('goal')} data-testid="starmap-money-goal" />
           do celu
-          <select className="input h-[24px] min-w-0 flex-1" value={goalTo} disabled={to !== 'goal'} onChange={(e) => setGoalTo(e.currentTarget.value)} aria-label="Cel">
+          <select className="input min-w-0 flex-1" value={goalTo} disabled={to !== 'goal'} onChange={(e) => setGoalTo(e.currentTarget.value)} aria-label="Cel">
             {others.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -350,9 +346,9 @@ function GoalMoneyDialog({
           </select>
         </label>
         {dest && over && (
-          <p className="border-l-2 border-accent pl-2 text-muted" data-testid="starmap-money-over">
+          <p className="border-l-2 border-warn pl-2 text-muted" data-testid="starmap-money-over">
             {over.lacks === 0
-              ? `Cel „${dest.name}” jest już pełny (${zl(destHas)} z ${zl(dest.target)}): wszystko, co przeniesiesz, będzie ponad jego kwotę, a nowe dostawy go ominą.`
+              ? `Cel „${dest.name}” jest już pełny (${zl(destHas)} z ${zl(dest.target)}): wszystko, co przeniesiesz, będzie ponad jego kwotę, a nowe wpływy z XTB go ominą.`
               : `Celowi „${dest.name}” brakuje ${zl(over.lacks)} – reszta (${zl(over.over)}) będzie ponad jego kwotę.`}
             {over.lacks > 0 && (
               <button type="button" className="ml-1.5 text-accent hover:underline" onClick={() => setMoveAmount(over.lacks)} data-testid="starmap-money-lacks">
@@ -430,13 +426,13 @@ function GoalRow({
         </Badge>
       )}
       {dol && (
-        <Badge title="Draw on Liquidity – tu popłynie następna dostawa do celów" data-testid="starmap-dol">
-          DOL
+        <Badge title="Następny cel do zasilenia – tu trafi następny wpływ z XTB do celów" data-testid="starmap-dol">
+          Następny cel do zasilenia
         </Badge>
       )}
       {dolPool && (
         <Badge title="Następna wypłata z puli Cele w ICTTJ trafi najpierw tutaj – do pierwszego niepełnego celu z prognozy ICTTJ" data-testid="starmap-dol-pool">
-          DOL · pula Cele
+          Następny w puli Cele
         </Badge>
       )}
     </>
@@ -460,20 +456,20 @@ function GoalRow({
       data-focus={`goal:${g.id}`}
     >
       <div className="flex items-center gap-2">
-        <span className={cx('num text-[11px] text-dim', compact ? 'w-[22px] text-[12px]' : 'w-[18px] cursor-grab')} title={compact ? undefined : 'Przeciągnij, żeby zmienić kolejność'}>
+        <span className={cx('num text-[12px] text-dim', compact ? 'w-[22px] text-[12px]' : 'w-[18px] cursor-grab')} title={compact ? undefined : 'Przeciągnij, żeby zmienić kolejność'}>
           {index + 1}
         </span>
         {ictj || readOnly ? (
           <span className="min-w-0 flex-1 truncate text-fg-strong">{g.name}</span>
         ) : (
-          <NameInput className="h-[24px] min-w-0 flex-1" value={g.name} maxLength={80} emptyMessage="Cel musi mieć nazwę." onChange={(name) => patchGoal(g.id, { name })} aria-label="Nazwa celu" />
+          <NameInput className="min-w-0 flex-1" value={g.name} maxLength={80} emptyMessage="Cel musi mieć nazwę." onChange={(name) => patchGoal(g.id, { name })} aria-label="Nazwa celu" />
         )}
         {!compact && badges}
         <span className="flex gap-0.5">
-          <button className={cx('btn btn-ghost h-[20px] px-1 text-[11px]', compact && 'border-line-strong text-[18px]')} disabled={readOnly || index === 0} onClick={() => moveUp(g.id)} title="Wyżej" aria-label="Wyżej" data-testid="starmap-up">
+          <button className={cx('btn btn-ghost px-1 text-[12px]', compact && 'border-line-strong text-[18px]')} disabled={readOnly || index === 0} onClick={() => moveUp(g.id)} title="Wyżej" aria-label="Wyżej" data-testid="starmap-up">
             {compact ? '↑' : '▲'}
           </button>
-          <button className={cx('btn btn-ghost h-[20px] px-1 text-[11px]', compact && 'border-line-strong text-[18px]')} disabled={readOnly || index === count - 1} onClick={() => moveDown(g.id)} title="Niżej" aria-label="Niżej" data-testid="starmap-down">
+          <button className={cx('btn btn-ghost px-1 text-[12px]', compact && 'border-line-strong text-[18px]')} disabled={readOnly || index === count - 1} onClick={() => moveDown(g.id)} title="Niżej" aria-label="Niżej" data-testid="starmap-down">
             {compact ? '↓' : '▼'}
           </button>
         </span>
@@ -496,17 +492,17 @@ function GoalRow({
           </span>
         ) : (
           <AmountField
-            className="h-[22px] w-[110px]"
+            className="w-[110px]"
             value={g.target}
             // A goal needs its amount (N48): 0 would drop it from the docking without a word – archive it instead.
-            onChange={(v) => (v != null && v > 0 ? patchGoal(g.id, { target: v }) : toast('Podaj kwotę celu – cel bez kwoty nie dostaje dostaw (zarchiwizuj go, jeśli już niepotrzebny).', 'error'))}
+            onChange={(v) => (v != null && v > 0 ? patchGoal(g.id, { target: v }) : toast('Podaj kwotę celu – cel bez kwoty nie dostaje wpływów z XTB (zarchiwizuj go, jeśli już niepotrzebny).', 'error'))}
             aria-label="Kwota celu"
             data-testid="starmap-target"
           />
         )}
         <span className="flex-1" />
         <span
-          className={cx('whitespace-nowrap text-[11.5px]', late ? 'text-accent' : 'text-muted')}
+          className={cx('whitespace-nowrap text-[12px]', late ? 'text-warn' : 'text-muted')}
           data-testid="starmap-eta"
           data-late={late || undefined}
           title={late ? (eta || pace ? 'Przy obecnym tempie cel będzie po terminie' : 'Termin minął, a cel nie jest pełny') : undefined}
@@ -527,15 +523,15 @@ function GoalRow({
           // A month typed whole, saved on leaving the field (W2): never a save per key.
           <DeadlineField value={g.deadline} onChange={(deadline) => patchGoal(g.id, { deadline })} />
         ) : (
-          g.deadline && <span className="whitespace-nowrap text-[11.5px] text-dim">termin {monthLabel(g.deadline)}</span>
+          g.deadline && <span className="whitespace-nowrap text-[12px] text-dim">termin {monthLabel(g.deadline)}</span>
         )}
         {amount > 0 && !readOnly && (
-          <button className="btn btn-ghost h-[20px] px-1.5 text-[11px]" onClick={onMoveMoney} title="Przenieś część lub całość środków celu bez archiwizacji" data-testid="goal-move-funds">
+          <button className="btn btn-ghost px-1.5 text-[12px]" onClick={onMoveMoney} title="Przenieś część lub całość środków celu bez archiwizacji" data-testid="goal-move-funds">
             przenieś środki
           </button>
         )}
         {!ictj && !readOnly && (
-          <button className="btn btn-ghost h-[20px] px-1.5 text-[11px]" onClick={onArchive} title="Zarchiwizuj cel" data-testid="starmap-archive">
+          <button className="btn btn-ghost px-1.5 text-[12px]" onClick={onArchive} title="Zarchiwizuj cel" data-testid="starmap-archive">
             archiwizuj
           </button>
         )}
@@ -562,13 +558,13 @@ function DeadlineField({ value, onChange }: { value: string | null; onChange: (m
   }, [editing])
   if (!editing)
     return (
-      <button type="button" className="input h-[22px] w-[130px] truncate text-left" onClick={() => setEditing(true)} title="Zmień termin celu (miesiąc, np. 06.2027)" aria-label="Termin celu" data-testid="starmap-deadline">
+      <button type="button" className="input w-[130px] truncate text-left" onClick={() => setEditing(true)} title="Zmień termin celu (miesiąc, np. 06.2027)" aria-label="Termin celu" data-testid="starmap-deadline">
         {value ? monthLabel(value) : <span className="text-dim">termin</span>}
       </button>
     )
   return (
     <span ref={box} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setEditing(false)}>
-      <MonthField className="h-[22px] w-[130px]" value={value} allowEmpty onChange={onChange} placeholder="RRRR-MM" aria-label="Termin celu" data-testid="starmap-deadline-edit" />
+      <MonthField className="w-[130px]" value={value} allowEmpty onChange={onChange} placeholder="RRRR-MM" aria-label="Termin celu" data-testid="starmap-deadline-edit" />
     </span>
   )
 }
@@ -588,14 +584,14 @@ function GoalCourse({ goal: g, amount, pace, month, readOnly }: { goal: Goal; am
   const rate = goalInstallment(need, next, deadline)
   const short = pace != null && rate > pace
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5 text-[11.5px]" data-testid="starmap-need">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5 text-[12px]" data-testid="starmap-need">
       {deadline < next ? (
         <span className="text-muted">
           {deadline < month ? 'termin minął' : 'termin w tym miesiącu'} – brakuje {zl(need)}
         </span>
       ) : (
-        <span className={cx(short ? 'text-accent' : 'text-muted')} title={`${zl(need)} do ${monthGenLabel(deadline)} – ${countLabel(months, 'pensja', 'pensje', 'pensji')} od ${monthGenLabel(next)}`}>
-          kurs przechwycenia: {zl(rate)}/mies. do {deadline.slice(5, 7)}.{deadline.slice(0, 4)}
+        <span className={cx(short ? 'text-warn' : 'text-muted')} title={`${zl(need)} do ${monthGenLabel(deadline)} – ${countLabel(months, 'pensja', 'pensje', 'pensji')} od ${monthGenLabel(next)}`}>
+          wymagana rata: {zl(rate)}/mies. do {deadline.slice(5, 7)}.{deadline.slice(0, 4)}
           {pace != null ? ` · tempo ${zl(pace)}/mies.` : ''}
         </span>
       )}
@@ -604,7 +600,7 @@ function GoalCourse({ goal: g, amount, pace, month, readOnly }: { goal: Goal; am
           checked={rated}
           disabled={readOnly}
           onChange={(on) => tap(`goal-rate:${g.id}`, () => setGoalRate(g.id, on))}
-          label={<span title="Rata z każdej pensji po zbiornikach – tylko gdy osłony i kadłub są pełne na przełomie miesiąca">rata z pensji</span>}
+          label={<span title="Rata z każdej pensji po odkładkach – tylko gdy bufor i fundusz są pełne na przełomie miesiąca">rata z pensji</span>}
           data-testid="starmap-rate"
         />
       )}
@@ -660,19 +656,19 @@ function NewGoal({ readOnly, onDone }: { readOnly: boolean; onDone: () => void }
     })
   const fields = (
     <div className="flex flex-col gap-2 text-[12px]">
-      <input className="input h-[26px]" placeholder="Nazwa, np. Rower" value={name} maxLength={80} disabled={readOnly} onChange={(e) => setName(e.currentTarget.value)} data-testid="starmap-new-name" />
+      <input className="input" placeholder="Nazwa, np. Rower" value={name} maxLength={80} disabled={readOnly} onChange={(e) => setName(e.currentTarget.value)} data-testid="starmap-new-name" />
       <div className={cx('flex items-center gap-2', compact && 'flex-wrap')}>
-        <AmountField className="h-[26px] w-[130px]" value={target} allowEmpty onChange={setTarget} aria-label="Kwota nowego celu" data-testid="starmap-new-target" />
+        <AmountField className="w-[130px]" value={target} allowEmpty onChange={setTarget} aria-label="Kwota nowego celu" data-testid="starmap-new-target" />
         <fieldset disabled={readOnly} className="contents">
-          <MonthField className="h-[26px] w-[150px]" value={deadline || null} allowEmpty placeholder="Termin RRRR-MM" onChange={(m) => setDeadline(m ?? '')} aria-label="Termin nowego celu" data-testid="starmap-new-deadline" />
+          <MonthField className="w-[150px]" value={deadline || null} allowEmpty placeholder="Termin RRRR-MM" onChange={(m) => setDeadline(m ?? '')} aria-label="Termin nowego celu" data-testid="starmap-new-deadline" />
         </fieldset>
       </div>
       {!compact && (
-        <button className="btn btn-accent h-[26px] self-start" disabled={readOnly} onClick={add} data-testid="starmap-new-add">
+        <button className="btn btn-accent self-start" disabled={readOnly} onClick={add} data-testid="starmap-new-add">
           Dodaj cel
         </button>
       )}
-      <p className="text-[11px] text-dim">Nowy cel trafia na koniec listy; kolejność zmienisz {compact ? 'strzałkami ↑ ↓ przy celu' : 'przeciąganiem albo strzałkami'}.</p>
+      <p className="text-[12px] text-dim">Nowy cel trafia na koniec listy; kolejność zmienisz {compact ? 'strzałkami ↑ ↓ przy celu' : 'przeciąganiem albo strzałkami'}.</p>
     </div>
   )
   if (compact)

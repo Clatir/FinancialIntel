@@ -1,7 +1,8 @@
 /**
  * N3 (1.15.7) – one state, every screen (T390–T392): a partial salary this month (AP-13 – today's energy capped by the
  * month's) with last month's rent unpaid (AP-10 – still due): Mostek, Plan miesiąca, odprawa, Ładownia, Radar,
- * Dowództwo and Wywiad (the course's rest of the month from the month's energy, „teraz” = Mostek – AP-18) say the same;
+ * Ustawienia → Rezerwy i limity (Dowództwo before B3) and Wywiad (the course's rest of the month from the month's
+ * energy, „teraz” = Mostek – AP-18) say the same;
  * the hull at 99,4 % of its target counts as full on Mostek and in the course alike (AP-17).
  */
 import { mkdtempSync } from 'node:fs'
@@ -22,7 +23,7 @@ const FUN = '01KDEFCAT00000000000000600'
 const GIFTS = '01KDEFCAT00000000000000900'
 const RENT = '01K9N3J00000000000000000C1'
 
-test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładownia, Radar, Dowództwo i Wywiad mówią to samo', async () => {
+test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładownia, Radar, limity i Wywiad mówią to samo', async () => {
   const { date: today, month } = warsawNow()
   const prev = addMonths(month, -1)
   const start = `${prev}-01`
@@ -49,7 +50,7 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
   try {
     // Mostek: today's energy capped by the month's (0 zł – a partial salary), the range of 2 000 zł over 4 000 zł of costs.
     await expect(page.getByTestId('bridge-energy')).toHaveText('0,00 zł')
-    await expect(page.getByTestId('bridge-energy-cap')).toHaveText('pensja częściowa – energia miesiąca 0,00 zł')
+    await expect(page.getByTestId('bridge-energy-cap')).toHaveText('pensja częściowa – budżet miesiąca 0,00 zł')
     await expect(page.getByTestId('state-range')).toHaveText('0,5 mies.')
     // The briefing: the partial salary and last month's rent – once.
     await expect(page.locator('[data-testid="briefing-item"][data-kind="alarm"]').filter({ hasText: 'Pensja częściowa: brakuje 4 000,00 zł' })).toHaveCount(1)
@@ -58,13 +59,13 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
     const years = prev.slice(0, 4) !== month.slice(0, 4)
     const mon = (m: string) => `${SHORT_MONTHS[Number(m.slice(5, 7)) - 1]}${years ? ` ${m.slice(0, 4)}` : ''}`
     await expect(page.locator('[data-testid="briefing-item"][data-kind="cargo"]')).toHaveText(
-      both ? `Kontener niezaładowany – Czynsz: 2 terminy bez płatności (${mon(prev)}–${mon(month)}), razem 1 600,00 zł.` : `Kontener niezaładowany: Czynsz 800,00 zł – termin ${dm(lateDue)} minął, brak płatności.`
+      both ? `Stała opłata niezapłacona – Czynsz: 2 terminy bez płatności (${mon(prev)}–${mon(month)}), razem 1 600,00 zł.` : `Stała opłata niezapłacona: Czynsz 800,00 zł – termin ${dm(lateDue)} minął, brak płatności.`
     )
 
     // Plan miesiąca: the same energy today.
     await page.getByTestId('nav-month').click()
     await expect(page.getByTestId('month-energy-today')).toHaveText('0,00 zł')
-    await expect(page.getByTestId('month-energy-cap')).toHaveText('pensja częściowa – energia miesiąca 0,00 zł')
+    await expect(page.getByTestId('month-energy-cap')).toHaveText('pensja częściowa – budżet miesiąca 0,00 zł')
 
     // Ładownia: last month's due on the row.
     await page.keyboard.press('Control+5')
@@ -83,18 +84,20 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
       await expect(page.locator('[data-testid="radar-item"][data-kind="fixed"][data-overdue="yes"]')).toHaveCount(1)
     } else await expect(late).toContainText(`po terminie ${daysBetween(lateDue, today)} dni`)
 
-    // Dowództwo: the order says what today's energy is – capped by the month's – and what breaks it (the allowance).
-    await page.keyboard.press('Control+8')
-    await expect(page.getByTestId('command-orders')).toContainText('wydatki dnia ≤ przydział dnia')
-    await expect(page.getByTestId('command-orders-daily')).toContainText('nie więcej niż zostało energii miesiąca')
+    // Ustawienia → Rezerwy i limity (Dowództwo is gone – B3, T731): the daily allowance says what „na dziś” is – capped
+    // by the month's budget – and what a day over it is.
+    await page.keyboard.press('Control+,')
+    await page.getByTestId('settings-tab-layers').click()
+    await expect(page.getByTestId('orders-daily')).toContainText('nie więcej niż zostało budżetu miesiąca')
+    await expect(page.getByTestId('orders-daily')).toContainText('Wydatki dnia ponad przydział – ostrzeżenie')
 
     // Wywiad: „teraz” = Mostek; the month's rest – the envelopes 3 500 zł and the two rents 1 600 zł over the month's
     // energy (0 zł): 2 000 zł from the shields, 3 100 zł lacking; the course starts from it.
     await openIntel(page, 'forecasts')
-    await expect(page.getByTestId('intel-course-rest')).toHaveText('Resztka miesiąca: koperty i opłaty 5 100,00 zł ponad energię miesiąca (pensja częściowa) – z osłon, brakuje 3 100,00 zł.')
+    await expect(page.getByTestId('intel-course-rest')).toHaveText('Resztka miesiąca: koperty i opłaty 5 100,00 zł ponad budżet miesiąca (pensja częściowa) – z bufora, brakuje 3 100,00 zł.')
     const sim = page.getByTestId('intel-maneuver')
-    await expect(sim.getByTestId('maneuver-range').locator('td').nth(1)).toHaveText('0,5 mies. · Zwiadowca')
-    await expect(sim.getByTestId('maneuver-range-rest').locator('td').nth(1)).toHaveText('0,0 mies. · Zwiadowca')
+    await expect(sim.getByTestId('maneuver-range').locator('td').nth(1)).toHaveText('0,5 mies.')
+    await expect(sim.getByTestId('maneuver-range-rest').locator('td').nth(1)).toHaveText('0,0 mies.')
     expect(errors).toEqual([])
   } finally {
     await app.close()
@@ -126,7 +129,7 @@ test('N3: kadłub 99,4 % celu – „liczy się jako pełny” na Mostku i „Ka
     // Before: „Kadłub pełny —” – no income in the course fills the last 100 zł.
     const hull = page.getByTestId('intel-course-hull-full').locator('td')
     for (const i of [1, 2, 3]) await expect(hull.nth(i)).toHaveText('teraz')
-    await expect(page.getByTestId('intel-maneuver').locator('tr').filter({ hasText: 'Kadłub pełny' }).locator('td').nth(1)).toHaveText('teraz')
+    await expect(page.getByTestId('intel-maneuver').locator('tr').filter({ hasText: 'Fundusz pełny' }).locator('td').nth(1)).toHaveText('teraz')
     // The month's energy pays its rest: nothing said over it.
     await expect(page.getByTestId('intel-course-rest')).toHaveCount(0)
     expect(errors).toEqual([])

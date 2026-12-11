@@ -10,6 +10,7 @@ import { warsawNow } from '@shared/calc/dates'
 import { fold } from '@shared/fold'
 import type { Transaction } from '@shared/schema'
 import { AmountField, formatPln } from '../../components/fields'
+import { IconChevronDown } from '../../components/icons'
 import { Popover } from '../../components/Popover'
 import { cx } from '../../components/ui'
 import { api } from '../../lib/api'
@@ -40,6 +41,9 @@ export function extraFilters(f: OperationsFilter): number {
 }
 
 /** The list shows other than a month's operations by date (F18): a view to save – Operacje on a computer and the phone. */
+/** A filter's button (6a): a 32 px button with a chevron; on (`aria-pressed`) – the accent. */
+export const FILTER_BUTTON = 'btn aria-pressed:border-accent/60 aria-pressed:text-accent'
+
 export function viewable(f: OperationsFilter): boolean {
   return f.accounts.length + f.kinds.length + f.categories.length + f.marks.length + extraFilters(f) > 0 || !!f.query || f.period.kind !== 'month' || f.sort !== 'date'
 }
@@ -63,7 +67,7 @@ function Checks({ options, value, onChange, testId }: { options: Array<{ value: 
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
   return (
     <div className="flex flex-col gap-1 border-t border-line pt-1.5 first:border-t-0 first:pt-0" data-testid={testId}>
-      <span className="text-[10.5px] tracking-wide text-muted uppercase">{title}</span>
+      <span className="text-[12px] text-muted">{title}</span>
       {children}
     </div>
   )
@@ -102,7 +106,7 @@ function BrandPicker({ filter }: { filter: OperationsFilter }) {
   const shown = options.filter((o) => filter.brands.includes(o.value) || !q || fold(o.label).includes(q)).slice(0, 60)
   return (
     <>
-      <input className="input h-[24px]" placeholder="szukaj kontrahenta…" value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-testid="operations-more-brand-search" />
+      <input className="input" placeholder="szukaj kontrahenta…" value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-testid="operations-more-brand-search" />
       <Checks options={shown} value={filter.brands} onChange={(brands) => setFilter({ brands })} testId="operations-more-brand" />
     </>
   )
@@ -136,7 +140,7 @@ export function MoreFilters({ filter }: { filter: OperationsFilter }) {
     list.filter((x) => !x.archived || picked.includes(x.id)).map((x) => ({ value: x.id, label: x.archived ? `${x.name} (archiwum)` : x.name }))
   return (
     <Popover
-      buttonClassName="chip"
+      buttonClassName={FILTER_BUTTON}
       pressed={on > 0}
       width={300}
       testId="operations-more"
@@ -144,9 +148,7 @@ export function MoreFilters({ filter }: { filter: OperationsFilter }) {
       label={
         <>
           Więcej filtrów{on ? `: ${on}` : ''}
-          <span className="ml-1 text-[9px] opacity-60" aria-hidden>
-            ▾
-          </span>
+          <IconChevronDown size={14} />
         </>
       }
     >
@@ -167,7 +169,7 @@ export function MoreFilters({ filter }: { filter: OperationsFilter }) {
           <Section title="Kontrahent" testId="operations-more-brands">
             <BrandPicker filter={filter} />
           </Section>
-          <Section title="Ładownia" testId="operations-more-containers">
+          <Section title="Stałe koszty" testId="operations-more-containers">
             <Checks options={containers.filter((c) => !c.archived || filter.containers.includes(c.id)).map((c) => ({ value: c.id, label: c.archived ? `${c.name} (archiwum)` : c.name }))} value={filter.containers} onChange={(v) => setFilter({ containers: v })} testId="operations-more-container" />
           </Section>
           <Section title="Cel" testId="operations-more-goals">
@@ -204,14 +206,14 @@ export function SortHeader({ sort, by, children, className }: { sort: OperationS
   return (
     <button
       type="button"
-      className={cx('flex min-w-0 items-center gap-1 truncate text-left uppercase hover:text-fg-strong', on && 'text-accent', className)}
+      className={cx('flex min-w-0 items-center gap-1 truncate text-left hover:text-fg-strong', on && 'font-semibold text-fg-strong', className)}
       aria-pressed={on}
       title={by === 'date' ? 'Najnowsze najpierw' : by === 'amount' ? 'Największe kwoty najpierw (wydatki i wpływy)' : 'Kontrahenci od A do Z'}
       onClick={() => setFilter({ sort: by })}
       data-testid={`operations-sort-${by}`}
     >
       {children}
-      {on && <span aria-hidden>▾</span>}
+      {on && <IconChevronDown size={12} />}
     </button>
   )
 }
@@ -222,7 +224,7 @@ export function ViewsBar({ filter, active }: { filter: OperationsFilter; active:
   const locked = useFolderLocked()
   if (!views?.length && !active && locked) return null
   return (
-    <div className="flex min-h-[30px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1 text-[11.5px]" data-testid="operations-views">
+    <div className="flex min-h-[30px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1 text-[13px]" data-testid="operations-views">
       <span className="text-muted">Widoki:</span>
       {(views ?? []).map((v) => {
         const shown = isShownView(filter, v)
@@ -244,7 +246,7 @@ export function ViewsBar({ filter, active }: { filter: OperationsFilter; active:
         (active ? (
           <SaveView />
         ) : (
-          <button type="button" className="btn h-[22px] px-1.5" disabled title="Ustaw filtr, aby zapisać widok" data-testid="operations-view-save">
+          <button type="button" className="btn px-1.5" disabled title="Ustaw filtr, aby zapisać widok" data-testid="operations-view-save">
             + Zapisz widok
           </button>
         ))}
@@ -256,7 +258,7 @@ function SaveView() {
   const [name, setName] = useState('')
   const [withPeriod, setWithPeriod] = useState(false)
   return (
-    <Popover buttonClassName="btn h-[22px] px-1.5" width={280} testId="operations-view-save" label="+ Zapisz widok">
+    <Popover buttonClassName="btn px-1.5" width={280} testId="operations-view-save" label="+ Zapisz widok">
       {(close) => (
         <form
           className="flex flex-col gap-2 text-[12px]"
@@ -298,10 +300,10 @@ export function ExportVisible({ rows, view }: { rows: readonly Transaction[]; vi
     )
   return (
     <span className="flex items-center gap-1" title="Operacje widoczne na liście – z jej filtrami i w jej kolejności">
-      <button type="button" className="btn h-[22px] px-1.5" onClick={() => void run(() => api.saveTextFile(`operacje_${day}.csv`, operationsCsv(out()), { name: 'CSV', extensions: ['csv'] }))} data-testid="operations-export-csv">
+      <button type="button" className="btn px-1.5" onClick={() => void run(() => api.saveTextFile(`operacje_${day}.csv`, operationsCsv(out()), { name: 'CSV', extensions: ['csv'] }))} data-testid="operations-export-csv">
         CSV
       </button>
-      <button type="button" className="btn h-[22px] px-1.5" onClick={() => void run(() => api.saveXlsx(`operacje_${day}.xlsx`, [operationsSheet(out()), partsSheet(partRowsOf(rows, fi.settings.categories, fi.settings.accounts, fi.settings.household.members, view, loans))]))} data-testid="operations-export-xlsx">
+      <button type="button" className="btn px-1.5" onClick={() => void run(() => api.saveXlsx(`operacje_${day}.xlsx`, [operationsSheet(out()), partsSheet(partRowsOf(rows, fi.settings.categories, fi.settings.accounts, fi.settings.household.members, view, loans))]))} data-testid="operations-export-xlsx">
         Excel
       </button>
     </span>
@@ -317,7 +319,7 @@ export function ColumnsMenu() {
   const n = hidden.length
   return (
     <Popover
-      buttonClassName="btn h-[22px] px-1.5"
+      buttonClassName="btn px-1.5"
       pressed={n > 0}
       width={230}
       testId="operations-columns"
@@ -325,9 +327,7 @@ export function ColumnsMenu() {
       label={
         <>
           Kolumny{n ? `: ${n} ${plural(n, 'ukryta', 'ukryte', 'ukrytych')}` : ''}
-          <span className="ml-1 text-[9px] opacity-60" aria-hidden>
-            ▾
-          </span>
+          <IconChevronDown size={14} />
         </>
       }
     >
@@ -362,7 +362,7 @@ export function ColumnsMenu() {
               przywróć domyślne
             </button>
           )}
-          <span className="text-[11px] text-dim">Na tym komputerze. Data i kwota zawsze widoczne; eksport CSV / Excel ma wszystkie kolumny.</span>
+          <span className="text-[12px] text-dim">Na tym komputerze. Data i kwota zawsze widoczne; eksport CSV / Excel ma wszystkie kolumny.</span>
         </div>
       )}
     </Popover>

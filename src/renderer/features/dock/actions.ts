@@ -38,7 +38,7 @@ export function walletOperation(d: Delivery, now: string): Transaction {
     amount: d.direction === 'in' ? d.amount : -d.amount,
     counterparty: 'XTB',
     // The names of the docking window and the bridge (N43).
-    title: d.direction === 'in' ? `Wypłata z ICTTJ${pool}` : `Zwrot do masy z ICTTJ${pool}`,
+    title: d.direction === 'in' ? `Wypłata z ICTTJ${pool}` : `Dopłata do konta maklerskiego z ICTTJ${pool}`,
     note: d.entry?.note ?? ''
   })
 }
@@ -68,7 +68,7 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
   if (!canWrite()) return false
   // A docked delivery whose operation is not here (not synced yet, deleted): never a second operation for it.
   if (!d.transaction && d.state === 'docked') {
-    toast('Operacji tego dokowania nie ma w folderze (może jeszcze się synchronizuje) – podział zostaje bez zmian.', 'error', 6000)
+    toast('Operacji tego podziału nie ma w folderze (może jeszcze się synchronizuje) – podział zostaje bez zmian.', 'error', 6000)
     return false
   }
   const now = new Date().toISOString()
@@ -115,7 +115,7 @@ export function removeExtraDockings(d: Delivery): void {
   const ops = d.extra.filter((x) => x.transaction.accountId === XTB_WALLET_ACCOUNT_ID && !x.transaction.bank).map((x) => x.transaction)
   for (const x of d.extra) deleteOrSay('dockings', x.docking.id)
   for (const t of ops) deleteOrSay('transactions', t.id)
-  toast(`Usunięto podwójne dokowanie${ops.length ? ` i ${ops.length === 1 ? 'jego operację' : 'ich operacje'} na Portfelu XTB` : ''}.`, 'success', 8000, {
+  toast(`Usunięto podwójny podział${ops.length ? ` i ${ops.length === 1 ? 'jego operację' : 'ich operacje'} na Portfelu XTB` : ''}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       for (const t of ops) addRecord('transactions', t)
@@ -144,9 +144,9 @@ export function undockDelivery(d: Delivery): boolean {
   for (const x of dockings) deleteOrSay('dockings', x.id)
   for (const t of ops) deleteOrSay('transactions', t.id)
   const what = ops.length ? ' i jego operację na Portfelu XTB' : ''
-  const then = ops.length ? 'dostawa znowu czeka na dokowanie' : 'operacja z banku zostaje i czeka na ponowne dokowanie'
+  const then = ops.length ? 'wpływ z XTB znowu czeka na podział' : 'operacja z banku zostaje i czeka na ponowny podział'
   // The amount the layers took (DO sp. 5): the operation's – the bank's when it differs from the entry's.
-  toast(`Wycofano dokowanie ${plnText(d.transaction ? Math.abs(d.transaction.amount) : d.amount)} zł${what} – ${then}.`, 'success', 8000, {
+  toast(`Cofnięto podział ${plnText(d.transaction ? Math.abs(d.transaction.amount) : d.amount)} zł${what} – ${then}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       // Docked again meanwhile – the same ids (B17), or another docking of its entry or its operation (one without a fixed
@@ -166,7 +166,7 @@ export function undockDelivery(d: Delivery): boolean {
 /**
  * A top-up of XTB against the firewall found only in the bank, confirmed (DO sp. 12, T438): a docking record of its
  * operation without an ICTTJ entry (`topUpConfirmation` – one id per operation, counted from the operation's arrival).
- * It changes no money – the red alarm and the game's serious violation stay; the report goes. „Cofnij” takes it back.
+ * It changes no money – the alert stays; the report goes. „Cofnij” takes it back.
  */
 export function confirmTopUp(txId: string): boolean {
   if (!canWrite()) return false
@@ -174,7 +174,7 @@ export function confirmTopUp(txId: string): boolean {
   if (!t) return false
   const docking = topUpConfirmation(t, new Date().toISOString())
   if (!addRecord('dockings', docking)) return false
-  toast(`Potwierdzono dopłatę do XTB ${plnText(Math.abs(t.amount))} zł – wbrew rozkazowi firewall, w grze zostaje poważnym naruszeniem.`, 'success', 8000, {
+  toast(`Potwierdzono dopłatę do XTB ${plnText(Math.abs(t.amount))} zł – wbrew firewallowi; alert zostaje.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => deleteOrSay('dockings', docking.id)
   })
@@ -197,7 +197,7 @@ export function skipDelivery(d: Pick<Delivery, 'entry' | 'transaction' | 'direct
   const e = d.entry
   if (!e || !canWrite() || !skipEntry(e.id, true)) return false
   // The direction's own word (N43): a return goes out of the bank.
-  const then = d.transaction ? `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku zostaje w budżecie zwykłą kolejnością dokowania` : 'FI nie będzie go dokować'
+  const then = d.transaction ? `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku zostaje w budżecie zwykłą kolejnością podziału` : 'FI nie będzie go dzielić'
   toast(`Pominięto wpis z ICTTJ: ${plnText(e.amount)} zł z ${plDate(e.date)} – ${then}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {

@@ -250,7 +250,7 @@ export function LimitHint({ length, max }: { length: number; max: number }) {
   if (length < Math.ceil(max * 0.8)) return null
   const full = length >= max
   return (
-    <span className={cx('num block text-right text-[10.5px]', full ? 'text-accent' : 'text-dim')} role="status" data-testid="limit-hint" data-full={full}>
+    <span className={cx('num block text-right text-[12px]', full ? 'text-warn' : 'text-dim')} role="status" data-testid="limit-hint" data-full={full}>
       {full ? `Limit ${max} znaków – dalszy tekst jest obcinany` : `${length} / ${max}`}
     </span>
   )
@@ -345,7 +345,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={rest['aria-label']}
       data-testid={rest['data-testid']}
-      className={cx('border border-line-strong', isFull ? 'flex w-full' : 'inline-flex', className)}
+      className={cx('overflow-hidden rounded-lg border border-line-strong', isFull ? 'flex w-full' : 'inline-flex', className)}
     >
       {options.map((o, i) => {
         const active = o.value === value
@@ -361,7 +361,7 @@ export function Segmented<T extends string>({
             className={cx(
               'px-2.5 transition-colors duration-150 flex items-center justify-center text-center',
               isFull && 'flex-1',
-              size === 'sm' ? 'min-h-[22px] py-1 text-[11.5px] leading-tight' : 'min-h-[24px] py-1 leading-tight',
+              size === 'sm' ? 'min-h-[24px] py-1 text-[12px] leading-tight' : 'min-h-[30px] py-1 text-[13px] leading-tight',
               i > 0 && 'border-l border-line-strong',
               active
                 ? (o.className ?? 'bg-accent-soft text-accent')
@@ -407,10 +407,10 @@ export function Badge({ children, tone = 'default', title, ...rest }: { children
     accent: 'border-accent/50 text-accent',
     up: 'border-up/40 text-up',
     down: 'border-down/40 text-down',
-    warn: 'border-accent/50 text-accent'
+    warn: 'border-warn/50 text-warn'
   }
   return (
-    <span title={title} data-testid={rest['data-testid']} className={cx('inline-flex h-[18px] items-center border px-1.5 text-[10.5px] uppercase tracking-wide', tones[tone])}>
+    <span title={title} data-testid={rest['data-testid']} className={cx('inline-flex h-[20px] items-center rounded-md border px-1.5 text-[12px]', tones[tone])}>
       {children}
     </span>
   )
@@ -429,8 +429,8 @@ export function ShowMore({ shown, total, page, onMore, testId }: { shown: number
 export function Stat({ label, value, className, valueClassName }: { label: ReactNode; value: ReactNode; className?: string; valueClassName?: string }) {
   return (
     <div className={cx('flex min-w-0 flex-col gap-0.5', className)}>
-      <span className="label truncate">{label}</span>
-      <span className={cx('num text-[14px] text-fg-strong', valueClassName)}>{value}</span>
+      <span className="label truncate text-[13px]">{label}</span>
+      <span className={cx('num text-[16px] font-semibold text-fg-strong', valueClassName)}>{value}</span>
     </div>
   )
 }

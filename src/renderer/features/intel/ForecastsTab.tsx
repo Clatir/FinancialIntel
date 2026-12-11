@@ -45,9 +45,9 @@ export function ForecastsTab({ fleet }: { fleet: FleetState }) {
   const courseInput = useCourseInput(fleet)
   return (
     <div className="flex flex-col" data-testid="intel-forecasts">
-      <p className="border-b border-line px-4 py-2 text-[11.5px] text-muted" data-testid="intel-forecasts-note">
-        Trzy prognozy, trzy zestawy założeń. Zasięg – ile paliwa starczy bez żadnej wypłaty, po średnich kosztach. Kurs na 12 miesięcy – miesiąc po miesiącu, z wpływami (mediana, średnia albo bez wypłat z XTB), planem miesiąca, bojami i ratami.
-        Prognoza wieloletnia – scenariusze z własnymi założeniami o płacach, inflacji i dostawach; jej pierwszy rok to kurs. Symulator zmienia dane kursu, niczego nie zapisuje.
+      <p className="px-8 pb-4 text-[13px] text-muted" data-testid="intel-forecasts-note">
+        Trzy prognozy, trzy zestawy założeń. Zasięg – na ile starczy pieniędzy bez żadnej wypłaty, po średnich kosztach. Prognoza na 12 miesięcy – miesiąc po miesiącu, z wpływami (mediana, średnia albo bez wypłat z XTB), planem miesiąca, pozycjami planowanymi i ratami.
+        Prognoza wieloletnia – scenariusze z własnymi założeniami o płacach, inflacji i wpływach z XTB; jej pierwszy rok to prognoza na 12 miesięcy. Symulator zmienia dane prognozy, niczego nie zapisuje.
       </p>
       <Columns id="intel-forecasts" tracks={['minmax(460px,3fr)', 'minmax(360px,2fr)']} className="grid min-h-full items-start">
         <div className="flex min-w-0 flex-col">
@@ -59,20 +59,20 @@ export function ForecastsTab({ fleet }: { fleet: FleetState }) {
           <Panel title="Prognoza zasięgu" testId="intel-range">
             <div className="flex flex-col gap-1.5 text-[12px]">
               <span className="text-fg-strong" data-testid="intel-range-text">
-                {forecast.emptyIn == null ? 'Brak średnich kosztów – prognoza po pierwszym pełnym miesiącu.' : `Bez żadnej wypłaty paliwa starczy na ${rangeText(forecast.emptyIn)} (${monthLabel(forecast.emptyMonth!)}).`}
+                {forecast.emptyIn == null ? 'Brak średnich kosztów – prognoza po pierwszym pełnym miesiącu.' : `Bez żadnej wypłaty pieniędzy starczy na ${rangeText(forecast.emptyIn)} (${monthLabel(forecast.emptyMonth!)}).`}
               </span>
               {forecast.plansEmpty !== undefined && (
-                <span className="text-[11.5px] text-muted" data-testid="intel-range-plans">
-                  Z bojami (zaplanowane wydatki i wpływy): {forecast.plansEmpty ? `do ${monthGenLabel(forecast.plansEmpty)}` : 'starczy dłużej niż prognoza'} – druga kreska w każdym miesiącu.
+                <span className="text-[12px] text-muted" data-testid="intel-range-plans">
+                  Z pozycjami planowanymi (zaplanowane wydatki i wpływy): {forecast.plansEmpty ? `do ${monthGenLabel(forecast.plansEmpty)}` : 'starczy dłużej niż prognoza'} – druga kreska w każdym miesiącu.
                 </span>
               )}
               {forecast.points.map((p) => (
-                <div key={p.month} className="flex items-center gap-2 text-[11.5px]">
+                <div key={p.month} className="flex items-center gap-2 text-[12px]">
                   <span className="w-[70px] text-dim">
                     {monthLabel(p.month).slice(0, 3)} {p.month.slice(2, 4)}
                   </span>
                   <div className="flex flex-1 flex-col gap-[2px]">
-                    <div className="h-[5px] bg-line">
+                    <div className="h-1 overflow-hidden rounded-sm bg-line">
                       <div
                         className="h-full bg-accent"
                         style={{
@@ -81,7 +81,7 @@ export function ForecastsTab({ fleet }: { fleet: FleetState }) {
                       />
                     </div>
                     {p.withPlans != null && (
-                      <div className="h-[3px] bg-line" title={`Z bojami: ${zl(p.withPlans)}`}>
+                      <div className="h-1 overflow-hidden rounded-sm bg-line" title={`Z pozycjami planowanymi: ${zl(p.withPlans)}`}>
                         <div
                           className="h-full bg-fg-strong"
                           style={{
@@ -94,7 +94,7 @@ export function ForecastsTab({ fleet }: { fleet: FleetState }) {
                   <span className="num w-[90px] text-right">{plnText(p.fuel)}</span>
                 </div>
               ))}
-              <span className="text-[11px] text-dim">Osłony (bufor na pensje) i kadłub (fundusz awaryjny) pomniejszone o dług, wydawane po średnich kosztach netto.</span>
+              <span className="text-[12px] text-dim">Bufor płynności (na pensje) i fundusz awaryjny pomniejszone o dług, wydawane po średnich kosztach netto.</span>
             </div>
           </Panel>
           <ManeuverPanel fleet={fleet} input={courseInput} />

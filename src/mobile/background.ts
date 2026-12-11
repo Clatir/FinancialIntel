@@ -1,9 +1,9 @@
 /**
- * When the phone writes on its own (1.24.0, IP24 – T607): the game's days frozen and ICTTJ's goals followed as on a computer
- * in use (D86), never otherwise than a computer would – so only over a copy of now: a sync's run begun since the app came to
- * the front (what a computer wrote meanwhile is there) and the sync not failing now; with ICTTJ in the budget also its folder
- * read since then (a payout still to dock holds its day on a computer – B20 – and counts by its pool; a phone without it
- * would rate that day otherwise). The rest is the computers' own rule (in use, settled, the game's conflicts – T199).
+ * When the phone writes on its own (1.24.0, IP24 – T607): ICTTJ's goals followed as on a computer in use (D86; the game's
+ * days are frozen no more – B3, T729), never otherwise than a computer would – so only over a copy of now: a sync's run
+ * begun since the app came to the front (what a computer wrote meanwhile is there) and the sync not failing now; with
+ * ICTTJ in the budget also its folder read since then (a payout still to dock counts by its pool; a phone without it would
+ * count it otherwise). The rest is the computers' own rule (in use, settled – T199).
  */
 import type { RecordEntry } from '@shared/api'
 import { isWalletTyped } from '@shared/calc/dock'

@@ -62,22 +62,22 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
   return (
     <Panel title="Plan spłaty pożyczek" name="Plan spłaty" testId="radar-payoff" hint={HINT}>
       <div className="flex flex-col gap-2 text-[12px]">
-        <span className="text-[11.5px] text-muted">
+        <span className="text-[12px] text-muted">
           Dług {zl(debts.reduce((a, d) => a + d.open, 0))} · {countLabel(debts.length, 'pożyczka wzięta', 'pożyczki wzięte', 'pożyczek wziętych')}. Propozycja – plan niczego nie zapisuje i nie przesuwa pieniędzy.
         </span>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <label className="flex items-center gap-1.5">
             <span className="text-muted">Nadpłata co miesiąc</span>
-            <AmountField className="h-[24px] w-[100px]" value={o.extra || null} allowEmpty onChange={(v) => setO((x) => ({ ...x, extra: v ?? 0 }))} aria-label="Nadpłata co miesiąc" data-testid="radar-payoff-extra" />
+            <AmountField className="w-[100px]" value={o.extra || null} allowEmpty onChange={(v) => setO((x) => ({ ...x, extra: v ?? 0 }))} aria-label="Nadpłata co miesiąc" data-testid="radar-payoff-extra" />
           </label>
           <label className="flex items-center gap-1.5">
             <span className="text-muted">jednorazowo teraz</span>
-            <AmountField className="h-[24px] w-[100px]" value={o.once || null} allowEmpty onChange={(v) => setO((x) => ({ ...x, once: v ?? 0 }))} aria-label="Nadpłata jednorazowo teraz" data-testid="radar-payoff-once" />
+            <AmountField className="w-[100px]" value={o.once || null} allowEmpty onChange={(v) => setO((x) => ({ ...x, once: v ?? 0 }))} aria-label="Nadpłata jednorazowo teraz" data-testid="radar-payoff-once" />
           </label>
         </div>
         {free > 0 && (
-          <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-dim" data-testid="radar-payoff-free">
-            <span>Osłony · wolne do decyzji {zl(free)}</span>
+          <div className="flex flex-wrap items-baseline gap-x-2 text-[12px] text-dim" data-testid="radar-payoff-free">
+            <span>Bufor · wolne do decyzji {zl(free)}</span>
             {o.once !== free && (
               <button type="button" className="text-accent hover:underline" onClick={() => setO((x) => ({ ...x, once: free }))} data-testid="radar-payoff-free-use">
                 wstaw jako jednorazową
@@ -85,7 +85,7 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
             )}
           </div>
         )}
-        <table className="w-full text-[11.5px]" data-testid="radar-payoff-loans">
+        <table className="w-full text-[12px]" data-testid="radar-payoff-loans">
           <thead>
             <tr className="text-dim">
               <th className="py-0.5 text-left font-normal">Pożyczka</th>
@@ -105,11 +105,11 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
           </tbody>
         </table>
         {rated < debts.length && (
-          <span className="text-[11px] text-dim" data-testid="radar-payoff-unrated">
+          <span className="text-[12px] text-dim" data-testid="radar-payoff-unrated">
             {rated ? 'Pożyczki bez oprocentowania liczą się bez odsetek (w lawinie jak 0 %) – odsetki razem tylko z pożyczek z oprocentowaniem.' : 'Podaj oprocentowanie, żeby policzyć odsetki – bez niego plan liczy same raty (w lawinie jak 0 %).'}
           </span>
         )}
-        <table className="w-full text-[11.5px]" data-testid="radar-payoff-compare">
+        <table className="w-full text-[12px]" data-testid="radar-payoff-compare">
           <thead>
             <tr className="text-dim">
               <th className="py-0.5 text-left font-normal" />
@@ -135,7 +135,7 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
             ))}
           </tbody>
         </table>
-        {!over && <span className="text-[11px] text-dim">Wpisz nadpłatę co miesiąc albo jednorazową, żeby porównać lawinę i kulę śnieżną z harmonogramem.</span>}
+        {!over && <span className="text-[12px] text-dim">Wpisz nadpłatę co miesiąc albo jednorazową, żeby porównać lawinę i kulę śnieżną z harmonogramem.</span>}
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <span className="label">Miesiąc po miesiącu</span>
           {over && (
@@ -157,9 +157,9 @@ export function PayoffPanel({ fleet, readOnly }: { fleet: FleetState; readOnly: 
           ))}
         </div>
         <ShowMore shown={shown} total={plan.months.length} page={PAGE} onMore={() => setShown((n) => n + PAGE)} testId="radar-payoff-more" />
-        <span className="text-[11px] text-dim">
+        <span className="text-[12px] text-dim">
           Co miesiąc: odsetki od tego, co zostało (oprocentowanie ÷ 12, do grosza), raty z harmonogramu (ostatnia płaci resztę), potem nadpłata według strategii. Nadpłatę zapiszesz w wierszu pożyczki – „zapłać
-          ratę” (przy racie w Ładowni: „z osłon (nadpłata)”).
+          ratę” (przy racie w Stałych kosztach: „z bufora (nadpłata)”).
         </span>
       </div>
     </Panel>
@@ -193,7 +193,7 @@ function PayoffLoanRow({ s, principal, readOnly: folderLocked }: { s: LoanState;
         ) : (
           <div className="flex flex-col items-end gap-0.5">
             <NumberField
-              className="ml-auto h-[22px] w-[58px]"
+              className="ml-auto w-[58px]"
               value={rate}
               decimals={2}
               step={0.25}
@@ -210,7 +210,7 @@ function PayoffLoanRow({ s, principal, readOnly: folderLocked }: { s: LoanState;
               return hinted != null && rate !== hinted ? (
                 <button
                   type="button"
-                  className="text-[10.5px] text-accent hover:underline"
+                  className="text-[12px] text-accent hover:underline"
                   onClick={() => setLoanRate(s.loan, hinted)}
                   data-testid="loan-rate-hint"
                 >
@@ -251,11 +251,11 @@ function MonthRow({ m, name }: { m: PayoffMonth; name: (id: string) => string })
         <span className="num" title={interest ? `W tym odsetki ${zl(interest)}` : undefined} data-testid="radar-payoff-month-paid">
           {zl(m.paid)}
         </span>
-        <span className="num shrink-0 text-right text-[11px] text-dim" data-testid="radar-payoff-month-left">
+        <span className="num shrink-0 text-right text-[12px] text-dim" data-testid="radar-payoff-month-left">
           zostaje {zl(m.balance)}
         </span>
       </div>
-      <div className="text-[11px] text-dim">
+      <div className="text-[12px] text-dim">
         {m.lines.map((l, i) => (
           <span key={l.id} data-testid="radar-payoff-month-line" data-name={name(l.id)} data-state={l.balance === 0 ? 'paid-off' : undefined}>
             {i > 0 ? ' · ' : ''}

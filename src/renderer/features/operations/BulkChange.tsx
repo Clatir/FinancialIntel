@@ -30,7 +30,7 @@ const ACTION_LABEL: Record<Exclude<Action, ''>, string> = {
   tagsClear: 'Wyczyść tagi',
   impulse: 'Plan / impuls',
   explained: 'Wyjaśniona korekta',
-  container: 'Ładownia',
+  container: 'Stała opłata',
   goal: 'Cel',
   loan: 'Pożyczka',
   titleRule: 'Reguła dla tytułu'
@@ -70,7 +70,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
     <>
       <fieldset disabled={readOnly} className="contents">
         <span className="text-muted">zmień</span>
-        <select className="input h-[24px] w-[150px] py-0" value={action} onChange={(e) => setAction(e.currentTarget.value as Action)} aria-label="Zmiana zaznaczonych" data-testid="operations-bulk-change">
+        <select className="input w-[150px] py-0" value={action} onChange={(e) => setAction(e.currentTarget.value as Action)} aria-label="Zmiana zaznaczonych" data-testid="operations-bulk-change">
           <option value="">— wybierz… —</option>
           {BAR_ACTIONS.map((a) => (
             <option key={a} value={a}>
@@ -78,23 +78,23 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
             </option>
           ))}
         </select>
-        {action === 'account' && <AccountSelect className="h-[24px] w-[170px] py-0" value={accountId} onChange={setAccountId} data-testid="operations-bulk-account" />}
+        {action === 'account' && <AccountSelect className="w-[170px] py-0" value={accountId} onChange={setAccountId} data-testid="operations-bulk-account" />}
         {action === 'kind' && (
           <>
-            <select className="input h-[24px] w-[140px] py-0" value={kind} onChange={(e) => setKind(e.currentTarget.value as TxKind)} aria-label="Nowy rodzaj" data-testid="operations-bulk-kind">
+            <select className="input w-[140px] py-0" value={kind} onChange={(e) => setKind(e.currentTarget.value as TxKind)} aria-label="Nowy rodzaj" data-testid="operations-bulk-kind">
               {TX_KINDS.filter((k) => k !== 'correction').map((k) => (
                 <option key={k} value={k}>
                   {TX_KIND_LABEL[k]}
                 </option>
               ))}
             </select>
-            {kind === 'transfer' && <AccountSelect className="h-[24px] w-[170px] py-0" value={counter} onChange={setCounter} none="konto spoza budżetu" data-testid="operations-bulk-counter" />}
+            {kind === 'transfer' && <AccountSelect className="w-[170px] py-0" value={counter} onChange={setCounter} none="konto spoza budżetu" data-testid="operations-bulk-counter" />}
           </>
         )}
         {action === 'shift' && (
           <input
             type="number"
-            className="input num h-[24px] w-[64px] py-0"
+            className="input num w-[64px] py-0"
             value={days}
             min={-366}
             max={366}
@@ -104,7 +104,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
             data-testid="operations-bulk-days"
           />
         )}
-        <button type="button" className="btn h-[24px]" disabled={!change()} onClick={open} data-testid="operations-bulk-preview">
+        <button type="button" className="btn" disabled={!change()} onClick={open} data-testid="operations-bulk-preview">
           Podgląd…
         </button>
       </fieldset>
@@ -173,17 +173,17 @@ function BulkPreview({ preview, onClose }: { preview: NonNullable<ReturnType<typ
         </p>
         {effect && !noBulkEffect(effect) ? (
           <div className="flex flex-col gap-1 border-t border-line pt-2">
-            {effect.energy && line('Energia dziś', effect.energy, 'operations-bulk-energy')}
-            {effect.shields && line('Osłony', effect.shields, 'operations-bulk-shields')}
+            {effect.energy && line('Na dziś', effect.energy, 'operations-bulk-energy')}
+            {effect.shields && line('Bufor', effect.shields, 'operations-bulk-shields')}
             {effect.envelopes.map((e) => line(`Koperta: ${cats.label(e.categoryId) || 'codzienne'}`, e, 'operations-bulk-envelope', e.categoryId))}
             {effect.accounts.map((a) => line(`Saldo: ${a.name}`, a, 'operations-bulk-balance', a.id))}
             {effect.goals.map((g) => line(`Cel: ${g.name}`, g, 'operations-bulk-goal', g.id))}
-            {effect.cargo.map((c) => line(`Ładownia: ${c.name}`, c, 'operations-bulk-cargo', c.id))}
+            {effect.cargo.map((c) => line(`Stała opłata: ${c.name}`, c, 'operations-bulk-cargo', c.id))}
             {effect.loans.map((l) => line(`Pożyczka: ${l.name}, zostało`, l, 'operations-bulk-loan', l.id))}
             {/* The months the operations leave or come to (AP-38): their loot and what their envelopes have left. */}
             {effect.months.map((m) => (
               <div key={m.month} className="contents">
-                {m.loot && line(`Łupy – ${monthLabel(m.month)}`, m.loot, 'operations-bulk-loot', `loot-${m.month}`)}
+                {m.loot && line(`Nadwyżka miesiąca – ${monthLabel(m.month)}`, m.loot, 'operations-bulk-loot', `loot-${m.month}`)}
                 {m.envelopes.map((e) => line(`Koperta: ${cats.label(e.categoryId) || 'codzienne'} – ${monthLabel(m.month)}, zostało`, e, 'operations-bulk-month-envelope', `${m.month}-${e.categoryId}`))}
               </div>
             ))}
@@ -194,7 +194,7 @@ function BulkPreview({ preview, onClose }: { preview: NonNullable<ReturnType<typ
             ))}
           </div>
         ) : (
-          n > 0 && <p className="text-muted">Energia, koperty, łupy, cele, ładownia, pożyczki, osłony i salda kont bez zmian.</p>
+          n > 0 && <p className="text-muted">Budżet, koperty, nadwyżka miesiąca, cele, stałe koszty, pożyczki, bufor i salda kont bez zmian.</p>
         )}
         {confirmed.length > 0 && (
           <div className="flex flex-col gap-1 border-t border-line pt-2" data-testid="operations-bulk-confirmed">

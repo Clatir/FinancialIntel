@@ -140,7 +140,7 @@ describe('liczby, plan, raporty (1.6.1, grupa M)', () => {
       }).alarms.find((a) => a.kind === 'envelope-over')?.level
     expect(at(50)).toBe('yellow')
     expect(at(10)).toBe('red')
-    // The notification by the same rule: „ponad próg” only above the game's threshold.
+    // The notification by the same rule: „ponad próg” only above the envelope's alert threshold (`settings.game.seriousEnvelopePct`).
     const f = fleet({
       settings: settingsWith({ budget: { start: '2026-10-01' } }),
       balances: [opening('2026-10-01', zl(20000))],
@@ -162,7 +162,7 @@ describe('liczby, plan, raporty (1.6.1, grupa M)', () => {
         money,
         seriousPct
       }).find((x) => x.key === `overrun:${AUTO}:2026-10`)?.body
-    expect(body(10)).toBe('Wydane 130.00 zł z 100.00 zł – ponad próg poważnego naruszenia.')
+    expect(body(10)).toBe('Wydane 130.00 zł z 100.00 zł – ponad próg alertu.')
     expect(body(50)).toBe('Wydane 130.00 zł z 100.00 zł.')
   })
 

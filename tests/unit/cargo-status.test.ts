@@ -91,10 +91,10 @@ describe('opłaty stałe w miesiącu (F1, D86)', () => {
       [`cargo:${oc.id}:2026-10-05`, 'yellow'],
       [`cargo:${rent.id}:2026-10-10`, 'yellow']
     ])
-    expect(alerts[1]!.text).toBe('Kontener niezaładowany: Czynsz 2000.00 zł – termin 10.10 minął, brak płatności.')
+    expect(alerts[1]!.text).toBe('Stała opłata niezapłacona: Czynsz 2000.00 zł – termin 10.10 minął, brak płatności.')
     const notices = (cargoOn: boolean) =>
       dueNotices({ fleet, containers: [rent, netflix, oc], imports: [], lastConfirmation: today, label: () => '', prefs: { ...DEFAULT_MACHINE_PREFS.notify, cargo: cargoOn }, quietHours: { from: '23:00', to: '06:00' }, time: '12:00', opened: false, money, cargo }).filter((n) => n.tag === 'cargo')
-    expect(notices(true).map((n) => [n.key, n.title])).toEqual(alerts.map((i) => [i.key, 'Kontener niezaładowany']))
+    expect(notices(true).map((n) => [n.key, n.title])).toEqual(alerts.map((i) => [i.key, 'Stała opłata niezapłacona']))
     expect(notices(false)).toEqual([])
 
     const r = radar({ today, plans: [], containers: [rent, netflix, oc], tanks: fleet.tanks, loans: [], money, cargo, days: 50 })

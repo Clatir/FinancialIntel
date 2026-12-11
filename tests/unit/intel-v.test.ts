@@ -255,14 +255,14 @@ describe('„Skąd ta liczba?” i słowniczek (1.10.0, F29)', () => {
   it('energia dziś: koperty codzienne, wydane do wczoraj, dni, podstawowy przydział, przeniesione, wydane dziś', () => {
     const lines = energyWhy({ limit: zl(3100), spentBefore: zl(1000), spentToday: zl(30), base: zl(100), allowance: zl(175), left: zl(145), daysLeft: 12, returned: 0, returnedBy: {}, energy: zl(145), cap: null, days: [] }, '2026-10')
     expect(lines.map((l) => [l.label, l.amount])).toEqual([
-      ['Koperty codzienne w tym miesiącu (plan i łupy)', zl(3100)],
+      ['Koperty codzienne w tym miesiącu (plan i nadwyżka)', zl(3100)],
       ['Wydane z nich do wczoraj', -zl(1000)],
       ['Zostało na 12 dni (z dzisiejszym)', zl(2100)],
       ['Podstawowy przydział (limit / 31 dni)', zl(100)],
       ['Zaoszczędzone wcześniej – na każdy dzień', zl(75)],
       ['Przydział na dziś', zl(175)],
       ['Wydane dziś', -zl(30)],
-      ['Energia dziś', zl(145)]
+      ['Na dziś', zl(145)]
     ])
     expect(lines.at(-1)!.total).toBe(true)
   })
@@ -270,16 +270,16 @@ describe('„Skąd ta liczba?” i słowniczek (1.10.0, F29)', () => {
   it('zasięg: osłony, kadłub, dług, koszty – i cele warstw', () => {
     const f = { shields: { amount: zl(9000), target: zl(15000), free: 0, over: 0, min: null }, hull: { amount: zl(6000), target: zl(24000) }, debt: zl(3000), costs: { average: zl(4000), months: 12, source: 'history' as const }, range: 3, plan: { month: '2026-10', salary: zl(5000) } } as unknown as FleetState
     expect(rangeWhy(f).map((l) => [l.label, l.amount, l.text])).toEqual([
-      ['Osłony', zl(9000), undefined],
-      ['Kadłub', zl(6000), undefined],
+      ['Bufor płynności', zl(9000), undefined],
+      ['Fundusz awaryjny', zl(6000), undefined],
       ['Dług do spłaty', -zl(3000), undefined],
-      ['Paliwo (bez dopływu wypłat)', zl(12000), undefined],
+      ['Rezerwy netto (bez nowych wypłat)', zl(12000), undefined],
       ['Koszty miesiąca (średnia z 12 mies.)', zl(4000), undefined],
       ['Zasięg', null, '3,0 mies.']
     ])
     expect(targetsWhy(f, { shieldSalaries: 3, hullMonths: 6 }).map((l) => [l.label, l.amount])).toEqual([
-      ['Cel osłon: 3 × pensja', zl(15000)],
-      ['Cel kadłuba: 6 × koszty miesiąca', zl(24000)],
+      ['Cel bufora: 3 × pensja', zl(15000)],
+      ['Cel funduszu awaryjnego: 6 × koszty miesiąca', zl(24000)],
       ['Koszty miesiąca', zl(4000)]
     ])
   })
@@ -293,17 +293,17 @@ describe('„Skąd ta liczba?” i słowniczek (1.10.0, F29)', () => {
     const d = deliveryWhy(log, (id) => (id === 'G1' ? 'Wakacje' : id))
     expect(d?.date).toBe('2026-10-05')
     expect(d?.lines.map((l) => [l.label, l.amount])).toEqual([
-      ['Dostawa', zl(5000)],
+      ['Wpływ z XTB', zl(5000)],
       ['Rezerwa na PIT-38', zl(950)],
-      ['Kadłub', zl(3000)],
+      ['Fundusz awaryjny', zl(3000)],
       ['Cel: Wakacje', zl(1050)]
     ])
     expect(deliveryWhy([], (id) => id)).toBeNull()
   })
 
-  it('słowniczek: każda metafora z prawdziwym znaczeniem', () => {
-    expect(GLOSSARY.map((g) => g.term)).toContain('Osłony')
-    expect(glossaryOf('Kadłub')).toBe('Kadłub – Fundusz awaryjny: kilka miesięcy kosztów na nieprzewidziane (cel – miesiące × koszty miesiąca).')
+  it('słowniczek: każdy termin z prawdziwym znaczeniem', () => {
+    expect(GLOSSARY.map((g) => g.term)).toContain('Bufor płynności')
+    expect(glossaryOf('Fundusz awaryjny')).toBe('Fundusz awaryjny – Kilka miesięcy kosztów na nieprzewidziane (cel – miesiące × koszty miesiąca).')
     expect(GLOSSARY.every((g) => g.meaning.length > 10)).toBe(true)
     expect(money(zl(1))).toBe('1.00 zł')
   })

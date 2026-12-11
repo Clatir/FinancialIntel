@@ -34,7 +34,7 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     await expect(page.getByTestId('folder-setup')).toBeVisible()
     await page.getByTestId('setup-default').click()
     await expect(page.getByTestId('page-wizard')).toBeVisible()
-    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/text-accent/)
+    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/bg-selected/)
     await expect(page.getByTestId('wizard-quick-offer')).toBeVisible()
     await page.getByTestId('wizard-quick-start').click()
 
@@ -48,11 +48,11 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     await amount(page, 'Saldo Portfel XTB', '0')
     await amount(page, 'Pensja', '5000')
     await amount(page, 'Koperta Jedzenie', '900')
-    await expect(page.getByTestId('wizard-unallocated')).toContainText('Niezaplanowane (łupy)')
+    await expect(page.getByTestId('wizard-unallocated')).toContainText('Niezaplanowane (nadwyżka miesiąca)')
     await expect(page.getByTestId('wizard-unallocated')).toContainText('4 100,00 zł')
     // The rest of the start said, as the wizard proposes it: nothing in the cargo, the layers' targets of the settings.
-    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Cele warstw: osłony – 3 pensje, kadłub – 6 miesięcy średnich kosztów.')
-    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Ładownia pusta')
+    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Cele warstw: bufor – 3 pensje, fundusz – 6 miesięcy średnich kosztów.')
+    await expect(page.getByTestId('wizard-quick-rest')).toContainText('Stałe koszty puste')
     await expect(page.getByTestId('wizard-finish-why')).toHaveCount(0)
     await page.getByTestId('wizard-finish').click()
 
@@ -62,7 +62,7 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     await expect.poll(async () => (await json(join(dataDir, 'fi.json'))).settings.budget.start).toBe(today)
     const fi = await json(join(dataDir, 'fi.json'))
     expect(fi.settings.layers).toMatchObject({ shieldSalaries: 3, hullMonths: 6 })
-    expect(fi.settings.shipName).toBe('Flagowiec')
+    expect(fi.settings.shipName).toBe('Mój budżet')
     await expect.poll(async () => (await json(join(dataDir, 'months', `${month}.json`)).catch(() => null))?.salary).toBe(500_000)
     expect((await json(join(dataDir, 'months', `${month}.json`))).envelopes).toEqual({ [FOOD]: 90_000 })
     await expect.poll(async () => (await records(dataDir, 'balances')).length).toBe(2)
@@ -146,7 +146,7 @@ test('UX-79: nowy pusty folder otwarty z Ustawień („Nowe dane w innym folderz
     await page.getByRole('button', { name: 'Nowe dane w innym folderze…' }).click()
     // Before: the folder came while the switch held the window – the wizard waited for the next start.
     await expect(page.getByTestId('page-wizard')).toBeVisible()
-    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/text-accent/)
+    await expect(page.getByTestId('wizard-step-0')).toHaveClass(/bg-selected/)
     expect(existsSync(join(other, 'fi.json'))).toBe(true)
     expect(errors).toEqual([])
   } finally {

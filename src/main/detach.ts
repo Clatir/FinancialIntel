@@ -7,6 +7,7 @@
  */
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { DetachEvent, DetachPayload } from '@shared/api'
+import { THEME_TOKENS } from '@shared/theme'
 
 interface Detached {
   win: BrowserWindow
@@ -20,6 +21,8 @@ export interface DetachDeps {
   load: (win: BrowserWindow, key: string) => Promise<void>
   /** Navigation allowed inside renderer windows (the dev server), null = none. */
   devUrl: string | null
+  /** A window's ground in the mode drawn (D114). */
+  ground?: () => string
 }
 
 const validKey = (key: unknown): key is string => typeof key === 'string' && key.length > 0 && key.length <= 200
@@ -53,7 +56,7 @@ export function setupDetach(deps: DetachDeps): { closeAll: () => void; windows: 
       minWidth: 640,
       minHeight: 420,
       show: false,
-      backgroundColor: '#0b0d10',
+      backgroundColor: deps.ground?.() ?? THEME_TOKENS.light.bg,
       title: `${payload.title} – Financial Intel`,
       autoHideMenuBar: true,
       webPreferences: { preload: deps.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }

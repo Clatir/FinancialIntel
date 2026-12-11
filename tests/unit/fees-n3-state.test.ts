@@ -43,7 +43,7 @@ describe('AP-10: niezapłacony termin zostaje „po terminie” do zapłaty (D99
     expect(states(cargoStatuses(input({ containers: [phone], transactions: history, coveredTo: covered })))).toEqual([['2026-11-20', 'waiting', false]])
   })
 
-  it('odprawa: „Kontener niezaładowany” 20.10 raz na termin; Radar: 20.10 po terminie 14 dni, salda naprzód liczą ją dziś', () => {
+  it('odprawa: „Stała opłata niezapłacona” 20.10 raz na termin; Radar: 20.10 po terminie 14 dni, salda naprzód liczą ją dziś', () => {
     const cargo = cargoStatuses(input({ containers: [phone], transactions: history, coveredTo: covered, start: START }))
     const s0 = createDefaultSettings(AT).settings
     const settings: Settings = { ...s0, budget: { ...s0.budget, start: START } }
@@ -55,7 +55,7 @@ describe('AP-10: niezapłacony termin zostaje „po terminie” do zapłaty (D99
       now: '2026-11-03T12:00:00+01:00'
     })
     const alerts = briefing({ fleet, containers: [phone], imports: [], lastConfirmation: '2026-11-03', label: () => '', cargo, money }).filter((i) => i.kind === 'cargo')
-    expect(alerts.map((i) => [i.key, i.text])).toEqual([[`cargo:${phone.id}:2026-10-20`, 'Kontener niezaładowany: Telefon Play 50.00 zł – termin 20.10 minął, brak płatności.']])
+    expect(alerts.map((i) => [i.key, i.text])).toEqual([[`cargo:${phone.id}:2026-10-20`, 'Stała opłata niezapłacona: Telefon Play 50.00 zł – termin 20.10 minął, brak płatności.']])
     const items = radar({ today: '2026-11-03', plans: [], containers: [phone], tanks: [], loans: [], money, cargo, days: 40 }).filter((i) => i.kind === 'fixed')
     expect(items.map((i) => [i.date, i.note, i.overdue ?? false])).toEqual([
       ['2026-10-20', 'po terminie 14 dni', true],

@@ -386,7 +386,7 @@ describe('zmiany grupowe – nowe pola z „Cofnij” (1.20.0, D105)', () => {
     { name: 'wyczyść tagi', over: { tags: ['A'] }, change: { kind: 'tagsClear' }, set: { tags: undefined }, was: { tags: ['A'] }, toast: 'Wyczyszczono tagi', since: { tags: ['Z'] } },
     { name: 'impuls', over: {}, change: { kind: 'impulse', to: 'impulse' }, set: { impulse: 'impulse' }, was: { impulse: null }, toast: 'Oznaczono jako impuls', since: { impulse: 'plan' } },
     { name: 'wyjaśniona', over: CORRECTION, change: { kind: 'explained', on: true }, set: { explained: true }, was: { explained: undefined }, toast: 'Oznaczono korekty jako wyjaśnione', since: { explained: false } },
-    { name: 'ładownia', over: { goalId: G1 }, change: { kind: 'container', containerId: C1 }, set: { containerId: C1, goalId: null }, was: { containerId: null, goalId: G1 }, toast: 'Przypisano do ładowni', since: { containerId: C2 } },
+    { name: 'ładownia', over: { goalId: G1 }, change: { kind: 'container', containerId: C1 }, set: { containerId: C1, goalId: null }, was: { containerId: null, goalId: G1 }, toast: 'Przypisano do stałej opłaty', since: { containerId: C2 } },
     { name: 'cel', over: { containerId: C1 }, change: { kind: 'goal', goalId: G1 }, set: { goalId: G1, containerId: null }, was: { goalId: null, containerId: C1 }, toast: 'Rozliczono z celu', since: { goalId: G2 } },
     { name: 'pożyczka', over: LOAN, change: { kind: 'loan', loanId: L1 }, set: { loanId: L1 }, was: { loanId: null }, toast: 'Przypisano do pożyczki', since: { loanId: L2 } }
   ]
@@ -441,7 +441,7 @@ describe('zmiany grupowe – nowe pola z „Cofnij” (1.20.0, D105)', () => {
     }
     expect(ops.bulkPlan([loanReceipt.id], { kind: 'loan', loanId: L1 })).toMatchObject({ before: [], skipped: 1 })
     await ops.applyBulk(ops.bulkPlan([receipt.id, plain.id], { kind: 'container', containerId: C1 }), '„Czynsz”')
-    expect(ui.useUi.getState().toasts.at(-1)!.text).toBe('Przypisano do ładowni „Czynsz”: 1 operacja, pominięte (zmiana do nich nie pasuje): 1.')
+    expect(ui.useUi.getState().toasts.at(-1)!.text).toBe('Przypisano do stałej opłaty „Czynsz”: 1 operacja, pominięte (zmiana do nich nie pasuje): 1.')
     expect(current(plain.id)).toMatchObject({ containerId: C1, share: expect.objectContaining({ mode: 'equal' }) })
     expect(current(plain.id).splits.map((x) => x.amount)).toEqual([-500, -500])
     expect(current(receipt.id).containerId).toBeNull()

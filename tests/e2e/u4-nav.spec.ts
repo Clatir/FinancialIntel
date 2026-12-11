@@ -23,7 +23,7 @@ test('Alt+← w Ustawieniach wraca do poprzedniej zakładki, nie do ostatniej za
   const { app, page, errors } = await launch({ dataDir: seed() })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    // The menu's „Ustawienia” names no tab: it shows the remembered one (Okręt).
+    // The menu's „Ustawienia” names no tab: it shows the remembered one (Ogólne).
     await page.getByTestId('nav-settings').click()
     await expect(page.getByTestId('ship-name-input')).toBeVisible()
     await page.getByTestId('settings-tab-folder').click()

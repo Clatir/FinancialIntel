@@ -114,7 +114,7 @@ export function parseIctjPayout(raw: unknown): ParsedPayout {
     entry: { id: p.id, kind: p.kind, date: p.date, amount: Math.round(p.amount * 100), pool: known ? (p.pool as IctjPool) : 'current', note: p.note, updatedAt: p.updatedAt },
     schemaVersion: p.schemaVersion,
     // A pool of a newer ICTTJ: docks the usual way (shields first).
-    problem: known ? null : `nieznana pula „${p.pool}” – dokuje zwykłą kolejnością`
+    problem: known ? null : `nieznana pula „${p.pool}” – dzieli się zwykłą kolejnością`
   }
 }
 
@@ -308,4 +308,4 @@ export function chosenForecast(forecasts: readonly IctjForecast[], chosenId: str
 }
 
 /** Pools as ICTTJ names them. */
-export const ICTJ_POOL_LABEL: Record<IctjPool, string> = { goals: 'Cele', current: 'Bieżące', surplus: 'Nadwyżki w masie', tax: 'Podatek' }
+export const ICTJ_POOL_LABEL: Record<IctjPool, string> = { goals: 'Cele', current: 'Bieżące', surplus: 'Nadwyżka z konta maklerskiego', tax: 'Podatek' }

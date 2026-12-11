@@ -58,8 +58,8 @@ const USE_LABEL: Record<CategoryUseKind, [string, string, string]> = {
   plans: ['plan miesiąca', 'plany miesięcy', 'planów miesięcy'],
   rules: ['reguła importu', 'reguły importu', 'reguł importu'],
   import: ['decyzja otwartego importu', 'decyzje otwartego importu', 'decyzji otwartego importu'],
-  containers: ['kontener Ładowni', 'kontenery Ładowni', 'kontenerów Ładowni'],
-  scheduled: ['boja', 'boje', 'boi'],
+  containers: ['stała opłata', 'stałe opłaty', 'stałych opłat'],
+  scheduled: ['pozycja planowana', 'pozycje planowane', 'pozycji planowanych'],
   views: ['widok Operacji', 'widoki Operacji', 'widoków Operacji'],
   game: ['miesiąc ocen dni', 'miesiące ocen dni', 'miesięcy ocen dni']
 }

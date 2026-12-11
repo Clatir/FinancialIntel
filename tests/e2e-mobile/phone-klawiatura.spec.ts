@@ -94,8 +94,7 @@ test('szybki wpis nad klawiaturą: arkusz kończy się na jej górnej krawędzi,
 
 test('ekran z polami kwot bez arkusza (Plan miesiąca): ekran kończy się nad klawiaturą, pole z kursorem przewinięte nad nią', async ({ page }) => {
   await connect(page)
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId('phone-more-month').click()
+  await page.getByTestId('phone-nav-month').click()
   const field = page.getByTestId('month-envelope-input').last()
   await field.click()
   const h = await vh(page)

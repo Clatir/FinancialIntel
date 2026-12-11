@@ -76,7 +76,7 @@ export class AppTray {
       Menu.buildFromTemplate([
         ...(quick ? [{ label: 'Szybki wpis', click: () => quick() }] : []),
         { label: 'Otwórz', click: () => this.d.show() },
-        { label: 'Raport wachty dnia', click: () => this.d.today() },
+        { label: 'Wieczorne dopisanie', click: () => this.d.today() },
         { label: 'Dziś bez wydatków', click: () => this.d.evening('nospend') },
         { label: 'Przypomnij za 30 min', click: () => this.d.evening('snooze') },
         ...(ready ? [{ label: 'Uruchom ponownie i zaktualizuj', click: () => this.d.restartForUpdate() }] : []),

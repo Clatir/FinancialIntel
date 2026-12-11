@@ -11,6 +11,7 @@ import { create } from 'zustand'
 import { INBOX_KINDS, INBOX_TITLE, type InboxItem, type InboxKind } from '@shared/calc/inbox'
 import { plnText } from '@renderer/components/fields'
 import { Empty, Panel } from '@renderer/components/ui'
+import { CompactTitle } from '@renderer/components/PageHeader'
 import { parseAmountInput, plural } from '@renderer/lib/format'
 import { useFleet } from '@renderer/store/fleet'
 import { useData } from '@renderer/store/data'
@@ -38,8 +39,8 @@ export const PHONE_INBOX_KINDS: readonly InboxKind[] = INBOX_KINDS.filter((k) =>
 const ACTION: Partial<Record<InboxKind, string>> = { duplicates: 'Pokaż i scal' }
 
 const HINT: Partial<Record<InboxKind, string>> = {
-  uncategorized: 'Wydatek bez kategorii liczy się do energii dnia jako codzienny i nie trafia do żadnej koperty.',
-  refunds: 'Zakupy finansowane pieniędzmi osłon, których domownik jeszcze nie oddał.',
+  uncategorized: 'Wydatek bez kategorii liczy się do przydziału na dziś jako codzienny i nie trafia do żadnej koperty.',
+  refunds: 'Zakupy finansowane pieniędzmi bufora, których domownik jeszcze nie oddał.',
   balances: 'Wpisz saldo z aplikacji banku – różnica wobec operacji do końca dnia pyta, czy dzisiejsze są już dopisane.'
 }
 
@@ -88,13 +89,11 @@ export function PhoneInbox() {
   const open = (item: InboxItem) => (opensPairs(item) ? setPairs(true) : openInboxItem(item, from))
   return (
     <div className="flex min-h-full flex-col" data-testid="page-inbox">
-      <div className="flex items-center gap-3 border-b border-line px-3 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Meldunki</h1>
-        <span className="text-[12px] text-muted" data-testid="inbox-count">
-          {items.length ? `${items.length} ${plural(items.length, 'meldunek', 'meldunki', 'meldunków')}` : 'wszystko rozpatrzone'}
-        </span>
-      </div>
-      {!sections.length && <Empty>Brak meldunków do rozpatrzenia na telefonie.</Empty>}
+      <CompactTitle
+        title="Powiadomienia"
+        subtitle={<span data-testid="inbox-count">{items.length ? `${items.length} ${plural(items.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}` : 'wszystko rozpatrzone'}</span>}
+      />
+      {!sections.length && <Empty>Brak powiadomień do rozpatrzenia na telefonie.</Empty>}
       {sections.map(([kind, list]) => (
         <Panel key={kind} title={INBOX_TITLE[kind]} name={INBOX_TITLE[kind]} testId={`inbox-${kind}`}>
           <div className="flex flex-col gap-2 text-[13px]">
@@ -104,8 +103,8 @@ export function PhoneInbox() {
         </Panel>
       ))}
       {elsewhere.length > 0 && (
-        <p className="px-3 py-3 text-[12px] leading-snug text-muted" data-testid="inbox-elsewhere">
-          Na komputerze: {elsewhere.length} {plural(elsewhere.length, 'meldunek', 'meldunki', 'meldunków')} ({[...new Set(elsewhere.map((i) => INBOX_TITLE[i.kind].toLowerCase()))].join(', ')}) – rozpatrzysz je w Meldunkach na komputerze.
+        <p className="px-4 py-3 text-[13px] leading-snug text-muted" data-testid="inbox-elsewhere">
+          Na komputerze: {elsewhere.length} {plural(elsewhere.length, 'powiadomienie', 'powiadomienia', 'powiadomień')} ({[...new Set(elsewhere.map((i) => INBOX_TITLE[i.kind].toLowerCase()))].join(', ')}) – rozpatrzysz je w Powiadomieniach na komputerze.
         </p>
       )}
       {pairs && <TransferPairs onClose={() => setPairs(false)} />}

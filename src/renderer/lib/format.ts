@@ -1,5 +1,5 @@
 // adapted from ICTTJ src/renderer/lib/format.ts @ 84a8339
-import { addDays, warsawNow } from '@shared/calc/dates'
+import { addDays, dayOfMonth, daysInMonth, monthOf, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { countLabel, plDate, plDateTime, plMonth, plural } from '@shared/format'
 import type { PeriodFilter } from '@shared/operationsView'
 const MINUS = '−'
@@ -166,6 +166,18 @@ export function periodLabel(p: PeriodFilter): string {
 /** '2026-10' → „października 2026” (after „od”, „do”). */
 export function monthGenLabel(month: string): string {
   return `${MONTH_PL_GEN[Number(month.slice(5, 7)) - 1] ?? month} ${month.slice(0, 4)}`
+}
+
+const WEEKDAY_LONG_PL = ['', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela']
+
+/** '2026-12-11' → „piątek, 11 grudnia 2026” – the line under a screen's title (6a). */
+export function longDateLabel(date: string): string {
+  return `${WEEKDAY_LONG_PL[weekdayOf(date)] ?? ''}, ${dayLabel(date)} ${date.slice(0, 4)}`
+}
+
+/** '2026-12-11' → „dzień 11 z 31”: the place of the day in its month. */
+export function dayOfMonthLabel(date: string): string {
+  return `dzień ${dayOfMonth(date)} z ${daysInMonth(monthOf(date))}`
 }
 
 /** '2026-10-17' → „17 października”. */

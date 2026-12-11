@@ -101,12 +101,12 @@ export interface LayersLine {
 export function layersEffect(before: FleetState, after: FleetState): LayersLine[] {
   const goals = (f: FleetState) => f.goals.reduce((a, g) => a + g.amount, 0)
   const lines: LayersLine[] = [
-    { label: 'Osłony', before: before.shields.amount, after: after.shields.amount },
-    { label: 'Cel osłon', before: before.shields.target, after: after.shields.target },
-    { label: 'Kadłub', before: before.hull.amount, after: after.hull.amount },
-    { label: 'Cel kadłuba', before: before.hull.target, after: after.hull.target },
+    { label: 'Bufor płynności', before: before.shields.amount, after: after.shields.amount },
+    { label: 'Cel bufora', before: before.shields.target, after: after.shields.target },
+    { label: 'Fundusz awaryjny', before: before.hull.amount, after: after.hull.amount },
+    { label: 'Cel funduszu', before: before.hull.target, after: after.hull.target },
     { label: 'Cele (razem)', before: goals(before), after: goals(after) },
-    { label: 'Energia miesiąca', before: before.energy, after: after.energy },
+    { label: 'Budżet miesiąca', before: before.energy, after: after.energy },
     { label: 'Wolne do decyzji', before: before.shields.free, after: after.shields.free }
   ]
   return lines.filter((l) => l.before !== l.after)
@@ -182,8 +182,8 @@ export function pairsLost(before: readonly Delivery[], after: readonly Delivery[
 
 /**
  * The preview's line of such an entry – named as the docking window names it (N43, AP-23; przegląd N5 10): a withdrawal
- * „Wypłata z ICTTJ”, a return „Zwrot do masy w ICTTJ”. `zl` – the amount as shown (hidden amounts – `plnText`).
+ * „Wypłata z ICTTJ”, a return „Dopłata do konta maklerskiego w ICTTJ”. `zl` – the amount as shown (hidden amounts – `plnText`).
  */
 export function lostPairText(p: LostPair, zl: (grosze: number) => string): string {
-  return `${p.direction === 'in' ? 'Wypłata z ICTTJ' : 'Zwrot do masy w ICTTJ'} z ${plDate(p.date)} (${zl(p.amount)}) straci parę w banku – Dokowanie pokaże ją bez pary.`
+  return `${p.direction === 'in' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ'} z ${plDate(p.date)} (${zl(p.amount)}) straci parę w banku – Podział wpływu pokaże ją bez pary.`
 }

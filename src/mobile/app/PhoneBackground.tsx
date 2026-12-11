@@ -1,14 +1,11 @@
 /**
- * The phone's work in the background (1.24.0, IP24 – T606, T607): the game's days frozen and ICTTJ's goals followed as a
- * computer in use does them (`App.tsx` `Background` – the same hooks, the same conflict's control: in use, settled after the
- * opening and after a change from another device, never over a game conflict) – only over a copy of now (`background.ts`),
- * the first wait counted from the return to the front, never starting the game nor choosing ICTTJ's scenario, the days
- * waiting for the bank's data held for a computer.
+ * The phone's work in the background (1.24.0, IP24 – T606, T607): ICTTJ's goals followed as a computer in use does them
+ * (`App.tsx` `Background` – the same hook) – only over a copy of now (`background.ts`), never choosing ICTTJ's scenario.
+ * The game freezes no day any more (B3, T715, T729): its files on OneDrive stay as they are.
  */
 import { useMemo } from 'react'
 import { useIctjGoalSync } from '@renderer/features/starmap/sync'
 import { useData } from '@renderer/store/data'
-import { useGameAdvance } from '@renderer/store/game'
 import { useIctj } from '@renderer/store/ictj'
 import { usePhone } from '../phone'
 import { usePhoneIctj } from '../ictj/phoneIctj'
@@ -27,6 +24,5 @@ export function PhoneBackground(): null {
   const used = useMemo(() => ictjUsed(settings, dockings, goals, transactions), [settings, dockings, goals, transactions])
   const ready = phoneWritesReady({ frontAt, pulledAt, syncState, ictjUsed: used, ictjStatus, ictjOkAt })
   useIctjGoalSync({ ready, choose: false })
-  useGameAdvance({ ready, since: frontAt, start: false, importWait: 'hold' })
   return null
 }

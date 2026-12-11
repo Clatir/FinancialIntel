@@ -86,7 +86,7 @@ export function ShareEditor({
           aria-label="Jak podzielić"
         />
         {onClear && (
-          <button type="button" className="text-[11px] text-dim hover:text-fg-strong" onClick={onClear} data-testid={`${testId}-clear`}>
+          <button type="button" className="text-[12px] text-dim hover:text-fg-strong" onClick={onClear} data-testid={`${testId}-clear`}>
             bez podziału
           </button>
         )}
@@ -96,7 +96,7 @@ export function ShareEditor({
         return (
           <div key={i} className="flex flex-wrap items-center gap-1.5" data-testid={`${testId}-line`}>
             <select
-              className="input h-[22px] w-[104px] py-0 text-[11.5px]"
+              className="input w-[104px] py-0 text-[12px]"
               value={l.memberId ?? ''}
               onChange={(e) => setLine(i, { memberId: e.currentTarget.value || null, gift: e.currentTarget.value ? l.gift : false })}
               aria-label={`Osoba ${i + 1}`}
@@ -111,7 +111,7 @@ export function ShareEditor({
             {share.mode === 'percent' && (
               <span className="flex items-center gap-1">
                 <NumberField
-                  className="h-[22px] w-[64px] text-[11.5px]"
+                  className="w-[64px] text-[12px]"
                   value={l.value}
                   decimals={l.value % 1 ? 2 : 0}
                   step={5}
@@ -121,38 +121,38 @@ export function ShareEditor({
                   aria-label={`Procent osoby ${i + 1}`}
                   data-testid={`${testId}-percent`}
                 />
-                <span className="text-[11px] text-muted">%</span>
+                <span className="text-[12px] text-muted">%</span>
               </span>
             )}
             {share.mode === 'amounts' &&
               (i === rest ? (
-                <span className="w-[86px] text-[11px] text-muted">reszta</span>
+                <span className="w-[86px] text-[12px] text-muted">reszta</span>
               ) : (
-                <AmountField className="h-[22px] w-[86px] text-[11.5px]" value={l.value} onChange={(v) => setLine(i, { value: Math.max(0, v ?? 0) })} aria-label={`Kwota osoby ${i + 1}`} data-testid={`${testId}-amount`} />
+                <AmountField className="w-[86px] text-[12px]" value={l.value} onChange={(v) => setLine(i, { value: Math.max(0, v ?? 0) })} aria-label={`Kwota osoby ${i + 1}`} data-testid={`${testId}-amount`} />
               ))}
-            {amounts && <span className="num min-w-[64px] text-right text-[11.5px] text-fg-strong" data-testid={`${testId}-part`}>{plnText(amounts[i] ?? 0)} zł</span>}
+            {amounts && <span className="num min-w-[64px] text-right text-[12px] text-fg-strong" data-testid={`${testId}-part`}>{plnText(amounts[i] ?? 0)} zł</span>}
             {l.memberId && (
-              <label className="flex items-center gap-1 text-[11px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z jej / jego zaliczki, resztę pokrywają osłony">
+              <label className="flex items-center gap-1 text-[12px] text-muted" title="Prezent: nic nie jest winna / winien – najpierw z jej / jego zaliczki, resztę pokrywa bufor">
                 <input type="checkbox" checked={l.gift} onChange={(e) => setLine(i, { gift: e.currentTarget.checked })} data-testid={`${testId}-gift`} />
                 prezent
               </label>
             )}
             {share.lines.length > 2 && (
-              <button type="button" className="btn btn-ghost h-[22px] px-1" title="Usuń osobę" onClick={() => remove(i)} data-testid={`${testId}-remove`}>
+              <button type="button" className="btn btn-ghost px-1" title="Usuń osobę" onClick={() => remove(i)} data-testid={`${testId}-remove`}>
                 <IconClose size={12} />
               </button>
             )}
           </div>
         )
       })}
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
         {free.length > 0 && (
           <button type="button" className="flex items-center gap-1 text-dim hover:text-fg-strong" onClick={add} data-testid={`${testId}-add`}>
             <IconPlus size={11} /> osoba
           </button>
         )}
         {share.mode === 'percent' && (
-          <span className={cx(complete ? 'text-dim' : 'text-accent')} data-state={complete ? 'complete' : 'refused'} data-testid={`${testId}-sum`}>
+          <span className={cx(complete ? 'text-dim' : 'text-warn')} data-state={complete ? 'complete' : 'refused'} data-testid={`${testId}-sum`}>
             razem {String(sumPct).replace('.', ',')} %{complete ? '' : ' – podział zapisze się dopiero przy 100 %'}
           </span>
         )}
@@ -161,7 +161,7 @@ export function ShareEditor({
             dopełnij ostatniej do 100 %
           </button>
         )}
-        {share.mode === 'amounts' && !complete && <span className="text-accent">kwoty innych przekraczają całość – reszta 0 zł</span>}
+        {share.mode === 'amounts' && !complete && <span className="text-warn">kwoty innych przekraczają całość – reszta 0 zł</span>}
         <span className="text-dim">moja część – mój wydatek; części domowników – do ich rozliczeń</span>
       </div>
     </div>

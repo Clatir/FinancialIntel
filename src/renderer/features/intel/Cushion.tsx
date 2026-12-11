@@ -34,7 +34,7 @@ export function useCushion(before: string | null, count = 12): CushionPoint[] {
   const containers = useRecordList('containers')
   const assumedCosts = useData((s) => s.fi?.settings.layers.assumedCosts ?? null)
   return useMemo(
-    () => (fleet && before ? timed('osłony i kadłub na koniec miesięcy', () => cushionTrend({ fleet, transactions, loans, containers, assumedCosts, months: cushionMonths(before, count), engineAt })) : []),
+    () => (fleet && before ? timed('bufor i fundusz na koniec miesięcy', () => cushionTrend({ fleet, transactions, loans, containers, assumedCosts, months: cushionMonths(before, count), engineAt })) : []),
     [fleet, transactions, loans, containers, assumedCosts, before, count]
   )
 }
@@ -55,9 +55,9 @@ export function cushionSection(title: string, points: readonly CushionPoint[], m
   const rows = points.map((p) => [monthLabel(p.month), money(p.cushion), cushionDeltaText(p.delta, money), rangeText(p.range), rangeChangeText(p.rangeDelta)])
   return {
     title,
-    table: { head: ['Miesiąc', 'Osłony + kadłub', 'm/m', 'Zasięg', 'Zasięg m/m'], rows: newestFirst ? rows.reverse() : rows, numeric: [1, 2, 3, 4] },
+    table: { head: ['Miesiąc', 'Bufor + fundusz', 'm/m', 'Zasięg', 'Zasięg m/m'], rows: newestFirst ? rows.reverse() : rows, numeric: [1, 2, 3, 4] },
     text: points.length
-      ? 'Osłony (bufor na pensje) i kadłub (fundusz awaryjny) w ostatnim dniu miesiąca, zasięg tego dnia; m/m – zmiana wobec końca poprzedniego miesiąca. Miesiąc w toku – po jego końcu.'
+      ? 'Bufor płynności (na pensje) i fundusz awaryjny w ostatnim dniu miesiąca, zasięg tego dnia; m/m – zmiana wobec końca poprzedniego miesiąca. Miesiąc w toku – po jego końcu.'
       : 'Brak zakończonych miesięcy budżetu w tym okresie.'
   }
 }
@@ -73,21 +73,21 @@ export function CushionPanel({ month }: { month: string }) {
   const points = useCushion(month)
   const grow = growText(points)
   return (
-    <Panel title="Osłony i kadłub – 12 miesięcy" testId="intel-cushion">
+    <Panel title="Bufor i fundusz – 12 miesięcy" testId="intel-cushion">
       {!points.length ? (
         <Empty>Pojawi się po końcu pierwszego miesiąca budżetu.</Empty>
       ) : (
         <div className="flex flex-col gap-1.5 text-[12px]">
           {grow && (
-            <span className="text-[11.5px] text-muted" data-testid="intel-cushion-grow">
-              Osłony + kadłub {grow}
+            <span className="text-[12px] text-muted" data-testid="intel-cushion-grow">
+              Bufor + fundusz {grow}
             </span>
           )}
-          <table className="w-full text-[11.5px]">
+          <table className="w-full text-[12px]">
             <thead>
               <tr className="text-dim">
                 <th className="py-0.5 text-left font-normal">Miesiąc</th>
-                <th className="px-1 text-right font-normal">osłony + kadłub</th>
+                <th className="px-1 text-right font-normal">bufor + fundusz</th>
                 <th className="px-1 text-right font-normal">m/m</th>
                 <th className="px-1 text-right font-normal">zasięg</th>
                 <th className="px-1 text-right font-normal">m/m</th>
@@ -97,7 +97,7 @@ export function CushionPanel({ month }: { month: string }) {
               {[...points].reverse().map((p) => (
                 <tr key={p.month} className="border-t border-line/50" data-testid="intel-cushion-row" data-month={p.month}>
                   <td className="py-0.5">{monthLabel(p.month)}</td>
-                  <td className="num px-1 text-right" title={`Osłony ${zl(p.shields)} · kadłub ${zl(p.hull)}`} data-testid="intel-cushion-amount">
+                  <td className="num px-1 text-right" title={`Bufor ${zl(p.shields)} · fundusz ${zl(p.hull)}`} data-testid="intel-cushion-amount">
                     {plnText(p.cushion)}
                   </td>
                   <td
@@ -117,9 +117,9 @@ export function CushionPanel({ month }: { month: string }) {
               ))}
             </tbody>
           </table>
-          <span className="text-[11px] text-dim">
-            Osłony (bufor na pensje) i kadłub (fundusz awaryjny) w ostatnim dniu miesiąca, zasięg tego dnia (osłony + kadłub − dług przez średnie koszty netto); m/m – zmiana wobec końca poprzedniego
-            miesiąca. Bieżący miesiąc – po jego końcu (pensja już przeszła do energii).
+          <span className="text-[12px] text-dim">
+            Bufor płynności (na pensje) i fundusz awaryjny w ostatnim dniu miesiąca, zasięg tego dnia (bufor + fundusz − dług przez średnie koszty netto); m/m – zmiana wobec końca poprzedniego
+            miesiąca. Bieżący miesiąc – po jego końcu (pensja już przeszła do budżetu miesiąca).
           </span>
         </div>
       )}
@@ -132,8 +132,8 @@ export function CushionLine({ month }: { month: string }) {
   const p = useCushion(addMonths(month, 1), 1)[0]
   if (!p) return null
   return (
-    <div className="text-[11.5px] text-muted" data-testid="debrief-cushion">
-      Osłony + kadłub na koniec miesiąca: <span className="num text-fg-strong">{zl(p.cushion)}</span>
+    <div className="text-[12px] text-muted" data-testid="debrief-cushion">
+      Bufor + fundusz na koniec miesiąca: <span className="num text-fg-strong">{zl(p.cushion)}</span>
       {p.delta != null && <span className={cx('num', !amountsHidden() && (p.delta > 0 ? 'text-up' : p.delta < 0 ? 'text-down' : ''))}> ({cushionDeltaText(p.delta, plnText)} zł m/m)</span>} · zasięg{' '}
       <span className="num text-fg-strong">{rangeText(p.range)}</span>
       {p.rangeDelta != null && ` (${rangeChangeText(p.rangeDelta)})`}

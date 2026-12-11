@@ -1,6 +1,6 @@
-// The phone's background writes (1.24.0, IP24 – T607): the game's days and ICTTJ's goals only once the phone's copy is of
-// now – a sync's run begun since the app came to the front, the sync not failing; with ICTTJ in the budget also its folder
-// read since then (else a day of a payout still to dock would freeze otherwise than on the computer, which holds it).
+// The phone's background writes (1.24.0, IP24 – T607; the game's days no more – B3, T729): ICTTJ's goals only once the
+// phone's copy is of now – a sync's run begun since the app came to the front, the sync not failing; with ICTTJ in the
+// budget also its folder read since then (else a payout still to dock would count otherwise than on the computer).
 import { describe, expect, it } from 'vitest'
 import { createDefaultSettings } from '@shared/defaults'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, XTB_WALLET_ACCOUNT_ID, dockingSchema, goalSchema, transactionSchema } from '@shared/schema'

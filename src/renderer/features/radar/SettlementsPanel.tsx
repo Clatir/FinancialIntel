@@ -40,7 +40,7 @@ export function SettlementsPanel({ fleet, readOnly }: { fleet: FleetState; readO
           <MemberBlock key={m.memberId} m={m} name={memberName(m.memberId, members)} via={viaOf(m.memberId, members)} today={fleet.today} readOnly={readOnly} cash={cash} />
         ))}
         {!readOnly && list.length > 0 && (
-          <p className="pt-1 text-[11px] text-dim">Przelew od domownika przyjdzie z importem z banku; pieniądze do ręki wpisz przez „{repayLabel(cash)}” – edytor podpowie, które zakupy spłacają.</p>
+          <p className="pt-1 text-[12px] text-dim">Przelew od domownika przyjdzie z importem z banku; pieniądze do ręki wpisz przez „{repayLabel(cash)}” – edytor podpowie, które zakupy spłacają.</p>
         )}
       </div>
     </Panel>
@@ -111,7 +111,7 @@ function MemberBlock({ m, name, via, today, readOnly, cash }: { m: MemberSettlem
         </span>
       </div>
       {m.since && m.owed > 0 && (
-        <span className={cx('text-[11.5px]', (days ?? 0) > HOUSE_DAYS ? 'text-accent' : 'text-dim')}>
+        <span className={cx('text-[12px]', (days ?? 0) > HOUSE_DAYS ? 'text-warn' : 'text-dim')}>
           {m.purchases[0]?.opening ? 'saldo na start rozliczeń z' : 'najstarszy zakup z'} {plDate(m.since)} ({countLabel(days ?? 0, 'dzień', 'dni', 'dni')})
           {via ? ` · przekazuje przez: ${via}` : ''}
         </span>
@@ -120,8 +120,8 @@ function MemberBlock({ m, name, via, today, readOnly, cash }: { m: MemberSettlem
       {m.waiting.map((u) => {
         const t = transactions[u.txId]?.record
         return (
-          <div key={u.txId} className="flex items-baseline gap-2 text-[11.5px]" data-testid="radar-member-unassigned">
-            <span className="min-w-0 flex-1 text-accent">
+          <div key={u.txId} className="flex items-baseline gap-2 text-[12px]" data-testid="radar-member-unassigned">
+            <span className="min-w-0 flex-1 text-warn">
               zwrot do przypisania: {zl(u.amount)} z {plDate(u.date)}
             </span>
             <button type="button" className="shrink-0 text-accent hover:underline" disabled={!t} onClick={() => open(t)} title="Otwórz wpłatę i zaznacz, które zakupy spłaca" data-testid="radar-member-assign">
@@ -131,11 +131,11 @@ function MemberBlock({ m, name, via, today, readOnly, cash }: { m: MemberSettlem
         )
       })}
       {m.purchases.length > 0 && (
-        <div className="flex flex-col text-[11.5px]" data-testid="radar-member-open">
+        <div className="flex flex-col text-[12px]" data-testid="radar-member-open">
           {/* The balance at the settlements' start apart (SW sp. 9); paid off – the items wait for the money's assignment. */}
           <span className="text-muted">{m.owed > 0 ? `do oddania: ${openText(m.open)}` : `czeka na przypisanie zwrotu: ${openText(m.open)}`}</span>
           {!compact && (
-            <div className="flex items-baseline gap-2 border-b border-line/60 pb-0.5 text-[10.5px] text-dim" data-testid="radar-member-columns">
+            <div className="flex items-baseline gap-2 border-b border-line/60 pb-0.5 text-[12px] text-dim" data-testid="radar-member-columns">
               <span className="w-[72px] shrink-0">data</span>
               <span className="min-w-0 flex-1">zakup</span>
               <span className="w-[90px] text-right">kwota</span>
@@ -149,11 +149,11 @@ function MemberBlock({ m, name, via, today, readOnly, cash }: { m: MemberSettlem
           <ShowMore shown={shown} total={m.purchases.length} page={PAGE} onMore={() => setShown((n) => n + PAGE)} testId="radar-member-more" />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-3 text-[11.5px]">
+      <div className="flex flex-wrap items-center gap-3 text-[12px]">
         {!readOnly && (
           <button
             type="button"
-            className="btn h-[22px]"
+            className="btn"
             onClick={() => startRepayment(m.memberId)}
             title={cash ? `Nowy wpływ od: ${name} na koncie gotówki – wpisz kwotę; edytor podpowie, które zakupy spłaca` : `Nowy wpływ od: ${name} – wpisz kwotę i konto; edytor podpowie, które zakupy spłaca`}
             data-testid="radar-member-repay"

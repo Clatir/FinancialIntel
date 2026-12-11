@@ -62,9 +62,9 @@ function Docked({ onEnd }: { onEnd: () => void }) {
     return () => clearTimeout(t)
   }, [onEnd])
   return (
-    <Modal title="Dokowanie dostawy" width={420} testId="docking-done">
+    <Modal title="Podział wpływu z XTB" width={420} testId="docking-done">
       <div className="relative flex flex-col items-center gap-1 py-4">
-        <span className="animate-event-in text-[14px] font-medium text-accent">Zadokowano</span>
+        <span className="animate-event-in text-[14px] font-semibold text-accent">Podzielono</span>
         <span className="h-px w-full origin-left animate-sweep bg-accent" />
       </div>
     </Modal>
@@ -155,7 +155,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
 
   return (
     <Modal
-      title="Dokowanie dostawy"
+      title="Podział wpływu z XTB"
       width={560}
       onClose={closeDocking}
       testId="docking-dialog"
@@ -164,7 +164,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           {/* At the footer's left, away from „Anuluj” and „Zadokuj”; „Cofnij” in the toast brings the entry back (UX-9). */}
           {e && d.state !== 'docked' && (
             <button
-              className="btn h-[26px]"
+              className="btn"
               disabled={readOnly}
               onClick={() =>
                 tap(`skip:${d.key}`, () => {
@@ -175,8 +175,8 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
               }
               title={
                 d.transaction
-                  ? 'Wpis bez puli: wpływ w banku zostaje w budżecie zwykłą kolejnością dokowania (bez przypominania o wpisie w ICTTJ)'
-                  : 'Te pieniądze nie trafiły do budżetu (np. wypłata na inne konto) – FI nie będzie ich dokować'
+                  ? 'Wpis bez puli: wpływ w banku zostaje w budżecie zwykłą kolejnością podziału (bez przypominania o wpisie w ICTTJ)'
+                  : 'Te pieniądze nie trafiły do budżetu (np. wypłata na inne konto) – FI nie będzie ich dzielić'
               }
               data-testid="docking-skip"
             >
@@ -186,7 +186,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           {d.state === 'docked' && d.docking && <HistoryButton kind="dockings" id={d.docking.id} current={d.docking} small />}
           {undo && (
             <button
-              className="btn h-[26px]"
+              className="btn"
               disabled={readOnly}
               onClick={() =>
                 tap(`undock:${d.key}`, () => {
@@ -195,33 +195,33 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
                   return true
                 })
               }
-              title={undo.transactions.length ? 'Usuwa dokowanie i jego operację na Portfelu XTB – dostawa wraca do zadokowania („Cofnij” w powiadomieniu)' : 'Usuwa dokowanie – operacja z banku zostaje i czeka na ponowne dokowanie („Cofnij” w powiadomieniu)'}
+              title={undo.transactions.length ? 'Usuwa podział i jego operację na Portfelu XTB – wpływ wraca do podziału („Cofnij” w powiadomieniu)' : 'Usuwa podział – operacja z banku zostaje i czeka na ponowny podział („Cofnij” w powiadomieniu)'}
               data-testid="docking-undock"
             >
-              Wycofaj dokowanie
+              Cofnij podział
             </button>
           )}
           <span className="flex-1" />
-          <button className="btn h-[26px]" onClick={closeDocking}>
+          <button className="btn" onClick={closeDocking}>
             Anuluj
           </button>
-          <button className="btn btn-accent h-[26px]" disabled={readOnly || over} onClick={dock} data-testid="docking-confirm">
-            {d.state === 'docked' ? 'Zapisz podział' : d.transaction ? 'Zadokuj' : 'Zadokuj na Portfelu XTB'}
+          <button className="btn btn-accent" disabled={readOnly || over} onClick={dock} data-testid="docking-confirm">
+            {d.state === 'docked' ? 'Zapisz podział' : d.transaction ? 'Podziel' : 'Podziel na Portfelu XTB'}
           </button>
         </>
       }
     >
       <div className="flex flex-col gap-3 text-[12px]">
         {elsewhere && (
-          <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-elsewhere">
-            {DOCK_ELSEWHERE} – zadokujesz tę dostawę na komputerze albo po wybraniu folderu w Telefon → Folder ICT Trade Journal.
+          <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-elsewhere">
+            {DOCK_ELSEWHERE} – podzielisz ten wpływ na komputerze albo po wybraniu folderu w Telefon → Folder ICT Trade Journal.
           </p>
         )}
         <section className="flex items-baseline gap-2" data-testid="docking-source">
           <span className="label w-[70px] shrink-0">Źródło</span>
           <span className="min-w-0 flex-1 text-fg-strong">
             {/* One day of the money (MO.7): the bank's below – the entry's day said as the entry's. */}
-            {e ? (e.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Zwrot do masy w ICTTJ') : 'Wpływ z XTB'} · {e && d.transaction && d.transaction.date !== d.date ? `wpis z ${plDate(d.date)}` : plDate(d.date)}
+            {e ? (e.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ') : 'Wpływ z XTB'} · {e && d.transaction && d.transaction.date !== d.date ? `wpis z ${plDate(d.date)}` : plDate(d.date)}
             {e && (
               <span className="ml-1.5">
                 <Badge tone="accent" title="Pula wpisu w ICTTJ">
@@ -235,7 +235,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
         </section>
         {d.extra.length > 0 && (
           <p className="flex flex-wrap items-baseline gap-2 border-l-2 border-down pl-2 text-muted" data-testid="docking-extra">
-            Ten wpis zadokowano {d.extra.length + 1} razy (np. na dwóch komputerach przed synchronizacją) – pieniądze liczą się podwójnie.
+            Ten wpis podzielono {d.extra.length + 1} razy (np. na dwóch komputerach przed synchronizacją) – pieniądze liczą się podwójnie.
             <button className="text-accent hover:underline" disabled={readOnly} onClick={() => tap(`extra:${d.key}`, () => removeExtraDockings(d))} data-testid="docking-extra-remove">
               Usuń nadmiarowe
             </button>
@@ -252,16 +252,16 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           ) : (
             <span className="flex flex-col">
               <span className="text-fg-strong">Portfel XTB – nowa operacja z dnia {plDate(d.date)}</span>
-              <span className="text-[11.5px] text-muted">
+              <span className="text-[12px] text-muted">
                 {/* The direction's own words (N43): a return goes out to XTB. */}
                 {d.direction === 'out'
                   ? waiting
-                    ? `Wypływu do XTB w mBanku jeszcze nie ma – ${waitText}. Jeśli pieniądze poszły z Portfela XTB, zadokuj teraz.`
+                    ? `Wypływu do XTB w mBanku jeszcze nie ma – ${waitText}. Jeśli pieniądze poszły z Portfela XTB, podziel teraz.`
                     : `W mBanku nie ma tego wypływu do XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej z Portfela XTB. Potwierdź albo poczekaj na import.`
                   : waiting
                     ? d.unseen
-                      ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu). Jeśli pieniądze poszły na Portfel XTB, zadokuj teraz; jeśli wpłynęły przed startem – pomiń wpis.'
-                      : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, zadokuj teraz.`
+                      ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły przed startem – pomiń wpis.'
+                      : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, podziel teraz.`
                     : `W mBanku nie ma tej kwoty od XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej Portfel XTB. Potwierdź albo poczekaj na import.`}
               </span>
             </span>
@@ -273,35 +273,35 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
             <div className="flex items-baseline">
               <span className="label flex-1">Podział</span>
               {draft && (
-                <button className="text-[11.5px] text-accent hover:underline" onClick={() => setDraft(null)} data-testid="docking-reset">
+                <button className="text-[12px] text-accent hover:underline" onClick={() => setDraft(null)} data-testid="docking-reset">
                   przywróć propozycję
                 </button>
               )}
             </div>
-            <Row label="Osłony" sub={e?.pool === 'goals' ? 'czego cele nie potrzebują' : 'bufor na pensje (reszta)'}>
+            <Row label="Bufor płynności" sub={e?.pool === 'goals' ? 'czego cele nie potrzebują' : 'na pensje (reszta)'}>
               <span className={cx('num', over ? 'text-down' : 'text-fg-strong')} data-testid="docking-shields">
                 {zl(shields)}
               </span>
             </Row>
-            <Row label="Kadłub" sub="fundusz awaryjny">
-              <AmountField className="h-[24px] w-[120px]" value={split.hull} onChange={(v) => edit({ hull: v ?? 0 })} aria-label="Do kadłuba" data-testid="docking-hull" />
+            <Row label="Fundusz awaryjny" sub="rezerwa">
+              <AmountField className="w-[120px]" value={split.hull} onChange={(v) => edit({ hull: v ?? 0 })} aria-label="Do funduszu" data-testid="docking-hull" />
             </Row>
             {goals.map((g) => (
               <GoalRow key={g.id} goal={g} value={split.goals[g.id] ?? 0} onChange={(v) => edit({ goals: { ...split.goals, [g.id]: v } })} />
             ))}
             {showTax && (
               <Row label="Podatek" sub="poza budżetem, na PIT-38">
-                <AmountField className="h-[24px] w-[120px]" value={split.taxHold} onChange={(v) => edit({ taxHold: v ?? 0 })} aria-label="Na podatek" data-testid="docking-tax" />
+                <AmountField className="w-[120px]" value={split.taxHold} onChange={(v) => edit({ taxHold: v ?? 0 })} aria-label="Na podatek" data-testid="docking-tax" />
               </Row>
             )}
-            {over && <p className="text-down">Podział przekracza kwotę dostawy o {zl(-shields)}.</p>}
+            {over && <p className="text-down">Podział przekracza kwotę wpływu o {zl(-shields)}.</p>}
             {!draft && (
-              <p className="text-[11px] text-dim" data-testid="docking-proposal">
-                Propozycja według kolejności dokowania{e?.pool === 'goals' ? ' – pula Cele: prosto do celów, najpierw cele z prognozy ICTTJ' : e?.pool === 'tax' ? ' – pula Podatek: poza budżetem' : ''}
+              <p className="text-[12px] text-dim" data-testid="docking-proposal">
+                Propozycja według kolejności podziału{e?.pool === 'goals' ? ' – pula Cele: prosto do celów, najpierw cele z prognozy ICTTJ' : e?.pool === 'tax' ? ' – pula Podatek: poza budżetem' : ''}
                 {/* The layers of the inflow's day (DO sp. 4): an earlier day's state, not today's. */}
                 {fleet && tx.date < fleet.today ? `, na stan warstw z dnia wpływu (${plDate(tx.date)})` : ''}.
                 {/* A pair not docked yet (AP-12): the engine counts it by the entry's pool already – the docking confirms it. */}
-                {d.state === 'pending' && e && d.transaction && !d.docking && ' Do zadokowania: te pieniądze już są w warstwach według puli wpisu – „Zadokuj” potwierdzi ten podział.'}
+                {d.state === 'pending' && e && d.transaction && !d.docking && ' Do podziału: te pieniądze już są w warstwach według puli wpisu – „Podziel” potwierdzi ten podział.'}
               </p>
             )}
           </section>
@@ -310,10 +310,10 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
             {e?.pool === 'tax'
               ? 'Zwrot z puli Podatek: wraca z rezerwy na PIT-38, nie z budżetu.'
               : !firewallOn
-                ? 'Rozkaz firewall wyłączony – dopłata bez sprawdzania osłon i kadłuba.'
+                ? 'Firewall wyłączony – dopłata bez sprawdzania bufora i funduszu.'
                 : firewall
-                ? 'Firewall: dopłata do konta tradingowego, gdy osłony albo kadłub nie są pełne – wbrew rozkazowi (czerwony alarm).'
-                : 'Dopłata z „wolnego do decyzji” przy pełnych osłonach i kadłubie – zgodnie z rozkazem.'}
+                ? 'Firewall: dopłata do konta tradingowego, gdy bufor albo fundusz nie są pełne – wbrew regule (Alert).'
+                : 'Dopłata z „wolnego do decyzji” przy pełnym buforze i funduszu – zgodnie z regułą.'}
           </section>
         )}
         {/* What the docking does to the layers, in one line – the engine's preview (UX-52). */}
@@ -324,34 +324,34 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
         )}
         {noteCount > 0 && (
           <details className="text-[12px]" data-testid="docking-notes">
-            <summary className="cursor-pointer select-none text-[11.5px] text-accent" data-testid="docking-notes-toggle">
-              Uwagi do tej dostawy ({noteCount})
+            <summary className="cursor-pointer select-none text-[12px] text-accent" data-testid="docking-notes-toggle">
+              Uwagi do tego wpływu ({noteCount})
             </summary>
             <div className="mt-1.5 flex flex-col gap-2">
               {!e && d.entryGone && (
-                <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-entry-gone">
-                  Wpis tej wypłaty usunięto w ICTTJ – pula, z którą ją zadokowano, już nie obowiązuje. Zadokuj ponownie (zwykłą kolejnością) albo dopisz wpis w ICTTJ: FI połączy go sama.
+                <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-entry-gone">
+                  Wpis tej wypłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą kolejnością) albo dopisz wpis w ICTTJ: FI połączy go sama.
                 </p>
               )}
               {d.walletTyped && d.transaction && (
-                <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-wallet-typed">
-                  Na Portfelu XTB jest już wpływ {zl(d.transaction.amount)} z {plDate(d.transaction.date)} – „Zadokuj” zrobi z niego tę wypłatę (bez drugiej operacji).
+                <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-wallet-typed">
+                  Na Portfelu XTB jest już wpływ {zl(d.transaction.amount)} z {plDate(d.transaction.date)} – „Podziel” zrobi z niego tę wypłatę (bez drugiej operacji).
                 </p>
               )}
-              {!e && d.missingEntry && !d.entryGone && <p className="border-l-2 border-accent pl-2 text-muted">Bez wpisu w ICTTJ – dokuje zwykłą kolejnością. Dopisz tę wypłatę w ICTTJ (z pulą): FI połączy ją sama.</p>}
+              {!e && d.missingEntry && !d.entryGone && <p className="border-l-2 border-warn pl-2 text-muted">Bez wpisu w ICTTJ – dzieli się zwykłą kolejnością. Dopisz tę wypłatę w ICTTJ (z pulą): FI połączy ją sama.</p>}
               {e && d.near && d.transaction && (
-                <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-near">
-                  W banku jest wpływ z XTB z {plDate(d.transaction.date)} na {zl(Math.abs(d.transaction.amount))} – różni się od wpisu o {zl(Math.abs(Math.abs(d.transaction.amount) - d.amount))} (przewalutowanie, prowizja, literówka?). „Zadokuj” połączy je: liczy się kwota z banku.
+                <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-near">
+                  W banku jest wpływ z XTB z {plDate(d.transaction.date)} na {zl(Math.abs(d.transaction.amount))} – różni się od wpisu o {zl(Math.abs(Math.abs(d.transaction.amount) - d.amount))} (przewalutowanie, prowizja, literówka?). „Podziel” połączy je: liczy się kwota z banku.
                 </p>
               )}
               {e && d.poolChanged && d.docking && (
-                <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-pool-changed">
-                  Pula wpisu zmieniła się w ICTTJ po dokowaniu (było: {d.docking.pool ? ICTJ_POOL_LABEL[d.docking.pool] : 'bez puli'}) – „Zapisz podział” zadokuje z obecną pulą.
+                <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-pool-changed">
+                  Pula wpisu zmieniła się w ICTTJ po podziale (było: {d.docking.pool ? ICTJ_POOL_LABEL[d.docking.pool] : 'bez puli'}) – „Zapisz podział” podzieli z obecną pulą.
                 </p>
               )}
               {stored && storedTotal !== docked && (
-                <p className="border-l-2 border-accent pl-2 text-muted" data-testid="docking-split-fitted">
-                  Kwota operacji zmieniła się po dokowaniu (było {zl(storedTotal)}, jest {zl(docked)}) – podział dopasowany do niej: podatek, kadłub, cele, reszta do osłon. „Zapisz podział” go utrwali.
+                <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-split-fitted">
+                  Kwota operacji zmieniła się po podziale (było {zl(storedTotal)}, jest {zl(docked)}) – podział dopasowany do niej: podatek, fundusz, cele, reszta do bufora. „Zapisz podział” go utrwali.
                 </p>
               )}
             </div>
@@ -366,7 +366,7 @@ function Row({ label, sub, children }: { label: string; sub: string; children: R
   return (
     <div className="flex items-center gap-2 border-b border-line/60 py-0.5">
       <span className="w-[150px] truncate text-fg-strong">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-[11px] text-dim">{sub}</span>
+      <span className="min-w-0 flex-1 truncate text-[12px] text-dim">{sub}</span>
       {children}
     </div>
   )
@@ -375,7 +375,7 @@ function Row({ label, sub, children }: { label: string; sub: string; children: R
 function GoalRow({ goal, value, onChange }: { goal: Goal; value: number; onChange: (v: number) => void }) {
   return (
     <Row label={goal.name} sub={goal.source === 'ictj' ? 'cel z prognozy ICTTJ' : 'cel własny'}>
-      <AmountField className="h-[24px] w-[120px]" value={value} onChange={(v) => onChange(v ?? 0)} aria-label={`Do celu ${goal.name}`} data-testid="docking-goal" />
+      <AmountField className="w-[120px]" value={value} onChange={(v) => onChange(v ?? 0)} aria-label={`Do celu ${goal.name}`} data-testid="docking-goal" />
     </Row>
   )
 }

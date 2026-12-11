@@ -540,3 +540,27 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   zniknęła” z „Pobierz ponownie”; Q11 – „Przyjęte koszty” = 0 zł to brak; Q12 – jedna liczba meldunków z jednego źródła,
   kontrast tekstu z instrukcją ≥ 4,5 : 1, tabele Wywiadu przewinięte do najnowszego miesiąca, nagłówki zwijane przy
   przewijaniu. Q13 (decyzje T z 05–06.12) i Q14 (folder ICTTJ na OneDrive) – do użytkownika.
+- **D113** (11.12.2026, wybór użytkownika po siedmiu rundach mock-upów) **Bez metafor gry** – „te wszystkie metafory gier
+  można wyłączyć”. Zastępuje D33 (kosmos w nazwach), D34 (metafora + prawdziwa nazwa) oraz D35, D36, D38, D39 (gra:
+  stopnie, klasy okrętu, degradacje, misje, osiągnięcia, dźwięki, animacje); opis „kapitana okrętu” znika ze
+  specyfikacji i CLAUDE.md. Interfejs mówi zwykłymi nazwami (lista: `docs/specyfikacja.md`, „Nazwy”), menu: Pulpit,
+  Operacje, Plan miesiąca, Stałe koszty, Cele, Nadchodzące, Analizy, Raporty, Import, Ustawienia. Ekran Dowództwo,
+  ekrany awansu i „naruszenia” znikają; ostrzeżenia, które pomagają w budżecie (przekroczona koperta, bufor poniżej
+  minimum, dopłata do XTB przy niepełnym buforze lub funduszu, zakup w nocy), zostają jako zwykłe powiadomienia,
+  a rozkazy jako „Limity i ostrzeżenia” w Ustawieniach. Silnik, dane, rekordy gry w folderze danych i nazwy w kodzie bez
+  zmian (T715). Terminy ICT w Analizach zostają (Daily Bias, Order Block, Silver Bullet…).
+- **D114** (11.12.2026) Jasny i ciemny tryb: domyślnie według systemu; w Ustawieniach „Systemowy / Jasny / Ciemny”,
+  pamiętany na komputerze. iPhone według systemu. (Grupa 2, 1.26.0.)
+- **D115** (11.12.2026) Liczby w Interze z cyframi tabelarycznymi; JetBrains Mono usunięty. (Grupa 2.)
+- **D116** (11.12.2026) Własny wygląd FI – styl 6a „Koperty, dopracowane” (`/redesign/6a/` w plikach projektu): zielony
+  akcent, Inter 400 / 600, menu boczne, bez cieni i gradientów. Zastępuje „Wygląd jak w ICT Trade Journal” (D33 cz. 1);
+  ICTTJ bez zmian, granica danych i przenoszenie modułów z ICTTJ też. (Grupa 2.)
+- **D117** (11.12.2026, użytkownik w wątku redesignu: „język ICT też ma zniknąć”) Bez języka ICT w interfejsie – zmienia
+  D113 (terminy ICT w Analizach miały zostać) i D33 cz. 2 (ICT jako warstwa analiz). `ICT_GLOSSARY`, dział „Terminy
+  ICT” w F1 i terminy w ekranach znikają; F1 ma jeden słownik zwykłych pojęć. Odpowiedniki: Daily Bias → Ocena dnia
+  (dobry / spokojny / trudny), Killzones → Kiedy wydajesz najwięcej, BOS / CHoCH → Nowy szczyt / Zmiana kierunku, FVG →
+  Plan a wykonanie, Order Block → Stałe koszty, Premium / Discount → Tempo wydatków (szybciej / wolniej niż mija
+  miesiąc), DOL → Następny cel do zasilenia, Judas Swing → Zakup impulsowy, Turtle Soup → Zwrot towaru, Silver Bullet
+  i Liquidity sweep – usunięte; pule ICTTJ „Zwrot do masy” → Dopłata do konta maklerskiego, „Nadwyżki w masie” →
+  Nadwyżka z konta maklerskiego; „Dziennik kapitański” → Plan czy impuls; podział łupów → podział nadwyżki. Połączenie
+  z ICTTJ (odczyt folderu, pule, podział wypłat) bez zmian.

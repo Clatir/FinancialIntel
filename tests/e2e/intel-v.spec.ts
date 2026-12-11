@@ -181,7 +181,7 @@ test('Wywiad do szczegółu (1.10.0, F20, F24, F25): podkategorie i komórka →
     // F24: the net worth beside the accounts – the loan taken lifts only the accounts.
     const accounts = grosze(await page.getByTestId('intel-wealth-accounts').innerText())
     await expect.poll(async () => grosze(await page.getByTestId('intel-wealth-net').innerText())).toBe(accounts - zl(5000))
-    await page.getByRole('radio', { name: 'siła floty netto' }).click()
+    await page.getByRole('radio', { name: 'rezerwy netto' }).click()
     await expect.poll(async () => Number(await page.getByTestId('intel-wealth-chart').getAttribute('data-second'))).toBeGreaterThan(10)
 
     // UX-74: a month of the fuel balance – its operations in Operacje.
@@ -236,7 +236,7 @@ test('Wywiad do szczegółu (1.10.0, F20, F24, F25): podkategorie i komórka →
 
     // The debriefing of last month: its fuel balance and savings rate.
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-prev').click()
+    await page.getByTestId('header-month-prev').click()
     await expect(page.getByTestId('debrief-fuel')).toContainText('stopa oszczędności 79,2% (mediana 6 mies.: 88,3%)')
     expect(errors).toEqual([])
   } finally {
@@ -271,23 +271,23 @@ test('„Skąd ta liczba?” i słowniczek (1.10.0, F29), osobista inflacja z CP
     const energy = await page.getByTestId('bridge-energy').innerText()
     await page.getByTestId('bridge-energy-why').click()
     const lines = page.getByTestId('bridge-energy-lines').getByTestId('why-line')
-    await expect(lines.last()).toContainText('Energia dziś')
+    await expect(lines.last()).toContainText('Na dziś')
     await expect(lines.last()).toContainText(energy)
-    await expect(page.getByTestId('bridge-energy-lines')).toContainText('Koperty codzienne w tym miesiącu (plan i łupy)')
+    await expect(page.getByTestId('bridge-energy-lines')).toContainText('Koperty codzienne w tym miesiącu (plan i nadwyżka)')
     // The range and the layers' targets.
     await page.getByTestId('state-range-why').click()
-    await expect(page.getByTestId('state-range-lines')).toContainText('Paliwo (bez dopływu wypłat)')
+    await expect(page.getByTestId('state-range-lines')).toContainText('Rezerwy netto (bez nowych wypłat)')
     await expect(page.getByTestId('state-range-lines').getByTestId('why-line').last()).toContainText('Zasięg')
     await page.getByTestId('state-targets-why').click()
     await expect(page.getByTestId('state-range-lines')).toHaveCount(0)
-    await expect(page.getByTestId('state-targets-lines')).toContainText('Cel osłon: 3 × pensja')
+    await expect(page.getByTestId('state-targets-lines')).toContainText('Cel bufora: 3 × pensja')
     // No payout docked yet: no delivery to take apart.
     await expect(page.getByTestId('state-delivery-why')).toHaveCount(0)
     // The glossary: in the panels' headers and under F1.
     await expect(page.getByTestId('bridge-envelopes').getByTestId('panel-hint')).toHaveAttribute('title', /^Koperty – Limity wydatków/)
     await page.keyboard.press('F1')
     await expect(page.getByTestId('glossary-term')).toHaveCount(GLOSSARY.length)
-    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Kadłub – Fundusz awaryjny')
+    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Fundusz awaryjny – Kilka miesięcy kosztów')
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('shortcuts')).toHaveCount(0)
 

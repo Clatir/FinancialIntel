@@ -5,7 +5,6 @@
  */
 import { closeDocking } from '../features/dock/state'
 import { api } from '../lib/api'
-import { dismissFreezeAsk, useCelebrations } from '../store/game'
 import { answerGuard, useGuard } from '../store/guard'
 import { setRemoteDialog } from '../store/remote'
 import { closeToast, setPalette, useUi } from '../store/ui'
@@ -15,19 +14,15 @@ export const WINDOW_GUARDS = {
   pageBar: { closed: 'Pasek nad ekranem ukryty' },
   banners: { closed: 'Paski komunikatów nad ekranem ukryte' },
   palette: { closed: 'Paleta poleceń zamknięta', onClose: () => setPalette(false) },
-  docking: { closed: 'Okno dokowania zamknięte', onClose: closeDocking },
-  // The promotion's screen shown first: the next one in the queue comes after it, as after „Zamknij”.
-  celebration: { closed: 'Okno awansu zamknięte', onClose: () => useCelebrations.setState((s) => ({ queue: s.queue.slice(1) })) },
-  // As the dialog's own close: the days keep waiting, no question again while the window lives.
-  freeze: { closed: 'Pytanie o dni bez danych z banku zamknięte', onClose: dismissFreezeAsk },
+  docking: { closed: 'Okno podziału wpływu zamknięte', onClose: closeDocking },
   // The icon's tooltip would go on saying an old number: cleared (a failed call – nothing more to do; R1 of G6), then drawn
   // again – the number said anew; given up, it stays cleared.
   tray: {
-    closed: 'Stan energii przy ikonie w zasobniku odświeżony',
-    hidden: 'Stan energii przy ikonie w zasobniku wyłączony',
+    closed: 'Kwota „Na dziś” przy ikonie w zasobniku odświeżona',
+    hidden: 'Kwota „Na dziś” przy ikonie w zasobniku wyłączona',
     onClose: () => void api.setTrayStatus(null).catch(() => undefined)
   },
-  detached: { closed: 'Panele mostka w osobnych oknach wstrzymane' },
+  detached: { closed: 'Panele Pulpitu w osobnych oknach wstrzymane' },
   // Its open state lives in it: drawn again, it starts closed.
   shortcuts: { closed: 'Ściągawka skrótów zamknięta', onClose: () => undefined },
   // „Później”: the changes stay waiting – the bar over the screen shows them.

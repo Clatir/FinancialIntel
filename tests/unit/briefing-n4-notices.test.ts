@@ -103,13 +103,13 @@ describe('okno zostawione na noc: pierwszy dotyk po ciszy nocnej prowadzi na Mos
 describe('jedno zbiorcze powiadomienie zamiast 10 (AP-16, US sp. 1)', () => {
   const n = (key: string, tag: Notice['tag'], title: string, alarm = false): Notice => ({ key, tag, title, body: `${title}.`, ...(alarm ? { alarm } : {}) })
   const start = [
-    n('asteroid:1', 'asteroid', 'Asteroida na kursie'),
+    n('asteroid:1', 'asteroid', 'Opłata okresowa wkrótce'),
     n('import:1', 'import', 'Zaległy import z mBanku'),
     n('loan:1', 'radar', 'Rata pożyczki po terminie'),
     n('loan:2', 'radar', 'Rata pożyczki po terminie'),
     n('house:1', 'radar', 'Rozliczenie z domownikiem'),
     n('overrun:1', 'overrun', 'Koperta Auto przekroczona', true),
-    { key: 'briefing:2026-10-14', tag: 'briefing' as const, title: 'Odprawa poranna', body: 'Energia dziś: 77,28 zł. Alarmy: 5.' }
+    { key: 'briefing:2026-10-14', tag: 'briefing' as const, title: 'Podsumowanie dnia', body: 'Na dziś: 77,28 zł. Ostrzeżenia: 5.' }
   ]
 
   it('odprawa na czele, reszta wymieniona w niej – jedno powiadomienie, dźwięk alarmu, gdy któreś go ma', () => {
@@ -118,15 +118,15 @@ describe('jedno zbiorcze powiadomienie zamiast 10 (AP-16, US sp. 1)', () => {
     expect(out[0]).toEqual({
       key: 'briefing:2026-10-14',
       tag: 'briefing',
-      title: 'Odprawa poranna',
+      title: 'Podsumowanie dnia',
       alarm: true,
-      body: 'Energia dziś: 77,28 zł. Alarmy: 5. Do tego 6 innych powiadomień: Asteroida na kursie, Zaległy import z mBanku, Rata pożyczki po terminie (2), Rozliczenie z domownikiem, Koperta Auto przekroczona – Mostek.'
+      body: 'Na dziś: 77,28 zł. Ostrzeżenia: 5. Do tego 6 innych powiadomień: Opłata okresowa wkrótce, Zaległy import z mBanku, Rata pożyczki po terminie (2), Rozliczenie z domownikiem, Koperta Auto przekroczona – Pulpit.'
     })
   })
 
   it('bez odprawy – „Powiadomienia (N)”; mniej niż 3 – osobno, odprawa pierwsza', () => {
     const out = bundleNotices(start.slice(0, 3))
-    expect(out.map((x) => [x.title, x.body, x.tag])).toEqual([['Powiadomienia (3)', 'Asteroida na kursie, Zaległy import z mBanku, Rata pożyczki po terminie – Mostek.', 'briefing']])
+    expect(out.map((x) => [x.title, x.body, x.tag])).toEqual([['Powiadomienia (3)', 'Opłata okresowa wkrótce, Zaległy import z mBanku, Rata pożyczki po terminie – Pulpit.', 'briefing']])
     expect(bundleNotices([start[0]!, start[6]!]).map((x) => x.tag)).toEqual(['briefing', 'asteroid'])
   })
 })

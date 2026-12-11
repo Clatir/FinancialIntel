@@ -11,7 +11,7 @@ function closeUnlessSelecting(id: number): void {
 export function Toasts() {
   const toasts = useUi((s) => s.toasts)
   return (
-    <div className="pointer-events-none fixed right-3 bottom-8 z-[60] flex flex-col items-end gap-1.5" data-toasts="">
+    <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-2" data-toasts="">
       {toasts.map((t) => (
         <div
           key={t.id}
@@ -23,15 +23,15 @@ export function Toasts() {
           data-testid="toast"
           data-kind={t.kind}
           className={cx(
-            'pointer-events-auto max-w-[460px] animate-slide-up cursor-pointer border bg-raised px-3 py-1.5 text-[12px]',
-            t.kind === 'error' ? 'border-down/60 text-fg-strong' : t.kind === 'success' ? 'border-accent/50 text-fg-strong' : 'border-line-strong text-fg'
+            'pointer-events-auto max-w-[460px] animate-slide-up cursor-pointer rounded-lg border bg-raised px-3.5 py-2 text-[13px]',
+            t.kind === 'error' ? 'border-down text-fg-strong' : t.kind === 'success' ? 'border-accent text-fg-strong' : 'border-line-strong text-fg'
           )}
         >
-          {t.kind === 'error' && <span className="mr-2 text-down">Błąd</span>}
+          {t.kind === 'error' && <span className="mr-2 font-semibold text-down">Błąd</span>}
           {t.text}
           {t.action && (
             <button
-              className="ml-3 font-medium text-accent hover:underline"
+              className="ml-3 font-semibold text-accent hover:underline"
               onClick={(e) => {
                 e.stopPropagation()
                 closeToast(t.id)

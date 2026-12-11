@@ -32,7 +32,8 @@ export function usePanelFill(): boolean {
 }
 
 /**
- * A panel with a header: collapse (▾, double click on the title), maximize to the whole window (Esc back),
+ * A panel of 6a: a surface with a 1 px line and an 8 px radius, its title a sentence of 16 px / 600, its quiet icons at
+ * the right. With a header: collapse (▾, double click on the title), maximize to the whole window (Esc back),
  * drag the bottom edge to set the height (double click: natural height again), and in a page grid with
  * `data-columns` the right edge moves the boundary to the next column, the corner both; hide it – an empty
  * `hidden` placeholder stays, the grid gives its place to the others, the Układ menu (the bar over the page) shows it again.
@@ -153,7 +154,7 @@ export function Panel({
   if (hidden) return <section hidden data-panel={key ?? undefined} data-hidden="1" />
 
   const body = det.detached ? (
-    <div className="flex flex-col items-start gap-2 text-[12px] text-muted" data-testid="panel-detached-note">
+    <div className="flex flex-col items-start gap-2 text-[13px] text-muted" data-testid="panel-detached-note">
       <span>Otwarte w osobnym oknie.</span>
       <span className="flex gap-2">
         <button className="btn" onClick={det.focus}>
@@ -173,12 +174,12 @@ export function Panel({
       ref={sectionRef}
       id={id}
       className={join(
-        'relative flex min-w-0 flex-col border border-line bg-panel',
+        'relative flex min-w-0 flex-col rounded-lg border border-line bg-panel',
         className,
         // A set height must also shrink a panel standing next to a taller one in the same grid row.
         height != null && 'h-fit',
-        maximized && 'fixed! inset-0 z-40 m-0! border! border-line-strong',
-        detachedMode && 'min-h-0 flex-1 border-0'
+        maximized && 'fixed! inset-0 z-40 m-0! rounded-none! border! border-line-strong',
+        detachedMode && 'min-h-0 flex-1 rounded-none border-0'
       )}
       data-panel={key ?? undefined}
       data-collapsed={collapsed ? '1' : undefined}
@@ -187,9 +188,9 @@ export function Panel({
       style={style}
     >
       {(title || actions) && (
-        <header className="flex h-[28px] shrink-0 items-center gap-2 border-b border-line px-2.5">
+        <header className="flex h-[44px] shrink-0 items-center gap-2 border-b border-line pr-2.5 pl-4">
           <h2
-            className="label flex-1 truncate font-medium"
+            className="flex-1 truncate text-[16px] font-semibold text-fg-strong"
             onDoubleClick={controls && !maximized ? () => update({ collapsed: !collapsed }) : undefined}
             title={controls && !maximized && !compact ? 'Dwuklik – zwiń / rozwiń' : undefined}
           >
@@ -197,7 +198,7 @@ export function Panel({
           </h2>
           {/* Beside the title, not in it: the heading stays the panel's name (layouts, the „Układ” menu, tests). */}
           {hint && (
-            <span className={join('cursor-help text-[11px] text-dim', compact && 'px-2.5 py-3 text-[13px]')} title={hint} data-testid="panel-hint">
+            <span className={join('cursor-help text-[12px] text-dim', compact && 'px-2.5 py-3 text-[13px]')} title={hint} data-testid="panel-hint">
               ?
             </span>
           )}
@@ -206,22 +207,22 @@ export function Panel({
             <span className="-mr-1 flex shrink-0 items-center">
               {det.available && !det.detached && !compact && (
                 <PanelButton title="Otwórz w osobnym oknie (pełny ekran)" onClick={det.open} testId="panel-detach">
-                  <IconDetach size={13} />
+                  <IconDetach size={14} />
                 </PanelButton>
               )}
               {!collapsed && !compact && (
                 <PanelButton title={maximized ? 'Przywróć rozmiar (Esc)' : 'Powiększ na całe okno'} onClick={() => setMaximized(!maximized)} testId="panel-maximize">
-                  {maximized ? <IconRestore size={13} /> : <IconMaximize size={13} />}
+                  {maximized ? <IconRestore size={14} /> : <IconMaximize size={14} />}
                 </PanelButton>
               )}
               {!maximized && (
                 <PanelButton title={collapsed ? 'Rozwiń panel' : 'Zwiń panel'} onClick={() => update({ collapsed: !collapsed })} testId="panel-collapse">
-                  {collapsed ? <IconChevronRight size={13} /> : <IconChevronDown size={13} />}
+                  {collapsed ? <IconChevronRight size={14} /> : <IconChevronDown size={14} />}
                 </PanelButton>
               )}
               {!maximized && key && n && !compact && (
                 <PanelButton title="Ukryj panel (pokażesz go w menu Układ nad stroną)" onClick={() => hidePanel(key, n)} testId="panel-hide">
-                  <IconEyeOff size={13} />
+                  <IconEyeOff size={14} />
                 </PanelButton>
               )}
             </span>
@@ -232,7 +233,7 @@ export function Panel({
         <FillContext.Provider value={fill}>
           <div
             ref={bodyRef}
-            className={join(height != null ? 'min-h-0 flex-none overflow-auto' : 'min-h-0 flex-1', fill && 'flex flex-col', maximized && 'overflow-auto', bodyClassName ?? 'p-2.5')}
+            className={join(height != null ? 'min-h-0 flex-none overflow-auto' : 'min-h-0 flex-1', fill && 'flex flex-col', maximized && 'overflow-auto', bodyClassName ?? 'p-4')}
             style={height != null ? { height } : undefined}
           >
             {body}
@@ -285,7 +286,7 @@ function PanelButton({ title, onClick, children, testId }: { title: string; onCl
   return (
     <button
       type="button"
-      className="flex h-[22px] w-[22px] items-center justify-center text-dim transition-colors duration-150 hover:bg-hover hover:text-fg-strong"
+      className="flex h-[28px] w-[28px] items-center justify-center rounded-md text-dim transition-colors duration-150 hover:bg-hover hover:text-fg-strong"
       title={title}
       aria-label={title}
       onClick={onClick}

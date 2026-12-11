@@ -10,12 +10,12 @@ export type ChangeLogKind = (typeof CHANGELOG_KINDS)[number]
 export const CHANGELOG_KIND_LABEL: Record<ChangeLogKind, string> = {
   transactions: 'operacja',
   months: 'plan miesiąca',
-  containers: 'kontener',
+  containers: 'stała opłata',
   goals: 'cel',
   loans: 'pożyczka',
   balances: 'saldo',
-  dockings: 'dokowanie',
-  scheduled: 'boja',
+  dockings: 'podział wpływu',
+  scheduled: 'pozycja planowana',
   fi: 'ustawienia'
 }
 

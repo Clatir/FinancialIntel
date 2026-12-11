@@ -27,6 +27,7 @@ import { AmountField, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, NumberField, Panel, Segmented, cx } from '../../components/ui'
 import { updateSettings, useData } from '../../store/data'
 import { useRecordList } from '../../store/records'
+import { useChartColors } from '../../store/theme'
 import { toast } from '../../store/ui'
 import { useCargoStatuses } from '../cargo/status'
 
@@ -95,7 +96,7 @@ function resetScenario(s: ForecastScenario): void {
 function assumptionsText(a: Readonly<Record<ForecastScenario, ForecastAssumptions>>): string {
   return FORECAST_SCENARIOS.map(
     (s) =>
-      `${SCENARIO_LABEL[s]} – wpływy z pracy ${signedPct(a[s].wages)}/rok, koszty ${signedPct(a[s].inflation)}/rok, dostawy z ICTTJ ${a[s].deliveries ? `${zl(a[s].deliveries)}/rok` : 'bez dostaw'}, wydatki jednorazowe ${a[s].oneOff ? `${zl(a[s].oneOff)}/rok` : 'brak'}`
+      `${SCENARIO_LABEL[s]} – wpływy z pracy ${signedPct(a[s].wages)}/rok, koszty ${signedPct(a[s].inflation)}/rok, wpływy z XTB ${a[s].deliveries ? `${zl(a[s].deliveries)}/rok` : 'bez wpływów z XTB'}, wydatki jednorazowe ${a[s].oneOff ? `${zl(a[s].oneOff)}/rok` : 'brak'}`
   ).join('; ')
 }
 
@@ -136,7 +137,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex flex-wrap items-baseline gap-4">
             <div className="flex flex-col">
-              <span className="label">Siła floty netto teraz</span>
+              <span className="label">Rezerwy netto teraz</span>
               <span className="num text-[16px] text-fg-strong" data-testid="intel-forecast-now">
                 {zl(first.now)}
               </span>
@@ -153,10 +154,10 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
             ))}
           </div>
           <ForecastChart results={results} />
-          <table className="w-full text-[11.5px]" data-testid="intel-forecast-years">
+          <table className="w-full text-[12px]" data-testid="intel-forecast-years">
             <thead>
               <tr className="text-dim">
-                <th className="py-0.5 text-left font-normal">Siła floty netto</th>
+                <th className="py-0.5 text-left font-normal">Rezerwy netto</th>
                 {results.map((f) => (
                   <th key={f.scenario} className="text-right font-normal">
                     {SCENARIO_LABEL[f.scenario]}
@@ -173,7 +174,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
                   {results.map((f) => {
                     const x = f.years[i]!
                     const tip = [
-                      `Na kontach ${zl(x.money)} (osłony ${zl(x.shields)}, kadłub ${zl(x.hull)}, cele ${zl(x.goals)})`,
+                      `Na kontach ${zl(x.money)} (bufor ${zl(x.shields)}, fundusz ${zl(x.hull)}, cele ${zl(x.goals)})`,
                       `należności ${zl(x.receivables)}`,
                       `dług ${zl(x.debt)}`,
                       ...(x.short ? [`brakuje w roku ${zl(x.short)}`] : []),
@@ -185,7 +186,7 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
                     return (
                       <td
                         key={f.scenario}
-                        className={cx('num text-right', f.scenario === 'base' && 'text-fg-strong', x.net < 0 && !hidden && 'text-down', x.short > 0 && 'underline decoration-accent decoration-dotted')}
+                        className={cx('num text-right', f.scenario === 'base' && 'text-fg-strong', x.net < 0 && !hidden && 'text-down', x.short > 0 && 'underline decoration-warn decoration-dotted')}
                         title={tip.join(' · ')}
                         data-testid="intel-forecast-net"
                         data-scenario={f.scenario}
@@ -209,15 +210,15 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
                   />
                 ))}
               <Row
-                label="Osłony do zera"
-                title="Pierwszy miesiąc, w którym osłony spadają do zera – resztę pensji i kosztów płaci kadłub albo brakuje"
+                label="Bufor do zera"
+                title="Pierwszy miesiąc, w którym bufor spada do zera – resztę pensji i kosztów płaci fundusz albo brakuje"
                 values={results.map((f) => eta(f.shieldsEmpty, input.month, 'nie'))}
                 late={results.map((f) => f.shieldsEmpty != null)}
                 testId="intel-forecast-shields-empty"
               />
               <Row
                 label="Brakuje na koszty od"
-                title="Pierwszy miesiąc, w którym osłony, kadłub i wpływy nie pokrywają kosztów i płatności – brak odejmuje się od siły floty"
+                title="Pierwszy miesiąc, w którym bufor, fundusz i wpływy nie pokrywają kosztów i płatności – brak odejmuje się od rezerw netto"
                 values={results.map((f) => eta(f.shortFrom, input.month, 'nie'))}
                 late={results.map((f) => f.shortFrom != null)}
                 testId="intel-forecast-short"
@@ -227,16 +228,16 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
           </table>
           <AssumptionsTable assumptions={assumptions} unreadable={unreadable} edit={edit} />
           {unreadable.length > 0 && (
-            <span className="text-[11.5px] text-accent" data-testid="intel-forecast-unreadable">
+            <span className="text-[12px] text-warn" data-testid="intel-forecast-unreadable">
               {unreadable.length > 1 ? 'Scenariusze' : 'Scenariusz'} {unreadable.map((s) => SCENARIO_LABEL[s]).join(', ')}: zapis w folderze danych nieczytelny (np. po ręcznej
               zmianie fi.json) – prognoza liczy {unreadable.length > 1 ? 'je' : 'go'} z założeniami domyślnymi. Zapis zostaje w pliku; zmiana pola albo „domyślne” go zastąpi.
             </span>
           )}
-          <span className="text-[11px] text-dim" data-testid="intel-forecast-note">
-            Prognoza – nie gwarancja. Założenia: {assumptionsText(assumptions)}. Rok 1 to kurs na 12 miesięcy bez wypłat z XTB (wpływy z pracy – mediana z 12 miesięcy) z
-            dostawami scenariusza; od roku 2 wpływy z pracy rosną o wzrost, koszty i pensja planu – o inflację, wydatki jednorazowe w ostatnim miesiącu roku z osłon (w cenach
-            dziś), boje w swoich miesiącach (roczne co roku; roczny wydatek zapłacony w 12 miesiącach średniej kosztów już w niej jest), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Dostawy z ICTTJ to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
-            Siła floty netto: pieniądze na kontach + należności − dług − braki (rezerwa podatkowa poza nią – PIT-38 w ciągu roku); bez IKE, IKZE, PPK i inwestycji.
+          <span className="text-[12px] text-dim" data-testid="intel-forecast-note">
+            Prognoza – nie gwarancja. Założenia: {assumptionsText(assumptions)}. Rok 1 to prognoza na 12 miesięcy bez wypłat z XTB (wpływy z pracy – mediana z 12 miesięcy) z
+            wpływami z XTB ze scenariusza; od roku 2 wpływy z pracy rosną o wzrost, koszty i pensja planu – o inflację, wydatki jednorazowe w ostatnim miesiącu roku z bufora (w cenach
+            dziś), pozycje planowane w swoich miesiącach (roczne co roku; roczny wydatek zapłacony w 12 miesiącach średniej kosztów już w niej jest), pożyczki według harmonogramu (raty pożyczek wziętych w swoich miesiącach, średnie koszty bez nich). Wpływy z XTB to tylko Twoje założenie – prognoza nie czyta wyników tradingu.
+            Rezerwy netto: pieniądze na kontach + należności − dług − braki (rezerwa podatkowa poza nią – PIT-38 w ciągu roku); bez IKE, IKZE, PPK i inwestycji.
           </span>
         </div>
       )}
@@ -251,7 +252,7 @@ function Row({ label, values, late, title, testId }: { label: string; values: st
         {label}
       </td>
       {values.map((v, i) => (
-        <td key={i} className={cx('num text-right', late?.[i] ? 'text-accent' : 'text-fg-strong')}>
+        <td key={i} className={cx('num text-right', late?.[i] ? 'text-warn' : 'text-fg-strong')}>
           {v}
         </td>
       ))}
@@ -276,7 +277,7 @@ function AssumptionsTable({
       <td key={s} className="py-[2px] pl-2">
         <div className="flex items-center justify-end gap-1">
           <NumberField
-            className="h-[22px] w-[64px]"
+            className="w-[64px]"
             value={assumptions[s][field]}
             step={0.5}
             commitOnBlur
@@ -295,7 +296,7 @@ function AssumptionsTable({
       <td key={s} className="py-[2px] pl-2">
         <div className="flex justify-end">
           <AmountField
-            className="h-[22px] w-[96px]"
+            className="w-[96px]"
             value={assumptions[s][field]}
             allowEmpty
             onChange={(v) => {
@@ -310,7 +311,7 @@ function AssumptionsTable({
       </td>
     ))
   return (
-    <table className="w-full text-[11.5px]" data-testid="intel-forecast-assumptions">
+    <table className="w-full text-[12px]" data-testid="intel-forecast-assumptions">
       <thead>
         <tr className="text-dim">
           <th className="py-0.5 text-left font-normal">Założenia scenariuszy</th>
@@ -323,7 +324,7 @@ function AssumptionsTable({
       </thead>
       <tbody>
         <tr className="border-t border-line/50">
-          <td className="text-muted" title="Od roku 2 – rok 1 to kurs na 12 miesięcy">
+          <td className="text-muted" title="Od roku 2 – rok 1 to prognoza na 12 miesięcy">
             Wzrost wpływów z pracy rocznie
           </td>
           {pct('wages', 'Wzrost wpływów z pracy')}
@@ -336,12 +337,12 @@ function AssumptionsTable({
         </tr>
         <tr className="border-t border-line/50">
           <td className="text-muted" title="Twoje założenie, nie wyniki tradingu – po 1/12 co miesiąc">
-            Dostawy z ICTTJ rocznie
+            Wpływy z XTB rocznie
           </td>
-          {amount('deliveries', 'Dostawy z ICTTJ rocznie')}
+          {amount('deliveries', 'Wpływy z XTB rocznie')}
         </tr>
         <tr className="border-t border-line/50">
-          <td className="text-muted" title="Remonty, auto, sprzęt – w ostatnim miesiącu każdego roku prognozy, z osłon, w cenach dziś">
+          <td className="text-muted" title="Remonty, auto, sprzęt – w ostatnim miesiącu każdego roku prognozy, z bufora, w cenach dziś">
             Wydatki jednorazowe rocznie
           </td>
           {amount('oneOff', 'Wydatki jednorazowe rocznie')}
@@ -352,7 +353,7 @@ function AssumptionsTable({
             {FORECAST_SCENARIOS.map((s) => (
               <td key={s} className="pt-0.5 text-right">
                 {resettable(s) && (
-                  <button type="button" className="text-[11px] text-muted hover:text-fg-strong" onClick={() => resetScenario(s)} data-testid={`intel-forecast-reset-${s}`}>
+                  <button type="button" className="text-[12px] text-muted hover:text-fg-strong" onClick={() => resetScenario(s)} data-testid={`intel-forecast-reset-${s}`}>
                     domyślne
                   </button>
                 )}
@@ -367,16 +368,22 @@ function AssumptionsTable({
 
 // ------------------------------------------------------------------ the chart
 
-/** The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. */
-const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 9.5 }
-const PHONE = { W: 340, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
+/**
+ * The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. The
+ * phone's card (6a, T766) stands 16 px from the screen's edges: its body is 300–324 px wide on an iPhone (375–390 pt).
+ */
+const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 12 }
+const PHONE = { W: 300, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
 /** The phone's years on the axis at least this far apart (a year at 11 px is about 27 px wide). */
 const PHONE_LABEL_GAP = 34
-/** Each scenario's line: the base strong and whole, the other two muted and dashed – identity never by colour alone. */
-const LINE: Record<ForecastScenario, { color: string; width: number; dash?: string }> = {
-  cautious: { color: '#7a838e', width: 1.5, dash: '5 3' },
-  base: { color: '#e8edf2', width: 2 },
-  optimistic: { color: '#c3cbd4', width: 1.5, dash: '1.5 3' }
+/**
+ * Each scenario's line: the base strong and whole, the other two muted and dashed – identity never by colour alone. The
+ * colours of the mode (W1): the base in the text's, the cautious in the muted one, the optimistic between them.
+ */
+const LINE: Record<ForecastScenario, { color: 'line' | 'second' | 'between'; width: number; dash?: string }> = {
+  cautious: { color: 'second', width: 1.5, dash: '5 3' },
+  base: { color: 'line', width: 2 },
+  optimistic: { color: 'between', width: 1.5, dash: '1.5 3' }
 }
 
 /** A step of the axis: 1, 2, 2,5 or 5 × 10ⁿ grosze, about `count` of them over the span. */
@@ -398,6 +405,8 @@ function axisText(g: number): string {
 /** The net worth now and at each year's end of the three scenarios; the band between the lowest and the highest. */
 function ForecastChart({ results }: { results: readonly Forecast[] }) {
   const compact = useContext(CompactContext)
+  const colors = useChartColors()
+  const lineColor = (s: ForecastScenario) => colors[LINE[s].color]
   const { W, H, LEFT, RIGHT, TOP, BOTTOM, font } = compact ? PHONE : DESK
   const n = results[0]?.years.length ?? 0
   const series = results.map((f) => ({ f, values: [f.now, ...f.years.map((y) => y.net)] }))
@@ -423,39 +432,39 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
   const hidden = amountsHidden()
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted" data-testid="intel-forecast-legend">
+      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted" data-testid="intel-forecast-legend">
         {results.map((f) => (
           <span key={f.scenario} className="flex items-center gap-1">
             <svg width="22" height="6" aria-hidden="true">
-              <line x1="0" y1="3" x2="22" y2="3" stroke={LINE[f.scenario].color} strokeWidth={LINE[f.scenario].width} strokeDasharray={LINE[f.scenario].dash} strokeLinecap="round" />
+              <line x1="0" y1="3" x2="22" y2="3" stroke={lineColor(f.scenario)} strokeWidth={LINE[f.scenario].width} strokeDasharray={LINE[f.scenario].dash} strokeLinecap="round" />
             </svg>
             {SCENARIO_LABEL[f.scenario]}
           </span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Siła floty netto na koniec każdego roku – trzy scenariusze" data-testid="intel-forecast-chart" data-years={n}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Rezerwy netto na koniec każdego roku – trzy scenariusze" data-testid="intel-forecast-chart" data-years={n}>
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? '#4f5862' : '#171b20'} strokeWidth="1" />
-            <text x={LEFT - 6} y={y(v) + 3} fontSize={font} fill="#7a838e" textAnchor="end" fontFamily="JetBrains Mono, monospace">
+            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? colors.zero : colors.grid} strokeWidth="1" />
+            <text x={LEFT - 6} y={y(v) + 3} fontSize={font} fill={colors.text} textAnchor="end" className="num">
               {axisText(v)}
             </text>
           </g>
         ))}
         {labels.map((l, i) =>
           labelShown(i) ? (
-            <text key={i} x={x(i)} y={H - 6} fontSize={font} fill="#7a838e" textAnchor={compact && i === n && n > 0 ? 'end' : 'middle'} fontFamily="JetBrains Mono, monospace">
+            <text key={i} x={x(i)} y={H - 6} fontSize={font} fill={colors.text} textAnchor={compact && i === n && n > 0 ? 'end' : 'middle'} className="num">
               {l}
             </text>
           ) : null
         )}
-        {band && <polygon points={band} fill="#e8edf2" fillOpacity="0.05" />}
+        {band && <polygon points={band} fill={colors.fg} fillOpacity="0.05" />}
         {series.map(({ f, values }) => (
           <polyline
             key={f.scenario}
             points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
             fill="none"
-            stroke={LINE[f.scenario].color}
+            stroke={lineColor(f.scenario)}
             strokeWidth={LINE[f.scenario].width}
             strokeDasharray={LINE[f.scenario].dash}
             strokeLinecap="round"
@@ -467,7 +476,7 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
         {series.map(({ f, values }) =>
           values.map((v, i) => (
             <g key={`${f.scenario}-${i}`}>
-              <circle cx={x(i)} cy={y(v)} r={f.scenario === 'base' ? 2.5 : 2} fill={LINE[f.scenario].color} />
+              <circle cx={x(i)} cy={y(v)} r={f.scenario === 'base' ? 2.5 : 2} fill={lineColor(f.scenario)} />
               {/* A hit target bigger than the mark: the scenario, the year and its amount on hover. */}
               <circle cx={x(i)} cy={y(v)} r="7" fill="transparent">
                 <title>{`${SCENARIO_LABEL[f.scenario]} · ${i ? `za ${countLabel(i, 'rok', 'lata', 'lat')}` : 'dziś'}: ${hidden ? '•••' : zl(v)}`}</title>

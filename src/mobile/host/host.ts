@@ -187,8 +187,9 @@ export class PhoneHost {
     } catch {
       parsed = null
     }
-    // The phone has no global shortcut and no file watching (the prefs keep their place for the computers' code).
-    this.prefs = { ...machinePrefsFrom(parsed), quickShortcut: '', bankFiles: false }
+    // The phone has no global shortcut and no file watching (the prefs keep their place for the computers' code); its
+    // mode is always the system's (D114).
+    this.prefs = { ...machinePrefsFrom(parsed), quickShortcut: '', bankFiles: false, theme: 'system' }
     if (this.prefs.hideOnStart) this.prefs = { ...this.prefs, hideAmounts: true }
     try {
       const kept = JSON.parse((await this.d.kv.get(SHOWN_KEY)) ?? '{}') as Record<string, unknown>
@@ -595,8 +596,8 @@ export class PhoneHost {
       detachEmit: call('detachEmit', () => undefined),
       detachFullscreen: call('detachFullscreen', () => false),
       setMachinePrefs: call('setMachinePrefs', (patch: Partial<MachinePrefs>) => {
-        // The phone has no global shortcut and no file watching, whatever a screen of the computers sets.
-        const next = { ...patchMachinePrefs(this.prefs, patch), quickShortcut: '', bankFiles: false }
+        // The phone has no global shortcut, no file watching and no mode of its own, whatever a screen of the computers sets.
+        const next = { ...patchMachinePrefs(this.prefs, patch), quickShortcut: '', bankFiles: false, theme: 'system' as const }
         return this.savePrefs(next)
       }),
       zoomBy: call('zoomBy', (key: ZoomKey) => this.savePrefs({ ...this.prefs, zoom: zoomByKey(this.prefs.zoom, key) })),

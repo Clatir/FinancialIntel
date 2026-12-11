@@ -103,7 +103,7 @@ describe('grupy menu', () => {
 
   it('brak kontenerów, celów, pożyczek – grupa wyłączona z powodem', () => {
     const menu = buildMenu(input([tx()], { containers: [], goals: [], loans: [] }))
-    expect(group(menu, 'container')).toHaveProperty('disabled', expect.stringMatching(/ładowni/))
+    expect(group(menu, 'container')).toHaveProperty('disabled', expect.stringMatching(/stałych opłat/))
     expect(group(menu, 'goal')).toHaveProperty('disabled', expect.stringMatching(/cel/i))
   })
 })
@@ -113,7 +113,7 @@ describe('powody wyłączenia – pełne zdania', () => {
     const menu = buildMenu(input([tx({ kind: 'transfer', counterAccountId: XTB_WALLET_ACCOUNT_ID })]))
     expect((group(menu, 'impulse') as MenuSub).disabled).toBe('Żadna z zaznaczonych operacji nie jest wydatkiem.')
     expect((group(menu, 'explained') as MenuLeaf).disabled).toBe('Żadna z zaznaczonych operacji nie jest korektą.')
-    expect((group(menu, 'container') as MenuSub).disabled).toBe('Żadna z zaznaczonych operacji nie przyjmie ładowni (tylko wydatki – wypływ, bez podziału paragonu).')
+    expect((group(menu, 'container') as MenuSub).disabled).toBe('Żadna z zaznaczonych operacji nie przyjmie stałej opłaty (tylko wydatki – wypływ, bez podziału paragonu).')
     expect((group(menu, 'goal') as MenuSub).disabled).toBe('Żadna z zaznaczonych operacji nie przyjmie celu (tylko wydatki, bez podziału paragonu).')
     expect((group(menu, 'loan') as MenuSub).disabled).toBe('Żadna z zaznaczonych operacji nie jest operacją pożyczki (bez podziału paragonu).')
     const docked = tx()
@@ -328,9 +328,9 @@ describe('powody pominięć w podglądzie', () => {
     expect(skipReason({ kind: 'explained', on: true })).toBe('nie korekta')
     expect(skipReason({ kind: 'tag', tag: 'x', on: true })).toBe('rodzaj bez tagów albo pełna lista')
     // An outflow of the bank never becomes an income (T656): said with the docked ones.
-    expect(skipReason({ kind: 'kind', to: 'income' })).toBe('zadokowane albo kwota z banku na minus – wpływ jest zawsze na plus')
-    expect(skipReason({ kind: 'kind', to: 'transfer', counterAccountId: null })).toBe('zadokowane, przelew na własne konto')
-    expect(skipReason({ kind: 'account', accountId: 'a' })).toBe('zadokowane, przelew na własne konto')
+    expect(skipReason({ kind: 'kind', to: 'income' })).toBe('podzielone albo kwota z banku na minus – wpływ jest zawsze na plus')
+    expect(skipReason({ kind: 'kind', to: 'transfer', counterAccountId: null })).toBe('podzielone, przelew na własne konto')
+    expect(skipReason({ kind: 'account', accountId: 'a' })).toBe('podzielone, przelew na własne konto')
   })
 })
 

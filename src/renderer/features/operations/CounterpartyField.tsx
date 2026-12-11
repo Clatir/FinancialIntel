@@ -132,7 +132,7 @@ export function CounterpartyField({
               data-name={s.name}
               data-active={i === active ? '1' : undefined}
               data-testid={testId ? `${testId}-option` : undefined}
-              className={cx('flex h-[24px] cursor-pointer items-center truncate px-2', i === active && 'bg-hover')}
+              className={cx('flex h-8 cursor-pointer items-center truncate px-2', i === active && 'bg-hover')}
               onMouseMove={() => i !== active && setActive(i)}
               onClick={() => pick(s)}
             >

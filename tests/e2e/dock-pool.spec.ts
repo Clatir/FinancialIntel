@@ -70,7 +70,7 @@ test('Dostawa do zadokowania według puli wpisu (AP-12): Podatek w rezerwie, zwr
     await expect(page.getByTestId('state-delivery-why')).toHaveCount(0)
 
     // The return docked: nothing moves, one entry left to dock.
-    await rows.filter({ hasText: 'Zwrot do masy' }).click()
+    await rows.filter({ hasText: /Zwrot do masy|Dopłata do konta maklerskiego/ }).click()
     await expect(page.getByTestId('docking-firewall')).toContainText('wraca z rezerwy na PIT-38')
     await page.getByTestId('docking-confirm').click()
     await expect(page.getByTestId('docking-dialog')).toHaveCount(0)

@@ -60,7 +60,7 @@ export function openTag(tag: string): void {
     const ok = tag === 'evening:nospend' ? confirmNoSpend() : (snoozeEvening(), true)
     // The window hidden: the answer as a notification (its toast is not seen).
     if (document.visibilityState !== 'visible')
-      void api.notify({ title: 'Raport wachty dnia', body: !ok ? 'Nie zapisano – otwórz okno aplikacji.' : tag === 'evening:nospend' ? (noSpendWarning() ?? 'Dziś bez wydatków – zapisane.') : 'Przypomnę za 30 minut.', tag: 'evening', silent: true })
+      void api.notify({ title: 'Wieczorne dopisanie', body: !ok ? 'Nie zapisano – otwórz okno aplikacji.' : tag === 'evening:nospend' ? (noSpendWarning() ?? 'Dziś bez wydatków – zapisane.') : 'Przypomnę za 30 minut.', tag: 'evening', silent: true })
     return
   }
   clickedAt = Date.now()

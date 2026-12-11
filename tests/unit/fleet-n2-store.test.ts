@@ -1,6 +1,6 @@
 /**
  * N2 (1.15.6), AP-12 in the window: the engine store gives the engine the pairs of ICTTJ payouts not docked yet from
- * this computer's ICTTJ snapshot (T341) – the bridge, the docking window and the game's ratings see the same numbers.
+ * this computer's ICTTJ snapshot (T341) – the bridge and the docking window see the same numbers.
  */
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@shared/api'
@@ -26,7 +26,6 @@ afterAll(() => vi.useRealTimers())
 const data = await import('../../src/renderer/store/data')
 const fleet = await import('../../src/renderer/store/fleet')
 const { useIctj } = await import('../../src/renderer/store/ictj')
-const { gameInputOf } = await import('../../src/renderer/store/game')
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -62,17 +61,15 @@ function open(): void {
 const snapshot = (entries: IctjEntry[]): IctjSnapshot => ({ ...EMPTY_ICTJ, dir: 'C:\\ICTJ', status: 'ok', entries, readAt: '2026-10-20T09:59:00.000Z' })
 
 describe('AP-12: magazyn silnika podaje pary do zadokowania', () => {
-  it('ICTTJ czytany: zwrot z puli Podatek przed „Zadokuj” z rezerwy, bez alarmu; gra ocenia dzień tym samym silnikiem', () => {
+  it('ICTTJ czytany: zwrot z puli Podatek przed „Zadokuj” z rezerwy, bez alarmu; podgląd dokowania czyta to samo wejście', () => {
     open()
     useIctj.setState({ snap: snapshot([W, RET]) })
     const now = fleet.fleetNow()!
     expect([now.taxHold, now.shields.amount, now.toDock.outflow]).toEqual([zl(500), zl(8640), zl(300)])
     expect(now.alarms.filter((a) => a.kind === 'firewall')).toEqual([])
     expect([...fleet.pendingPairsNow()]).toEqual([[BACK.id, { pool: 'tax', entryDate: '2026-10-15' }]])
-    // The docking window's preview and the game read the same input.
+    // The docking window's preview reads the same input (the game's ratings went with its layer – B3, T729).
     expect(fleet.fleetInputNow()!.pendingPairs).toBe(fleet.pendingPairsNow())
-    const { fi, records } = data.useData.getState()
-    expect(gameInputOf(fi!, records).pendingPairs).toBe(fleet.pendingPairsNow())
   })
 
   it('ICTTJ nie czytany na tym komputerze: para liczy się zwykłą kolejnością, jak dotąd (pula nieznana)', () => {

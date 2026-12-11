@@ -67,7 +67,7 @@ describe('AF-47 (T435): wpis z pierwszych 3 dni budżetu czeka na import, nie �
     const unseen = list({ ...late, bankFrom: '2026-11-01' })[0]!
     expect(unseen).toMatchObject({ state: 'waiting', wallet: false, unseen: true })
     expect(list(late)[0]).toMatchObject({ state: 'waiting', wallet: false, unseen: true })
-    expect(deliveryItem(unseen, '2026-11-12', money)?.text).toBe('Wypłata z ICTTJ 5000,00 zł (02.11) bez pary w mBanku – zadokuj na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.')
+    expect(deliveryItem(unseen, '2026-11-12', money)?.text).toBe('Wypłata z ICTTJ 5000,00 zł (02.11) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.')
     // Within the window: no such word yet.
     const within = list({ ...late, today: '2026-11-04' })[0]!
     expect([within.state, within.unseen]).toEqual(['waiting', undefined])
@@ -99,13 +99,13 @@ describe('DO sp. 5: toast dokowania mówi, co zrobiono, z kwotą z banku', () =>
     const t = tx('2026-10-16', zl(3000))
     const e = entry('2026-10-16', zl(3000))
     const [docked] = list({ entries: [e], transactions: [t], dockings: [docking(t, { ictjEntryId: e.id, pool: 'current' })] })
-    expect(dockedText(docked!, t, false, money)).toBe('Zmieniono podział dostawy 3000,00 zł.')
+    expect(dockedText(docked!, t, false, money)).toBe('Zmieniono podział wpływu 3000,00 zł.')
     const near = tx('2026-10-19', zl(998.5))
     const n = entry('2026-10-16', zl(1000))
     const [d] = list({ entries: [n], transactions: [near], today: '2026-10-28' })
     expect(d).toMatchObject({ state: 'pending', near: true })
-    expect(dockedText(d!, near, false, money)).toBe('Zadokowano 998,50 zł.')
-    expect(dockedText({ state: 'pending', amount: zl(500) }, null, true, money)).toBe('Zadokowano 500,00 zł na Portfelu XTB.')
+    expect(dockedText(d!, near, false, money)).toBe('Podzielono 998,50 zł.')
+    expect(dockedText({ state: 'pending', amount: zl(500) }, null, true, money)).toBe('Podzielono 500,00 zł na Portfelu XTB.')
   })
 })
 
@@ -119,11 +119,11 @@ describe('DO sp. 6 (T438): słowo „firewall” tylko przy naruszeniu', () => {
     const s = ship({ transactions: [back], pendingPairs: pendingPairsOf(ds) })
     expect(s.alarms.filter((a) => a.kind === 'firewall').map((a) => a.txId)).toEqual([back.id])
     expect(againstFirewall(s.alarms, ds[0]!)).toBe(true)
-    expect(deliveryItem(ds[0]!, s.today, money, true)?.text).toBe('Zwrot do masy z ICTTJ 300,00 zł (15.10) do potwierdzenia – dopłata wbrew rozkazowi firewall (osłony albo kadłub niepełne).')
+    expect(deliveryItem(ds[0]!, s.today, money, true)?.text).toBe('Dopłata do konta maklerskiego w ICTTJ 300,00 zł (15.10) do potwierdzenia – wbrew regule firewall (bufor albo fundusz awaryjny niepełne).')
     const inbox = inboxItems(inboxInput({ deliveries: ds, alarms: s.alarms, today: s.today }))
-    expect(inbox.filter((i) => i.kind === 'dock').map((i) => i.text)).toEqual(['Zwrot do masy z ICTTJ 300,00 zł (15.10) do potwierdzenia – dopłata wbrew rozkazowi firewall (osłony albo kadłub niepełne).'])
+    expect(inbox.filter((i) => i.kind === 'dock').map((i) => i.text)).toEqual(['Dopłata do konta maklerskiego w ICTTJ 300,00 zł (15.10) do potwierdzenia – wbrew regule firewall (bufor albo fundusz awaryjny niepełne).'])
     const notice = dueNotices(notifyInput(s, ds)).find((n) => n.key === `ictj:${ret.id}`)
-    expect(notice?.body).toBe('300,00 zł – dopłata wbrew rozkazowi firewall; potwierdź w Financial Intel.')
+    expect(notice?.body).toBe('300,00 zł – dopłata wbrew regule firewall; potwierdź w Financial Intel.')
   })
 
   it('zwrot zgodny z rozkazem (osłony i kadłub pełne) – bez słowa „firewall” (przed 1.15.9: „do potwierdzenia – firewall”)', () => {
@@ -134,7 +134,7 @@ describe('DO sp. 6 (T438): słowo „firewall” tylko przy naruszeniu', () => {
     expect(s.alarms.filter((a) => a.kind === 'firewall')).toEqual([])
     expect(againstFirewall(s.alarms, ds[0]!)).toBe(false)
     const text = deliveryItem(ds[0]!, s.today, money, againstFirewall(s.alarms, ds[0]!))?.text
-    expect(text).toBe('Zwrot do masy z ICTTJ 300,00 zł (15.10) do potwierdzenia.')
+    expect(text).toBe('Dopłata do konta maklerskiego w ICTTJ 300,00 zł (15.10) do potwierdzenia.')
     expect(inboxItems(inboxInput({ deliveries: ds, alarms: s.alarms, today: s.today })).map((i) => i.text).join(' ')).not.toContain('firewall')
     expect(dueNotices(notifyInput(s, ds)).find((n) => n.key === `ictj:${ret.id}`)?.body).toBe('300,00 zł – potwierdź w Financial Intel.')
   })
@@ -209,7 +209,7 @@ describe('MO.7 (T437): jedna data dostawy – dzień pieniędzy w banku', () => 
     const ret = entry('2026-10-14', zl(250), { kind: 'return' })
     const out = tx('2026-10-15', -zl(250))
     const [r] = list({ entries: [ret], transactions: [out] })
-    expect(deliveryItem(r!, '2026-10-20', money)?.text).toBe('Zwrot do masy z ICTTJ 250,00 zł (15.10) do potwierdzenia.')
+    expect(deliveryItem(r!, '2026-10-20', money)?.text).toBe('Dopłata do konta maklerskiego w ICTTJ 250,00 zł (15.10) do potwierdzenia.')
     const wallet = list({ entries: [entry('2026-10-05', zl(100))], today: '2026-10-20', coveredTo: '2026-10-19' })[0]!
     expect(deliveryDay(wallet)).toBe('2026-10-05')
     expect(deliveryItem(wallet, '2026-10-20', money)?.text).toContain('(05.10, pula Bieżące)')
@@ -224,7 +224,7 @@ describe('PR sp. 2 (T437): „ostatnia dostawa” dopiero po dokowaniu', () => {
       { date: '2026-10-14', kind: 'trading', amount: zl(700), txId: 'C', moves: { shields: zl(700) } }
     ] as FleetEvent[]
     const docked = (id: string) => id === 'A'
-    expect(deliveryWhy(log, (id) => id, docked)).toEqual({ date: '2026-10-05', lines: [{ label: 'Dostawa', amount: zl(1000) }, { label: 'Osłony', amount: zl(1000) }] })
+    expect(deliveryWhy(log, (id) => id, docked)).toEqual({ date: '2026-10-05', lines: [{ label: 'Wpływ z XTB', amount: zl(1000) }, { label: 'Bufor płynności', amount: zl(1000) }] })
     // Without the dockings given (older callers): the pending pair still never counts.
     expect(deliveryWhy(log, (id) => id)?.date).toBe('2026-10-14')
     expect(deliveryWhy(log.slice(1, 2), (id) => id)).toBeNull()

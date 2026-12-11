@@ -44,28 +44,28 @@ export function OpenProgressPanel({ progress: p }: { progress: OpenProgress }) {
     void api.cancelOpen().catch((e) => toast(errorMessage(e), 'error'))
   }
   return (
-    <div className="flex flex-col gap-2 border border-line bg-raised px-3 py-2.5 text-[12px]" data-testid="open-progress" data-step={p.step}>
+    <div className="flex flex-col gap-2 rounded-lg border border-line bg-raised px-3 py-2.5 text-[12px]" data-testid="open-progress" data-step={p.step}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-fg-strong" data-testid="open-progress-step">
           {stepLabel(p)}
         </span>
-        <span className="num text-[11px] text-muted" data-testid="open-progress-time">
+        <span className="num text-[12px] text-muted" data-testid="open-progress-time">
           {seconds(p.elapsedMs)}
         </span>
       </div>
-      <div className="h-1 w-full bg-line" aria-hidden>
+      <div className="h-1 w-full overflow-hidden rounded-sm bg-line" aria-hidden>
         <div className="h-1 bg-accent transition-[width] duration-150" style={{ width: `${Math.round(share * 100)}%` }} data-testid="open-progress-bar" />
       </div>
-      <div className="num truncate text-[11px] text-muted" title={p.dir}>
+      <div className="num truncate text-[12px] text-muted" title={p.dir}>
         {p.dir}
       </div>
       {p.waiting && p.waiting.ms >= 1000 && (
-        <div className="num truncate text-[11px] text-muted" title={p.waiting.relPath} data-testid="open-progress-waiting">
+        <div className="num truncate text-[12px] text-muted" title={p.waiting.relPath} data-testid="open-progress-waiting">
           Czeka {seconds(p.waiting.ms)}: {p.waiting.relPath}
         </div>
       )}
       {cloud && (
-        <div className="border border-accent/40 bg-accent-soft px-2.5 py-2 text-fg-strong" data-testid="open-progress-cloud">
+        <div className="rounded-lg border border-line bg-tint px-2.5 py-2 text-fg-strong" data-testid="open-progress-cloud">
           Pliki czytają się wolno{p.slow > 0 ? ` (${p.slow} czekało dłużej niż ${seconds(p.slowMs)})` : ''} – zwykle to OneDrive pobiera je z chmury,
           bo na tym komputerze są dostępne tylko online. Przy pierwszym otwarciu to normalne, ale może potrwać kilka minut. Szybciej: w Eksploratorze
           kliknij folder danych prawym przyciskiem → „Zawsze zachowuj na tym urządzeniu”, poczekaj na zielone ptaszki i otwórz go ponownie.

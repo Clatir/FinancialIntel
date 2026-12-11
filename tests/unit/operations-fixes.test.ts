@@ -85,7 +85,7 @@ describe('oznaczenia: w grupie dowolne, między grupami wszystkie (1.6.4, N51)',
   })
 })
 
-describe('dziennik kapitański, wieczór, kwota (1.6.4)', () => {
+describe('dziennik zakupów, wieczór, kwota (1.6.4)', () => {
   it('próg 0 – dziennik nie pyta nigdzie (N32)', () => {
     const t = tx(-10000)
     expect(asksImpulse(t, { impulseThreshold: 0 })).toBe(false)

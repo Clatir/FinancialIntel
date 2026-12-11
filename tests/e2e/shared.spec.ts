@@ -127,19 +127,19 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
       [-zl(120), true, BABCIA, true]
     ])
     // Mama owes her part; Babcia's gift is paid by the shields – nobody owes it.
-    await expect(page.getByTestId('operation-financed')).toContainText('Mama: pożyczone z osłon 200,00 zł (ma oddać)')
-    await expect(page.getByTestId('operation-financed')).toContainText('Babcia: prezent – z osłon 120,00 zł (nikt nic nie jest winien)')
+    await expect(page.getByTestId('operation-financed')).toContainText('Mama: pożyczone z bufora 200,00 zł (ma oddać)')
+    await expect(page.getByTestId('operation-financed')).toContainText('Babcia: prezent – z bufora 120,00 zł (nikt nic nie jest winien)')
     await expect(page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' })).toContainText('wspólnie: ja, Mama, Babcia (prezent)')
     await page.screenshot({ path: join('test-results', 'screens', '19-wspolnie.png') })
 
     // A gift of one person: „prezent od: Dziadek”.
-    await page.getByTestId('operation-new').click()
+    await page.getByTestId('header-new-operation').click()
     await typeAmount(page, 'operation-amount', '50')
     await page.getByTestId('operation-counterparty').fill('Kwiaciarnia')
     await page.getByTestId('operation-counterparty').press('Enter')
     await pickCategory(page, 'operation-category', 'Jedzenie · zakupy spożywcze')
     await page.getByTestId('operation-financer').selectOption({ label: 'prezent dla: Dziadek' })
-    await expect(page.getByTestId('operation-financed')).toHaveText('Dziadek: prezent – z osłon 50,00 zł (nikt nic nie jest winien)')
+    await expect(page.getByTestId('operation-financed')).toHaveText('Dziadek: prezent – z bufora 50,00 zł (nikt nic nie jest winien)')
     await expect.poll(async () => {
       const t = await opOf(dir, 'Kwiaciarnia')
       return [t?.amount, t?.refundable, t?.memberId, t?.gift]
@@ -159,7 +159,7 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
     await joint.getByTestId('quick-joint-person').nth(1).selectOption({ label: 'Tata' })
     await joint.getByTestId('quick-joint-gift').check()
     await expect(joint.getByTestId('quick-joint-part')).toHaveText(['45,00 zł', '45,00 zł'])
-    await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Prezent dla: Tata (45,00 zł) – nie zjada energii; z zaliczki 45,00 zł.')
+    await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Prezent dla: Tata (45,00 zł) – nie obciąża budżetu; z zaliczki 45,00 zł.')
     await quick.getByTestId('quick-save').click()
     await expect
       .poll(async () => {

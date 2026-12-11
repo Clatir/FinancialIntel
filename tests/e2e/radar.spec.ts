@@ -52,7 +52,7 @@ test('Radar: 90 dni (pensja, asteroida, raty), pożyczka udzielona ze spłatą, 
     expect(Math.min(...names)).toBeGreaterThanOrEqual(80)
     await expect(page.getByTestId('radar-house')).toHaveText('85,00 zł')
     // The columns are named, a row opens its record (Z10, UX-35, UX-74): the container in Ładownia, marked there.
-    await expect(page.getByTestId('radar-columns')).toContainText('osłony po')
+    await expect(page.getByTestId('radar-columns')).toContainText('bufor po')
     await item('asteroid').getByTestId('radar-item-open').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.locator('[data-testid="cargo-row"][data-name="OC auta"]')).toHaveClass(/bg-accent-soft/)
@@ -166,7 +166,7 @@ test('Radar: zaległe terminy jednego kontenera jednym wierszem, jak w odprawie;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768))
     // The briefing's line of the rent – the Radar says the same.
     await expect(page.locator('[data-testid="briefing-item"][data-kind="cargo"]').filter({ hasText: 'Czynsz' })).toHaveText(
-      `Kontener niezaładowany – Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
+      `Stała opłata niezapłacona – Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
     )
     await page.keyboard.press('Control+7')
     await expect(page.getByTestId('page-radar')).toBeVisible()
@@ -200,15 +200,15 @@ test('Radar: zaległe terminy jednego kontenera jednym wierszem, jak w odprawie;
     expect((await shieldsOf(1)) - (await shieldsOf(0))).toBe(zl(250))
     // A row past its day: its day in the accent, its note in the day's hint – the notes' column is hidden here (T548).
     const dayOf = (row: typeof rent) => row.getByTestId('radar-item-day')
-    await expect(dayOf(netflix)).toHaveClass(/\btext-accent\b/)
+    await expect(dayOf(netflix)).toHaveClass(/\btext-warn\b/)
     await expect(dayOf(netflix)).toHaveAttribute('title', `po terminie ${daysBetween(netflixDue, today)} dni`)
-    await expect(dayOf(rent)).toHaveClass(/\btext-accent\b/)
+    await expect(dayOf(rent)).toHaveClass(/\btext-warn\b/)
     await expect(dayOf(rent)).toHaveAttribute('title', `3 terminy bez płatności (${mon(first)}–${mon(last)})`)
     const salary = page.locator('[data-testid="radar-item"][data-kind="salary"]').first()
     await expect(dayOf(salary)).toHaveClass(/\btext-muted\b/)
     await expect(dayOf(salary)).not.toHaveAttribute('title', /.*/)
     // The briefing's whole line in the row's hint; the row opens the container in Ładownia – with its late dues.
-    await expect(rent.getByTestId('radar-item-open')).toHaveAttribute('title', `Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem ${formatPln(zl(6000))} zł.\nPokaż kontener w Ładowni`)
+    await expect(rent.getByTestId('radar-item-open')).toHaveAttribute('title', `Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem ${formatPln(zl(6000))} zł.\nPokaż stałą opłatę w Stałych kosztach`)
     await rent.getByTestId('radar-item-open').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.getByTestId('container-late-due')).toHaveCount(3)

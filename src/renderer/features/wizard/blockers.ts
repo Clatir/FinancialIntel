@@ -14,7 +14,7 @@ export function finishBlockers(o: FinishInput): string[] {
   return [
     ...(o.missing.length ? [`saldo teraz (krok 1): ${o.missing.join(', ')}`] : []),
     ...(o.salary == null || o.salary <= 0 ? ['pensja (krok 3)'] : []),
-    ...(o.overSplit ? ['kadłub, cele i zbiorniki w granicach środków (krok 6)'] : [])
+    ...(o.overSplit ? ['fundusz, cele i odkładki w granicach środków (krok 6)'] : [])
   ]
 }
 
@@ -26,7 +26,7 @@ export function quickBlockers(o: FinishInput): string[] {
   return [
     ...(o.missing.length ? [`saldo teraz: ${o.missing.join(', ')}`] : []),
     ...(o.salary == null || o.salary <= 0 ? ['pensja'] : []),
-    ...(o.overSplit ? ['kadłub, cele i zbiorniki w granicach środków (wszystkie kroki – krok 6)'] : [])
+    ...(o.overSplit ? ['fundusz, cele i odkładki w granicach środków (wszystkie kroki – krok 6)'] : [])
   ]
 }
 
@@ -35,6 +35,6 @@ export function blockedSteps(o: FinishInput): Map<number, string> {
   const blocked = new Map<number, string>()
   if (o.missing.length) blocked.set(0, `brak salda teraz: ${o.missing.join(', ')}`)
   if (o.salary == null || o.salary <= 0) blocked.set(2, 'brak pensji')
-  if (o.overSplit) blocked.set(5, 'kadłub, cele i zbiorniki przekraczają środki')
+  if (o.overSplit) blocked.set(5, 'fundusz, cele i odkładki przekraczają środki')
   return blocked
 }

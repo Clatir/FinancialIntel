@@ -12,6 +12,6 @@ export const financeLabelInline = (gift: boolean, name: string): string => `${gi
 /** The option of `FinancerSelect` in the operation's editor (an expense, a product return `back`, or a compact split line). */
 export function financerOptionLabel(name: string, opts: { gift: boolean; compact?: boolean; back?: boolean }): string {
   if (opts.compact) return opts.gift ? `${name} – prezent` : name
-  if (opts.back) return opts.gift ? `prezent dla: ${name} (zwrot do osłon)` : `zakup: ${name}`
+  if (opts.back) return opts.gift ? `prezent dla: ${name} (zwrot do bufora)` : `zakup: ${name}`
   return opts.gift ? `prezent dla: ${name}` : `kupione dla: ${name} (odda)`
 }

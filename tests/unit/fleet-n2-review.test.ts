@@ -168,7 +168,7 @@ describe('przegląd N2 12: wpływ wpisany na Portfelu XTB sparowany z wpisem ICT
     expect(deliveryWhy(s2.log, name, docked(after))).toEqual({
       date: '2026-11-03',
       lines: [
-        { label: 'Dostawa', amount: zl(700) },
+        { label: 'Wpływ z XTB', amount: zl(700) },
         { label: 'Cel: Wakacje', amount: zl(700) }
       ]
     })

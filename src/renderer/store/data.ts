@@ -990,7 +990,7 @@ function startWaiting(s: DataState): boolean {
   if (!waiting) {
     setStartLeft(null)
     if (elsewhere.size)
-      toast(`Start budżetu: folder ma już swoją wersję części rekordów startu (${[...elsewhere].join('; ')}) – gra, cele ICTTJ i rozliczenia nie czekają na nie dłużej.`, 'info', 10_000)
+      toast(`Start budżetu: folder ma już swoją wersję części rekordów startu (${[...elsewhere].join('; ')}) – cele ICTTJ i rozliczenia nie czekają na nie dłużej.`, 'info', 10_000)
     return false
   }
   if (missing.join('|') !== s.startMissing.join('|')) set({ startMissing: missing })

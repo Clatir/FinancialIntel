@@ -6,6 +6,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { Empty } from '@renderer/components/ui'
+import { CompactTitle } from '@renderer/components/PageHeader'
 import { DuplicatesPanel, useDuplicates } from '@renderer/features/import/DuplicatesPanel'
 
 export function PhoneDuplicates({ fallback }: { fallback: ReactNode }) {
@@ -15,10 +16,7 @@ export function PhoneDuplicates({ fallback }: { fallback: ReactNode }) {
   if (!had) return <>{fallback}</>
   return (
     <div className="flex min-h-full flex-col" data-testid="page-duplicates">
-      <div className="border-b border-line px-3 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Duplikaty operacji</h1>
-        <p className="text-[11.5px] text-muted">Import z mBanku robisz na komputerze – tu scalasz to, co się powtórzyło.</p>
-      </div>
+      <CompactTitle title="Duplikaty operacji" subtitle="Import z mBanku robisz na komputerze – tu scalasz to, co się powtórzyło." />
       {groups.length ? <DuplicatesPanel /> : <Empty>Brak duplikatów.</Empty>}
     </div>
   )

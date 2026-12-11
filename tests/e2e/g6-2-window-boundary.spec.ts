@@ -49,9 +49,9 @@ test('Okno dokowania z błędem widoku (notatka ICTTJ ponad 5000 znaków) zamyka
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const row = page.getByTestId('docking-row').filter({ hasText: 'Wypłata' })
     await expect(row).toHaveCount(1)
-    const said = page.getByTestId('toast').filter({ hasText: 'Okno dokowania zamknięte po błędzie widoku' })
+    const said = page.getByTestId('toast').filter({ hasText: 'Okno podziału wpływu zamknięte po błędzie widoku' })
     await row.click()
-    await expect(said).toContainText('Okno dokowania zamknięte po błędzie widoku (note: wartość za duża). Dane na dysku nie zostały naruszone.')
+    await expect(said).toContainText('Okno podziału wpływu zamknięte po błędzie widoku (note: wartość za duża). Dane na dysku nie zostały naruszone.')
     await expect(page.getByTestId('docking-dialog')).toHaveCount(0)
     // The rest of the window goes on: the bridge is there and another screen opens.
     await expect(page.getByTestId('page-bridge')).toBeVisible()

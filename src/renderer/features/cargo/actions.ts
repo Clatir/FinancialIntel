@@ -96,7 +96,7 @@ export function addProposals(list: readonly RecurringPayment[]): string[] {
     if (record) added.push(record)
   }
   if (!added.length) return []
-  toast(`Dodano do ładowni: ${countLabel(added.length, 'kontener', 'kontenery', 'kontenerów')}.`, 'success', 8000, {
+  toast(`Dodano stałe opłaty: ${countLabel(added.length, 'stała opłata', 'stałe opłaty', 'stałych opłat')}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       let back = 0
@@ -109,7 +109,7 @@ export function addProposals(list: readonly RecurringPayment[]): string[] {
         deleteOrSay('containers', record.id)
         back++
       }
-      undoKept(back, added.length - back, 'kontenery')
+      undoKept(back, added.length - back, 'stałe opłaty')
     }
   })
   return added.map((c) => c.id)
@@ -145,7 +145,7 @@ export function linkPayments(containerId: string, counterparty: string, quiet = 
   }
   const linked = found.map((t) => ({ ...t, containerId }))
   replaceRecords('transactions', linked)
-  const text = `Połączono z kontenerem: ${countLabel(found.length, 'płatność', 'płatności', 'płatności')} od ${plDate(from)}.`
+  const text = `Połączono ze stałą opłatą: ${countLabel(found.length, 'płatność', 'płatności', 'płatności')} od ${plDate(from)}.`
   if (withUndo) toast(text, 'info', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
   else toast(text, 'info', 3500)
   return found.length
@@ -285,7 +285,7 @@ export function keepContainer(c: Container): void {
   const before = c.aliveAt
   patchContainer(c.id, { aliveAt: warsawNow().date })
   const after = useData.getState().records.containers[c.id]?.record
-  toast(`${c.name} zostaje w ładowni.`, 'info', 6000, {
+  toast(`${c.name} zostaje w stałych kosztach.`, 'info', 6000, {
     label: 'Cofnij',
     run: () => {
       const cur = useData.getState().records.containers[c.id]?.record
@@ -304,7 +304,7 @@ export function ignoreProposal(p: Pick<RecurringPayment, 'key' | 'label'>): void
       return { ...f, settings: { ...f.settings, cargo: { ...f.settings.cargo, ignored: on ? [...list, p.key] : list } } }
     })
   set(true)
-  toast(`„${p.label}” nie będzie proponowany do ładowni.`, 'info', 6000, {
+  toast(`„${p.label}” nie będzie proponowany do stałych kosztów.`, 'info', 6000, {
     label: 'Cofnij',
     run: () => {
       if (!useData.getState().fi?.settings.cargo.ignored.includes(p.key)) return undoChanged()
@@ -327,7 +327,7 @@ export function archiveContainer(c: Container, archived: boolean): void {
   const after = useData.getState().records.containers[c.id]?.record
   // The dump with „Cofnij” (AP-22, AF-77), and the mass said (LA sp. 7, T136): this month it still counts.
   if (archived)
-    toast(`„${c.name}” zrzucony z ładowni – w masie liczy się do końca miesiąca.`, 'info', 8000, {
+    toast(`Zrezygnowano ze stałej opłaty „${c.name}” – w udziale stałych kosztów liczy się do końca miesiąca.`, 'info', 8000, {
       label: 'Cofnij',
       run: () => {
         const cur = useData.getState().records.containers[c.id]?.record
@@ -344,7 +344,7 @@ export function archiveContainer(c: Container, archived: boolean): void {
 export async function deleteContainer(c: Container): Promise<boolean> {
   const linked = listOf(useData.getState().records.transactions).filter((t) => t.containerId === c.id)
   const ids = linked.map((t) => t.id)
-  const ok = await deleteWithUndo('containers', c.id, c.name, `Usunięto kontener „${c.name}”${ids.length ? ` – jego płatności (${ids.length}) liczą się teraz jak zwykłe wydatki` : ''}.`, undefined, async () => {
+  const ok = await deleteWithUndo('containers', c.id, c.name, `Usunięto stałą opłatę „${c.name}”${ids.length ? ` – jej płatności (${ids.length}) liczą się teraz jak zwykłe wydatki` : ''}.`, undefined, async () => {
     const now = useData.getState().records.transactions
     const back = ids.map((id) => now[id]?.record).filter((t): t is Transaction => !!t && t.containerId == null)
     if (back.length) replaceRecords('transactions', back.map((t) => ({ ...t, containerId: c.id })))
@@ -415,7 +415,7 @@ export function setInitialTank(containerId: string, name: string, amount: number
       }
     })
   apply(amount)
-  toast(`Zbiornik „${name}” zasilony na starcie budżetu kwotą ${plnText(amount)} zł (z osłon).`, 'success', 7000, {
+  toast(`Odkładka „${name}” zasilona na starcie budżetu kwotą ${plnText(amount)} zł (z bufora).`, 'success', 7000, {
     label: 'Cofnij',
     run: () => {
       if ((useData.getState().fi?.settings.budget.initial?.tanks?.[containerId] ?? 0) !== amount) return undoChanged()

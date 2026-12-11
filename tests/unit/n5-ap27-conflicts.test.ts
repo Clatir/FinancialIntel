@@ -39,7 +39,7 @@ describe('karta konfliktu (AP-27, DA sp. 3): kontrahent, data i kwota zamiast na
     expect(conflictSubject(conflict('loans', { name: 'Dla Ani', counterparty: 'Ania', amount: 100000 }), { amount })).toBe(`Dla Ani · Ania · ${amount(100000)}`)
     expect(conflictSubject(conflict('balances', { kind: 'opening', accountId: ACC, date: '2026-10-01', amount: 500000 }), { amount, names })).toBe(`saldo otwarcia · mBank · 01.10.2026 · ${amount(500000)}`)
     expect(conflictSubject(conflict('scheduled', { name: 'OC auta', date: '2026-12-01', amount: null }), { amount })).toBe('OC auta · 01.12.2026')
-    expect(conflictSubject(conflict('fi', { settings: { shipName: 'Jastrząb' } }), { amount })).toBe('ustawienia budżetu · okręt Jastrząb')
+    expect(conflictSubject(conflict('fi', { settings: { shipName: 'Jastrząb' } }), { amount })).toBe('ustawienia budżetu · budżet Jastrząb')
   })
 })
 
@@ -137,7 +137,7 @@ describe('każde pole każdego wpisu ma polską nazwę (AP-27, T430)', () => {
     expect(fieldLabel(['settings', 'household', 'members', '#m1', 'opening', 'owed'])).toBe('Domownicy – saldo na start – do oddania')
     expect(fieldLabel(['days', '2026-11-03', 'status'])).toBe('Dni – 03.11.2026 – stan')
     expect(fieldLabel(['ictj', 'amount'])).toBe('Cel z ICTTJ – kwota')
-    expect(fieldLabel(['amountAt'])).toBe('Masa od dnia')
+    expect(fieldLabel(['amountAt'])).toBe('Kwota od dnia')
     // A newer version's key: as it is (nothing to name it by) – never a crash.
     expect(fieldLabel(['settings', 'futureThing'])).toBe('Ustawienia – futureThing')
   })

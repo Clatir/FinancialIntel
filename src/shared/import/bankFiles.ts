@@ -54,7 +54,7 @@ export function filePeriodText(f: Pick<BankFile, 'period'>): string {
 /** „Nowy meldunek z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane.” */
 export function bankFileText(f: Pick<BankFile, 'name' | 'where' | 'period'>): string {
   const period = filePeriodText(f)
-  return `Nowy meldunek z mBanku${period ? ` (${period})` : ''}: ${f.name} w folderze ${f.where}`
+  return `Nowy plik z mBanku${period ? ` (${period})` : ''}: ${f.name} w folderze ${f.where}`
 }
 
 /** How the file of the import is taken in mBank (F14 – the reminder of an import overdue says it). */

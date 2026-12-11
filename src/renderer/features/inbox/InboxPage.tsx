@@ -22,7 +22,7 @@ const zl = (g: number) => `${plnText(g)} zł`
 const HINT: Partial<Record<InboxKind, string>> = {
   fees:
     'Opłata stała 3 dni po terminie bez płatności. Zaległa zostaje, aż przyjdzie płatność – płatność przed dniem następnego terminu zamyka najpierw zaległą. „Zapłacone poza budżetem” – gotówką albo z konta spoza budżetu, bez operacji tutaj (terminy wcześniejszych miesięcy, z „Cofnij”).',
-  uncategorized: 'Wydatek bez kategorii liczy się do energii dnia jako codzienny i nie trafia do żadnej koperty.',
+  uncategorized: 'Wydatek bez kategorii liczy się do dziennego przydziału jako codzienny i nie trafia do żadnej koperty.',
   duplicates: 'Ta sama operacja wpisana ręcznie i z banku albo z dwóch komputerów – scalanie z jednym „Cofnij”.',
   // AP-27 (SA sp. 3): the rule said where it is used – a repeat only from two computers.
   corrections:
@@ -32,10 +32,10 @@ const HINT: Partial<Record<InboxKind, string>> = {
   transfers:
     'Przelew między kontami budżetu to jedna operacja z obiema stronami. Przelewy zapisane dawniej jako osobne strony łączysz tutaj (z „Cofnij”); brakującą stronę zgłaszamy tylko po ostatnim potwierdzonym saldzie konta.',
   firewall:
-    'Dopłata do konta tradingowego, gdy osłony albo kadłub nie są pełne, łamie rozkaz firewall – czerwony alarm i poważne naruszenie w grze. „Potwierdź” mówi, że to Twoja decyzja (z „Cofnij”); naruszenie zostaje.',
+    'Dopłata do konta tradingowego, gdy bufor albo fundusz awaryjny nie są pełne, jest wbrew firewallowi – alert. „Potwierdź” mówi, że to Twoja decyzja (z „Cofnij”); alert zostaje.',
   advances:
     'Wpłaty zapisane jako zaliczka na przyszłość idą w całości do depozytu i nie spłacają długu – dawniej tak zapisywał się też wybór „reszta jako zaliczka” w imporcie. „Spłać” – najpierw wyrównają to, co osoba ma oddać, reszta zostanie zaliczką (z „Cofnij”); „zostaw” – zostają zaliczką i nie będą zgłaszane.',
-  refunds: 'Zakupy finansowane pieniędzmi osłon, których domownik jeszcze nie oddał (Ustawienia → Domownicy).',
+  refunds: 'Zakupy finansowane pieniędzmi bufora, których domownik jeszcze nie oddał (Ustawienia → Domownicy).',
   balances: 'Salda potwierdzone z bankiem ponad 30 dni temu – potwierdzenie pokazuje, czy operacje zgadzają się z kontem.'
 }
 
@@ -59,24 +59,21 @@ export function InboxPage() {
   const open = (item: InboxItem) => (opensPairs(item) ? setPairs(true) : openInboxItem(item, from))
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-inbox">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Meldunki do rozpatrzenia</h1>
-        <span className="text-[12px] text-muted" data-testid="inbox-count">
-          {items.length ? `${items.length} ${plural(items.length, 'meldunek', 'meldunki', 'meldunków')}` : 'wszystko rozpatrzone'}
-        </span>
+      <div className="shrink-0 px-8 pb-4 text-[13px] text-muted" data-testid="inbox-count">
+        {items.length ? `${items.length} ${plural(items.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}` : 'wszystko rozpatrzone'}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {!sections.length ? (
-          <Empty>Brak meldunków – nic nie czeka na decyzję.</Empty>
+          <Empty>Brak powiadomień – nic nie czeka na decyzję.</Empty>
         ) : (
-          <div className="flex max-w-[900px] flex-col">
+          <div className="flex max-w-[964px] flex-col px-8 pb-6">
             {sections.map(([kind, list]) => (
               <Panel key={kind} title={INBOX_TITLE[kind]} name={INBOX_TITLE[kind]} testId={`inbox-${kind}`}>
                 <div className="flex flex-col gap-1 text-[12px]">
                   {list.map((item) => (
                     <Report key={item.key} item={item} onOpen={() => open(item)} onPreview={() => setPairs(true)} />
                   ))}
-                  {HINT[kind] && <p className="text-[11px] text-dim">{HINT[kind]}</p>}
+                  {HINT[kind] && <p className="text-[12px] text-dim">{HINT[kind]}</p>}
                 </div>
               </Panel>
             ))}
@@ -94,36 +91,36 @@ function Report({ item, onOpen, onPreview }: { item: InboxItem; onOpen: () => vo
       <span className="min-w-0 flex-1 text-fg">{item.text}</span>
       {/* Two real corrections of the same amount (B129): said once, never reported again. */}
       {item.kind === 'corrections' && item.ref && (
-        <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => dismissCorrection(item.ref!)} data-testid="inbox-dismiss">
+        <button type="button" className="btn btn-ghost shrink-0" onClick={() => dismissCorrection(item.ref!)} data-testid="inbox-dismiss">
           to nie powtórzenie
         </button>
       )}
       {/* An unknown signal (F31): „to w porządku” – never reported again. */}
       {item.kind === 'anomalies' && item.ref && (
-        <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => dismissAnomaly({ key: item.ref! })} data-testid="inbox-anomaly-ok">
+        <button type="button" className="btn btn-ghost shrink-0" onClick={() => dismissAnomaly({ key: item.ref! })} data-testid="inbox-anomaly-ok">
           to w porządku
         </button>
       )}
       {/* An operation come back after its deletion (AF-1): to look at, or „zostaw” – never reported again. */}
       {item.kind === 'returned' && item.ref && (
         <>
-          <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => showReturned(item.ref!)} data-testid="inbox-returned-show">
+          <button type="button" className="btn btn-ghost shrink-0" onClick={() => showReturned(item.ref!)} data-testid="inbox-returned-show">
             Pokaż
           </button>
-          <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => keepReturned(item.ref!)} data-testid="inbox-dismiss">
+          <button type="button" className="btn btn-ghost shrink-0" onClick={() => keepReturned(item.ref!)} data-testid="inbox-dismiss">
             zostaw
           </button>
         </>
       )}
       {/* A top-up of XTB against the firewall (DO sp. 12): its operation to look at before „Potwierdź”. */}
       {item.kind === 'firewall' && item.ref && (
-        <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => showReturned(item.ref!)} data-testid="inbox-firewall-show">
+        <button type="button" className="btn btn-ghost shrink-0" onClick={() => showReturned(item.ref!)} data-testid="inbox-firewall-show">
           Pokaż
         </button>
       )}
       {/* A member's advances for the future that left the debt unpaid (AP-4): „zostaw” – kept so, never asked again. */}
       {item.kind === 'advances' && item.ref && (
-        <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => keepAdvances(item.ref!)} data-testid="inbox-dismiss">
+        <button type="button" className="btn btn-ghost shrink-0" onClick={() => keepAdvances(item.ref!)} data-testid="inbox-dismiss">
           zostaw
         </button>
       )}
@@ -131,7 +128,7 @@ function Report({ item, onOpen, onPreview }: { item: InboxItem; onOpen: () => vo
       {item.kind === 'fees' && item.ref && item.due && (
         <button
           type="button"
-          className="btn btn-ghost h-[22px] shrink-0"
+          className="btn btn-ghost shrink-0"
           onClick={() => settleFees(item.ref!, item.due!)}
           title="Zapłacone gotówką albo z konta poza budżetem – bez operacji tutaj; zaległe terminy wcześniejszych miesięcy znikają (termin tego miesiąca zostaje do zapłaty)"
           data-testid="inbox-fees-settle"
@@ -141,13 +138,13 @@ function Report({ item, onOpen, onPreview }: { item: InboxItem; onOpen: () => vo
       )}
       {/* A member's purchases still owed (UX-82): their settlements in Radar – the purchases, the money to assign, „Oddał(a)…”. */}
       {item.kind === 'refunds' && item.ref && (
-        <button type="button" className="btn btn-ghost h-[22px] shrink-0" onClick={() => openSettlements(item.ref)} data-testid="inbox-settle">
+        <button type="button" className="btn btn-ghost shrink-0" onClick={() => openSettlements(item.ref)} data-testid="inbox-settle">
           Rozlicz
         </button>
       )}
       {/* A transfer's report (F10): its operation, and „zostaw tak” (two moves, a side outside the budget). */}
       {item.kind === 'transfers' && item.ref && <TransferButtons item={item} onPreview={onPreview} />}
-      <button type="button" className="btn h-[22px] shrink-0" onClick={onOpen} data-testid="inbox-open">
+      <button type="button" className="btn shrink-0" onClick={onOpen} data-testid="inbox-open">
         {item.action}
       </button>
     </div>
@@ -167,7 +164,7 @@ function showReturned(id: string): void {
 }
 
 /** A transfer's report (F10): its operation, and „zostaw tak” – also the phone's Meldunki (T311, bigger buttons). */
-export function TransferButtons({ item, size = 'h-[22px] shrink-0', onPreview }: { item: InboxItem; size?: string; onPreview?: () => void }) {
+export function TransferButtons({ item, size = ' shrink-0', onPreview }: { item: InboxItem; size?: string; onPreview?: () => void }) {
   const show = () => {
     const issue = transferIssueOf(item)
     if (issue) openOperation(issue.kind === 'lone' ? issue.tx : issue.keep)

@@ -83,7 +83,7 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
     // The briefing: both buoys and the account short of money.
     await page.keyboard.press('Control+1')
     const brief = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('Boja: Wesele Kasi za 10 dni – 3 000,00 zł (wydatek).')
+    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('Pozycja planowana: Wesele Kasi za 10 dni – 3 000,00 zł (wydatek).')
     await expect(brief('plan').filter({ hasText: 'Przegląd auta' })).toContainText('Termin: Przegląd auta za 5 dni.')
     await expect(brief('account')).toContainText('Na koncie mBank zabraknie 1 000,00 zł')
 
@@ -113,7 +113,7 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
   }
 })
 
-test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z „Cofnij” i dziennikiem wachty, rata celu z terminem, plan kampanii z „kopiuj dalej”', async () => {
+test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z „Cofnij”, rata celu z terminem, plan kampanii z „kopiuj dalej”', async () => {
   const { date: today, month } = warsawNow()
   const start = `${addMonths(month, -3)}-01`
   const next = addMonths(month, 1)
@@ -140,8 +140,10 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
     await page.keyboard.press('Control+4')
     await expect(page.getByTestId('page-month')).toBeVisible()
     const envelope = (name: string) => page.getByTestId('month-envelopes').locator(`[data-testid="envelope-state"][data-name="${name}"]`)
-    await expect(envelope('Dom')).toContainText('0,00 / 600,00 zł')
-    await expect(envelope('Zdrowie')).toContainText('450,00 / 300,00 zł')
+    await expect(envelope('Dom')).toContainText('z 600,00 zł')
+    await expect(envelope('Dom').getByTestId('envelope-left')).toHaveText('600,00 zł')
+    await expect(envelope('Zdrowie')).toContainText('z 300,00 zł')
+    await expect(envelope('Zdrowie').getByTestId('envelope-left')).toHaveText('−150,00 zł')
     await expect(page.getByTestId('month-envelope-extra')).toHaveText('+100,00')
 
     // The overrun covered from Dom's reserve – then „Cofnij”, then covered again.
@@ -151,37 +153,38 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
       await expect(dialog.getByTestId('cover-from')).toHaveValue(DOM)
       await expect(dialog.getByTestId('cover-amount')).toHaveValue('150,00')
       await dialog.getByTestId('cover-confirm').click()
-      await expect(envelope('Zdrowie')).toContainText('450,00 / 450,00 zł')
-      await expect(envelope('Dom')).toContainText('0,00 / 450,00 zł')
+      await expect(envelope('Zdrowie')).toContainText('z 450,00 zł')
+      await expect(envelope('Zdrowie').getByTestId('envelope-left')).toHaveText('0,00 zł')
+      await expect(envelope('Dom')).toContainText('z 450,00 zł')
+      await expect(envelope('Dom').getByTestId('envelope-left')).toHaveText('450,00 zł')
       await expect(envelope('Zdrowie').getByTestId('envelope-cover')).toHaveCount(0)
     }
     await cover()
     await page.getByRole('status').filter({ hasText: 'Koperta Zdrowie pokryta z Dom' }).getByTestId('toast-action').click()
-    await expect(envelope('Zdrowie')).toContainText('450,00 / 300,00 zł')
+    await expect(envelope('Zdrowie')).toContainText('z 300,00 zł')
+    await expect(envelope('Zdrowie').getByTestId('envelope-left')).toHaveText('−150,00 zł')
     await cover()
     await expect
       .poll(async () => (await records(dir, 'months')).filter((m) => m.month === month).flatMap((m) => (m.envelopeCovers as Array<Record<string, unknown>>).map((c) => [c.from, c.to, c.amount])))
       .toEqual([[DOM, ZDROWIE, zl(150)]])
-    await page.keyboard.press('Control+8')
-    await expect(page.locator('[data-testid="command-log-entry"][data-kind="cover"]')).toHaveText(/Pokrycie przekroczenia: Zdrowie z koperty Dom – 150,00 zł limitu/)
 
     // A goal with a deadline: the rate it needs, „rata z pensji” – next month's split shows it.
     await page.keyboard.press('Control+6')
     // The deadline as a month's name, not „RRRR-MM” (Z10); a click turns it into the field.
     await expect(page.getByTestId('starmap-deadline')).toHaveText(/^[a-ząćęłńóśźż]+ \d{4}$/)
     const need = page.getByTestId('starmap-need')
-    await expect(need).toContainText('kurs przechwycenia: 1 000,00 zł/mies.')
+    await expect(need).toContainText('wymagana rata: 1 000,00 zł/mies.')
     await need.getByTestId('starmap-rate').getByRole('switch').click()
     await expect.poll(async () => (await records(dir, 'goals')).map((g) => g.rates)).toEqual([[{ from: next, until: null }]])
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-next').click()
+    await page.getByTestId('header-month-next').click()
     await expect(page.getByTestId('split-rates')).toContainText('1 000,00 zł')
-    await expect(page.getByTestId('split-rates')).toContainText('gdy osłony i kadłub pełne')
+    await expect(page.getByTestId('split-rates')).toContainText('gdy bufor i fundusz pełne')
 
     // The year's plan: next year's January and March edited, January copied on – „Cofnij” sets March back.
     await page.getByTestId('month-year-toggle').click()
     await page.getByTestId('year-plan-next').click()
-    await expect(page.getByTestId('year-plan')).toContainText(`Plan kampanii ${year}`)
+    await expect(page.getByTestId('year-plan')).toContainText(`Plan roku ${year}`)
     const cell = (row: string, m: number) => page.locator(`[data-testid="year-row"][data-id="${row}"] [data-testid="year-cell"][data-month="${year}-${String(m).padStart(2, '0')}"]`)
     // Focused first: the field puts its draft in on focus (a fill racing it would type after it).
     const type = async (row: string, m: number, text: string) => {
@@ -234,7 +237,7 @@ test('1.8.0 Wywiad: kurs na 12 miesięcy i symulator manewrów (zakup, pensja za
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await openIntel(page, 'forecasts')
     const course = page.getByTestId('intel-course')
-    await expect(course.getByTestId('intel-course-summary')).toContainText('Osłony pełne')
+    await expect(course.getByTestId('intel-course-summary')).toContainText('Bufor pełny')
     await expect(course.getByTestId('intel-course-months').locator('tbody tr')).toHaveCount(12)
 
     const sim = page.getByTestId('intel-maneuver')

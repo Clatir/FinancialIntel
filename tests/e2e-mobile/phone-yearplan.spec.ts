@@ -48,8 +48,7 @@ async function openYearPlan(page: Page): Promise<string> {
   await expect(page.getByTestId('phone-folder')).toHaveValue(FOLDER)
   await page.getByTestId('phone-folder-connect').click()
   await expect(page.getByTestId('page-bridge')).toBeVisible()
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId('phone-more-month').click()
+  await page.getByTestId('phone-nav-month').click()
   await page.getByTestId('month-year-toggle').click()
   await page.getByTestId('year-plan-next').click()
   return next

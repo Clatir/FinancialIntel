@@ -23,15 +23,15 @@ const zl = (g: number) => `${plnText(g)} zł`
 const RECENT = 4
 
 const STATE_LABEL: Record<Delivery['state'], string> = {
-  pending: 'do zadokowania',
+  pending: 'do podziału',
   waiting: 'czeka na import',
-  docked: 'zadokowana',
-  skipped: 'pominięta',
+  docked: 'podzielony',
+  skipped: 'pominięty',
   'before-start': 'sprzed startu'
 }
 
 /** The phone without ICTTJ's folder read (D109): the docking is a computer's – its pools are not known here. */
-export const DOCK_ELSEWHERE = 'Dokowanie na komputerze – telefon nie czyta folderu ICT Trade Journal'
+export const DOCK_ELSEWHERE = 'Podział wpływu na komputerze – telefon nie czyta folderu ICT Trade Journal'
 
 export function DockPanel() {
   const compact = useContext(CompactContext)
@@ -45,39 +45,39 @@ export function DockPanel() {
   const toSettings = () => navigate({ page: 'settings', tab: 'ictj' })
   if (compact && snap.status !== 'ok')
     return (
-      <Panel title="Dokowanie" name="Dokowanie" hint={glossaryOf('Dostawa')} testId="bridge-docking">
-        <button className="self-start text-left text-[12px] leading-snug text-muted" onClick={toSettings} data-testid="docking-ictj-state">
+      <Panel title="Podział wpływu" name="Podział wpływu" hint={glossaryOf('Wpływ z XTB')} testId="bridge-docking">
+        <button className="self-start text-left text-[13px] leading-snug text-muted" onClick={toSettings} data-testid="docking-ictj-state">
           {DOCK_ELSEWHERE}
           {snap.status !== 'off' && snap.message ? ` (${snap.message})` : ''}. Folder na OneDrive wybierzesz w Telefon → Folder ICT Trade Journal ›
         </button>
       </Panel>
     )
   return (
-    <Panel title={open.length ? `Dokowanie (${open.length})` : 'Dokowanie'} name="Dokowanie" hint={glossaryOf('Dostawa')} testId="bridge-docking">
-      <div className="flex flex-col gap-1 text-[12px]">
+    <Panel title={open.length ? `Podział wpływu (${open.length})` : 'Podział wpływu'} name="Podział wpływu" hint={glossaryOf('Wpływ z XTB')} testId="bridge-docking">
+      <div className="-my-1 flex flex-col text-[14px]">
         {snap.status !== 'ok' && (
-          <button className="self-start text-left text-[11.5px] text-muted hover:text-fg-strong" onClick={toSettings} data-testid="docking-ictj-state">
+          <button className="self-start py-2 text-left text-[13px] text-muted hover:text-fg-strong" onClick={toSettings} data-testid="docking-ictj-state">
             {snap.status === 'off' ? 'Wypłaty z ICTTJ: wybierz folder ICT Trade Journal w Ustawieniach ›' : `ICTTJ: ${snap.message ?? 'folder niedostępny'} ›`}
           </button>
         )}
-        {!open.length && !docked.length && <Empty>Brak dostaw z konta tradingowego do zadokowania.</Empty>}
+        {!open.length && !docked.length && <Empty>Brak wpływów z XTB do podziału.</Empty>}
         {[...open, ...docked].map((d) => (
           <DeliveryRow key={d.key} d={d} />
         ))}
         {rest.length > 0 && (
-          <details className="text-[11.5px] text-muted">
+          <details className="py-2 text-[13px] text-muted">
             <summary className="cursor-pointer select-none">Pominięte i sprzed startu ({rest.length})</summary>
             {rest.map((d) => (
-              <div key={d.key} className="flex items-baseline gap-2 py-0.5" data-testid="docking-rest" data-state={d.state}>
+              <div key={d.key} className="flex items-baseline gap-2 py-1" data-testid="docking-rest" data-state={d.state}>
                 <span className="num w-[68px] shrink-0">{plDate(d.date)}</span>
                 <span className="min-w-0 flex-1 truncate">
                   {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {STATE_LABEL[d.state]}
                   {/* A skipped entry with its inflow in the bank (N45): the money is in the budget, in the usual order. */}
-                  {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością dokowania; po cofnięciu pominięcia zadokuje się z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
+                  {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
                 </span>
                 <span className="num">{zl(d.amount)}</span>
                 {d.state === 'skipped' && d.entry && (
-                  <button className="text-accent hover:underline" onClick={() => tap(`unskip:${d.entry!.id}`, () => skipEntry(d.entry!.id, false))}>
+                  <button className="font-semibold text-accent hover:underline" onClick={() => tap(`unskip:${d.entry!.id}`, () => skipEntry(d.entry!.id, false))}>
                     przywróć
                   </button>
                 )}
@@ -85,7 +85,7 @@ export function DockPanel() {
             ))}
           </details>
         )}
-        {snap.status === 'ok' && snap.warnings.map((w) => <p key={w} className="text-[11px] text-accent">{w}</p>)}
+        {snap.status === 'ok' && snap.warnings.map((w) => <p key={w} className="py-2 text-[13px] text-warn">{w}</p>)}
       </div>
     </Panel>
   )
@@ -95,11 +95,11 @@ function DeliveryRow({ d }: { d: Delivery }) {
   const compact = useContext(CompactContext)
   const readOnly = useFolderLocked()
   const tap = useTapOnce()
-  const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Zwrot do masy') : 'Wpływ z XTB'
+  const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego') : 'Wpływ z XTB'
   const detail = d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : d.missingEntry ? 'bez wpisu w ICTTJ' : ''
   // One day of a delivery (MO.7): its money's in the bank, as „ostatnia dostawa” says – the entry's in the hint.
   const date = (
-    <span className={cx('num shrink-0 text-[11px] text-muted', !compact && 'w-[68px]')} title={d.entry && deliveryDay(d) !== d.entry.date ? `Wpis w ICTTJ z ${plDate(d.entry.date)}, pieniądze w banku ${plDate(deliveryDay(d))}` : undefined} data-testid="docking-row-date">
+    <span className={cx('num shrink-0 text-[13px] text-muted', !compact && 'w-[68px]')} title={d.entry && deliveryDay(d) !== d.entry.date ? `Wpis w ICTTJ z ${plDate(d.entry.date)}, pieniądze w banku ${plDate(deliveryDay(d))}` : undefined} data-testid="docking-row-date">
       {plDate(deliveryDay(d))}
     </span>
   )
@@ -114,12 +114,12 @@ function DeliveryRow({ d }: { d: Delivery }) {
       {d.wallet && <Badge tone="warn" title="Brak pary w mBanku po 3 dniach roboczych">Portfel XTB?</Badge>}
       {d.near && <Badge tone="warn" title="W banku jest wpływ z XTB o prawie tej samej kwocie – sprawdź i połącz">inna kwota</Badge>}
       {d.mismatch && !d.near && <Badge tone="warn" title="Kwota w ICTTJ różni się od operacji w banku">rozbieżność</Badge>}
-      {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po dokowaniu – zadokuj ponownie">pula zmieniona</Badge>}
-      {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – zadokuj ponownie">wpis usunięty</Badge>}
-      {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis zadokowano dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
+      {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po podziale – podziel ponownie">pula zmieniona</Badge>}
+      {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – podziel ponownie">wpis usunięty</Badge>}
+      {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis podzielono dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
     </>
   )
-  const state = <span className={cx('text-[11px]', d.state === 'pending' ? 'text-accent' : 'text-dim')}>{STATE_LABEL[d.state]}</span>
+  const state = <span className={cx('text-[13px]', d.state === 'pending' ? 'font-semibold text-accent' : 'text-muted')}>{STATE_LABEL[d.state]}</span>
   const amount = (
     <span className={cx('num text-right', !compact && 'w-[100px]', d.direction === 'in' ? 'text-up' : 'text-fg')}>
       {d.direction === 'in' ? '+' : '−'}
@@ -127,7 +127,7 @@ function DeliveryRow({ d }: { d: Delivery }) {
     </span>
   )
   return (
-    <div className="flex items-baseline border-b border-line/60 last:border-b-0">
+    <div className="flex items-baseline border-b border-line last:border-b-0">
       {compact ? (
         // The phone (IP15): what and how much on one line, the day, the state and the warnings under it – never cut away.
         <button className="flex min-w-0 flex-1 flex-col gap-1 px-1 py-1.5 text-left active:bg-hover" onClick={() => openDocking(d.key)} data-testid="docking-row" data-state={d.state}>
@@ -142,7 +142,7 @@ function DeliveryRow({ d }: { d: Delivery }) {
           </span>
         </button>
       ) : (
-        <button className="flex min-w-0 flex-1 items-baseline gap-2 px-1 py-1 text-left hover:bg-hover" onClick={() => openDocking(d.key)} data-testid="docking-row" data-state={d.state}>
+        <button className="flex min-w-0 flex-1 items-baseline gap-2 py-2.5 text-left hover:bg-hover" onClick={() => openDocking(d.key)} data-testid="docking-row" data-state={d.state}>
           {date}
           {name}
           {badges}
@@ -154,10 +154,10 @@ function DeliveryRow({ d }: { d: Delivery }) {
       {d.state === 'docked' && d.docking && (
         <button
           type="button"
-          className="shrink-0 px-1 text-[11px] text-dim hover:text-accent disabled:opacity-50"
+          className="shrink-0 px-1 text-[13px] text-muted hover:text-accent disabled:opacity-50"
           disabled={readOnly}
           onClick={() => tap(`undock:${d.key}`, () => undockDelivery(d))}
-          title="Wycofaj dokowanie – dostawa wraca do zadokowania („Cofnij” w powiadomieniu)"
+          title="Cofnij podział – wpływ wraca do podziału („Cofnij” w powiadomieniu)"
           data-testid="docking-row-undock"
         >
           wycofaj

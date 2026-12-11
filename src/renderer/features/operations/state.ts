@@ -302,7 +302,7 @@ function undoneNote(done: number, of: number): void {
 function dockedKindKept(back: number, docked: number, changed: number): void {
   if (!back && !changed && docked === 1) return toast(DOCKED_KIND_REFUSAL, 'error')
   const more = changed ? `; zmienione od tego czasu zostają, jak są: ${changed}` : ''
-  toast(`${back ? `Cofnięte operacje: ${back}; ` : 'Nic nie cofnięto – '}zadokowane od tego czasu zostają, jak są: ${docked}${more}. ${DOCKED_KIND_REFUSAL}`, 'info', 8000)
+  toast(`${back ? `Cofnięte operacje: ${back}; ` : 'Nic nie cofnięto – '}podzielone od tego czasu zostają, jak są: ${docked}${more}. ${DOCKED_KIND_REFUSAL}`, 'info', 8000)
 }
 
 /**
@@ -414,7 +414,7 @@ export function newOperation(over: Partial<Transaction> = {}): string {
  * reads it by the kind (XTB's money split by its pool, an income's by its split), another kind leaves it docking nothing
  * while Mostek still shows the delivery docked. Said where the kind would change, and beside the editor's kind field.
  */
-export const DOCKED_KIND_REFUSAL = 'Zadokowana operacja zachowuje rodzaj – najpierw wycofaj jej dokowanie (Mostek → Dokowanie).'
+export const DOCKED_KIND_REFUSAL = 'Podzielona operacja zachowuje rodzaj – najpierw cofnij jej podział (Pulpit → Podział wpływu).'
 
 /** Does a docking name the operation (any of its records – as the bulk change's `dockedIds`)? */
 export const dockedIn = (dockings: RecordMaps['dockings'] | undefined, id: string): boolean => Object.values(dockings ?? {}).some((e) => e.record.transactionId === id)
@@ -477,9 +477,9 @@ export function changeKind(id: string, kind: TxKind, direct: boolean): boolean {
     const { records } = useData.getState()
     const names = [
       ...lost.goals.map((g) => `cel „${records.goals?.[g]?.record.name ?? '?'}”`),
-      ...lost.containers.map((c) => `kontener „${records.containers?.[c]?.record.name ?? '?'}”`)
+      ...lost.containers.map((c) => `stała opłata „${records.containers?.[c]?.record.name ?? '?'}”`)
     ]
-    toast(`Rodzaj „${TX_KIND_LABEL[kind]}” nie bierze pieniędzy z celu ani z Ładowni – operację odpięto: ${names.join(', ')}.`, 'info', 8000, {
+    toast(`Rodzaj „${TX_KIND_LABEL[kind]}” nie bierze pieniędzy z celu ani ze stałej opłaty – operację odpięto: ${names.join(', ')}.`, 'info', 8000, {
       label: 'Cofnij',
       run: () => {
         const cur = useData.getState().records.transactions[id]?.record
@@ -721,7 +721,7 @@ const BULK_LABEL: Record<BulkChange['kind'], string> = {
   tagsClear: 'Wyczyszczono tagi',
   impulse: 'Oznaczono jako impuls',
   explained: 'Oznaczono korekty jako wyjaśnione',
-  container: 'Przypisano do ładowni',
+  container: 'Przypisano do stałej opłaty',
   goal: 'Rozliczono z celu',
   loan: 'Przypisano do pożyczki',
   titleRule: 'Zastosowano regułę dla tytułu'
@@ -732,7 +732,7 @@ function bulkLabel(c: BulkChange): string {
   if (c.kind === 'tag' && !c.on) return 'Zdjęto tag'
   if (c.kind === 'impulse') return c.to === 'plan' ? 'Oznaczono jako plan' : c.to ? BULK_LABEL.impulse : 'Wyczyszczono plan / impuls'
   if (c.kind === 'explained' && !c.on) return 'Zdjęto oznaczenie „wyjaśniona” z korekt'
-  if (c.kind === 'container' && !c.containerId) return 'Zdjęto z ładowni'
+  if (c.kind === 'container' && !c.containerId) return 'Zdjęto ze stałej opłaty'
   if (c.kind === 'goal' && !c.goalId) return 'Zdjęto rozliczenie z celu'
   if (c.kind === 'loan' && !c.loanId) return 'Odłączono od pożyczki'
   return BULK_LABEL[c.kind]

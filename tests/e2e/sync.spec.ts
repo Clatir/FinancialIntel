@@ -19,7 +19,7 @@ test('zmiana fi.json z drugiego komputera, kopia konfliktu OneDrive i plik z bł
     const theirs = { ...fi, updatedAt: new Date(Date.now() + 1000).toISOString(), updatedBy: 'LAPTOP', settings: { ...fi.settings, shipName: 'Orzeł' } }
     await fs.writeFile(file, `${JSON.stringify(theirs, null, 2)}\n`)
     await page.evaluate(rescan)
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Orzeł')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Orzeł')
 
     // A copy made by OneDrive next to it: a conflict to resolve.
     const copy = { ...theirs, updatedAt: new Date(Date.now() + 2000).toISOString(), updatedBy: 'PC2', settings: { ...theirs.settings, shipName: 'Jastrząb' } }
@@ -35,7 +35,7 @@ test('zmiana fi.json z drugiego komputera, kopia konfliktu OneDrive i plik z bł
     await expect(page.getByTestId('problem-row')).toHaveCount(1)
     await expect(page.getByTestId('newer-copy')).toBeVisible()
     await page.getByTestId('keep-copy').click()
-    await expect(page.getByTestId('menu-ship-name')).toHaveText('okręt Jastrząb')
+    await expect(page.getByTestId('menu-ship-name')).toHaveText('Jastrząb')
     await expect.poll(async () => (await fs.readdir(dataDir)).filter((n) => n.startsWith('fi')).sort()).toEqual(['fi.json'])
     expect(JSON.parse(await fs.readFile(file, 'utf8')).settings.shipName).toBe('Jastrząb')
     expect(errors).toEqual([])

@@ -42,7 +42,7 @@ export function ExpeditionsPanel() {
               <div key={s.key} className="flex flex-col border-b border-line/60 py-1 last:border-b-0" data-testid="intel-expedition" data-tag={s.label}>
                 <button type="button" className="flex items-baseline gap-2 text-left hover:text-fg-strong" onClick={() => setOpen(open === s.key ? null : s.key)} data-testid="intel-expedition-open">
                   <span className="min-w-0 flex-1 truncate text-fg-strong">#{s.label}</span>
-                  <span className="text-[11px] text-dim">
+                  <span className="text-[12px] text-dim">
                     {plDate(s.first)}
                     {s.last !== s.first ? ` – ${plDate(s.last)}` : ''} · {s.count} {plural(s.count, 'operacja', 'operacje', 'operacji')}
                   </span>
@@ -52,9 +52,9 @@ export function ExpeditionsPanel() {
                 </button>
                 {goal && goal.target > 0 && (
                   <div className="flex flex-col gap-0.5 pt-0.5" data-testid="intel-expedition-goal">
-                    <span className="text-[11px] text-muted">
+                    <span className="text-[12px] text-muted">
                       Ekspedycja „{goal.name}”: wydano {zl(s.spent)} z {zl(goal.target)} celu
-                      {share != null && share > 1 ? <span className="text-accent"> · ponad cel o {zl(s.spent - goal.target)}</span> : null}
+                      {share != null && share > 1 ? <span className="text-warn"> · ponad cel o {zl(s.spent - goal.target)}</span> : null}
                     </span>
                     <Meter value={s.spent} max={goal.target} over />
                   </div>
@@ -64,11 +64,11 @@ export function ExpeditionsPanel() {
             )
           })}
           {summaries.length > SHOWN && (
-            <button type="button" className="self-start pt-1 text-[11.5px] text-accent hover:underline" onClick={() => setAll(!all)} data-testid="intel-expeditions-more">
+            <button type="button" className="self-start pt-1 text-[12px] text-accent hover:underline" onClick={() => setAll(!all)} data-testid="intel-expeditions-more">
               {all ? 'pokaż ostatnie' : `pokaż wszystkie (${summaries.length})`}
             </button>
           )}
-          <span className="pt-1 text-[11px] text-dim">Wydane netto – zwrot (np. zaliczki) odejmuje. Część paragonu domownika nie jest Twoim kosztem.</span>
+          <span className="pt-1 text-[12px] text-dim">Wydane netto – zwrot (np. zaliczki) odejmuje. Część paragonu domownika nie jest Twoim kosztem.</span>
         </div>
       )}
     </Panel>
@@ -88,12 +88,12 @@ function ExpeditionCard({ s, label }: { s: TagSummary; label: (id: string | null
   const byMonth = [...s.byMonth].filter(([, v]) => v).sort((a, b) => a[0].localeCompare(b[0]))
   const max = Math.max(1, ...byCategory.map(([, v]) => Math.abs(v)))
   return (
-    <div className="mt-1 flex flex-col gap-1.5 border-l-2 border-line-strong pl-2 text-[11.5px]" data-testid="intel-expedition-card">
+    <div className="mt-1 flex flex-col gap-1.5 border-l-2 border-line-strong pl-2 text-[12px]" data-testid="intel-expedition-card">
       <div className="flex flex-col gap-0.5" data-testid="intel-expedition-categories">
         {byCategory.map(([id, v]) => (
           <div key={id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{id === '-' ? 'bez kategorii' : label(id)}</span>
-            <div className="h-[3px] w-[60px] bg-line">
+            <div className="h-1 w-[60px] overflow-hidden rounded-sm bg-line">
               <div className={cx('h-full', v < 0 ? 'bg-up' : 'bg-accent/70')} style={{ width: `${Math.round((Math.abs(v) / max) * 100)}%` }} />
             </div>
             <span className="num w-[90px] text-right">{zl(v)}</span>
@@ -110,8 +110,8 @@ function ExpeditionCard({ s, label }: { s: TagSummary; label: (id: string | null
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted">Cel z Mapy gwiezdnej</span>
-        <select className="input h-[24px] w-[200px] py-0" value={goalId} disabled={readOnly} onChange={(e) => setTagGoal(s.label, e.currentTarget.value || null)} aria-label="Cel wyprawy" data-testid="intel-expedition-goal-select">
+        <span className="text-muted">Cel z ekranu Cele</span>
+        <select className="input w-[200px] py-0" value={goalId} disabled={readOnly} onChange={(e) => setTagGoal(s.label, e.currentTarget.value || null)} aria-label="Cel wyprawy" data-testid="intel-expedition-goal-select">
           <option value="">— bez celu —</option>
           {goals
             .filter((g) => !g.archived || g.id === goalId)
@@ -122,16 +122,16 @@ function ExpeditionCard({ s, label }: { s: TagSummary; label: (id: string | null
               </option>
             ))}
         </select>
-        <button type="button" className="btn h-[24px]" onClick={() => showTag(s.label)} data-testid="intel-expedition-operations">
+        <button type="button" className="btn" onClick={() => showTag(s.label)} data-testid="intel-expedition-operations">
           Pokaż w Operacjach
         </button>
         {goal && unlinked.length > 0 && (
           <button
             type="button"
-            className="btn h-[24px]"
+            className="btn"
             disabled={readOnly}
             onClick={() => linkTagOperationsToGoal(s.label, goal.id, goal.name)}
-            title="Ustaw ten cel w polu „Z celu” operacji tej wyprawy – ich koszt zejdzie ze środków celu zamiast z energii i kopert"
+            title="Ustaw ten cel w polu „Z celu” operacji tej wyprawy – ich koszt zejdzie ze środków celu zamiast z budżetu miesiąca i kopert"
             data-testid="intel-expedition-link-goal"
           >
             Rozlicz z celu ({unlinked.length})

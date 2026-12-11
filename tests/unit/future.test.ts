@@ -306,8 +306,8 @@ describe('boje: zaplanowane operacje i terminy (1.8.0, F16)', () => {
     // The salaries take 3 000 each from the shields; the bonus docks into them (below their target).
     expect(of('salary').map((x) => x[6])).toEqual([zl(5700), zl(1200), zl(200)])
     expect(of('end')).toEqual([
-      ['2026-11-03', 'OC', null, null, 'ostatnia płatność – potem ładownia lżejsza o 100 zł/mies.', null, null],
-      ['2026-12-15', 'Internet', null, null, 'ostatnia płatność – potem ładownia lżejsza o 89 zł/mies.', null, null]
+      ['2026-11-03', 'OC', null, null, 'ostatnia płatność – potem stałe koszty niższe o 100 zł/mies.', null, null],
+      ['2026-12-15', 'Internet', null, null, 'ostatnia płatność – potem stałe koszty niższe o 89 zł/mies.', null, null]
     ])
     expect(items.find((i) => i.kind === 'fixed' && i.name === 'Internet')?.accountId).toBe(MBANK_ACCOUNT_ID)
   })
@@ -318,14 +318,14 @@ describe('boje: zaplanowane operacje i terminy (1.8.0, F16)', () => {
     const days = scheduledWindow(list, [], f.today, 90)
     const zlText = (g: number) => `${g / 100} zł`
     expect(days.map((d) => planItem(d, zlText)?.key ?? null)).toEqual([`plan:${list[2]!.id}:2026-10-14:late`, `plan:${list[1]!.id}:2026-10-21:3`, `plan:${list[0]!.id}:2026-11-02:14`, null])
-    expect(planItem(days[2]!, zlText)?.text).toBe('Boja: Wesele za 14 dni – 1500 zł (wydatek).')
+    expect(planItem(days[2]!, zlText)?.text).toBe('Pozycja planowana: Wesele za 14 dni – 1500 zł (wydatek).')
     expect(planItem(days[1]!, zlText)).toMatchObject({ level: 'yellow', text: 'Termin: Dowód za 2 dni.' })
     const internet = containerSchema.parse({ ...base(), name: 'Internet', amount: zl(89), dueMonth: '2026-01', dueDay: 25, until: '2026-10' })
     const items = briefing({ fleet: f, containers: [internet], imports: [], label: () => '', money: zlText, scheduled: days })
-    expect(items.filter((i) => i.kind === 'end').map((i) => i.text)).toEqual(['Koniec kontenera: Internet – ostatnia płatność 25.10, potem ładownia lżejsza o 89 zł/mies.'])
+    expect(items.filter((i) => i.kind === 'end').map((i) => i.text)).toEqual(['Koniec stałej opłaty: Internet – ostatnia płatność 25.10, potem stałe koszty niższe o 89 zł/mies.'])
     const prefs = machinePrefsFrom({})
     const notices = dueNotices({ fleet: f, containers: [internet], imports: [], label: () => '', money: zlText, scheduled: days, prefs: prefs.notify, quietHours: { from: '23:00', to: '06:00' }, time: '12:00', opened: false })
-    expect(notices.filter((n) => n.tag === 'radar').map((n) => n.title)).toEqual(['Boja na kursie', 'Termin na radarze', 'Boja na kursie', 'Koniec kontenera'])
+    expect(notices.filter((n) => n.tag === 'radar').map((n) => n.title)).toEqual(['Pozycja planowana w Nadchodzących', 'Termin w Nadchodzących', 'Pozycja planowana w Nadchodzących', 'Koniec stałej opłaty'])
     const off = dueNotices({ fleet: f, containers: [internet], imports: [], label: () => '', money: zlText, scheduled: days, prefs: { ...prefs.notify, plans: false }, quietHours: { from: '23:00', to: '06:00' }, time: '12:00', opened: false })
     expect(off.filter((n) => n.tag === 'radar')).toEqual([])
   })

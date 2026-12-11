@@ -23,7 +23,7 @@ function Group({ title, children, count, testId }: { title: string; children: Re
         {title} <span className="num text-dim">({count})</span>
       </span>
       <div className="flex flex-col pl-2">{children}</div>
-      {count > SHOWN && <span className="pl-2 text-[11px] text-dim">i {count - SHOWN} więcej</span>}
+      {count > SHOWN && <span className="pl-2 text-[12px] text-dim">i {count - SHOWN} więcej</span>}
     </div>
   )
 }
@@ -47,12 +47,12 @@ export function BankTelemetry({ statement, confirmed }: { statement: Statement; 
         </span>
         {check.diff === 0 ? (
           <span className="text-up" data-testid="bank-telemetry-match">
-            Kadłub zgodny z odczytem banku.
+            Saldo zgodne z odczytem banku.
             {confirmed === check.bank.date || confirmedNow ? ' Saldo potwierdzone.' : ''}
           </span>
         ) : (
           <>
-            <span className="text-accent" data-testid="bank-telemetry-diff">
+            <span className="text-warn" data-testid="bank-telemetry-diff">
               Różnica {signedPln(check.diff)} zł (FI − bank) – {check.firstDay === '' ? `już przed ${day(check.from)}` : check.firstDay ? `od ${day(check.firstDay)}` : 'skąd – niżej'}.
             </span>
             {check.before !== 0 && (
@@ -111,13 +111,13 @@ export function BankTelemetry({ statement, confirmed }: { statement: Statement; 
         {!(check.diff === 0 && (confirmed === check.bank.date || confirmedNow)) && (
           <div className="flex flex-wrap items-center gap-2">
             {plan.kind === 'before-opening' ? (
-              <span className="text-[11px] text-dim">Saldo otwarcia konta jest z {day(plan.opening)} – później niż koniec pliku; potwierdzenie z pliku nie ma czego porównać.</span>
+              <span className="text-[12px] text-dim">Saldo otwarcia konta jest z {day(plan.opening)} – później niż koniec pliku; potwierdzenie z pliku nie ma czego porównać.</span>
             ) : (
-              <button type="button" className="btn h-[24px]" disabled={readOnly} onClick={confirm} data-testid="bank-telemetry-confirm">
+              <button type="button" className="btn" disabled={readOnly} onClick={confirm} data-testid="bank-telemetry-confirm">
                 {plan.kind === 'opening' ? 'Ustaw saldo otwarcia z pliku' : plan.kind === 'match' ? 'Potwierdź saldo' : `Potwierdź z korektą ${signedPln(plan.diff)} zł`}
               </button>
             )}
-            {plan.kind === 'correction' && <span className="text-[11px] text-dim">Korekta to ostatnia opcja – najpierw sprawdź operacje wyżej.</span>}
+            {plan.kind === 'correction' && <span className="text-[12px] text-dim">Korekta to ostatnia opcja – najpierw sprawdź operacje wyżej.</span>}
           </div>
         )}
       </div>

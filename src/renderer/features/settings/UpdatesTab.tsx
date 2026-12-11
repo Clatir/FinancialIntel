@@ -68,7 +68,7 @@ function TokenPanel({ s }: { s: UpdateState }) {
             <IconExternal size={13} /> Utwórz token na GitHubie
           </button>
         </div>
-        <p className="text-[11.5px] leading-relaxed text-muted">
+        <p className="text-[12px] leading-relaxed text-muted">
           Repozytorium aplikacji jest publiczne, więc token nie jest potrzebny. Przyda się tylko wtedy, gdy repozytorium stanie
           się prywatne – bez niego GitHub nie pokazuje wydań. Token „fine-grained”: dostęp tylko do repozytorium FinancialIntel,
           uprawnienie Contents: tylko odczyt. Zostaje na tym komputerze (zaszyfrowany przez system), nie trafia do folderu danych
@@ -117,7 +117,7 @@ export function ReleaseNotes({ text }: { text: string }) {
     }
     flush()
     const heading = /^#{1,6}\s+(.*)$/.exec(line)
-    if (heading) out.push(<div key={out.length} className="mt-1 font-medium text-fg-strong">{heading[1]}</div>)
+    if (heading) out.push(<div key={out.length} className="mt-1 font-semibold text-fg-strong">{heading[1]}</div>)
     else if (line.trim()) out.push(<p key={out.length}>{line}</p>)
   }
   flush()
@@ -132,7 +132,7 @@ function StatusLine({ s }: { s: UpdateState }) {
     case 'idle':
       return <span className="text-muted">Jeszcze nie sprawdzano w tej sesji.</span>
     case 'checking':
-      return <span className="text-accent">Sprawdzanie GitHuba…</span>
+      return <span className="text-muted">Sprawdzanie GitHuba…</span>
     case 'up-to-date':
       return <span className="text-fg-strong">Masz najnowszą wersję.</span>
     case 'available':
@@ -140,7 +140,7 @@ function StatusLine({ s }: { s: UpdateState }) {
     case 'downloading':
       return (
         <div className="flex flex-col gap-1">
-          <span className="text-accent">
+          <span className="text-fg">
             Pobieranie wersji {v}…{' '}
             {s.progress && (
               <span className="num">
@@ -150,7 +150,7 @@ function StatusLine({ s }: { s: UpdateState }) {
               </span>
             )}
           </span>
-          <div className="h-[4px] w-[320px] bg-line">
+          <div className="h-1 w-[320px] overflow-hidden rounded-sm bg-line">
             <div className="h-full bg-accent transition-[width] duration-150" style={{ width: `${pct ?? 0}%` }} />
           </div>
         </div>
@@ -160,7 +160,7 @@ function StatusLine({ s }: { s: UpdateState }) {
         <span className="text-fg-strong">
           Wersja {v} pobrana i sprawdzona (SHA-256). Zainstaluje się sama {installWhen(closeToTray)}.
           {/* A newer version that would not download (B122): this one stays ready. */}
-          {s.error && <span className="block text-accent">{s.error}</span>}
+          {s.error && <span className="block text-down">{s.error}</span>}
         </span>
       )
     case 'error':
@@ -200,17 +200,17 @@ export function UpdatesTab() {
             <span className="num text-fg-strong" data-testid="current-version">
               {s.currentVersion}
             </span>
-            <span className="ml-2 text-[11.5px] text-muted">{MODE_TEXT[s.mode]}</span>
+            <span className="ml-2 text-[12px] text-muted">{MODE_TEXT[s.mode]}</span>
           </Field>
           {s.modeNote && (
             <Field label="">
-              <span className="text-[11.5px] text-muted">{s.modeNote}</span>
+              <span className="text-[12px] text-muted">{s.modeNote}</span>
             </Field>
           )}
           <Field label="Status">
             <div className="flex flex-col gap-1" data-testid="update-status">
               <StatusLine s={s} />
-              {s.lastCheckAt && <span className="num text-[11px] text-dim">ostatnie sprawdzenie: {plDateTime(s.lastCheckAt, true)}</span>}
+              {s.lastCheckAt && <span className="num text-[12px] text-dim">ostatnie sprawdzenie: {plDateTime(s.lastCheckAt, true)}</span>}
             </div>
           </Field>
           <div className="flex flex-wrap items-center gap-2">
@@ -252,7 +252,7 @@ export function UpdatesTab() {
               />
             )}
           </div>
-          <p className="text-[11.5px] leading-relaxed text-muted">
+          <p className="text-[12px] leading-relaxed text-muted">
             Aplikacja łączy się tylko z api.github.com i github.com (repozytorium Clatir/FinancialIntel) i nie wysyła żadnych twoich
             danych. Pobrany plik jest sprawdzany sumą SHA-256 z wydania, a dane w folderze zostają nietknięte – nowa wersja sama je
             zmigruje, gdy zmieni się format.

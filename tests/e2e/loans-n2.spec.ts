@@ -56,7 +56,7 @@ test('D100: mama Jana spłaca jego pożyczkę szybkim wpisem – pożyczka 600 z
     await quick.getByTestId('quick-loan').selectOption({ label: 'Pożyczka dla Jana (zostało 1 000,00 zł)' })
     // The whole inflow repays it – at most what is left, beside nothing else.
     await expect(quick.getByTestId('quick-loan-amount')).toHaveValue('400,00')
-    await expect(quick.getByTestId('quick-preview-loan')).toHaveText('Spłata pożyczki Pożyczka dla Jana: 400,00 zł wraca do osłon (zostało 1 000,00 zł → 600,00 zł).')
+    await expect(quick.getByTestId('quick-preview-loan')).toHaveText('Spłata pożyczki Pożyczka dla Jana: 400,00 zł wraca do bufora (zostało 1 000,00 zł → 600,00 zł).')
     await quick.getByTestId('quick-save').click()
     await expect
       .poll(async () => (await records(dir, 'transactions')).filter((t) => t.counterparty === 'Ewa Kowalska').map((t) => [t.kind, t.amount, t.memberId, (t.splits as Split[]).map((s) => [s.memberId, s.loanId, s.amount])]))

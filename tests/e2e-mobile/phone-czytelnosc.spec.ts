@@ -35,8 +35,12 @@ async function connect(page: Page): Promise<void> {
 }
 
 async function openMore(page: Page, item: string): Promise<void> {
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId(`phone-more-${item}`).click()
+  // Plan miesiąca is a tab of its own (6a, T765); the rest – rows of „Więcej”.
+  if (item === 'month') await page.getByTestId('phone-nav-month').click()
+  else {
+    await page.getByTestId('phone-nav-more').click()
+    await page.getByTestId(`phone-more-${item}`).click()
+  }
   await expect(page.getByTestId(`page-${item}`)).toBeVisible()
 }
 
@@ -87,14 +91,17 @@ async function tinySvgTexts(page: Page, root: string): Promise<string[]> {
 
 test('X-4: Mostek, menu i Meldunki mówią tę samą liczbę meldunków – dokowanie na komputerze osobno na końcu ekranu', async ({ page }) => {
   await connect(page)
-  const badge = page.getByTestId('phone-nav-inbox')
+  // The count on „Więcej” (6a, T765) and on its row Powiadomienia.
+  const badge = page.getByTestId('phone-nav-more')
   await expect(badge).toHaveAttribute('data-badge', /\d+/)
   const n = Number(await badge.getAttribute('data-badge'))
   await expect(page.getByTestId('briefing-reports')).toHaveAttribute('data-count', String(n))
   await badge.click()
+  await expect(page.getByTestId('phone-nav-inbox')).toHaveAttribute('data-badge', String(n))
+  await page.getByTestId('phone-nav-inbox').click()
   await expect(page.getByTestId('inbox-count')).toHaveText(new RegExp(`^${n} `))
   await expect(page.getByTestId('inbox-item')).toHaveCount(n)
-  await expect(page.getByTestId('inbox-elsewhere')).toContainText('Na komputerze: 1 meldunek (dokowanie)')
+  await expect(page.getByTestId('inbox-elsewhere')).toContainText('Na komputerze: 1 powiadomienie (podział wpływu)')
   await page.getByTestId('phone-nav-bridge').click()
   await expect(page.getByTestId('briefing-reports')).toHaveAttribute('data-count', String(n))
 })
@@ -117,7 +124,7 @@ test('X-7: „zsynchronizowano” i „zł” w pasku u góry – pole dotyku 44
   await expect(page.getByTestId('phone-hide-amounts')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('X-6: przygaszony tekst z instrukcją ma kontrast co najmniej 4,5 : 1 – zwykły wygląd i wyższy kontrast', async ({ page }) => {
+test('X-6: przygaszony tekst z instrukcją ma kontrast co najmniej 4,5 : 1 – zwykły wygląd i wyższy kontrast, tryb jasny i ciemny według systemu', async ({ page }) => {
   await connect(page)
   await openMore(page, 'month')
   const pairs = async () =>
@@ -139,6 +146,15 @@ test('X-6: przygaszony tekst z instrukcją ma kontrast co najmniej 4,5 : 1 – z
   await check()
   await page.evaluate(() => (document.documentElement.dataset.contrast = 'high'))
   await check()
+  // The dark mode of the system (W1, D114): the phone follows it at once – the same contrast there.
+  await page.evaluate(() => delete document.documentElement.dataset.contrast)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
+  await check()
+  await page.evaluate(() => (document.documentElement.dataset.contrast = 'high'))
+  await check()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light')
 })
 
 test('X-5: Plan miesiąca i Operacje – nagłówek zwija się przy przewijaniu, treść ma co najmniej 65 % ekranu (375×667)', async ({ page }) => {

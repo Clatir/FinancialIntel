@@ -70,23 +70,23 @@ export function FolderSetup() {
   const proposalBlocked = !!proposal && !!dir && samePath(proposal.dir, dir) && (p === 'missing' || p === 'unavailable' || p === 'empty' || p === 'partial')
   return (
     <div className="flex h-full items-center justify-center bg-bg">
-      <div className="w-[600px] animate-pop-in border border-line bg-panel" data-testid="folder-setup">
+      <div className="w-[600px] animate-pop-in rounded-lg border border-line bg-panel" data-testid="folder-setup">
         <div className="border-b border-line px-4 py-3">
-          <div className="text-[15px] font-semibold text-fg-strong">
+          <div className="text-[16px] font-semibold text-fg-strong">
             Financial<span className="text-accent">·</span>Intel
           </div>
-          <div className="mt-0.5 text-muted">Kapitanie, gdzie trzymamy dziennik pokładowy?</div>
+          <div className="mt-0.5 text-muted">Gdzie trzymamy dane budżetu?</div>
         </div>
-        <div className="flex flex-col gap-3 p-4 text-[12.5px]">
+        <div className="flex flex-col gap-3 p-4 text-[13px]">
           <p className="text-fg">
             Dane to zwykłe pliki JSON w jednym folderze. Najlepiej w OneDrive – wtedy każdy Twój komputer widzi ten sam budżet. Ten wybór
             jest zapamiętywany na tym komputerze; na innym komputerze wskażesz ten sam folder.
           </p>
           {busy && progress && <OpenProgressPanel progress={progress} />}
           {message && (
-            <div className="border border-accent/40 bg-accent-soft px-3 py-2 text-fg-strong" data-testid="setup-message">
+            <div className="rounded-lg border border-line bg-tint px-3 py-2 text-fg-strong" data-testid="setup-message">
               {message}
-              {dir && <div className="num mt-1 truncate text-[11px] text-muted">{dir}</div>}
+              {dir && <div className="num mt-1 truncate text-[12px] text-muted">{dir}</div>}
               {dir && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {canRetry && (
@@ -125,7 +125,7 @@ export function FolderSetup() {
           )}
           {proposal && !proposalBlocked && (
             <button
-              className="btn btn-accent h-[62px] flex-col items-start justify-center gap-0.5 px-3"
+              className="btn btn-accent h-auto min-h-[62px] flex-col items-start justify-center gap-0.5 px-3"
               disabled={busy}
               // A budget already there (its fi.json – another computer's, brought by OneDrive) is opened, never made anew (UX-47).
               onClick={() => run(() => api.openDataDir(proposal.dir, !proposal.exists))}
@@ -142,28 +142,28 @@ export function FolderSetup() {
                     ? 'Utwórz w OneDrive (zalecane)'
                     : 'Utwórz w Dokumentach'}
               </span>
-              <span className="num max-w-full truncate text-[11px] text-muted" data-testid="setup-default-dir">
+              <span className="num max-w-full truncate text-[12px] text-on-accent/80" data-testid="setup-default-dir">
                 {proposal.dir}
                 {!proposal.oneDrive && !proposal.exists && ' – OneDrive nie jest skonfigurowany na tym komputerze'}
               </span>
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button className="btn h-[58px] flex-col items-start justify-center gap-0.5 px-3" disabled={busy} onClick={() => run(() => api.pickDataDir('create'))} data-testid="setup-create">
+            <button className="btn h-auto min-h-[58px] flex-col items-start justify-center gap-0.5 px-3 py-2 text-left whitespace-normal" disabled={busy} onClick={() => run(() => api.pickDataDir('create'))} data-testid="setup-create">
               <span className="flex items-center gap-2 text-[13px]">
                 <IconPlus size={14} /> Nowe dane gdzie indziej
               </span>
-              <span className="text-[11px] text-muted">wybierz pusty folder</span>
+              <span className="text-[12px] text-muted">wybierz pusty folder</span>
             </button>
-            <button className="btn h-[58px] flex-col items-start justify-center gap-0.5 px-3" disabled={busy} onClick={() => run(() => api.pickDataDir('open'))} data-testid="setup-open">
+            <button className="btn h-auto min-h-[58px] flex-col items-start justify-center gap-0.5 px-3 py-2 text-left whitespace-normal" disabled={busy} onClick={() => run(() => api.pickDataDir('open'))} data-testid="setup-open">
               <span className="flex items-center gap-2 text-[13px]">
                 <IconFolder size={14} /> Otwórz istniejące
               </span>
-              <span className="text-[11px] text-muted">folder z plikiem fi.json (np. z drugiego komputera)</span>
+              <span className="text-[12px] text-muted">folder z plikiem fi.json (np. z drugiego komputera)</span>
             </button>
           </div>
           <div className="flex justify-end">
-            <button className="text-[11px] text-muted hover:text-fg" onClick={openLogs} data-testid="setup-logs">
+            <button className="text-[12px] text-muted hover:text-fg" onClick={openLogs} data-testid="setup-logs">
               Folder logów (diagnostyka)
             </button>
           </div>

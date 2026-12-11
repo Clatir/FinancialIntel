@@ -1,6 +1,6 @@
 // AP-16 (N4, 1.15.8): the briefing with a hierarchy (alarms → the day's matters → the rest folded), one notification at
-// the start instead of many, the briefing's hour as an option (D99 pkt 7), Dowództwo reading the orders and the game's
-// thresholds, changed in Ustawienia (D84 C9) – with a word for a refused value (AP-15).
+// the start instead of many, the briefing's hour as an option (D99 pkt 7), the limits changed in Ustawienia → Rezerwy
+// i limity (D84 C9; Dowództwo gone – B3) – with a word for a refused value (AP-15).
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,7 +21,7 @@ const clockPlus = (time: string, minutes: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
 }
 
-test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, rozkazy i progi tylko w Ustawieniach (AP-16)', async () => {
+test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, limity i alert koperty tylko w Ustawieniach (AP-16)', async () => {
   // The touch's throttle waited out (31 s) on top of the rest.
   test.setTimeout(150_000)
   const { date: today, month, time } = warsawNow()
@@ -66,10 +66,10 @@ test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, 
     await page.evaluate('window.dispatchEvent(new PointerEvent("pointerdown"))')
     await expect.poll(notes).toHaveLength(1)
     const [note] = await notes()
-    expect(note!.title).toBe('Odprawa poranna')
+    expect(note!.title).toBe('Podsumowanie dnia')
     // The day's others (a debriefing in the first week, the evening report after 21:00) may join them – one notification still.
-    expect(note!.body).toMatch(/^Energia dziś: .* Do tego \d+ inn\S+ powiadomie\S+: .*– Mostek\.$/)
-    expect(note!.body).toContain('Asteroida na kursie')
+    expect(note!.body).toMatch(/^Na dziś: .* Do tego \d+ inn\S+ powiadomie\S+: .*– Pulpit\.$/)
+    expect(note!.body).toContain('Opłata okresowa wkrótce')
     expect(note!.body).toContain('Zaległy import z mBanku')
 
     // The bridge: the day's matter (the import) shown, the asteroid 10 days ahead folded – „Pokaż wszystkie”.
@@ -100,23 +100,19 @@ test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, 
     await when.selectOption('open')
     await expect.poll(async () => (await json(join(userData, 'config.json'))).prefs?.notify?.briefingTime).toBeNull()
 
-    // Dowództwo: the orders and the thresholds only read; „zmień w Ustawieniach” leads there.
-    await page.keyboard.press('Control+8')
-    const orders = page.getByTestId('command-orders')
-    await expect(orders).toBeVisible()
-    await expect(orders.locator('input, select')).toHaveCount(0)
-    await expect(page.getByTestId('command-game-values')).toContainText('dni zgodnych w ostatnich')
-    await page.getByTestId('command-orders-edit').click()
-    await expect(page.getByTestId('settings-game')).toBeVisible()
-    // A refused threshold says why – the previous one stays (AP-15); a good one is the folder's.
-    const before = (await json(join(dir, 'fi.json'))).settings.game.promoteDays
-    await page.getByTestId('game-promote-days').fill('400')
-    await page.getByTestId('game-promote-days').press('Tab')
-    await expect(page.getByRole('status').filter({ hasText: 'Dni zgodnych do awansu: od 1 do 366 – zostaje poprzednia wartość.' })).toBeVisible()
-    await expect(page.getByTestId('game-promote-days')).toHaveValue(String(before))
-    await page.getByTestId('game-promote-days').fill('25')
-    await page.getByTestId('game-promote-days').press('Tab')
-    await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.game.promoteDays).toBe(25)
+    // Ustawienia → Rezerwy i limity (B3, T730, T731 – Dowództwo is gone): the limits and the envelope's alert are the
+    // folder's; a refused threshold says why – the previous one stays (AP-15); a good one is the folder's.
+    await page.getByTestId('settings-tab-layers').click()
+    await expect(page.getByTestId('settings-limits')).toBeVisible()
+    await expect(page.getByTestId('settings-game')).toHaveCount(0)
+    const before = (await json(join(dir, 'fi.json'))).settings.game.seriousEnvelopePct
+    await page.getByTestId('game-serious-pct').fill('600')
+    await page.getByTestId('game-serious-pct').press('Tab')
+    await expect(page.getByRole('status').filter({ hasText: 'Alert koperty: od 0 do 500 % – zostaje poprzednia wartość.' })).toBeVisible()
+    await expect(page.getByTestId('game-serious-pct')).toHaveValue(String(before))
+    await page.getByTestId('game-serious-pct').fill('30')
+    await page.getByTestId('game-serious-pct').press('Tab')
+    await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.game.seriousEnvelopePct).toBe(30)
     expect(errors).toEqual([])
   } finally {
     await app.close()

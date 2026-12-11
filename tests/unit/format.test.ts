@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   countLabel,
+  dayOfMonthLabel,
   fmtBytes,
+  longDateLabel,
   parseAmountInput,
   parseClockInput,
   parseDateInput,
@@ -100,5 +102,16 @@ describe('odmiana liczebników', () => {
     expect(plural(0.5, 'wpłata', 'wpłaty', 'wpłat')).toBe('wpłaty')
     expect(plural(Number.NaN, 'cel', 'cele', 'celów')).toBe('celów')
     expect(countLabel(3, 'wpłata niestandardowa', 'wpłaty niestandardowe', 'wpłat niestandardowych')).toBe('3 wpłaty niestandardowe')
+  })
+})
+
+describe('linia pod tytułem ekranu (6a)', () => {
+  it('długa data z dniem tygodnia i miejsce dnia w miesiącu', () => {
+    expect(longDateLabel('2026-12-11')).toBe('piątek, 11 grudnia 2026')
+    expect(longDateLabel('2026-12-13')).toBe('niedziela, 13 grudnia 2026')
+    expect(longDateLabel('2027-03-01')).toBe('poniedziałek, 1 marca 2027')
+    expect(dayOfMonthLabel('2026-12-11')).toBe('dzień 11 z 31')
+    expect(dayOfMonthLabel('2028-02-29')).toBe('dzień 29 z 29')
+    expect(dayOfMonthLabel('2027-02-01')).toBe('dzień 1 z 28')
   })
 })

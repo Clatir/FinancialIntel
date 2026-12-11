@@ -1,28 +1,24 @@
 /**
  * Raporty (spec „Wywiad i raporty”, E8, D73): the morning briefing, the watch report of a week (on Sunday), the
- * debriefing of a month (plan against fact – the FVG –, the game, the log, the loot), the year's review; the exports –
+ * debriefing of a month (plan against fact – the FVG –, the log, the loot), the year's review; the exports –
  * CSV and Excel (operations, months), PDF (debriefing, year's review), the whole data as a ZIP. The files carry the real
  * amounts (the hidden amounts are the screen's).
  */
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
-import { addDays, addMonths, isoWeekOf, monthOf, monthRange, warsawNow, weekdayOf } from '@shared/calc/dates'
-import { missionStatus, missionText, missionTitle, sundayOf, ACHIEVEMENT_INFO, ACHIEVEMENTS, type AchievementId } from '@shared/calc/game'
+import { addDays, addMonths, monthOf, monthRange, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { defaultWatchMonday, goalsReachedIn, killzoneGrid, logAccuracy, nextWeekEnvelopes, weekCovers, weekNumbers, yearNumbers, yearSpan, yearWealth } from '@shared/calc/intel'
 import { debriefMonthOf, readExportPeriod, setDebriefMonth, setReportTab, setWatchMonday, storeExportPeriod, useReportsUi, watchMondayOf, type ReportTab } from './state'
 import { debriefing, lootApplied, lootChange, monthToDate, planFor } from '@shared/calc/plan'
 import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { memberName } from '@shared/calc/household'
-import { SHIP_CLASS_LABEL } from '@shared/calc/fleet'
 import { arrangeBriefing, BIAS_LABEL, dailyBias } from '@shared/calc/briefing'
 import { categoryIndex, sum } from '@shared/calc/operations'
 import { fuelSummary, rateText, savingsRate } from '@shared/calc/fuel'
 import { netAdjustments } from '@shared/calc/netWorth'
 import { budgetWorkbook, monthRows, monthsCsv, operationRows, operationsCsv, operationsOfPeriod, partRowsOf, partsCsv, reportHtml, type ReportSection } from '@shared/export/budget'
 import { formatPln, rangeText } from '@shared/format'
-import { ictOf } from '@shared/glossary'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
-import { useGameView } from '../../store/game'
 import { useRecordList } from '../../store/records'
 import { toast } from '../../store/ui'
 import { api, errorMessage } from '../../lib/api'
@@ -42,9 +38,9 @@ const fileZl = (g: number) => `${formatPln(g)} zł`
 
 type Tab = ReportTab
 const TABS: Array<{ value: Tab; label: string }> = [
-  { value: 'briefing', label: 'Odprawa' },
-  { value: 'watch', label: 'Raport wachty' },
-  { value: 'debrief', label: 'Debriefing' },
+  { value: 'briefing', label: 'Podsumowanie dnia' },
+  { value: 'watch', label: 'Raport tygodnia' },
+  { value: 'debrief', label: 'Podsumowanie miesiąca' },
   { value: 'year', label: 'Przegląd roczny' },
   { value: 'export', label: 'Eksport' }
 ]
@@ -59,11 +55,11 @@ const NO_DATA = 'Brak operacji i miesięcy w okresie.'
 const failed = (e: unknown) => toast(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error', 8000)
 
 /** The costs linked to the cargo's containers (N72): one name in every report – monthly and periodic fees alike. */
-const CARGO_LABEL = 'Ładownia (kontenery i opłaty okresowe)'
+const CARGO_LABEL = 'Stałe koszty (stałe opłaty i opłaty okresowe)'
 /** The net costs of operations dated after today (AP-36): apart, as the balances and the engine see them. */
 const PLANNED_LABEL = 'Zaplanowane (operacje z datą po dziś – poza kosztami)'
 
-/** A gap of the plan (FVG) as on the screens (N33): a plus sign on the plus – unless the amounts are hidden. */
+/** A gap of the plan against the execution as on the screens (N33): a plus sign on the plus – unless the amounts are hidden. */
 const signed = (money: (g: number) => string, g: number): string => {
   const text = money(g)
   return g > 0 && /\d/.test(text) ? `+${text}` : text
@@ -75,9 +71,8 @@ export function ReportsPage() {
   if (!fleet) return <Empty>Wczytywanie…</Empty>
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-reports">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
-        <h1 className="text-[15px] font-medium text-fg-strong">Raporty</h1>
-        <Segmented size="sm" value={tab} onChange={setReportTab} options={TABS} aria-label="Raport" />
+      <div className="flex shrink-0 items-center gap-3 px-8 pb-4">
+        <Segmented value={tab} onChange={setReportTab} options={TABS} aria-label="Raport" />
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {tab === 'briefing' && <BriefingReport />}
@@ -111,12 +106,12 @@ function BriefingReport() {
   const rows = [...view.shown, ...view.rest]
   return (
     <Columns id="reports-briefing" tracks={['minmax(420px,1fr)']} className="grid items-start">
-      <Panel title={`Odprawa – ${dayLabel(fleet.today)}`} name="Odprawa" testId="reports-briefing">
+      <Panel title={`Podsumowanie dnia – ${dayLabel(fleet.today)}`} name="Podsumowanie dnia" testId="reports-briefing">
         <div className="flex flex-col text-[12px]">
-          {fleet.daily && <Line label="Energia dziś" value={zl(fleet.daily.energy)} strong />}
+          {fleet.daily && <Line label="Na dziś" value={zl(fleet.daily.energy)} strong />}
           {/* The briefing's first element (spec, N26) – as on the bridge. */}
-          {bias && <Line label={<span title={ictOf('Daily Bias')}>Daily Bias</span>} value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
-          {!rows.length && <span className="text-muted">Bez alarmów – kurs stabilny.</span>}
+          {bias && <Line label="Ocena dnia" value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
+          {!rows.length && <span className="text-muted">Bez ostrzeżeń – budżet stabilny.</span>}
           {rows.map((i) => (
             <span key={i.key} className={cx('py-0.5', i.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-tier={i.tier}>
               {[i.text, ...i.also].join(' ')}
@@ -130,7 +125,6 @@ function BriefingReport() {
 
 function WatchReport() {
   const fleet = useFleet()!
-  const game = useGameView()
   const settings = useData((s) => s.fi!.settings)
   const transactions = useRecordList('transactions')
   const cats = useCategories()
@@ -142,10 +136,6 @@ function WatchReport() {
   const w = useMemo(() => weekNumbers(transactions, settings.categories, monday, fleet.incomeContext), [transactions, settings, monday, fleet.incomeContext])
   const kz = useMemo(() => killzoneGrid(transactions, monday, sunday), [transactions, monday, sunday])
   const top = [...kz.cells.values()].sort((a, b) => b.cost - a.cost)[0] ?? null
-  const week = isoWeekOf(monday)
-  const mission = game?.view.missions.find((m) => m.week === week) ?? null
-  const status = useMemo(() => (mission && game ? missionStatus(game.input, mission, fleet.today) : null), [mission, game, fleet.today])
-  const days = game ? new Map(game.input.game.flatMap((g) => Object.entries(g.days))) : new Map()
   // One „current” week (AP-24, RY sp. 2): the week due – its plan for the next days; a week in progress is not reported.
   const next = monday === due ? nextWeekEnvelopes(fleet.envelopes, fleet.today) : []
   // The covers of the week's overruns (PM sp. 12, F28): as the command's log says them.
@@ -155,17 +145,17 @@ function WatchReport() {
   return (
     <Columns id="reports-watch" tracks={['minmax(420px,1fr)', 'minmax(340px,1fr)']} className="grid items-start">
       <div className="flex min-w-0 flex-col">
-        <Panel title={`Raport wachty – ${plDate(monday)} – ${plDate(sunday)}`} name="Raport wachty" testId="reports-watch">
+        <Panel title={`Raport tygodnia – ${plDate(monday)} – ${plDate(sunday)}`} name="Raport tygodnia" testId="reports-watch">
           <div className="flex flex-col gap-1.5 text-[12px]">
             <div className="flex items-center gap-2">
-              <button className="btn h-[22px]" onClick={() => setMonday(addDays(monday, -7))} data-testid="reports-watch-prev">
+              <button className="btn" onClick={() => setMonday(addDays(monday, -7))} data-testid="reports-watch-prev">
                 ‹ tydzień wcześniej
               </button>
-              <button className="btn h-[22px]" disabled={monday >= due} onClick={() => setMonday(addDays(monday, 7))} data-testid="reports-watch-next">
+              <button className="btn" disabled={monday >= due} onClick={() => setMonday(addDays(monday, 7))} data-testid="reports-watch-next">
                 później ›
               </button>
               {monday !== due && (
-                <button className="btn btn-ghost h-[22px]" onClick={() => setMonday(due)} data-testid="reports-watch-current">
+                <button className="btn btn-ghost" onClick={() => setMonday(due)} data-testid="reports-watch-current">
                   bieżący
                 </button>
               )}
@@ -173,21 +163,17 @@ function WatchReport() {
             <Line label="Koszty netto" value={zl(w.costs)} strong testId="reports-watch-costs" />
             <Line label={<span title="Przychód: praca i trading netto – bez zwrotów, pożyczek i pieniędzy domowników">Przychody</span>} value={zl(w.income)} />
             <div className="flex flex-col pt-1">
-              {w.days.map((d) => {
-                const g = days.get(d.date)
-                return (
-                  <div key={d.date} className="flex items-center gap-2 text-[11.5px]" data-testid="reports-watch-day">
-                    <span className="w-[54px] text-dim">
-                      {WEEKDAY_PL[weekdayOf(d.date)]} {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
-                    </span>
-                    <div className="h-[5px] flex-1 bg-line">
-                      <div className="h-full bg-accent" style={{ width: `${(d.costs / maxDay) * 100}%` }} />
-                    </div>
-                    <span className="num w-[96px] text-right">{zl(d.costs)}</span>
-                    <span className={cx('w-[64px] text-right text-[10.5px]', g?.status === 'broken' ? 'text-accent' : 'text-dim')}>{g ? (g.status === 'ok' ? 'zgodny' : 'naruszenie') : '—'}</span>
+              {w.days.map((d) => (
+                <div key={d.date} className="flex items-center gap-2 text-[12px]" data-testid="reports-watch-day">
+                  <span className="w-[72px] whitespace-nowrap text-dim">
+                    {WEEKDAY_PL[weekdayOf(d.date)]} {d.date.slice(8, 10)}.{d.date.slice(5, 7)}
+                  </span>
+                  <div className="h-1 flex-1 overflow-hidden rounded-sm bg-line">
+                    <div className="h-full bg-accent" style={{ width: `${(d.costs / maxDay) * 100}%` }} />
                   </div>
-                )
-              })}
+                  <span className="num w-[96px] text-right">{zl(d.costs)}</span>
+                </div>
+              ))}
             </div>
             {w.categories.length > 0 && (
               <div className="flex flex-col border-t border-line pt-1.5">
@@ -209,18 +195,11 @@ function WatchReport() {
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col">
-        <Panel title="Killzone tygodnia" testId="reports-watch-killzone">
+        <Panel title="Kiedy wydajesz najwięcej" name="Kiedy wydajesz najwięcej" testId="reports-watch-killzone">
           <span className="text-[12px]">
             {top
               ? `${WEEKDAY_PL[top.weekday]} ${String(top.hour).padStart(2, '0')}:00–${String(top.hour + 1).padStart(2, '0')}:00 – ${zl(top.cost)} (${top.count} zak.)`
               : 'Brak zakupów z godziną w tym tygodniu.'}
-          </span>
-        </Panel>
-        <Panel title="Misja tygodnia" testId="reports-watch-mission">
-          <span className="text-[12px]">
-            {mission
-              ? `${missionTitle(mission.template)}: ${missionText(mission, cats.label, zl).replace(/\.$/, '')} ${mission.evaluatedAt ? (mission.done ? '– wykonana.' : '– niewykonana.') : status?.ok ? '– na razie na kursie.' : '– na razie chybiona.'}`
-              : 'Bez misji w tym tygodniu.'}
           </span>
         </Panel>
         {next.length > 0 && (
@@ -229,7 +208,7 @@ function WatchReport() {
               {next.map((e) => (
                 <Line key={e.categoryId} label={cats.label(e.categoryId)} value={`${zl(e.week)} na ${countLabel(e.days, 'dzień', 'dni', 'dni')} (zostało ${zl(e.left)})`} />
               ))}
-              <span className="text-[11px] text-dim">To, co zostało w kopercie, rozłożone na dni do końca miesiąca – na najbliższe dni (od 1. koperty startują od nowa).</span>
+              <span className="text-[12px] text-dim">To, co zostało w kopercie, rozłożone na dni do końca miesiąca – na najbliższe dni (od 1. koperty startują od nowa).</span>
             </div>
           </Panel>
         )}
@@ -253,15 +232,9 @@ function useDebrief(month: string) {
   const plans = useRecordList('months')
   const containers = useRecordList('containers')
   const loans = useRecordList('loans')
-  const game = useGameView()
   return useMemo(() => {
     const brief = debriefing(month, { transactions, categories: settings.categories, plans, log: fleet.log, alarms: fleet.alarms, containers, today: fleet.today })
     const log = logAccuracy(transactions, settings.orders, [month])[0]!
-    const g = game?.input.game.find((x) => x.month === month)
-    const days = Object.values(g?.days ?? {})
-    // The missions judged in the month (their Sunday in it).
-    const missions = (game?.input.game ?? []).flatMap((x) => x.missions).filter((m) => m.evaluatedAt && sundayOf(m.week).startsWith(month))
-    const achievements = (game?.input.game ?? []).flatMap((x) => x.achievements).filter((a) => (a.day ?? '').startsWith(month))
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, fleet.today)
     // AP-46 (T490): the month's flows from these numbers – the operations the debriefing reads (up to the budget's day).
     const ops = monthToDate(transactions, month, fleet.today)
@@ -272,17 +245,9 @@ function useDebrief(month: string) {
       log,
       fuel,
       flows: { money, energy: energyFlows(brief) },
-      plan: planFor(plans, month),
-      game: {
-        ok: days.filter((d) => d.status === 'ok').length,
-        broken: days.filter((d) => d.status === 'broken').length,
-        serious: days.reduce((n, d) => n + d.violations.filter((v) => v.serious).length, 0),
-        missions: missions.filter((m) => m.done).length,
-        missionsAll: missions.length,
-        achievements: achievements.map((a) => a.id).filter((id): id is AchievementId => (ACHIEVEMENTS as readonly string[]).includes(id))
-      }
+      plan: planFor(plans, month)
     }
-  }, [month, fleet, settings, transactions, plans, containers, game])
+  }, [month, fleet, settings, transactions, plans, containers])
 }
 
 function DebriefReport() {
@@ -319,48 +284,39 @@ function DebriefReport() {
         // The month's energy as the engine ran it (N6): the salary less the tanks' installments, the loot given to it.
         ...(b.energy
           ? ([
-              ['Energia miesiąca (pensja po odkładkach, z łupami)', money(b.energy.budget)],
-              ['Wydane z energii (i ponad nią z osłon)', money(b.energy.used)]
+              ['Budżet miesiąca (pensja po odkładkach, z nadwyżką miesiąca)', money(b.energy.budget)],
+              ['Wydane z budżetu (i ponad niego z bufora)', money(b.energy.used)]
             ] as Array<[string, string]>)
           : []),
         // F25: what the month added to the ship and its savings rate beside the median of the 6 months before – a month in
         // progress has no balance yet (AP-24, RY sp. 6: before the salary from work it is only a minus).
         ...(d.fuel.month
           ? !b.ended
-            ? ([['Bilans paliwa (przychód − koszty netto)', 'miesiąc trwa – wynik po jego końcu']] as Array<[string, string]>)
+            ? ([['Bilans miesiąca (przychód − koszty netto)', 'miesiąc trwa – wynik po jego końcu']] as Array<[string, string]>)
             : ([
-                ['Bilans paliwa (przychód − koszty netto)', signed(money, d.fuel.month.balance)],
+                ['Bilans miesiąca (przychód − koszty netto)', signed(money, d.fuel.month.balance)],
                 ['Stopa oszczędności', `${rateText(d.fuel.month.rate)}${d.fuel.median6 != null ? ` (mediana 6 mies.: ${rateText(d.fuel.median6)})` : ''}`]
               ] as Array<[string, string]>)
           : []),
         // A month in progress is never „na plus” yet (N65).
         ['Miesiąc zamknięty na plus', !b.ended ? 'miesiąc trwa' : b.plus == null ? '—' : b.plus ? 'tak' : 'nie'],
-        ['Łupy (energia na koniec miesiąca)', b.loot == null ? 'miesiąc trwa' : money(b.loot)]
+        ['Nadwyżka miesiąca (budżet na koniec miesiąca)', b.loot == null ? 'miesiąc trwa' : money(b.loot)]
       ]
     },
     {
-      title: 'FVG kopert (plan − fakt)',
+      title: 'Plan a wykonanie kopert (plan − fakt)',
       table: {
-        head: ['Koperta', 'Limit', 'Wydane', 'FVG'],
+        head: ['Koperta', 'Limit', 'Wydane', 'Różnica'],
         rows: [
           ...b.envelopes.map((e) => [label(e.categoryId), money(e.limit), money(e.spent), signed(money, e.gap)]),
           // The daily pool as the engine's daily energy (N11): the daily envelopes, the loot, the spending without a category.
-          ...(b.daily ? [['Pula codzienna (z łupami i bez kategorii)', money(b.daily.limit), money(b.daily.spent), signed(money, b.daily.gap)]] : [])
+          ...(b.daily ? [['Pula codzienna (z nadwyżką i bez kategorii)', money(b.daily.limit), money(b.daily.spent), signed(money, b.daily.gap)]] : [])
         ],
         numeric: [1, 2, 3]
       }
     },
     {
-      title: 'Dowództwo',
-      lines: [
-        ['Dni zgodne / z naruszeniem', `${d.game.ok} / ${d.game.broken}`],
-        ['Poważne naruszenia', String(d.game.serious)],
-        ['Misje wykonane', `${d.game.missions} z ${d.game.missionsAll}`],
-        ['Osiągnięcia', d.game.achievements.map((id) => ACHIEVEMENT_INFO[id].name).join(', ') || '—']
-      ]
-    },
-    {
-      title: 'Dziennik kapitański',
+      title: 'Plan czy impuls',
       lines: [
         ['Plan', `${d.log.plan.count} · ${money(d.log.plan.amount)}`],
         ['Impuls', `${d.log.impulse.count} · ${money(d.log.impulse.amount)}`],
@@ -369,18 +325,18 @@ function DebriefReport() {
         ['Trafność (plan wśród oznaczonych)', d.log.plan.count + d.log.impulse.count ? `${Math.round((d.log.plan.count / (d.log.plan.count + d.log.impulse.count)) * 100)}%` : '—']
       ]
     },
-    cushionSection('Osłony i kadłub – 12 miesięcy', cushion, money, true),
+    cushionSection('Bufor i fundusz – 12 miesięcy', cushion, money, true),
     ...(loot
       ? [
           {
-            title: 'Podział łupów',
+            title: 'Podział nadwyżki',
             lines: [
               ['Na następny miesiąc', money(loot.nextMonth)],
               ['Do celów', money(loot.goals)],
-              ['Do osłon', money(loot.shields)]
+              ['Do bufora', money(loot.shields)]
             ] as Array<[string, string]>,
             ...(changed
-              ? { text: `Łupy zmieniły się po decyzji (było ${money(changed.decided)}, jest ${money(changed.now)} – późniejszy import operacji miesiąca): podział przeliczony – cele, następny miesiąc, reszta do osłon.` }
+              ? { text: `Nadwyżka miesiąca zmieniła się po decyzji (było ${money(changed.decided)}, jest ${money(changed.now)} – późniejszy import operacji miesiąca): podział przeliczony – cele, następny miesiąc, reszta do bufora.` }
               : {})
           }
         ]
@@ -389,45 +345,45 @@ function DebriefReport() {
   // AP-46 (T491): the PDF draws both views of „Skąd i dokąd” after the result, with the real amounts (D73).
   const flowSections = (): ReportSection[] => [
     ...(d.flows.money.links.length ? [{ title: 'Skąd i dokąd – przychód i koszty', svg: sankeyPdfSvg(d.flows.money, fileZl) }] : []),
-    ...(d.flows.energy?.links.length ? [{ title: 'Skąd i dokąd – pensja i energia', svg: sankeyPdfSvg(d.flows.energy, fileZl) }] : [])
+    ...(d.flows.energy?.links.length ? [{ title: 'Skąd i dokąd – pensja i budżet miesiąca', svg: sankeyPdfSvg(d.flows.energy, fileZl) }] : [])
   ]
   const pdf = () => {
     const [result, ...rest] = sections(fileZl, cats.label)
     return api
-      .savePdf(`debriefing_${month}.pdf`, reportHtml(`Debriefing – ${monthLabel(month)}`, `Financial Intel · ${plDate(fleet.today)}`, [result!, ...flowSections(), ...rest]))
+      .savePdf(`debriefing_${month}.pdf`, reportHtml(`Podsumowanie miesiąca – ${monthLabel(month)}`, `Financial Intel · ${plDate(fleet.today)}`, [result!, ...flowSections(), ...rest]))
       .then(saved, failed)
   }
   return (
     <Columns id="reports-debrief" tracks={['minmax(460px,1fr)']} className="grid items-start">
       <Panel
-        title={`Debriefing – ${monthLabel(month)}`}
-        name="Debriefing"
+        title={`Podsumowanie miesiąca – ${monthLabel(month)}`}
+        name="Podsumowanie miesiąca"
         testId="reports-debrief"
         actions={
-          <button className="btn h-[22px]" onClick={pdf} data-testid="reports-debrief-pdf">
+          <button className="btn" onClick={pdf} data-testid="reports-debrief-pdf">
             PDF
           </button>
         }
       >
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex flex-wrap items-center gap-2">
-            <select className="input h-[24px] self-start" value={month} onChange={(e) => setMonth(e.currentTarget.value)} aria-label="Miesiąc debriefingu" data-testid="reports-debrief-month">
+            <select className="input self-start" value={month} onChange={(e) => setMonth(e.currentTarget.value)} aria-label="Miesiąc podsumowania" data-testid="reports-debrief-month">
               {months.map((m) => (
                 <option key={m} value={m}>
                   {monthLabel(m)}
                 </option>
               ))}
             </select>
-            <span className="text-[11.5px] text-muted" data-testid="reports-debrief-month-note" data-state={month === fleet.month ? 'current' : month === months[1] ? 'last-closed' : 'closed'}>
+            <span className="text-[12px] text-muted" data-testid="reports-debrief-month-note" data-state={month === fleet.month ? 'current' : month === months[1] ? 'last-closed' : 'closed'}>
               {month === fleet.month ? 'miesiąc bieżący (w toku – do dziś)' : month === months[1] ? 'ostatni zamknięty miesiąc' : 'miesiąc zamknięty'}
             </span>
             {month !== fleet.month && (
-              <button className="btn btn-ghost h-[22px]" onClick={() => setMonth(fleet.month)} data-testid="reports-debrief-current">
+              <button className="btn btn-ghost" onClick={() => setMonth(fleet.month)} data-testid="reports-debrief-current">
                 bieżący
               </button>
             )}
             {month === fleet.month && months[1] && (
-              <button className="btn btn-ghost h-[22px]" onClick={() => setMonth(months[1]!)} data-testid="reports-debrief-last-closed">
+              <button className="btn btn-ghost" onClick={() => setMonth(months[1]!)} data-testid="reports-debrief-last-closed">
                 ostatni zamknięty
               </button>
             )}
@@ -450,7 +406,7 @@ function SectionView({ s }: { s: ReportSection }) {
       <span className="label pb-0.5">{s.title}</span>
       {s.lines?.map(([k, v]) => <Line key={k} label={k} value={v} />)}
       {s.table && (
-        <table className="w-full text-[11.5px]">
+        <table className="w-full text-[12px]">
           <thead>
             <tr className="text-dim">
               {s.table.head.map((h, i) => (
@@ -483,7 +439,6 @@ function YearReport() {
   const settings = useData((s) => s.fi!.settings)
   const transactions = useRecordList('transactions')
   const balances = useRecordList('balances')
-  const game = useGameView()
   const cats = useCategories()
   const thisYear = fleet.today.slice(0, 4)
   // In January the review of the year just closed (spec).
@@ -505,7 +460,6 @@ function YearReport() {
     const adj = netAdjustments(ends, { loans, transactions, containers, household: fleet.household, today })
     return { start: wealth.start + adj[0]!, end: wealth.end + adj[1]! }
   }, [wealth, year, today, loans, transactions, containers, fleet.household])
-  const achievements = (game?.input.game ?? []).flatMap((g) => g.achievements).filter((a) => (a.day ?? '').startsWith(year) && (ACHIEVEMENTS as readonly string[]).includes(a.id))
   // Every goal reached in the year – archived since, or marked achieved, too (RY sp. 5).
   const reached = goalsReachedIn(fleet.log, goalRecords, year, (iso) => warsawNow(iso).date)
   const endLabel = `${year}-12-31` < today ? '31.12' : 'dziś'
@@ -525,11 +479,11 @@ function YearReport() {
         [`Pieniądze na kontach na początku (${startLabel})`, money(wealth.start)],
         [`Pieniądze na kontach na końcu (${endLabel})`, money(wealth.end)],
         // Net of the debt (RY sp. 5): „bez długu” read as „the debt left out”.
-        [`Siła floty netto na początku (${startLabel}; z należnościami, po odjęciu długu)`, money(net.start)],
-        [`Siła floty netto na końcu (${endLabel})`, money(net.end)],
+        [`Rezerwy netto na początku (${startLabel}; z należnościami, po odjęciu długu)`, money(net.start)],
+        [`Rezerwy netto na końcu (${endLabel})`, money(net.end)],
         // F25: what the year added to the ship.
-        ['Bilans paliwa roku (przychody − koszty netto)', `${signed(money, y.income - y.costs)} · stopa oszczędności ${rateText(savingsRate(y.income - y.costs, y.income))}`],
-        ['Zasięg teraz', fleet.range == null ? '—' : `${rangeText(fleet.range)}${fleet.shipClass ? ` (${SHIP_CLASS_LABEL[fleet.shipClass]})` : ''}`]
+        ['Bilans roku (przychody − koszty netto)', `${signed(money, y.income - y.costs)} · stopa oszczędności ${rateText(savingsRate(y.income - y.costs, y.income))}`],
+        ['Zasięg teraz', fleet.range == null ? '—' : rangeText(fleet.range)]
       ]
     },
     {
@@ -546,14 +500,11 @@ function YearReport() {
       // Why the months do not add up to the year's income (N66, T119).
       text: 'Trading netto liczony w każdym miesiącu osobno (dopłaty do XTB nie schodzą poniżej zera); przychody roku nettują dopłaty z całego roku. Pieniądze na kontach to suma sald – z pożyczonymi i depozytem domowników.'
     },
-    cushionSection('Osłony i kadłub na koniec miesięcy', cushion, money, false),
+    cushionSection('Bufor i fundusz na koniec miesięcy', cushion, money, false),
     { title: 'Kategorie', table: { head: ['Kategoria', 'Koszty'], rows: y.categories.slice(0, 12).map((c) => [c.id === 'cargo' ? CARGO_LABEL : c.id === '-' ? 'bez kategorii' : cats.label(c.id), money(c.cost)]), numeric: [1] } },
     {
-      title: 'Cele i osiągnięcia',
-      lines: [
-        ['Cele osiągnięte w roku', reached.join(', ') || '—'],
-        ['Osiągnięcia roku', achievements.map((a) => ACHIEVEMENT_INFO[a.id as AchievementId].name).join(', ') || '—']
-      ]
+      title: 'Cele',
+      lines: [['Cele osiągnięte w roku', reached.join(', ') || '—']]
     },
     { title: 'PIT-38', text: `Rozliczenie za ${year}: termin 30 kwietnia ${Number(year) + 1}. Kwotę liczy ICT Trade Journal (rezerwa podatkowa).` }
   ]
@@ -566,13 +517,13 @@ function YearReport() {
         name="Przegląd roczny"
         testId="reports-year"
         actions={
-          <button className="btn h-[22px]" onClick={pdf} data-testid="reports-year-pdf">
+          <button className="btn" onClick={pdf} data-testid="reports-year-pdf">
             PDF
           </button>
         }
       >
         <div className="flex flex-col gap-2 text-[12px]">
-          <select className="input h-[24px] self-start" value={year} onChange={(e) => setYear(e.currentTarget.value)} aria-label="Rok przeglądu" data-testid="reports-year-select">
+          <select className="input self-start" value={year} onChange={(e) => setYear(e.currentTarget.value)} aria-label="Rok przeglądu" data-testid="reports-year-select">
             {years.map((x) => (
               <option key={x} value={x}>
                 {x}
@@ -625,30 +576,30 @@ function ExportPanel() {
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex items-center gap-2">
             <span className="text-muted">Okres</span>
-            <DateField className="h-[24px] w-[100px]" value={from} onChange={(d) => setEnds(d, to)} aria-label="Od" data-testid="export-from" />
+            <DateField className="w-[100px]" value={from} onChange={(d) => setEnds(d, to)} aria-label="Od" data-testid="export-from" />
             <span className="text-muted">–</span>
-            <DateField className="h-[24px] w-[100px]" value={to} onChange={(d) => setEnds(from, d)} aria-label="Do" data-testid="export-to" />
+            <DateField className="w-[100px]" value={to} onChange={(d) => setEnds(from, d)} aria-label="Do" data-testid="export-to" />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="btn h-[26px]" onClick={() => save(some(ops()), NO_OPERATIONS, (rows) => api.saveTextFile(name('operacje', 'csv'), operationsCsv(rows), csv))} data-testid="export-operations-csv">
+            <button className="btn" onClick={() => save(some(ops()), NO_OPERATIONS, (rows) => api.saveTextFile(name('operacje', 'csv'), operationsCsv(rows), csv))} data-testid="export-operations-csv">
               Operacje – CSV
             </button>
             <button
-              className="btn h-[26px]"
+              className="btn"
               onClick={() => save(some(parts()), NO_OPERATIONS, (rows) => api.saveTextFile(name('czesci', 'csv'), partsCsv(rows), csv))}
               title="Każda część paragonu i wspólnego zakupu osobno, z kwotą i kategorią – operacja bez części jako jeden wiersz"
               data-testid="export-parts-csv"
             >
               Części – CSV
             </button>
-            <button className="btn h-[26px]" onClick={() => save(some(months()), NO_MONTHS, (rows) => api.saveTextFile(name('miesiace', 'csv'), monthsCsv(rows), csv))} data-testid="export-months-csv">
+            <button className="btn" onClick={() => save(some(months()), NO_MONTHS, (rows) => api.saveTextFile(name('miesiace', 'csv'), monthsCsv(rows), csv))} data-testid="export-months-csv">
               Miesiące – CSV
             </button>
-            <button className="btn h-[26px]" onClick={() => save(budgetWorkbook(ops(), months(), parts()), NO_DATA, (sheets) => api.saveXlsx(name('budzet', 'xlsx'), sheets))} data-testid="export-xlsx">
+            <button className="btn" onClick={() => save(budgetWorkbook(ops(), months(), parts()), NO_DATA, (sheets) => api.saveXlsx(name('budzet', 'xlsx'), sheets))} data-testid="export-xlsx">
               Excel (operacje + części + miesiące)
             </button>
             <button
-              className="btn h-[26px]"
+              className="btn"
               onClick={() => api.exportZip().then(saved, failed)}
               title="Cały folder danych (wszystkie lata i historia zmian) – okres powyżej nie dotyczy kopii"
               data-testid="export-zip"
@@ -656,12 +607,12 @@ function ExportPanel() {
               Pełna kopia danych – ZIP
             </button>
           </div>
-          <span className="text-[11px] text-dim">
+          <span className="text-[12px] text-dim">
             Pliki zawsze z prawdziwymi kwotami – ukrycie kwot (Ctrl+$) dotyczy tylko ekranu. CSV dla polskiego Excela (średnik, przecinek dziesiętny). „Części” – wiersz na
-            każdą część paragonu (suma części = kwota operacji), do sumowania kategorii. Okres zapamiętany na tym komputerze. Debriefing i przegląd roczny jako PDF – w
+            każdą część paragonu (suma części = kwota operacji), do sumowania kategorii. Okres zapamiętany na tym komputerze. Podsumowanie miesiąca i przegląd roczny jako PDF – w
             ich zakładkach.
           </span>
-          <span className="text-[11px] text-dim" data-testid="export-zip-note">
+          <span className="text-[12px] text-dim" data-testid="export-zip-note">
             Pełna kopia (ZIP) to cały folder danych – wszystkie lata i historia zmian; okres powyżej dotyczy tylko plików CSV i Excela.
           </span>
         </div>

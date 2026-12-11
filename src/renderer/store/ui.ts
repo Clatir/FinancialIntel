@@ -1,8 +1,12 @@
 // adapted from ICTTJ src/renderer/store/ui.ts @ 84a8339
 import { create } from 'zustand'
 
-/** Screens of the side menu (docs/specyfikacja.md, „Ekrany”). */
-export type Page = 'bridge' | 'operations' | 'import' | 'month' | 'cargo' | 'starmap' | 'radar' | 'command' | 'intel' | 'reports' | 'settings' | 'sync' | 'wizard' | 'inbox'
+/** Screens of the side menu (docs/specyfikacja.md, „Ekrany”); Dowództwo (`command`) is gone (B3, T728). */
+export const PAGE_IDS = ['bridge', 'operations', 'import', 'month', 'cargo', 'starmap', 'radar', 'intel', 'reports', 'settings', 'sync', 'wizard', 'inbox'] as const
+export type Page = (typeof PAGE_IDS)[number]
+
+/** A screen this version has – a route of one gone (Dowództwo of an earlier version) is none of them. */
+export const isPage = (v: unknown): v is Page => typeof v === 'string' && (PAGE_IDS as readonly string[]).includes(v)
 
 export type Route = { page: Exclude<Page, 'settings'> } | { page: 'settings'; tab?: SettingsTab }
 
@@ -84,6 +88,8 @@ export function commitActiveField(): void {
  * by name, so „wstecz” returns to the tab that was shown, not to whichever is remembered by then (T553).
  */
 function resolveRoute(route: Route): Route {
+  // A screen gone (Dowództwo, `command` – B3, T728) leads to Pulpit, never to an empty window.
+  if (!isPage(route.page)) return { page: 'bridge' }
   return route.page === 'settings' && !route.tab ? { page: 'settings', tab: readSettingsTab() } : route
 }
 
@@ -104,7 +110,7 @@ export function goBack(): void {
   commitActiveField()
   useUi.setState((s) => {
     const prev = s.history.at(-1)
-    return prev ? { route: prev, history: s.history.slice(0, -1), forward: [...s.forward.slice(-20), s.route] } : { route: { page: 'bridge' } }
+    return prev ? { route: resolveRoute(prev), history: s.history.slice(0, -1), forward: [...s.forward.slice(-20), s.route] } : { route: { page: 'bridge' } }
   })
 }
 
@@ -113,7 +119,7 @@ export function goForward(): void {
   commitActiveField()
   useUi.setState((s) => {
     const next = s.forward.at(-1)
-    return next ? { route: next, history: [...s.history.slice(-20), s.route], forward: s.forward.slice(0, -1) } : {}
+    return next ? { route: resolveRoute(next), history: [...s.history.slice(-20), s.route], forward: s.forward.slice(0, -1) } : {}
   })
 }
 

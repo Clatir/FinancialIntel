@@ -81,7 +81,7 @@ describe('KR.29: start budżetu w całości albo wcale (AF-14)', () => {
     expect(data.useData.getState().fi!.settings.budget.start).toBeNull()
     expect(data.hasUnsaved()).toBe(false)
     expect(toasts().at(-1)).toMatch(/^Budżet nie wystartował – nie udało się zapisać ustawień w folderze .*Nic ze startu nie trafiło do folderu – odpowiedzi kreatora zostają, ponowne „Uruchom budżet” zacznie od nowa\./)
-    expect(toasts().some((t) => t.startsWith('Okręt wypłynął') || t.startsWith('Budżet uruchomiony'))).toBe(false)
+    expect(toasts().some((t) => t.startsWith('Budżet uruchomiony'))).toBe(false)
     // fi.json goes first (przegląd 3 N5): no opening, plan or container was written – nothing to take back either.
     expect([list('balances'), list('months'), list('containers')]).toEqual([[], [], []])
     expect(api.saveRecord).not.toHaveBeenCalled()
@@ -123,7 +123,7 @@ describe('KR.29: start budżetu w całości albo wcale (AF-14)', () => {
   it('podpowiedź przycisku: tylko to, czego brakuje (AF-14 – nie cała lista przy wypełnionych krokach)', () => {
     expect(wizard.finishBlockers({ missing: [], salary: 500_000, overSplit: false })).toEqual([])
     expect(wizard.finishBlockers({ missing: ['mBank'], salary: null, overSplit: false })).toEqual(['saldo teraz (krok 1): mBank', 'pensja (krok 3)'])
-    expect(wizard.finishBlockers({ missing: [], salary: 500_000, overSplit: true })).toEqual(['kadłub, cele i zbiorniki w granicach środków (krok 6)'])
+    expect(wizard.finishBlockers({ missing: [], salary: 500_000, overSplit: true })).toEqual(['fundusz, cele i odkładki w granicach środków (krok 6)'])
   })
 
   it('przerwanie: ślady kreatora z folderem ICTTJ i importem – i gdzie je usunąć (KR sp. 6)', () => {
@@ -132,7 +132,7 @@ describe('KR.29: start budżetu w całości albo wcale (AF-14)', () => {
     wizard.noteTrace(wizard.ICTJ_TRACE)
     const text = wizard.cancelWizardText(wizard.useWizard.getState().traces)
     expect(text).toContain(`Zostaje w folderze: ${wizard.IMPORT_TRACE}, ${wizard.ICTJ_TRACE}`)
-    expect(text).toContain('w Ustawieniach, na Mapie gwiezdnej albo w Imporcie („Cofnij import”)')
-    expect(wizard.cancelWizardText(['cel „Wakacje”'])).toContain('usuniesz to w Ustawieniach albo na Mapie gwiezdnej.')
+    expect(text).toContain('w Ustawieniach, w Celach albo w Imporcie („Cofnij import”)')
+    expect(wizard.cancelWizardText(['cel „Wakacje”'])).toContain('usuniesz to w Ustawieniach albo w Celach.')
   })
 })

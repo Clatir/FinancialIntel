@@ -89,7 +89,7 @@ describe('analizy wywiadu', () => {
     ])
   })
 
-  it('dziennik kapitański: plan, impuls, bez oznaczenia od progu', () => {
+  it('dziennik zakupów: plan, impuls, bez oznaczenia od progu', () => {
     const l = logAccuracy([tx('2026-10-02', -zl(250), { impulse: 'plan' }), tx('2026-10-03', -zl(90), { impulse: 'impulse' }), tx('2026-10-04', -zl(300)), tx('2026-10-05', -zl(50))], { impulseThreshold: zl(200) }, ['2026-10'])
     expect(l).toEqual([{ month: '2026-10', plan: { count: 1, amount: zl(250) }, impulse: { count: 1, amount: zl(90) }, unmarked: 1 }])
   })

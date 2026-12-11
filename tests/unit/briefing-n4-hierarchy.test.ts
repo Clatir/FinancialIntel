@@ -107,25 +107,25 @@ describe('odsłuch – skrót odprawy (AP-16, T214)', () => {
       item('import', 'info', 'import', { text: 'mBank: ostatni import 5 dni temu – zaimportuj nowy plik.' }),
       item('loot', 'yellow', 'loot', { text: 'Łupy z poprzedniego miesiąca: 1 303,48 zł – podział do 7. dnia.' }),
       item('red', 'red', 'alarm', { text: 'Koperta Auto ponad limit o 52,50 zł.' }),
-      item('end', 'info', 'end', { text: 'Koniec kontenera: Netflix.' })
+      item('end', 'info', 'end', { text: 'Koniec stałej opłaty: Netflix.' })
     ],
     TODAY
   )
 
   it('energia, Daily Bias, najważniejszy alarm i liczba pozostałych spraw – nie każda pozycja', () => {
     const said = briefingSpeech({ day: '4 listopada', daily: { energy: 4028 }, bias: 'bearish', view, hidden: false, mask: '•••' })
-    expect(said).toBe('Odprawa, 4 listopada. Energia na dziś: 40 złotych 28 groszy. Daily Bias: Bearish. Najważniejsze: Koperta Auto ponad limit o 52 złote 50 groszy. Na Mostku jeszcze 3 sprawy.')
+    expect(said).toBe('Podsumowanie dnia, 4 listopada. Na dziś: 40 złotych 28 groszy. Ocena dnia: trudny. Najważniejsze: Koperta Auto ponad limit o 52 złote 50 groszy. Na Pulpicie jeszcze 3 sprawy.')
     expect(said).not.toContain('Łupy')
   })
 
-  it('ukryte kwoty: „kwota ukryta”, zdanie o energii zostaje (MO sp. 7); bez alarmów – „Bez alarmów.”', () => {
+  it('ukryte kwoty: „kwota ukryta”, zdanie o energii zostaje (MO sp. 7); bez alarmów – „Bez ostrzeżeń.”', () => {
     const hidden = arrangeBriefing([item('a', 'yellow', 'alarm', { text: 'Przydział dnia przekroczony o ••• zł.' })], TODAY)
     expect(briefingSpeech({ day: '4 listopada', daily: { energy: 4028 }, bias: null, view: hidden, hidden: true, mask: '•••' })).toBe(
-      'Odprawa, 4 listopada. Energia na dziś: kwota ukryta. Najważniejsze: Przydział dnia przekroczony o kwota ukryta.'
+      'Podsumowanie dnia, 4 listopada. Na dziś: kwota ukryta. Najważniejsze: Przydział dnia przekroczony o kwota ukryta.'
     )
     const calm = arrangeBriefing([item('i', 'info', 'import')], TODAY)
     expect(briefingSpeech({ day: '4 listopada', daily: { energy: -500 }, capReason: null, bias: 'neutral', view: calm, hidden: false, mask: '•••' })).toBe(
-      'Odprawa, 4 listopada. Energia na dziś przekroczona o 5 złotych. Daily Bias: Neutral. Bez alarmów. Na Mostku 1 sprawa.'
+      'Podsumowanie dnia, 4 listopada. Na dziś przekroczone o 5 złotych. Ocena dnia: spokojny. Bez ostrzeżeń. Na Pulpicie 1 sprawa.'
     )
   })
 

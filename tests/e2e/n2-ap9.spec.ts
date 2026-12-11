@@ -99,7 +99,7 @@ test('AP-9: „Wycofaj dokowanie” w oknie (Portfel XTB) i w wierszu (para z mB
     await expect.poll(() => dockingsOf(W1)).toEqual([])
     await expect(rows.filter({ hasText: '500,00' })).toHaveAttribute('data-state', 'pending')
     // „Cofnij”: the same docking and operation back.
-    await page.getByRole('status').filter({ hasText: 'Wycofano dokowanie 500,00 zł i jego operację na Portfelu XTB' }).getByTestId('toast-action').click()
+    await page.getByRole('status').filter({ hasText: 'Cofnięto podział 500,00 zł i jego operację na Portfelu XTB' }).getByTestId('toast-action').click()
     await expect.poll(walletOps).toEqual([walletOp])
     await expect.poll(() => dockingsOf(W1)).toEqual([walletDocking])
     await expect(rows.filter({ hasText: '500,00' })).toHaveAttribute('data-state', 'docked')
@@ -114,7 +114,7 @@ test('AP-9: „Wycofaj dokowanie” w oknie (Portfel XTB) i w wierszu (para z mB
     await expect.poll(() => dockingsOf(W2)).toEqual([])
     await expect(rows.filter({ hasText: '1 200,00' })).toHaveAttribute('data-state', 'pending')
     expect((await records(dir, 'transactions')).filter((t) => t.accountId === MBANK && t.kind === 'trading')).toHaveLength(1)
-    await expect(page.getByRole('status').filter({ hasText: 'operacja z banku zostaje i czeka na ponowne dokowanie' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'operacja z banku zostaje i czeka na ponowny podział' })).toBeVisible()
 
     // Never a write to ICTTJ's folder.
     expect(folderState(ictj)).toEqual(ictjBefore)
@@ -191,7 +191,7 @@ test('N-PC-4: wydatek z Ładowni zmieniony na przelew – komunikat, co odpięto
     await page.keyboard.press('Control+2')
     await page.locator('[data-testid="operation-row"]', { hasText: 'Tauron' }).click()
     await page.getByRole('radiogroup', { name: 'Rodzaj operacji' }).getByRole('radio', { name: 'Przelew własny' }).click()
-    const note = page.getByRole('status').filter({ hasText: 'Rodzaj „Przelew własny” nie bierze pieniędzy z celu ani z Ładowni – operację odpięto: kontener „Prąd”.' })
+    const note = page.getByRole('status').filter({ hasText: 'Rodzaj „Przelew własny” nie bierze pieniędzy z celu ani ze stałej opłaty – operację odpięto: stała opłata „Prąd”.' })
     await expect(note).toBeVisible()
     await expect.poll(op).toEqual([['transfer', null]])
     await note.getByTestId('toast-action').click()
@@ -223,7 +223,7 @@ test('R1-2: zadokowana operacja w edytorze – inne rodzaje wyłączone z powode
     await page.keyboard.press('Control+2')
     const kinds = page.getByRole('radiogroup', { name: 'Rodzaj operacji' })
     await page.locator('[data-testid="operation-row"]', { hasText: 'Wypłata zadokowana' }).click()
-    await expect(page.getByTestId('operation-kind-docked')).toHaveText('Zadokowana operacja zachowuje rodzaj – najpierw wycofaj jej dokowanie (Mostek → Dokowanie).')
+    await expect(page.getByTestId('operation-kind-docked')).toHaveText('Podzielona operacja zachowuje rodzaj – najpierw cofnij jej podział (Pulpit → Podział wpływu).')
     for (const name of ['Wydatek', 'Wpływ', 'Przelew własny']) await expect(kinds.getByRole('radio', { name })).toBeDisabled()
     await expect(kinds.getByRole('radio', { name: 'XTB' })).toBeEnabled()
     await expect(page.getByTestId('operation-kind-other')).toBeDisabled()

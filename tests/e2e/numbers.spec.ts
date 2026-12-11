@@ -77,10 +77,10 @@ test('Liczby się zgadzają (1.5.2): cisza nocna w edytorze (N10), archiwizacja 
     await page.locator('[data-testid="cargo-row"][data-name="Czynsz"]').click()
     await page.getByTestId('container-delete').click()
     await page.getByTestId('container-delete-confirm').click()
-    await expect(page.getByRole('status').filter({ hasText: 'Usunięto kontener „Czynsz”' })).toContainText('płatności (2)')
+    await expect(page.getByRole('status').filter({ hasText: 'Usunięto stałą opłatę „Czynsz”' })).toContainText('płatności (2)')
     await expect.poll(async () => (await records(dir, 'containers')).length).toBe(0)
     await expect.poll(linked).toEqual([null, null])
-    await undo(page, 'Usunięto kontener „Czynsz”')
+    await undo(page, 'Usunięto stałą opłatę „Czynsz”')
     await expect(page.locator('[data-testid="cargo-row"][data-name="Czynsz"]')).toBeVisible()
     await expect.poll(linked).toEqual([RENT, RENT])
     expect(errors).toEqual([])
@@ -138,7 +138,7 @@ test('Dokowanie (1.5.2): wypłata z inną kwotą w banku dzieli kwotę z banku �
     await row.click()
     // The warnings are folded (UX-52); the effect on the layers is one line above them.
     await expect(page.getByTestId('docking-near')).toBeHidden()
-    await expect(page.getByTestId('docking-effect')).toContainText('osłony')
+    await expect(page.getByTestId('docking-effect')).toContainText('bufor')
     await page.getByTestId('docking-notes-toggle').click()
     await expect(page.getByTestId('docking-near')).toBeVisible()
     // The split of the bank's 995 zł: 100 zł to the hull, the rest to the shields.

@@ -68,7 +68,7 @@ describe('AF-22, OP sp. 1: „plan czy impuls?” od mojego udziału, bez czynsz
   })
 })
 
-describe('R-17: dziennik kapitański z kwotą własną', () => {
+describe('R-17: dziennik zakupów z kwotą własną', () => {
   it('plan 1 060,98 zł z częścią domownika 300 zł – w dzienniku 760,98 zł; impuls zakupu domownika – nie mój', () => {
     const plan = tx('2026-10-05', -zl(1060.98), {
       categoryId: FOOD,

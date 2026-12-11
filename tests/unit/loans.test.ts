@@ -156,7 +156,7 @@ describe('radar 90 dni i PIT-38 (D58, D72)', () => {
       // 90 days from 1 February reach 2 May.
       ['2027-05-01', 'salary', 'Pensja od siebie', zl(4000), 'inside', false]
     ])
-    expect(items.find((i) => i.kind === 'asteroid')!.note).toBe('w zbiorniku 930.00 zł')
+    expect(items.find((i) => i.kind === 'asteroid')!.note).toBe('w odkładce 930.00 zł')
     expect(items.find((i) => i.kind === 'pit38')!.note).toContain('za 2026')
   })
 
@@ -179,7 +179,7 @@ describe('radar 90 dni i PIT-38 (D58, D72)', () => {
     ])
     expect(items.find((i) => i.kind === 'house')!.text).toBe('Dom: do oddania 80,00 zł – najstarszy zakup z 10.03 (38 dni).')
     const notices = dueNotices({ fleet, containers: [], imports: [], lastConfirmation: '2027-04-15', label: () => '', prefs: DEFAULT_MACHINE_PREFS.notify, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false, money })
-    expect(notices.filter((n) => n.tag === 'radar').map((n) => n.title)).toEqual(['Rata pożyczki po terminie', 'PIT-38 na radarze', 'Rozliczenie z domownikiem'])
+    expect(notices.filter((n) => n.tag === 'radar').map((n) => n.title)).toEqual(['Rata pożyczki po terminie', 'PIT-38 w Nadchodzących', 'Rozliczenie z domownikiem'])
     const off = dueNotices({ fleet, containers: [], imports: [], lastConfirmation: '2027-04-15', label: () => '', prefs: { ...DEFAULT_MACHINE_PREFS.notify, loans: false, pit38: false, house: false }, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false, money })
     expect(off.filter((n) => n.tag === 'radar')).toEqual([])
   })

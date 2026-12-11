@@ -47,8 +47,8 @@ describe('nowy plik z mBanku w Pobranych (1.9.0, F14)', () => {
     expect(accountOfFile(file({ account: null }), ctx({ accountNumbers: { [XTB_WALLET_ACCOUNT_ID]: '12-3456-7890' } }))).toBe(MBANK_ACCOUNT_ID)
     const older = file({ id: 'f0', name: 'starszy.csv', mtime: Date.parse('2026-10-10T08:00:00Z') })
     expect(newBankFiles([older, file()], ctx()).map((f) => f.id)).toEqual(['f1', 'f0'])
-    expect(bankFileText(file())).toBe('Nowy meldunek z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane')
-    expect(bankFileText(file({ period: null, where: 'Wyciągi' }))).toBe('Nowy meldunek z mBanku: lista_operacji.csv w folderze Wyciągi')
+    expect(bankFileText(file())).toBe('Nowy plik z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane')
+    expect(bankFileText(file({ period: null, where: 'Wyciągi' }))).toBe('Nowy plik z mBanku: lista_operacji.csv w folderze Wyciągi')
   })
 
   it('odprawa: pozycja z kluczem pliku; powiadomienie otwiera plik (bez przełącznika zaległego importu)', () => {
@@ -61,8 +61,8 @@ describe('nowy plik z mBanku w Pobranych (1.9.0, F14)', () => {
     })
     const input = { fleet, containers: [], imports: [], label: () => '', bankFiles: [file()] }
     const items = briefing(input).filter((i) => i.kind === 'import')
-    expect(items.map((i) => [i.key, i.text])).toEqual([[`bankfile:f1:${file().mtime}`, 'Nowy meldunek z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane – importuj.']])
+    expect(items.map((i) => [i.key, i.text])).toEqual([[`bankfile:f1:${file().mtime}`, 'Nowy plik z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane – importuj.']])
     const notices = dueNotices({ ...input, prefs: { ...DEFAULT_MACHINE_PREFS.notify, importOverdue: false }, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false, money: (g) => String(g) })
-    expect(notices.filter((n) => n.tag === 'import').map((n) => [n.title, n.target])).toEqual([['Nowy meldunek z mBanku', 'bankfile:f1']])
+    expect(notices.filter((n) => n.tag === 'import').map((n) => [n.title, n.target])).toEqual([['Nowy plik z mBanku', 'bankfile:f1']])
   })
 })

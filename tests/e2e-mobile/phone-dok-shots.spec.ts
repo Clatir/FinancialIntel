@@ -63,6 +63,8 @@ test('Dokowanie: Mostek z panelem, arkusz z podziałem, Portfel XTB, Meldunki, T
   await shot(page, '3-portfel-xtb.png')
   await page.getByTestId('docking-dialog-close').click()
 
+  await page.getByTestId('phone-nav-more').click()
+
   await page.getByTestId('phone-nav-inbox').click()
   await expect(page.getByTestId('inbox-dock')).toBeVisible()
   await shot(page, '4-meldunki-dokowanie.png')
@@ -78,7 +80,7 @@ test('Bez folderu ICTTJ: Mostek – dokowanie na komputerze, Telefon – nie zna
   seedBudget(srv.drive)
   await open(page)
   const state = page.getByTestId('docking-ictj-state')
-  await expect(state).toContainText('Dokowanie na komputerze')
+  await expect(state).toContainText('Podział wpływu na komputerze')
   await state.scrollIntoViewIfNeeded()
   await shot(page, '6-bez-folderu-mostek.png')
   await state.click()

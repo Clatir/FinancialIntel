@@ -121,10 +121,10 @@ function LoadingBar() {
   const what = loading.phase === 'plan' ? 'Rozpoznawanie operacji' : loading.phase === 'read' ? 'Odczyt wierszy' : 'Wczytywanie pliku'
   return (
     <div className="flex flex-col gap-1" role="status" data-testid="import-progress" data-phase={loading.phase ?? 'start'} data-pct={pct}>
-      <span className="text-[11.5px] text-muted">
+      <span className="text-[12px] text-muted">
         {what} „{loading.name}”…{loading.phase ? <span className="num"> {pct} %</span> : null}
       </span>
-      <div className="h-[4px] w-full bg-raised">
+      <div className="h-1 w-full overflow-hidden rounded-sm bg-line">
         <div className="h-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -148,7 +148,7 @@ function AccountWarning({ account, accountId }: { account: string | null; accoun
   const mine = numbers[accountId]
   if (!other && (!mine || mine === number)) return null
   return (
-    <div className="border border-accent/50 px-2 py-1.5 text-[11.5px] text-accent" data-testid="import-account-warning">
+    <div className="rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-account-warning">
       {other
         ? `Pliki z tego rachunku (${accountNumberText(number)}) trafiały dotąd na konto „${name(other)}” – sprawdź, czy wybrane konto się zgadza.`
         : `Plik jest z rachunku ${accountNumberText(number)}, a na konto „${name(accountId)}” trafiały dotąd pliki z rachunku ${accountNumberText(mine!)} – sprawdź wybrane konto. Nowy rachunek w banku? Import go zapamięta.`}
@@ -188,12 +188,12 @@ function FilePanel() {
           </button>
           <span className="text-muted">albo upuść go tutaj</span>
           {file && (
-            <button className="btn h-[22px]" disabled={busy} onClick={closeImport} data-testid="import-close">
+            <button className="btn" disabled={busy} onClick={closeImport} data-testid="import-close">
               Zamknij plik
             </button>
           )}
         </div>
-        <p className="text-[11.5px] text-dim">
+        <p className="text-[12px] text-dim">
           mBank → Historia → lista operacji → „Eksportuj” CSV (albo historia rachunku CSV). Plik innego banku (CSV): przy pierwszym wskażesz kolumny –
           zapamiętane przy koncie. Kolejne importy mogą się nakładać: operacje już wczytane są rozpoznawane i pomijane. Przed zapisem powstaje kopia zapasowa.
         </p>
@@ -201,7 +201,7 @@ function FilePanel() {
         <LoadingBar />
         <CsvSetupPanel />
         {error && (
-          <div className="border border-down/50 px-2 py-1.5 text-down" data-testid="import-error">
+          <div className="rounded-lg border border-down/50 px-2 py-1.5 text-down" data-testid="import-error">
             {errorName ?? fileName}: {error}
             {file && errorName && errorName !== fileName && <span className="text-muted"> – otwarty plik „{fileName}” zostaje bez zmian.</span>}
           </div>
@@ -215,21 +215,21 @@ function FilePanel() {
                 {file.period ? ` · ${fullDay(file.period.from)} – ${fullDay(file.period.to)}` : ''}
               </span>
               {file.format === 'csv' && (
-                <button className="btn h-[22px]" disabled={busy} onClick={editCsvMapping} data-testid="import-csv-edit">
+                <button className="btn" disabled={busy} onClick={editCsvMapping} data-testid="import-csv-edit">
                   Zmień kolumny
                 </button>
               )}
             </div>
-            {file.client && <span className="text-[11.5px] text-muted">Właściciel rachunku: {file.client} – przelewy z tym nazwiskiem to przelewy własne.</span>}
+            {file.client && <span className="text-[12px] text-muted">Właściciel rachunku: {file.client} – przelewy z tym nazwiskiem to przelewy własne.</span>}
             <label className="flex items-center gap-2 text-muted">
               Konto w budżecie
               <AccountSelect className="w-[180px]" value={accountId} onChange={(id) => id && setImportAccount(id)} data-testid="import-account" />
             </label>
-            {importable.length > 1 && <span className="text-[11px] text-dim">Plik z banku trafia na wybrane konto; Portfel XTB nie ma eksportu – jego operacje dopisujesz ręcznie.</span>}
+            {importable.length > 1 && <span className="text-[12px] text-dim">Plik z banku trafia na wybrane konto; Portfel XTB nie ma eksportu – jego operacje dopisujesz ręcznie.</span>}
             <AccountWarning account={file.account} accountId={accountId} />
             <CashOffer accountName={accounts.find((a) => a.id === accountId)?.name ?? 'konto'} />
             {file.skipped.length > 0 && (
-              <div className="text-[11.5px] text-accent" data-testid="import-skipped">
+              <div className="text-[12px] text-warn" data-testid="import-skipped">
                 Pominięte wiersze: {file.skipped.map((s) => `linia ${s.line} (${s.reason})`).join('; ')}
               </div>
             )}
@@ -249,15 +249,15 @@ function DeletedUnread() {
   const busy = useImport((s) => s.busy)
   if (reason == null) return null
   return (
-    <div className="flex flex-col items-start gap-1 border border-accent/50 px-2 py-1.5 text-[11.5px] text-accent" data-testid="import-deleted-unread">
+    <div className="flex flex-col items-start gap-1 rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-deleted-unread">
       <span>{deletedUnreadWarning(reason)}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn h-[22px]" disabled={busy} onClick={() => void rereadDeletedBank()} data-testid="import-deleted-retry">
+        <button type="button" className="btn" disabled={busy} onClick={() => void rereadDeletedBank()} data-testid="import-deleted-retry">
           Odczytaj historię jeszcze raz
         </button>
         {/* Off while the import is written – why said beside it (review R1 7, AP-15). */}
         {busy && (
-          <span className="text-[11px] text-dim" data-testid="import-deleted-retry-why">
+          <span className="text-[12px] text-dim" data-testid="import-deleted-retry-why">
             {IMPORT_BUSY}
           </span>
         )}
@@ -280,7 +280,7 @@ function Summary() {
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-summary">
         <DeletedUnread />
         {nothing && known > 0 && (
-          <div className="border border-accent/50 px-2 py-1.5 text-[11.5px] text-accent" data-testid="import-already">
+          <div className="rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-already">
             Wszystkie operacje z tego pliku są już w budżecie – ten plik (albo okres) był już zaimportowany.
           </div>
         )}
@@ -364,7 +364,7 @@ function Summary() {
             </>
           )}
         </div>
-        <p className="text-[11px] text-dim">
+        <p className="text-[12px] text-dim">
           Rozpoznane (sieci, słowa kluczowe, reguły) wejdą z pokazaną decyzją; tematy bez decyzji – jako wydatki / wpływy bez kategorii, skategoryzujesz je później w
           Operacjach.
         </p>
@@ -408,14 +408,14 @@ function MatchesPanel() {
         {merges.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Wpisy ręczne z banku ({merges.length})</span>
-            <p className="text-[11px] text-dim">
+            <p className="text-[12px] text-dim">
               Ta sama kwota, data ±3 dni, podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy podobnej nazwie (łączony), ta sama kwota pod
               inną nazwą (łączony przy zakupie kartą do dnia różnicy, inaczej zaznacz sam). Wpis zachowuje Twoją kategorię i godzinę, bierze dane z banku. Nie
               połączony możliwy duplikat znajdziesz potem w „Duplikatach operacji”.
             </p>
             {merges.slice(0, limits.merges).map((p) => (
               <label key={p.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-line/60 py-1 last:border-b-0" data-testid="import-merge">
-                <span className="flex items-center gap-1 text-[11px] text-muted">
+                <span className="flex items-center gap-1 text-[12px] text-muted">
                   <input type="checkbox" checked={joins(p, choices)} onChange={(e) => setNoMerge(p.key, !e.currentTarget.checked)} data-testid="import-merge-join" />
                   {JOIN_LABEL}
                 </span>
@@ -428,7 +428,7 @@ function MatchesPanel() {
                   </span>
                   <span className="text-dim"> ⟷ bank {fullDay(p.row.date)}: {p.row.counterparty || p.row.description}</span>
                   {p.loose && (
-                    <span className="ml-1 text-accent" data-testid="import-merge-loose">
+                    <span className="ml-1 text-warn" data-testid="import-merge-loose">
                       możliwy duplikat – {p.loose === 'name' ? 'inna nazwa' : `wpis ${plnText(p.tx.amount)} zł`}
                       {p.ask ? ' · zaznacz, jeśli to ta sama operacja' : ''}
                     </span>
@@ -448,7 +448,7 @@ function MatchesPanel() {
         {sides.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Druga strona przelewu między kontami ({sides.length})</span>
-            <p className="text-[11px] text-dim">
+            <p className="text-[12px] text-dim">
               Przelew między kontami budżetu jest jedną operacją z obiema stronami: wiersz tego konta (ta sama kwota, ±3 dni) dołącza do przelewu, który już
               jest – nic nie wchodzi drugi raz. Przelew zapisany dawniej jako jedna strona staje się przy tym jedną operacją z obiema stronami.
             </p>
@@ -457,7 +457,7 @@ function MatchesPanel() {
               const to = p.row.amount < 0 ? p.tx.counterAccountId : plan.accountId
               return (
                 <label key={p.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-line/60 py-1 last:border-b-0" data-testid="import-side">
-                  <span className="flex items-center gap-1 text-[11px] text-muted">
+                  <span className="flex items-center gap-1 text-[12px] text-muted">
                   <input type="checkbox" checked={joins(p, choices)} onChange={(e) => setNoMerge(p.key, !e.currentTarget.checked)} data-testid="import-side-join" />
                   {JOIN_LABEL}
                 </span>
@@ -469,7 +469,7 @@ function MatchesPanel() {
                     <span className="text-dim"> ⟷ bank {fullDay(p.row.date)}: {p.row.counterparty || p.row.description}</span>
                     {p.side === 'legacy' && <span className="ml-1 text-dim">· zapisany jako jedna strona – stanie się jedną operacją</span>}
                     {!joins(p, choices) && (
-                      <span className="ml-1 text-accent" data-testid="import-side-apart">
+                      <span className="ml-1 text-warn" data-testid="import-side-apart">
                         osobno – wejdzie jako: {decidedAs(p)} (przelew policzony dwa razy)
                       </span>
                     )}
@@ -484,7 +484,7 @@ function MatchesPanel() {
         {elsewhere.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Już w budżecie na innym koncie ({elsewhere.length})</span>
-            <p className="text-[11px] text-dim">
+            <p className="text-[12px] text-dim">
               Te operacje z banku są na innym koncie – plik tego konta trafił tam wcześniej albo operację przeniesiono. Nie wejdą drugi raz; zaznaczone
               przeniosę na to konto (z kategorią i notatkami).
             </p>
@@ -506,7 +506,7 @@ function MatchesPanel() {
         {withCopy.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Kopie na innym koncie ({withCopy.length})</span>
-            <p className="text-[11px] text-dim">
+            <p className="text-[12px] text-dim">
               Te operacje są już na tym koncie ({otherFormat}), a ich kopie z wcześniejszego importu tego pliku – na innym koncie, więc liczą się dwa razy.
               Zaznaczone kopie usunę (ich kategoria, notatki i spłacane zakupy przejdą na operację tutaj; „Cofnij import” je przywróci). Kopia z inną decyzją
               albo ze spłacanymi zakupami, których operacja tutaj nie przejmie, nie jest zaznaczona – sprawdź ją.
@@ -530,7 +530,7 @@ function MatchesPanel() {
                 <span className="min-w-0 flex-1 truncate">
                   {p.row.counterparty || p.row.description} {fullDay(p.row.date)} <span className="text-dim">· kopia na: {accountName(p.copy!.tx.accountId)}</span>
                   {copyNotes(p.copy!).map((note) => (
-                    <span key={note} className="ml-1 text-accent">
+                    <span key={note} className="ml-1 text-warn">
                       · {note}
                     </span>
                   ))}
@@ -558,7 +558,7 @@ function MatchesPanel() {
         {deleted.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Usunięte przez Ciebie wcześniej ({deleted.length})</span>
-            <p className="text-[11px] text-dim">Te operacje z banku były już zaimportowane i je usunąłeś – nie wracają same. Zaznacz, żeby zaimportować mimo to.</p>
+            <p className="text-[12px] text-dim">Te operacje z banku były już zaimportowane i je usunąłeś – nie wracają same. Zaznacz, żeby zaimportować mimo to.</p>
             {deleted.slice(0, limits.deleted).map((p) => (
               <label key={p.key} className="flex items-center gap-2" data-testid="import-deleted">
                 <input type="checkbox" checked={!!choices.restoreDeleted[p.key]} onChange={(e) => setRestoreDeleted(p.key, e.currentTarget.checked)} />
@@ -575,7 +575,7 @@ function MatchesPanel() {
         {plan.vanished.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Nierozliczone, których bank już nie pokazuje ({plan.vanished.length})</span>
-            <p className="text-[11px] text-dim">
+            <p className="text-[12px] text-dim">
               Zwykle anulowana autoryzacja karty – ale lista z filtrem też ich nie pokaże. Zaznacz te do usunięcia (wracają z „Usunięte wpisy” w Synchronizacji).
             </p>
             {plan.vanished.map((t) => (
@@ -599,7 +599,7 @@ function themeLabel(t: ImportTheme, catLabel: (id: string | null) => string, con
   const b = t.basis
   if (b.kind === 'hint') return `mBank: ${b.bankCategories.join(', ') || 'kategoria'}`
   if (b.kind === 'op') return OP_LABEL[t.direction][b.op]
-  if (b.containerId) return `Ładownia · ${containerName(b.containerId)}`
+  if (b.containerId) return `Stałe koszty · ${containerName(b.containerId)}`
   return choiceText(b.choice, t.direction, catLabel, members, loans, true)
 }
 
@@ -657,7 +657,7 @@ function NewMember({ g, choice }: { g: ImportGroup; choice: Choice }) {
   return (
     <button
       type="button"
-      className="text-[11px] text-accent hover:underline"
+      className="text-[12px] text-accent hover:underline"
       title="Dopisz nadawcę do domowników (Ustawienia → Domownicy): jego wpłaty najpierw wyrównają to, co ma oddać"
       onClick={() => {
         const id = addMemberFromBank(name)
@@ -690,26 +690,26 @@ const ImportRowLine = memo(function ImportRowLine({ p, choice }: { p: NewRow; ch
   const otherKind = !!mine && mine.kind !== choice.kind
   const otherAccounts = accounts.filter((a) => a.id !== fileAccount && (!a.archived || a.id === c.counterAccountId))
   return (
-    <div className={cx('grid grid-cols-[18px_48px_minmax(0,1fr)_96px_200px_64px] items-center gap-2 py-[1px] text-[11.5px]', out && 'opacity-50')} data-testid="import-row">
+    <div className={cx('grid grid-cols-[18px_48px_minmax(0,1fr)_96px_200px_64px] items-center gap-2 py-[1px] text-[12px]', out && 'opacity-50')} data-testid="import-row">
       <input type="checkbox" checked={ticked} onChange={(e) => selectImport({ rows: [p.key] }, e.currentTarget.checked)} aria-label="Zaznacz operację" data-testid="import-row-select" />
       <span className="num text-muted">{day(p.row.date)}</span>
       <span className={cx('min-w-0 truncate text-muted', out && 'line-through')} title={p.row.description}>
         {p.row.title || p.row.description}
-        {p.row.pending && <span className="ml-1 text-accent">nierozliczona</span>}
+        {p.row.pending && <span className="ml-1 text-warn">nierozliczona</span>}
       </span>
       <span className={cx('num text-right', p.row.amount > 0 ? 'text-up' : 'text-fg')}>{signedPln(p.row.amount)}</span>
       {otherKind ? (
         <span className="flex min-w-0 items-center gap-1" data-testid="import-row-own">
-          <span className="min-w-0 truncate border border-accent/60 px-1 text-[11px]" title="Własna decyzja tej operacji">
+          <span className="min-w-0 truncate rounded-md border border-accent/60 px-1 text-[12px]" title="Własna decyzja tej operacji">
             {choiceText(mine!, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)}
           </span>
-          <button type="button" className="shrink-0 text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={() => chooseRow(p.key, null)} data-testid="import-row-reset">
+          <button type="button" className="shrink-0 text-[12px] text-muted hover:text-fg-strong hover:underline" onClick={() => chooseRow(p.key, null)} data-testid="import-row-reset">
             jak grupa
           </button>
         </span>
       ) : c.kind === 'expense' ? (
         <CategorySelect
-          className={cx('h-[22px] py-0 text-[11px]', mine && 'border-accent/60')}
+          className={cx('py-0 text-[12px]', mine && 'border-accent/60')}
           value={c.categoryId}
           // „(jak grupa)” first, whatever the group's category (AP-34, IM.8): the way back to the group's decision; „bez
           // kategorii” is always none (B98).
@@ -719,7 +719,7 @@ const ImportRowLine = memo(function ImportRowLine({ p, choice }: { p: NewRow; ch
         />
       ) : c.kind === 'transfer' && otherAccounts.length > 0 ? (
         <select
-          className={cx('input h-[22px] py-0 text-[11px]', mine && 'border-accent/60')}
+          className={cx('input py-0 text-[12px]', mine && 'border-accent/60')}
           value={c.counterAccountId ?? ''}
           onChange={(e) => {
             const counterAccountId = e.currentTarget.value || null
@@ -745,7 +745,7 @@ const ImportRowLine = memo(function ImportRowLine({ p, choice }: { p: NewRow; ch
       ) : (
         <span />
       )}
-      <button type="button" className="text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={() => setSkip([p.key], !out)} data-testid="import-row-skip">
+      <button type="button" className="text-[12px] text-muted hover:text-fg-strong hover:underline" onClick={() => setSkip([p.key], !out)} data-testid="import-row-skip">
         {out ? 'importuj' : 'pomiń'}
       </button>
     </div>
@@ -788,7 +788,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
     <div className="border-t border-line/50 py-1 pl-6" data-testid="import-group" data-group={g.group} data-label={g.label}>
       <div className="flex items-center gap-2">
         <input type="checkbox" checked={checked} onChange={(e) => selectImport({ groups: [g.group] }, e.currentTarget.checked)} aria-label={`Zaznacz ${g.label}`} data-testid="import-group-select" />
-        <button type="button" className="btn btn-ghost h-[22px] px-0.5" onClick={() => setOpen(!open)} aria-label={open ? 'Zwiń' : 'Pokaż operacje'} data-testid="import-group-toggle">
+        <button type="button" className="btn btn-ghost px-0.5" onClick={() => setOpen(!open)} aria-label={open ? 'Zwiń' : 'Pokaż operacje'} data-testid="import-group-toggle">
           {open || partial ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
         </button>
         <span className={cx('min-w-0 flex-1 truncate', skipped === g.rows.length && 'line-through opacity-60')} title={g.names.length > 1 ? `Nazwy w banku: ${g.names.join(' · ')}` : undefined}>
@@ -809,23 +809,23 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
           {badge}
         </Badge>
         {own && !g.byTitle && learnable(own, g.direction) && (
-          <label className="flex items-center gap-1 text-[11px] text-muted" title={REMEMBER_NOTE}>
+          <label className="flex items-center gap-1 text-[12px] text-muted" title={REMEMBER_NOTE}>
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(g.group, e.currentTarget.checked)} data-testid="import-group-remember" />
             zapamiętaj
           </label>
         )}
         {own && (
-          <button type="button" className="text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={() => clearGroup(g.group)} data-testid="import-group-reset">
+          <button type="button" className="text-[12px] text-muted hover:text-fg-strong hover:underline" onClick={() => clearGroup(g.group)} data-testid="import-group-reset">
             cofnij do decyzji tematu
           </button>
         )}
-        {!own && !themeDecided && g.source !== 'rule' && <span className="truncate text-[11px] text-dim">{g.reason}</span>}
-        {g.byTitle && <span className="text-[11px] text-dim">z tytułu przelewu – bez reguły</span>}
+        {!own && !themeDecided && g.source !== 'rule' && <span className="truncate text-[12px] text-dim">{g.reason}</span>}
+        {g.byTitle && <span className="text-[12px] text-dim">z tytułu przelewu – bez reguły</span>}
         <NewMember g={g} choice={choice} />
       </div>
       {own && proposing && <RuleProposal g={g} choice={own} />}
       {choice.kind === 'expense' && !choice.categoryId && g.hint && (
-        <div className="mt-0.5 pl-12 text-[11px] text-dim">
+        <div className="mt-0.5 pl-12 text-[12px] text-dim">
           kategoria mBanku „{g.bankCategory}” →{' '}
           <button type="button" className="text-accent hover:underline" onClick={() => acceptGroupHint(g.group, { ...choice, categoryId: g.hint })} data-testid="import-group-hint">
             {cats.label(g.hint)}?
@@ -878,11 +878,11 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
           aria-label={`Zaznacz temat ${label}`}
           data-testid="import-theme-select"
         />
-        <button type="button" className="btn btn-ghost h-[22px] px-0.5" onClick={() => setOpen(!open)} aria-label={expanded ? 'Zwiń' : 'Pokaż marki'} data-testid="import-theme-toggle">
+        <button type="button" className="btn btn-ghost px-0.5" onClick={() => setOpen(!open)} aria-label={expanded ? 'Zwiń' : 'Pokaż marki'} data-testid="import-theme-toggle">
           {expanded ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
         </button>
         <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium text-fg-strong">{label}</span>
+          <span className="font-semibold text-fg-strong">{label}</span>
           <span className="text-muted">
             {' '}
             · {count(t.groups.length, 'marka', 'marki', 'marek')} · {operations(t.count)}
@@ -892,7 +892,7 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2 pl-6">
         {groupsDecided === 'mixed' ? (
-          <span className="text-[11px] text-muted" data-testid="import-theme-mixed">
+          <span className="text-[12px] text-muted" data-testid="import-theme-mixed">
             różne – patrz marki
           </span>
         ) : (
@@ -918,14 +918,14 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
               : THEME_SOURCE[t.source]}
         </Badge>
         {decided && !byTitle && learnable(decided, t.direction) && (
-          <label className="flex items-center gap-1 text-[11px] text-muted" title={REMEMBER_NOTE}>
+          <label className="flex items-center gap-1 text-[12px] text-muted" title={REMEMBER_NOTE}>
             <input type="checkbox" checked={remember} onChange={(e) => setRememberTheme(t.theme, e.currentTarget.checked)} data-testid="import-theme-remember" />
             zapamiętaj
           </label>
         )}
-        {byTitle && <span className="text-[11px] text-dim">z tytułu przelewu – bez reguły</span>}
+        {byTitle && <span className="text-[12px] text-dim">z tytułu przelewu – bez reguły</span>}
         {!decided && t.basis.kind === 'hint' && t.direction === 'out' && (
-          <span className="text-[11px] text-dim">
+          <span className="text-[12px] text-dim">
             podpowiedź mBanku →{' '}
             <button
               type="button"
@@ -1008,13 +1008,13 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
     toast(bulkResultText(applied, unfit, kept) + note, unfit ? 'info' : 'success', kept ? 8000 : 5000)
   }
   return (
-    <div className="sticky top-0 z-10 mb-1 flex flex-wrap items-center gap-2 border border-accent/50 bg-raised px-2 py-1.5 text-[12px]" data-testid="import-bulk">
+    <div className="sticky top-0 z-10 mb-1 flex flex-wrap items-center gap-2 rounded-lg border border-line-strong bg-tint px-2 py-1.5 text-[12px]" data-testid="import-bulk">
       <span className="text-fg-strong" data-testid="import-bulk-count">
         Zaznaczone: {nGroups ? `${count(nGroups, 'grupa', 'grupy', 'grup')}, ` : ''}
         {operations(rows)}
       </span>
       <select
-        className="input h-[24px] w-[220px] py-0"
+        className="input w-[220px] py-0"
         value={option}
         onChange={(e) => {
           const next = e.currentTarget.value as Option
@@ -1030,10 +1030,10 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
           </option>
         ))}
       </select>
-      {hasCategory(option) && <CategorySelect className="h-[24px] min-w-[170px] py-0" value={categoryId} onChange={setCategoryId} data-testid="import-bulk-category" />}
+      {hasCategory(option) && <CategorySelect className="min-w-[170px] py-0" value={categoryId} onChange={setCategoryId} data-testid="import-bulk-category" />}
       {option === 'share' && share && <ShareEditor share={share} total={null} members={members} onChange={setShare} modes={IMPORT_SHARE_MODES} testId="import-bulk-share" />}
       {keywordKind && (
-        <label className="flex items-center gap-1 text-[11px] text-muted" title="Kolejne importy rozpoznają operacje z tym słowem w nazwie albo tytule same (słowo zaczynające się od niego)">
+        <label className="flex items-center gap-1 text-[12px] text-muted" title="Kolejne importy rozpoznają operacje z tym słowem w nazwie albo tytule same (słowo zaczynające się od niego)">
           <input type="checkbox" checked={asKeyword} onChange={(e) => setAsKeyword(e.currentTarget.checked)} data-testid="import-bulk-keyword" />
           zapamiętaj „{keyword}” jako słowo kluczowe
           <span className="text-dim" data-testid="import-bulk-keyword-caught">
@@ -1043,7 +1043,7 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
       )}
       <button
         type="button"
-        className="btn btn-accent h-[24px]"
+        className="btn btn-accent"
         // Percents of the people not summing to 100 % (D83): never applied as typed – the quick entry refuses them too; no
         // category – it would only wipe the proposals of the chains out (B37).
         disabled={(option === 'share' && (!share || !shareComplete(share, null))) || (hasCategory(option) && !categoryId)}
@@ -1053,16 +1053,16 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
       >
         Ustaw
       </button>
-      <button type="button" className="btn h-[24px]" onClick={() => toast(`Nie importuję: ${operations(skipSelected(groups, true))}.`, 'info', 3500)} data-testid="import-bulk-skip">
+      <button type="button" className="btn" onClick={() => toast(`Nie importuję: ${operations(skipSelected(groups, true))}.`, 'info', 3500)} data-testid="import-bulk-skip">
         Nie importuj
       </button>
-      <button type="button" className="btn h-[24px]" onClick={() => skipSelected(groups, false)} data-testid="import-bulk-unskip">
+      <button type="button" className="btn" onClick={() => skipSelected(groups, false)} data-testid="import-bulk-unskip">
         Importuj jednak
       </button>
       {mergeable && (
         <button
           type="button"
-          className="btn h-[24px]"
+          className="btn"
           disabled={readOnly}
           title="Zaznaczone grupy to jeden sprzedawca albo jedna osoba pod różnymi nazwami: jedna grupa i jedna reguła, także w kolejnych importach"
           onClick={() => mergeSelectedNames(groups, selected.groups)}
@@ -1071,7 +1071,7 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
           Połącz nazwy ({mergeable.length})
         </button>
       )}
-      <button type="button" className="btn btn-ghost h-[24px]" onClick={clearImportSelection} data-testid="import-bulk-clear">
+      <button type="button" className="btn btn-ghost" onClick={clearImportSelection} data-testid="import-bulk-clear">
         Odznacz
       </button>
     </div>
@@ -1097,7 +1097,7 @@ function ThemesPanel() {
   )
   const [closed, setClosed] = useState<Record<ThemeStatus, boolean>>({ todo: false, check: false, done: true })
   if (!plan) return null
-  const containerName = (id: string) => containers.find((c) => c.id === id)?.name ?? 'kontener'
+  const containerName = (id: string) => containers.find((c) => c.id === id)?.name ?? 'stała opłata'
   const status = new Map(themes.map((t) => [t.theme, themeStatus(t, choices)]))
   const searching = !!search.trim()
   const visible = themes.filter((t) => t.groups.some((g) => found.has(g.group)))
@@ -1119,7 +1119,7 @@ function ThemesPanel() {
         <div className="flex gap-1.5">
           {sure.length > 0 && (
             <button
-              className="btn h-[22px]"
+              className="btn"
               onClick={() => acceptSure(sure)}
               title="Sieci ze słownika, słowa kluczowe i rozpoznanie aplikacji jako Twoja decyzja – zapamiętane dla kolejnych importów (rozpoznane ze słowa w tytule przelewu – bez reguły)"
               data-testid="import-accept-sure"
@@ -1128,20 +1128,20 @@ function ThemesPanel() {
             </button>
           )}
           {hints.length > 0 && (
-            <button className="btn h-[22px]" onClick={() => acceptHints(hints)} title="Kategoria mBanku jako decyzja tego importu, bez zapamiętania – sprawdź, bywa nietrafiona (np. XTB jako „Ubezpieczenia”)" data-testid="import-accept-hints">
+            <button className="btn" onClick={() => acceptHints(hints)} title="Kategoria mBanku jako decyzja tego importu, bez zapamiętania – sprawdź, bywa nietrafiona (np. XTB jako „Ubezpieczenia”)" data-testid="import-accept-hints">
               Przyjmij podpowiedzi mBanku ({searching ? `znalezione: ${hints.length}` : hints.length})
             </button>
           )}
         </div>
       }
     >
-      <p className="mb-1.5 text-[11.5px] text-muted" data-testid="import-themes-summary">
+      <p className="mb-1.5 text-[12px] text-muted" data-testid="import-themes-summary">
         {groups.length === 0
           ? 'Brak nowych operacji do kategoryzacji.'
           : `Nowe operacje: ${count(groups.length, 'grupa', 'grupy', 'grup')} w ${count(themes.length, 'temacie', 'tematach', 'tematach')} – do decyzji ${counts.todo}, do sprawdzenia ${counts.check}, gotowe ${counts.done}. Kategorie mBanku są tylko podpowiedzią.`}
       </p>
       {groups.length > 0 && (
-        <p className="mb-1.5 text-[11px] text-dim" data-testid="import-themes-intro">
+        <p className="mb-1.5 text-[12px] text-dim" data-testid="import-themes-intro">
           {THEMES_INTRO} „zapamiętaj” – {REMEMBER_NOTE}
         </p>
       )}
@@ -1152,16 +1152,16 @@ function ThemesPanel() {
             <input className="input pl-7" placeholder="Szukaj: nazwa, tytuł, kategoria, kwota…" value={query} onChange={(e) => setImportQuery(e.currentTarget.value)} data-testid="import-search" />
           </div>
           {searching && (
-            <span className="text-[11px] text-muted" data-testid="import-search-count">
+            <span className="text-[12px] text-muted" data-testid="import-search-count">
               znaleziono: {count(visibleGroups.length, 'grupa', 'grupy', 'grup')}
               {visibleRows.length ? ` + ${operations(visibleRows.length)}` : ''}
             </span>
           )}
-          <button type="button" className="btn h-[22px]" onClick={() => selectImport({ groups: visibleGroups, rows: visibleRows }, true)} data-testid="import-select-visible">
+          <button type="button" className="btn" onClick={() => selectImport({ groups: visibleGroups, rows: visibleRows }, true)} data-testid="import-select-visible">
             Zaznacz {searching ? 'znalezione' : 'wszystkie'}
           </button>
           {searching && (
-            <button type="button" className="text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={() => setImportQuery('')}>
+            <button type="button" className="text-[12px] text-muted hover:text-fg-strong hover:underline" onClick={() => setImportQuery('')}>
               wyczyść
             </button>
           )}
@@ -1175,7 +1175,7 @@ function ThemesPanel() {
           const isClosed = closed[st] && !searching
           return (
             <div key={st} className="mb-1" data-testid={`import-section-${st}`}>
-              <button type="button" className="flex w-full items-center gap-1 border-b border-line py-1 text-left text-[11px] uppercase tracking-wide text-muted hover:text-fg-strong" onClick={() => setClosed({ ...closed, [st]: !closed[st] })} aria-expanded={!isClosed} data-testid={`import-section-${st}-toggle`}>
+              <button type="button" className="flex w-full items-center gap-1 border-b border-line py-1 text-left text-[12px] text-muted hover:text-fg-strong" onClick={() => setClosed({ ...closed, [st]: !closed[st] })} aria-expanded={!isClosed} data-testid={`import-section-${st}-toggle`}>
                 {isClosed ? <IconChevronRight size={11} /> : <IconChevronDown size={11} />}
                 {STATUS_LABEL[st]} · {list.length}
               </button>
@@ -1198,7 +1198,7 @@ export function BalanceCheck() {
   return (
     <Panel title="Potwierdzenie sald">
       <div className="flex flex-col gap-1.5 text-[12px]" data-testid="balance-check">
-        <p className="text-[11.5px] text-muted">Wpisz saldo z aplikacji banku (raz w tygodniu). Różnica = korekta „rozbieżność w ładowni” do wyjaśnienia w Operacjach.</p>
+        <p className="text-[12px] text-muted">Wpisz saldo z aplikacji banku (raz w tygodniu). Różnica = korekta „rozbieżność salda” do wyjaśnienia w Operacjach.</p>
         {accounts
           .filter((a) => !a.archived)
           .map((a) => (
@@ -1234,7 +1234,7 @@ function BalanceCheckRow({ account: a, balance, value: v, onValue }: { account: 
       />
       <button
         type="button"
-        className="btn h-[22px]"
+        className="btn"
         disabled={v == null}
         onClick={() => v != null && check.confirm(v)}
         data-testid="balance-confirm"
@@ -1260,11 +1260,11 @@ function NewBankFiles() {
       {list.map((f) => (
         <div key={f.id} className="flex flex-wrap items-center gap-2" data-testid="import-bank-file" data-name={f.name}>
           <span className="num min-w-0 truncate text-fg-strong">{f.name}</span>
-          <span className="text-[11px] text-muted">
+          <span className="text-[12px] text-muted">
             {f.period ? `${filePeriodText(f)} · ` : ''}
             {countLabel(f.rows, 'operacja', 'operacje', 'operacji')} · {f.where}
           </span>
-          <button type="button" className="btn btn-accent h-[22px]" disabled={busy} onClick={() => void openBankFile(f.id)} data-testid="import-bank-file-open">
+          <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void openBankFile(f.id)} data-testid="import-bank-file-open">
             Importuj
           </button>
         </div>
@@ -1279,10 +1279,10 @@ function TrashFile() {
   const name = useImport((s) => s.fileName)
   if (!ref) return null
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted" data-testid="import-trash">
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="import-trash">
       <span>Plik „{name}” zawiera numer konta i operacje – po imporcie nie jest potrzebny.</span>
       <ConfirmButton
-        className="btn h-[22px]"
+        className="btn"
         confirmLabel="Przenieś do Kosza"
         message={`„${name}” trafi do Kosza Windows – z aplikacji nie wrócisz go.`}
         onConfirm={() => void trashImportFile()}
@@ -1318,17 +1318,17 @@ function DonePanel() {
         </span>
         {/* Nothing changed (N13, AF-63): no backup made. */}
         {done.backup && (
-          <span className="num truncate text-[11px] text-dim" title={done.backup}>
+          <span className="num truncate text-[12px] text-dim" title={done.backup}>
             kopia przed importem: {done.backup}
           </span>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn h-[24px]" onClick={() => navigate({ page: 'operations' })} data-testid="import-to-operations">
+          <button className="btn" onClick={() => navigate({ page: 'operations' })} data-testid="import-to-operations">
             Zobacz w Operacjach
           </button>
           {rest && (
             <button
-              className="btn h-[24px]"
+              className="btn"
               title="Operacje bez kategorii od dnia najwcześniejszej z tego importu – także te spoza niego"
               onClick={() => {
                 // From the earliest of them (the file's period) – the operations still without a category, one after another.
@@ -1344,7 +1344,7 @@ function DonePanel() {
           {/* F4: the whole file taken back at once (the latest import that stands). */}
           {batch && !batch.undoneAt && latest?.id === batch.id && <UndoImportButton batch={batch} />}
           {batch?.undoneAt && (
-            <span className="text-[11.5px] text-muted" data-testid="import-undone">
+            <span className="text-[12px] text-muted" data-testid="import-undone">
               Import cofnięty.
             </span>
           )}
@@ -1376,9 +1376,9 @@ function ImportBar() {
     }, 0)
   }
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-raised px-4 py-2 text-[12px]" data-testid="import-bar" data-undecided={left}>
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-raised px-8 py-3 text-[13px]" data-testid="import-bar" data-undecided={left}>
       <button
-        className="btn btn-accent h-[30px] justify-center"
+        className="btn btn-accent justify-center"
         disabled={busy || readOnly}
         onClick={() => {
           // An import made while the start wizard runs stays when it is broken off (AP-25): the wizard says so.
@@ -1386,17 +1386,17 @@ function ImportBar() {
           void runImport().then(() => noteImportTrace(before, useImport.getState().done?.batchId ?? null))
         }}
         // A file with nothing new is imported too (N13): the time of the import and what the file covers are saved.
-        title={counts.nothing ? 'W pliku nie ma nic nowego – zapis zapamięta czas importu i okres pliku (odprawa, Portfel XTB, misja „Łączność z bazą”)' : undefined}
+        title={counts.nothing ? 'W pliku nie ma nic nowego – zapis zapamięta czas importu i okres pliku (podsumowanie dnia, Portfel XTB)' : undefined}
         data-testid="import-run"
       >
         {busy ? 'Importuję…' : readOnly ? 'Folder tylko do odczytu' : counts.nothing ? 'Zapisz import (bez zmian)' : `Importuj (${counts.total})`}
       </button>
       {deletedUnread && (
-        <span className="text-accent" data-testid="import-bar-deleted-unread">
+        <span className="text-warn" data-testid="import-bar-deleted-unread">
           import wstrzymany – historia usuniętych operacji nieodczytana (Podgląd)
         </span>
       )}
-      <span className={left > 0 ? 'text-accent' : 'text-muted'} data-testid="import-bar-undecided">
+      <span className={left > 0 ? 'text-warn' : 'text-muted'} data-testid="import-bar-undecided">
         bez decyzji: <b className="num">{left}</b>
       </span>
       {left > 0 && (
@@ -1441,7 +1441,7 @@ function ReimportDialog() {
       footer={
         <>
           {why && (
-            <span className="flex-1 text-[11px] text-dim" data-testid="import-reimport-why">
+            <span className="flex-1 text-[12px] text-dim" data-testid="import-reimport-why">
               {why}
             </span>
           )}
@@ -1488,13 +1488,12 @@ export function ImportPage() {
   const wizard = useWizard((w) => w.active)
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-import">
-      <div className="flex shrink-0 items-baseline gap-3 border-b border-line px-4 py-2.5">
-        <h1 className="text-[15px] font-medium text-fg-strong">Import</h1>
-        <span className="text-[12px] text-muted">CSV z mBanku i innych banków</span>
+      <div className="flex shrink-0 items-center gap-3 px-8 pb-4">
+        <span className="text-[13px] text-muted">CSV z mBanku i innych banków</span>
         <span className="flex-1" />
-        {last && <span className="text-[11px] text-dim">ostatni import – {last}</span>}
+        {last && <span className="text-[13px] text-dim">ostatni import – {last}</span>}
         {wizard && (
-          <button className="btn btn-accent h-[24px] self-center" onClick={() => navigate({ page: 'wizard' })} data-testid="import-back-to-wizard">
+          <button className="btn btn-accent self-center" onClick={() => navigate({ page: 'wizard' })} data-testid="import-back-to-wizard">
             Wróć do kreatora
           </button>
         )}

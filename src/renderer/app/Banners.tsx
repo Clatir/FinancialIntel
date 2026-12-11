@@ -31,7 +31,7 @@ function useUpdateBanners(): BannerItem[] {
   if (s.justUpdated)
     items.push({
       key: 'updated',
-      icon: <IconCheck size={14} className="shrink-0 text-accent" />,
+      icon: <IconCheck size={16} className="shrink-0 text-accent" />,
       text: `Zaktualizowano do wersji ${s.justUpdated.version}.`,
       actions: [{ label: 'Co nowego', onClick: showUpdates }],
       onClose: () => void dismissUpdateNotice()
@@ -43,7 +43,7 @@ function useUpdateBanners(): BannerItem[] {
   if (s.phase === 'ready')
     items.push({
       key: 'update-ready',
-      icon: <IconSync size={14} className="shrink-0 text-accent" />,
+      icon: <IconSync size={16} className="shrink-0 text-accent" />,
       text: `Wersja ${v} jest pobrana – zainstaluje się ${installWhen(closeToTray)}.`,
       actions: [
         { label: 'Uruchom ponownie teraz', onClick: () => void restartToUpdate(), accent: true, testId: 'banner-restart-update' },
@@ -54,7 +54,7 @@ function useUpdateBanners(): BannerItem[] {
   else if (s.phase === 'available' && (s.mode === 'manual' || !s.prefs.autoDownload))
     items.push({
       key: 'update-available',
-      icon: <IconSync size={14} className="shrink-0 text-accent" />,
+      icon: <IconSync size={16} className="shrink-0 text-accent" />,
       text: `Dostępna nowa wersja ${v}.`,
       actions: [
         s.mode === 'manual'
@@ -68,7 +68,7 @@ function useUpdateBanners(): BannerItem[] {
     const pct = s.progress?.total ? Math.round((s.progress.received / s.progress.total) * 100) : null
     items.push({
       key: 'update-downloading',
-      icon: <IconSync size={14} className="shrink-0 text-accent" />,
+      icon: <IconSync size={16} className="shrink-0 text-accent" />,
       text: `Pobieranie wersji ${v}…${pct != null ? ` ${pct}%` : ''}`
     })
   }
@@ -126,13 +126,13 @@ export function Banners() {
   if (budgetStart === null && page !== 'wizard' && !status?.readOnly)
     items.push({
       key: 'wizard',
-      icon: <IconWarn size={14} className="shrink-0 text-accent" />,
+      icon: <IconWarn size={16} className="shrink-0 text-warn" />,
       text:
         wizardStep != null
           ? `Kreator startu jest w toku (krok ${wizardStep + 1} z ${WIZARD_STEPS.length}) – wpisane odpowiedzi czekają; wróć do niego, żeby uruchomić budżet.`
           : fromOpening
-            ? 'Budżet liczy się na razie od salda otwarcia, bez planu: kreator startu ustawi od dziś salda, pensję, warstwy okrętu i koperty. Dowództwo zacznie się po kreatorze.'
-            : 'Budżet jeszcze nie wystartował: kreator startu ustawi salda, pensję, warstwy okrętu i koperty.',
+            ? 'Budżet liczy się na razie od salda otwarcia, bez planu: kreator startu ustawi od dziś salda, pensję, warstwy budżetu i koperty.'
+            : 'Budżet jeszcze nie wystartował: kreator startu ustawi salda, pensję, warstwy budżetu i koperty.',
       actions: [{ label: wizardStep != null ? 'Wróć do kreatora' : 'Kreator startu', onClick: startWizard, accent: true, testId: 'banner-wizard-start' }]
     })
   if (startLeft && startMissing.length && !status?.readOnly)
@@ -168,22 +168,22 @@ export function Banners() {
       {items.map((b) => (
         <div
           key={b.key}
-          className="flex min-h-[28px] items-center gap-2 border-b border-accent/30 bg-accent-soft px-3 text-[12px] text-fg-strong"
+          className="mx-8 mb-3 flex min-h-[40px] items-center gap-3 rounded-lg border border-line bg-tint px-4 py-1 text-[13px] text-fg-strong"
           data-testid={`banner-${b.key}`}
         >
-          {b.icon ?? <IconWarn size={14} className="shrink-0 text-accent" />}
+          {b.icon ?? <IconWarn size={16} className="shrink-0 text-warn" />}
           <span className="truncate" title={b.text}>
             {b.text}
           </span>
           {(b.actions?.length || b.onClose) && (
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
               {b.actions?.map((a) => (
-                <button key={a.label} className={cx('btn h-[22px]', a.accent && 'btn-accent')} onClick={a.onClick} data-testid={a.testId}>
+                <button key={a.label} className={cx('btn h-[28px]', a.accent && 'btn-accent')} onClick={a.onClick} data-testid={a.testId}>
                   {a.label}
                 </button>
               ))}
               {b.onClose && (
-                <button className="btn btn-ghost h-[22px] w-[22px] justify-center px-0" title="Ukryj" onClick={b.onClose}>
+                <button className="btn btn-ghost h-[28px] w-[28px] justify-center px-0" title="Ukryj" onClick={b.onClose}>
                   ×
                 </button>
               )}

@@ -48,7 +48,7 @@ export function PurchaseRepaid({ t }: { t: Transaction }) {
   const states = ledger?.purchases.get(t.id) ?? []
   if (!ledger || !states.length || t.amount >= 0) return null
   return (
-    <div className="flex flex-col gap-1 text-[11.5px]" data-testid="purchase-repaid">
+    <div className="flex flex-col gap-1 text-[12px]" data-testid="purchase-repaid">
       {states.map((p) => (
         <PurchaseLine key={p.memberId} p={p} ledger={ledger} t={t} />
       ))}
@@ -70,7 +70,7 @@ function PurchaseLine({ p, ledger, t }: { p: PurchaseState; ledger: HouseholdLed
   const waiting = waitingForPurchase(ledger, t, p, (id) => transactions[id]?.record, warsawNow().date.slice(0, 7))
   return (
     <div className="flex flex-col gap-0.5" data-testid="purchase-repaid-member" data-status={status}>
-      <span className={cx(status === 'open' || status === 'partial' ? 'text-accent' : 'text-muted')} data-testid="purchase-repaid-status">
+      <span className={cx(status === 'open' || status === 'partial' ? 'text-warn' : 'text-muted')} data-testid="purchase-repaid-status">
         {name}: {status === 'deposit' ? STATUS_TEXT.deposit : status === 'paid' ? `oddane ${plnText(paidAmount)} zł` : status === 'partial' ? `oddane ${plnText(paidAmount)} z ${plnText(total)} zł · do oddania ${plnText(rest)} zł` : `do oddania ${plnText(p.lent)} zł`}
       </span>
       {p.by.map((r, i) => (
@@ -91,7 +91,7 @@ function PurchaseLine({ p, ledger, t }: { p: PurchaseState; ledger: HouseholdLed
             <Popover buttonClassName="self-start text-accent hover:underline" width={340} testId="purchase-assign" panelTestId="purchase-assign-menu" label="Przypisz zwrot…">
               {(close) => (
                 <div className="flex flex-col gap-1 text-[12px]">
-                  <span className="text-[11px] text-muted">Pieniądze {name} czekające na przypisanie:</span>
+                  <span className="text-[12px] text-muted">Pieniądze {name} czekające na przypisanie:</span>
                   {waiting.map((u) => (
                     <button
                       key={u.txId}
@@ -108,7 +108,7 @@ function PurchaseLine({ p, ledger, t }: { p: PurchaseState; ledger: HouseholdLed
                         <span className="num">{plnText(u.amount)} zł</span>
                       </span>
                       {u.fromPriorIncome && (
-                        <span className="text-[10.5px] text-accent" data-testid="purchase-assign-prior-income">
+                        <span className="text-[12px] text-warn" data-testid="purchase-assign-prior-income">
                           z przychodu: {monthLabel(u.date.slice(0, 7))} – zmieni przychód zamkniętego miesiąca
                         </span>
                       )}
@@ -170,7 +170,7 @@ export function RepaymentPicker({ t, patch, before: given }: { t: Transaction; p
         const offers = match ? (match.sure ? [match.sure] : match.options) : []
         const who = memberName(share.memberId, members)
         return (
-          <div key={share.memberId} className="flex flex-col gap-0.5 text-[11.5px]" data-testid="repayment-member" data-member={who}>
+          <div key={share.memberId} className="flex flex-col gap-0.5 text-[12px]" data-testid="repayment-member" data-member={who}>
             <span className="text-muted">{explicit ? `${share.isReturn ? 'Zwrot do zakupu' : 'Za co oddaje'} ${who}:` : 'Pokrywa (inaczej od najstarszych):'}</span>
             {choices.length === 0 && <span className="text-dim">{who} nie ma zakupów do oddania.</span>}
             {choices.map((c) => (

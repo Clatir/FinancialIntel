@@ -32,7 +32,7 @@ function MergedNames() {
           {inactive > 0 && (
             <button
               type="button"
-              className="btn h-[22px]"
+              className="btn"
               title="Połączenia zrobione dawniej na nazwach z datą transakcji – nic już nie łączą"
               onClick={() => {
                 const undo = removeInactive()
@@ -46,7 +46,7 @@ function MergedNames() {
           {list.length > 1 && (
             <button
               type="button"
-              className="btn h-[22px]"
+              className="btn"
               onClick={() => {
                 const undo = unmergeAll()
                 if (undo) toast(`Rozłączono ${countLabel(list.length, 'nazwę', 'nazwy', 'nazw')} – każda wraca do własnej grupy.`, 'success', 6000, { label: 'Cofnij', run: undo })
@@ -59,11 +59,11 @@ function MergedNames() {
         </div>
       }
     >
-      <p className="mb-2 text-[11.5px] text-muted">
+      <p className="mb-2 text-[12px] text-muted">
         Nazwy, które przy imporcie połączyłeś jako jednego sprzedawcę albo jedną osobę („Podobne nazwy”, „Połącz nazwy”): jedna grupa i jedna reguła. Rozłączona nazwa
         wraca do własnej grupy (i do reguły, którą miała wcześniej).
       </p>
-      {list.length === 0 && <span className="text-[11.5px] text-dim">Brak połączonych nazw.</span>}
+      {list.length === 0 && <span className="text-[12px] text-dim">Brak połączonych nazw.</span>}
       <div className="flex flex-col" data-testid="aliases">
         {list.map(([key, a]) => (
           <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-line/60 py-[3px] text-[12px] last:border-b-0" data-testid="alias">
@@ -72,14 +72,14 @@ function MergedNames() {
               <span className="text-muted"> = {a.toLabel || a.to}</span>
               {inactiveAlias(a) && <span className="text-dim"> · nieaktywne (nazwa z datą transakcji, dawny format)</span>}
             </span>
-            <button type="button" className="btn btn-ghost h-[22px] px-1.5 text-[11px] hover:text-down" onClick={() => unmergeName(key)} data-testid="alias-unmerge">
+            <button type="button" className="btn btn-ghost px-1.5 text-[12px] hover:text-down" onClick={() => unmergeName(key)} data-testid="alias-unmerge">
               rozłącz
             </button>
           </div>
         ))}
       </div>
       {dismissed > 0 && (
-        <div className="mt-1.5 flex items-center gap-2 text-[11.5px] text-dim">
+        <div className="mt-1.5 flex items-center gap-2 text-[12px] text-dim">
           Pary oznaczone „To nie to samo”: {dismissed}
           <button type="button" className="text-muted hover:text-fg-strong hover:underline" onClick={clearDismissedSimilar} data-testid="similar-undismiss">
             pokazuj znowu
@@ -88,7 +88,7 @@ function MergedNames() {
       )}
       {/* The duplicates panel's „to nie duplikat” (N74): taken back here, as the similar names' pairs. */}
       {notDuplicates > 0 && (
-        <div className="mt-1 flex items-center gap-2 text-[11.5px] text-dim">
+        <div className="mt-1 flex items-center gap-2 text-[12px] text-dim">
           Pary oznaczone „to nie duplikat”: {notDuplicates}
           <button type="button" className="text-muted hover:text-fg-strong hover:underline" onClick={clearNotDuplicates} data-testid="duplicates-undismiss">
             pokazuj znowu
@@ -111,7 +111,7 @@ function BankFilesWatch() {
     <Panel title="Pliki z mBanku w Pobranych" actions={<MachineOnly />}>
       <div className="flex flex-col gap-1.5 text-[12px]">
         <Toggle checked={on} onChange={(bankFiles) => void setMachinePrefs({ bankFiles })} label="Szukaj nowych plików z mBanku w folderze Pobrane (na tym komputerze)" data-testid="settings-bank-files" />
-        <p className="text-[11.5px] text-dim">
+        <p className="text-[12px] text-dim">
           Także w folderze, z którego ostatnio wybrano plik importu. Nowy plik CSV z mBanku daje powiadomienie i przycisk „Importuj” na ekranie Import; po imporcie FI proponuje
           przeniesienie pliku do Kosza (zawiera numer konta i operacje). Pliki są tylko czytane, nic nie wychodzi z komputera.
         </p>
@@ -136,14 +136,14 @@ export function ImportTab() {
       <RecentImports />
       <MergedNames />
       <Panel title="Twoje nazwiska w banku">
-        <p className="mb-2 text-[11.5px] text-muted">
+        <p className="mb-2 text-[12px] text-muted">
           Przelew z albo na rachunek o takiej nazwie to przelew własny (nie koszt, nie przychód). Import dopisuje tu właściciela rachunku z pliku mBanku.
         </p>
         <div className="flex flex-col gap-1">
           {names.map((n) => (
             <div key={n} className="flex items-center gap-2 text-[12px]" data-testid="own-name">
               <span className="flex-1 text-fg-strong">{n}</span>
-              <button type="button" className="btn btn-ghost h-[22px] px-1.5 text-[11px] hover:text-down" onClick={() => setOwnNames(names.filter((x) => x !== n))}>
+              <button type="button" className="btn btn-ghost px-1.5 text-[12px] hover:text-down" onClick={() => setOwnNames(names.filter((x) => x !== n))}>
                 usuń
               </button>
             </div>
@@ -152,7 +152,7 @@ export function ImportTab() {
             <TextField className="w-[260px]" value={name} onChange={setName} placeholder="IMIĘ NAZWISKO jak w banku" maxLength={120} data-testid="own-name-input" />
             <button
               type="button"
-              className="btn h-[24px]"
+              className="btn"
               disabled={!name.trim() || names.some((n) => n.toLowerCase() === name.trim().toLowerCase())}
               onClick={() => {
                 setOwnNames([...names, name.trim()])

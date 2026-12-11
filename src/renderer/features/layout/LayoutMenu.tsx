@@ -52,13 +52,15 @@ export function LayoutMenu() {
   return (
     <Popover
       label={
-        <span className="flex items-center gap-1.5 text-[11.5px]">
-          <IconLayout size={13} /> Układ
-          {hidden.length > 0 && <span className="num text-accent">· {hidden.length} ukr.</span>}
+        <span className="flex items-center gap-1.5 text-[13px]">
+          <IconLayout size={16} />
+          <span className="sr-only">Układ</span>
+          {hidden.length > 0 && <span className="num">{hidden.length} ukr.</span>}
         </span>
       }
       title={`Układ strony „${label}”: panele do pokazania lub ukrycia, zapisane układy, układ domyślny`}
       active={hidden.length > 0}
+      buttonClassName="btn px-2"
       align="right"
       width={360}
       testId="layout-menu"
@@ -102,20 +104,20 @@ function LayoutMenuBody({
       <div className="flex items-baseline justify-between">
         <span className="label">Panele – {label}</span>
         {hidden.length > 0 && (
-          <button className="text-[11.5px] text-accent hover:underline" onClick={() => showAllPanels(page)} data-testid="layout-show-all">
+          <button className="text-[12px] text-accent hover:underline" onClick={() => showAllPanels(page)} data-testid="layout-show-all">
             Pokaż wszystkie
           </button>
         )}
       </div>
       {list.length ? (
-        <div className="flex max-h-[260px] flex-col overflow-y-auto border border-line">
+        <div className="flex max-h-[260px] flex-col overflow-y-auto rounded-lg border border-line">
           {list.map(({ name: n, present }) => {
             const shown = !hidden.includes(n)
             return (
               <label key={n} className="flex cursor-pointer items-center gap-2 border-b border-line/60 px-2 py-[3px] last:border-b-0 hover:bg-hover">
                 <input type="checkbox" checked={shown} onChange={() => showPanel(`${page}:${n}`, !shown)} data-testid="layout-panel" data-name={n} />
                 <span className={cx('min-w-0 flex-1 truncate', !shown && 'text-muted')}>{n}</span>
-                {!present && <span className="shrink-0 text-[10.5px] text-dim">nie na tym ekranie</span>}
+                {!present && <span className="shrink-0 text-[12px] text-dim">nie na tym ekranie</span>}
               </label>
             )
           })}
@@ -123,14 +125,14 @@ function LayoutMenuBody({
       ) : (
         <span className="text-muted">Na tej stronie nie ma paneli do ukrycia.</span>
       )}
-      <span className="text-[11px] text-dim">Ukryty panel znika, a pozostałe zajmują jego miejsce. Zwinięcie, wysokość i szerokość ustawisz na samym panelu.</span>
+      <span className="text-[12px] text-dim">Ukryty panel znika, a pozostałe zajmują jego miejsce. Zwinięcie, wysokość i szerokość ustawisz na samym panelu.</span>
 
       <div className="mt-1 border-t border-line pt-2">
         <span className="label">Zapisane układy tej strony</span>
-        <span className="ml-1 text-[11px] text-dim">(w folderze danych – na obu komputerach)</span>
+        <span className="ml-1 text-[12px] text-dim">(w folderze danych – na obu komputerach)</span>
       </div>
       {presets.length > 0 && (
-        <div className="flex flex-col border border-line" data-testid="layout-presets">
+        <div className="flex flex-col rounded-lg border border-line" data-testid="layout-presets">
           {presets.map((p) => {
             const active = samePageLayout(p, current)
             return (
@@ -145,7 +147,7 @@ function LayoutMenuBody({
                     }}
                   >
                     <input
-                      className="input h-[22px] min-w-0 flex-1 text-[12px]"
+                      className="input min-w-0 flex-1 text-[12px]"
                       value={renaming.draft}
                       maxLength={40}
                       autoFocus
@@ -153,7 +155,7 @@ function LayoutMenuBody({
                       onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setRenaming(null))}
                       aria-label="Nowa nazwa układu"
                     />
-                    <button type="submit" className="btn h-[22px] px-1.5" title="Zapisz nazwę">
+                    <button type="submit" className="btn px-1.5" title="Zapisz nazwę">
                       <IconCheck size={12} />
                     </button>
                   </form>
@@ -170,13 +172,13 @@ function LayoutMenuBody({
                     </button>
                     {!readOnly && (
                       <>
-                        <button className="btn btn-ghost h-[20px] px-1 text-[11px]" title="Zapisz w nim bieżący układ" onClick={() => overwritePreset(p)} disabled={active}>
+                        <button className="btn btn-ghost px-1 text-[12px]" title="Zapisz w nim bieżący układ" onClick={() => overwritePreset(p)} disabled={active}>
                           Nadpisz
                         </button>
-                        <button className="btn btn-ghost h-[20px] px-1 text-[11px]" title="Zmień nazwę" onClick={() => setRenaming({ id: p.id, draft: p.name })}>
+                        <button className="btn btn-ghost px-1 text-[12px]" title="Zmień nazwę" onClick={() => setRenaming({ id: p.id, draft: p.name })}>
                           Nazwa
                         </button>
-                        <button className="btn btn-ghost h-[20px] px-1 hover:text-down" title="Usuń układ" onClick={() => deletePreset(p)} data-testid="layout-preset-delete">
+                        <button className="btn btn-ghost px-1 hover:text-down" title="Usuń układ" onClick={() => deletePreset(p)} data-testid="layout-preset-delete">
                           <IconClose size={11} />
                         </button>
                       </>
@@ -189,7 +191,7 @@ function LayoutMenuBody({
         </div>
       )}
       {readOnly ? (
-        <span className="text-[11px] text-dim">Folder tylko do odczytu – nowych układów nie zapiszesz.</span>
+        <span className="text-[12px] text-dim">Folder tylko do odczytu – nowych układów nie zapiszesz.</span>
       ) : (
         <form
           className="flex items-center gap-1.5"
@@ -199,14 +201,14 @@ function LayoutMenuBody({
           }}
         >
           <input
-            className="input h-[24px] min-w-0 flex-1 text-[12px]"
+            className="input min-w-0 flex-1 text-[12px]"
             placeholder="Nazwa, np. Duży wykres"
             value={name}
             maxLength={40}
             onChange={(e) => setName(e.currentTarget.value)}
             data-testid="layout-preset-name"
           />
-          <button type="submit" className="btn h-[24px]" disabled={!name.trim()} data-testid="layout-preset-save">
+          <button type="submit" className="btn" disabled={!name.trim()} data-testid="layout-preset-save">
             Zapisz bieżący
           </button>
         </form>
@@ -214,7 +216,7 @@ function LayoutMenuBody({
 
       <div className="mt-1 flex flex-wrap gap-1.5 border-t border-line pt-2">
         <button
-          className="btn h-[24px]"
+          className="btn"
           disabled={isDefault}
           title={isDefault ? 'Ta strona ma już układ domyślny' : 'Pokaż wszystkie panele, rozwiń je, naturalne wysokości i szerokości'}
           onClick={() => applyPageLayout(page, null, `Przywrócono domyślny układ strony „${label}”.`)}
@@ -222,7 +224,7 @@ function LayoutMenuBody({
         >
           Domyślny układ tej strony
         </button>
-        <button className="btn h-[24px]" onClick={resetAllLayouts} data-testid="layout-reset-all">
+        <button className="btn" onClick={resetAllLayouts} data-testid="layout-reset-all">
           … wszystkich stron
         </button>
       </div>

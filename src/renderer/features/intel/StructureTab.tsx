@@ -1,6 +1,6 @@
 /**
- * Wywiad → „Struktura” (D106 pt 6): the wealth week by week with its drawdown and BOS / CHoCH (beside it the net worth –
- * F24), the fuel balance of the months (F25), the shields and the hull at each month's end (AP-31).
+ * Analizy → „Struktura” (D106 pt 6, D117): the wealth week by week with its drop from the peak and the new highs / changes of
+ * direction (beside it the net worth – F24), the balance of the months (F25), the buffer and the fund at each month's end (AP-31).
  */
 import { useState } from 'react'
 import type { FleetState } from '@shared/calc/fleet'
@@ -8,7 +8,7 @@ import { plnText } from '../../components/fields'
 import { Columns } from '../../components/layout'
 import { Empty, Panel, Segmented, cx } from '../../components/ui'
 import { plDate } from '../../lib/format'
-import { WealthChart } from './charts'
+import { WealthChart, markName } from './charts'
 import { CushionPanel } from './Cushion'
 import { FuelPanel } from './Fuel'
 import { useNetWorth, useWealth } from './wealth'
@@ -48,7 +48,7 @@ export function StructureTab({ fleet }: { fleet: FleetState }) {
   const maxDd = wealth.reduce((m, p) => Math.min(m, p.drawdown), 0)
   const lastNet = net.points.at(-1)
   const lastAccounts = accounts.points.at(-1)
-  const names = chosen === net ? { main: 'Siła floty netto', second: 'Na kontach' } : { main: 'Na kontach', second: 'Siła floty netto' }
+  const names = chosen === net ? { main: 'Rezerwy netto', second: 'Na kontach' } : { main: 'Na kontach', second: 'Rezerwy netto' }
   return (
     <Columns id="intel-structure" tracks={['minmax(460px,3fr)', 'minmax(360px,2fr)']} className="grid min-h-full items-start">
       <div className="flex min-w-0 flex-col">
@@ -70,25 +70,25 @@ export function StructureTab({ fleet }: { fleet: FleetState }) {
                     },
                     {
                       value: 'net',
-                      label: 'siła floty netto',
+                      label: 'rezerwy netto',
                       title: 'Konta + należności (domownicy, pożyczki udzielone) − dług (pożyczki wzięte, pieniądze domowników)'
                     }
                   ]}
                   aria-label="Linia majątku"
                 />
-                <span className="text-[11px] text-dim">struktura i drawdown liczone na wybranej linii, druga – przerywana</span>
+                <span className="text-[12px] text-dim">struktura i spadek od szczytu liczone na wybranej linii, druga – przerywana</span>
               </div>
               <div className="flex flex-wrap items-baseline gap-4">
                 <Fact label="Na kontach" value={lastAccounts ? zl(lastAccounts.value) : '—'} strong={chosen !== net} testId="intel-wealth-accounts" />
-                {lastNet && <Fact label="Siła floty netto" value={zl(lastNet.value)} strong={chosen === net} testId="intel-wealth-net" />}
+                {lastNet && <Fact label="Rezerwy netto" value={zl(lastNet.value)} strong={chosen === net} testId="intel-wealth-net" />}
                 <Fact label="Szczyt" value={zl(peak)} />
-                <Fact label="Największy drawdown" value={zl(maxDd)} />
-                <Fact label="Struktura" value={structure.trend === 'up' ? 'bullish – wyższe szczyty' : structure.trend === 'down' ? 'bearish – niższe dołki' : 'bez struktury'} testId="intel-trend" />
+                <Fact label="Największy spadek od szczytu" value={zl(maxDd)} />
+                <Fact label="Struktura" value={structure.trend === 'up' ? 'wzrostowa – wyższe szczyty' : structure.trend === 'down' ? 'spadkowa – niższe dołki' : 'bez struktury'} testId="intel-trend" />
               </div>
               <WealthChart points={wealth} marks={structure.marks} net={second} legend={names} />
-              <span className="text-[11px] text-dim">
-                Na kontach – suma sald kont budżetu na koniec każdego tygodnia, z pieniędzmi pożyczonymi i depozytem domowników. Siła floty netto – do tego należności (domownicy, pożyczki udzielone) minus dług (pożyczki wzięte, pieniądze domowników
-                na kontach): wzięta pożyczka jej nie podnosi. BOS – przebicie ostatniego swingu zgodnie z trendem, CHoCH – pierwsze przebicie przeciw trendowi (zmiana charakteru). Pod spodem drawdown od szczytu.
+              <span className="text-[12px] text-dim">
+                Na kontach – suma sald kont budżetu na koniec każdego tygodnia, z pieniędzmi pożyczonymi i depozytem domowników. Rezerwy netto – do tego należności (domownicy, pożyczki udzielone) minus dług (pożyczki wzięte, pieniądze domowników
+                na kontach): wzięta pożyczka jej nie podnosi. Nowy szczyt (albo dołek) – przebicie ostatniego szczytu zgodnie z trendem, zmiana kierunku – pierwsze przebicie przeciw trendowi. Pod spodem spadek od szczytu.
               </span>
               {structure.marks.length > 0 && (
                 <div className="flex flex-col" data-testid="intel-marks">
@@ -96,8 +96,8 @@ export function StructureTab({ fleet }: { fleet: FleetState }) {
                     .slice(-5)
                     .reverse()
                     .map((m) => (
-                      <span key={m.date + m.kind} className="text-[11.5px]">
-                        <span className="num text-dim">{plDate(m.date)}</span> <span className={m.kind === 'choch' ? 'text-accent' : 'text-fg-strong'}>{m.kind === 'choch' ? 'CHoCH' : 'BOS'}</span> {m.direction === 'up' ? 'w górę' : 'w dół'} – poziom{' '}
+                      <span key={m.date + m.kind} className="text-[12px]">
+                        <span className="num text-dim">{plDate(m.date)}</span> <span className={m.kind === 'choch' ? 'text-accent' : 'text-fg-strong'}>{markName(m)}</span>{m.kind === 'choch' ? (m.direction === 'up' ? ' w górę' : ' w dół') : ''} – poziom{' '}
                         {zl(m.level)}
                       </span>
                     ))}

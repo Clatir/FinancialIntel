@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
+import { CompactContext, cx } from '../../components/ui'
 import { warsawNow } from '@shared/calc/dates'
 import { eveningAt, eveningState, eveningText } from '@shared/notify'
 import { listOf, useData, useFolderLocked } from '../../store/data'
@@ -16,6 +17,8 @@ const NO_DAYS: Record<string, string> = {}
  */
 export function EveningReport() {
   const minute = useMinute()
+  // The phone's cards sit 16 px from the edges (T766): the desktop's 32 px gutter only on the computer.
+  const gutter = useContext(CompactContext) ? 'mx-0' : 'mx-8'
   const eveningTime = useMachine((s) => s.prefs.notify.eveningTime)
   const quietFrom = useData((s) => s.fi?.settings.orders.quietHours.from)
   const quietTo = useData((s) => s.fi?.settings.orders.quietHours.to)
@@ -35,15 +38,15 @@ export function EveningReport() {
   if ((state.done || isSnoozed) && !forceOpen) {
     if (!isNoSpend && !isSnoozed) return null
     return (
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-hover px-3 py-1 text-[11px] text-muted" data-testid="evening-closed">
+      <div className={cx(gutter, 'mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-line bg-selected px-4 py-1.5 text-[13px] text-muted')} data-testid="evening-closed">
         <span>
           {isNoSpend
-            ? 'Raport wachty zamknięty („Dziś bez wydatków”)'
-            : `Raport wachty odłożony do ${state.snooze?.until}`}
+            ? 'Wieczorne dopisanie zamknięte („Dziś bez wydatków”)'
+            : `Wieczorne dopisanie odłożone do ${state.snooze?.until}`}
         </span>
         <span className="flex-1" />
         <button
-          className="btn btn-ghost h-[20px] px-2 text-[11px]"
+          className="btn btn-ghost px-2"
           disabled={locked}
           onClick={() => {
             reopenEvening()
@@ -52,21 +55,21 @@ export function EveningReport() {
           }}
           data-testid="watch-reopen"
         >
-          Wznów raport wachty
+          Wznów wieczorne dopisanie
         </button>
       </div>
     )
   }
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-accent/40 bg-accent-soft px-3 py-1.5 text-[12px]" data-testid="evening-report">
-      <span className="text-fg-strong">Raport wachty dnia</span>
+    <div className={cx(gutter, 'mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-line bg-tint px-4 py-1.5 text-[13px]')} data-testid="evening-report">
+      <span className="text-fg-strong">Wieczorne dopisanie</span>
       <span className="text-muted">{eveningText(state.written)}</span>
       <span className="flex-1" />
-      <button className="btn h-[22px]" onClick={() => void api.quickOpen()} data-testid="evening-quick">
+      <button className="btn" onClick={() => void api.quickOpen()} data-testid="evening-quick">
         Dopisz
       </button>
       <button
-        className="btn h-[22px]"
+        className="btn"
         disabled={locked}
         onClick={() => {
           setForceOpen(false)
@@ -77,7 +80,7 @@ export function EveningReport() {
         Dziś bez wydatków
       </button>
       <button
-        className="btn btn-ghost h-[22px]"
+        className="btn btn-ghost"
         onClick={() => {
           setForceOpen(false)
           snoozeEvening()

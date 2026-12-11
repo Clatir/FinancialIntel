@@ -33,7 +33,7 @@ test('meldunki do rozpatrzenia (1.6.0, F6): licznik w menu, wydatek bez kategori
     await expect(nav).toHaveAttribute('data-badge', '2')
     await page.keyboard.press('Control+Shift+M')
     await expect(page.getByTestId('page-inbox')).toBeVisible()
-    await expect(page.getByTestId('inbox-count')).toHaveText('2 meldunki')
+    await expect(page.getByTestId('inbox-count')).toHaveText('2 powiadomienia')
     const item = (kind: string) => page.locator(`[data-testid="inbox-item"][data-kind="${kind}"]`)
     await expect(page.getByTestId('inbox-item')).toHaveCount(2)
     await expect(item('uncategorized')).toContainText('1 wydatek bez kategorii od')
@@ -62,7 +62,7 @@ test('meldunki do rozpatrzenia (1.6.0, F6): licznik w menu, wydatek bez kategori
     await expect(nav).not.toHaveAttribute('data-badge')
     // Esc: back from Ustawienia to the inbox, now without reports.
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('page-inbox')).toContainText('Brak meldunków')
+    await expect(page.getByTestId('page-inbox')).toContainText('Brak powiadomień')
     expect(errors).toEqual([])
   } finally {
     await app.close()

@@ -10,21 +10,19 @@ body {
 }
 
 /*
- * The dimmed and the muted texts (X-6, T695): the instructions under the panels („Wpisz saldo…”, „Dotknij…”), the dates
- * of Operacje – read on a phone in daylight. The computer's „Wyższy kontrast” colours (T259) are the phone's own: at least
- * 4.5 : 1 on the background, the panel, the raised and the hovered surfaces; the order fg > muted > dim stays.
+ * The dimmed and the muted texts (X-6, T695) need no colours of the phone's own since 6a (W1, T741): the tokens of both
+ * modes are at least 4.5 : 1 on every surface (`tests/unit/w1-theme.test.ts`).
  */
-html[data-phone] {
-  --color-muted: #9aa3ad;
-  --color-dim: #8a939e;
-}
 
-/* The notch and the home indicator: the bars stay out of them. */
+/* The notch and the home indicator: the bars stay out of them (the sides too – a phone turned, an iPad). */
 .phone-safe {
   padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
+/* The bar over the screen (6a, T764): 44 pt, as iOS's own; the large title is the screen's. */
 .phone-top {
-  min-height: 46px;
+  min-height: 44px;
 }
 .phone-bottom {
   height: calc(54px + env(safe-area-inset-bottom));
@@ -33,6 +31,8 @@ html[data-phone] {
 .phone-sheet {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /*
@@ -51,10 +51,16 @@ html[data-phone] {
   right: min(0px, calc((100% - 44px) / 2));
 }
 
-/* The panels of the computers in one column: full width, no side borders. */
-[data-testid='phone-shell'] main section {
-  border-left: 0;
-  border-right: 0;
+/*
+ * The panels of the computers in one column as 6a's cards (W5, T766): a surface with a 1 px line all round and an 8 px radius,
+ * 16 px from the screen's edges and 16 px under each other – also across the stacked columns of a page (`Columns` on the phone
+ * is a column of columns), so the spacing is each card's own bottom margin, never the computer's 24 px between siblings.
+ */
+html[data-phone] main [data-panel]:not([hidden]) {
+  margin: 0 16px 16px;
+}
+html[data-phone] main [data-panel]:not([hidden]) ~ [data-panel]:not([hidden]) {
+  margin-top: 0;
 }
 
 /*
@@ -245,7 +251,11 @@ html[data-phone] select {
   -webkit-appearance: none;
   appearance: none;
   padding-right: 24px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa0a8' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235C655E' stroke-width='1.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
+}
+/* The arrow in the muted text's colour of the mode (an image takes no variable). */
+html[data-phone][data-theme='dark'] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239DA79F' stroke-width='1.5'/%3E%3C/svg%3E");
 }

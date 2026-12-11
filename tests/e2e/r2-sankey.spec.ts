@@ -43,7 +43,14 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+0')
-    await page.getByRole('radio', { name: 'Debriefing' }).click()
+    // The whole labels need the room of a 1280 px window; the Windows CI's screen is 1024 px wide (a narrower one cuts the
+    // names to „Mies…”, as designed – T777): the page drawn at 75 % has at least 1280 px of it (1008 px of page there).
+    const narrow = await page.evaluate('window.innerWidth < 1280')
+    if (narrow) {
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(0.75))
+      await expect.poll(() => page.evaluate('window.innerWidth')).toBeGreaterThanOrEqual(1280)
+    }
+    await page.getByRole('radio', { name: 'Podsumowanie miesiąca' }).click()
     await expect(page.getByTestId('reports-debrief-month')).toHaveValue(last)
     await expect(page.getByTestId('reports-debrief-month-note')).toHaveAttribute('data-state', 'last-closed')
     await expect(page.getByTestId('reports-debrief-month-note')).toHaveText('ostatni zamknięty miesiąc')
@@ -57,35 +64,35 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
     await expect(label(`cat:${FOOD}`)).toHaveText('Jedzenie · 600,00 zł')
     await expect(label(`cat:${AUTO}`)).toHaveText('Auto · 400,00 zł')
     await expect(label('cat:none')).toHaveText('Bez kategorii · 50,00 zł')
-    await expect(label('ship')).toHaveText('Dołożone do okrętu · 3 950,00 zł')
+    await expect(label('ship')).toHaveText('Nadwyżka miesiąca · 3 950,00 zł')
     await expect(sankey.getByTestId('reports-sankey-heading')).toHaveText(['Koperty codzienne · 650,00 zł', 'Koperty planowe · 400,00 zł'])
     // The tooltip: the amount and its percent of the chart, plus the work node's transaction details.
     await sankey.locator('[data-testid="reports-sankey-node"][data-id="work"]').hover()
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Przychody z pracy')
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Firma · 5 000,00 zł')
     await sankey.locator('[data-testid="reports-sankey-link"][data-from="month"][data-to="ship"]').hover()
-    await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Miesiąc → Dołożone do okrętu')
+    await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Miesiąc → Nadwyżka miesiąca')
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('3 950,00 zł · 79,0% wszystkich przepływów na wykresie')
 
     // Ctrl+$: the amounts hidden, the bars as they were.
     const bar = sankey.locator('[data-testid="reports-sankey-node"][data-id="ship"]')
     const height = await bar.getAttribute('height')
     await page.keyboard.press('Control+Shift+Digit4')
-    await expect(label('ship')).toHaveText('Dołożone do okrętu · ••• zł')
+    await expect(label('ship')).toHaveText('Nadwyżka miesiąca · ••• zł')
     expect(await bar.getAttribute('height')).toBe(height)
     await sankey.locator('[data-testid="reports-sankey-node"][data-id="work"]').hover()
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Firma · ••• zł')
     await page.keyboard.press('Control+Shift+Digit4')
-    await expect(label('ship')).toHaveText('Dołożone do okrętu · 3 950,00 zł')
+    await expect(label('ship')).toHaveText('Nadwyżka miesiąca · 3 950,00 zł')
 
     // The salary through the energy: 3 000 − 1 050 spent = 1 950 zł left (the loot).
-    await sankey.getByRole('radio', { name: 'Pensja i energia' }).click()
+    await sankey.getByRole('radio', { name: 'Pensja i budżet miesiąca' }).click()
     await expect(sankey).toHaveAttribute('data-view', 'energy')
     await expect(label('salary')).toHaveText('Pensja od siebie · 3 000,00 zł')
     // A long name is cut to the chart's width (Windows CI's 1024×768 screen cuts this one) – its amount never (T491, D73).
     // A pattern is not whitespace-normalised like a string: the amount's thousands are apart by a no-break space.
-    await expect(label('used')).toHaveText(/^Wydane\s\(z\senergii(?:\si\sponad\snią\)|.*…)\s·\s1\s050,00\szł$/)
-    await expect(label('left')).toHaveText('Zostało – łupy · 1 950,00 zł')
+    await expect(label('used')).toHaveText(/^Wydane\s\(z\sbudżetu(?:\si\sponad\snim\)|.*…)\s·\s1\s050,00\szł$/)
+    await expect(label('left')).toHaveText('Zostało – nadwyżka · 1 950,00 zł')
 
     // The PDF draws it too (the debriefing's file).
     const pdf = join(out, 'debriefing.pdf')
@@ -106,7 +113,7 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
 
     // Plan miesiąca also shows the analyzed month in the Sankey header, and Debriefing remembers the selected month in the session.
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-prev').click()
+    await page.getByTestId('header-month-prev').click()
     const monthSankey = page.getByTestId('month-plan-sankey').getByTestId('reports-sankey')
     await expect(monthSankey.getByTestId('reports-sankey-title')).toHaveText(`Skąd i dokąd – ${monthLabel(last)}`)
     await page.keyboard.press('Control+0')

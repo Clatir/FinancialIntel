@@ -5,10 +5,10 @@
  * „Zaznacz” ticks with a tap: the ticked in one line under the list, the computer's bar of changes in a sheet from the
  * bottom (T311, X-1 – D112 Q8); the saved views in the filters' sheet; the visible list's export goes to iOS's sharing.
  */
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { addMonths, warsawNow } from '@shared/calc/dates'
-import { MARK_LABEL, OPERATION_MARKS, amountTone, marksOf, matchesFilter, narrows, noNarrowing, sortOperations, sumOperations, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
+import { MARK_LABEL, OPERATION_MARKS, amountTone, inPeriod, isUncategorized, marksOf, matchesFilter, narrows, noNarrowing, sortOperations, sumOperations, type OperationsFilter } from '@shared/operationsView'
 import type { Transaction } from '@shared/schema'
 import { foreignText } from '@shared/foreign'
 import { listOf, useData } from '@renderer/store/data'
@@ -18,7 +18,10 @@ import { plnText, signedPln } from '@renderer/components/fields'
 import { Empty, cx } from '@renderer/components/ui'
 import { Modal } from '@renderer/components/Modal'
 import { useFocusTrap } from '@renderer/components/trap'
-import { monthLabel, periodLabel } from '@renderer/lib/format'
+import { periodLabel } from '@renderer/lib/format'
+import { AMOUNT_TONE_CLASS } from '@renderer/lib/amountTone'
+import { CompactTitle } from '@renderer/components/PageHeader'
+import { IconBack, IconNext, IconSearch } from '@renderer/components/icons'
 import { useMarkFlags } from '@renderer/features/sensors/state'
 import { useMembers } from '@renderer/features/household/actions'
 import { OperationEditor } from '@renderer/features/operations/OperationEditor'
@@ -29,9 +32,13 @@ import { operationRowText } from '@renderer/features/operations/rowText'
 import { useAccounts, useCategories } from '@renderer/features/operations/pickers'
 import { EveningReport } from '@renderer/features/evening/EveningReport'
 import { clearTicked, followCurrentMonth, newOperation, resetFilter, selectOperation, setFilter, showStoredFilter, tickOperations, useOperationsUi } from '@renderer/features/operations/state'
+import { dayEdges, dayHeading, type DayEdge } from './opsDays'
 
 const CARD = 58
-const TONE = { up: 'text-up', plain: 'text-fg-strong', muted: 'text-muted', accent: 'text-accent' } as const
+/** A day's header over its first row and the room after its card's last one (6a, T768). */
+const DAY_HEAD = 32
+const DAY_GAP = 12
+const TONE = AMOUNT_TONE_CLASS
 
 const toggle = <T,>(list: readonly T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
@@ -94,23 +101,35 @@ function OperationsList() {
     )
   }, [all, deferred, cats, accounts, fi, drafts, flags])
   const sums = useMemo(() => sumOperations(rows), [rows])
+  // „Do uzupełnienia” (6a): the expenses of the period without a category – the computer's count and switch (the mark of the
+  // filter „bez kategorii”, N50), whatever the other filters say.
+  const period = deferred.period
+  const toComplete = useMemo(() => all.filter((t) => !drafts[t.id] && inPeriod(t.date, period) && isUncategorized(t)).length, [all, drafts, period])
+  // 6a (T768): grouped by days while the list goes by the date – the header in the first row of its day.
+  const today = warsawNow(new Date(minute)).date
+  const grouped = deferred.sort === 'date'
+  const edges = useMemo(() => dayEdges(rows, grouped), [rows, grouped])
   const scrollRef = useRef<HTMLDivElement>(null)
-  // The month, the sums, „Zaznacz” and the evening's report scroll away with the list (X-5, T696): the cards start below
-  // them in the same scroll – the virtual list counts from there.
+  // The title, the month, the figures, „Zaznacz” and the evening's report scroll away with the list (X-5, T696; 6a – T768),
+  // the search stays at the top (sticky): the cards start below them in the same scroll – the virtual list counts from there.
+  const topRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [listTop, setListTop] = useState(0)
   useLayoutEffect(() => {
-    const head = headRef.current
-    if (!head) return
-    const measure = () => setListTop(listRef.current?.offsetTop ?? head.offsetHeight)
+    const parts = [topRef.current, searchRef.current, headRef.current].filter((el): el is HTMLDivElement => !!el)
+    const measure = () => setListTop(listRef.current?.offsetTop ?? 0)
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(measure)
-    watch.observe(head)
+    for (const el of parts) watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => CARD, overscan: 12, scrollMargin: listTop })
+  const sizeOf = (i: number) => CARD + (edges[i]?.head ? DAY_HEAD : 0) + (edges[i]?.last ? DAY_GAP : 0)
+  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: sizeOf, overscan: 12, scrollMargin: listTop })
+  // The rows' sizes follow the days (a header, a card's end): measured again when the grouping changes.
+  useLayoutEffect(() => virtualizer.measure(), [edges, virtualizer])
   const [filters, setFilters] = useState(false)
   // Ticking (F11 on the phone): a tap ticks instead of opening; the computer's bar of changes under the list.
   const [picking, setPicking] = useState(false)
@@ -126,51 +145,72 @@ function OperationsList() {
   const view = deferred.accounts.length === 1 ? deferred.accounts[0]! : null
   const month = filter.period.kind === 'month' ? filter.period.month : null
   const active = filter.accounts.length + filter.categories.length + filter.marks.length + (otherFilters(filter) ? 1 : 0)
+  const completing = filter.marks.includes('uncategorized')
+  const showToComplete = () => setFilter({ marks: completing ? filter.marks : [...filter.marks, 'uncategorized'] })
+  const showAll = () => setFilter({ marks: filter.marks.filter((m) => m !== 'uncategorized') })
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-operations">
-      {/* The search, the filters and „+ Nowa” stay over the list; the rest of the header scrolls with it (X-5). */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-2" data-testid="operations-head">
-        <input
-          type="search"
-          className="input h-[36px] min-w-0 flex-1 text-[14px]"
-          placeholder="Szukaj: nazwa, notatka, kwota, #tag"
-          value={filter.query}
-          onChange={(e) => setFilter({ query: e.target.value })}
-          data-testid="operations-search"
-        />
-        <button className={cx('btn h-[36px] px-3 text-[13px]', active > 0 && 'border-accent/60 text-accent')} onClick={() => setFilters(true)} data-testid="phone-operations-filters">
-          Filtry{active ? ` · ${active}` : ''}
-        </button>
-        <button className="btn btn-accent h-[36px] px-3 text-[13px]" onClick={() => newOperation()} data-testid="operation-new">
-          + Nowa
-        </button>
-      </div>
       <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto" data-testid="operations-list">
+        <div ref={topRef}>
+          <CompactTitle title="Operacje" />
+          {/* The month under the title (6a: „Grudzień 2026”), its arrows a finger's size. */}
+          <div className="-mt-2 flex items-center gap-1 px-2 pb-2" data-testid="operations-tools-month">
+            <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent active:bg-hover" aria-label="Poprzedni miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, -1) } })} data-testid="operations-prev-month">
+              <IconBack size={20} strokeWidth={1.2} />
+            </button>
+            <button type="button" className="min-w-0 flex-1 truncate rounded-lg px-2 text-center text-[16px] font-semibold text-fg-strong active:bg-hover" onClick={() => setFilter({ period: month ? { kind: 'all' } : { kind: 'month', month: warsawNow().month } })} data-testid="operations-period" title="Cała historia albo bieżący miesiąc">
+              {capitalized(periodLabel(filter.period))}
+            </button>
+            <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent active:bg-hover" aria-label="Następny miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, 1) } })} data-testid="operations-next-month">
+              <IconNext size={20} strokeWidth={1.2} />
+            </button>
+          </div>
+        </div>
+        {/* The search, the filters and „+ Nowa” stay at the top of the list (X-5): sticky in its scroll, over the cards. */}
+        <div ref={searchRef} className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-4 py-2" data-testid="operations-head">
+          <span className="relative min-w-0 flex-1">
+            <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              className="input h-[40px] w-full bg-side pl-9 text-[14px]"
+              placeholder="Szukaj: nazwa, notatka, kwota, #tag"
+              value={filter.query}
+              onChange={(e) => setFilter({ query: e.target.value })}
+              data-testid="operations-search"
+            />
+          </span>
+          <button className={cx('btn h-[36px] px-3 text-[13px]', active > 0 && 'border-accent/60 text-accent')} onClick={() => setFilters(true)} data-testid="phone-operations-filters">
+            Filtry{active ? ` · ${active}` : ''}
+          </button>
+          <button className="btn btn-accent h-[36px] px-3 text-[13px]" onClick={() => newOperation()} data-testid="operation-new">
+            + Nowa
+          </button>
+        </div>
         <div ref={headRef}>
-          <div className="flex flex-col gap-2 border-b border-line bg-panel px-3 py-2" data-testid="operations-tools">
-            <div className="flex items-center gap-2">
-              <button className="btn btn-ghost h-[32px] w-[40px] text-[16px]" aria-label="Poprzedni miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, -1) } })} data-testid="operations-prev-month">
-                ‹
+          <div className="flex flex-col gap-3 px-4 pt-1 pb-3" data-testid="operations-tools">
+            {/* The switch of 6a (the computer's): all, or the expenses without a category only. */}
+            <div role="group" aria-label="Pokaż" className="grid grid-cols-2 gap-0.5 rounded-lg border border-line bg-side p-0.5" data-testid="operations-complete-switch">
+              <button type="button" aria-pressed={!completing} className={cx('rounded-md px-2 text-[14px]', !completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg')} onClick={showAll} data-testid="operations-show-all">
+                Wszystkie
               </button>
-              <button className="btn h-[32px] min-w-0 flex-1 justify-center text-[13px]" onClick={() => setFilter({ period: month ? { kind: 'all' } : { kind: 'month', month: warsawNow().month } })} data-testid="operations-period" title="Cała historia albo bieżący miesiąc">
-                {periodLabel(filter.period)}
-              </button>
-              <button className="btn btn-ghost h-[32px] w-[40px] text-[16px]" aria-label="Następny miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month ?? warsawNow().month, 1) } })} data-testid="operations-next-month">
-                ›
+              <button type="button" aria-pressed={completing} className={cx('rounded-md px-2 text-[14px]', completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg')} onClick={showToComplete} data-testid="operations-show-complete">
+                Do uzupełnienia ({toComplete})
               </button>
             </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] text-muted" data-testid="operations-sums">
-              <span>
-                Operacje <span className="num text-fg-strong">{rows.length}</span>
-              </span>
-              <span>
-                Wpływy <span className="num text-up">{signedPln(sums.inflow)} zł</span>
-              </span>
-              <span>
-                Wydatki <span className="num text-fg-strong" data-testid="operations-outflow">{plnText(-sums.outflow)} zł</span>
-              </span>
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-2 px-1" data-testid="operations-sums">
+              <Figure label="Wpływy">
+                <span className="num text-up">{signedPln(sums.inflow)} zł</span>
+              </Figure>
+              <Figure label="Wydatki">
+                <span className="num text-fg-strong" data-testid="operations-outflow">
+                  {plnText(-sums.outflow)} zł
+                </span>
+              </Figure>
+              <Figure label="Operacje">
+                <span className="num text-fg-strong">{rows.length}</span>
+              </Figure>
               {shown && (
-                <button className="text-accent underline-offset-2 hover:underline" onClick={showStoredFilter} data-testid="operations-stored-filter">
+                <button className="self-end text-[13px] text-accent underline-offset-2 hover:underline" onClick={showStoredFilter} data-testid="operations-stored-filter">
                   mój filtr
                 </button>
               )}
@@ -203,7 +243,8 @@ function OperationsList() {
             <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
               {virtualizer.getVirtualItems().map((v) => {
                 const t = rows[v.index] as Transaction
-                return <Card key={t.id} t={t} top={v.start - listTop} view={view} picking={picking} />
+                const edge = edges[v.index] ?? { head: null, last: false }
+                return <Card key={t.id} t={t} top={v.start - listTop} size={v.size} first={v.index === 0 || !!edge.head} edge={edge} grouped={grouped} today={today} view={view} picking={picking} />
               })}
             </div>
           )}
@@ -214,6 +255,18 @@ function OperationsList() {
     </div>
   )
 }
+
+/** A figure of the list (6a): its name over its value. */
+function Figure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="text-[13px] text-muted">{label}</span>
+      <span className="text-[16px] font-semibold">{children}</span>
+    </span>
+  )
+}
+
+const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
  * X-1 (D112 Q8, T689): the ticked under the list in one line – their count and sum, „Zmień…”; the computer's bar of changes
@@ -251,7 +304,12 @@ function TickedBar({ visible }: { visible: readonly Transaction[] }) {
   )
 }
 
-function Card({ t, top, view, picking }: { t: Transaction; top: number; view: string | null; picking: boolean }) {
+/**
+ * A row of the list in its day's card (6a, T768): the name over the category and the account; the amount at the right (an
+ * inflow in the accent), the hour under it. The first row of a day carries its header, the last one closes the card; not
+ * grouped (a list by the amount or the name) – one card, the day with the hour under the amount.
+ */
+function Card({ t, top, size, first, edge, grouped, today, view, picking }: { t: Transaction; top: number; size: number; first: boolean; edge: DayEdge; grouped: boolean; today: string; view: string | null; picking: boolean }) {
   const ticked = useOperationsUi((s) => !!s.ticked[t.id])
   const cats = useCategories()
   const accounts = useAccounts()
@@ -266,39 +324,57 @@ function Card({ t, top, view, picking }: { t: Transaction; top: number; view: st
   const { name, shown: what, uncategorized, account, amount } = operationRowText(t, { categories: cats, accounts, members, view, loans })
   const tone = amountTone(t)
   const shownMarks = marks.filter((m) => m === 'impulse' || m === 'anomaly' || m === 'awaiting' || m === 'pending' || m === 'owed')
+  const day = `${t.date.slice(8, 10)}.${t.date.slice(5, 7)}`
   return (
-    <button
-      type="button"
-      onClick={() => (picking ? !draft && tickOperations([t.id], !ticked) : selectOperation(t.id))}
-      className={cx('absolute left-0 flex w-full items-center gap-3 border-b border-line/70 px-3 text-left active:bg-hover', ticked && 'bg-accent-soft')}
-      style={{ top, height: CARD }}
-      data-testid="operation-row"
-      data-key={t.id}
-      data-ticked={ticked ? '1' : undefined}
-    >
-      {picking && <input type="checkbox" readOnly tabIndex={-1} checked={ticked} disabled={draft} className="pointer-events-none h-[18px] w-[18px] shrink-0" aria-hidden data-testid="operation-tick" />}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cx('truncate text-[14px]', draft ? 'text-accent' : 'text-fg-strong')}>{draft ? 'nowa operacja' : name}</span>
-        <span className="truncate text-[11.5px] text-muted">
-          <span className={cx(uncategorized && 'text-accent')}>{what}</span> · {account}
-          {/* AP-48: the amount in its currency (information). */}
-          {t.foreign && <span data-testid="operation-row-foreign"> · {foreignText(t.foreign, plnText)}</span>}
-          {shownMarks.map((m) => (
-            <span key={m} className="text-accent">
-              {' '}
-              · {MARK_LABEL[m]}
+    <div className="absolute left-0 w-full px-4" style={{ top, height: size }}>
+      {edge.head && (
+        <div className="flex h-[32px] items-end px-1 pb-2 text-[13px] text-muted" data-testid="operations-day" data-day={edge.head}>
+          {dayHeading(edge.head, today)}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => (picking ? !draft && tickOperations([t.id], !ticked) : selectOperation(t.id))}
+        className={cx(
+          'flex w-full items-stretch border-x border-line text-left active:bg-hover',
+          ticked ? 'bg-accent-soft' : 'bg-panel',
+          first && 'rounded-t-lg border-t',
+          edge.last && 'rounded-b-lg border-b'
+        )}
+        style={{ height: CARD }}
+        data-testid="operation-row"
+        data-key={t.id}
+        data-ticked={ticked ? '1' : undefined}
+      >
+        {/* The line between the rows of a card starts at the text (6a), not at the card's edge. */}
+        <span className={cx('ml-4 flex min-w-0 flex-1 items-center gap-3 pr-4', !first && 'border-t border-line')}>
+          {picking && <input type="checkbox" readOnly tabIndex={-1} checked={ticked} disabled={draft} className="pointer-events-none h-[18px] w-[18px] shrink-0" aria-hidden data-testid="operation-tick" />}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className={cx('truncate text-[16px]', draft ? 'text-accent' : 'text-fg-strong')}>{draft ? 'nowa operacja' : name}</span>
+            <span className="truncate text-[13px] text-muted">
+              <span className={cx(uncategorized && 'font-semibold text-accent')}>{what}</span> · {account}
+              {/* AP-48: the amount in its currency (information). */}
+              {t.foreign && <span data-testid="operation-row-foreign"> · {foreignText(t.foreign, plnText)}</span>}
+              {shownMarks.map((m) => (
+                <span key={m} className="text-accent">
+                  {' '}
+                  · {MARK_LABEL[m]}
+                </span>
+              ))}
             </span>
-          ))}
+          </span>
+          <span className="flex shrink-0 flex-col items-end gap-0.5">
+            <span className={cx('num text-[16px]', TONE[tone])}>{signedPln(amount)} zł</span>
+            {/* The hour (the day is the header's); a list not by the date – the day too. A long category never hides it. */}
+            {(!grouped || t.time) && (
+              <span className="num text-[12px] text-muted">
+                {grouped ? t.time : `${day}${t.time ? ` ${t.time}` : ''}`}
+              </span>
+            )}
+          </span>
         </span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-0.5">
-        <span className={cx('num text-[14px]', TONE[tone])}>{signedPln(amount)} zł</span>
-        <span className="num text-[11px] text-dim">
-          {t.date.slice(8, 10)}.{t.date.slice(5, 7)}
-          {t.time ? ` ${t.time}` : ''}
-        </span>
-      </span>
-    </button>
+      </button>
+    </div>
   )
 }
 
@@ -324,7 +400,7 @@ function FiltersSheet({ onClose }: { onClose: () => void }) {
   return (
     <div ref={box} tabIndex={-1} className="phone-sheet fixed inset-0 z-40 flex flex-col bg-bg outline-none" role="dialog" aria-modal aria-labelledby="phone-filters-title" data-testid="phone-filters">
       <div className="flex h-[48px] shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
-        <span id="phone-filters-title" className="flex-1 text-[15px] font-medium text-fg-strong">
+        <span id="phone-filters-title" className="flex-1 text-[15px] font-semibold text-fg-strong">
           Filtry operacji
         </span>
         <button

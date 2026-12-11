@@ -39,7 +39,7 @@ export function AccountsTab() {
         title="Konta budżetu"
         actions={
           <button
-            className="btn h-[22px]"
+            className="btn"
             onClick={() =>
               tap('account-add', () => {
                 let name = 'Nowe konto'
@@ -53,8 +53,8 @@ export function AccountsTab() {
           </button>
         }
       >
-        <p className="mb-2 text-[11.5px] text-muted">
-          Pieniądze tych kont tworzą warstwy okrętu. Konto tradingowe XTB nie należy do budżetu (prowadzi je ICT Trade Journal); Portfel XTB z kartą – tak.
+        <p className="mb-2 text-[12px] text-muted">
+          Pieniądze tych kont tworzą warstwy budżetu. Konto tradingowe XTB nie należy do budżetu (prowadzi je ICT Trade Journal); Portfel XTB z kartą – tak.
           Gotówka: pieniądze oddane gotówką (np. przez domowników) wpisz jako wpływ na konto „Gotówka”, a wydatki z nich – szybkim wpisem z tym kontem.
           Wypłata z bankomatu to nadal wydatek „Gotówka” (albo przelew własny na konto „Gotówka”, jeśli wolisz wpisywać każdy wydatek z portfela).
         </p>
@@ -76,7 +76,7 @@ function ImportFormatSelect({ account: a }: { account: Account }) {
   const known = a.importFormat == null || a.importFormat === 'mbank' || a.importFormat === 'csv'
   const compact = useContext(CompactContext)
   return (
-    <label className={cx('flex items-center gap-1.5 text-[11.5px] text-muted', compact && 'w-full flex-wrap')} title="Skąd import historii z pliku (ekran Import)">
+    <label className={cx('flex items-center gap-1.5 text-[12px] text-muted', compact && 'w-full flex-wrap')} title="Skąd import historii z pliku (ekran Import)">
       import
       <select
         className={cx('input', compact ? 'min-w-0 flex-1' : 'w-[150px]')}
@@ -131,15 +131,15 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
         </select>
         <ImportFormatSelect account={a} />
         <span className={compact ? 'hidden' : 'flex-1'} />
-        <span className={cx('text-[11.5px] text-muted', compact && 'basis-full')}>
+        <span className={cx('text-[12px] text-muted', compact && 'basis-full')}>
           saldo teraz{' '}
           <span className={cx('num text-[13px]', balance < 0 ? 'text-down' : 'text-fg-strong')} data-testid="account-balance">
             {plnText(balance)} zł
           </span>
         </span>
-        <Toggle checked={a.archived} onChange={(archived) => tap(`account-archive:${a.id}`, () => patchAccount(a.id, { archived }))} label={<span className="text-[11.5px] text-muted">archiwum</span>} />
+        <Toggle checked={a.archived} onChange={(archived) => tap(`account-archive:${a.id}`, () => patchAccount(a.id, { archived }))} label={<span className="text-[12px] text-muted">archiwum</span>} />
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
         <span>Saldo otwarcia</span>
         <AmountField
           className="w-[120px]"
@@ -165,7 +165,7 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
         <span className={cx('text-dim', compact && 'basis-full')}>– operacje od tego dnia są doliczane</span>
         {opening && <HistoryButton kind="balances" id={opening.id} current={opening} variant="link" />}
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
         <span>Saldo w banku teraz</span>
         <AmountField
           className="w-[120px]"
@@ -183,7 +183,7 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
         />
         <button
           type="button"
-          className="btn h-[22px]"
+          className="btn"
           disabled={bank == null}
           onClick={() => bank != null && tap(`account-confirm:${a.id}`, () => check.confirm(bank))}
           data-testid="account-confirm"

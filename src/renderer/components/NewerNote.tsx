@@ -4,7 +4,7 @@ import { NEWER_RECORD_MESSAGE } from '../store/data'
 export function NewerNote({ show }: { show: boolean }) {
   if (!show) return null
   return (
-    <p className="text-[11.5px] text-accent" data-testid="entry-newer">
+    <p className="text-[12px] text-warn" data-testid="entry-newer">
       {NEWER_RECORD_MESSAGE}
     </p>
   )

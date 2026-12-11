@@ -116,8 +116,12 @@ test('Operacje: miesiąc, wyszukiwanie, edycja kategorii i kwoty idzie na OneDri
 
 test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, licznik w menu', async ({ page }) => {
   await connect(page)
+  // The count on „Więcej” (6a, T765), the screen its row.
+  const more = page.getByTestId('phone-nav-more')
   const nav = page.getByTestId('phone-nav-inbox')
   // Without a category (the kiosk) and the balance unconfirmed since the opening (more than 30 days).
+  await expect(more).toHaveAttribute('data-badge', '2')
+  await more.click()
   await expect(nav).toHaveAttribute('data-badge', '2')
   await nav.click()
   await expect(page.getByTestId('inbox-item')).toHaveCount(2)
@@ -127,6 +131,7 @@ test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, liczni
   await expect(page.getByTestId('operation-row')).toContainText('Kiosk Ruch')
 
   // The bank's balance: a difference asks first; the balance of the operations confirms at once.
+  await more.click()
   await nav.click()
   const balance = page.locator('[data-testid="inbox-item"][data-kind="balances"]')
   await balance.getByTestId('inbox-balance-amount').fill('23 900')
@@ -136,7 +141,7 @@ test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, liczni
   await expect(balance.getByTestId('confirm-ask')).toHaveCount(0)
   await balance.getByTestId('inbox-balance-confirm').click()
   await expect(page.locator('[data-testid="inbox-item"][data-kind="balances"]')).toHaveCount(0)
-  await expect(nav).toHaveAttribute('data-badge', '1')
+  await expect(more).toHaveAttribute('data-badge', '1')
   await expect.poll(() => driveRecords('balances').filter((b) => b.kind === 'confirmation').map((b) => b.amount), { timeout: 20_000 }).toEqual([zl(23939.5)])
   // The Sunday's „Potwierdzenie sald” notice: Meldunki (on a computer – Ustawienia → Konta).
   await page.getByTestId('phone-nav-bridge').click()
@@ -150,8 +155,7 @@ test('Plan miesiąca i Radar – miesiące do przejrzenia, płatność kontenera
   await page.locator('[data-testid="briefing-item"][data-kind="import"]').first().click()
   await expect(page.getByTestId('phone-not-here')).toHaveAttribute('data-page', 'import')
   await expect(page.getByTestId('phone-not-here')).toContainText('jest tylko na komputerze.')
-  await page.getByTestId('phone-nav-more').click()
-  await page.getByTestId('phone-more-month').click()
+  await page.getByTestId('phone-nav-month').click()
   await expect(page.getByTestId('page-month')).toBeVisible()
   // The salary of the plan before (the last earlier plan); the months can be looked through.
   await expect(page.getByTestId('month-salary')).toHaveValue(/^4\s000,00$/)
