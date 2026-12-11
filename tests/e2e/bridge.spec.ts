@@ -39,7 +39,7 @@ test('Mostek, szybki wpis (oficer, cisza nocna, domownik), ukrycie kwot, ustawie
   try {
     // The bridge: the briefing (the asteroid in 5 days), the ship, the envelopes, the house, the latest operations.
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    await expect(page.getByTestId('ship-name')).toContainText('Sokół')
+    await expect(page.getByTestId('menu-ship-name')).toContainText('Sokół')
     await expect(page.getByTestId('bridge-energy')).toContainText('zł')
     await expect(page.locator('[data-testid="briefing-item"][data-kind="asteroid"]')).toContainText('OC auta za 5 dni')
     await expect(page.getByTestId('state-shields')).toBeVisible()

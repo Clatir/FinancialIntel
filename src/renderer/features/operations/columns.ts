@@ -5,15 +5,15 @@
  */
 import { create } from 'zustand'
 
-export const OPERATION_COLUMNS = ['time', 'counterparty', 'account', 'note', 'category', 'tags', 'marks'] as const
+export const OPERATION_COLUMNS = ['time', 'counterparty', 'category', 'account', 'note', 'tags', 'marks'] as const
 export type OperationColumn = (typeof OPERATION_COLUMNS)[number]
 
 export const COLUMN_LABEL: Record<OperationColumn, string> = {
   time: 'Godzina',
   counterparty: 'Kontrahent',
+  category: 'Kategoria',
   account: 'Konto',
   note: 'Notatka',
-  category: 'Kategoria',
   tags: 'Tagi',
   marks: 'Oznaczenia'
 }
@@ -24,12 +24,12 @@ export const COLUMN_LABEL: Record<OperationColumn, string> = {
  */
 const WIDTH: Record<OperationColumn, string> = {
   time: '44px',
-  counterparty: 'minmax(64px, 1.4fr)',
-  account: 'minmax(0, 0.7fr)',
+  counterparty: 'minmax(40px, 1.6fr)',
+  category: 'minmax(0, 1.3fr)',
+  account: 'minmax(0, 0.9fr)',
   note: 'minmax(0, 1.2fr)',
-  category: 'minmax(0, 1fr)',
   tags: 'minmax(0, 0.5fr)',
-  marks: 'minmax(0, auto)'
+  marks: 'minmax(0, 0.8fr)'
 }
 
 const COLUMNS_KEY = 'fi.operations.columns'
@@ -46,9 +46,9 @@ export function hiddenOf(raw: unknown): OperationColumn[] {
   return OPERATION_COLUMNS.filter((c) => list.includes(c))
 }
 
-/** The grid of the list's header and rows: the tick, the date, the columns shown, the amount. */
+/** The grid of the list's header and rows: the tick, the date, the columns shown (6a order: the category before the account), the amount. */
 export function columnsTemplate(hidden: readonly OperationColumn[]): string {
-  return ['16px', '78px', ...OPERATION_COLUMNS.filter((c) => !hidden.includes(c)).map((c) => WIDTH[c]), '110px'].join(' ')
+  return ['16px', '76px', ...OPERATION_COLUMNS.filter((c) => !hidden.includes(c)).map((c) => WIDTH[c]), '100px'].join(' ')
 }
 
 function read(): unknown {

@@ -10,7 +10,7 @@ import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { dueNotices } from '@shared/notify'
 import { balanceSchema, containerSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Container, type Settings, type Transaction } from '@shared/schema'
-import { monthBarOf } from '../../src/renderer/features/bridge/monthBar'
+import { monthBarOf, tomorrowAllowance } from '../../src/renderer/features/bridge/monthBar'
 import { overPace } from '../../src/renderer/features/month/envelopePace'
 
 const zl = (v: number) => Math.round(v * 100)
@@ -167,6 +167,16 @@ describe('pasek miesiąca nad odprawą (UX-32)', () => {
   it('koperty codzienne: wydano (do wczoraj + dziś) z limitu, dzień N z M, dziś / przydział', () => {
     expect(monthBarOf({ started: true, today: TODAY, month: '2026-11', daily: daily() })).toEqual({ spent: zl(1840), limit: zl(3000), day: 21, days: 30, today: zl(40), allowance: zl(120) })
     expect(monthBarOf({ started: true, today: '2026-02-03', month: '2026-02', daily: daily() })).toMatchObject({ day: 3, days: 28 })
+  })
+
+  it('od jutra dziennie (W3): przydział jutra po dzisiejszych wydatkach, bez zwrotów dnia; w ostatnim dniu miesiąca nic', () => {
+    // 3000 zł limit, 1840 zł spent to the end of today: 1160 zł over the 9 days from the 22nd.
+    expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: daily() })).toBe(Math.floor(zl(1160) / 9))
+    // A refund of today's returns to the days' pool: 1160 + 20 zł.
+    expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: daily({ returned: zl(20) }) })).toBe(Math.floor(zl(1180) / 9))
+    expect(tomorrowAllowance({ started: true, today: '2026-11-30', month: '2026-11', daily: daily() })).toBeNull()
+    expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: null })).toBeNull()
+    expect(tomorrowAllowance({ started: false, today: TODAY, month: '2026-11', daily: daily() })).toBeNull()
   })
 
   it('bez planu tego miesiąca albo przed startem – bez paska', () => {

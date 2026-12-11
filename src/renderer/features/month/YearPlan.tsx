@@ -48,19 +48,19 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
       testId="year-plan"
       actions={
         <div className="flex items-center gap-1">
-          <button className="btn btn-ghost h-[22px] px-1" onClick={() => onYear(prev)} title={`Rok ${prev}`} aria-label="Poprzedni rok" data-testid="year-plan-prev">
+          <button className="btn btn-ghost px-1" onClick={() => onYear(prev)} title={`Rok ${prev}`} aria-label="Poprzedni rok" data-testid="year-plan-prev">
             <IconBack size={14} />
           </button>
-          <button className="btn btn-ghost h-[22px] px-1" onClick={() => onYear(next)} title={`Rok ${next}`} aria-label="Następny rok" data-testid="year-plan-next">
+          <button className="btn btn-ghost px-1" onClick={() => onYear(next)} title={`Rok ${next}`} aria-label="Następny rok" data-testid="year-plan-next">
             <IconNext size={14} />
           </button>
         </div>
       }
     >
       <div className="overflow-x-auto">
-        <table className={cx('border-collapse text-[11.5px]', compact ? 'w-[1136px] table-fixed' : 'w-full min-w-[900px]')} data-testid="year-plan-grid">
+        <table className={cx('border-collapse text-[13px]', compact ? 'w-[1136px] table-fixed' : 'w-full min-w-[900px]')} data-testid="year-plan-grid">
           <thead>
-            <tr className="text-[10.5px] text-dim">
+            <tr className="text-[12px] text-dim">
               <th className={cx('w-[120px] py-1 pr-2 text-left font-normal', pinned)}>pozycja</th>
               {plan.months.map((m, i) => (
                 <th key={m} className={cx('px-0.5 py-1 text-right font-normal', compact && 'w-[76px]')}>
@@ -77,7 +77,7 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
               <tr key={r.id} className="border-t border-line" data-testid="year-row" data-id={r.id} data-name={label(r)}>
                 <td className={cx('py-1 pr-2 align-top', pinned)}>
                   <div className="truncate text-fg">{label(r)}</div>
-                  <div className="text-[10px] text-dim">{KIND_NOTE[r.kind]}</div>
+                  <div className="text-[12px] text-dim">{KIND_NOTE[r.kind]}</div>
                 </td>
                 {r.cells.map((c) => (
                   <Cell key={c.month} row={r} cell={c} name={label(r)} readOnly={readOnly} />
@@ -85,7 +85,7 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
                 <td className="whitespace-nowrap py-1 pl-2 text-right align-top" data-testid="year-row-total">
                   <div className="num text-fg-strong">{zl(r.total)}</div>
                   {r.cells.some((c) => c.spent != null) && (
-                    <div className={cx('num text-[10px]', r.spent > r.total ? 'text-accent' : 'text-dim')} title="Fakt do dziś">
+                    <div className={cx('num text-[12px]', r.spent > r.total ? 'text-down' : 'text-muted')} title="Fakt do dziś">
                       {zl(r.spent)}
                     </div>
                   )}
@@ -95,7 +95,7 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
           </tbody>
         </table>
       </div>
-      <p className="mt-1 text-[10.5px] text-dim">
+      <p className="mt-1 text-[12px] text-dim">
         Pełny kolor – miesiąc z własnym planem; przygaszony – bierze plan ostatniego wcześniejszego. Pod limitem fakt (akcent – ponad limit z zapasem i pokryciami, „+” / „−” – limit miesiąca
         zmieniony nimi), w podpowiedzi ten sam miesiąc rok wcześniej. „»” kopiuje wartość na resztę roku.
       </p>
@@ -114,7 +114,7 @@ function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; nam
       {cell.editable && !readOnly ? (
         <div className={compact ? 'flex items-start gap-0.5' : 'relative'}>
           <AmountField
-            className={cx('h-[20px] px-1 text-[11px]', compact ? 'min-w-[72px] flex-1' : 'w-full min-w-[58px]', !cell.own && 'text-dim')}
+            className={cx('h-8 px-1 text-[13px]', compact ? 'min-w-[72px] flex-1' : 'w-full min-w-[58px]', !cell.own && 'text-dim')}
             value={cell.limit}
             allowEmpty={row.id !== 'salary'}
             placeholder="—"
@@ -127,7 +127,7 @@ function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; nam
               'text-muted hover:text-accent',
               compact
                 ? 'shrink-0 border border-line-strong bg-raised px-0 text-[16px] leading-none'
-                : 'absolute -top-[9px] right-0 h-[12px] border border-line bg-raised px-0.5 text-[10px] leading-[10px] opacity-0 focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100'
+                : 'absolute -top-[9px] right-0 h-[12px] border border-line bg-raised px-0.5 text-[12px] leading-[10px] opacity-0 focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100'
             )}
             onClick={() => copyOnward(cell.month, row.id, name)}
             title="Kopiuj tę wartość na dalsze miesiące roku"
@@ -143,7 +143,7 @@ function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; nam
         </div>
       )}
       {cell.spent != null && (
-        <div className={cx('num text-[10px]', cell.over ? 'text-accent' : 'text-dim')} data-testid="year-cell-spent">
+        <div className={cx('num text-[12px]', cell.over ? 'text-down' : 'text-muted')} data-testid="year-cell-spent">
           {cell.extra ? <span className="mr-1 text-muted">{cell.extra > 0 ? '+' : '−'}</span> : null}
           {plnText(cell.spent)}
         </div>

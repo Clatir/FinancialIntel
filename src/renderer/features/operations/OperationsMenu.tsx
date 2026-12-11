@@ -297,7 +297,7 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
           data-state={mark ?? 'off'}
           data-open={open ? '1' : undefined}
           className={cx(
-            'flex h-[26px] w-full shrink-0 items-center gap-2 px-2 text-left text-[12px] text-fg outline-none enabled:hover:bg-hover disabled:cursor-default disabled:text-dim',
+            'flex h-8 w-full shrink-0 items-center gap-2 px-2 text-left text-[12px] text-fg outline-none enabled:hover:bg-hover disabled:cursor-default disabled:text-dim',
             (open || nav.focus === node.id) && !node.disabled && 'bg-hover',
             node.type === 'leaf' && node.danger && 'text-down'
           )}
@@ -331,7 +331,7 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
             testId={parent ? `operations-menu-panel-${parent}` : 'operations-menu'}
           >
             {depth === 0 && (
-              <div className="mb-1 border-b border-line px-2 pb-1.5 text-[11px] text-muted" data-testid="operations-menu-header">
+              <div className="mb-1 border-b border-line px-2 pb-1.5 text-[12px] text-muted" data-testid="operations-menu-header">
                 Zmień {count} {plural(count, 'operację', 'operacje', 'operacji')}
               </div>
             )}
@@ -428,13 +428,13 @@ function MenuCalendar({ node, month, setMonth, onPick }: { node: Extract<MenuWid
   return (
     <div className="flex flex-col gap-1 px-2 py-1" data-menu-item={node.id} data-testid="operations-menu-date-calendar">
       <div className="flex items-center justify-between">
-        <button type="button" className="btn btn-ghost h-[22px] px-1" aria-label="Poprzedni miesiąc" onClick={() => step(-1)} data-testid="operations-menu-date-prev-month">
+        <button type="button" className="btn btn-ghost px-1" aria-label="Poprzedni miesiąc" onClick={() => step(-1)} data-testid="operations-menu-date-prev-month">
           <IconBack size={12} />
         </button>
         <span className="text-[12px] text-fg-strong" data-testid="operations-menu-date-month">
           {monthLabel(month)}
         </span>
-        <button type="button" className="btn btn-ghost h-[22px] px-1" aria-label="Następny miesiąc" onClick={() => step(1)} data-testid="operations-menu-date-next-month">
+        <button type="button" className="btn btn-ghost px-1" aria-label="Następny miesiąc" onClick={() => step(1)} data-testid="operations-menu-date-next-month">
           <IconNext size={12} />
         </button>
       </div>
@@ -456,7 +456,7 @@ function MenuCalendar({ node, month, setMonth, onPick }: { node: Extract<MenuWid
                 data-selected={d.date === node.selected ? '1' : undefined}
                 aria-label={d.date}
                 className={cx(
-                  'num h-[24px] border text-[11.5px] outline-none hover:bg-hover focus-visible:border-accent',
+                  'num h-8 border text-[13px] outline-none hover:bg-hover focus-visible:border-accent',
                   d.date === node.today ? 'border-accent/70' : 'border-transparent',
                   d.date === node.selected ? 'bg-accent-soft text-accent' : d.inMonth ? 'text-fg' : 'text-dim'
                 )}
@@ -480,7 +480,7 @@ function MenuShift({ node, onApply }: { node: Extract<MenuWidget, { type: 'shift
       <span className="text-muted">Przesuń o</span>
       <input
         type="number"
-        className="input num h-[24px] w-[60px] py-0"
+        className="input num w-[60px] py-0"
         value={days}
         min={-366}
         max={366}
@@ -497,7 +497,7 @@ function MenuShift({ node, onApply }: { node: Extract<MenuWidget, { type: 'shift
         data-testid="operations-menu-date-shift-days"
       />
       <span className="text-muted">{plural(Math.abs(days), 'dzień', 'dni', 'dni')}</span>
-      <button type="button" className="btn ml-auto h-[24px]" disabled={!days} title={days ? undefined : 'Podaj liczbę dni inną niż 0.'} onClick={() => onApply(days)} data-testid="operations-menu-date-shift-apply">
+      <button type="button" className="btn ml-auto" disabled={!days} title={days ? undefined : 'Podaj liczbę dni inną niż 0.'} onClick={() => onApply(days)} data-testid="operations-menu-date-shift-apply">
         Podgląd…
       </button>
     </div>
@@ -508,7 +508,7 @@ function MenuCategorySearch({ node, onQuery, onFirst }: { node: Extract<MenuWidg
   return (
     <div className="flex flex-col gap-1 px-2 py-1" data-menu-item={node.id}>
       <input
-        className="input h-[24px] py-0"
+        className="input py-0"
         placeholder="szukaj kategorii…"
         value={node.query}
         spellCheck={false}
@@ -524,7 +524,7 @@ function MenuCategorySearch({ node, onQuery, onFirst }: { node: Extract<MenuWidg
         data-testid="operations-menu-category-search"
       />
       {node.none && (
-        <span className="text-[11px] text-muted" data-testid="operations-menu-category-none">
+        <span className="text-[12px] text-muted" data-testid="operations-menu-category-none">
           Żadna kategoria nie zawiera „{node.query.trim()}”.
         </span>
       )}
@@ -552,7 +552,7 @@ function MenuNewTag({ node, records, docked, onAdd }: { node: Extract<MenuWidget
   return (
     <div className="flex flex-col gap-1 px-2 py-1" data-menu-item={node.id}>
       <input
-        className="input h-[24px] py-0"
+        className="input py-0"
         placeholder="nowy tag…  (Enter)"
         value={text}
         disabled={!!node.disabled}
@@ -573,7 +573,7 @@ function MenuNewTag({ node, records, docked, onAdd }: { node: Extract<MenuWidget
       />
       <LimitHint length={text.length} max={MAX_TAG_LENGTH} />
       {error && (
-        <span className="text-[11px] text-accent" data-testid="operations-menu-tags-error">
+        <span className="text-[12px] text-accent" data-testid="operations-menu-tags-error">
           {error}
         </span>
       )}

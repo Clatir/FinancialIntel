@@ -38,7 +38,7 @@ test('Operacje: dodanie, kolory kwot, podział paragonu, wyszukiwanie, historia 
     await expect(cell).not.toHaveClass(/text-up|text-down/)
 
     // Income: green with „+” (D68).
-    await page.getByTestId('operation-new').click()
+    await page.getByTestId('header-new-operation').click()
     await page.getByRole('radio', { name: 'Wpływ' }).click()
     await typeAmount(page, 'operation-amount', '200')
     await page.getByTestId('operation-counterparty').fill('Domownik')

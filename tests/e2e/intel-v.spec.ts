@@ -236,7 +236,7 @@ test('Wywiad do szczegółu (1.10.0, F20, F24, F25): podkategorie i komórka →
 
     // The debriefing of last month: its fuel balance and savings rate.
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-prev').click()
+    await page.getByTestId('header-month-prev').click()
     await expect(page.getByTestId('debrief-fuel')).toContainText('stopa oszczędności 79,2% (mediana 6 mies.: 88,3%)')
     expect(errors).toEqual([])
   } finally {

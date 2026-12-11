@@ -98,7 +98,7 @@ test('pusty wynik: poprzedni miesiąc, cała historia, wyczyść filtry; okres �
     await page.getByTestId('operations-empty-clear').click()
     await expect(rows(page)).toHaveCount(3)
     // An empty month: „Poprzedni miesiąc” goes one more back, „Cała historia” shows everything.
-    await page.getByTestId('operations-prev-month').click()
+    await page.getByTestId('header-month-prev').click()
     await expect(rows(page)).toHaveCount(0)
     const label = await page.getByTestId('operations-period').innerText()
     await page.getByTestId('operations-empty-prev').click()

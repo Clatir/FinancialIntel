@@ -27,8 +27,8 @@ describe('kolumny listy operacji (1.11.0, D89)', () => {
 
   it('domyślnie wszystkie widoczne; data i kwota zawsze w siatce', () => {
     expect(cols.useOperationColumns.getState().hidden).toEqual([])
-    expect(cols.columnsTemplate([])).toBe('16px 78px 44px minmax(64px, 1.4fr) minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.5fr) minmax(0, auto) 110px')
-    expect(cols.columnsTemplate([...cols.OPERATION_COLUMNS])).toBe('16px 78px 110px')
+    expect(cols.columnsTemplate([])).toBe('16px 76px 44px minmax(40px, 1.6fr) minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.5fr) minmax(0, 0.8fr) 100px')
+    expect(cols.columnsTemplate([...cols.OPERATION_COLUMNS])).toBe('16px 76px 100px')
   })
 
   it('ukrycie i pokazanie zapamiętane, „Przywróć domyślne” czyści zapis', () => {
@@ -38,7 +38,7 @@ describe('kolumny listy operacji (1.11.0, D89)', () => {
     // The list's order, whatever the order of the clicks.
     expect(cols.useOperationColumns.getState().hidden).toEqual(['time', 'note'])
     expect(JSON.parse(storage.get('fi.operations.columns')!)).toEqual({ hidden: ['time', 'note'] })
-    expect(cols.columnsTemplate(cols.useOperationColumns.getState().hidden)).toBe('16px 78px minmax(64px, 1.4fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 0.5fr) minmax(0, auto) 110px')
+    expect(cols.columnsTemplate(cols.useOperationColumns.getState().hidden)).toBe('16px 76px minmax(40px, 1.6fr) minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 0.5fr) minmax(0, 0.8fr) 100px')
     cols.showColumn('time', true)
     expect(cols.useOperationColumns.getState().hidden).toEqual(['note'])
     cols.resetColumns()

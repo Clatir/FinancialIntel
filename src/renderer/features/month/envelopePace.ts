@@ -1,6 +1,6 @@
 /**
- * An envelope against its pace (UX-34, D106 pkt 2): the part of its limit the month gone so far gives (the Equilibrium
- * of ICT); spent above it – „+X zł ponad tempo” (Premium in the hint), at or below it – nothing said. Pure (node tests).
+ * An envelope against its pace (UX-34, D106 pkt 2, D117): the part of its limit the month gone so far gives (the pace
+ * of the spending); spent above it – „+X zł ponad tempo”, at or below it – nothing said. Pure (node tests).
  */
 
 /**

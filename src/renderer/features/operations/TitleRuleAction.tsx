@@ -171,7 +171,7 @@ function TitleRulePopover({
   const keywordError = error && error !== NO_CATEGORY_REFUSAL ? error : null
   const categoryError = error === NO_CATEGORY_REFUSAL ? error : null
   const errorText = (text: string) => (
-    <span className="text-[11px] text-down" role="alert" data-testid="title-rule-error">
+    <span className="text-[12px] text-down" role="alert" data-testid="title-rule-error">
       {text}
     </span>
   )
@@ -180,7 +180,7 @@ function TitleRulePopover({
 
   return (
     <Popover
-      buttonClassName="self-start text-[11px] text-accent hover:underline flex items-center gap-1.5"
+      buttonClassName="self-start text-[12px] text-accent hover:underline flex items-center gap-1.5"
       width={390}
       testId="operation-title-rule"
       panelTestId="operation-title-rule-panel"
@@ -199,7 +199,7 @@ function TitleRulePopover({
         <div className="flex flex-col gap-2.5 text-[12px]">
           <div>
             <div className="font-semibold text-fg-strong">Reguła dla tytułu operacji</div>
-            <div className="text-[11px] text-muted">
+            <div className="text-[12px] text-muted">
               Ustaw typ operacji dla tego tytułu dla kolejnych importów; po zaznaczeniu poniżej – także pasujące operacje w historii (z przeszłości i przyszłości), z podglądem zmian przed zapisem.
             </div>
           </div>
@@ -222,7 +222,7 @@ function TitleRulePopover({
           </Field>
 
           {t.counterparty?.trim() && (
-            <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-fg select-none">
+            <label className="flex items-center gap-1.5 cursor-pointer text-[12px] text-fg select-none">
               <input
                 type="checkbox"
                 checked={onlyCounterparty}
@@ -248,9 +248,9 @@ function TitleRulePopover({
               />
               {selectedType === 'other' && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-muted">Wybierz rodzaj:</span>
+                  <span className="text-[12px] text-muted">Wybierz rodzaj:</span>
                   <select
-                    className="input h-[22px] py-0 text-[11.5px]"
+                    className="input py-0 text-[13px]"
                     value={otherKind}
                     onChange={(e) => setOtherKind(e.currentTarget.value as TxKind)}
                     aria-label="Inny rodzaj"
@@ -280,7 +280,7 @@ function TitleRulePopover({
                 />
                 {categoryError && errorText(categoryError)}
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-muted">Finansuje:</span>
+                  <span className="text-[12px] text-muted">Finansuje:</span>
                   <FinancerSelect
                     refundable={refundable}
                     memberId={memberId}
@@ -302,7 +302,7 @@ function TitleRulePopover({
             <Field label="Od kogo">
               <div className="flex flex-col gap-1.5">
                 <select
-                  className="input h-[24px] py-0 text-[11.5px]"
+                  className="input py-0 text-[13px]"
                   value={memberId ?? ''}
                   onChange={(e) => setMemberId(e.currentTarget.value || null)}
                   aria-label="Od domownika"
@@ -317,7 +317,7 @@ function TitleRulePopover({
                 </select>
                 {memberId && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-muted">Cel:</span>
+                    <span className="text-[12px] text-muted">Cel:</span>
                     <Segmented
                       size="sm"
                       value={inflowKind}
@@ -327,7 +327,7 @@ function TitleRulePopover({
                     />
                   </div>
                 )}
-                <div className="text-[10.5px] text-muted">
+                <div className="text-[12px] text-muted">
                   Chcesz przypisać kategorię do wpływu (np. zwrot kosztów / obiad / leki)? Wybierz typ <strong className="text-fg">„Zwrot / kategoria”</strong>.
                 </div>
               </div>
@@ -337,7 +337,7 @@ function TitleRulePopover({
           {selectedType === 'transfer' && (
             <Field label="Drugie konto">
               <select
-                className="input h-[24px] py-0 text-[11.5px]"
+                className="input py-0 text-[13px]"
                 value={counterAccountId ?? ''}
                 onChange={(e) => setCounterAccountId(e.currentTarget.value || null)}
                 aria-label="Drugie konto"
@@ -352,7 +352,7 @@ function TitleRulePopover({
             </Field>
           )}
 
-          <div className="rounded bg-hover/50 p-2 text-[11px] text-muted flex flex-col gap-1">
+          <div className="rounded bg-hover/50 p-2 text-[12px] text-muted flex flex-col gap-1">
             <div>✓ Reguła słowa kluczowego będzie stosowana przy kolejnych importach.</div>
             {matching.length > 0 ? (
               <label className="flex items-center gap-1.5 text-fg-strong cursor-pointer font-semibold">
@@ -370,7 +370,7 @@ function TitleRulePopover({
             {matching.length > 0 && updateHistory && (
               <div className="max-h-[90px] overflow-y-auto border-t border-line/60 pt-1 flex flex-col gap-0.5">
                 {matching.slice(0, 5).map((m) => (
-                  <div key={m.id} className="flex items-center justify-between text-[10.5px] text-dim">
+                  <div key={m.id} className="flex items-center justify-between text-[12px] text-dim">
                     <span>{dm(m.date)} · {m.counterparty || m.title || TX_KIND_LABEL[m.kind]}</span>
                     <span className="num">{plnText(m.amount)} zł</span>
                   </div>
@@ -382,12 +382,12 @@ function TitleRulePopover({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1 border-t border-line">
-            <button type="button" className="btn h-[24px]" onClick={close}>
+            <button type="button" className="btn" onClick={close}>
               Anuluj
             </button>
             <button
               type="button"
-              className="btn btn-accent h-[24px]"
+              className="btn btn-accent"
               onClick={() => handleApply(close)}
               data-testid="title-rule-apply-btn"
             >

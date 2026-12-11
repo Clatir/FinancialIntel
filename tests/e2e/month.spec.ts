@@ -210,15 +210,15 @@ test('Plan miesiąca (1.4.2): zmiana minionego miesiąca nie zmienia bieżącego
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+4')
-    await page.getByTestId('month-prev').click()
-    await page.getByTestId('month-prev').click()
-    await expect(page.getByTestId('month-label')).toHaveText(monthLabel(m2))
+    await page.getByTestId('header-month-prev').click()
+    await page.getByTestId('header-month-prev').click()
+    await expect(page.getByTestId('header-month-label')).toHaveText(new RegExp(`^${monthLabel(m2)}$`, 'i'))
     await expect(page.getByTestId('loot-decided')).toContainText('bufor 3 100,00 zł, następny miesiąc 900,00 zł')
     await expect(page.getByTestId('loot-changed')).toContainText('było 1 900,00 zł, jest 4 000,00 zł')
 
     // Last month's salary changed: this month keeps the plan it lived on (its own copy now).
-    await page.getByTestId('month-next').click()
-    await expect(page.getByTestId('month-label')).toHaveText(monthLabel(m1))
+    await page.getByTestId('header-month-next').click()
+    await expect(page.getByTestId('header-month-label')).toHaveText(new RegExp(`^${monthLabel(m1)}$`, 'i'))
     // No plan of its own yet: said at the top, with the month it comes from (UX-48); the strip is only for this month.
     await expect(page.getByTestId('month-inherited')).toContainText('Ten miesiąc korzysta z planu')
     await expect(page.getByTestId('month-inherited')).toHaveAttribute('data-from', m2)
@@ -235,8 +235,8 @@ test('Plan miesiąca (1.4.2): zmiana minionego miesiąca nie zmienia bieżącego
     await salary.press('Enter')
     const plans = async () => Object.fromEntries((await records(dataDir, 'months')).map((p) => [p.month, [p.salary, (p.envelopes as Record<string, number>)[FUN] ?? null]]))
     await expect.poll(plans).toEqual({ [m2]: [zl(4000), zl(300)], [m1]: [zl(3000), zl(300)], [month]: [zl(4000), zl(300)] })
-    await page.getByTestId('month-next').click()
-    await expect(page.getByTestId('month-label')).toHaveText(monthLabel(month))
+    await page.getByTestId('header-month-next').click()
+    await expect(page.getByTestId('header-month-label')).toHaveText(new RegExp(`^${monthLabel(month)}$`, 'i'))
     await expect(salary).toHaveValue('4 000,00')
     // „Na początek miesiąca” up to the 7th – in the order of the salary day (UX-48); later days it is gone.
     if (dayOfMonth(warsawNow().date) <= 7) {
@@ -285,14 +285,14 @@ test('Plan miesiąca = silnik (AP-11): odkładki kolejnych miesięcy z wyrównan
     await expect(tanks).toHaveText('300,00 zł')
     await expect(page.getByTestId('split-tanks-short')).toHaveCount(0)
     // Next month without a salary: nothing taken, the installment wanted beside it (the plan said 100,00 zł before).
-    await page.getByTestId('month-next').click()
+    await page.getByTestId('header-month-next').click()
     await expect(tanks).toHaveText('0,00 zł')
     await expect(page.getByTestId('split-tanks-short')).toHaveAttribute('data-state', 'no-salary')
     await expect(page.getByTestId('split-tanks-short')).toContainText('Brak pensji: odkładki nie są pobierane – odkładki będą za planem o 300,00 zł.')
     await page.getByTestId('split-tanks').getByRole('button').click()
     await expect(page.getByTestId('split-tank')).toContainText('wymagana 300,00 zł')
     // The month after catches up: 100 + 700 zł behind over its 2 months left – as the engine will take it.
-    await page.getByTestId('month-next').click()
+    await page.getByTestId('header-month-next').click()
     await expect(tanks).toHaveText('450,00 zł')
     await expect(page.getByTestId('split-tanks-short')).toHaveCount(0)
     expect(errors).toEqual([])

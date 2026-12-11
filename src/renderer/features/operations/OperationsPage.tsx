@@ -1,10 +1,10 @@
-import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { addMonths, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { notesOf } from '@shared/calc/operations'
 import { tagsText } from '@shared/calc/tags'
 import { useMarkFlags } from '../sensors/state'
-import { MARK_LABEL, OPERATION_MARKS, amountTone, asideOfOperations, marksOf, matchesFilter, needsLog, noteLineOf, sortOperations, sumOperations, type MarkFlags, type OperationMark, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
+import { MARK_LABEL, OPERATION_MARKS, amountTone, asideOfOperations, inPeriod, isUncategorized, marksOf, matchesFilter, needsLog, noteLineOf, sortOperations, sumOperations, type MarkFlags, type OperationMark, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
 import { useDuplicateCount } from '../import/DuplicatesPanel'
 import { BulkChangeBar, BulkPreviewHost } from './BulkChange'
 import { OperationsMenu, openOperationsMenu } from './OperationsMenu'
@@ -12,7 +12,7 @@ import { tickedIn } from './rangeSelect'
 import { previewBulk } from './bulkPreview'
 import { emptyChoices, nextAfterLeave, worksUncategorized } from './listFlow'
 import { CompactContext } from '../../components/compact'
-import { ColumnsMenu, ExportVisible, MoreFilters, SortHeader, ViewsBar, viewable } from './ListTools'
+import { ColumnsMenu, ExportVisible, FILTER_BUTTON, MoreFilters, SortHeader, ViewsBar, viewable } from './ListTools'
 import { columnsTemplate, useOperationColumns, type OperationColumn } from './columns'
 import { keywordOfSearch } from '../import/rules'
 import { REMEMBER_NOTE } from '../import/notes'
@@ -24,7 +24,7 @@ import { showPanel } from '../../store/layout'
 import { usePanels } from '../../store/panels'
 import { DateField, plnText, signedPln } from '../../components/fields'
 import { foreignText, rateText } from '@shared/foreign'
-import { IconBack, IconNext, IconPlus, IconSearch, IconSidebarRight } from '../../components/icons'
+import { IconChevronDown, IconSearch, IconSidebarRight } from '../../components/icons'
 import { PaneEdge, usePaneWidth } from '../../components/layout'
 import { Popover } from '../../components/Popover'
 import { Badge, Kbd, cx } from '../../components/ui'
@@ -32,7 +32,7 @@ import { WEEKDAY_PL, periodLabel, plDate, plural } from '../../lib/format'
 import { OperationEditor } from './OperationEditor'
 import { operationRowText } from './rowText'
 import { CategoryField, useAccounts, useCategories } from './pickers'
-import { anchorTick, categorizeTicked, clearTicked, clickTickRow, extendTickFromCursor, financeTicked, followCurrentMonth, newOperation, resetFilter, selectOperation, setFilter, showStoredFilter, tickAllVisible, tickOnly, tickOperations, tickRow, useOperationsUi } from './state'
+import { anchorTick, categorizeTicked, clearTicked, clickTickRow, extendTickFromCursor, financeTicked, followCurrentMonth, resetFilter, selectOperation, setFilter, showStoredFilter, tickAllVisible, tickOnly, tickOperations, tickRow, useOperationsUi } from './state'
 import { useMembers } from '../household/actions'
 import { useRecordList } from '../../store/records'
 import { SHARE_MODES } from '@shared/schema'
@@ -40,10 +40,11 @@ import { shareComplete, startShare } from '@shared/calc/share'
 import { ShareEditor, shareNames } from '../household/ShareEditor'
 import { financeLabel } from '../household/financeWords'
 import { EveningReport } from '../evening/EveningReport'
+import { openDocking, useDeliveries } from '../dock/state'
 
 /** The details pane can be hidden like a panel: the list takes its width. */
 const DETAILS_KEY = 'operations:Szczegóły'
-const ROW = 28
+const ROW = 45
 
 /** The key of Shift+F10 – spelled out so that the UI-text scanner does not take it for a feature code. */
 const MENU_FUNCTION_KEY = ['F', '10'].join('')
@@ -57,6 +58,17 @@ function focusRow(id: string): void {
     else if (++tries < 8) requestAnimationFrame(look)
   }
   look()
+}
+
+/** The editor's category takes the focus once the editor is drawn (the row's „Wybierz kategorię”). */
+function focusCategory(): void {
+  let tries = 0
+  const look = () => {
+    const el = document.querySelector<HTMLElement>('[data-testid="operation-category"]')
+    if (el) el.focus()
+    else if (++tries < 12) requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
 }
 
 /** The editor's amount takes the focus once the editor is drawn (it may have been hidden until now – UX-77). */
@@ -93,73 +105,73 @@ function rowKey(e: ReactKeyboardEvent<HTMLDivElement>, id: string, getOrder: () 
   }
 }
 
-const TONE_CLASS = { up: 'text-up', plain: 'text-fg-strong', muted: 'text-muted', accent: 'text-accent' } as const
+const TONE_CLASS = { up: 'text-up', plain: 'text-fg-strong', muted: 'text-muted', accent: 'text-warn' } as const
 
-function PeriodBar({ period }: { period: PeriodFilter }) {
-  const month = period.kind === 'month' ? period.month : warsawNow().month
+/**
+ * The period of the list as a menu (6a): the month's moves ‹ › are the page bar's (`PageBar` – while the period is a month);
+ * here the current month, the whole history and a range „od – do”.
+ */
+function PeriodMenu({ period }: { period: PeriodFilter }) {
   return (
-    <div className="flex shrink-0 items-center gap-1">
-      <button className="btn btn-ghost h-[24px] px-1" title="Poprzedni miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month, -1) } })} data-testid="operations-prev-month">
-        <IconBack size={13} />
-      </button>
-      <Popover
-        buttonClassName="btn h-[24px] min-w-[150px] justify-center"
-        label={<span data-testid="operations-period">{periodLabel(period)}</span>}
-        width={250}
-        testId="operations-period-menu"
-      >
-        {(close) => (
-          <div className="flex flex-col gap-1">
-            <button
-              type="button"
-              className="btn h-[24px] justify-start"
-              onClick={() => {
-                setFilter({ period: { kind: 'month', month: warsawNow().month } })
-                close()
-              }}
-            >
-              Bieżący miesiąc
-            </button>
-            <button
-              type="button"
-              className="btn h-[24px] justify-start"
-              onClick={() => {
-                setFilter({ period: { kind: 'all' } })
-                close()
-              }}
-              data-testid="operations-period-all"
-            >
-              Cała historia
-            </button>
-            <label className="mt-1 flex items-center gap-2 text-muted">
-              od
-              <DateField
-                allowEmpty
-                placeholder="dd.mm.rrrr"
-                value={period.kind === 'range' ? period.from : null}
-                onChange={(from) => setFilter({ period: { kind: 'range', from, to: period.kind === 'range' ? period.to : null } })}
-                aria-label="Okres od"
-                data-testid="operations-period-from"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-muted">
-              do
-              <DateField
-                allowEmpty
-                placeholder="dd.mm.rrrr"
-                value={period.kind === 'range' ? period.to : null}
-                onChange={(to) => setFilter({ period: { kind: 'range', from: period.kind === 'range' ? period.from : null, to } })}
-                aria-label="Okres do"
-                data-testid="operations-period-to"
-              />
-            </label>
-          </div>
-        )}
-      </Popover>
-      <button className="btn btn-ghost h-[24px] px-1" title="Następny miesiąc" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month, 1) } })} data-testid="operations-next-month">
-        <IconNext size={13} />
-      </button>
-    </div>
+    <Popover
+      buttonClassName={FILTER_BUTTON}
+      label={
+        <>
+          <span data-testid="operations-period">{periodLabel(period)}</span>
+          <IconChevronDown size={14} />
+        </>
+      }
+      width={250}
+      testId="operations-period-menu"
+    >
+      {(close) => (
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            className="btn justify-start"
+            onClick={() => {
+              setFilter({ period: { kind: 'month', month: warsawNow().month } })
+              close()
+            }}
+          >
+            Bieżący miesiąc
+          </button>
+          <button
+            type="button"
+            className="btn justify-start"
+            onClick={() => {
+              setFilter({ period: { kind: 'all' } })
+              close()
+            }}
+            data-testid="operations-period-all"
+          >
+            Cała historia
+          </button>
+          <label className="mt-1 flex items-center gap-2 text-muted">
+            od
+            <DateField
+              allowEmpty
+              placeholder="dd.mm.rrrr"
+              value={period.kind === 'range' ? period.from : null}
+              onChange={(from) => setFilter({ period: { kind: 'range', from, to: period.kind === 'range' ? period.to : null } })}
+              aria-label="Okres od"
+              data-testid="operations-period-from"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-muted">
+            do
+            <DateField
+              allowEmpty
+              placeholder="dd.mm.rrrr"
+              value={period.kind === 'range' ? period.to : null}
+              onChange={(to) => setFilter({ period: { kind: 'range', from: period.kind === 'range' ? period.from : null, to } })}
+              aria-label="Okres do"
+              data-testid="operations-period-to"
+            />
+          </label>
+        </div>
+      )}
+    </Popover>
   )
 }
 
@@ -194,7 +206,7 @@ function CheckMenu<T extends string>({
   const summary = value.length === 0 ? 'wszystkie' : value.length <= 2 ? value.map((v) => (options.find((o) => o.value === v)?.label ?? v).replace(/^[\s\u00a0·]+/, '')).join(', ') : `${value.length} z ${options.length}`
   return (
     <Popover
-      buttonClassName="chip"
+      buttonClassName={FILTER_BUTTON}
       pressed={value.length > 0}
       width={240}
       testId={testId}
@@ -202,9 +214,7 @@ function CheckMenu<T extends string>({
       label={
         <>
           {label}: <span className="ml-1">{summary}</span>
-          <span className="ml-1 text-[9px] opacity-60" aria-hidden>
-            ▾
-          </span>
+          <IconChevronDown size={14} />
         </>
       }
     >
@@ -224,7 +234,7 @@ function CheckMenu<T extends string>({
           <button type="button" className="mt-1 self-start text-dim hover:text-fg-strong" onClick={() => onChange([])}>
             wszystkie
           </button>
-          {note && <span className="text-[11px] text-dim">{note}</span>}
+          {note && <span className="text-[12px] text-muted">{note}</span>}
         </div>
       )}
     </Popover>
@@ -240,7 +250,7 @@ interface Columns {
   shown: (c: OperationColumn) => boolean
 }
 
-function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder }: { t: Transaction; selected: boolean; tabbable: boolean; index: number; top: number; view: string | null; flags: MarkFlags; columns: Columns; getOrder: () => readonly string[] }) {
+function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock }: { t: Transaction; selected: boolean; tabbable: boolean; top: number; view: string | null; flags: MarkFlags; columns: Columns; getOrder: () => readonly string[]; dock: string | null }) {
   const cats = useCategories()
   const accounts = useAccounts()
   const orders = useData((s) => s.fi?.settings.orders)
@@ -250,7 +260,7 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
   const members = useMembers()
   const loans = useRecordList('loans')
   // The category, the accounts of a transfer (F10), the money on the list's account – as on the phone's cards.
-  const { name, category, shown: categoryShown, none, account, amount } = operationRowText(t, { categories: cats, accounts, members, view, loans })
+  const { name, category, shown: categoryShown, none, uncategorized, account, amount } = operationRowText(t, { categories: cats, accounts, members, view, loans })
   // A member's purchase says in its one badge how much of it is paid back (D91): „domownik · oddane”.
   const repaid = marks.find((m) => m === 'owed' || m === 'partlyRepaid' || m === 'repaid')
   const shownMarks = marks.filter((m): m is Exclude<OperationMark, 'bank' | 'manual' | 'uncategorized' | 'split'> => !['bank', 'manual', 'uncategorized', 'split', 'owed', 'partlyRepaid', 'repaid'].includes(m))
@@ -262,6 +272,10 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
   // A new entry says so in the first text column shown (the counterparty's – hidden, the next one; none – the date).
   const draftIn = draft ? (DRAFT_COLUMNS.find(shown) ?? null) : null
   const NEW = <span className="text-accent">nowa operacja</span>
+  // „Do uzupełnienia” (6a): an expense without a category or an inflow of the trading account waiting for its split – the cell
+  // says so with a button, the name in bold.
+  const needsCategory = !draft && uncategorized
+  const needsAction = needsCategory || (!draft && !!dock)
   return (
     <div
       data-testid="operation-row"
@@ -293,8 +307,8 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
         if (!draft) anchorTick(t.id)
       }}
       className={cx(
-        'absolute left-0 grid w-full items-center gap-x-1.5 border-b border-line/70 px-2 text-[12px]',
-        selected ? 'bg-accent-soft' : ticked ? 'bg-fg/[0.05] hover:bg-hover' : index % 2 ? 'bg-fg/[0.012] hover:bg-hover' : 'hover:bg-hover'
+        'absolute left-0 grid w-full items-center gap-x-2 border-b border-line px-3 text-[14px]',
+        selected ? 'bg-selected' : ticked ? 'bg-tint hover:bg-hover' : 'hover:bg-hover'
       )}
       style={{ top, height: ROW, gridTemplateColumns: columns.template }}
     >
@@ -318,33 +332,64 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
         data-testid="operation-tick"
       />
       <span className={cx('num truncate', draft && !draftIn ? 'text-accent' : 'text-fg')} title={draft && !draftIn ? 'nowa operacja' : undefined}>
-        {t.date.slice(8, 10)}.{t.date.slice(5, 7)} <span className="text-dim">{WEEKDAY_PL[weekdayOf(t.date)]}</span>
+        {t.date.slice(8, 10)}.{t.date.slice(5, 7)} <span className="text-[13px] text-muted">{WEEKDAY_PL[weekdayOf(t.date)]}</span>
       </span>
-      {shown('time') && <span className="num text-muted">{t.time ?? ''}</span>}
+      {shown('time') && <span className="num text-muted">{t.time ?? '–'}</span>}
       {shown('counterparty') && (
-        <span className="min-w-0 truncate text-fg-strong" title={draft ? undefined : name}>
+        <span className={cx('min-w-0 truncate', needsAction ? 'font-semibold text-fg-strong' : 'text-fg-strong')} title={draft ? undefined : name}>
           {draftIn === 'counterparty' ? NEW : name}
         </span>
       )}
+      {shown('category') && (
+        <span className={cx('min-w-0 truncate', none ? 'text-muted' : 'text-fg')} title={category || undefined}>
+          {draftIn === 'category' ? (
+            NEW
+          ) : dock ? (
+            <button
+              type="button"
+              className="btn h-7 text-accent"
+              onClick={(e) => {
+                e.stopPropagation()
+                openDocking(dock)
+              }}
+              title="Podziel ten wpływ z konta maklerskiego (okno podziału wpływu)"
+              data-testid="operation-row-dock"
+            >
+              Podziel wpływ
+            </button>
+          ) : needsCategory ? (
+            <button
+              type="button"
+              className="btn h-7 font-semibold text-accent"
+              onClick={(e) => {
+                e.stopPropagation()
+                selectOperation(t.id)
+                focusCategory()
+              }}
+              title="Otwórz szczegóły i wybierz kategorię"
+              data-testid="operation-row-categorize"
+            >
+              Wybierz kategorię
+            </button>
+          ) : (
+            categoryShown
+          )}
+        </span>
+      )}
       {shown('account') && (
-        <span className="min-w-0 truncate text-[11px] text-dim" title={account} data-testid="operation-row-account">
+        <span className="min-w-0 truncate text-muted" title={account} data-testid="operation-row-account">
           {draftIn === 'account' ? NEW : account}
         </span>
       )}
       {/* D89: what the operation is – its note (the receipt lines' without one), the whole in the hint. */}
       {shown('note') && (
-        <span className="min-w-0 truncate text-[11.5px] text-muted" title={notesOf(t).join('\n') || undefined} data-testid="operation-row-note">
+        <span className="min-w-0 truncate text-[13px] text-muted" title={notesOf(t).join('\n') || undefined} data-testid="operation-row-note">
           {draftIn === 'note' ? NEW : noteLineOf(t)}
-        </span>
-      )}
-      {shown('category') && (
-        <span className={cx('min-w-0 truncate', none ? 'text-dim' : 'text-muted')} title={category || undefined}>
-          {draftIn === 'category' ? NEW : categoryShown}
         </span>
       )}
       {/* F17: the operation's tags and its lines'. */}
       {shown('tags') && (
-        <span className="min-w-0 truncate text-[11px] text-muted" title={tags || undefined} data-testid="operation-row-tags">
+        <span className="min-w-0 truncate text-[13px] text-muted" title={tags || undefined} data-testid="operation-row-tags">
           {draftIn === 'tags' ? NEW : tags}
         </span>
       )}
@@ -363,13 +408,13 @@ function Row({ t, selected, tabbable, index, top, view, flags, columns, getOrder
             </Badge>
           )}
           {orders && needsLog(t, orders) && (
-            <Badge tone="warn" title="Od progu dziennika zakupów: plan czy impuls?">
+            <Badge tone="warn" title="Od progu: plan czy impuls?">
               ?
             </Badge>
           )}
         </span>
       )}
-      <span className={cx('num text-right font-semibold', TONE_CLASS[tone])} title={t.foreign ? `w walucie: ${foreignText(t.foreign, plnText)}` : undefined} data-testid="operation-amount-cell">
+      <span className={cx('num text-right', TONE_CLASS[tone])} title={t.foreign ? `w walucie: ${foreignText(t.foreign, plnText)}` : undefined} data-testid="operation-amount-cell">
         {signedPln(amount)}
       </span>
     </div>
@@ -383,17 +428,17 @@ function EmptyChoices({ filter }: { filter: OperationsFilter }) {
   return (
     <div className="flex items-center gap-2" data-testid="operations-empty">
       {choices.includes('prev') && month && (
-        <button type="button" className="btn h-[24px]" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month, -1) } })} data-testid="operations-empty-prev">
+        <button type="button" className="btn" onClick={() => setFilter({ period: { kind: 'month', month: addMonths(month, -1) } })} data-testid="operations-empty-prev">
           Poprzedni miesiąc
         </button>
       )}
       {choices.includes('all') && (
-        <button type="button" className="btn h-[24px]" onClick={() => setFilter({ period: { kind: 'all' } })} data-testid="operations-empty-all">
+        <button type="button" className="btn" onClick={() => setFilter({ period: { kind: 'all' } })} data-testid="operations-empty-all">
           Cała historia
         </button>
       )}
       {choices.includes('clear') && (
-        <button type="button" className="btn h-[24px]" onClick={resetFilter} data-testid="operations-empty-clear">
+        <button type="button" className="btn" onClick={resetFilter} data-testid="operations-empty-clear">
           Wyczyść filtry
         </button>
       )}
@@ -456,21 +501,21 @@ export function BulkBar({ visible }: { visible: readonly Transaction[] }) {
   // A read-only folder: the bulk changes off (N2) – ticking, un-ticking and the sum stay.
   return (
     <>
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-accent/50 bg-raised px-3 py-1.5 text-[12px]" data-testid="operations-bulk">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-accent/50 bg-tint px-4 py-2 text-[13px]" data-testid="operations-bulk">
       <span className="text-fg-strong" data-testid="operations-bulk-count">
         Zaznaczone: {n} {plural(n, 'operacja', 'operacje', 'operacji')} · <span className="num">{signedPln(sum)} zł</span>
       </span>
       <fieldset disabled={readOnly} className="contents">
         <span className="text-muted">kategoria</span>
-        <CategoryField className="h-[24px] min-w-[190px] py-0" value={categoryId} onChange={setCategoryId} emptyLabel="— wybierz kategorię —" data-testid="operations-bulk-category" />
-        <select className="input h-[24px] w-[250px] py-0" value={mode} onChange={(e) => setRemember(e.currentTarget.value as typeof remember)} aria-label="Zapamiętaj dla importu" data-testid="operations-bulk-remember">
+        <CategoryField className="min-w-[190px]" value={categoryId} onChange={setCategoryId} emptyLabel="— wybierz kategorię —" data-testid="operations-bulk-category" />
+        <select className="input w-[250px]" value={mode} onChange={(e) => setRemember(e.currentTarget.value as typeof remember)} aria-label="Zapamiętaj dla importu" data-testid="operations-bulk-remember">
           <option value="none">bez zapamiętania</option>
           <option value="brands">zapamiętaj dla ich marek (import)</option>
           {keyword && <option value="keyword">zapamiętaj „{keyword}” jako słowo kluczowe</option>}
         </select>
         <button
           type="button"
-          className="btn btn-accent h-[24px]"
+          className="btn btn-accent"
           disabled={!categoryId}
           onClick={() => categoryId && categorizeTicked(shown.map((t) => t.id), categoryId, mode, cats.label(categoryId))}
           data-testid="operations-bulk-apply"
@@ -479,7 +524,7 @@ export function BulkBar({ visible }: { visible: readonly Transaction[] }) {
         </button>
         {/* Who finances them (D80 g): a household member, their gift, several people (D83) or me again. */}
         <select
-          className="input h-[24px] w-[200px] py-0"
+          className="input w-[200px]"
           value={financer}
           onChange={(e) => {
             const v = e.currentTarget.value
@@ -510,7 +555,7 @@ export function BulkBar({ visible }: { visible: readonly Transaction[] }) {
         {financer === 'share' && share && <ShareEditor share={share} total={null} members={members} onChange={setShare} modes={SHARE_MODES.filter((m) => m !== 'amounts')} testId="operations-bulk-share" />}
         <button
           type="button"
-          className="btn h-[24px]"
+          className="btn"
           // Percents of the people not summing to 100 % (D83): never applied as typed – the quick entry refuses them too.
           disabled={!financer || (financer === 'share' && (!share || !shareComplete(share, null)))}
           onClick={() => {
@@ -532,12 +577,12 @@ export function BulkBar({ visible }: { visible: readonly Transaction[] }) {
       </fieldset>
       {/* UX-62: the same sentence as „zapamiętaj” in Import says what the remembered choice is. */}
       {mode !== 'none' && (
-        <span className="basis-full text-[11px] text-dim" data-testid="operations-bulk-remember-note">
+        <span className="basis-full text-[12px] text-muted" data-testid="operations-bulk-remember-note">
           {REMEMBER_NOTE}
         </span>
       )}
       <BulkChangeBar shown={shown} readOnly={readOnly} />
-      <button type="button" className="btn btn-ghost h-[24px]" onClick={clearTicked} data-testid="operations-bulk-clear">
+      <button type="button" className="btn btn-ghost" onClick={clearTicked} data-testid="operations-bulk-clear">
         Odznacz
       </button>
     </div>
@@ -545,12 +590,20 @@ export function BulkBar({ visible }: { visible: readonly Transaction[] }) {
   )
 }
 
+/** A figure over the list (6a): its name in 13 px, the value 16 px / 600 under it. */
+function Figure({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1" title={title}>
+      <span className="text-[13px] text-muted">{label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-3 text-[16px]">{children}</span>
+    </div>
+  )
+}
+
 export function OperationsPage() {
   const records = useData((s) => s.records.transactions)
   const drafts = useData((s) => s.drafts)
   const fi = useData((s) => s.fi)
-  const folderLocked = useFolderLocked()
-  const lockedReason = useData((s) => s.status?.readOnlyReason ?? null)
   const filter = useOperationsUi((s) => s.filter)
   const selectedId = useOperationsUi((s) => s.selectedId)
   const shown = useOperationsUi((s) => s.shown)
@@ -588,6 +641,12 @@ export function OperationsPage() {
   orderRef.current = order
   const getOrder = useCallback(() => orderRef.current, [])
   const sums = useMemo(() => sumOperations(rows), [rows])
+  // „Do uzupełnienia” (6a): the expenses of the period without a category (the same meaning as the mark and the filter
+  // „bez kategorii”, N50) – whatever the other filters say; and the inflows of the trading account waiting for their split.
+  const period = deferred.period
+  const toComplete = useMemo(() => all.filter((t) => !drafts[t.id] && inPeriod(t.date, period) && isUncategorized(t)).length, [all, drafts, period])
+  const deliveries = useDeliveries()
+  const docks = useMemo(() => new Map(deliveries.flatMap((d) => (d.transaction && (d.state === 'pending' || d.state === 'waiting') ? [[d.transaction.id, d.key] as const] : []))), [deliveries])
   const view = deferred.accounts.length === 1 ? deferred.accounts[0]! : null
   const aside = useMemo(() => asideOfOperations(rows, view), [rows, view])
   const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW, overscan: 20 })
@@ -692,161 +751,187 @@ export function OperationsPage() {
   if (!fi) return null
   const active = viewable(filter)
   const balances = fleet?.accounts.filter((a) => accounts.some((x) => x.id === a.id && !x.archived) || a.balance !== 0) ?? []
+  const completing = filter.marks.includes('uncategorized')
+  const showToComplete = () => setFilter({ marks: completing ? filter.marks : [...filter.marks, 'uncategorized'] })
+  const showAll = () => setFilter({ marks: filter.marks.filter((m) => m !== 'uncategorized') })
 
   return (
     <div className="flex h-full min-h-0" data-testid="page-operations">
       <div className="flex min-w-0 flex-1 flex-col">
         <EveningReport />
-        <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-panel px-2 py-[6px]">
-          <PeriodBar period={filter.period} />
-          <div className="relative w-[210px] shrink-0">
-            <IconSearch size={13} className="absolute top-1/2 left-2 -translate-y-1/2 text-dim" />
-            <input
-              ref={searchRef}
-              className="input pl-7"
-              placeholder="Szukaj: kontrahent, notatka, kwota…  ( / )"
-              value={filter.query}
-              onChange={(e) => setFilter({ query: e.currentTarget.value })}
-              data-testid="operations-search"
-            />
-          </div>
-          <CheckMenu label="Konto" options={accounts.map((a) => ({ value: a.id, label: a.name }))} value={filter.accounts} onChange={(v) => setFilter({ accounts: v })} testId="operations-accounts" />
-          <CheckMenu<TxKind> label="Rodzaj" options={TX_KINDS.map((k) => ({ value: k, label: TX_KIND_LABEL[k] }))} value={filter.kinds} onChange={(v) => setFilter({ kinds: v })} testId="operations-kinds" />
-          <CheckMenu
-            label="Kategoria"
-            options={categoryOptions(cats, filter.categories)}
-            value={filter.categories}
-            onChange={(v) => setFilter({ categories: v })}
-            testId="operations-categories"
-          />
-          <CheckMenu<OperationMark>
-            label="Oznaczenia"
-            options={OPERATION_MARKS.map((m) => ({ value: m, label: MARK_LABEL[m] }))}
-            value={filter.marks}
-            onChange={(v) => setFilter({ marks: v })}
-            testId="operations-marks"
-            note="Z banku / nierozliczona / wpisana ręcznie oraz plan / impuls – dowolne z zaznaczonych; między grupami – wszystkie naraz."
-          />
-          <MoreFilters filter={filter} />
-          {shown && (
-            <button type="button" className="shrink-0 text-[11px] text-accent hover:underline" onClick={showStoredFilter} title="Filtry zapamiętane na tym komputerze. Ten widok otworzył inny ekran – zmiany w nim nie zapisują się jako Twój filtr." data-testid="operations-stored-filter">
-              mój filtr
-            </button>
-          )}
-          {active && (
-            <button type="button" className="shrink-0 text-[11px] text-muted hover:text-fg-strong hover:underline" onClick={resetFilter} data-testid="operations-clear">
-              wyczyść filtry
-            </button>
-          )}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <button
-              className={cx('btn h-[24px] px-1.5', !detailsHidden && 'border-accent/60 text-accent')}
-              aria-pressed={!detailsHidden}
-              title={detailsHidden ? 'Pokaż szczegóły zaznaczonej operacji' : 'Ukryj szczegóły – lista na całą szerokość'}
-              aria-label="Szczegóły operacji"
-              onClick={() => showPanel(DETAILS_KEY, detailsHidden)}
-              data-testid="toggle-details"
-            >
-              <IconSidebarRight size={14} />
-            </button>
-            <button
-              className={cx('btn btn-accent', folderLocked && 'opacity-50')}
-              onClick={() => newOperation()}
-              title={folderLocked ? (lockedReason ?? 'Folder jest tylko do odczytu – zmiany nie są zapisywane.') : 'Nowa operacja (Ctrl+N)'}
-              data-testid="operation-new"
-            >
-              <IconPlus size={13} /> Nowa
-            </button>
-          </div>
-        </div>
-
-        <ViewsBar filter={filter} active={active} />
-        <div className="flex min-h-[30px] shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-3 py-1 text-[11.5px]" data-testid="operations-sums">
-          <span className="text-muted">
-            Operacje <span className="num text-fg-strong">{rows.length === all.length ? all.length : `${rows.length} / ${all.length}`}</span>
-          </span>
-          <span className="text-muted" title="Wpływy na konta – razem z oddanymi przez domowników, zwrotami i pożyczkami; to nie przychód (Raporty, panel Przychody)">
-            Wpływy <span className="num text-up">{signedPln(sums.inflow)} zł</span>
-          </span>
-          <span className="text-muted">
-            Wydatki <span className="num text-fg-strong" data-testid="operations-outflow">{plnText(-sums.outflow)} zł</span>
-          </span>
-          <span className="text-muted" title="Wydatki minus zwroty towaru (bez przelewów własnych, XTB i wydatków finansowanych przez domowników)">
-            Koszty <span className="num text-fg-strong">{plnText(sums.costs)} zł</span>
-          </span>
-          {aside.count > 0 && (
-            <span
-              className="text-dim"
-              title={`${aside.corrections ? 'Przelewy własne i korekty' : 'Przelewy własne'} (${aside.count}) nie liczą się do Wpływów ani Wydatków – w eksporcie są, więc suma kwot pliku = Wpływy − Wydatki ${aside.amount < 0 ? '−' : '+'} ${plnText(Math.abs(aside.amount))} zł`}
-              data-testid="operations-aside"
-            >
-              poza sumami: {aside.corrections ? 'przelewy własne i korekty' : 'przelewy własne'} <span className="num">{signedPln(aside.amount)} zł</span>
-            </span>
-          )}
-          <DuplicatesLink />
-          <ExportVisible rows={rows} view={view} />
-          <ColumnsMenu />
-          <span className="flex-1" />
-          {balances.map((a) => (
-            <span key={a.id} className="text-muted" title={a.opening ? `Saldo otwarcia ${plnText(a.opening.amount)} zł na początek ${plDate(a.opening.date)}` : 'Bez salda otwarcia – suma operacji (Ustawienia → Konta)'}>
-              {a.name}{' '}
-              <span className={cx('num', a.balance < 0 ? 'text-down' : 'text-fg-strong')} data-testid={`balance-${a.name}`}>
-                {plnText(a.balance)} zł
+        <div className="flex min-h-0 flex-1 flex-col gap-4 px-8 pb-6 max-[1100px]:px-4">
+          {/* Four figures (6a): the list's count, what came in, what went out and what waits for a category. */}
+          <div className="grid shrink-0 grid-cols-4 gap-6 max-[900px]:grid-cols-2" data-testid="operations-sums">
+            <Figure label="Operacje">
+              <span className="num font-semibold text-fg-strong">{rows.length === all.length ? all.length : `${rows.length} / ${all.length}`}</span>
+            </Figure>
+            <Figure label="Wpływy" title="Wpływy na konta – razem z oddanymi przez domowników, zwrotami i pożyczkami; to nie przychód (Raporty, panel Przychody)">
+              <span className="num font-semibold text-up">{signedPln(sums.inflow)} zł</span>
+            </Figure>
+            <Figure label="Wydatki" title="Wydatki minus zwroty towaru (bez przelewów własnych, XTB i wydatków finansowanych przez domowników) to koszty">
+              <span className="num font-semibold text-fg-strong" data-testid="operations-outflow">
+                {plnText(-sums.outflow)} zł
               </span>
-              {!a.opening && <span className="text-dim"> *</span>}
-            </span>
-          ))}
-        </div>
-
-        <BulkBar visible={rows} />
-        <OperationsMenu order={order} />
-        {/* The one preview of the screen: the bar's, the menu's and the editor's title rule (T535 – nothing ticked) open it. */}
-        <BulkPreviewHost />
-        <div className="grid h-[24px] shrink-0 items-center gap-x-1.5 overflow-hidden border-b border-line bg-panel px-2 text-[10.5px] tracking-wide text-muted uppercase" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
-          <TickAll rows={rows} />
-          <SortHeader sort={filter.sort} by="date">
-            Data
-          </SortHeader>
-          {columns.shown('time') && <span>Godz.</span>}
-          {columns.shown('counterparty') && (
-            <SortHeader sort={filter.sort} by="counterparty">
-              Kontrahent
-            </SortHeader>
+              <span className="num text-[13px] font-normal text-muted">koszty {plnText(sums.costs)} zł</span>
+            </Figure>
+            <Figure label="Do uzupełnienia">
+              <span className="num font-semibold text-fg-strong" data-testid="operations-to-complete">
+                {toComplete}
+              </span>
+            </Figure>
+          </div>
+          {toComplete > 0 && !completing && (
+            <section aria-label="Do uzupełnienia" className="flex shrink-0 items-center gap-4 rounded-lg bg-tint py-3 pr-4 pl-5" data-testid="operations-complete-banner">
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold">
+                  {toComplete} {plural(toComplete, 'operacja', 'operacje', 'operacji')} do uzupełnienia:
+                </span>{' '}
+                {plural(toComplete, 'wydatek', 'wydatki', 'wydatków')} bez kategorii.
+              </span>
+              <button type="button" className="btn font-semibold text-accent" onClick={showToComplete} data-testid="operations-complete-show">
+                Pokaż tylko te
+              </button>
+            </section>
           )}
-          {columns.shown('account') && <span className="min-w-0 truncate">Konto</span>}
-          {columns.shown('note') && <span className="min-w-0 truncate">Notatka</span>}
-          {columns.shown('category') && <span className="min-w-0 truncate">Kategoria</span>}
-          {columns.shown('tags') && <span className="min-w-0 truncate">Tagi</span>}
-          {columns.shown('marks') && <span />}
-          <SortHeader sort={filter.sort} by="amount" className="justify-end">
-            Kwota
-          </SortHeader>
-        </div>
-        <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="operations-list">
-          {rows.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
-              {all.length === 0 ? (
-                <>
-                  <span>Brak operacji.</span>
-                  <span>
-                    <Kbd>Ctrl N</Kbd> dodaje operację; historię z mBanku wczytasz na ekranie Import.
-                  </span>
-                </>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div role="group" aria-label="Pokaż" className="flex gap-0.5 rounded-lg border border-line bg-side p-0.5" data-testid="operations-complete-switch">
+              <button type="button" aria-pressed={!completing} className={cx('h-7 rounded-md px-3 text-[13px]', !completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg hover:bg-hover')} onClick={showAll} data-testid="operations-show-all">
+                Wszystkie
+              </button>
+              <button type="button" aria-pressed={completing} className={cx('h-7 rounded-md px-3 text-[13px]', completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg hover:bg-hover')} onClick={showToComplete} data-testid="operations-show-complete">
+                Do uzupełnienia ({toComplete})
+              </button>
+            </div>
+            <PeriodMenu period={filter.period} />
+            <div className="relative w-[260px] shrink-0">
+              <IconSearch size={14} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-dim" />
+              <input
+                ref={searchRef}
+                className="input pl-8"
+                placeholder="Szukaj: kontrahent, notatka, kwota…  ( / )"
+                value={filter.query}
+                onChange={(e) => setFilter({ query: e.currentTarget.value })}
+                data-testid="operations-search"
+              />
+            </div>
+            <CheckMenu label="Konto" options={accounts.map((a) => ({ value: a.id, label: a.name }))} value={filter.accounts} onChange={(v) => setFilter({ accounts: v })} testId="operations-accounts" />
+            <CheckMenu<TxKind> label="Rodzaj" options={TX_KINDS.map((k) => ({ value: k, label: TX_KIND_LABEL[k] }))} value={filter.kinds} onChange={(v) => setFilter({ kinds: v })} testId="operations-kinds" />
+            <CheckMenu
+              label="Kategoria"
+              options={categoryOptions(cats, filter.categories)}
+              value={filter.categories}
+              onChange={(v) => setFilter({ categories: v })}
+              testId="operations-categories"
+            />
+            <CheckMenu<OperationMark>
+              label="Oznaczenia"
+              options={OPERATION_MARKS.map((m) => ({ value: m, label: MARK_LABEL[m] }))}
+              value={filter.marks}
+              onChange={(v) => setFilter({ marks: v })}
+              testId="operations-marks"
+              note="Z banku / nierozliczona / wpisana ręcznie oraz plan / impuls – dowolne z zaznaczonych; między grupami – wszystkie naraz."
+            />
+            <MoreFilters filter={filter} />
+            {shown && (
+              <button type="button" className="shrink-0 text-[13px] font-semibold text-accent hover:underline" onClick={showStoredFilter} title="Filtry zapamiętane na tym komputerze. Ten widok otworzył inny ekran – zmiany w nim nie zapisują się jako Twój filtr." data-testid="operations-stored-filter">
+                mój filtr
+              </button>
+            )}
+            {active && (
+              <button type="button" className="shrink-0 text-[13px] text-muted hover:text-fg-strong hover:underline" onClick={resetFilter} data-testid="operations-clear">
+                wyczyść filtry
+              </button>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <ExportVisible rows={rows} view={view} />
+              <ColumnsMenu />
+              <button
+                className={cx('btn w-8 justify-center px-0', !detailsHidden && 'border-accent/60 text-accent')}
+                aria-pressed={!detailsHidden}
+                title={detailsHidden ? 'Pokaż szczegóły zaznaczonej operacji' : 'Ukryj szczegóły – lista na całą szerokość'}
+                aria-label="Szczegóły operacji"
+                onClick={() => showPanel(DETAILS_KEY, detailsHidden)}
+                data-testid="toggle-details"
+              >
+                <IconSidebarRight size={16} />
+              </button>
+            </div>
+          </div>
+
+          <ViewsBar filter={filter} active={active} />
+          <BulkBar visible={rows} />
+          <OperationsMenu order={order} />
+          {/* The one preview of the screen: the bar's, the menu's and the editor's title rule (T535 – nothing ticked) open it. */}
+          <BulkPreviewHost />
+          <div className="flex min-h-[200px] min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel">
+            <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line bg-panel px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
+              <TickAll rows={rows} />
+              <SortHeader sort={filter.sort} by="date">
+                Data
+              </SortHeader>
+              {columns.shown('time') && <span>Godzina</span>}
+              {columns.shown('counterparty') && (
+                <SortHeader sort={filter.sort} by="counterparty">
+                  Kontrahent
+                </SortHeader>
+              )}
+              {columns.shown('category') && <span className="min-w-0 truncate">Kategoria</span>}
+              {columns.shown('account') && <span className="min-w-0 truncate">Konto</span>}
+              {columns.shown('note') && <span className="min-w-0 truncate">Notatka</span>}
+              {columns.shown('tags') && <span className="min-w-0 truncate">Tagi</span>}
+              {columns.shown('marks') && <span />}
+              <SortHeader sort={filter.sort} by="amount" className="justify-end">
+                Kwota, zł
+              </SortHeader>
+            </div>
+            <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="operations-list">
+              {rows.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
+                  {all.length === 0 ? (
+                    <>
+                      <span>Brak operacji.</span>
+                      <span>
+                        <Kbd>Ctrl N</Kbd> dodaje operację; historię z mBanku wczytasz na ekranie Import.
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Brak operacji dla wybranych filtrów.</span>
+                      <EmptyChoices filter={filter} />
+                    </>
+                  )}
+                </div>
               ) : (
-                <>
-                  <span>Brak operacji dla wybranych filtrów.</span>
-                  <EmptyChoices filter={filter} />
-                </>
+                <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+                  {virtualizer.getVirtualItems().map((v) => {
+                    const t = rows[v.index] as Transaction
+                    return <Row key={t.id} t={t} top={v.start} selected={t.id === selectedId} tabbable={selectedIndex >= 0 ? t.id === selectedId : v.index === 0} view={deferred.accounts.length === 1 ? deferred.accounts[0]! : null} flags={flags} columns={columns} getOrder={getOrder} dock={docks.get(t.id) ?? null} />
+                  })}
+                </div>
               )}
             </div>
-          ) : (
-            <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-              {virtualizer.getVirtualItems().map((v) => {
-                const t = rows[v.index] as Transaction
-                return <Row key={t.id} t={t} index={v.index} top={v.start} selected={t.id === selectedId} tabbable={selectedIndex >= 0 ? t.id === selectedId : v.index === 0} view={deferred.accounts.length === 1 ? deferred.accounts[0]! : null} flags={flags} columns={columns} getOrder={getOrder} />
-              })}
+            <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-line px-4 py-2 text-[13px] text-muted" data-testid="operations-foot">
+              {aside.count > 0 && (
+                <span
+                  title={`${aside.corrections ? 'Przelewy własne i korekty' : 'Przelewy własne'} (${aside.count}) nie liczą się do Wpływów ani Wydatków – w eksporcie są, więc suma kwot pliku = Wpływy − Wydatki ${aside.amount < 0 ? '−' : '+'} ${plnText(Math.abs(aside.amount))} zł`}
+                  data-testid="operations-aside"
+                >
+                  poza sumami: {aside.corrections ? 'przelewy własne i korekty' : 'przelewy własne'} <span className="num">{signedPln(aside.amount)} zł</span>
+                </span>
+              )}
+              <DuplicatesLink />
+              <span className="flex-1" />
+              {balances.map((a) => (
+                <span key={a.id} title={a.opening ? `Saldo otwarcia ${plnText(a.opening.amount)} zł na początek ${plDate(a.opening.date)}` : 'Bez salda otwarcia – suma operacji (Ustawienia → Konta)'}>
+                  {a.name}{' '}
+                  <span className={cx('num font-semibold', a.balance < 0 ? 'text-down' : 'text-fg-strong')} data-testid={`balance-${a.name}`}>
+                    {plnText(a.balance)} zł
+                  </span>
+                  {!a.opening && <span> *</span>}
+                </span>
+              ))}
             </div>
-          )}
+          </div>
         </div>
       </div>
 

@@ -70,7 +70,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
     <>
       <fieldset disabled={readOnly} className="contents">
         <span className="text-muted">zmień</span>
-        <select className="input h-[24px] w-[150px] py-0" value={action} onChange={(e) => setAction(e.currentTarget.value as Action)} aria-label="Zmiana zaznaczonych" data-testid="operations-bulk-change">
+        <select className="input w-[150px] py-0" value={action} onChange={(e) => setAction(e.currentTarget.value as Action)} aria-label="Zmiana zaznaczonych" data-testid="operations-bulk-change">
           <option value="">— wybierz… —</option>
           {BAR_ACTIONS.map((a) => (
             <option key={a} value={a}>
@@ -78,23 +78,23 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
             </option>
           ))}
         </select>
-        {action === 'account' && <AccountSelect className="h-[24px] w-[170px] py-0" value={accountId} onChange={setAccountId} data-testid="operations-bulk-account" />}
+        {action === 'account' && <AccountSelect className="w-[170px] py-0" value={accountId} onChange={setAccountId} data-testid="operations-bulk-account" />}
         {action === 'kind' && (
           <>
-            <select className="input h-[24px] w-[140px] py-0" value={kind} onChange={(e) => setKind(e.currentTarget.value as TxKind)} aria-label="Nowy rodzaj" data-testid="operations-bulk-kind">
+            <select className="input w-[140px] py-0" value={kind} onChange={(e) => setKind(e.currentTarget.value as TxKind)} aria-label="Nowy rodzaj" data-testid="operations-bulk-kind">
               {TX_KINDS.filter((k) => k !== 'correction').map((k) => (
                 <option key={k} value={k}>
                   {TX_KIND_LABEL[k]}
                 </option>
               ))}
             </select>
-            {kind === 'transfer' && <AccountSelect className="h-[24px] w-[170px] py-0" value={counter} onChange={setCounter} none="konto spoza budżetu" data-testid="operations-bulk-counter" />}
+            {kind === 'transfer' && <AccountSelect className="w-[170px] py-0" value={counter} onChange={setCounter} none="konto spoza budżetu" data-testid="operations-bulk-counter" />}
           </>
         )}
         {action === 'shift' && (
           <input
             type="number"
-            className="input num h-[24px] w-[64px] py-0"
+            className="input num w-[64px] py-0"
             value={days}
             min={-366}
             max={366}
@@ -104,7 +104,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
             data-testid="operations-bulk-days"
           />
         )}
-        <button type="button" className="btn h-[24px]" disabled={!change()} onClick={open} data-testid="operations-bulk-preview">
+        <button type="button" className="btn" disabled={!change()} onClick={open} data-testid="operations-bulk-preview">
           Podgląd…
         </button>
       </fieldset>

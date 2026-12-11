@@ -133,7 +133,7 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
     await page.screenshot({ path: join('test-results', 'screens', '19-wspolnie.png') })
 
     // A gift of one person: „prezent od: Dziadek”.
-    await page.getByTestId('operation-new').click()
+    await page.getByTestId('header-new-operation').click()
     await typeAmount(page, 'operation-amount', '50')
     await page.getByTestId('operation-counterparty').fill('Kwiaciarnia')
     await page.getByTestId('operation-counterparty').press('Enter')
