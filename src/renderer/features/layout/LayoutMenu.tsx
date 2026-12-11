@@ -52,13 +52,15 @@ export function LayoutMenu() {
   return (
     <Popover
       label={
-        <span className="flex items-center gap-1.5 text-[11.5px]">
-          <IconLayout size={13} /> Układ
-          {hidden.length > 0 && <span className="num text-accent">· {hidden.length} ukr.</span>}
+        <span className="flex items-center gap-1.5 text-[13px]">
+          <IconLayout size={16} />
+          <span className="sr-only">Układ</span>
+          {hidden.length > 0 && <span className="num">{hidden.length} ukr.</span>}
         </span>
       }
       title={`Układ strony „${label}”: panele do pokazania lub ukrycia, zapisane układy, układ domyślny`}
       active={hidden.length > 0}
+      buttonClassName="btn px-2"
       align="right"
       width={360}
       testId="layout-menu"

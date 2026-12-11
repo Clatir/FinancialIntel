@@ -51,6 +51,8 @@ test('pierwsze uruchomienie: propozycja folderu, fi.json, menu boczne i puste ek
     const again = await launch({ usePreset: false, userData })
     try {
       await expect(again.page.getByTestId('page-bridge')).toBeVisible()
+      // The data folder is in the menu at the foot of the side menu (6a).
+      await again.page.getByTestId('account-menu').click()
       await expect(again.page.getByTestId('data-dir')).toHaveText(dir)
     } finally {
       await again.app.close()

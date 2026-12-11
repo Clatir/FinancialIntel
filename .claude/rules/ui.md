@@ -17,6 +17,13 @@ paths:
   Kontrast tekstu ≥ 4,5 : 1 na każdej powierzchni w obu trybach (test). E2E: Playwright emuluje „light” – „Systemowy”
   w teście to jasny, chyba że `page.emulateMedia({ colorScheme: null })`.
 - Nawigacja: menu boczne (D44, inaczej niż pasek u góry w ICTTJ); reszta komponentów jak ICTTJ (`components/`).
+  Skorupa 6a (W2, T748–T751): menu 224 px na `bg-side`, wiersze 32 px bez podtytułów (podtytuł i skrót w `title`), Import pod
+  kreską z Powiadomieniami, Synchronizacją, Ustawieniami i ICTTJ; na dole stan zapisu (`save-state`) i menu „Folder
+  i synchronizacja” (`account-menu`: `data-dir`, szybki wpis, skróty). Nagłówek ekranu – tylko `PageHeader` (`app/PageBar.tsx`
+  wypełnia go dla każdej trasy): tytuł 20 px, data i „dzień N z M”, ‹ miesiąc › (`store/pageHeader.ts` `useHeaderMonth` albo
+  okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`header-new-operation`); ekran nie rysuje własnego
+  `<h1>`. Panele: karta z linią i promieniem 8 px, odstęp 24 px (siatki `data-columns` z bokami 32 px). Ostrzeżenie –
+  `warn`, nigdy akcent (akcent = wpływ, wybór, główny przycisk).
 - Metafora zawsze z prawdziwą nazwą i kwotą obok („Osłony · bufor 8 640 zł”).
 - Nowy wpis jest szkicem do pierwszej edycji; opuszczenie ekranu nigdy nie gubi zmian. Sklepy w `store/` (zustand,
   autozapis jak ICTTJ), ekrany w `features/<ekran>/`.

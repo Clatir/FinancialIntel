@@ -1,4 +1,5 @@
 // adapted from ICTTJ src/renderer/components/icons.tsx @ 84a8339
+// The look 6a: a thin 1.5 px line on a 16 px grid (the drawings of the menu below are 6a's own).
 import type { SVGProps } from 'react'
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number }
@@ -12,7 +13,7 @@ function base(path: React.ReactNode) {
         viewBox="0 0 16 16"
         fill="none"
         stroke="currentColor"
-        strokeWidth={1.3}
+        strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden
@@ -254,3 +255,33 @@ export const IconInbox = base(
 export const IconStar = base(<path d="m8 2 1.8 3.8 4.1.5-3 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1-3-2.9 4.1-.5z" />)
 /** Command (Dowództwo): rank chevrons. */
 export const IconRank = base(<path d="m3 6.5 5-3 5 3M3 10l5-3 5 3M3 13.5l5-3 5 3" />)
+
+/** The menu's icons of 6a (`gen6a.py`, `ICONS`): Pulpit, Plan miesiąca (an envelope), Analizy, Raporty, Ustawienia. */
+export const IconGrid = base(
+  <>
+    <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+  </>
+)
+export const IconEnvelope = base(
+  <>
+    <rect x="2" y="3.5" width="12" height="9" rx="1.5" />
+    <path d="M2.5 4.5 8 8.8l5.5-4.3" />
+  </>
+)
+export const IconBars = base(<path d="M3.5 13.5V9M8 13.5V3M12.5 13.5V6.5" />)
+export const IconDoc = base(
+  <>
+    <path d="M4 2h5l3 3v9H4z" />
+    <path d="M9 2v3h3M6 9h4M6 11.5h4" />
+  </>
+)
+export const IconSliders = base(
+  <>
+    <path d="M2.5 4.5h11M2.5 11.5h11" />
+    <circle cx="5.5" cy="4.5" r="1.6" />
+    <circle cx="10.5" cy="11.5" r="1.6" />
+  </>
+)

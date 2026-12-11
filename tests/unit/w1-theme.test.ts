@@ -105,13 +105,23 @@ describe('tokeny 6a (D116): jedna tabela, ten sam zestaw w CSS', () => {
   })
 
   it('bez cieni i gradientów; fokus 2 px akcentem z odstępem 2 px; promienie 8 px (przyciski, pola)', () => {
-    // The one `box-shadow` draws the 1 px line between the page's columns (`data-sep`) – a line, not a shadow.
-    expect(css.match(/box-shadow/g)?.length).toBe(1)
-    expect(css).toMatch(/box-shadow: -1px 0 0 var\(--color-line\)/)
+    // No shadow at all: the panels are cards with a line (W2) – the columns' separator lines are gone.
+    expect(css).not.toMatch(/box-shadow/)
     expect(css).not.toMatch(/gradient/)
     expect(css).toMatch(/:focus-visible \{\s*outline: 2px solid var\(--color-accent\);\s*outline-offset: 2px;/)
     for (const cls of ['.input', '.btn']) expect(css.slice(css.indexOf(`${cls} {`), css.indexOf('}', css.indexOf(`${cls} {`)))).toMatch(/border-radius: 8px/)
     expect(css.slice(css.indexOf('.btn-accent {'))).toMatch(/^\.btn-accent \{[^}]*color: var\(--color-on-accent\)/)
+  })
+
+  it('stopnie pisma i wymiary 6a (W2): treść 14 px, kontrolki 32 px, etykiety bez wersalików, kbd 4 px, odstęp paneli 24 px', () => {
+    expect(css).toMatch(/body \{[^}]*font-size: 14px/)
+    for (const cls of ['.input', '.btn']) expect(css.slice(css.indexOf(`${cls} {`), css.indexOf('}', css.indexOf(`${cls} {`)))).toMatch(/height: 32px/)
+    const label = css.slice(css.indexOf('.label {'), css.indexOf('}', css.indexOf('.label {')))
+    expect(label).not.toMatch(/uppercase|letter-spacing/)
+    expect(label).toMatch(/font-size: 12px/)
+    expect(css.slice(css.indexOf('.kbd {'), css.indexOf('}', css.indexOf('.kbd {')))).toMatch(/border-radius: 4px/)
+    expect(css).toMatch(/\[data-columns\] \{[^}]*column-gap: 24px;[^}]*padding-inline: 32px/)
+    expect(css).toMatch(/\[data-panel\]:not\(\[hidden\]\) ~ \[data-panel\]:not\(\[hidden\]\) \{\s*margin-top: 24px/)
   })
 
   it('animacje najwyżej 160 ms; „ograniczony ruch” je wyłącza', () => {

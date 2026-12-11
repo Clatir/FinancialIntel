@@ -100,7 +100,8 @@
     background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 12.5px;
+    /* The base of 6a: the text 14 px, descriptions 13, the small print 12 (screens set their own where they differ). */
+    font-size: 14px;
     line-height: 1.4;
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
@@ -147,12 +148,12 @@
     font-feature-settings: 'tnum' 1;
   }
   .input {
-    height: 26px;
+    height: 32px;
     width: 100%;
     background: var(--color-panel);
     border: 1px solid var(--color-line-strong);
     border-radius: 8px;
-    padding: 0 7px;
+    padding: 0 10px;
     color: var(--color-fg-strong);
     outline: none;
     transition: border-color 120ms ease-out;
@@ -171,19 +172,19 @@
   }
   textarea.input {
     height: auto;
-    padding: 5px 7px;
+    padding: 6px 10px;
     resize: vertical;
     line-height: 1.45;
   }
+  /* A field's or a figure's name: in a sentence, 12–13 px in text-2 – no capitals, no spacing (6a). */
   .label {
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 12px;
     color: var(--color-muted);
   }
   .btn {
-    height: 26px;
-    padding: 0 10px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -204,6 +205,7 @@
   }
   /* The main action of 6a: the accent, its text on-accent. */
   .btn-accent {
+    font-weight: 600;
     border-color: var(--color-accent);
     background: var(--color-accent);
     color: var(--color-on-accent);
@@ -218,8 +220,9 @@
     background: transparent;
   }
   .chip {
-    height: 22px;
+    height: 24px;
     padding: 0 8px;
+    font-size: 12px;
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--color-line-strong);
@@ -247,15 +250,22 @@
       outline-color 160ms,
       background-color 160ms;
   }
+  /* The veil behind a dialog: light in the light mode (6a – a line, no shadow, round the box), darker in the dark one. */
+  .scrim {
+    background: color-mix(in srgb, var(--color-fg) 28%, transparent);
+  }
+  :root[data-theme='dark'] .scrim {
+    background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+  }
   .kbd {
     white-space: nowrap;
     flex-shrink: 0;
-    font-size: 10px;
-    padding: 0 4px;
-    border: 1px solid var(--color-line-strong);
+    font-size: 12px;
+    padding: 0 5px;
+    border: 1px solid var(--color-line);
     border-radius: 4px;
     color: var(--color-muted);
-    line-height: 14px;
+    line-height: 18px;
   }
 }
 
@@ -282,17 +292,21 @@
 
 /*
  * Page grids of panels (components/layout.tsx, 1.13.0) – outside the layers so they beat the utilities: a column
- * whose panels are all hidden (empty `hidden` placeholders) drops out; with `data-sep` a 1 px line between the shown
- * columns, drawn by each column on its left (no border to fix when a neighbour is hidden) – a line, not a shadow.
+ * whose panels are all hidden (empty `hidden` placeholders) drops out. 6a: the panels are cards with a line and a radius,
+ * 24 px apart (columns and, below, the panels of one column), the page's 32 px gutter on both sides – no touching panels,
+ * no separator lines. `columnOf` measures from the computed padding and gap, so the dragged boundaries still hold.
  */
 [data-columns] > :has(> [hidden]):not(:has(> :not([hidden]))) {
   display: none;
 }
-[data-columns][data-sep] {
-  column-gap: 1px;
+[data-columns] {
+  column-gap: 24px;
+  padding-inline: 32px;
+  padding-bottom: 24px;
 }
-[data-columns][data-sep] > * {
-  box-shadow: -1px 0 0 var(--color-line);
+/* Panels of one column (a page grid, a stacked page, the phone): 24 px between the shown ones. */
+[data-panel]:not([hidden]) ~ [data-panel]:not([hidden]) {
+  margin-top: 24px;
 }
 
 /*

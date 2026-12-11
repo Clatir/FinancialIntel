@@ -57,10 +57,10 @@ export function Modal({
   }, [])
   if (compact)
     return createPortal(
-      <div className="phone-sheet fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-black/60" data-testid={testId}>
+      <div className="phone-sheet fixed inset-0 z-50 flex animate-fade-in items-end justify-center scrim" data-testid={testId}>
         <div ref={box} tabIndex={-1} className="flex max-h-[92%] w-full flex-col border-t border-line-strong bg-panel outline-none" role="dialog" aria-modal>
           <div className="flex min-h-[44px] shrink-0 items-center border-b border-line pl-3">
-            <span className="label min-w-0 flex-1 break-words py-1">{title}</span>
+            <span className="min-w-0 flex-1 break-words py-1 text-[16px] font-semibold text-fg-strong">{title}</span>
             {onClose && (
               <button
                 className="flex h-[44px] w-[52px] shrink-0 items-center justify-center text-[22px] leading-none text-muted"
@@ -82,26 +82,26 @@ export function Modal({
       document.body
     )
   return createPortal(
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/60" onMouseDown={() => onClose?.()} data-testid={testId}>
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center scrim" onMouseDown={() => onClose?.()} data-testid={testId}>
       <div
         ref={box}
         tabIndex={-1}
-        className="flex max-h-[88vh] animate-pop-in flex-col border border-line-strong bg-panel outline-none"
+        className="flex max-h-[88vh] animate-pop-in flex-col rounded-lg border border-line bg-panel outline-none"
         style={{ width: `min(${width}px, 94vw)` }}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal
       >
-        <div className="flex h-[34px] shrink-0 items-center border-b border-line px-3">
-          <span className="label flex-1">{title}</span>
+        <div className="flex h-[48px] shrink-0 items-center border-b border-line pr-2 pl-4">
+          <span className="flex-1 truncate text-[16px] font-semibold text-fg-strong">{title}</span>
           {onClose && (
-            <button className="btn btn-ghost h-[24px] px-1.5" onClick={onClose} aria-label="Zamknij">
+            <button className="btn btn-ghost h-[28px] px-1.5 text-muted" onClick={onClose} aria-label="Zamknij">
               <IconClose />
             </button>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
-        {footer && <div className="flex shrink-0 items-center gap-2 border-t border-line px-3 py-2">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        {footer && <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-3">{footer}</div>}
       </div>
     </div>,
     document.body

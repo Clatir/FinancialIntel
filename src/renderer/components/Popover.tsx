@@ -17,6 +17,8 @@ export function Popover({
   testId,
   panelTestId,
   buttonClassName = 'btn h-[24px]',
+  wrapperClassName,
+  side = 'down',
   pressed,
   children
 }: {
@@ -26,6 +28,10 @@ export function Popover({
   active?: boolean
   /** Classes of the button (default: a toolbar button; `chip` for a chip). */
   buttonClassName?: string
+  /** Classes of the wrapper (a button across a menu: `w-full`). */
+  wrapperClassName?: string
+  /** Where the panel opens: under the button (default) or over it (the menu's foot). */
+  side?: 'down' | 'up'
   /** aria-pressed of the button (a chip that is on). */
   pressed?: boolean
   align?: 'left' | 'right'
@@ -90,7 +96,7 @@ export function Popover({
     }
   }, [open])
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className={cx('relative shrink-0', wrapperClassName)} ref={ref}>
       <button
         type="button"
         className={cx(buttonClassName, active && 'border-accent/60 text-accent')}
@@ -106,7 +112,11 @@ export function Popover({
       {open && (
         <div
           ref={panel}
-          className={cx('absolute top-[28px] z-40 flex animate-pop-in flex-col gap-2 border border-line-strong bg-panel p-2.5 text-[12px]', align === 'right' ? 'right-0' : 'left-0')}
+          className={cx(
+            'absolute z-40 flex animate-pop-in flex-col gap-2 rounded-lg border border-line bg-panel p-3 text-[13px]',
+            side === 'up' ? 'bottom-[calc(100%+4px)]' : 'top-[calc(100%+4px)]',
+            align === 'right' ? 'right-0' : 'left-0'
+          )}
           // `translate` composes with the pop-in's `transform`.
           style={{ width: Math.min(width, document.documentElement.clientWidth - 2 * EDGE), translate: shift ? `${shift}px 0` : undefined }}
           data-testid={panelTestId}

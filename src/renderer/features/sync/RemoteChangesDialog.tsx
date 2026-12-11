@@ -322,7 +322,7 @@ export function RemoteChangesChip() {
   const open = useRemote((s) => s.open)
   if (!count || open) return null
   return (
-    <button className="btn h-[22px] border-accent/60 text-accent" onClick={() => setRemoteDialog(true)} data-testid="remote-chip">
+    <button className="btn border-warn/60 text-warn" onClick={() => setRemoteDialog(true)} data-testid="remote-chip">
       Zmiany z drugiego komputera: {count}
     </button>
   )
