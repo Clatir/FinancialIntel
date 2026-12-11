@@ -13,7 +13,7 @@ import type { BrandAliases } from './aliases'
 import type { ClassifyContext } from './classify'
 import { accountMapping, decodeAs, mappingFits, parseMappedCsv } from './csv'
 import { accountForNumber, accountNumberOf, MbankFormatError, parseMbank, type MbankFile, type MbankRow } from './mbank'
-import { planImport, txOfRef, txRef, type DeletedRow, type ImportPlan, type RowCopy, type RowPlan, type TxRef } from './reconcile'
+import { planImport, txOfRef, txRef, type DeletedRow, type ImportPlan, type MaybeJoin, type RowCopy, type RowPlan, type TxRef } from './reconcile'
 import { decodeText } from './text'
 
 /** What a plan reads of the budget (as the store keeps it; lists of records, the settings' parts). */
@@ -179,7 +179,7 @@ export function operationsDelta(transactions: readonly Transaction[], sent: Map<
 // ------------------------------------------------------------------ across the Worker's messages (T464)
 
 /** A plan's row with its operations as references (`txRef`). */
-type WireRow = Record<string, unknown> & { tx?: TxRef; copy?: Record<string, unknown> & { tx: TxRef } }
+type WireRow = Record<string, unknown> & { tx?: TxRef; copy?: Record<string, unknown> & { tx: TxRef }; join?: Record<string, unknown> & { tx: TxRef } }
 export type WirePlan = Omit<ImportPlan, 'rows' | 'vanished'> & { rows: WireRow[]; vanished: TxRef[] }
 export type WireAnalysis = Exclude<Analysis, { kind: 'plan' }> | (Omit<Extract<Analysis, { kind: 'plan' }>, 'plan'> & { plan: WirePlan })
 
@@ -193,7 +193,9 @@ export function planToWire(plan: ImportPlan, withRows = true): WirePlan {
     const own = (withRows ? p : rest) as unknown as Record<string, unknown>
     if (!('tx' in p)) return own as WireRow
     const copy = p.status === 'known' && p.copy ? { copy: { ...p.copy, tx: txRef(p.copy.tx) } } : {}
-    return { ...own, tx: txRef(p.tx), ...copy }
+    // A row maybe in the budget: the typed entry or the transfer's side it joins when ticked (T818).
+    const join = p.status === 'maybe' && p.join ? { join: { ...p.join, tx: txRef(p.join.tx) } } : {}
+    return { ...own, tx: txRef(p.tx), ...copy, ...join }
   })
   return { ...plan, rows, vanished: plan.vanished.map(txRef) }
 }
@@ -215,7 +217,8 @@ export function planFromWire(wire: WirePlan, transactions: readonly Transaction[
     const p = rows ? { ...w, row: rows[i] } : w
     if (!w.tx) return p as unknown as RowPlan
     const copy = w.copy ? { copy: { ...(w.copy as unknown as RowCopy), tx: tx(w.copy.tx) } } : {}
-    return { ...p, tx: tx(w.tx), ...copy } as unknown as RowPlan
+    const join = w.join ? { join: { ...(w.join as unknown as MaybeJoin), tx: tx(w.join.tx) } } : {}
+    return { ...p, tx: tx(w.tx), ...copy, ...join } as unknown as RowPlan
   })
   return { ...wire, rows: planned, vanished: wire.vanished.map(tx) }
 }

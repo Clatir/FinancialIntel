@@ -8,13 +8,21 @@
 import type { MbankFile, MbankRow } from '../mbank'
 import type { ScreenRow } from './types'
 
-/** The import's file of a screenshot's rows: only the ones with a date and an amount (0 zł is none – T814), numbered in their order. */
-export function screenFile(rows: readonly ScreenRow[]): MbankFile {
+/**
+ * The import's file of a screenshot's rows: the ones taken (`take` – the review list's; none = taken) with a date and an
+ * amount (0 zł is none – T814), numbered in their order. The days of the others (not taken, without an amount) are said
+ * apart (`notTakenDays`, T817): the file has not all of their rows.
+ */
+export function screenFile(rows: ReadonlyArray<ScreenRow & { take?: boolean }>): MbankFile {
   const out: MbankRow[] = []
+  const left = new Set<string>()
   for (const r of rows) {
-    if (!r.date || !r.amount) continue
+    if (r.take === false || !r.date || !r.amount) {
+      if (r.date) left.add(r.date)
+      continue
+    }
     const name = r.name.replace(/\s+/g, ' ').trim()
     out.push({ line: out.length + 1, date: r.date, description: name, operation: '', counterparty: name, title: '', accountNo: '', category: r.category, amount: r.amount, pending: false, balanceAfter: null })
   }
-  return { format: 'zrzut', client: null, account: null, period: null, rows: out, skipped: [] }
+  return { format: 'zrzut', client: null, account: null, period: null, rows: out, skipped: [], ...(left.size ? { notTakenDays: [...left].sort() } : {}) }
 }

@@ -78,13 +78,18 @@ paths:
   `lastImport` ani `coveredTo` konta (zrzut to kilka operacji, nie okres – przypomnienie o pliku z banku działa dalej); teksty
   „znalezione w innym formacie” (`useOtherFormat`) biorą format z operacji, nie z formatu planu; dziennika `log` też nie
   pisze (T813 – `settingsRedone` przywraca wpis tylko, gdy `after.lastImport === at`).
-  **Pułapka (T810):** zrzut pokazuje część dnia – dopasowanie do operacji tylko ze zrzutów jest pewne według
-  `screenDoubts` (dzień cały w którymś zrzucie, ucięty po tej samej stronie albo zrzut ze wszystkimi operacjami tamtego
-  importu), inaczej `maybe`: pominięty, zaznaczony (`restoreDeleted`, `takenBack`) – nowa operacja z kolejnym wolnym
-  wystąpieniem klucza, nigdy kluczem tamtej. Pokrycie zrzutu = daty jego wierszy (`coverageOf`, T811); wpisy ręczne przez
-  `alikeNames` / `looseMatch(…, screen)`; panel duplikatów nie grupuje `scr:` między kontami (T814).
-  Telefon (Z4, T800–T809): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z wziętymi wierszami przy każdej zmianie
-  listy, `planned = { sig, file }`) → `screenPreview` (wiersz planu ↔ wiersz listy po `row.line`) → `addScreen` = `runImport({
+  **Pułapka (T810, T816):** zrzut pokazuje część dnia – dopasowanie do operacji tylko ze zrzutów jest pewne według
+  `screenDoubts` (dzień cały w którymś zrzucie, ucięty po tej samej stronie albo zrzut z każdą inną operacją tamtego
+  importu, co najmniej jedną; dni importu z dat w kluczach – `readDay`, nigdy z `t.date`), inaczej `maybe`: pominięty,
+  zaznaczony (`restoreDeleted`, `takenBack`) – nowa operacja z kolejnym wolnym wystąpieniem klucza, nigdy kluczem tamtej,
+  albo `join` (T818, `maybeJoins`: wpis ręczny / strona przelewu z drugiego przebiegu `joinWaiting`). Pokrycie zrzutu
+  (`coverageOf`, T817): dni wierszy wziętych i puste dni między pierwszym a ostatnim; dzień tylko z niewziętymi
+  (`notTakenDays` – `screenFile` dostaje całą listę z `take`) nie. Wpisy ręczne, duplikaty, płatności planowane –
+  `alikeNames` / `looseMatch(…, screen)`; duplikaty nie grupują `scr:` między kontami (T814).
+  Telefon (Z4, T800–T809, T819): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z listą przy każdej jej zmianie –
+  `loadScreenFile(…, { quiet })` bez migawki N12, `planned = { sig, file, ids }`; „To inna operacja” w `useScreen.picks` po
+  id wiersza listy, `syncPicks` na każdy plan; „Odrzuć” – `discardScreenImport`) → `screenPreview` (wiersz planu ↔ wiersz
+  listy po `row.line`) → `addScreen` = `runImport({
   quiet })` z pustymi `choices` (propozycje jak „Importuj” bez decyzji, bez uczenia reguł), tylko z czymś nowym; na telefonie
   (`importOnPhone` – `appInfo.platform === 'ios'`) bez `importBackup`, paczka do „Cofnij” zostaje. `runImport` zwraca
   `ImportDone`, gdy operacje weszły (`partial` – czego folder potem nie przyjął, T812), albo null. **Pułapka:** plik planu z Workera to jego kopia – porównuj

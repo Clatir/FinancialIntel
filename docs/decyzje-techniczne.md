@@ -652,3 +652,21 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T815** (R1 3, 8, 10) Upuszczony plik nieczytelny (folder, plik zniknął) idzie drogą pliku z banku („Nie udało się
   odczytać pliku…”, `openDroppedFile`). Nieudany start OCR kończy pracownika Tesseracta (złapany przy `new Worker` w
   wywołaniu `createWorker`). Powiększenie zrzutu na komputerze należy do jednego obrazu.
+- **T816** (przegląd R2 1) „Ten sam zrzut jeszcze raz” (T810) tylko, gdy zrzut ma każdą inną operację tamtego importu
+  i co najmniej jedną – sama jedna to żaden znak (import mógł wnieść jeden wiersz, resztę usunięto albo przeniesiono). Dni
+  tamtego importu – z dat odczytanych (data w kluczu `scr:`: operacja się liczy, gdy jej klucz pasuje do daty, kwoty
+  i opisu banku – `readDay`), nigdy z daty zmienionej potem przez użytkownika. Koszt: zrzut jednej operacji drugi raz to
+  `maybe` – domyślnie niebrany, więc bez dubla i bez zapisu (rozróżnić go od innego zrzutu z tym dniem na brzegu się nie
+  da; okres z paczki `imports/` odrzucony – plan go nie dostaje, paczek jest 10).
+- **T817** (R2 5, zmienia T811) Pokrycie zrzutu: dni wierszy wziętych oraz dni ściśle między pierwszym a ostatnim dniem
+  odczytanym (wiersze wzięte i nie), na których zrzut nie ma żadnego wiersza – pokazane w całości, puste (operacja banku
+  z takiego dnia to wiersz zrzutu z inną datą, B5 ±3 dni). Dzień tylko z wierszami niewziętymi (odznaczone, przekreślone,
+  bez kwoty – `MbankFile.notTakenDays` ze `screenFile`, który dostaje całą listę z `take`) – niepokryty (R1 2); dni przed
+  pierwszym i po ostatnim – nigdy. Te same pierwszy i ostatni dzień liczy `screenDoubts`.
+- **T818** (R2 3) Wiersz `maybe` dostaje w planie `join` – wpis ręczny (dokładny albo pewny luźny, bez `ask`) albo stronę
+  przelewu F10 z tego, co zostało po wierszach bez wątpliwości (drugi przebieg `joinWaiting`); zaznaczony łączy się z nim
+  jak `merge` (`maybeJoins`: liczony jako połączony, poza grupami, bez nowej operacji). Wire: `join.tx` jako `txRef`.
+- **T819** (R2 2, 4) Telefon trzyma „To inna operacja – dodaj” w `useScreen.picks` po id wiersza listy i nakłada na każdy
+  plan (`syncPicks` – po `planScreen`, po każdej zmianie `useImport.plan`; `planned.ids` – wiersz listy wiersza planu).
+  Plany listy telefonu bez migawki N12 (`loadScreenFile(…, { quiet })`), „Odrzuć” = `discardScreenImport` (bez „Cofnij”);
+  komputer bez zmian. `ImportDone.created` – „bez kategorii” na telefonie z utworzonych operacji (też bez paczki).

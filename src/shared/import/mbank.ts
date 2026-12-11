@@ -56,6 +56,11 @@ export interface MbankFile {
   rows: MbankRow[]
   /** Rows left out, with the reason (another currency, a date or amount that cannot be read). */
   skipped: Array<{ line: number; reason: string }>
+  /**
+   * A screenshot's (T817): the days of the rows on its list not taken (unticked, crossed out, without an amount) – the
+   * file has not all of those days' rows (`coverageOf`). None – every row read was taken.
+   */
+  notTakenDays?: string[]
 }
 
 export class MbankFormatError extends Error {

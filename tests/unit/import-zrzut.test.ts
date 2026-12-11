@@ -149,10 +149,14 @@ describe('format „zrzut” w planie importu – nigdy dwa razy w budżecie (D1
   })
 
   it('nazwa z rozpoznania „Googie” zamiast „Google” – znana; inna nazwa tej samej kwoty tego dnia – nowa', () => {
-    const first = importOnto(screenFile([screenRow('2026-12-06', 'Google', -4599)]), [])
-    const misread = importOnto(screenFile([screenRow('2026-12-06', 'Googie', -4599)]), first.after)
-    expect(statuses(misread.plan)).toEqual(['known'])
+    const first = importOnto(screenFile([screenRow('2026-12-06', 'Google', -4599), screenRow('2026-12-05', 'Apteka Pod Lipą', -1999)]), [])
+    const misread = importOnto(screenFile([screenRow('2026-12-06', 'Googie', -4599), screenRow('2026-12-05', 'Apteka Pod Lipą', -1999)]), first.after)
+    expect(statuses(misread.plan)).toEqual(['known', 'known'])
     expect(misread.result.create).toHaveLength(0)
+    // A screenshot of that row alone (T816): maybe it – to check, nothing written without the user's tick, never new.
+    const alone = importOnto(screenFile([screenRow('2026-12-06', 'Googie', -4599)]), first.after)
+    expect(statuses(alone.plan)).toEqual(['maybe'])
+    expect(alone.result.create).toHaveLength(0)
     const other = importOnto(screenFile([screenRow('2026-12-06', 'Biedronka', -4599)]), first.after)
     expect(statuses(other.plan)).toEqual(['new'])
     // A list of operations of Google's row („GOOGLE*YOUTUBE”) knows the screenshot's „Googie” too.

@@ -13,7 +13,7 @@ import { create } from 'zustand'
 import { warsawNow } from '@shared/calc/dates'
 import { MBANK_ACCOUNT_ID } from '@shared/schema'
 import type { MbankFile } from '@shared/import/mbank'
-import { createsRow, importGroups, joins, type ImportChoices, type ImportPlan } from '@shared/import/reconcile'
+import { createsRow, importGroups, joins, maybeJoins, type ImportChoices, type ImportPlan } from '@shared/import/reconcile'
 import { isUncategorized } from '@shared/operationsView'
 import { readScreen } from '@shared/import/screen/layout'
 import { screenFile } from '@shared/import/screen/file'
@@ -24,7 +24,7 @@ import { useData } from '../../store/data'
 import { toast } from '../../store/ui'
 import { undoImport } from './batches'
 import { uncategorizedIn } from './counts'
-import { dropImportFile, IMPORT_BUSY, loadScreenFile, runImport, setRestoreDeleted, useImport } from './state'
+import { discardImportSession, dropImportFile, IMPORT_BUSY, loadScreenFile, replaceRestoreDeleted, runImport, useImport } from './state'
 
 /** A row of the review list: what was read, whether it is taken into the import, and its own id (the list's key). */
 export type ReviewRow = ScreenRow & { take: boolean; id: string }
@@ -52,12 +52,17 @@ export interface ScreenAdded {
 export const useScreen = create<{
   session: ScreenSession
   /**
-   * The rows of the list the import's session holds the plan of (the phone, `planScreen`): the list's signature and the file
-   * made of it; null – none (the summary before „Dodaj” waits for it).
+   * The rows of the list the import's session holds the plan of (the phone, `planScreen`): the list's signature, the file
+   * made of it and the list's row of each of its rows (`ids[line - 1]`); null – none (the summary before „Dodaj” waits for it).
    */
-  planned: { sig: string; file: MbankFile } | null
+  planned: { sig: string; file: MbankFile; ids: string[] } | null
+  /**
+   * The phone's „To inna operacja – dodaj” (T810, T819): the list's rows (ids) said to be new though maybe in the budget –
+   * kept by the row, never by a plan's key (a plan again – the list or the data changed – gives the rows other keys).
+   */
+  picks: Record<string, true>
   added: ScreenAdded | null
-}>(() => ({ session: { phase: 'idle' }, planned: null, added: null }))
+}>(() => ({ session: { phase: 'idle' }, planned: null, picks: {}, added: null }))
 
 const sessionNow = (): ScreenSession => useScreen.getState().session
 const setSession = (session: ScreenSession): void => useScreen.setState({ session })
@@ -99,7 +104,16 @@ function release(session: ScreenSession): void {
 export function discardScreen(): void {
   seq++
   release(sessionNow())
-  useScreen.setState({ session: { phase: 'idle' }, planned: null })
+  useScreen.setState({ session: { phase: 'idle' }, planned: null, picks: {} })
+}
+
+/**
+ * The phone's „Odrzuć”: the list given up and the import's session of its plan closed – nothing to bring back (T819: the
+ * session was the list's plan, its choices the list's; the phone opens no other file).
+ */
+export function discardScreenImport(): void {
+  discardScreen()
+  discardImportSession()
 }
 
 /** The phone's note of what was added closed (its „×”). */
@@ -109,7 +123,11 @@ export const closeScreenAdded = (): void => useScreen.setState({ added: null })
 function startReview(name: string, blob: Blob, read: ScreenRead): void {
   const rows: ReviewRow[] = read.rows.map((r) => ({ ...r, take: takenByDefault(r), id: `screen-row-${++rowSeq}` }))
   release(sessionNow())
-  setSession({ phase: 'review', name, source: read.source, rows, accountId: defaultScreenAccount(read.source, useImport.getState().accountId), imageUrl: URL.createObjectURL(blob) })
+  useScreen.setState({
+    session: { phase: 'review', name, source: read.source, rows, accountId: defaultScreenAccount(read.source, useImport.getState().accountId), imageUrl: URL.createObjectURL(blob) },
+    planned: null,
+    picks: {}
+  })
 }
 
 /**
@@ -124,7 +142,7 @@ export async function openScreenshot(name: string, blob: Blob): Promise<void> {
   const mine = ++seq
   release(sessionNow())
   // Another image: the note of the one added before goes (its „Cofnij” stays in Ostatnie importy on a computer).
-  useScreen.setState({ session: { phase: 'reading', name, progress: 0 }, planned: null, added: null })
+  useScreen.setState({ session: { phase: 'reading', name, progress: 0 }, planned: null, picks: {}, added: null })
   try {
     // Tesseract (WebAssembly, some MB of script) is loaded with the first image, not with the window.
     const { recognizeImage } = await import('../../lib/ocr/recognize')
@@ -221,7 +239,8 @@ export async function screenToImport(): Promise<boolean> {
   }
   const taken = cur.rows.filter((r) => r.take)
   if (!taken.length || screenProblems(cur.rows).length) return false
-  const opened = await loadScreenFile(cur.name, screenFile(taken), cur.accountId)
+  // The rows not taken too: their days are not whole in the file (T817).
+  const opened = await loadScreenFile(cur.name, screenFile(cur.rows), cur.accountId)
   const now = sessionNow()
   if (opened && now.phase === 'review' && now.imageUrl === cur.imageUrl) discardScreen()
   return opened
@@ -232,11 +251,11 @@ export async function screenToImport(): Promise<boolean> {
 /** The rows of the list the import takes: ticked, with a date and an amount (`screenFile` numbers them so – `row.line`). */
 const fileRows = (rows: readonly ReviewRow[]): ReviewRow[] => rows.filter((r) => r.take && !!r.date && !!r.amount)
 
-/** The list as the import would read it now – its image, account and rows taken; null – no list. */
+/** The list as the import would read it now – its image, account, rows taken and the days of the others (T817); null – no list. */
 export function screenSig(s: ScreenSession): string | null {
   if (s.phase !== 'review') return null
   const taken = s.rows.filter((r) => r.take).map((r) => `${r.id}|${r.date ?? ''}|${r.name.replace(/\s+/g, ' ').trim()}|${r.amount ?? ''}`)
-  return [s.imageUrl, s.accountId, ...taken].join('\n')
+  return [s.imageUrl, s.accountId, ...taken, `~${screenFile(s.rows).notTakenDays?.join(',') ?? ''}`].join('\n')
 }
 
 /**
@@ -266,33 +285,66 @@ export async function planScreen(): Promise<boolean> {
     return false
   }
   if (useImport.getState().busy) return false
-  // The rows the user said were new („To inna operacja – dodaj”, T810) stay so in the plan of the list changed – of the
-  // same image and account (the keys are of the account): the import's session starts afresh with each plan.
-  const before = useScreen.getState().planned
-  const said = before && before.sig.split('\n', 2).join('\n') === sig.split('\n', 2).join('\n') ? useImport.getState().choices.restoreDeleted : null
-  if (!(await loadScreenFile(cur.name, screenFile(taken), cur.accountId))) return false
+  const ids = fileRows(cur.rows).map((r) => r.id)
+  // The import's session starts afresh with each plan of the list – its own, nothing of the user's to bring back (T819):
+  // the rows said to be new („To inna operacja – dodaj”) are the list's (`picks`), laid over each plan.
+  if (!(await loadScreenFile(cur.name, screenFile(cur.rows), cur.accountId, { quiet: true }))) return false
   // The session's file now is this load's (the latest load wins – `openFile`), as the Worker sent it back: its own copy,
   // never the object given.
-  const imp = useImport.getState()
-  const file = imp.file
+  const file = useImport.getState().file
   if (screenSig(sessionNow()) !== sig || !file) return false
-  if (said) for (const p of imp.plan?.rows ?? []) if (p.status === 'maybe' && said[p.key]) setRestoreDeleted(p.key, true)
-  useScreen.setState({ planned: { sig, file } })
+  useScreen.setState({ planned: { sig, file, ids } })
+  syncPicks()
   return true
 }
 
 /**
- * What becomes of a row taken: a new operation, one in the budget already, its typed entry's, apart from a similar one,
- * left out (deleted before); maybe in the budget (T810) – left out, or added as new when the user says so.
+ * The phone's „To inna operacja – dodaj” at a row of the list (T810, T819): kept by the row, laid over the plan of the
+ * list now and over every plan after it.
  */
-export type ScreenFate = 'new' | 'known' | 'merged' | 'apart' | 'deleted' | 'maybe' | 'maybeAdded'
+export function setScreenMaybe(id: string, on: boolean): void {
+  const picks = { ...useScreen.getState().picks }
+  if (on) picks[id] = true
+  else delete picks[id]
+  useScreen.setState({ picks })
+  syncPicks()
+}
+
+/**
+ * The rows said to be new laid over the import's plan of the list (the phone): its rows maybe in the budget of a row
+ * picked are taken (`restoreDeleted` – the phone offers nothing else of it), the others not. Only the session holding the
+ * list's plan (`planned`); nothing when it is as it should be.
+ */
+function syncPicks(): void {
+  const { session, planned, picks } = useScreen.getState()
+  const imp = useImport.getState()
+  if (session.phase !== 'review' || !planned || imp.file !== planned.file || !imp.plan) return
+  const want: Record<string, boolean> = {}
+  for (const p of imp.plan.rows) if (p.status === 'maybe' && picks[planned.ids[p.row.line - 1] ?? '']) want[p.key] = true
+  const now = imp.choices.restoreDeleted
+  const same = Object.keys(want).length === Object.keys(now).length && Object.keys(want).every((k) => now[k] === true)
+  if (!same) replaceRestoreDeleted(want)
+}
+
+// The list's plan again against the data now (a sync, the import's own before it writes – keys of the rows maybe in the
+// budget may move on): the picks laid over it at once.
+useImport.subscribe((s, prev) => {
+  if (s.plan !== prev.plan) syncPicks()
+})
+
+/**
+ * What becomes of a row taken: a new operation, one in the budget already, its typed entry's, apart from a similar one,
+ * left out (deleted before); maybe in the budget (T810) – left out, or added as new when the user says so, or joined to
+ * the typed entry it surely is then (T818).
+ */
+export type ScreenFate = 'new' | 'known' | 'merged' | 'apart' | 'deleted' | 'maybe' | 'maybeAdded' | 'maybeMerged'
 
 export interface ScreenPreview {
   /** New operations („Dodaj N”) – a row kept apart from a similar entry too. */
   created: number
   /** In the budget already (imported before – from this screen, a bank's file, another account). */
   known: number
-  /** An entry typed by hand the row joins (it takes the row's data, keeps its category). */
+  /** An entry typed by hand the row joins (it takes the row's data, keeps its category) – a row maybe in the budget ticked too (T818). */
   merged: number
   /** Maybe in the budget already (T810), left out: the user ticks the new ones. */
   maybe: number
@@ -318,7 +370,7 @@ export function screenPreview(session: ScreenSession, plan: ImportPlan | null, c
     if (!id) continue
     if (p.status === 'maybe') {
       maybeKey[id] = p.key
-      fate[id] = createsRow(p, choices) ? 'maybeAdded' : 'maybe'
+      fate[id] = maybeJoins(p, choices) ? 'maybeMerged' : createsRow(p, choices) ? 'maybeAdded' : 'maybe'
       continue
     }
     fate[id] = createsRow(p, choices) ? (p.status === 'merge' ? 'apart' : 'new') : p.status === 'merge' && joins(p, choices) ? 'merged' : p.status === 'deleted' ? 'deleted' : 'known'
@@ -327,7 +379,7 @@ export function screenPreview(session: ScreenSession, plan: ImportPlan | null, c
   return {
     created: n('new') + n('apart') + n('maybeAdded'),
     known: n('known'),
-    merged: n('merged'),
+    merged: n('merged') + n('maybeMerged'),
     maybe: n('maybe'),
     uncategorized: uncategorizedIn(plan, choices, importGroups(plan, choices.restoreDeleted)),
     fate,
@@ -359,8 +411,8 @@ export async function addScreen(opts: { anyway?: boolean } = {}): Promise<Screen
   if (!done || (!done.batchId && !done.partial)) return null
   const batchId = done.batchId
   const s = useData.getState()
-  const created = batchId ? (s.records.imports[batchId]?.record.created ?? []) : []
-  const uncategorized = created.filter((id) => {
+  // Of the operations it made – its batch may be the part the folder refused (review R2 8).
+  const uncategorized = done.created.filter((id) => {
     const t = s.records.transactions[id]?.record
     return !!t && isUncategorized(t)
   }).length

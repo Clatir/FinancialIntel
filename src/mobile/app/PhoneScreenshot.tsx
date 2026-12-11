@@ -12,11 +12,12 @@ import { Modal } from '@renderer/components/Modal'
 import { TextField, cx } from '@renderer/components/ui'
 import { countLabel, plural } from '@renderer/lib/format'
 import { useTapGuard } from '@renderer/lib/useTapGuard'
-import { cancelReimport, closeImport, planInputsNow, reimportAskFits, replanIfChanged, setRestoreDeleted, useImport } from '@renderer/features/import/state'
+import { cancelReimport, planInputsNow, reimportAskFits, replanIfChanged, useImport } from '@renderer/features/import/state'
 import {
   addScreen,
   closeScreenAdded,
   discardScreen,
+  discardScreenImport,
   editScreenRow,
   openScreenFile,
   planScreen,
@@ -26,6 +27,7 @@ import {
   screenSig,
   SERVICE_TEXT,
   setScreenAccount,
+  setScreenMaybe,
   useScreen,
   type ReviewRow,
   type ScreenAdded,
@@ -52,14 +54,9 @@ const FATE: Partial<Record<ScreenFate, string>> = {
   merged: 'Już w budżecie – wpis ręczny, uzupełni się danymi ze zrzutu',
   apart: 'Podobna operacja jest już w budżecie – ta wejdzie osobno (ewentualny duplikat scalisz w Powiadomieniach)',
   deleted: 'Usunięta wcześniej przez Ciebie – nie wróci',
-  maybe: 'Może już jest w budżecie – ten sam dzień, nazwa i kwota z innego zrzutu; nie zostanie dodana',
-  maybeAdded: 'Może już jest w budżecie – dodasz ją jako nową'
-}
-
-/** The list given up: its image freed and the import's session of its plan closed (the phone opens no other file). */
-function discard(): void {
-  discardScreen()
-  closeImport()
+  maybe: 'Może już jest w budżecie – ten sam dzień, nazwa i kwota z wcześniej dodanego zrzutu; nie zostanie dodana',
+  maybeAdded: 'Może już jest w budżecie – dodasz ją jako nową',
+  maybeMerged: 'Może już jest w budżecie – połączy się z Twoim wpisem ręcznym i uzupełni go danymi ze zrzutu'
 }
 
 /** Where the phone opens a screen of the budget (the shell's `goPage` – given, not imported: the shell imports this screen). */
@@ -288,7 +285,7 @@ function Review() {
       ) : (
         <fieldset disabled={busy} className="mx-4 flex min-w-0 flex-col rounded-lg border border-line bg-panel px-3" data-testid="screen-rows">
           {rows.map((r) => (
-            <PhoneRow key={r.id} row={r} problem={problemOf.get(r.id) ?? null} fate={view?.fate[r.id] ?? null} maybeKey={view?.maybeKey[r.id] ?? null} />
+            <PhoneRow key={r.id} row={r} problem={problemOf.get(r.id) ?? null} fate={view?.fate[r.id] ?? null} />
           ))}
         </fieldset>
       )}
@@ -323,7 +320,7 @@ function Review() {
             {why}
           </span>
         )}
-        <button type="button" className="btn h-[44px] justify-center text-[14px]" disabled={busy} onClick={discard} data-testid="screen-discard">
+        <button type="button" className="btn h-[44px] justify-center text-[14px]" disabled={busy} onClick={discardScreenImport} data-testid="screen-discard">
           Odrzuć
         </button>
       </div>
@@ -362,9 +359,9 @@ function ReimportAsk({ suspect, total }: { suspect: number; total: number }) {
 
 /**
  * A row read as a card: take, the name over the date and the amount, then what to look at. Maybe in the budget already
- * (T810, `maybeKey`): left out until „To inna operacja – dodaj” is ticked.
+ * (T810): left out until „To inna operacja – dodaj” is ticked – kept by the row (T819, `setScreenMaybe`).
  */
-const PhoneRow = memo(function PhoneRow({ row, problem, fate, maybeKey }: { row: ReviewRow; problem: ScreenField | null; fate: ScreenFate | null; maybeKey: string | null }) {
+const PhoneRow = memo(function PhoneRow({ row, problem, fate }: { row: ReviewRow; problem: ScreenField | null; fate: ScreenFate | null }) {
   const dim = row.cancelled && !row.take ? 'opacity-60' : undefined
   const notes: Array<{ key: string; text: string; tone: 'warn' | 'muted' | 'dim' }> = []
   if (row.cancelled) notes.push({ key: 'cancelled', text: 'Anulowana – kwota przekreślona', tone: 'muted' })
@@ -398,9 +395,9 @@ const PhoneRow = memo(function PhoneRow({ row, problem, fate, maybeKey }: { row:
             ))}
           </div>
         )}
-        {row.take && maybeKey && (fate === 'maybe' || fate === 'maybeAdded') && (
+        {row.take && (fate === 'maybe' || fate === 'maybeAdded' || fate === 'maybeMerged') && (
           <label className="flex min-h-[44px] min-w-0 items-center gap-2 text-[14px] text-fg" data-testid="screen-row-maybe">
-            <input type="checkbox" checked={fate === 'maybeAdded'} onChange={(e) => setRestoreDeleted(maybeKey, e.currentTarget.checked)} data-testid="screen-row-maybe-add" />
+            <input type="checkbox" checked={fate !== 'maybe'} onChange={(e) => setScreenMaybe(row.id, e.currentTarget.checked)} data-testid="screen-row-maybe-add" />
             To inna operacja – dodaj
           </label>
         )}

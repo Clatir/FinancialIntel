@@ -170,8 +170,9 @@ export function findDuplicates(
   for (const own of manual)
     for (const day of around(own.date))
       for (const copy of banked.get(`${own.accountId}|${day}`) ?? []) {
-        // The bank's name as the import compares it (N89): its counterparty, else its description – never „” (alike to all).
-        const m = looseMatch(own, { amount: copy.amount, date: copy.date, name: copy.bank!.counterparty || copy.bank!.description })
+        // The bank's name as the import compares it (N89): its counterparty, else its description – never „” (alike to all);
+        // one read from a screenshot with the recognition's misreadings (T811).
+        const m = looseMatch(own, { amount: copy.amount, date: copy.date, name: copy.bank!.counterparty || copy.bank!.description }, keyKindOf(copy.bank!.key) === 'scr')
         if (!m || dismissed[duplicateKey([own.id, copy.id])]) continue
         candidates.push({ own, copy, ...m })
       }

@@ -9,6 +9,7 @@ import {
   importGroups,
   joins,
   keysOnly,
+  maybeJoins,
   owedWithFile,
   planImport,
   reimportSuspicion,
@@ -61,6 +62,8 @@ export interface ImportDone {
   rules: number
   /** Its batch (F4 „Cofnij import”; null = nothing changed – no batch). */
   batchId: string | null
+  /** The operations it created (ids) – also when its batch was refused (`partial`: the phone counts them – review R2 8). */
+  created: string[]
   /** The bank's balances of an account history (F5; null = the list of operations has none). */
   statement: Statement | null
   /** The balance the file confirmed by itself (F5): its day. */
@@ -288,7 +291,14 @@ export function planSignature(plan: ImportPlan | null): string {
     // decision, purchases it pays back that the operation here would not (review N1 2: the default changes with them).
     const flags = (c: RowCopy) => `${c.blocked ?? ''}:${c.remove ? 'r' : ''}${c.conflict ? 'c' : ''}${c.otherCovers ? 'o' : ''}${c.dropsCovers ? 'd' : ''}`
     const copy = p.status === 'known' && p.copy ? `/${p.copy.tx.id}:${flags(p.copy)}` : ''
-    const what = p.status === 'new' || p.status === 'deleted' ? p.group : p.status === 'merge' ? `${p.tx.id}/${p.planned.group}` : p.status === 'maybe' ? `${p.tx.id}/${p.group}` : `${p.tx.id}${copy}`
+    const what =
+      p.status === 'new' || p.status === 'deleted'
+        ? p.group
+        : p.status === 'merge'
+          ? `${p.tx.id}/${p.planned.group}`
+          : p.status === 'maybe'
+            ? `${p.tx.id}/${p.group}${p.join ? `/${p.join.tx.id}` : ''}`
+            : `${p.tx.id}${copy}`
     return `${p.status}:${p.key}:${what}`
   })
   return [...rows, ...plan.vanished.map((t) => `-${t.id}`)].join('|')
@@ -451,9 +461,11 @@ type FileFrom = { bytes: Uint8Array; mapping: { accountId: string; mapping: CsvM
  * Open a file as the import's session (AP-35, T463: read and planned in the Worker, the bar shows how far): the guards
  * of every file – the latest load wins (`loadSeq`), an import being written keeps its session (`busy`), the decisions of
  * the file it replaces are one „Cofnij” away (`snapshot`), the deleted ones read first, a plan again when the budget
- * changed meanwhile. `chosen` – the account chosen before ('' – none). True when the file is open now.
+ * changed meanwhile. `chosen` – the account chosen before ('' – none). `quiet` – the session replaced is the caller's own
+ * plan of a list (the phone's screenshot, T819: its choices are kept by the list's rows) – no „Cofnij” back to it. True
+ * when the file is open now.
  */
-async function openFile(name: string, ref: string | null, from: FileFrom, chosen: string): Promise<boolean> {
+async function openFile(name: string, ref: string | null, from: FileFrom, chosen: string, quiet = false): Promise<boolean> {
   const mine = ++loadSeq
   useImport.setState({ loading: { name, phase: null, done: 0, total: 0 } })
   try {
@@ -491,7 +503,7 @@ async function openFile(name: string, ref: string | null, from: FileFrom, chosen
       toast(IMPORT_BUSY, 'info', 4000)
       return false
     }
-    const prev = cur.file && hasDecisions(cur) ? snapshot(cur) : null
+    const prev = !quiet && cur.file && hasDecisions(cur) ? snapshot(cur) : null
     const { file, accountId, mapping, plan } = analysis
     // Nothing is ticked by itself: pending operations the list no longer shows may only be filtered out of it.
     useImport.setState({
@@ -545,9 +557,10 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
 /**
  * The rows of a screenshot taken from its review list (`screenFile`, D118, T797) as the import's session on `accountId`:
  * the same plan, preview and „Cofnij import” as any file, no bytes, no mapping. The phone's list uses it too (Z4) – no
- * DOM here. True when the file is open now.
+ * DOM here; its plans again of the list replace their own session (`quiet`, T819). True when the file is open now.
  */
-export const loadScreenFile = (name: string, file: MbankFile, accountId: string): Promise<boolean> => openFile(name, null, { parsed: file }, accountId)
+export const loadScreenFile = (name: string, file: MbankFile, accountId: string, opts: { quiet?: boolean } = {}): Promise<boolean> =>
+  openFile(name, null, { parsed: file }, accountId, !!opts.quiet)
 
 // ------------------------------------------------------------------ the wizard of another bank's CSV (AP-43)
 
@@ -892,11 +905,24 @@ export async function trashImportFile(): Promise<void> {
   }
 }
 
+/** „Zamknij plik”: the session closed, its decisions not imported one „Cofnij” away (N12). */
 export function closeImport(): void {
+  closeSession(true)
+}
+
+/**
+ * The session closed with nothing to bring back: the phone's list given up (T819) – the session was the plan of the list,
+ * its choices are the list's (`useScreen`), nothing of a file's.
+ */
+export function discardImportSession(): void {
+  closeSession(false)
+}
+
+function closeSession(keep: boolean): void {
   const before = useImport.getState()
   // An import being written (B93): the file stays until it is done.
   if (before.busy) return
-  const prev = before.file && hasDecisions(before) ? snapshot(before) : null
+  const prev = keep && before.file && hasDecisions(before) ? snapshot(before) : null
   // A file being read goes too (AP-35): nothing opens after „Zamknij plik”.
   loadSeq++
   cancelAnalysis()
@@ -1097,6 +1123,8 @@ export const setRememberTheme = (theme: string, on: boolean) => patchChoices((c)
 export const setNoMerge = (key: string, on: boolean) => patchChoices((c) => ({ ...c, noMerge: { ...c.noMerge, [key]: on } }))
 export const setRemoveVanished = (id: string, on: boolean) => patchChoices((c) => ({ ...c, removeVanished: { ...c.removeVanished, [id]: on } }))
 export const setRestoreDeleted = (key: string, on: boolean) => patchChoices((c) => ({ ...c, restoreDeleted: { ...c.restoreDeleted, [key]: on } }))
+/** All the rows left out to take after all at once (the phone's „To inna operacja – dodaj” of its list's rows, T819). */
+export const replaceRestoreDeleted = (keys: Record<string, boolean>) => patchChoices((c) => ({ ...c, restoreDeleted: keys }))
 export const setMoveHere = (key: string, on: boolean) => patchChoices((c) => ({ ...c, moveHere: { ...c.moveHere, [key]: on } }))
 export const setRemoveCopy = (key: string, on: boolean) => patchChoices((c) => ({ ...c, removeCopies: { ...c.removeCopies, [key]: on } }))
 
@@ -1727,6 +1755,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
       const p = rowByKey.get(key)
       if (!p) return null
       if (p.status === 'known' || p.status === 'settle' || p.status === 'elsewhere' || (p.status === 'merge' && joins(p, cur.choices))) return p.tx.id
+      if (maybeJoins(p, cur.choices)) return p.join.tx.id
       return createdByKey.get(key) ?? null
     })
     const confirmation = statement ? confirmFromStatement(statement, plan.format) : null
@@ -1742,7 +1771,17 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
     // closed with its result all the same (B95 – never a second import of the same rows with no decisions left).
     if (note) toast(`Import: ${note}.`, 'error', 10000)
     if (removal?.error) toast(`Nie udało się usunąć części operacji (nierozliczonych, których bank już nie pokazuje, albo kopii z innego konta): ${removal.error}`, 'error', 10000)
-    const done: ImportDone = { counts: result.counts, backup, accountId: acc, rules: learned, batchId, statement, confirmed: confirmation?.date ?? null, ...(refused.length ? { partial: refused.join(' ani ') } : {}) }
+    const done: ImportDone = {
+      counts: result.counts,
+      backup,
+      accountId: acc,
+      rules: learned,
+      batchId,
+      created: result.create.map((t) => t.id),
+      statement,
+      confirmed: confirmation?.date ?? null,
+      ...(refused.length ? { partial: refused.join(' ani ') } : {})
+    }
     useImport.setState({
       done,
       file: null,

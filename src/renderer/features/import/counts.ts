@@ -5,7 +5,7 @@
 import { uncategorizedOf } from '@shared/calc/inbox'
 import { isUncategorized } from '@shared/operationsView'
 import type { Transaction } from '@shared/schema'
-import { choiceOf, createsRow, joins, movesHere, removesCopy, takenBack, type ImportChoices, type ImportGroup, type ImportPlan, type RowPlan } from '@shared/import/reconcile'
+import { choiceOf, createsRow, joins, maybeJoins, movesHere, removesCopy, takenBack, type ImportChoices, type ImportGroup, type ImportPlan, type RowPlan } from '@shared/import/reconcile'
 
 export interface PreviewCounts {
   /** New operations (new rows, rows kept apart from a typed entry, brought back – without the ones left out). */
@@ -35,15 +35,18 @@ export function previewCounts(plan: ImportPlan, choices: ImportChoices): Preview
   const n = (status: RowPlan['status']) => plan.rows.filter((p) => p.status === status).length
   const merges = plan.rows.filter((p) => p.status === 'merge')
   const joined = merges.filter((p) => joins(p, choices))
-  // The other sides of transfers between the budget's accounts (F10): joined to their transfer, not „wpisy ręczne”.
-  const sides = joined.filter((p) => p.side).length
-  const merged = joined.length - sides
-  const deleted = plan.rows.filter((p) => p.status === 'deleted')
-  const restored = deleted.filter((p) => choices.restoreDeleted[p.key]).length
   const maybes = plan.rows.filter((p) => p.status === 'maybe')
   const maybeTaken = maybes.filter((p) => choices.restoreDeleted[p.key]).length
-  const excluded = plan.rows.filter((p) => (p.status === 'new' || (takenBack(p) && choices.restoreDeleted[p.key])) && choices.skip[p.key]).length
-  const created = n('new') + merges.length - merged - sides + restored + maybeTaken - excluded
+  // Ticked, joining the typed entry or the transfer's side it surely is (T818): joined, not new.
+  const maybeJoined = plan.rows.flatMap((p) => (maybeJoins(p, choices) ? [p] : []))
+  // The other sides of transfers between the budget's accounts (F10): joined to their transfer, not „wpisy ręczne”.
+  const maybeSides = maybeJoined.filter((p) => p.join.side).length
+  const sides = joined.filter((p) => p.side).length + maybeSides
+  const merged = joined.length + maybeJoined.length - sides
+  const deleted = plan.rows.filter((p) => p.status === 'deleted')
+  const restored = deleted.filter((p) => choices.restoreDeleted[p.key]).length
+  const excluded = plan.rows.filter((p) => (p.status === 'new' || (takenBack(p) && !maybeJoins(p, choices) && choices.restoreDeleted[p.key])) && choices.skip[p.key]).length
+  const created = n('new') + merges.length - joined.length + restored + maybeTaken - maybeJoined.length - excluded
   const removed = plan.vanished.filter((t) => choices.removeVanished[t.id]).length
   const elsewhere = plan.rows.filter((p): p is Extract<RowPlan, { status: 'elsewhere' }> => p.status === 'elsewhere')
   const moved = elsewhere.filter((p) => movesHere(p, choices)).length

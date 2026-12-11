@@ -7,7 +7,8 @@ Operacje ze zrzutu ekranu:
 - **Import ze zrzutu ekranu:** w Imporcie przycisk „Zrzut ekranu…” – albo upuść obraz, albo wklej go (Ctrl+V). Aplikacja odczytuje z listy operacji datę, nazwę i kwotę – działa z listą XTB (także Portfela XTB, który nie ma eksportu CSV) i mBanku, a z innych serwisów czyta każdy wiersz z datą i kwotą.
 - **Najpierw sprawdzasz:** lista „Sprawdź odczytane operacje” – poprawisz datę, nazwę i kwotę, odznaczysz wiersz, wybierzesz konto. Słabo odczytane miejsca mają „Sprawdź nazwę / datę / kwotę”. Potem zwykły podgląd importu: kategorie z reguł, operacje już w budżecie pominięte, „Cofnij import”.
 - **Kwota przekreślona** (XTB: płatność anulowana albo zwolniona blokada) jest na liście z opisem „Anulowana – kwota przekreślona” i domyślnie się nie importuje.
-- **Bez dubli:** ten sam zrzut drugi raz, zrzut nakładający się na poprzedni i późniejszy plik CSV z banku rozpoznają operacje już dodane ze zrzutu.
+- **Bez dubli:** operacje już dodane ze zrzutu rozpoznają ten sam zrzut drugi raz, zrzut nakładający się na poprzedni i późniejszy plik CSV z banku. Czego nie da się rozstrzygnąć, nie wchodzi samo (niżej).
+- **Do sprawdzenia:** gdy zrzut może pokazywać operację dodaną już z wcześniejszego zrzutu (np. dwa identyczne bilety jednego dnia, a żaden zrzut nie pokazuje całego dnia; także zrzut jednej operacji dodany drugi raz), wiersz jest „Może już w budżecie” i wchodzi dopiero po zaznaczeniu – na iPhonie „To inna operacja – dodaj”. Zaznaczony połączy się z Twoim wpisem ręcznym tej operacji, jeśli taki jest.
 - **Prywatnie:** tekst rozpoznaje Twój komputer albo telefon, bez internetu – obraz nigdzie nie jest wysyłany.
 - **iPhone:** Więcej → „Dodaj ze zrzutu ekranu” – zrzut z Galerii, ta sama lista do sprawdzenia i „Dodaj N operacji”. Operacje bez kategorii czekają w Powiadomieniach.
 - Data bez roku („20 listopada”) to ostatni taki dzień, który już minął; godziny ze zrzutu nie są zapisywane.

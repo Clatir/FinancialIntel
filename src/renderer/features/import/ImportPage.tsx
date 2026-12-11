@@ -123,7 +123,7 @@ function otherFormatText(format: keyof typeof FORMAT_TEXT, found: ReadonlySet<ke
   if (format !== 'zrzut' && !found.has('zrzut')) return format === 'historia' ? 'z listy operacji' : format === 'lista' ? 'z historii rachunku' : generic
   if (!sure || found.size !== 1) return generic
   const only = [...found][0]!
-  return only === format ? (format === 'zrzut' ? 'z innego zrzutu ekranu – po kwocie, dacie i nazwie' : generic) : OTHER_FORMAT[only]
+  return only === format ? (format === 'zrzut' ? 'z wcześniej dodanego zrzutu ekranu – po kwocie, dacie i nazwie' : generic) : OTHER_FORMAT[only]
 }
 
 /**
@@ -399,7 +399,7 @@ function Summary() {
           )}
           {maybes > 0 && (
             <>
-              <span className="text-muted" title="Ten sam dzień, nazwa i kwota co operacja z innego zrzutu ekranu – sprawdź je w „Dopasowaniach”; zaznaczone wejdą jako nowe.">
+              <span className="text-muted" title="Ten sam dzień, nazwa i kwota co operacja z wcześniej dodanego zrzutu ekranu – sprawdź je w „Dopasowaniach”; zaznaczone wejdą jako nowe (albo połączą się z wpisem ręcznym).">
                 może już w budżecie (do sprawdzenia)
               </span>
               <span className="num text-right text-warn" data-testid="import-count-maybe">
@@ -627,8 +627,8 @@ function MatchesPanel() {
           <div className="flex flex-col gap-1">
             <span className="label">Może już są w budżecie ({maybes.length})</span>
             <p className="text-[12px] text-dim">
-              Ten sam dzień, nazwa i kwota co operacja z innego zrzutu ekranu, a żaden z tych zrzutów nie pokazuje całego dnia – to ta sama operacja albo druga
-              taka sama (np. dwa bilety). Nie wejdą; zaznacz te, które są nowe.
+              Ten sam dzień, nazwa i kwota co operacja z wcześniej dodanego zrzutu ekranu, a nie widać, czy zrzuty pokazują cały dzień – to ta sama operacja
+              albo druga taka sama (np. dwa bilety). Nie wejdą; zaznacz te, które są nowe.
             </p>
             {maybes.slice(0, limits.maybe).map((p) => (
               <label key={p.key} className="flex items-center gap-2" data-testid="import-maybe">
@@ -639,6 +639,13 @@ function MatchesPanel() {
                     {' '}
                     ⟷ w budżecie: {p.tx.counterparty || '(bez kontrahenta)'} {fullDay(p.tx.date)}
                   </span>
+                  {p.join && (
+                    // Ticked, it joins the typed entry or the transfer's side it surely is (T818) – not a new operation.
+                    <span className="text-dim" data-testid="import-maybe-join">
+                      {' '}
+                      · zaznaczona połączy się z {p.join.side ? 'drugą stroną przelewu' : `wpisem ręcznym ${p.join.tx.counterparty || '(bez kontrahenta)'} ${fullDay(p.join.tx.date)}`}
+                    </span>
+                  )}
                 </span>
                 <span className="num">{signedPln(p.row.amount)}</span>
               </label>
