@@ -1,5 +1,5 @@
 /**
- * The killzone map's arithmetic (W2 of the charts 6a, D118, T790): the cells' steps on the ramp (the quartiles of the costs, the
+ * The killzone map's arithmetic (W2 of the charts 6a, D119, T830): the cells' steps on the ramp (the quartiles of the costs, the
  * dearest the darkest step), the phone's parts of the day, the words about the dearest cell. Pure – the map draws it.
  */
 import type { KillzoneCell } from '@shared/calc/intel'

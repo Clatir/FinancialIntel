@@ -1,5 +1,5 @@
 /**
- * Analizy → „Struktura” (D106 pt 6, D117, D118): the wealth week by week with its drop from the peak and the new highs (beside
+ * Analizy → „Struktura” (D106 pt 6, D117, D119): the wealth week by week with its drop from the peak and the new highs (beside
  * it the net worth – F24), the balance of the months (F25), the buffer and the fund at each month's end (AP-31).
  */
 import { useContext, useState } from 'react'

@@ -400,7 +400,7 @@ function pointOf(results: readonly Forecast[], i: number) {
 }
 
 /**
- * The net worth now and at each month's end of the three scenarios (W2 of the charts 6a, D118): the base strong, the other two
+ * The net worth now and at each month's end of the three scenarios (W2 of the charts 6a, D119): the base strong, the other two
  * thin, the span of the scenarios as a wash, the goals' purchases as dashed lines, the scenarios named at their ends (the
  * computer). Own SVG – its width is the box's, the words 12 px (11 on the phone), never scaled.
  */

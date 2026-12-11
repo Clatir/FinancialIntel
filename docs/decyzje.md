@@ -564,7 +564,7 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   i Liquidity sweep – usunięte; pule ICTTJ „Zwrot do masy” → Dopłata do konta maklerskiego, „Nadwyżki w masie” →
   Nadwyżka z konta maklerskiego; „Dziennik kapitański” → Plan czy impuls; podział łupów → podział nadwyżki. Połączenie
   z ICTTJ (odczyt folderu, pule, podział wypłat) bez zmian.
-- **D118** (11.12.2026, użytkownik w wątku wykresów: wybór wariantu A) Wszystkie wykresy w stylu 6a „Jedna zieleń”:
+- **D119** (11.12.2026, użytkownik w wątku wykresów: wybór wariantu A) Wszystkie wykresy w stylu 6a „Jedna zieleń”:
   seria główna w akcencie, porównanie w szarości, napisy w px, bez lightweight-charts. Krzywa majątku – pole spadku od
   szczytu, kropki nowych szczytów i podpis największego spadku zamiast listy zdarzeń; prognoza wieloletnia miesięcznie ze
   znacznikami zakupów celów; mapa „Kiedy wydajesz” na telefonie w porach dnia. Bez przełącznika „bez zakupów celów”. (1.26.0.)

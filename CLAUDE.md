@@ -67,7 +67,7 @@ i stos, inny wygląd.
 
 ## Stos i architektura
 - Jak ICTTJ (wersje z jego `package.json`): Electron, React, TypeScript (strict), electron-vite, Tailwind; zod (schematy =
-  źródło typów), zustand, luxon, ulid, yazl / yauzl, cmdk, @tanstack/react-virtual; wykresy – własne SVG (D118). **Żadnych
+  źródło typów), zustand, luxon, ulid, yazl / yauzl, cmdk, @tanstack/react-virtual; wykresy – własne SVG (D119). **Żadnych
   natywnych modułów Node**; wszystkie biblioteki w `devDependencies`, bundlowane do `out/`.
 - `src/shared` – czyste TS dla main i renderera (`schema/`, `calc/` – silnik, `import/`, `export/`, `migrations/`, `api.ts`
   – kontrakt IPC); `src/main` – jedyny właściciel folderu danych; `src/preload` – `window.fi` (contextIsolation, sandbox,

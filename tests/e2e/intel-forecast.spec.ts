@@ -159,7 +159,7 @@ test('R2 przegląd: scenariusz nieczytelny zostaje w pliku i jest nazwany; „do
   }
 })
 
-test('W2 (D118): prognoza wieloletnia – punkty miesięczne, zakup celu jako znacznik, podpisy końców, najechanie, ukryte kwoty', async () => {
+test('W2 (D119): prognoza wieloletnia – punkty miesięczne, zakup celu jako znacznik, podpisy końców, najechanie, ukryte kwoty', async () => {
   const { month } = warsawNow()
   const first = addMonths(month, -3)
   const ended = monthRange(first, addMonths(month, -1))

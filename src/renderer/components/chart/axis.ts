@@ -1,4 +1,4 @@
-/** The axes' words (W1 of the charts 6a, D118): short amounts, the months along the bottom. Pure. */
+/** The axes' words (W1 of the charts 6a, D119): short amounts, the months along the bottom. Pure. */
 
 const MINUS = '−'
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru']

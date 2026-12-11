@@ -1,5 +1,5 @@
 /**
- * The chart primitives' arithmetic (W1 of the charts 6a, D118): linear scales, „nice” steps of an axis, a line's path, the
+ * The chart primitives' arithmetic (W1 of the charts 6a, D119): linear scales, „nice” steps of an axis, a line's path, the
  * point under a pointer. Pure – the SVG components and the tests share it.
  */
 

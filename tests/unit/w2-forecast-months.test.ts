@@ -1,5 +1,5 @@
 /**
- * W2 of the charts 6a (1.26.0, D118, T788): what the multi-year forecast's chart reads month by month – the net worth at each
+ * W2 of the charts 6a (1.26.0, D119, T828): what the multi-year forecast's chart reads month by month – the net worth at each
  * month's end (the year's formula, so the last month of a year is `years[i].net`) and the goals' purchases of each scenario
  * (the month a goal's money leaves). Only additions: the numbers of the engine are the same.
  */
@@ -42,7 +42,7 @@ const input = (over: Partial<ForecastInput> = {}, c: Partial<CourseInput> = {}):
 
 const flat: ForecastAssumptions = { wages: 0, inflation: 0, deliveries: 0, oneOff: 0 }
 
-describe('W2 (T788): rezerwy netto miesiąc po miesiącu', () => {
+describe('W2 (T828): rezerwy netto miesiąc po miesiącu', () => {
   it('jedna wartość na każdy miesiąc prognozy, a ostatni miesiąc roku to `years[i].net`', () => {
     const f = forecast(input(), 'base', FORECAST_DEFAULTS.base, 3)
     expect(f.monthsNet).toHaveLength(36)
@@ -68,7 +68,7 @@ describe('W2 (T788): rezerwy netto miesiąc po miesiącu', () => {
   })
 })
 
-describe('W2 (T788): zakupy celów w scenariuszach', () => {
+describe('W2 (T828): zakupy celów w scenariuszach', () => {
   const goal = (over = {}) => ({ id: 'g1', name: 'Samochód', amount: 0, target: zl(6200), deadline: null as string | null, ...over })
 
   it('cel z terminem – zakup w miesiącu, w którym jego pieniądze wychodzą (pełny, a termin już minął albo właśnie przychodzi)', () => {

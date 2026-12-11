@@ -64,7 +64,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
   const fvgMonths = monthRange(fleet.start ? fleet.start.slice(0, 7) : month, month)
     .reverse()
     .slice(0, 12)
-  // The chosen cell: one hour, or – on the phone – a part of the day (its hours, W2 T790).
+  // The chosen cell: one hour, or – on the phone – a part of the day (its hours, W2 T830).
   const picked = parseSelection(cell)
   const cellOps = useMemo(() => {
     const p = parseSelection(cell)

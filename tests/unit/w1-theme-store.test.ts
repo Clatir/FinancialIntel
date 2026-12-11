@@ -1,5 +1,5 @@
 // W1 of the look 6a (1.25.0, D114, T742–T745): the window's mode – `data-theme` on <html> from this computer's choice and
-// the system's (a change of either applied at once), the charts' colours from the tokens (D118: the SVG charts read them by
+// the system's (a change of either applied at once), the charts' colours from the tokens (D119: the SVG charts read them by
 // `useChartColors()` – a change of the mode draws them again with the new values, nothing to restyle).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MACHINE_PREFS, patchMachinePrefs, type MachinePrefs } from '@shared/machine'
@@ -90,7 +90,7 @@ describe('tryb okna (D114): data-theme z wyboru komputera i systemu', () => {
   })
 })
 
-describe('kolory wykresów z tokenów (T744, D118)', () => {
+describe('kolory wykresów z tokenów (T744, D119)', () => {
   it('każdy tryb ma swój zestaw: seria = akcent, wypełnienie α 0,08, tło porównawcze = tekst przygaszony, pole spadku = minus α 0,13, linia szczytu α 0,45', () => {
     for (const t of ['light', 'dark'] as const) {
       const c = chartColors(t)

@@ -11,7 +11,7 @@ paths:
   `on-accent` (tekst na `bg-accent`). Tryb (D114): `data-theme` na `html` z `prefs.theme` komputera („Systemowy” według
   systemu) – `installLook` przed pierwszym `render()`; proces główny ustawia `nativeTheme.themeSource` i tło okien.
   Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`); wykresy
-  to własne SVG (`components/chart/`: skale, osie, `useChartSize`; D118) – szerokość z `ResizeObserver`, napisy w px (12, telefon 11), nigdy
+  to własne SVG (`components/chart/`: skale, osie, `useChartSize`; D119) – szerokość z `ResizeObserver`, napisy w px (12, telefon 11), nigdy
   `viewBox` skalujący tekst; hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście. Bez wyjątków (po W2): Prognoza
   wieloletnia (punkty miesięczne z `Forecast.monthsNet`, zakupy celów z `Forecast.purchases`), „Kiedy wydajesz” (rampa kwantylowa,
   na telefonie pory dnia z `data-hours`; wybór komórki `selectionKey`) i Przepływ (kolory wg roli: `nodeRole` / `linkRole` w

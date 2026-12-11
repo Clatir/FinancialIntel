@@ -306,7 +306,7 @@ function BridgeWealthChart({ today }: { today: string }) {
   const last = points.at(-1)
   if (points.length < 3 || !first || !last) return <Empty>Za mało danych – krzywa pojawi się po dwóch tygodniach historii.</Empty>
   const change = last.value - first.value
-  // D118 (the mock's mini card): the amount and the change above a small chart without axes; the structure and the drop from the
+  // D119 (the mock's mini card): the amount and the change above a small chart without axes; the structure and the drop from the
   // peak are Analizy's.
   return (
     <div className={cx('flex flex-col gap-2', fill && 'min-h-0 flex-1')}>

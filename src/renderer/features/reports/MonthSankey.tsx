@@ -1,6 +1,6 @@
 /**
  * „Skąd i dokąd” of the debriefing (1.17.0, AP-46, T491): the month's flows (`calc/sankey.ts`) as a Sankey of own SVG
- * (`shared/sankeyLayout.ts`) – two views, „Przychód i koszty” and „Pensja i energia”. The look 6a (W2 of the charts, D118): the
+ * (`shared/sankeyLayout.ts`) – two views, „Przychód i koszty” and „Pensja i energia”. The look 6a (W2 of the charts, D119): the
  * money coming in in the series' colour, the costs' bars and bands (α 0,16) in the context's, what was left in the series'
  * colour with a stronger band (α 0,28); the names 12 px in the text's colour, the amounts muted (red on the minus); the
  * tooltip with the amount and its percent of the chart. The hidden amounts (Ctrl+$) hide the amounts – the bands and the

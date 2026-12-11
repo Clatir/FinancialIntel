@@ -1,5 +1,5 @@
 /**
- * The geometry of the multi-year forecast's chart (W2 of the charts 6a, D118, T788–T789): where each month of each scenario
+ * The geometry of the multi-year forecast's chart (W2 of the charts 6a, D119, T828–T829): where each month of each scenario
  * stands in a box of `width` × `height` px, the years along the axis, the goals' purchases as markers, the scenarios' end
  * labels kept apart. Pure – the chart draws it, a test checks it.
  */

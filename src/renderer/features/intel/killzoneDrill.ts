@@ -5,7 +5,7 @@ import type { Transaction } from '@shared/schema'
 /**
  * The purchases behind a cell of the killzone map (UX-74): the same ones `killzoneGrid` counts into the weekday × hour
  * (a cost, with a time, in the window), the biggest first. Operacje has no weekday / hour filter – the list is shown in
- * Wywiad, each line opens its operation. A part of the day on the phone (W2, T790) is a range of hours: `hour` … `lastHour`.
+ * Wywiad, each line opens its operation. A part of the day on the phone (W2, T830) is a range of hours: `hour` … `lastHour`.
  */
 export function killzoneOperations(transactions: readonly Transaction[], from: string, to: string, weekday: number, hour: number, lastHour = hour): Transaction[] {
   return transactions

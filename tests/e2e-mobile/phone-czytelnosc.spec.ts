@@ -230,7 +230,7 @@ test('X-8: tabela „Wydatki w czasie” otwarta przy bieżącym miesiącu, znak
 
 test('X-9: opisy wykresów co najmniej 11 px, pola Killzones 44 pt, pierwsza etykieta osi krzywej majątku cała', async ({ page }) => {
   await connect(page)
-  // Mostek (D118): the small chart has no axis words; the edge dates under it are the page's.
+  // Mostek (D119): the small chart has no axis words; the edge dates under it are the page's.
   const bridgeChart = page.getByTestId('bridge-wealth-chart')
   await bridgeChart.scrollIntoViewIfNeeded()
   await expect.poll(async () => Number(await bridgeChart.getAttribute('data-points'))).toBeGreaterThan(2)

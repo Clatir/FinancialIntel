@@ -1,4 +1,4 @@
-/** The SVG parts the charts share (W1 of the charts 6a, D118): a point with a ring, the grid, the bubble under the pointer. */
+/** The SVG parts the charts share (W1 of the charts 6a, D119): a point with a ring, the grid, the bubble under the pointer. */
 import type { ReactNode } from 'react'
 import { cx } from '../ui'
 

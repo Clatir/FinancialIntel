@@ -1,4 +1,4 @@
-// W1 of the charts 6a (1.26.0, D118, T780–T783): the arithmetic the SVG charts share – scales and „nice” ticks, the axis' short
+// W1 of the charts 6a (1.26.0, D119, T820–T823): the arithmetic the SVG charts share – scales and „nice” ticks, the axis' short
 // amounts, the months along a weekly chart (the first one whole, the neighbours apart), the point under a pointer.
 import { describe, expect, it } from 'vitest'
 import { axisAmount, monthTicks } from '../../src/renderer/components/chart/axis'
@@ -57,7 +57,7 @@ describe('skala i podziałka osi', () => {
   })
 })
 
-describe('oś: skrócone kwoty (D118)', () => {
+describe('oś: skrócone kwoty (D119)', () => {
   it('tysiące, miliony, zero, minus, bez „,0”', () => {
     expect(axisAmount(0)).toBe('0 zł')
     expect(axisAmount(80_000)).toBe('800 zł')

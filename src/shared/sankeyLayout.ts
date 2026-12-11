@@ -222,7 +222,7 @@ export function roomOf(l: SankeyLayout, n: LaidNode): number {
 export const headingRoomOf = (l: SankeyLayout, h: LaidHeading): number => (h.column === 0 ? l.columns[0]! - 10 : l.width - l.columns[h.column]! - l.bar - 10)
 
 /**
- * What a node or a band is in the picture (W2 of the charts 6a, D118): money coming in – the sources and the month's node
+ * What a node or a band is in the picture (W2 of the charts 6a, D119): money coming in – the sources and the month's node
  * (the series' colour), a cost (the context's), and what was left over (the series' colour, a stronger band).
  */
 export type FlowRole = 'source' | 'cost' | 'surplus'

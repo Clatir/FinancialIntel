@@ -1,4 +1,4 @@
-// W1 of the charts 6a (1.26.0, D118, T784–T786): where the wealth chart's weeks, running peak, second line, new highs and the
+// W1 of the charts 6a (1.26.0, D119, T824–T826): where the wealth chart's weeks, running peak, second line, new highs and the
 // deepest drop stand – pure geometry of the chart in `charts.tsx`.
 import { describe, expect, it } from 'vitest'
 import type { StructureMark, WealthPoint } from '@shared/calc/intel'

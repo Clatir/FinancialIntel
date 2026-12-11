@@ -6,7 +6,7 @@ export interface ChartSize {
 }
 
 /**
- * The size of the element a chart is drawn in, in px, kept by a `ResizeObserver` (W1 of the charts 6a, D118): an SVG with
+ * The size of the element a chart is drawn in, in px, kept by a `ResizeObserver` (W1 of the charts 6a, D119): an SVG with
  * this width and height, never a `viewBox` that scales its words. 0 × 0 until the first measure.
  */
 export function useChartSize(ref: RefObject<HTMLElement | null>): ChartSize {

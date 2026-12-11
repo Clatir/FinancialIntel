@@ -1,5 +1,5 @@
 /**
- * The geometry of the wealth chart (W1 of the charts 6a, D118): where each week, the running peak, the second line, the new
+ * The geometry of the wealth chart (W1 of the charts 6a, D119): where each week, the running peak, the second line, the new
  * highs and the deepest drop stand in a box of `width` × `height` px. Pure – the chart draws it, a test checks it.
  */
 import type { StructureMark, WealthPoint } from '@shared/calc/intel'

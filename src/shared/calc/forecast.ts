@@ -180,7 +180,7 @@ export interface ForecastYear {
   range: number | null
 }
 
-/** A goal bought in the forecast (W2 of the charts 6a, T788): the month its money leaves – a goal with a deadline, full, at or after it. */
+/** A goal bought in the forecast (W2 of the charts 6a, T828): the month its money leaves – a goal with a deadline, full, at or after it. */
 export interface ForecastPurchase {
   goalId: string
   name: string
@@ -198,7 +198,7 @@ export interface Forecast {
   /** Every month of the forecast: the first 12 are the course's. */
   months: CourseMonth[]
   /**
-   * The net worth at each of `months`' ends (W2, T788) – the year's formula (T487) for every month, so the last month of a
+   * The net worth at each of `months`' ends (W2, T828) – the year's formula (T487) for every month, so the last month of a
    * year is `years[i].net`: what the multi-year chart draws month by month.
    */
   monthsNet: number[]

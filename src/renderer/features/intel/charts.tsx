@@ -1,5 +1,5 @@
 /**
- * The analyses' charts (E8, D117; the look of variant A, D118): the wealth week by week – an SVG with the drop from the peak as a
+ * The analyses' charts (E8, D117; the look of variant A, D119): the wealth week by week – an SVG with the drop from the peak as a
  * field between the line and the running peak, the new highs as points, the deepest drop said on the chart (and a small one
  * for the bridge) – and when one spends the most (weekday × hour, SVG). The words are 12 px (11 on the phone), never scaled.
  */
@@ -215,7 +215,7 @@ function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
 }
 
 /**
- * The bridge's small chart (D118, the mock's `mini_card`): only the line, its wash and the dot at its end – no axes, no drop
+ * The bridge's small chart (D119, the mock's `mini_card`): only the line, its wash and the dot at its end – no axes, no drop
  * from the peak. The amount and the change are the page's, above it; the edge dates are under it.
  */
 export function WealthMini({ points, height = 72, testId = 'bridge-wealth-chart' }: { points: readonly WealthPoint[]; height?: number; testId?: string }) {
@@ -282,7 +282,7 @@ export function wealthShown(points: readonly WealthPoint[], at: string | null): 
 const MAP = { desktop: { label: 34, head: 20, row: 22, font: 12 }, phone: { label: 30, head: 22, row: 46, font: 11 } } as const
 
 /**
- * When one spends the most – weekday × hour of the purchases with a time (W2 of the charts 6a, D118): the cells on a ramp of five
+ * When one spends the most – weekday × hour of the purchases with a time (W2 of the charts 6a, D119): the cells on a ramp of five
  * greens by the quartile of their cost (the dearest the darkest, an empty one the colour of a selected row), the dearest named
  * under the map. The computer: the hours across (06–22); the phone: the parts of the day across (06–09 … 21–24) × the 7 days
  * down, every cell at least 44 × 44 px for a finger – a tap on a part chooses all its hours. Details on hover (a `title`).

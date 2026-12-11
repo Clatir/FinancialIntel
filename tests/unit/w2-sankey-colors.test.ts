@@ -1,4 +1,4 @@
-// W2 of the charts 6a (1.26.0, D118, T794): the Sankey's colours by role – the money coming in, a cost, what was left – on the
+// W2 of the charts 6a (1.26.0, D119, T834): the Sankey's colours by role – the money coming in, a cost, what was left – on the
 // screen's picture (roles) and in the PDF (light paper, the same layout).
 import { describe, expect, it } from 'vitest'
 import type { Flows } from '@shared/calc/sankey'

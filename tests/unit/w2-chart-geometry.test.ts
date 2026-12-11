@@ -1,4 +1,4 @@
-// W2 of the charts 6a (1.26.0, D118, T788–T790): the geometry of the multi-year forecast's chart (months, years along the axis,
+// W2 of the charts 6a (1.26.0, D119, T828–T830): the geometry of the multi-year forecast's chart (months, years along the axis,
 // the goals' purchases as markers, the end labels apart) and of the killzone map (ramp steps, the phone's parts of the day).
 import { describe, expect, it } from 'vitest'
 import type { Forecast, ForecastScenario } from '@shared/calc/forecast'

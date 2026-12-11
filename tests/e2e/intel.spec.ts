@@ -42,7 +42,7 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await openIntel(page, 'structure')
     await expect.poll(async () => Number(await page.getByTestId('intel-wealth-chart').getAttribute('data-points'))).toBeGreaterThan(10)
-    // D118: the legend names the lines (the second one muted, not dashed); no list of events, no „Struktura” and „Szczyt”.
+    // D119: the legend names the lines (the second one muted, not dashed); no list of events, no „Struktura” and „Szczyt”.
     await expect(page.getByTestId('intel-wealth-legend')).toContainText('Rezerwy netto')
     await expect(page.getByTestId('intel-wealth-legend')).toContainText('spadek od szczytu')
     await expect(page.getByTestId('intel-marks')).toHaveCount(0)
@@ -62,7 +62,7 @@ test('Wywiad i Raporty: krzywa majątku, Killzones, FVG, zasięg, dziennik; rapo
     await intelTab(page, 'spending')
     await expect(page.getByTestId('killzone-cell').first()).toBeVisible()
     await expect(page.getByTestId('intel-killzones-legend')).toBeVisible()
-    // W2 (D118): the cells on the ramp of 5 greens – every purchase is at 19, the dearest cells take the darkest step; the words
+    // W2 (D119): the cells on the ramp of 5 greens – every purchase is at 19, the dearest cells take the darkest step; the words
     // under the map name it; an empty cell is the colour of a selected row, with no outline.
     await expect(page.getByTestId('intel-killzones-top')).toHaveText(/^najwięcej: \S+ 19–20$/)
     const cell = page.getByTestId('killzone-cell').first()
