@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Forecast, ForecastScenario } from '@shared/calc/forecast'
 import type { KillzoneCell } from '@shared/calc/intel'
 import { FORECAST_BOX, forecastGeometry, purchaseMarkers, spreadEnds, yearLabels } from '../../src/renderer/features/intel/forecastGeometry'
-import { cellText, dayParts, DAY_PARTS, partCells, rampSteps } from '../../src/renderer/features/intel/killzoneGeometry'
+import { cellText, dayParts, DAY_PARTS, mapPitch, partCells, rampSteps } from '../../src/renderer/features/intel/killzoneGeometry'
 import { parseSelection, selectionKey } from '../../src/renderer/features/intel/killzoneDrill'
 
 /** A forecast of `years` years: the net worth rising `step` a month from `now`, goals bought in the given months. */
@@ -140,5 +140,19 @@ describe('mapa „Kiedy wydajesz”: rampa i pory dnia', () => {
     expect(parseSelection('3:12')).toEqual({ weekday: 3, hour: 12, lastHour: 12 })
     expect(parseSelection('3:12-14')).toEqual({ weekday: 3, hour: 12, lastHour: 14 })
     expect(parseSelection(null)).toBeNull()
+  })
+})
+
+describe('mapPitch – komórki mapy na telefonie ≥ 44 px (R2 przeglądu)', () => {
+  it('6 pór na 326 px: ok. 49 px na kolumnę', () => {
+    expect(mapPitch(326, 30, 6, true)).toBeCloseTo(296 / 6)
+  })
+  it('noc daje 7 kolumn: nigdy poniżej 46 (44 + odstęp) – mapa przewija się w bok', () => {
+    expect(mapPitch(326, 30, 7, true)).toBe(46)
+    expect(mapPitch(300, 30, 7, true)).toBe(46)
+  })
+  it('komputer dzieli szerokość bez minimum; brak miejsca – 0', () => {
+    expect(mapPitch(400, 34, 17, false)).toBeCloseTo(366 / 17)
+    expect(mapPitch(20, 30, 6, true)).toBe(0)
   })
 })

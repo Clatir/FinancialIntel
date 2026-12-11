@@ -414,15 +414,15 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
   const face = compact ? FORECAST_BOX.phone : FORECAST_BOX.desktop
   const n = results[0]?.months.length ?? 0
   // The phone: no hover – a finger on the chart moves the line and the readout under it says the month.
-  const [hover, setHover] = useState<number | null>(null)
+  const [hover, setHover] = useState<{ of: readonly Forecast[]; at: number } | null>(null)
   const [pointed, setPointed] = useState<{ of: readonly Forecast[]; at: number } | null>(null)
   const geo = useMemo<ForecastGeometry | null>(
     () => (n > 0 && size.width > face.right + 60 && size.height > face.top + face.bottom + 40 ? forecastGeometry(results, { width: size.width, height: size.height, ...face }, { charWidth: face.font * 0.58, everyOtherYear: compact }) : null),
     [results, n, size.width, size.height, face, compact]
   )
   const finger = compact && pointed && pointed.of === results ? Math.min(pointed.at, n) : null
-  // The years shrank under a resting mouse (no pointerleave): the hover never past the last month.
-  const active = compact ? finger : hover != null ? Math.min(hover, n) : null
+  // The years changed under a resting mouse (no pointerleave): the old month is another scale's – no hover until it moves.
+  const active = compact ? finger : hover && hover.of === results ? Math.min(hover.at, n) : null
   const shown = compact ? (finger ?? n) : null
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (!geo) return
@@ -431,7 +431,7 @@ function ForecastChart({ results }: { results: readonly Forecast[] }) {
     const i = nearestIndex(e.clientX - e.currentTarget.getBoundingClientRect().left, 0, geo.plotRight, n + 1)
     if (i < 0) return
     if (compact) setPointed({ of: results, at: i })
-    else setHover(i)
+    else setHover({ of: results, at: i })
   }
   const base = results.find((f) => f.scenario === 'base') ?? results[0]
   const label = `Rezerwy netto miesiąc po miesiącu – trzy scenariusze${base && !hidden ? `, bazowy na końcu ${zl(forecastValues(base)[n]!)}` : ''}`

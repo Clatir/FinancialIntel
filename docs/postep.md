@@ -5,14 +5,14 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
-**Stan (11.12.2026):** wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
+**Stan (11.12.2026):** grupa **1.26.0** (wykresy 6a, D118) w PR – wpis niżej; wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis grupy – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja w `package.json`: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
 `postep-od-1.15.4.md` (Grep „Grupa 1.22.0”, „Grupa 1.23.0”, „Grupa 1.24.0”, „CI i zasady z RegulatedDay”). Port na
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
-## Grupa 1.26.0 – wykresy w stylu 6a (D118, T780–T799) – w toku
+## Grupa 1.26.0 – wykresy w stylu 6a (D118, T780–T799) – PR
 
 **Przed grupą.** (1) Użytkownik 11.12: wszystkie wykresy „nieprofesjonalne, jak przeportowane ze starego wyglądu”;
 wybrał wariant A „Jedna zieleń” (D118). Wzór: `/mnt/project-files/redesign/wykresy/` – `propozycja-wykresow.md`,
@@ -26,6 +26,24 @@ Gałąź `claude/project-thread-sle161` (wymóg środowiska), jedna wersja **1.2
 | W1 | Tokeny wykresów + prymitywy SVG (`components/chart/`), Majątek: Pulpit (naprawa osi) i Analizy → Struktura, telefon (odczyt palcem) | `wykonawca-sonnet` high · R1 high | T780–T787 | 1,5 h |
 | W2 | Prognoza wieloletnia (miesiące, znaczniki zakupów, podpisy końców), Kiedy wydajesz (rampa, telefon – pory dnia), Prognoza zasięgu, Przepływ (kolory) | `wykonawca-sonnet` high · R1 high | T788–T795 | 1,5 h |
 | W3 | Testy, `/code-review` high, zrzuty przed/po, CHANGELOG, wersja, PR | sesja główna Opus 5.5 · high | T796–T799 | 1 h |
+
+### Wpis grupy 1.26.0
+- **Zrobione:** W1 (`032f594`, Sonnet 5.5 · high) – tokeny i prymitywy `components/chart/`, krzywa majątku i Pulpit na
+  SVG, `lightweight-charts` usunięty; W2 (`78b53d2`, Sonnet 5.5 · high) – prognoza wieloletnia miesięcznie z zakupami
+  celów (`Forecast.monthsNet`, `purchases` – T788), mapa z rampą i porami dnia (T790), zasięg, kolory Sankeya; sesja
+  główna – wersja, CHANGELOG, D118, T780/T788/T790, notatka mapy bez „killzone” (D117), poprawki przeglądu.
+- **Testy:** `npm test` 307 plików / 3188 testów; typecheck, build, `check-context`; E2E komputera 181/182 – pada
+  `operations-bulk-menu.spec.ts:333` (okno 1100 × 680), tak samo na czystym `main` w tym środowisku (Linux, Node 22) –
+  nie od tej grupy; E2E telefonu 61 + 9 pominiętych.
+- **Przegląd:** R1 high (całość main...HEAD): 7 uwag – important 3 · nit 4; poprawione 5 (hover prognozy po zmianie lat,
+  „0 zł” przy ukrytych kwotach, mapa telefonu 44 × 44 – pory w poprzek, dni w dół; kolor zmiany przy ukrytych kwotach),
+  na później 2. R2 high (poprawki): 5 uwag – important 1 · nit 3 · pre_existing 1; poprawione wszystkie (noc → 7 kolumn
+  ≥ 46 px z przewijaniem, `mapPitch` z testem; hover zerowany po zmianie lat; komentarze, T790; zero bez koloru).
+- **Czas:** ok. 1,5 h (wykonawcy ~45 min, reszta sesja główna).
+- **Uwagi na później:** znacznik „kupują później/wcześniej” łączy cele z jednego miesiąca (kierunek z pierwszego);
+  `purchasesIn` grupuje po nazwie celu zamiast `goalId`; podpis największego spadku bez przesunięcia nad punkt przy dnie
+  osi; Przepływ w wąskiej kolumnie (≤ 440 px) nadal przewija się w bok (propozycja: etykiety w dwóch wierszach);
+  podpis spadku tylko z datą (przyczyna – najdroższa operacja tygodnia – wymaga nowej logiki).
 
 ### Kontrakt W1–W2 (zasady wspólne)
 - **Bez lightweight-charts w tych wykresach** (zostaje w `package.json`, jeśli coś jeszcze go używa; inaczej usuń).

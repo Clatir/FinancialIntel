@@ -16,7 +16,7 @@ export const DAY_PARTS: ReadonlyArray<readonly [number, number]> = [
   [21, 24]
 ]
 
-/** The parts to draw: the fixed ones, plus 00–06 above them when a purchase was made at night. */
+/** The parts to draw: the fixed ones, plus 00–06 before them (a column on the phone) when a purchase was made at night. */
 export function dayParts(cells: Iterable<KillzoneCell>): ReadonlyArray<readonly [number, number]> {
   for (const c of cells) if (c.hour < 6) return [[0, 6], ...DAY_PARTS]
   return DAY_PARTS
@@ -65,3 +65,9 @@ export const hoursText = (from: number, to: number): string => `${from}–${to}`
 
 /** „wt 11–12”: the weekday and the hours of a cell. */
 export const cellText = (weekday: number, from: number, to: number): string => `${DAY_SHORT[weekday - 1] ?? ''} ${hoursText(from, to)}`
+
+/** A cell's pitch across (its width with the 2 px gap): the room shared by the columns – on the phone never under 46 (44 + gap). */
+export function mapPitch(width: number, label: number, cols: number, phone: boolean): number {
+  if (width <= label || cols <= 0) return 0
+  return Math.max(phone ? 46 : 0, (width - label) / cols)
+}

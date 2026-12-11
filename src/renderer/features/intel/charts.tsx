@@ -15,7 +15,7 @@ import { plDate } from '../../lib/format'
 import type { ChartColors } from '../../lib/theme'
 import { useChartColors } from '../../store/theme'
 import { selectionKey } from './killzoneDrill'
-import { cellText, dayParts, DAY_SHORT, partCells, rampSteps, type HeatCell } from './killzoneGeometry'
+import { cellText, dayParts, DAY_SHORT, mapPitch, partCells, rampSteps, type HeatCell } from './killzoneGeometry'
 import { captionSide, WEALTH_BOX, wealthGeometry, type WealthGeometry } from './wealthGeometry'
 
 const zl = (g: number) => `${plnText(g)} zł`
@@ -285,7 +285,7 @@ const MAP = { desktop: { label: 34, head: 20, row: 22, font: 12 }, phone: { labe
  * When one spends the most – weekday × hour of the purchases with a time (W2 of the charts 6a, D118): the cells on a ramp of five
  * greens by the quartile of their cost (the dearest the darkest, an empty one the colour of a selected row), the dearest named
  * under the map. The computer: the hours across (06–22); the phone: the parts of the day across (06–09 … 21–24) × the 7 days
- * across, every cell 44 px high for a finger – a tap on a part chooses all its hours. Details on hover (a `title`).
+ * down, every cell at least 44 × 44 px for a finger – a tap on a part chooses all its hours. Details on hover (a `title`).
  */
 export function KillzoneMap({
   cells,
@@ -322,7 +322,8 @@ export function KillzoneMap({
   // The grid: a cell's pitch (its width / height with the 2 px gap) and where it starts.
   // The hours (the phone: the parts of the day) across, the 7 days down – on the phone a part is ≥ 44 px wide and 44 px high.
   const cols = rows.length
-  const pitchX = width > face.label ? (width - face.label) / cols : 0
+  // The phone: never under 44 px a cell (a night part makes 7 columns – the map then scrolls sideways).
+  const pitchX = mapPitch(width, face.label, cols, compact)
   const pitchY = face.row
   const H = face.head + 7 * pitchY
   const cellAt = (d: number, k: number) => ({ x: face.label + k * pitchX, y: face.head + d * pitchY })
@@ -330,9 +331,9 @@ export function KillzoneMap({
   const open = (weekday: number, from: number, to: number) => onCell?.(weekday, from, to - 1)
   return (
     <>
-      <div ref={ref} className="w-full">
+      <div ref={ref} className="w-full overflow-x-auto">
         {pitchX > 0 && (
-          <svg width={width} height={H} role="img" aria-label={`Kiedy wydajesz najwięcej${top ? ` – najwięcej: ${topText}` : ''}`} data-testid="intel-killzones" data-layout={compact ? 'parts-across' : 'hours-across'} style={{ fontSize: face.font }}>
+          <svg width={face.label + cols * pitchX} height={H} role="img" aria-label={`Kiedy wydajesz najwięcej${top ? ` – najwięcej: ${topText}` : ''}`} data-testid="intel-killzones" data-layout={compact ? 'parts-across' : 'hours-across'} style={{ fontSize: face.font }}>
             {rows.map(([a, b], i) =>
               compact || i % 2 === 0 ? (
                 <text key={a} x={cellAt(0, i).x + (pitchX - 2) / 2} y={compact ? 13 : 11} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num">
