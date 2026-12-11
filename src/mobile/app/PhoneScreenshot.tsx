@@ -251,12 +251,12 @@ function Review() {
             : null
           : deletedUnread && fresh
             ? `Nie udało się odczytać historii usuniętych operacji (${deletedUnread}) – dodanie wstrzymane, żeby usunięte przez Ciebie nie wróciły.`
-            : view && view.created === 0
+            : view && view.created + view.joined === 0
               ? view.maybe > 0
                 ? 'Zaznaczone operacje są już w budżecie albo mogą w nim być – przy nowych zaznacz „To inna operacja – dodaj”.'
                 : 'Wszystkie zaznaczone operacje są już w budżecie – nie ma czego dodać.'
               : null
-  const canAdd = !busy && !locked && !!view && view.created > 0 && !problems.length && !asking && !(deletedUnread && fresh)
+  const canAdd = !busy && !locked && !!view && view.created + view.joined > 0 && !problems.length && !asking && !(deletedUnread && fresh)
   const add = () => {
     // A field being typed in first (its row changes the list – the summary of the new one is shown, then „Dodaj” again).
     commitActiveField()
@@ -312,7 +312,7 @@ function Review() {
           </p>
         )}
         <button type="button" className="btn btn-accent h-[48px] justify-center text-[15px]" disabled={!canAdd} onClick={() => once(add)} data-testid="phone-screenshot-add">
-          {busy ? 'Dodawanie…' : view && view.created > 0 ? `Dodaj ${toAdd(view.created)}` : 'Dodaj'}
+          {busy ? 'Dodawanie…' : view && view.created + view.joined > 0 ? `Dodaj ${toAdd(view.created + view.joined)}` : 'Dodaj'}
         </button>
         {asking && ask && <ReimportAsk suspect={ask.doubt.suspect} total={ask.doubt.total} />}
         {why && (

@@ -12,7 +12,7 @@ dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 �
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
-## Grupa 1.26.0 – import ze zrzutu ekranu (D118, T778–T809) – w toku
+## Grupa 1.26.0 – import ze zrzutu ekranu (D118, T778–T819) – PR, CI
 
 **Przed grupą (11.12.2026):** prośba użytkownika (zrzuty XTB i mBanku) – rozstrzygnięcia według rekomendacji (D118).
 Technika: Tesseract.js 7 (WebAssembly) w oknie, słownik `pol` 4.0.0_best_int; próba na zrzutach użytkownika (poza
@@ -62,6 +62,27 @@ cancelled; doubt: 'amount' | 'date' | 'name' | null; text (wiersz z OCR) }`; `Sc
   → zwykła sesja importu z plikiem `zrzut` (`FORMAT_TEXT`: „Zrzut ekranu”). Wygląd 6a, antislop.
 - Z4: telefon – ten sam panel w `CompactContext`, „Dodaj N operacji” = plan + `runImport` z propozycjami reguł,
   `importBackup` pomijany na telefonie (pcOnly), „Cofnij” przez paczkę importu; checklista UX telefonu (`telefon-ekrany.md`).
+
+### Wpis grupy 1.26.0 (11.12.2026)
+- Zrobione Z1–Z4 według kontraktu (wykonawcy Opus xhigh / high, Sonnet high, drzewa `/home/claude/wt/z*`) + T794–T796
+  w sesji głównej po połączeniu z prawdziwym Tesseractem (kreski tylko przez tekst, wysokość tekstu wierszami, daty bez
+  kropek, ikona przed nazwą, lista telefonu). Zrzuty użytkownika (poza repo) czytane bezbłędnie: XTB 4 wiersze – wszystkie
+  przekreślone, mBank 2 wiersze z kategoriami. Fikstury syntetyczne: `xtb-ciemny` (lista telefonu), `xtb-szeroki` (lista
+  komputera), `mbank-jasny`.
+- Testy: `npm test` 312 plików / ok. 3250 testów zielone; typecheck, build, `build:mobile`; E2E komputera 185/186
+  (`operations-bulk-menu.spec.ts:333` „okno 1100 × 680” pada lokalnie także na `main` – środowisko, CI rozstrzygnie);
+  E2E telefonu 62/62 (Z4) i `zrzut.spec.ts` po poprawkach. Czas faktyczny ok. 3 h (z przeglądami).
+- **Przegląd:** R1 xhigh (całość `main...HEAD`): 13 – important 6 · nit 7; poprawione 12 (T810–T815), na później 1. R2 xhigh
+  (poprawki R1): 10 – important 3 · nit 6 · pre_existing 1; poprawione 9 (T816–T819), na później 1. R3 high (poprawki
+  R2): 5 – important 2 · nit 3; poprawione 2 z testami (sam wiersz „To inna operacja” z wpisem ręcznym dodawany na
+  telefonie; pierwszy i ostatni dzień zrzutu tylko z wierszy wziętych), na później 3.
+- **Uwagi na później:** `formatsOf` w `Summary` / `MatchesPanel` liczone przy każdej zmianie operacji (wydajność); wiersz
+  zrzutu dopasowany do usuniętej operacji z innego zrzutu bez wątpliwości T810 (pre_existing); `syncPicks` zastępuje całe
+  `restoreDeleted` (dziś na telefonie nic innego go nie ustawia); tekst telefonu `maybeMerged` nie odróżnia strony
+  przelewu (F10); `readDay` – zmieniona data operacji ze zrzutu zamienia „znane” w „do sprawdzenia” przy ponownym
+  zrzucie; zrzut jednej operacji ponownie → „do sprawdzenia” (T816, kompromis); `importsMark` nie widzi importu zrzutu
+  z innego komputera (T813). **Do sprawdzenia na prawdziwym iPhonie:** pracownik Tesseracta z `capacitor://`, pamięć,
+  wybór zdjęcia (HEIC).
 
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 

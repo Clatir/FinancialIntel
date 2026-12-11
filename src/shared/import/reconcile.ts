@@ -202,7 +202,9 @@ export function coverageOf(file: Pick<MbankFile, 'period' | 'rows' | 'notTakenDa
     const left = new Set(file.notTakenDays ?? [])
     let lo = ''
     let hi = ''
-    for (const d of [...shown, ...left]) {
+    // The first and last day of the rows taken only (R3): an unticked row's date is not checked by the user – a misread one
+    // must not make weeks around it „shown, empty”.
+    for (const d of shown) {
       if (!lo || d < lo) lo = d
       if (!hi || d > hi) hi = d
     }
@@ -643,10 +645,10 @@ function screenDoubts(
     if (!s.lo || day < s.lo) s.lo = day
     if (!s.hi || day > s.hi) s.hi = day
   }
-  // This screenshot's first and last day: of its rows taken or not (T817).
+  // This screenshot's first and last day: of its rows taken (R3 – an unticked row's date is not checked by the user).
   let lo = file.rows[0]!.date
   let hi = lo
-  for (const d of [...file.rows.map((r) => r.date), ...(file.notTakenDays ?? [])]) {
+  for (const d of file.rows.map((r) => r.date)) {
     if (d < lo) lo = d
     if (d > hi) hi = d
   }

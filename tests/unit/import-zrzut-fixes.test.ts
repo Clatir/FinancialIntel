@@ -14,7 +14,7 @@ import { importBatch, settingsRedone, settingsUndone, type BatchFacts } from '@s
 import { deletedBankRows } from '@shared/import/deleted'
 import { findDuplicates } from '@shared/import/duplicates'
 import { keyKindOf, keyOccurrence, parseMbank, type MbankFile } from '@shared/import/mbank'
-import { buildImport, createsRow, importGroups, planImport, reimportSuspicion, type ImportChoices, type RowPlan } from '@shared/import/reconcile'
+import { buildImport, coverageOf, createsRow, importGroups, planImport, reimportSuspicion, type ImportChoices, type RowPlan } from '@shared/import/reconcile'
 import { screenFile } from '@shared/import/screen/file'
 import type { ScreenRow } from '@shared/import/screen/types'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, scheduledSchema, transactionSchema, type Transaction } from '@shared/schema'
@@ -407,5 +407,15 @@ describe('R2 6 (T811): błędy rozpoznania także w panelu duplikatów i przy p�
     const fromShot = importOnto(shot([['2026-12-06', 'Googie', -4599]]), []).after
     const [day] = scheduledDays([buoy], fromShot, '2026-12-11', '2026-12-01', '2026-12-31')
     expect([day!.state, day!.txId, day!.matched]).toEqual(['done', fromShot[0]!.id, true])
+  })
+})
+
+describe('R3: pierwszy i ostatni dzień zrzutu – tylko z wierszy wziętych', () => {
+  it('odznaczony wiersz z błędnie odczytaną datą nie robi z tygodni wokół „pokazanych, pustych” dni', () => {
+    const row = (date: string) => ({ line: 1, date, description: 'Kawa', operation: '', counterparty: 'Kawa', title: '', accountNo: '', category: '', amount: -1200, pending: false, balanceAfter: null })
+    const covers = coverageOf({ format: 'zrzut', period: null, rows: [row('2026-12-01'), row('2026-12-03')], notTakenDays: ['2026-11-03'] })
+    expect(covers('2026-12-02')).toBe(true)
+    expect(covers('2026-11-30')).toBe(false)
+    expect(covers('2026-11-10')).toBe(false)
   })
 })

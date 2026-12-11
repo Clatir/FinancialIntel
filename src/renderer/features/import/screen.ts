@@ -348,6 +348,8 @@ export interface ScreenPreview {
   merged: number
   /** Maybe in the budget already (T810), left out: the user ticks the new ones. */
   maybe: number
+  /** Rows ticked „To inna operacja” that fill a hand-typed entry in – „Dodaj” writes them too (R3). */
+  joined: number
   /** Of the new ones, expenses without a category. */
   uncategorized: number
   /** By the review's row id; a row not taken – none. */
@@ -380,6 +382,8 @@ export function screenPreview(session: ScreenSession, plan: ImportPlan | null, c
     created: n('new') + n('apart') + n('maybeAdded'),
     known: n('known'),
     merged: n('merged') + n('maybeMerged'),
+    /** Rows ticked „To inna operacja” that fill a hand-typed entry in (R3: „Dodaj” writes them too). */
+    joined: n('maybeMerged'),
     maybe: n('maybe'),
     uncategorized: uncategorizedIn(plan, choices, importGroups(plan, choices.restoreDeleted)),
     fate,
@@ -404,7 +408,7 @@ export async function addScreen(opts: { anyway?: boolean } = {}): Promise<Screen
     return null
   }
   const view = screenPreview(cur, imp.plan, imp.choices)
-  if (!view || view.created === 0) return null
+  if (!view || view.created + view.joined === 0) return null
   const done = await runImport({ anyway: opts.anyway, quiet: true })
   // Written also when the folder refused a part after the operations (T812): what is in is said, with „Cofnij” while its
   // batch is there; the import's own toast says what was not saved.
