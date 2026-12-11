@@ -83,7 +83,7 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
     // The briefing: both buoys and the account short of money.
     await page.keyboard.press('Control+1')
     const brief = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('Boja: Wesele Kasi za 10 dni – 3 000,00 zł (wydatek).')
+    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('Pozycja planowana: Wesele Kasi za 10 dni – 3 000,00 zł (wydatek).')
     await expect(brief('plan').filter({ hasText: 'Przegląd auta' })).toContainText('Termin: Przegląd auta za 5 dni.')
     await expect(brief('account')).toContainText('Na koncie mBank zabraknie 1 000,00 zł')
 
@@ -174,12 +174,12 @@ test('1.8.0 Plan miesiąca: zapas koperty z łupów, „pokryj z koperty” z �
     await page.keyboard.press('Control+4')
     await page.getByTestId('month-next').click()
     await expect(page.getByTestId('split-rates')).toContainText('1 000,00 zł')
-    await expect(page.getByTestId('split-rates')).toContainText('gdy osłony i kadłub pełne')
+    await expect(page.getByTestId('split-rates')).toContainText('gdy bufor i fundusz pełne')
 
     // The year's plan: next year's January and March edited, January copied on – „Cofnij” sets March back.
     await page.getByTestId('month-year-toggle').click()
     await page.getByTestId('year-plan-next').click()
-    await expect(page.getByTestId('year-plan')).toContainText(`Plan kampanii ${year}`)
+    await expect(page.getByTestId('year-plan')).toContainText(`Plan roku ${year}`)
     const cell = (row: string, m: number) => page.locator(`[data-testid="year-row"][data-id="${row}"] [data-testid="year-cell"][data-month="${year}-${String(m).padStart(2, '0')}"]`)
     // Focused first: the field puts its draft in on focus (a fill racing it would type after it).
     const type = async (row: string, m: number, text: string) => {

@@ -49,18 +49,18 @@ test('AP-13: pensja częściowa – energia dziś 0,00 zł z dopiskiem na Mostku
     // Before: „Energia dziś 71,42 zł” (the daily pool's share) beside „Energia miesiąca 0,00 zł”.
     await expect(page.getByTestId('bridge-energy')).toHaveText('0,00 zł')
     const cap = page.getByTestId('bridge-energy-cap')
-    await expect(cap).toHaveText('pensja częściowa – energia miesiąca 0,00 zł')
+    await expect(cap).toHaveText('pensja częściowa – budżet miesiąca 0,00 zł')
     await expect(cap).toHaveAttribute('data-why', 'partial')
     await expect(page.getByTestId('state-energy')).toContainText('0,00 zł')
     await page.getByTestId('bridge-energy-why').click()
     const lines = page.getByTestId('bridge-energy-lines')
     await expect(lines).toContainText('Budżet miesiąca (pensja do wydania) – pensja częściowa')
     await expect(lines.locator('[data-testid="why-line"]').last()).toHaveText(/Na dziś\s*0,00 zł/)
-    await expect(page.getByTestId('bridge-bias')).toContainText('Bearish')
+    await expect(page.getByTestId('bridge-bias')).toContainText('trudny')
 
     await page.getByTestId('nav-month').click()
     await expect(page.getByTestId('month-energy-today')).toHaveText('0,00 zł')
-    await expect(page.getByTestId('month-energy-cap')).toHaveText('pensja częściowa – energia miesiąca 0,00 zł')
+    await expect(page.getByTestId('month-energy-cap')).toHaveText('pensja częściowa – budżet miesiąca 0,00 zł')
     expect(errors).toEqual([])
   } finally {
     await app.close()

@@ -62,7 +62,7 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     await expect.poll(async () => (await json(join(dataDir, 'fi.json'))).settings.budget.start).toBe(today)
     const fi = await json(join(dataDir, 'fi.json'))
     expect(fi.settings.layers).toMatchObject({ shieldSalaries: 3, hullMonths: 6 })
-    expect(fi.settings.shipName).toBe('Flagowiec')
+    expect(fi.settings.shipName).toBe('Mój budżet')
     await expect.poll(async () => (await json(join(dataDir, 'months', `${month}.json`)).catch(() => null))?.salary).toBe(500_000)
     expect((await json(join(dataDir, 'months', `${month}.json`))).envelopes).toEqual({ [FOOD]: 90_000 })
     await expect.poll(async () => (await records(dataDir, 'balances')).length).toBe(2)

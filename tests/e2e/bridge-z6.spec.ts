@@ -77,7 +77,7 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     const envelope = (name: string) => page.locator(`[data-testid="bridge-envelopes"] [data-testid="envelope-state"][data-name="${name}"]`)
     const pace = Math.round(zl(100) * (dayOfMonth(today) / daysInMonth(month)))
     await expect(envelope('Prezenty i inne').getByTestId('envelope-zone')).toHaveText(`+${formatPln(zl(150) - pace)} zł ponad tempo`)
-    await expect(envelope('Prezenty i inne').getByTestId('envelope-zone')).toHaveAttribute('title', /^Premium \/ Discount – /)
+    await expect(envelope('Prezenty i inne').getByTestId('envelope-zone')).toHaveAttribute('title', /^Tempo wydatków – /)
     await expect(envelope('Jedzenie').getByTestId('envelope-zone')).toHaveCount(0)
     // UX-74: an envelope → its operations of the month in Operacje; the month's bar → every operation of the month.
     await envelope('Jedzenie').getByTestId('envelope-open').click()

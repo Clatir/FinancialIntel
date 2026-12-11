@@ -37,7 +37,7 @@ async function readable(page: Page): Promise<string> {
 // A decision code (D81, T294, B12, N47, F17, AF-55, AP-4…), a working text (spec) or a date in the ISO form.
 const WORKING = /\b[TDBNW]\d{1,3}\b|\bF(?!1\b|11\b|12\b)\d{2,3}\b|\bA[FP]-\d+|\(spec[,)]|\b\d{4}-\d{2}-\d{2}\b/
 
-test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słowniczek „Terminy ICT”; dymki Stanu okrętu', async () => {
+test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownik pojęć bez działu ICT; dymki na Pulpicie', async () => {
   const { app, page, errors } = await launch({ dataDir: folder() })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
@@ -60,20 +60,21 @@ test('AP-23: ekrany bez kodów decyzji, tekstów roboczych i dat ISO; słownicze
     }
     expect(leaks).toEqual([])
     await page.getByTestId('nav-bridge').click()
-    // Stan okrętu: each line says what it is on hover (PR sp. 4, MO.33).
+    // The state's lines: each says what it is on hover (PR sp. 4, MO.33).
     await expect(page.locator('[title^="Bufor płynności – "]').first()).toBeVisible()
-    await expect(page.locator('[title^="Układy gwiezdne – "]').first()).toBeVisible()
+    await expect(page.locator('[title^="Cele – "]').first()).toBeVisible()
     // The ship's class is gone with the game's layer (B3, T732).
     await expect(page.locator('[title^="Klasa okrętu – "]')).toHaveCount(0)
-    await expect(page.locator('[title^="Masa ładunku – "]').first()).toBeVisible()
-    await expect(page.getByTestId('bridge-bias')).toHaveAttribute('title', /^Daily Bias – Kierunek dnia/)
-    // F1: the glossary of the ship, and the ICT terms apart, each in Polish.
+    await expect(page.locator('[title^="Udział stałych kosztów – "]').first()).toBeVisible()
+    await expect(page.getByTestId('bridge-bias')).toHaveAttribute('title', /^Ocena dnia – /)
+    // F1 (D117): one glossary of plain terms – no section of ICT terms.
     await page.keyboard.press('F1')
-    await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Terminy ICT')
-    // 14: the watch log's marks (Judas Swing, Liquidity sweep) went with the game's layer (B3).
-    await expect(page.getByTestId('ict-term')).toHaveCount(14)
-    await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Daily Bias – Kierunek dnia')
-    await expect(page.getByTestId('shortcuts-ict-glossary')).toContainText('Fair Value Gap')
+    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Słowniczek pojęć')
+    await expect(page.getByTestId('shortcuts-ict-glossary')).toHaveCount(0)
+    await expect(page.getByTestId('ict-term')).toHaveCount(0)
+    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Ocena dnia')
+    await expect(page.getByTestId('shortcuts-glossary')).toContainText('Plan czy impuls')
+    await expect(page.getByTestId('shortcuts-glossary')).not.toContainText(/Daily Bias|Terminy ICT|Fair Value Gap/)
     expect(errors).toEqual([])
   } finally {
     await app.close()

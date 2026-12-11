@@ -80,7 +80,7 @@ test('Plan miesiąca: „Koperty ze średnich” z „Cofnij” (UX-7); podział
     const loot = async () => (await records(dataDir, 'months')).find((p) => p.month === m1)!.loot as { nextMonth: number } | null
     await expect.poll(async () => (await loot())?.nextMonth).toBe(zl(500))
     // „Cofnij”: no decision again – and the split typed is back in the form.
-    await page.getByRole('status').filter({ hasText: 'Podział łupów zatwierdzony: 500,00 zł → następny miesiąc' }).getByTestId('toast-action').click()
+    await page.getByRole('status').filter({ hasText: 'Podział nadwyżki zatwierdzony: 500,00 zł → następny miesiąc' }).getByTestId('toast-action').click()
     await expect(debrief.getByTestId('loot-decided')).toHaveCount(0)
     await expect.poll(loot).toBeNull()
     if (await edit.isVisible()) await edit.click()

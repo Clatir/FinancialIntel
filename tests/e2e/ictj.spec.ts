@@ -129,8 +129,8 @@ test('ICTTJ: podpowiedź folderu, dokowanie z mBanku i na Portfel XTB, pula Cele
 
     // A return written in ICTTJ while FI runs: on the bridge at once (the folder's watcher), the firewall in the window.
     put(ictj, `payouts/${today.slice(0, 4)}/${today}_${R1}.json`, payout(R1, 'return', today, 100, 'surplus'))
-    await withMainLog(userData, () => expect(rows.filter({ hasText: 'Zwrot do masy' })).toHaveCount(1, { timeout: 15_000 }))
-    await rows.filter({ hasText: 'Zwrot do masy' }).click()
+    await withMainLog(userData, () => expect(rows.filter({ hasText: /Zwrot do masy|Dopłata do konta maklerskiego/ })).toHaveCount(1, { timeout: 15_000 }))
+    await rows.filter({ hasText: /Zwrot do masy|Dopłata do konta maklerskiego/ }).click()
     await expect(page.getByTestId('docking-firewall')).toBeVisible()
     await page.keyboard.press('Escape')
 

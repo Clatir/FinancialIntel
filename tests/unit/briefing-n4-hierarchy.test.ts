@@ -114,7 +114,7 @@ describe('odsłuch – skrót odprawy (AP-16, T214)', () => {
 
   it('energia, Daily Bias, najważniejszy alarm i liczba pozostałych spraw – nie każda pozycja', () => {
     const said = briefingSpeech({ day: '4 listopada', daily: { energy: 4028 }, bias: 'bearish', view, hidden: false, mask: '•••' })
-    expect(said).toBe('Podsumowanie dnia, 4 listopada. Na dziś: 40 złotych 28 groszy. Daily Bias: Bearish. Najważniejsze: Koperta Auto ponad limit o 52 złote 50 groszy. Na Pulpicie jeszcze 3 sprawy.')
+    expect(said).toBe('Podsumowanie dnia, 4 listopada. Na dziś: 40 złotych 28 groszy. Ocena dnia: trudny. Najważniejsze: Koperta Auto ponad limit o 52 złote 50 groszy. Na Pulpicie jeszcze 3 sprawy.')
     expect(said).not.toContain('Łupy')
   })
 
@@ -125,7 +125,7 @@ describe('odsłuch – skrót odprawy (AP-16, T214)', () => {
     )
     const calm = arrangeBriefing([item('i', 'info', 'import')], TODAY)
     expect(briefingSpeech({ day: '4 listopada', daily: { energy: -500 }, capReason: null, bias: 'neutral', view: calm, hidden: false, mask: '•••' })).toBe(
-      'Podsumowanie dnia, 4 listopada. Na dziś przekroczone o 5 złotych. Daily Bias: Neutral. Bez ostrzeżeń. Na Pulpicie 1 sprawa.'
+      'Podsumowanie dnia, 4 listopada. Na dziś przekroczone o 5 złotych. Ocena dnia: spokojny. Bez ostrzeżeń. Na Pulpicie 1 sprawa.'
     )
   })
 

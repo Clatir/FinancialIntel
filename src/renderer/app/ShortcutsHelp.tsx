@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/renderer/app/ShortcutsHelp.tsx @ 84a8339
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { shortcutLabel } from '@shared/machine'
-import { GLOSSARY, ICT_GLOSSARY } from '@shared/glossary'
+import { GLOSSARY } from '@shared/glossary'
 import { IconClose } from '../components/icons'
 import { useFocusTrap } from '../components/trap'
 import { Kbd } from '../components/ui'
@@ -58,7 +58,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
       ['Enter', 'zapisz i zamknij okno'],
       ['Ctrl+Enter', 'zapisz i zostaw okno na kolejny wpis'],
       ['Esc', 'zamknij okno (wpisane zostaje)'],
-      ['Alt+P / Alt+I', 'plan / impuls (dziennik zakupów)']
+      ['Alt+P / Alt+I', 'plan / impuls (pole „Plan czy impuls”)']
     ]
   },
   {
@@ -137,23 +137,12 @@ export function ShortcutsHelp() {
               ))}
             </div>
           ))}
-          {/* F29: the metaphor's glossary – each ship's word with its real meaning. */}
+          {/* F29: the one glossary of plain terms – each with what it means for the money (D117). */}
           <div className="col-span-3 flex flex-col gap-1 border-t border-line pt-3" data-testid="shortcuts-glossary">
             <span className="label mb-1 text-accent">Słowniczek pojęć</span>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1">
               {GLOSSARY.map((g) => (
                 <div key={g.term} className="text-[12px]" data-testid="glossary-term">
-                  <span className="text-fg-strong">{g.term}</span> <span className="text-muted">– {g.meaning}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          {/* AP-23: the ICT terms of the screens – the term stays in English, what it means for the money in Polish. */}
-          <div className="col-span-3 flex flex-col gap-1 border-t border-line pt-3" data-testid="shortcuts-ict-glossary">
-            <span className="label mb-1 text-accent">Terminy ICT</span>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1">
-              {ICT_GLOSSARY.map((g) => (
-                <div key={g.term} className="text-[12px]" data-testid="ict-term">
                   <span className="text-fg-strong">{g.term}</span> <span className="text-muted">– {g.meaning}</span>
                 </div>
               ))}

@@ -208,7 +208,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
     out.push({ key: `year:${year}`, tag: 'year', title: 'Przegląd roczny', body: `Rok ${year} zamknięty – koszty, przychody, bilans miesiąca, cele roku (Raporty → Przegląd roczny).` })
   // The watch report (spec: on Sunday; E8): from 18:00, once a week.
   if (p.watch && weekdayOf(today) === 7 && o.time >= WATCH_TIME)
-    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport tygodnia', body: 'Tydzień w liczbach, killzone, koperty na następny tydzień – Raporty.' })
+    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport tygodnia', body: 'Tydzień w liczbach, kiedy wydajesz najwięcej, koperty na następny tydzień – Raporty.' })
   // A new payout in ICTTJ (spec: at once): each entry once, still to dock.
   if (p.ictj)
     for (const d of o.deliveries ?? []) {
@@ -221,7 +221,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
               key: `ictj:${e.id}`,
               tag: 'dock',
               target: `dock:${d.key}`,
-              title: 'Zwrot do masy w ICTTJ',
+              title: 'Dopłata do konta maklerskiego w ICTTJ',
               // The pool „Podatek” comes back from the reserve – no firewall there (T65, N43); the firewall's word only when
               // the engine counts it against the order (DO sp. 6, T438).
               body:

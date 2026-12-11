@@ -153,7 +153,7 @@ describe('przegląd N5 9: dopasowanie kopert bez propozycji (T445)', () => {
 describe('przegląd N5 10: podgląd zmiany zbiorczej – zwrot ICTTJ tracący parę (T429, N43)', () => {
   const money = (g: number) => `${(g / 100).toFixed(2).replace('.', ',')} zł`
   it('zwrot do masy nazwany jak w oknie dokowania, wypłata bez zmian', () => {
-    expect(lostPairText({ direction: 'out', date: '2026-10-19', amount: zl(300) }, money)).toBe('Zwrot do masy w ICTTJ z 19.10.2026 (300,00 zł) straci parę w banku – Podział wpływu pokaże ją bez pary.')
+    expect(lostPairText({ direction: 'out', date: '2026-10-19', amount: zl(300) }, money)).toBe('Dopłata do konta maklerskiego w ICTTJ z 19.10.2026 (300,00 zł) straci parę w banku – Podział wpływu pokaże ją bez pary.')
     expect(lostPairText({ direction: 'in', date: '2026-10-19', amount: zl(800) }, money)).toBe('Wypłata z ICTTJ z 19.10.2026 (800,00 zł) straci parę w banku – Podział wpływu pokaże ją bez pary.')
   })
 })

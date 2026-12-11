@@ -17,7 +17,7 @@ import { fuelSummary, rateText, savingsRate } from '@shared/calc/fuel'
 import { netAdjustments } from '@shared/calc/netWorth'
 import { budgetWorkbook, monthRows, monthsCsv, operationRows, operationsCsv, operationsOfPeriod, partRowsOf, partsCsv, reportHtml, type ReportSection } from '@shared/export/budget'
 import { formatPln, rangeText } from '@shared/format'
-import { ictOf } from '@shared/glossary'
+import { glossaryOf } from '@shared/glossary'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
@@ -112,7 +112,7 @@ function BriefingReport() {
         <div className="flex flex-col text-[12px]">
           {fleet.daily && <Line label="Na dziś" value={zl(fleet.daily.energy)} strong />}
           {/* The briefing's first element (spec, N26) – as on the bridge. */}
-          {bias && <Line label={<span title={ictOf('Daily Bias')}>Daily Bias</span>} value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
+          {bias && <Line label={<span title={glossaryOf('Ocena dnia')}>Ocena dnia</span>} value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
           {!rows.length && <span className="text-muted">Bez ostrzeżeń – budżet stabilny.</span>}
           {rows.map((i) => (
             <span key={i.key} className={cx('py-0.5', i.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-tier={i.tier}>

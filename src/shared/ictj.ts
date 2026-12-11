@@ -308,4 +308,4 @@ export function chosenForecast(forecasts: readonly IctjForecast[], chosenId: str
 }
 
 /** Pools as ICTTJ names them. */
-export const ICTJ_POOL_LABEL: Record<IctjPool, string> = { goals: 'Cele', current: 'Bieżące', surplus: 'Nadwyżki w masie', tax: 'Podatek' }
+export const ICTJ_POOL_LABEL: Record<IctjPool, string> = { goals: 'Cele', current: 'Bieżące', surplus: 'Nadwyżka z konta maklerskiego', tax: 'Podatek' }

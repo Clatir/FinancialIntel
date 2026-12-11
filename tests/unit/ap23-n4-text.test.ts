@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { rateText } from '@shared/calc/fuel'
 import { monthsCsv } from '@shared/export/budget'
 import { countLabel, decimalText, percentText, plDate, plDateTime, plural, salariesText } from '@shared/format'
-import { GLOSSARY, ICT_GLOSSARY, glossaryOf, ictOf } from '@shared/glossary'
+import { GLOSSARY, glossaryOf } from '@shared/glossary'
 import { clampZoom } from '@shared/machine'
 import { formatValue } from '@shared/merge'
 import { jsonErrorText, plainError, schemaIssueText } from '@shared/plainError'
@@ -148,21 +148,22 @@ describe('AP-23: tytuły, różnice i podsumowania bez ISO ani błędów odmiany
   })
 })
 
-describe('AP-23: słowniczek Terminy ICT i dymki', () => {
-  it('każdy termin ICT ma objaśnienie po polsku, termin zostaje po angielsku (WY sp. 2, MO.33)', () => {
-    const terms = ICT_GLOSSARY.map((g) => g.term)
-    for (const t of ['Daily Bias', 'BOS', 'CHoCH', 'FVG', 'Killzone', 'Order Block', 'Silver Bullet', 'Turtle Soup', 'Premium / Discount', 'DOL']) expect(terms).toContain(t)
-    // The watch log's marks only (the game is switched off – D113, B3): no term the screens no longer show.
-    for (const t of ['Judas Swing', 'Liquidity sweep']) expect(terms).not.toContain(t)
-    expect(ICT_GLOSSARY.every((g) => g.meaning.length > 20 && !/\b[TDBF]\d{2}\b|spec/.test(g.meaning))).toBe(true)
-    expect(ictOf('Daily Bias')).toMatch(/^Daily Bias – Kierunek dnia/)
+describe('AP-23, D117: słowniczek pojęć i dymki – bez terminów ICT', () => {
+  it('jeden słownik zwykłych pojęć: odpowiedniki terminów ICT, bez samych terminów (D117)', () => {
+    const terms = GLOSSARY.map((g) => g.term as string)
+    for (const t of ['Ocena dnia', 'Plan czy impuls', 'Zakup impulsowy', 'Zwrot towaru', 'Dopłata do konta maklerskiego', 'Nadwyżka z konta maklerskiego', 'Tempo wydatków', 'Kiedy wydajesz najwięcej', 'Nowy szczyt', 'Zmiana kierunku', 'Plan a wykonanie', 'Następny cel do zasilenia']) expect(terms).toContain(t)
+    expect(terms.some((t) => /Daily Bias|BOS|CHoCH|FVG|Killzone|Order Block|Silver Bullet|Turtle Soup|Premium|Discount|DOL|Judas|Liquidity/.test(t))).toBe(false)
+    expect(GLOSSARY.every((g) => g.meaning.length > 20 && !/\b[TDBF]\d{2}\b|spec/.test(g.meaning))).toBe(true)
+    // No term twice, and each is said with its meaning.
+    expect(new Set(terms).size).toBe(terms.length)
+    expect(glossaryOf('Ocena dnia')).toMatch(/^Ocena dnia – Dzień w jednym słowie/)
   })
 
   it('wszystkie linie „Stanu okrętu” mają objaśnienie w słowniczku okrętu (PR sp. 4)', () => {
     const terms = GLOSSARY.map((g) => g.term)
     for (const t of ['Bufor płynności', 'Budżet miesiąca', 'Fundusz awaryjny', 'Cele oszczędnościowe', 'Odkładka', 'Podatek', 'Depozyt', 'Nadwyżka miesiąca', 'Dług', 'Udział stałych kosztów', 'Zasięg', 'Do podziału']) expect(terms).toContain(t)
     // The ship's class is gone from the screens (D113, B3, T732).
-    expect(terms).not.toContain('Klasa okrętu')
+    expect(terms as string[]).not.toContain('Klasa okrętu')
     expect(glossaryOf('Dług')).toMatch(/^Dług – /)
   })
 })

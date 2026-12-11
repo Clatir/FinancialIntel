@@ -50,7 +50,7 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
   try {
     // Mostek: today's energy capped by the month's (0 zł – a partial salary), the range of 2 000 zł over 4 000 zł of costs.
     await expect(page.getByTestId('bridge-energy')).toHaveText('0,00 zł')
-    await expect(page.getByTestId('bridge-energy-cap')).toHaveText('pensja częściowa – energia miesiąca 0,00 zł')
+    await expect(page.getByTestId('bridge-energy-cap')).toHaveText('pensja częściowa – budżet miesiąca 0,00 zł')
     await expect(page.getByTestId('state-range')).toHaveText('0,5 mies.')
     // The briefing: the partial salary and last month's rent – once.
     await expect(page.locator('[data-testid="briefing-item"][data-kind="alarm"]').filter({ hasText: 'Pensja częściowa: brakuje 4 000,00 zł' })).toHaveCount(1)
@@ -65,7 +65,7 @@ test('N3: pensja częściowa i zaległy czynsz – Mostek, Plan, odprawa, Ładow
     // Plan miesiąca: the same energy today.
     await page.getByTestId('nav-month').click()
     await expect(page.getByTestId('month-energy-today')).toHaveText('0,00 zł')
-    await expect(page.getByTestId('month-energy-cap')).toHaveText('pensja częściowa – energia miesiąca 0,00 zł')
+    await expect(page.getByTestId('month-energy-cap')).toHaveText('pensja częściowa – budżet miesiąca 0,00 zł')
 
     // Ładownia: last month's due on the row.
     await page.keyboard.press('Control+5')

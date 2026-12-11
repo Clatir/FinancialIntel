@@ -40,7 +40,7 @@ import { useMembers } from '../household/actions'
 import { WealthChart } from '../intel/charts'
 import { useWealth } from '../intel/wealth'
 import { CAP_REASON, capNote, deliveryWhy, energyWhy, rangeWhy, targetsWhy, type WhyLine } from '@shared/calc/why'
-import { glossaryOf, ictOf } from '@shared/glossary'
+import { glossaryOf } from '@shared/glossary'
 import { budgetNameOf, HOUSE_MEMBER_ID } from '@shared/schema'
 import { useInboxCount } from '../../store/inboxCount'
 import { EveningReport } from '../evening/EveningReport'
@@ -586,7 +586,7 @@ function BriefingBody({ fleet, items, spoken, onOpen }: { fleet: BridgeFleet; it
             )}
           </div>
           {bias && (
-            <span className={cx('ml-auto text-[13px] font-semibold', bias === 'bearish' ? 'text-accent' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={ictOf('Daily Bias')}>
+            <span className={cx('ml-auto text-[13px] font-semibold', bias === 'bearish' ? 'text-accent' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={glossaryOf('Ocena dnia')}>
               {bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} {BIAS_LABEL[bias]}
             </span>
           )}

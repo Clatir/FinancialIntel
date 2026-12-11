@@ -108,7 +108,7 @@ test('podgląd usunięcia: wypłata z ICTTJ straci parę w banku', async () => {
     await page.getByTestId('operations-bulk-change').selectOption('delete')
     await page.getByTestId('operations-bulk-preview').click()
     const plDay = `${before.slice(8, 10)}.${before.slice(5, 7)}.${before.slice(0, 4)}`
-    await expect(page.getByTestId('operations-bulk-pair')).toHaveText(`Wypłata z ICTTJ z ${plDay} (800,00 zł) straci parę w banku – Dokowanie pokaże ją bez pary.`)
+    await expect(page.getByTestId('operations-bulk-pair')).toHaveText(`Wypłata z ICTTJ z ${plDay} (800,00 zł) straci parę w banku – Podział wpływu pokaże ją bez pary.`)
     expect(errors).toEqual([])
   } finally {
     await app.close()

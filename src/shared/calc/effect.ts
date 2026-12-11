@@ -182,8 +182,8 @@ export function pairsLost(before: readonly Delivery[], after: readonly Delivery[
 
 /**
  * The preview's line of such an entry – named as the docking window names it (N43, AP-23; przegląd N5 10): a withdrawal
- * „Wypłata z ICTTJ”, a return „Zwrot do masy w ICTTJ”. `zl` – the amount as shown (hidden amounts – `plnText`).
+ * „Wypłata z ICTTJ”, a return „Dopłata do konta maklerskiego w ICTTJ”. `zl` – the amount as shown (hidden amounts – `plnText`).
  */
 export function lostPairText(p: LostPair, zl: (grosze: number) => string): string {
-  return `${p.direction === 'in' ? 'Wypłata z ICTTJ' : 'Zwrot do masy w ICTTJ'} z ${plDate(p.date)} (${zl(p.amount)}) straci parę w banku – Podział wpływu pokaże ją bez pary.`
+  return `${p.direction === 'in' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ'} z ${plDate(p.date)} (${zl(p.amount)}) straci parę w banku – Podział wpływu pokaże ją bez pary.`
 }

@@ -1,6 +1,6 @@
 /**
- * The metaphor's glossary (1.10.0, F29): each ship's word with its real meaning – the help (F1) lists them, the
- * bridge's panels say them in their headers' tooltips. The metaphor never stands alone (D34).
+ * The glossary of the budget's words (1.10.0, F29; D113, D117): each term with what it means for the money – the help (F1)
+ * lists them in one list, the screens say them in their headers' tooltips. No game's metaphor, no ICT term.
  */
 export const GLOSSARY = [
   { term: 'Bufor płynności', meaning: 'Bufor na pensje: pieniądze na pensję od siebie na kolejne miesiące (cel – kilka pensji).' },
@@ -25,40 +25,25 @@ export const GLOSSARY = [
   { term: 'Podatek', meaning: 'Rezerwa na PIT-38 z wypłat z XTB – leży poza budżetem i nie jest do wydania.' },
   { term: 'Dług', meaning: 'Pożyczki wzięte: odejmowane od zasięgu, bo trzeba je oddać.' },
   { term: 'Udział stałych kosztów', meaning: 'Stałe koszty miesiąca jako % pensji; powyżej limitu stałych kosztów stałe opłaty zjadają za dużo pensji.' },
-  { term: 'Do podziału', meaning: 'Wypłaty i zwroty z ICTTJ sparowane z bankiem, a jeszcze niezatwierdzone w podziale wpływu.' }
-] as const
-
-/**
- * Terms of ICT (Inner Circle Trader) the screens use, each with what it means for the money (AP-23): the help (F1) lists
- * them under „Terminy ICT”, the screens say them in tooltips. The terms stay in English.
- */
-export const ICT_GLOSSARY = [
-  { term: 'Daily Bias', meaning: 'Kierunek dnia z podsumowania dnia: Bullish – budżet na dziś co najmniej podstawowy i koperty w planie; Bearish – budżet na dziś poniżej połowy podstawowego albo bufor poniżej minimum; w innym razie Neutral.' },
-  { term: 'Bullish / Neutral / Bearish', meaning: 'Dobry, spokojny i zły dzień dla budżetu – wynik Daily Bias.' },
-  { term: 'Killzone', meaning: 'Godzina tygodnia, w której wydajesz najwięcej.' },
-  { term: 'BOS', meaning: 'Break of Structure: majątek przebił ostatni szczyt albo dołek zgodnie z trendem – trend trwa.' },
-  { term: 'CHoCH', meaning: 'Change of Character: pierwsze przebicie przeciw trendowi majątku – możliwa zmiana kierunku.' },
-  { term: 'FVG', meaning: 'Fair Value Gap: luka między planem a faktem w kopercie (+ zostało, − ponad plan).' },
-  { term: 'Order Block', meaning: 'Strefa stałych kosztów: stałe opłaty, które co miesiąc zabierają tę samą kwotę.' },
-  { term: 'Premium / Discount', meaning: 'Wydane ponad część miesiąca, która minęła (Equilibrium), to Premium – za szybko; poniżej niej to Discount – zapas.' },
-  { term: 'DOL', meaning: 'Draw on Liquidity: cel, do którego trafi następny wpływ z XTB z puli Cele.' },
-  { term: 'Silver Bullet', meaning: 'Podsumowanie dnia otwarte między 10:00 a 11:00 czasu nowojorskiego – skrót w trzech zdaniach.' },
-  { term: 'Turtle Soup', meaning: 'Zwrot towaru: pieniądze oczekiwane z zakupu wracają i zamykają się z wpływem tej samej marki.' },
-  { term: 'Zwrot do masy', meaning: 'Dopłata z budżetu do konta tradingowego (wpis w ICTTJ); sprawdza ją limit „firewall”.' },
-  { term: 'Nadwyżki w masie', meaning: 'Pula wypłaty z ICTTJ – nadwyżka z konta tradingowego; dzieli się w zwykłej kolejności (bufor, fundusz awaryjny, cele).' },
-  { term: 'Bieżące', meaning: 'Pula wypłaty z ICTTJ na bieżące potrzeby; dzieli się w zwykłej kolejności (bufor, fundusz awaryjny, cele).' }
+  { term: 'Do podziału', meaning: 'Wypłaty i dopłaty z ICTTJ sparowane z bankiem, a jeszcze niezatwierdzone w podziale wpływu.' },
+  { term: 'Ocena dnia', meaning: 'Dzień w jednym słowie: dobry – budżet na dziś co najmniej podstawowy i koperty planowe w planie; trudny – budżet na dziś poniżej połowy podstawowego albo bufor poniżej minimum; w innym razie spokojny.' },
+  { term: 'Plan czy impuls', meaning: 'Oznaczenie zakupu od progu: zaplanowany czy zrobiony pod wpływem chwili; Analizy liczą, jak często plan się sprawdza.' },
+  { term: 'Zakup impulsowy', meaning: 'Zakup oznaczony jako impuls – bez planu.' },
+  { term: 'Zwrot towaru', meaning: 'Pieniądze oczekiwane ze zwrotu zakupu: wracają i zamykają się z wpływem od tej samej marki.' },
+  { term: 'Dopłata do konta maklerskiego', meaning: 'Dopłata z budżetu do konta maklerskiego (wpis w ICTTJ); sprawdza ją limit „firewall”.' },
+  { term: 'Nadwyżka z konta maklerskiego', meaning: 'Pula wypłaty z ICTTJ – nadwyżka z konta maklerskiego; dzieli się w zwykłej kolejności (bufor, fundusz awaryjny, cele).' },
+  { term: 'Bieżące', meaning: 'Pula wypłaty z ICTTJ na bieżące potrzeby; dzieli się w zwykłej kolejności (bufor, fundusz awaryjny, cele).' },
+  { term: 'Tempo wydatków', meaning: 'Wydane w stosunku do części miesiąca, która minęła: szybciej – wydajesz za prędko; wolniej – masz zapas.' },
+  { term: 'Kiedy wydajesz najwięcej', meaning: 'Godzina tygodnia, w której wydajesz najwięcej (mapa dni i godzin w Analizach).' },
+  { term: 'Nowy szczyt', meaning: 'Majątek przebił ostatni szczyt albo dołek zgodnie z trendem – trend trwa.' },
+  { term: 'Zmiana kierunku', meaning: 'Pierwsze przebicie przeciw trendowi majątku – możliwa zmiana kierunku.' },
+  { term: 'Plan a wykonanie', meaning: 'Różnica między planem a faktem w kopercie (+ zostało, − ponad plan).' },
+  { term: 'Następny cel do zasilenia', meaning: 'Cel, do którego trafi następny wpływ z XTB z puli Cele.' }
 ] as const
 
 export type GlossaryTerm = (typeof GLOSSARY)[number]['term']
-export type IctTerm = (typeof ICT_GLOSSARY)[number]['term']
 
-/** „Daily Bias – Kierunek dnia: …” – an ICT term with its meaning (a tooltip). */
-export function ictOf(term: IctTerm): string {
-  const g = ICT_GLOSSARY.find((x) => x.term === term)
-  return g ? `${g.term} – ${g.meaning}` : term
-}
-
-/** „Osłony – bufor na pensje: …” – a term with its meaning (a tooltip). */
+/** „Bufor płynności – bufor na pensje: …” – a term with its meaning (a tooltip). */
 export function glossaryOf(term: GlossaryTerm): string {
   const g = GLOSSARY.find((x) => x.term === term)
   return g ? `${g.term} – ${g.meaning}` : term

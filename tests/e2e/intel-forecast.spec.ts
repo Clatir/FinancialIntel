@@ -70,7 +70,7 @@ test('AP-44: prognoza wieloletnia – scenariusze, założenia zapisane w fi.jso
     await deliveries.fill('12000')
     await deliveries.press('Tab')
     await expect.poll(async () => (await json(join(dataDir, 'fi.json'))).settings.intel.forecast?.optimistic?.deliveries).toBe(zl(12000))
-    await expect(note).toContainText('dostawy z ICTTJ 12 000,00 zł/rok')
+    await expect(note).toContainText('wpływy z XTB 12 000,00 zł/rok')
     // Over the file's bound (R2 review – AP-15): refused at the field with a message, nothing saved.
     await deliveries.click()
     await deliveries.fill('200000000')

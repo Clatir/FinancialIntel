@@ -42,7 +42,7 @@ export function dailyBias(f: Pick<FleetState, 'daily' | 'envelopes' | 'shields' 
   return 'neutral'
 }
 
-export const BIAS_LABEL: Record<DailyBias, string> = { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral' }
+export const BIAS_LABEL: Record<DailyBias, string> = { bullish: 'dobry', bearish: 'trudny', neutral: 'spokojny' }
 
 export interface BriefingItem {
   level: 'red' | 'yellow' | 'info'
@@ -223,14 +223,14 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
           ? `Wypłata z ICTTJ ${zl(d.amount)} (${day}, pula ${ICTJ_POOL_LABEL[e.pool]}) bez pary w mBanku – podziel na Portfelu XTB albo poczekaj na import.`
           : `Wypłata z ICTTJ ${zl(d.amount)} (pula ${ICTJ_POOL_LABEL[e.pool]}) do podziału.`
         : e.pool === 'tax'
-          ? `Zwrot do masy z ICTTJ ${zl(d.amount)} (${day}, pula Podatek) do potwierdzenia – wraca z rezerwy na PIT-38.`
+          ? `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}, pula Podatek) do potwierdzenia – wraca z rezerwy na PIT-38.`
           : against
-            ? `Zwrot do masy z ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia – dopłata wbrew regule firewall (bufor albo fundusz awaryjny niepełne).`
-            : `Zwrot do masy z ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia.`
+            ? `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia – wbrew regule firewall (bufor albo fundusz awaryjny niepełne).`
+            : `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia.`
       : `Wpływ z XTB ${zl(d.amount)} (${day}) do podziału${d.missingEntry ? ' – dopisz wypłatę w ICTTJ' : ''}.`
     return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text, since: d.date }
   }
-  const what = e?.kind === 'return' ? 'Zwrot do masy' : 'Wypłata'
+  const what = e?.kind === 'return' ? 'Dopłata do konta maklerskiego' : 'Wypłata'
   // Past its window (DO sp. 3): a newer file of the bank decides; the bank's history not reaching it (AF-47) – the user.
   if (d.state === 'waiting' && e)
     return {
@@ -238,8 +238,8 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
       kind: 'dock',
       key: `dock:${d.key}`,
       text: d.unseen
-        ? `${what} z ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.`
-        : `${what} z ICTTJ ${zl(d.amount)} (${dm(d.date)}) ${d.fileTo ? `czeka na nowszy plik z mBanku (ostatni kończy się ${dm(d.fileTo)})` : 'czeka na import z mBanku'}.`
+        ? `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.`
+        : `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) ${d.fileTo ? `czeka na nowszy plik z mBanku (ostatni kończy się ${dm(d.fileTo)})` : 'czeka na import z mBanku'}.`
     }
   if (d.state === 'docked' && d.mismatch) return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text: `${what} w ICTTJ z ${dm(d.date)} ma inną kwotę niż operacja w banku – sprawdź wpis w ICTTJ.` }
   if (d.state === 'docked' && d.missingEntry && daysBetween(d.date, today) <= MISSING_ENTRY_DAYS)
@@ -641,7 +641,7 @@ export function briefingSpeech(o: SpeechInput): string {
     // Over the day it is said so (N27) – never „0 złotych”; capped by the month's energy – with its reason (AP-13).
     else parts.push(d.energy < 0 ? `Na dziś przekroczone o ${spokenPln(-d.energy)}.` : `Na dziś: ${spokenPln(d.energy)}${o.capReason ? `, ${o.capReason}` : ''}.`)
   }
-  if (o.bias) parts.push(`Daily Bias: ${BIAS_LABEL[o.bias]}.`)
+  if (o.bias) parts.push(`Ocena dnia: ${BIAS_LABEL[o.bias]}.`)
   const top = topAlarm(o.view)
   parts.push(top ? `Najważniejsze: ${spokenText(top.text, o.mask)}` : 'Bez ostrzeżeń.')
   const more = o.view.shown.length + o.view.rest.length - (top ? 1 : 0)

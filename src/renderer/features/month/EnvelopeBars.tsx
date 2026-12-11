@@ -1,5 +1,5 @@
 import { daysInMonth } from '@shared/calc/dates'
-import { ictOf } from '@shared/glossary'
+import { glossaryOf } from '@shared/glossary'
 import { noNarrowing } from '@shared/operationsView'
 import type { EnvelopeKind } from '@shared/schema'
 import { plnText } from '../../components/fields'
@@ -51,7 +51,7 @@ export function EnvelopeBars({
             <span className="min-w-0 flex-1 truncate">{label(e.categoryId)}</span>
             <span className="text-[10.5px] text-dim">{e.kind === 'daily' ? 'codzienna' : 'planowa'}</span>
             {over != null && elapsed != null && (
-              <span className="cursor-help text-[10.5px] text-accent" title={`${ictOf('Premium / Discount')} Tempo na dziś: ${plnText(paceOf(e.limit, elapsed))} zł.`} data-testid="envelope-zone" data-zone="premium">
+              <span className="cursor-help text-[10.5px] text-accent" title={`${glossaryOf('Tempo wydatków')} Tempo na dziś: ${plnText(paceOf(e.limit, elapsed))} zł.`} data-testid="envelope-zone" data-zone="premium">
                 +{plnText(over)} zł ponad tempo
               </span>
             )}
