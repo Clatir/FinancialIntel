@@ -7,7 +7,8 @@
  *   name, an amount off by grosze): the hand-typed one stays and takes the bank's date, amount and row;
  * - one row of the bank from both formats of the file (the list of operations and the account history describe it in
  *   other words – B5, imported before 1.4.2 knew it): the same amount within ±3 days, a similar name; one stays and
- *   keeps the other's key (`bank.altKeys`).
+ *   keeps the other's key (`bank.altKeys`). So too a screenshot's operation and its bank's file's on the same account
+ *   (D118 (6), T787 – imported on two computers before the folder synced), never two of screenshots (two rides alike).
  * The kept one gets what only the copies had. A copy whose own decision (kind, category, container…) differs from the
  * kept one's is a conflict – shown, not ticked by default; both docked = blocked (one docking to undo by hand).
  */
@@ -15,7 +16,7 @@ import { addDays } from '../calc/dates'
 import type { Docking, Transaction } from '../schema/records'
 import { conflicting, userContent, type DuplicateKind } from './copies'
 import { keyKindOf, keyOccurrence, keyOnAccount, rowIdentity } from './mbank'
-import { formatsOf, joinable, looseMatch, looseSure, MATCH_DAYS, similarCounterparty, type LooseMatch } from './reconcile'
+import { alikeNames, formatsOf, joinable, looseMatch, looseSure, MATCH_DAYS, type LooseMatch } from './reconcile'
 
 export { mergeDuplicate } from './copies'
 export type { DuplicateKind } from './copies'
@@ -111,9 +112,11 @@ export function findDuplicates(
 
   // The same row of the bank on two accounts (B35: one account's file imported onto another too – before 1.5.1 the next
   // file of the right one brought it again): the row as the bank wrote it – date, description, amount, its occurrence.
+  // Never a screenshot's (T814): its account is the user's choice – the same ticket on two accounts is two cards' (the
+  // same screenshot imported twice on one account is the first pass's, one key).
   const byIdentity = new Map<string, Transaction[]>()
   for (const t of txs) {
-    if (!t.bank?.description || inRowGroups.has(t.id)) continue
+    if (!t.bank?.description || inRowGroups.has(t.id) || keyKindOf(t.bank.key) === 'scr') continue
     const k = keyOnAccount('*', rowIdentity({ date: t.date, description: t.bank.description, amount: t.amount }), keyOccurrence(t.bank.key), keyKindOf(t.bank.key))
     const list = byIdentity.get(k)
     if (list) list.push(t)
@@ -167,8 +170,9 @@ export function findDuplicates(
   for (const own of manual)
     for (const day of around(own.date))
       for (const copy of banked.get(`${own.accountId}|${day}`) ?? []) {
-        // The bank's name as the import compares it (N89): its counterparty, else its description – never „” (alike to all).
-        const m = looseMatch(own, { amount: copy.amount, date: copy.date, name: copy.bank!.counterparty || copy.bank!.description })
+        // The bank's name as the import compares it (N89): its counterparty, else its description – never „” (alike to all);
+        // one read from a screenshot with the recognition's misreadings (T811).
+        const m = looseMatch(own, { amount: copy.amount, date: copy.date, name: copy.bank!.counterparty || copy.bank!.description }, keyKindOf(copy.bank!.key) === 'scr')
         if (!m || dismissed[duplicateKey([own.id, copy.id])]) continue
         candidates.push({ own, copy, ...m })
       }
@@ -194,7 +198,9 @@ export function findDuplicates(
   // One row from both formats of the file (B5): bank operations of one account, the other format, the same amount
   // within ±3 days, a similar name – the closest first, each once; the docked one stays, then the user's data, the older.
   // Each within the days the other's import covered (its operations' first and last day): a row a day after one file's
-  // period is another operation, not that file's.
+  // period is another operation, not that file's. A screenshot's operation and a file's of any format (T787): on the same
+  // account only (the screenshot's account is the user's choice – another account is another card), its name maybe
+  // misread (`alikeNames`).
   const bankFormat: Array<{ a: Transaction; b: Transaction; days: number }> = []
   const formatOf = formatsOf(txs)
   const spans = new Map<string, { from: string; to: string }>()
@@ -217,17 +223,20 @@ export function findDuplicates(
     return !!span && t.date >= span.from && t.date <= span.to
   }
   for (const a of txs) {
-    if (!a.bank || a.bank.pending || used.has(a.id) || inRowGroups.has(a.id) || formatOf(a) !== 'historia') continue
+    if (!a.bank || a.bank.pending || used.has(a.id) || inRowGroups.has(a.id)) continue
+    const screen = formatOf(a) === 'zrzut'
+    if (!screen && formatOf(a) !== 'historia') continue
     around(a.date).forEach((day, i) => {
       for (const b of bankedByDate.get(day) ?? []) {
-        if (b.id === a.id || b.amount !== a.amount || b.bank!.pending || used.has(b.id) || formatOf(b) !== 'lista') continue
+        if (b.id === a.id || b.amount !== a.amount || b.bank!.pending || used.has(b.id)) continue
+        if (screen ? formatOf(b) === 'zrzut' || b.accountId !== a.accountId : formatOf(b) !== 'lista') continue
         if (b.accountId !== a.accountId) {
           if (a.kind === 'transfer' || b.kind === 'transfer' || a.counterAccountId || b.counterAccountId) continue
           const numA = accountNumbers?.[a.accountId]
           const numB = accountNumbers?.[b.accountId]
           if (numA && numB && numA !== numB) continue
         }
-        if (!similarCounterparty(a.bank!.counterparty || a.bank!.description, b.bank!.counterparty || b.bank!.description)) continue
+        if (!alikeNames(a.bank!.counterparty || a.bank!.description, b.bank!.counterparty || b.bank!.description, screen)) continue
         if (!within(a, b) || !within(b, a) || dismissed[duplicateKey([a.id, b.id])]) continue
         bankFormat.push({ a, b, days: Math.abs(i - MATCH_DAYS) })
       }

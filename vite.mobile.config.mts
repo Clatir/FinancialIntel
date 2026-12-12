@@ -8,19 +8,22 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { mobileNodeAliases } from './scripts/mobile-aliases.mjs'
+import { ocrAssets } from './scripts/ocr-assets.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const version = (JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { version: string }).version
 
 /**
  * The app's own files only; the network to Microsoft (Graph, the sign-in) and the files' download links of OneDrive
- * (their hosts change – any https).
+ * (their hosts change – any https). `'wasm-unsafe-eval'` and `worker-src 'self'`: the screenshot's recognition (T789) – its
+ * worker is the app's own file (no `blob:`) and WebKit gives it the page's policy, WebAssembly included.
  */
 function csp(mode: string): string {
   const local = mode === 'e2e' ? ' http://127.0.0.1:* http://localhost:*' : ''
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
@@ -53,7 +56,7 @@ export default defineConfig(({ mode }) => ({
     'process.platform': JSON.stringify('ios'),
     'process.env.FI_VERIFY_VIEWS': 'undefined'
   },
-  plugins: [react(), tailwindcss(), cspPlugin(mode)],
+  plugins: [react(), tailwindcss(), cspPlugin(mode), ocrAssets(root)],
   // The import's Web Worker (AP-35) as on the computers: an ES module (the phone imports no files – it is built all the same).
   worker: { format: 'es' },
   build: {

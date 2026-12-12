@@ -6,6 +6,7 @@
  */
 import type { Scheduled, Transaction } from '../schema/records'
 import { fold } from '../fold'
+import { keyKindOf } from '../import/mbank'
 import { counterpartyKey } from '../import/names'
 import { looseMatch, MATCH_DAYS } from '../import/reconcile'
 import { addDays, daysBetween, daysInMonth } from './dates'
@@ -166,7 +167,8 @@ function daysOf(
       for (const t of index.get(addDays(day.date, d)) ?? []) {
         if (made.has(t.id) || matched.has(t.id) || !MATCHABLE.has(t.kind) || s.notMatched.includes(t.id) || (s.accountId && t.accountId !== s.accountId)) continue
         const name = t.counterparty || t.title
-        const m = looseMatch(own, { amount: t.amount, date: t.date, name })
+        // A name read from a screenshot (T811): one but for the recognition's misreadings is the same.
+        const m = looseMatch(own, { amount: t.amount, date: t.date, name }, !!t.bank && keyKindOf(t.bank.key) === 'scr')
         // Its name too (RA sp. 1, T378): the amount alone never closes a buoy with an operation of another name (ZALANDO
         // is no „Przegląd komina”) – a similar name, or a word of the buoy's in the operation's („Serwis auta” – AUTO
         // SERWIS KOWALSKI); one without a name (written by hand, ahead: the forecast counts it once – T282) by its amount.

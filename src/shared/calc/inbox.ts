@@ -144,9 +144,12 @@ export interface ReturnedOperation {
   name: string
   /** When the user deleted it (ISO). */
   deletedAt: string
-  /** The format of the file it came back with. */
-  cameWith: 'lista' | 'historia'
+  /** The format of the file it came back with (`Returned.format`). */
+  cameWith: 'lista' | 'historia' | 'csv' | 'zrzut'
 }
+
+/** What an operation came back with (AF-1, T787): the file's format in the report's words. */
+const CAME_WITH_TEXT: Readonly<Record<ReturnedOperation['cameWith'], string>> = { lista: 'listy operacji', historia: 'historii rachunku', csv: 'pliku CSV', zrzut: 'zrzutu ekranu' }
 
 export interface InboxInput {
   today: string
@@ -267,7 +270,7 @@ export function inboxItems(o: InboxInput): InboxItem[] {
       kind: 'returned',
       key: `returned:${r.id}`,
       ref: r.id,
-      text: `${o.accountName?.(r.accountId) ?? 'Konto'}: „${r.name || 'bez nazwy'}” z ${dmy(r.date)}, ${zl(Math.abs(r.amount))} – usunięta przez Ciebie ${dmy(warsawNow(r.deletedAt).date)}, wróciła z importem ${r.cameWith === 'lista' ? 'listy operacji' : 'historii rachunku'} i znowu liczy się w saldzie.`,
+      text: `${o.accountName?.(r.accountId) ?? 'Konto'}: „${r.name || 'bez nazwy'}” z ${dmy(r.date)}, ${zl(Math.abs(r.amount))} – usunięta przez Ciebie ${dmy(warsawNow(r.deletedAt).date)}, wróciła z importem ${CAME_WITH_TEXT[r.cameWith] ?? CAME_WITH_TEXT.lista} i znowu liczy się w saldzie.`,
       action: 'Usuń'
     })
   // Transfers of before 1.7.0 (F10): the pairs together – joining them changes no balance –, each of the others apart.

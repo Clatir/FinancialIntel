@@ -163,6 +163,15 @@ test('Wywiad: krzywa majątku w szerokości telefonu, dotyk zamiast najechania, 
   // The chart's readout (a finger instead of the pointer): the latest week until a touch moves it.
   await expect(page.getByTestId('intel-wealth-readout')).toContainText('tydzień do')
   await expect(page.getByTestId('intel-wealth-readout')).toContainText('spadek od szczytu')
+  // A finger dragged along the chart moves the readout to the week under it (pointer events, `touch-action: pan-y`).
+  const latest = await page.getByTestId('intel-wealth-readout').getAttribute('data-date')
+  await page.mouse.move(chart.x + chart.width * 0.3, chart.y + chart.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(chart.x + chart.width * 0.35, chart.y + chart.height * 0.5, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.getByTestId('intel-wealth-cursor')).toHaveCount(1)
+  expect(await page.getByTestId('intel-wealth-readout').getAttribute('data-date')).not.toBe(latest)
+  expect(await page.getByTestId('intel-wealth-chart').evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el.querySelector('svg')!).touchAction)).toBe('pan-y')
   // What the computer says on hover (a title) a tap says in a note above the menu – the shields of a month.
   await page.getByTestId('intel-cushion-amount').first().scrollIntoViewIfNeeded()
   await page.getByTestId('intel-cushion-amount').first().click()

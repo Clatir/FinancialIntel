@@ -27,7 +27,7 @@ import { WindowBoundary } from '@renderer/app/WindowBoundary'
 import { WINDOW_GUARDS } from '@renderer/app/windowGuards'
 import { QuickApp } from '@renderer/features/quick/QuickApp'
 import { PAGES } from '@renderer/features/screens/pages'
-import { IconBars, IconBox, IconChevronRight, IconEnvelope, IconGrid, IconInbox, IconList, IconMore, IconPlus, IconRadar, IconSliders, IconStar } from '@renderer/components/icons'
+import { IconBars, IconBox, IconChevronRight, IconEnvelope, IconGrid, IconImage, IconInbox, IconList, IconMore, IconPlus, IconRadar, IconSliders, IconStar } from '@renderer/components/icons'
 import { CompactTitle } from '@renderer/components/PageHeader'
 import { api } from '@renderer/lib/api'
 import { useInboxCount } from '@renderer/store/inboxCount'
@@ -40,6 +40,7 @@ import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
 import { PhoneInbox, PhoneInboxWatcher } from './PhoneInbox'
 import { PhoneDuplicates } from './PhoneDuplicates'
+import { PhoneScreenshot } from './PhoneScreenshot'
 import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
 import { CargoPage } from '@renderer/features/cargo/CargoPage'
@@ -237,7 +238,7 @@ const rowIcon = (Icon: typeof IconBox): ReactNode => <Icon size={ROW_ICON} strok
 /**
  * „Więcej” (T765): the screens without a tab of their own – the fixed costs, the coming 90 days, the analyses and the
  * notifications (their count, as on the tab) – then the budget's settings and this phone's (no Dowództwo – B3, T728).
- * Plan miesiąca and Cele are tabs.
+ * Plan miesiąca and Cele are tabs. Under the notifications: the operations of a screenshot (D118 (7), T800).
  */
 function MoreScreen() {
   const reports = useInboxCount()
@@ -248,6 +249,7 @@ function MoreScreen() {
         <MoreItem onClick={() => goPage('radar')} label="Nadchodzące" sub="90 dni, pożyczki, pozycje planowane, salda kont" glyph={rowIcon(IconRadar)} testId="phone-more-radar" />
         <MoreItem onClick={() => goPage('intel')} label="Analizy" sub="krzywa majątku, wydatki, prognozy" glyph={rowIcon(IconBars)} testId="phone-more-intel" />
         <MoreItem onClick={() => goPage('inbox')} label="Powiadomienia" sub="do rozpatrzenia" glyph={rowIcon(IconInbox)} badge={reports} testId="phone-nav-inbox" />
+        <MoreItem onClick={() => setPhoneTab('screenshot')} label="Dodaj ze zrzutu ekranu" sub="operacje z XTB albo banku" glyph={rowIcon(IconImage)} testId="phone-more-screenshot" />
       </RowsCard>
       <RowsCard>
         <MoreItem onClick={() => goPage('settings')} label="Ustawienia" sub="nazwa, konta, kategorie, rezerwy i limity, domownicy" glyph={rowIcon(IconSliders)} testId="phone-more-budget-settings" />
@@ -287,6 +289,7 @@ function NotOnPhone({ page }: { page: string }) {
 function windowTitle(tab: PhoneTab, page: string): string | null {
   if (tab === 'more') return 'Więcej'
   if (tab === 'settings') return 'Telefon'
+  if (tab === 'screenshot') return 'Dodaj ze zrzutu ekranu'
   return ['radar', 'cargo', 'starmap', 'intel'].includes(page) ? (PAGES.find((p) => p.page === page)?.label ?? null) : null
 }
 
@@ -364,6 +367,8 @@ export function Shell() {
       <PhoneSettings focus={focus} />
     ) : tab === 'more' ? (
       <MoreScreen />
+    ) : tab === 'screenshot' ? (
+      <PhoneScreenshot onOpen={goPage} />
     ) : route.page === 'bridge' ? (
       <PhoneBridge />
     ) : route.page === 'operations' ? (

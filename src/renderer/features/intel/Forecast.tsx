@@ -4,7 +4,7 @@
  * and the first lack; the scenarios' assumptions edited here and kept in fi.json (`settings.intel.forecast`, T488),
  * the years shown on this computer. A forecast, not a guarantee – its assumptions are said under it (T489).
  */
-import { useContext, useMemo, useState } from 'react'
+import { useContext, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { CourseInput } from '@shared/calc/course'
 import type { FleetState } from '@shared/calc/fleet'
 import {
@@ -22,14 +22,20 @@ import {
   type ForecastScenario
 } from '@shared/calc/forecast'
 import { FORECAST_MAX_AMOUNT, FORECAST_PCT_RANGE } from '@shared/schema'
-import { countLabel, decimalText, percentText, plMonth as mm, rangeText } from '@shared/format'
-import { AmountField, amountsHidden, plnText } from '../../components/fields'
-import { CompactContext, NumberField, Panel, Segmented, cx } from '../../components/ui'
+import { countLabel, percentText, plMonth as mm, rangeText } from '@shared/format'
+import { axisAmount } from '../../components/chart/axis'
+import { ChartBubble, ChartDot, ChartGrid } from '../../components/chart/primitives'
+import { bubbleSide, linePath, nearestIndex } from '../../components/chart/scale'
+import { useChartSize } from '../../components/chart/useChartSize'
+import { AMOUNT_MASK, AmountField, amountsHidden, plnText, signedPln } from '../../components/fields'
+import { CompactContext, NumberField, Panel, Segmented, cx, usePanelFill } from '../../components/ui'
+import { monthLabel } from '../../lib/format'
 import { updateSettings, useData } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { useChartColors } from '../../store/theme'
 import { toast } from '../../store/ui'
 import { useCargoStatuses } from '../cargo/status'
+import { FORECAST_BOX, forecastGeometry, forecastValues, SCENARIO_ORDER, type ForecastGeometry } from './forecastGeometry'
 
 const zl = (g: number) => `${plnText(g)} zł`
 /** A month of the forecast: this month – „teraz” (as the course). */
@@ -135,19 +141,17 @@ export function ForecastPanel({ fleet, input }: { fleet: FleetState; input: Cour
         <span className="text-[12px] text-muted">Prognoza policzy się po starcie budżetu.</span>
       ) : (
         <div className="flex flex-col gap-2 text-[12px]">
-          <div className="flex flex-wrap items-baseline gap-4">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
             <div className="flex flex-col">
               <span className="label">Rezerwy netto teraz</span>
-              <span className="num text-[16px] text-fg-strong" data-testid="intel-forecast-now">
+              <span className="num text-[20px] font-semibold text-fg-strong" data-testid="intel-forecast-now">
                 {zl(first.now)}
               </span>
             </div>
-            {results.map((f) => (
+            {[...results].sort((a, b) => SCENARIO_ORDER.indexOf(a.scenario) - SCENARIO_ORDER.indexOf(b.scenario)).map((f) => (
               <div key={f.scenario} className="flex flex-col">
-                <span className="label">
-                  {SCENARIO_LABEL[f.scenario]} – za {countLabel(f.years.length, 'rok', 'lata', 'lat')}
-                </span>
-                <span className={cx('num', f.scenario === 'base' ? 'text-[16px] text-fg-strong' : 'text-fg', f.years.at(-1)!.net < 0 && !hidden && 'text-down')} data-testid="intel-forecast-end" data-scenario={f.scenario}>
+                <span className="label">{f.scenario === 'base' ? `Za ${countLabel(f.years.length, 'rok', 'lata', 'lat')}, ${SCENARIO_LABEL.base}` : SCENARIO_LABEL[f.scenario]}</span>
+                <span className={cx('num text-[14px] font-semibold', f.scenario === 'base' ? 'text-fg-strong' : 'text-fg', f.years.at(-1)!.net < 0 && !hidden && 'text-down')} data-testid="intel-forecast-end" data-scenario={f.scenario}>
                   {zl(f.years.at(-1)!.net)}
                 </span>
               </div>
@@ -368,123 +372,249 @@ function AssumptionsTable({
 
 // ------------------------------------------------------------------ the chart
 
+/** A goal's name cut for a chart's caption. */
+const shortName = (name: string, max = 26) => (name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name)
+
+/** The goals bought in `month`, each with the scenarios that buy it then (the bubble's and the readout's words). */
+function purchasesIn(results: readonly Forecast[], month: string): Array<{ name: string; scenarios: ForecastScenario[] }> {
+  const out: Array<{ name: string; scenarios: ForecastScenario[] }> = []
+  for (const f of results)
+    for (const p of f.purchases) {
+      if (p.month !== month) continue
+      const found = out.find((x) => x.name === p.name)
+      if (found) found.scenarios.push(f.scenario)
+      else out.push({ name: p.name, scenarios: [f.scenario] })
+    }
+  return out
+}
+
+/** „zakup: Samochód”, and which scenarios when not the base (the others buy another month). */
+const purchaseText = (p: { name: string; scenarios: readonly ForecastScenario[] }) =>
+  `zakup: ${p.name}${p.scenarios.includes('base') ? '' : ` (${p.scenarios.map((s) => SCENARIO_LABEL[s]).join(', ')})`}`
+
+/** The point `i` of the chart in words: its month („dziś”, „czerwiec 2029”) and what the base scenario holds then. */
+function pointOf(results: readonly Forecast[], i: number) {
+  const base = results.find((f) => f.scenario === 'base') ?? results[0]
+  const month = i === 0 ? null : (base?.months[i - 1]?.month ?? null)
+  return { month, text: month ? monthLabel(month) : 'dziś', value: base ? forecastValues(base)[i] : undefined, purchases: month ? purchasesIn(results, month) : [] }
+}
+
 /**
- * The drawing's size and margins; the phone's (X-9, T698) about its width – the words 11 px as drawn, not scaled down. The
- * phone's card (6a, T766) stands 16 px from the screen's edges: its body is 300–324 px wide on an iPhone (375–390 pt).
+ * The net worth now and at each month's end of the three scenarios (W2 of the charts 6a, D119): the base strong, the other two
+ * thin, the span of the scenarios as a wash, the goals' purchases as dashed lines, the scenarios named at their ends (the
+ * computer). Own SVG – its width is the box's, the words 12 px (11 on the phone), never scaled.
  */
-const DESK = { W: 480, H: 190, LEFT: 56, RIGHT: 10, TOP: 10, BOTTOM: 22, font: 12 }
-const PHONE = { W: 300, H: 190, LEFT: 62, RIGHT: 10, TOP: 10, BOTTOM: 24, font: 11 }
-/** The phone's years on the axis at least this far apart (a year at 11 px is about 27 px wide). */
-const PHONE_LABEL_GAP = 34
-/**
- * Each scenario's line: the base strong and whole, the other two muted and dashed – identity never by colour alone. The
- * colours of the mode (W1): the base in the text's, the cautious in the muted one, the optimistic between them.
- */
-const LINE: Record<ForecastScenario, { color: 'line' | 'second' | 'between'; width: number; dash?: string }> = {
-  cautious: { color: 'second', width: 1.5, dash: '5 3' },
-  base: { color: 'line', width: 2 },
-  optimistic: { color: 'between', width: 1.5, dash: '1.5 3' }
-}
-
-/** A step of the axis: 1, 2, 2,5 or 5 × 10ⁿ grosze, about `count` of them over the span. */
-function niceStep(span: number, count: number): number {
-  const raw = Math.max(1, span / count)
-  const pow = 10 ** Math.floor(Math.log10(raw))
-  return ([1, 2, 2.5, 5, 10].find((k) => k * pow >= raw) ?? 10) * pow
-}
-
-/** The axis' amount, short: „120 tys.”, „1,2 mln”, „800 zł”; hidden amounts – the mask. */
-function axisText(g: number): string {
-  if (amountsHidden()) return '•••'
-  const v = g / 100
-  if (Math.abs(v) >= 1_000_000) return `${decimalText(v / 1_000_000, 1)} mln`
-  if (Math.abs(v) >= 10_000) return `${decimalText(v / 1000, 0)} tys.`
-  return `${decimalText(v, 0)} zł`
-}
-
-/** The net worth now and at each year's end of the three scenarios; the band between the lowest and the highest. */
 function ForecastChart({ results }: { results: readonly Forecast[] }) {
-  const compact = useContext(CompactContext)
+  const ref = useRef<HTMLDivElement>(null)
+  const size = useChartSize(ref)
   const colors = useChartColors()
-  const lineColor = (s: ForecastScenario) => colors[LINE[s].color]
-  const { W, H, LEFT, RIGHT, TOP, BOTTOM, font } = compact ? PHONE : DESK
-  const n = results[0]?.years.length ?? 0
-  const series = results.map((f) => ({ f, values: [f.now, ...f.years.map((y) => y.net)] }))
-  const all = series.flatMap((s) => s.values)
-  const step = niceStep(Math.max(...all, 0) - Math.min(...all, 0), 4)
-  const lo = Math.floor(Math.min(...all, 0) / step) * step
-  const hi = Math.max(lo + step, Math.ceil(Math.max(...all, 0) / step) * step)
-  const x = (i: number) => LEFT + (n ? (i / n) * (W - LEFT - RIGHT) : 0)
-  const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOTTOM)
-  const ticks: number[] = []
-  for (let v = lo; v <= hi + 0.5; v += step) ticks.push(v)
-  const labels = ['dziś', ...(results[0]?.years.map((yr) => yr.month.slice(0, 4)) ?? [])]
-  // The phone: every k-th year and always the last one, which ends at the edge (never cut) – a label too near it gives way.
-  const gap = n ? (W - LEFT - RIGHT) / n : 0
-  const every = compact && n ? Math.max(1, Math.ceil(PHONE_LABEL_GAP / gap)) : 1
-  const labelShown = (i: number) => !compact || i === n || (i % every === 0 && (n - i) * gap >= PHONE_LABEL_GAP + 10)
-  const band = all.length
-    ? [
-        ...labels.map((_, i) => `${x(i)},${y(Math.max(...series.map((s) => s.values[i]!)))}`),
-        ...labels.map((_, i) => `${x(i)},${y(Math.min(...series.map((s) => s.values[i]!)))}`).reverse()
-      ].join(' ')
-    : ''
+  const fill = usePanelFill()
+  const compact = useContext(CompactContext)
   const hidden = amountsHidden()
+  const face = compact ? FORECAST_BOX.phone : FORECAST_BOX.desktop
+  const n = results[0]?.months.length ?? 0
+  // The phone: no hover – a finger on the chart moves the line and the readout under it says the month.
+  const [hover, setHover] = useState<{ of: readonly Forecast[]; at: number } | null>(null)
+  const [pointed, setPointed] = useState<{ of: readonly Forecast[]; at: number } | null>(null)
+  const geo = useMemo<ForecastGeometry | null>(
+    () => (n > 0 && size.width > face.right + 60 && size.height > face.top + face.bottom + 40 ? forecastGeometry(results, { width: size.width, height: size.height, ...face }, { charWidth: face.font * 0.58, everyOtherYear: compact }) : null),
+    [results, n, size.width, size.height, face, compact]
+  )
+  const finger = compact && pointed && pointed.of === results ? Math.min(pointed.at, n) : null
+  // The years changed under a resting mouse (no pointerleave): the old month is another scale's – no hover until it moves.
+  const active = compact ? finger : hover && hover.of === results ? Math.min(hover.at, n) : null
+  const shown = compact ? (finger ?? n) : null
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    if (!geo) return
+    const mouse = e.pointerType === 'mouse'
+    if (compact ? mouse && e.buttons === 0 : !mouse) return
+    const i = nearestIndex(e.clientX - e.currentTarget.getBoundingClientRect().left, 0, geo.plotRight, n + 1)
+    if (i < 0) return
+    if (compact) setPointed({ of: results, at: i })
+    else setHover({ of: results, at: i })
+  }
+  const base = results.find((f) => f.scenario === 'base') ?? results[0]
+  const label = `Rezerwy netto miesiąc po miesiącu – trzy scenariusze${base && !hidden ? `, bazowy na końcu ${zl(forecastValues(base)[n]!)}` : ''}`
+  const word = face.font * 0.6
+  const at = active != null ? pointOf(results, active) : null
+  const readout = shown != null ? pointOf(results, shown) : null
+  // The main markers' captions: each goal two lines, a caption that would touch the one before it goes a slot lower.
+  const captions = useMemo(() => {
+    if (!geo) return []
+    const rowEnd: number[] = []
+    return geo.markers
+      .filter((m) => m.main)
+      .map((m) => {
+        const x = geo.x(m.index)
+        const lines = m.goals.map((g) => ({ title: `zakup: ${shortName(g.name)}`, amount: `${signedPln(-g.amount)} zł` }))
+        const w = Math.max(...lines.map((l) => Math.max(l.title.length * word * 1.05, l.amount.length * word))) + 6
+        const side: 'start' | 'end' = x + w > size.width - 4 ? 'end' : 'start'
+        const [from, to] = side === 'start' ? [x + 6, x + 6 + w] : [x - 6 - w, x - 6]
+        let row = 0
+        while ((rowEnd[row] ?? -Infinity) + 8 > from && row < 8) row++
+        for (let k = 0; k < lines.length; k++) rowEnd[row + k] = to
+        return { marker: m, x, side, row, lines }
+      })
+  }, [geo, word, size.width, hidden])
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted" data-testid="intel-forecast-legend">
-        {results.map((f) => (
-          <span key={f.scenario} className="flex items-center gap-1">
-            <svg width="22" height="6" aria-hidden="true">
-              <line x1="0" y1="3" x2="22" y2="3" stroke={lineColor(f.scenario)} strokeWidth={LINE[f.scenario].width} strokeDasharray={LINE[f.scenario].dash} strokeLinecap="round" />
-            </svg>
-            {SCENARIO_LABEL[f.scenario]}
-          </span>
-        ))}
+    <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
+      <div ref={ref} style={fill ? { minHeight: 220 } : { height: compact ? 230 : 270 }} className={cx('relative w-full', fill && 'flex-1')} data-testid="intel-forecast-chart" data-years={n / 12}>
+        {geo && (
+          <svg
+            width={size.width}
+            height={size.height}
+            className="absolute left-0 top-0 block"
+            style={{ touchAction: 'pan-y', fontSize: face.font }}
+            role="img"
+            aria-label={label}
+            onPointerDown={move}
+            onPointerMove={move}
+            onPointerLeave={() => setHover(null)}
+          >
+            <ChartGrid ys={geo.ticks.map((t) => t.y)} x1={0} x2={geo.plotRight} color={colors.grid} />
+            {geo.ticks[0]!.value < 0 && <line x1={0} x2={geo.plotRight} y1={geo.y(0)} y2={geo.y(0)} stroke={colors.zero} strokeWidth={1} />}
+            {geo.ticks.map((t) => (
+              <text key={t.value} x={0} y={t.y - 5} fontSize={face.font} fill={colors.text} className="num">
+                {axisAmount(t.value, hidden)}
+              </text>
+            ))}
+            {geo.boundaries.map((bx) => (
+              <line key={bx} x1={bx} x2={bx} y1={geo.plotBottom} y2={geo.plotBottom + 5} stroke={colors.tick} strokeWidth={1} />
+            ))}
+            <text x={0} y={size.height - 6} fontSize={face.font} fill={colors.text} className="num">
+              dziś
+            </text>
+            {geo.years.map((y) => (
+              <text key={y.year} x={y.x} y={size.height - 6} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num" data-testid="intel-forecast-year-label">
+                {y.text}
+              </text>
+            ))}
+            <path d={`${linePath(geo.band.upper)} L${linePath([...geo.band.lower].reverse()).slice(1)} Z`} fill={colors.wash} />
+            {(['cautious', 'optimistic', 'base'] as const).map((s) => (
+              <path
+                key={s}
+                d={linePath(geo.lines[s])}
+                fill="none"
+                stroke={s === 'base' ? colors.series : colors.context}
+                strokeWidth={s === 'base' ? 2 : 1.5}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                data-testid="intel-forecast-line"
+                data-scenario={s}
+              />
+            ))}
+            {geo.markers.map((m) =>
+              m.main ? (
+                <line key={`${m.month}-main`} x1={geo.x(m.index)} x2={geo.x(m.index)} y1={face.top} y2={geo.plotBottom} stroke={colors.context} strokeWidth={1.5} strokeDasharray="6 4" data-testid="intel-forecast-marker" data-month={m.month} data-main="true" />
+              ) : (
+                m.scenarios.map((s) => (
+                  <line key={`${m.month}-${s}`} x1={geo.x(m.index)} x2={geo.x(m.index)} y1={geo.lines[s][m.index - 1]![1]} y2={geo.lines[s][m.index]![1]} stroke={colors.context} strokeWidth={1.5} strokeDasharray="3 3" data-testid="intel-forecast-marker" data-month={m.month} data-main="false" />
+                ))
+              )
+            )}
+            {captions.map((c) =>
+              c.lines.map((l, k) => (
+                <g key={`${c.marker.month}-${k}`} data-testid="intel-forecast-purchase" data-month={c.marker.month}>
+                  <text x={c.side === 'start' ? c.x + 6 : c.x - 6} y={face.top + 10 + (c.row + k) * 36} fontSize={face.font} fill={colors.fg} fontWeight={600} textAnchor={c.side} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">
+                    {l.title}
+                  </text>
+                  <text x={c.side === 'start' ? c.x + 6 : c.x - 6} y={face.top + 24 + (c.row + k) * 36} fontSize={face.font} fill={colors.text} textAnchor={c.side} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round" className="num">
+                    {l.amount}
+                  </text>
+                </g>
+              ))
+            )}
+            {!compact &&
+              geo.markers
+                .filter((m) => !m.main)
+                .map((m) => {
+                  const s = m.scenarios[0]!
+                  const text = `${m.scenarios.map((x) => SCENARIO_LABEL[x]).join(' i ')} ${m.scenarios.length > 1 ? 'kupują' : 'kupuje'} ${m.relation === 'earlier' ? 'wcześniej' : 'później'}`
+                  const x = geo.x(m.index)
+                  const end = x + 6 + text.length * word > size.width - 4
+                  // Under the scenario's line; above it when that would run into the years' words.
+                  const yv = geo.lines[s][m.index]![1]
+                  const ly = yv + 18 > geo.plotBottom - 2 ? yv - 8 : yv + 18
+                  return (
+                    <text key={m.month} x={end ? x - 6 : x + 6} y={ly} fontSize={face.font} fill={colors.text} textAnchor={end ? 'end' : 'start'} stroke={colors.halo} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">
+                      {text}
+                    </text>
+                  )
+                })}
+            {(['cautious', 'optimistic', 'base'] as const).map((s) => (
+              <ChartDot key={s} x={geo.plotRight} y={geo.lines[s][n]![1]} r={3.5} color={s === 'base' ? colors.series : colors.context} ring={colors.background} />
+            ))}
+            {!compact &&
+              geo.ends.map((e) => {
+                const f = results.find((r) => r.scenario === e.scenario)!
+                return (
+                  <g key={e.scenario} data-testid="intel-forecast-end-label" data-scenario={e.scenario}>
+                    <text x={geo.plotRight + 12} y={e.y - 2} fontSize={face.font} fill={colors.fg} fontWeight={e.scenario === 'base' ? 600 : 400}>
+                      {SCENARIO_LABEL[e.scenario]}
+                    </text>
+                    <text x={geo.plotRight + 12} y={e.y + 12} fontSize={face.font} fill={colors.text} className="num">
+                      {axisAmount(forecastValues(f)[n]!, hidden)}
+                    </text>
+                  </g>
+                )
+              })}
+            {active != null && at && (
+              <g pointerEvents="none" data-testid="intel-forecast-cursor" data-month={at.month ?? 'now'}>
+                <line x1={geo.x(active)} x2={geo.x(active)} y1={face.top} y2={geo.plotBottom} stroke={colors.crosshair} strokeWidth={1} />
+                {base && <ChartDot x={geo.x(active)} y={geo.lines.base[active]![1]} r={4} color={colors.series} ring={colors.background} />}
+              </g>
+            )}
+          </svg>
+        )}
+        {geo && !compact && active != null && at && (
+          <ChartBubble x={geo.x(active)} top={face.top + 4} side={bubbleSide(geo.x(active), geo.plotRight)} width={size.width} testId="intel-forecast-bubble">
+            <span className="num text-muted">{at.text}</span>
+            <span className="num text-fg-strong">
+              bazowy {hidden ? AMOUNT_MASK : at.value != null ? zl(at.value) : '—'}
+            </span>
+            {at.purchases.map((p) => (
+              <span key={p.name} className="text-muted">
+                {purchaseText(p)}
+              </span>
+            ))}
+          </ChartBubble>
+        )}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Rezerwy netto na koniec każdego roku – trzy scenariusze" data-testid="intel-forecast-chart" data-years={n}>
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? colors.zero : colors.grid} strokeWidth="1" />
-            <text x={LEFT - 6} y={y(v) + 3} fontSize={font} fill={colors.text} textAnchor="end" className="num">
-              {axisText(v)}
-            </text>
-          </g>
-        ))}
-        {labels.map((l, i) =>
-          labelShown(i) ? (
-            <text key={i} x={x(i)} y={H - 6} fontSize={font} fill={colors.text} textAnchor={compact && i === n && n > 0 ? 'end' : 'middle'} className="num">
-              {l}
-            </text>
-          ) : null
-        )}
-        {band && <polygon points={band} fill={colors.fg} fillOpacity="0.05" />}
-        {series.map(({ f, values }) => (
-          <polyline
-            key={f.scenario}
-            points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
-            fill="none"
-            stroke={lineColor(f.scenario)}
-            strokeWidth={LINE[f.scenario].width}
-            strokeDasharray={LINE[f.scenario].dash}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            data-testid="intel-forecast-line"
-            data-scenario={f.scenario}
-          />
-        ))}
-        {series.map(({ f, values }) =>
-          values.map((v, i) => (
-            <g key={`${f.scenario}-${i}`}>
-              <circle cx={x(i)} cy={y(v)} r={f.scenario === 'base' ? 2.5 : 2} fill={lineColor(f.scenario)} />
-              {/* A hit target bigger than the mark: the scenario, the year and its amount on hover. */}
-              <circle cx={x(i)} cy={y(v)} r="7" fill="transparent">
-                <title>{`${SCENARIO_LABEL[f.scenario]} · ${i ? `za ${countLabel(i, 'rok', 'lata', 'lat')}` : 'dziś'}: ${hidden ? '•••' : zl(v)}`}</title>
-              </circle>
-            </g>
-          ))
-        )}
-      </svg>
+      {readout && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-1 text-[12px]" data-testid="intel-forecast-readout" data-month={readout.month ?? 'now'}>
+          <span className="num text-dim">{readout.text}</span>
+          <span className="num text-fg-strong">bazowy {hidden ? AMOUNT_MASK : readout.value != null ? zl(readout.value) : '—'}</span>
+          {readout.purchases.map((p) => (
+            <span key={p.name} className="text-muted">
+              {purchaseText(p)}
+            </span>
+          ))}
+          <span className="text-dim">Dotknij wykresu i przesuń palcem, by wybrać miesiąc.</span>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-[12px] text-muted" data-testid="intel-forecast-legend">
+        <span className="flex items-center gap-1.5">
+          <svg width="16" height="8" aria-hidden="true">
+            <line x1="0" y1="4" x2="16" y2="4" stroke={colors.series} strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          bazowy
+        </span>
+        <span className="flex items-center gap-1.5">
+          <svg width="16" height="8" aria-hidden="true">
+            <line x1="0" y1="4" x2="16" y2="4" stroke={colors.context} strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          ostrożny i optymistyczny
+        </span>
+        <span className="flex items-center gap-1.5">
+          <svg width="12" height="8" aria-hidden="true">
+            <rect x="0" y="0" width="12" height="8" rx="2" fill={colors.wash} />
+          </svg>
+          rozpiętość scenariuszy
+        </span>
+      </div>
+      <span className="pt-1.5 text-[12px] text-muted" data-testid="intel-forecast-caption-note">
+        Zakup celu obniża rezerwy netto w miesiącu zakupu.
+      </span>
     </div>
   )
 }

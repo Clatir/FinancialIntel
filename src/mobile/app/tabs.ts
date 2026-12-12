@@ -4,8 +4,11 @@
  * budżetu”, and the computer's menu says Cele, D113); Powiadomienia is a row of „Więcej” with its count on the tab.
  */
 
-/** What the window shows: a screen of the budget, the list of „Więcej” or this phone's settings. */
-export type PhoneTab = 'main' | 'more' | 'settings'
+/**
+ * What the window shows: a screen of the budget, the list of „Więcej”, this phone's settings, or the phone's own „Dodaj ze
+ * zrzutu ekranu” (D118 (7), T800 – no screen of a computer's menu: the computers' import is on its Import screen).
+ */
+export type PhoneTab = 'main' | 'more' | 'settings' | 'screenshot'
 
 /** The tabs of the bar: a screen of the budget each, the last one „Więcej” (`page` null). */
 export const PHONE_TABS = [

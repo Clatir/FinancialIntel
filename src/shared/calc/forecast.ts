@@ -180,6 +180,15 @@ export interface ForecastYear {
   range: number | null
 }
 
+/** A goal bought in the forecast (W2 of the charts 6a, T828): the month its money leaves – a goal with a deadline, full, at or after it. */
+export interface ForecastPurchase {
+  goalId: string
+  name: string
+  month: string
+  /** The goal's target (what it was bought for). */
+  amount: number
+}
+
 export interface Forecast {
   scenario: ForecastScenario
   assumptions: ForecastAssumptions
@@ -188,6 +197,13 @@ export interface Forecast {
   years: ForecastYear[]
   /** Every month of the forecast: the first 12 are the course's. */
   months: CourseMonth[]
+  /**
+   * The net worth at each of `months`' ends (W2, T828) – the year's formula (T487) for every month, so the last month of a
+   * year is `years[i].net`: what the multi-year chart draws month by month.
+   */
+  monthsNet: number[]
+  /** The goals' purchases in the order of their months (a goal's money leaves once – T498). */
+  purchases: ForecastPurchase[]
   /** Each goal's month (null – not in the forecast; full now – this month). */
   goalEta: Record<string, string | null>
   /**
@@ -225,6 +241,9 @@ export function forecast(input: ForecastInput, scenario: ForecastScenario, a: Fo
   const debtAt = (month: string) => Math.max(0, c.debt - sum(installments.filter((i) => i.month <= month).map((i) => i.amount)))
   const repaidBy = (month: string) => sum(input.given.repayments.filter((x) => x.month <= month).map((x) => x.amount))
   const months: CourseMonth[] = []
+  const monthsNet: number[] = []
+  const goalPurchases: ForecastPurchase[] = []
+  const bought = new Set<string>()
   const out: ForecastYear[] = []
   const goalEta: Record<string, string | null> = {}
   let deficit = 0
@@ -284,6 +303,22 @@ export function forecast(input: ForecastInput, scenario: ForecastScenario, a: Fo
     if (!shieldsEmpty) shieldsEmpty = run.months.find((m) => m.low <= 0)?.month ?? null
     if (!shortFrom) shortFrom = run.months.find((m) => m.short > 0)?.month ?? null
     months.push(...run.months)
+    // Each month's net worth by the year's formula (T487) – the lack counted up to the month (the first year's with the
+    // month's rest) – and the goals bought: a goal with a deadline full at or after it spends its money (T498), its
+    // amount falls to zero in that month.
+    let lacked = deficit + (y === 1 ? run.rest.short : 0)
+    for (const m of run.months) {
+      lacked += m.short
+      monthsNet.push(m.shields + m.hull + sum(Object.values(m.goals)) + other + input.household + Math.max(0, input.given.open - repaidBy(m.month)) - debtAt(m.month) - lacked)
+      for (const g of c.goals) {
+        if (bought.has(g.id) || g.deadline == null || g.target <= 0 || m.month < g.deadline) continue
+        const eta = goalEta[g.id]
+        if (eta != null && eta <= m.month && m.goals[g.id] === 0) {
+          bought.add(g.id)
+          goalPurchases.push({ goalId: g.id, name: g.name, month: m.month, amount: g.target })
+        }
+      }
+    }
     const end: CourseMonth = run.months.at(-1)!
     prev = end
     const short = sum(run.months.map((m) => m.short)) + (y === 1 ? run.rest.short : 0)
@@ -315,6 +350,8 @@ export function forecast(input: ForecastInput, scenario: ForecastScenario, a: Fo
     now: input.total + input.household + input.given.open - c.debt,
     years: out,
     months,
+    monthsNet,
+    purchases: goalPurchases,
     goalEta,
     shieldsEmpty,
     shortFrom

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { newId } from '@shared/ids'
 import type { MbankFile } from '@shared/import/mbank'
-import { contextFor, ownNamesWith, type AnalyzePhase, type PlanSource } from '@shared/import/analyze'
+import { contextFor, ownNamesWith, type AnalyzeInput, type AnalyzePhase, type PlanSource } from '@shared/import/analyze'
 import { accountMapping, columnsFor, completeMapping, draftOf, guessCsv, previewRows, withHeaders, type CsvDraft, type CsvRole } from '@shared/import/csv'
 import type { Rows } from '@shared/import/text'
 import {
@@ -9,6 +9,7 @@ import {
   importGroups,
   joins,
   keysOnly,
+  maybeJoins,
   owedWithFile,
   planImport,
   reimportSuspicion,
@@ -61,10 +62,17 @@ export interface ImportDone {
   rules: number
   /** Its batch (F4 „Cofnij import”; null = nothing changed – no batch). */
   batchId: string | null
+  /** The operations it created (ids) – also when its batch was refused (`partial`: the phone counts them – review R2 8). */
+  created: string[]
   /** The bank's balances of an account history (F5; null = the list of operations has none). */
   statement: Statement | null
   /** The balance the file confirmed by itself (F5): its day. */
   confirmed: string | null
+  /**
+   * What the folder refused once the operations were in (T636, T812 – the settings, the batch): the import is done, not
+   * whole – said in a toast; the phone's note says it too.
+   */
+  partial?: string
 }
 
 /** The wizard of another bank's CSV (AP-43, T460): a file no mapping fits, waiting for its columns. */
@@ -283,7 +291,14 @@ export function planSignature(plan: ImportPlan | null): string {
     // decision, purchases it pays back that the operation here would not (review N1 2: the default changes with them).
     const flags = (c: RowCopy) => `${c.blocked ?? ''}:${c.remove ? 'r' : ''}${c.conflict ? 'c' : ''}${c.otherCovers ? 'o' : ''}${c.dropsCovers ? 'd' : ''}`
     const copy = p.status === 'known' && p.copy ? `/${p.copy.tx.id}:${flags(p.copy)}` : ''
-    const what = p.status === 'new' || p.status === 'deleted' ? p.group : p.status === 'merge' ? `${p.tx.id}/${p.planned.group}` : `${p.tx.id}${copy}`
+    const what =
+      p.status === 'new' || p.status === 'deleted'
+        ? p.group
+        : p.status === 'merge'
+          ? `${p.tx.id}/${p.planned.group}`
+          : p.status === 'maybe'
+            ? `${p.tx.id}/${p.group}${p.join ? `/${p.join.tx.id}` : ''}`
+            : `${p.tx.id}${copy}`
     return `${p.status}:${p.key}:${what}`
   })
   return [...rows, ...plan.vanished.map((t) => `-${t.id}`)].join('|')
@@ -323,16 +338,33 @@ async function deletedBankRows(): Promise<{ deletedKeys: ReadonlySet<string>; de
 /** What to do when the history of the deleted cannot be read (T674) – the preview's and the import's word. */
 const DELETED_UNREAD_TODO = 'Sprawdź, czy folder danych jest dostępny na tym komputerze (OneDrive włączony, pliki zsynchronizowane)'
 
+/**
+ * The import run on the iPhone (D118 (7), Z4 – T801): the phone's window says so by its platform (`PhoneHost.appInfo`).
+ * There the import makes no backup before it (the backups are a computer's – `importBackup` is not the phone's) and its
+ * words are a finger's: the phone starts it with „Dodaj …” of the screenshot's list (no „Importuj”, no click).
+ */
+export const importOnPhone = (): boolean => useData.getState().appInfo?.platform === 'ios'
+
+/** How the import is started again – the computer's button or the phone's. */
+const again = (): string => (importOnPhone() ? 'dotknij „Dodaj” jeszcze raz' : 'kliknij „Importuj” jeszcze raz')
+
 /** Why an import waits (review I2-3, T674): the history of the deleted not read – `reason` its error. */
 export const deletedUnreadRefusal = (reason: string): string =>
-  `Import wstrzymany: nie udało się odczytać historii usuniętych operacji (${reason}) – operacje z banku usunięte przez Ciebie wróciłyby jako nowe. ${DELETED_UNREAD_TODO}, i kliknij „Importuj” jeszcze raz.`
+  `Import wstrzymany: nie udało się odczytać historii usuniętych operacji (${reason}) – operacje z banku usunięte przez Ciebie wróciłyby jako nowe. ${importOnPhone() ? 'Sprawdź synchronizację z OneDrive (Więcej → Telefon)' : DELETED_UNREAD_TODO}, i ${again()}.`
 
 /** The preview's warning of the history not read (T674): what it means and what to do. */
 export const deletedUnreadWarning = (reason: string): string =>
   `Nie udało się odczytać historii usuniętych operacji (${reason}). Bez niej operacje z banku usunięte przez Ciebie wróciłyby z tym plikiem jako nowe – import jest wstrzymany. ${DELETED_UNREAD_TODO}, i odczytaj historię jeszcze raz.`
 
 /** The history read at the import after it was not (T674): the preview changed with the deleted ones – shown first. */
-const DELETED_READ_NOW = 'Historia usuniętych operacji jest już odczytana – podgląd się zmienił (operacje z banku usunięte przez Ciebie zostają poza importem). Sprawdź go i kliknij „Importuj” jeszcze raz.'
+const deletedReadNow = (): string =>
+  `Historia usuniętych operacji jest już odczytana – podgląd się zmienił (operacje z banku usunięte przez Ciebie zostają poza importem). Sprawdź go i ${again()}.`
+
+/** The data changed after the preview was shown (B38): imported only once the new one is seen. */
+const changedMeanwhile = (): string =>
+  importOnPhone()
+    ? `Operacje albo reguły zmieniły się w trakcie (synchronizacja z komputerem, zmiana na telefonie) – sprawdź listę i ${again()}.`
+    : `Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i ${again()}.`
 
 /**
  * „Odczytaj historię jeszcze raz” (review I2-3, T674): the deleted ones read again for the open file and its plan made
@@ -420,44 +452,65 @@ export function freeAccountName(base: string, accounts: ReadonlyArray<{ name: st
 }
 
 /**
- * Open a bank's file (AP-35, T463: read and planned in the Worker, the bar shows how far): mBank's, another bank's CSV
- * whose account's mapping fits it (AP-43), or – of neither – the wizard of its columns. `mapping` – read by it onto its
- * account (the wizard's „Zapisz i wczytaj”).
+ * What an open file is read from: a bank's bytes (mBank's, or another bank's CSV by an account's mapping – `mapping`, the
+ * wizard's), or the rows of a screenshot read already (D118, T797 – `parsed`, no bytes, no mapping).
  */
-export async function loadImportFile(name: string, bytes: Uint8Array, ref: string | null = null, opts: { mapping?: { accountId: string; mapping: CsvMapping } } = {}): Promise<void> {
+type FileFrom = { bytes: Uint8Array; mapping: { accountId: string; mapping: CsvMapping } | null } | { parsed: MbankFile }
+
+/**
+ * Open a file as the import's session (AP-35, T463: read and planned in the Worker, the bar shows how far): the guards
+ * of every file – the latest load wins (`loadSeq`), an import being written keeps its session (`busy`), the decisions of
+ * the file it replaces are one „Cofnij” away (`snapshot`), the deleted ones read first, a plan again when the budget
+ * changed meanwhile. `chosen` – the account chosen before ('' – none). `quiet` – the session replaced is the caller's own
+ * plan of a list (the phone's screenshot, T819: its choices are kept by the list's rows) – no „Cofnij” back to it. True
+ * when the file is open now.
+ */
+async function openFile(name: string, ref: string | null, from: FileFrom, chosen: string, quiet = false): Promise<boolean> {
   const mine = ++loadSeq
-  const chosen = useImport.getState().accountId
   useImport.setState({ loading: { name, phase: null, done: 0, total: 0 } })
   try {
     const { deletedKeys, deletedRows, deletedUnread } = await deletedBankRows()
     const source = mine === loadSeq ? sourceNow() : null
-    if (!source) return
+    if (!source) return false
     const inputs = planInputsNow()
-    const { analysis, via } = await analyzeFile({ bytes, chosen, fallback: MBANK_ACCOUNT_ID, mapping: opts.mapping ?? null, source, deletedKeys, deletedRows }, (phase, done, total) => {
+    const common = { chosen, fallback: MBANK_ACCOUNT_ID, source, deletedKeys, deletedRows }
+    const input: AnalyzeInput = 'parsed' in from ? { ...common, parsed: from.parsed } : { ...common, bytes: from.bytes, mapping: from.mapping }
+    const { analysis, via } = await analyzeFile(input, (phase, done, total) => {
       if (mine === loadSeq) useImport.setState({ loading: { name, phase, done, total } })
     })
-    if (mine !== loadSeq) return
-    if (analysis.kind === 'error') return fileError(name, analysis.message)
+    if (mine !== loadSeq) return false
+    if (analysis.kind === 'error') {
+      fileError(name, analysis.message)
+      return false
+    }
     if (analysis.kind === 'csv') {
-      // Another bank's CSV no account reads yet (AP-43): its columns asked – the open file stays as it is (N12).
-      const guess = guessCsv(bytes)
-      if (!guess) return fileError(name, 'To nie jest plik CSV z banku: nie widać w nim kolumn. Pobierz w banku historię operacji jako CSV (w mBanku: lista operacji albo historia rachunku).')
+      // Another bank's CSV no account reads yet (AP-43): its columns asked – the open file stays as it is (N12). (Never of a
+      // screenshot's rows – they are read already.)
+      if (!('bytes' in from)) return false
+      const guess = guessCsv(from.bytes)
+      if (!guess) {
+        fileError(name, 'To nie jest plik CSV z banku: nie widać w nim kolumn. Pobierz w banku historię operacji jako CSV (w mBanku: lista operacji albo historia rachunku).')
+        return false
+      }
       // No account's mapping reads it – another bank, or a bank's new layout: a new account by default (przegląd R1 3); an
       // account chosen whose columns these would replace is asked about (`csvReplaces`).
-      useImport.setState({ csvSetup: { name, ref, bytes, draft: guess.draft, accountId: '', newName: freeAccountName('Drugi bank'), editing: null, rows: guess.rows }, error: null, errorName: null })
-      return
+      useImport.setState({ csvSetup: { name, ref, bytes: from.bytes, draft: guess.draft, accountId: '', newName: freeAccountName('Drugi bank'), editing: null, rows: guess.rows }, error: null, errorName: null })
+      return false
     }
     const cur = useImport.getState()
     // An import being written (B93): its session stays until it is done.
-    if (cur.busy) return void toast(IMPORT_BUSY, 'info', 4000)
-    const prev = cur.file && hasDecisions(cur) ? snapshot(cur) : null
+    if (cur.busy) {
+      toast(IMPORT_BUSY, 'info', 4000)
+      return false
+    }
+    const prev = !quiet && cur.file && hasDecisions(cur) ? snapshot(cur) : null
     const { file, accountId, mapping, plan } = analysis
     // Nothing is ticked by itself: pending operations the list no longer shows may only be filtered out of it.
     useImport.setState({
       fileName: name,
       fileRef: ref,
       file,
-      bytes: file.format === 'csv' ? bytes : null,
+      bytes: file.format === 'csv' && 'bytes' in from ? from.bytes : null,
       mapping,
       mappingAccountId: mapping ? accountId : null,
       via,
@@ -483,13 +536,31 @@ export async function loadImportFile(name: string, bytes: Uint8Array, ref: strin
     if (prev) toast(`Otwarto „${name}” – decyzje pliku „${prev.fileName}” nie zostały zaimportowane.`, 'info', 10000, { label: 'Cofnij', run: () => restore(prev) })
     // What changed while the file was analyzed (a save here, a change from another computer – B38): planned again.
     replanIfChanged(planInputsNow())
+    return true
   } catch (e) {
-    if (e instanceof AnalysisCancelled || mine !== loadSeq) return
+    if (e instanceof AnalysisCancelled || mine !== loadSeq) return false
     fileError(name, `Nie udało się odczytać pliku: ${errorMessage(e)}`)
+    return false
   } finally {
     if (mine === loadSeq) useImport.setState({ loading: null })
   }
 }
+
+/**
+ * Open a bank's file (AP-35, T463): mBank's, another bank's CSV whose account's mapping fits it (AP-43), or – of neither –
+ * the wizard of its columns. `mapping` – read by it onto its account (the wizard's „Zapisz i wczytaj”).
+ */
+export async function loadImportFile(name: string, bytes: Uint8Array, ref: string | null = null, opts: { mapping?: { accountId: string; mapping: CsvMapping } } = {}): Promise<void> {
+  await openFile(name, ref, { bytes, mapping: opts.mapping ?? null }, useImport.getState().accountId)
+}
+
+/**
+ * The rows of a screenshot taken from its review list (`screenFile`, D118, T797) as the import's session on `accountId`:
+ * the same plan, preview and „Cofnij import” as any file, no bytes, no mapping. The phone's list uses it too (Z4) – no
+ * DOM here; its plans again of the list replace their own session (`quiet`, T819). True when the file is open now.
+ */
+export const loadScreenFile = (name: string, file: MbankFile, accountId: string, opts: { quiet?: boolean } = {}): Promise<boolean> =>
+  openFile(name, null, { parsed: file }, accountId, !!opts.quiet)
 
 // ------------------------------------------------------------------ the wizard of another bank's CSV (AP-43)
 
@@ -834,11 +905,24 @@ export async function trashImportFile(): Promise<void> {
   }
 }
 
+/** „Zamknij plik”: the session closed, its decisions not imported one „Cofnij” away (N12). */
 export function closeImport(): void {
+  closeSession(true)
+}
+
+/**
+ * The session closed with nothing to bring back: the phone's list given up (T819) – the session was the plan of the list,
+ * its choices are the list's (`useScreen`), nothing of a file's.
+ */
+export function discardImportSession(): void {
+  closeSession(false)
+}
+
+function closeSession(keep: boolean): void {
   const before = useImport.getState()
   // An import being written (B93): the file stays until it is done.
   if (before.busy) return
-  const prev = before.file && hasDecisions(before) ? snapshot(before) : null
+  const prev = keep && before.file && hasDecisions(before) ? snapshot(before) : null
   // A file being read goes too (AP-35): nothing opens after „Zamknij plik”.
   loadSeq++
   cancelAnalysis()
@@ -1039,6 +1123,8 @@ export const setRememberTheme = (theme: string, on: boolean) => patchChoices((c)
 export const setNoMerge = (key: string, on: boolean) => patchChoices((c) => ({ ...c, noMerge: { ...c.noMerge, [key]: on } }))
 export const setRemoveVanished = (id: string, on: boolean) => patchChoices((c) => ({ ...c, removeVanished: { ...c.removeVanished, [id]: on } }))
 export const setRestoreDeleted = (key: string, on: boolean) => patchChoices((c) => ({ ...c, restoreDeleted: { ...c.restoreDeleted, [key]: on } }))
+/** All the rows left out to take after all at once (the phone's „To inna operacja – dodaj” of its list's rows, T819). */
+export const replaceRestoreDeleted = (keys: Record<string, boolean>) => patchChoices((c) => ({ ...c, restoreDeleted: keys }))
 export const setMoveHere = (key: string, on: boolean) => patchChoices((c) => ({ ...c, moveHere: { ...c.moveHere, [key]: on } }))
 export const setRemoveCopy = (key: string, on: boolean) => patchChoices((c) => ({ ...c, removeCopies: { ...c.removeCopies, [key]: on } }))
 
@@ -1517,17 +1603,26 @@ useImport.subscribe((s, prev) => {
 
 /**
  * The import of the open file. `anyway` – the answer „Importuj mimo to” to the question of rows already in the budget
- * under other keys (`reimportAsk`, I1-3).
+ * under other keys (`reimportAsk`, I1-3). `quiet` – no „Zaimportowano: …” of its own: the caller says what was done (the
+ * phone's „Dodano …” – Z4, T802). Returns what was done once the operations are in – `partial` what the folder refused
+ * after them (said; T812: the phone keeps its note and „Cofnij” then); null – nothing imported (refused, said in a toast;
+ * the question asked).
  */
-export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> {
+export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}): Promise<ImportDone | null> {
   const st = useImport.getState()
-  if (!st.file || st.busy) return
+  if (!st.file || st.busy) return null
   // Another file being read (AP-35): its plan would take the session's place under the import.
-  if (st.loading) return void toast(`Trwa wczytywanie pliku „${st.loading.name}” – poczekaj, aż się skończy.`, 'info', 5000)
+  if (st.loading) {
+    toast(`Trwa wczytywanie pliku „${st.loading.name}” – poczekaj, aż się skończy.`, 'info', 5000)
+    return null
+  }
   // The file is this folder's (I2-1, T635): never imported while another folder opens, and no other folder opens until
   // the import ends.
   const endHold = holdFolder(IMPORT_BUSY)
-  if (!endHold) return void toast(SWITCHING_MESSAGE, 'error', 5000)
+  if (!endHold) {
+    toast(SWITCHING_MESSAGE, 'error', 5000)
+    return null
+  }
   const dir = useData.getState().status?.dataDir ?? null
   // After each wait (T636): still the folder the import began in, and no other one opening – else nothing more is
   // written; what of it already is, said.
@@ -1558,11 +1653,14 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     const plan = cur.plan
     const s = useData.getState()
     if (!plan || !s.fi) throw new Error('Brak danych do importu.')
-    if (planSignature(plan) !== shown) throw new Error(st.deletedUnread ? DELETED_READ_NOW : 'Operacje albo reguły zmieniły się w trakcie (Operacje, Ustawienia, drugi komputer) – sprawdź podgląd i kliknij „Importuj” jeszcze raz.')
+    if (planSignature(plan) !== shown) throw new Error(st.deletedUnread ? deletedReadNow() : changedMeanwhile())
     // More than half of the file's rows already in the budget under other keys (I1-3, D112 Q6, T666): a question before
     // anything is written – the backup, the records, the batch.
     const doubt = opts.anyway ? null : reimportSuspicion(plan, listOf(s.records.transactions), cur.choices)
-    if (doubt) return void useImport.setState({ reimportAsk: { doubt, plan } })
+    if (doubt) {
+      useImport.setState({ reimportAsk: { doubt, plan } })
+      return null
+    }
     const now = new Date().toISOString()
     const acc = st.accountId
     const rulesBefore = s.fi.settings.import.rules
@@ -1575,7 +1673,8 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     // Nothing new (N13): no backup, no records – only the time of the import and what the file covers; the other
     // format's keys remembered only (AF-63) are nothing new either – written, but no backup and no import to take back.
     const changes = result.create.length + result.remove.length > 0 || result.update.some((t) => !keysOnly(txBefore[t.id]?.record, t)) || result.rules !== rulesBefore
-    const backup = changes ? await api.importBackup() : ''
+    // The phone makes no backup (D118 (7), T801): the computers do – `importBackup` is theirs; its batch („Cofnij”) is kept all the same.
+    const backup = changes && !importOnPhone() ? await api.importBackup() : ''
     stay()
     // The folder read only since (gone, no right to write – T636): nothing written, the file stays open.
     const statusNow = useData.getState().status
@@ -1600,7 +1699,10 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     const ownName = client && !imp.ownNames.some((n) => n.toLowerCase() === client.toLowerCase()) ? client : null
     const learned = result.rules.length - rulesBefore.length
     // What the file covers (B18): its period, else its latest row – never less than an earlier file did.
-    const covered = plan.period?.to ?? plan.rows.reduce<string | null>((m, p) => (m == null || p.row.date > m ? p.row.date : m), null)
+    // A screenshot shows a few operations, not a period (D118, T798): it covers no days and is no import of the account – the
+    // reminder to import the bank's file goes on.
+    const shot = st.file.format === 'zrzut'
+    const covered = shot ? null : (plan.period?.to ?? plan.rows.reduce<string | null>((m, p) => (m == null || p.row.date > m ? p.row.date : m), null))
     // A hand-typed operation the user kept apart from its row (N88): the pair is no duplicate for the panel either.
     const createdKey = new Map(result.create.map((t) => [t.bank?.key ?? '', t.id]))
     const apart = plan.rows.flatMap((p) => (p.status === 'merge' && cur.choices.noMerge[p.key] === true && createdKey.has(p.key) ? [duplicateKey([p.tx.id, createdKey.get(p.key)!])] : []))
@@ -1617,16 +1719,19 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
           ...f.settings.import,
           rules: result.rules,
           ownNames: ownName && !f.settings.import.ownNames.includes(ownName) ? [...f.settings.import.ownNames, ownName] : f.settings.import.ownNames,
-          lastImport: { ...f.settings.import.lastImport, [acc]: now },
+          lastImport: shot ? f.settings.import.lastImport : { ...f.settings.import.lastImport, [acc]: now },
           coveredTo: covered && covered > (f.settings.import.coveredTo[acc] ?? '') ? { ...f.settings.import.coveredTo, [acc]: covered } : f.settings.import.coveredTo,
           // The account's number (F4): a file of another account is said before its import.
           accountNumbers: number ? pruneStaleAccountNumbers(f.settings.import.accountNumbers, listOf(useData.getState().records.transactions), acc, number) : f.settings.import.accountNumbers,
-          // The imports' times (the mission „Łączność z bazą”, E7): the last 100.
-          log: Object.fromEntries(
-            Object.entries({ ...f.settings.import.log, [now]: acc })
-              .sort(([a], [b]) => a.localeCompare(b))
-              .slice(-100)
-          ),
+          // The imports' times (the mission „Łączność z bazą”, E7): the last 100. A screenshot is no import of the bank's file
+          // (T813) – no entry (its „Cofnij” and the „Cofnij” of that put none back – `settingsRedone`).
+          log: shot
+            ? f.settings.import.log
+            : Object.fromEntries(
+                Object.entries({ ...f.settings.import.log, [now]: acc })
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .slice(-100)
+              ),
           notDuplicates: apart.length + restored.length ? { ...f.settings.import.notDuplicates, ...Object.fromEntries([...apart, ...restored].map((k) => [k, now])) } : f.settings.import.notDuplicates
         }
       }
@@ -1650,6 +1755,7 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
       const p = rowByKey.get(key)
       if (!p) return null
       if (p.status === 'known' || p.status === 'settle' || p.status === 'elsewhere' || (p.status === 'merge' && joins(p, cur.choices))) return p.tx.id
+      if (maybeJoins(p, cur.choices)) return p.join.tx.id
       return createdByKey.get(key) ?? null
     })
     const confirmation = statement ? confirmFromStatement(statement, plan.format) : null
@@ -1665,8 +1771,19 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     // closed with its result all the same (B95 – never a second import of the same rows with no decisions left).
     if (note) toast(`Import: ${note}.`, 'error', 10000)
     if (removal?.error) toast(`Nie udało się usunąć części operacji (nierozliczonych, których bank już nie pokazuje, albo kopii z innego konta): ${removal.error}`, 'error', 10000)
+    const done: ImportDone = {
+      counts: result.counts,
+      backup,
+      accountId: acc,
+      rules: learned,
+      batchId,
+      created: result.create.map((t) => t.id),
+      statement,
+      confirmed: confirmation?.date ?? null,
+      ...(refused.length ? { partial: refused.join(' ani ') } : {})
+    }
     useImport.setState({
-      done: { counts: result.counts, backup, accountId: acc, rules: learned, batchId, statement, confirmed: confirmation?.date ?? null },
+      done,
       file: null,
       plan: null,
       choices: emptyChoices(),
@@ -1678,14 +1795,16 @@ export async function runImport(opts: { anyway?: boolean } = {}): Promise<void> 
     })
     // „Zaimportowano” only with all of it in memory (T636): a part the folder refused meanwhile (gone, read only) is said.
     if (refused.length) toast(`Import niepełny: folder przestał przyjmować zmiany w trakcie – operacje z pliku są zaimportowane, ale nie zapisano ${refused.join(' ani ')}.`, 'error', 10000)
-    else
+    else if (!opts.quiet)
       toast(
         `Zaimportowano: ${countLabel(result.counts.created, 'nowa operacja', 'nowe operacje', 'nowych operacji')}; połączone z wpisami: ${result.counts.merged}, rozliczone: ${result.counts.settled}${result.counts.sides ? `, drugie strony przelewów: ${result.counts.sides}` : ''}.`,
         'success',
         6000
       )
+    return done
   } catch (e) {
     toast(errorMessage(e), 'error', 8000)
+    return null
   } finally {
     endHold()
     useImport.setState({ busy: false })

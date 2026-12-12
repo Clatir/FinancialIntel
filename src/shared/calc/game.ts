@@ -135,10 +135,10 @@ export const missionTitle = (template: string): string => MISSION_TITLE[template
 
 /**
  * Wywiad's killzone map in words (AP-30, WY sp. 1): one „Twoja killzone” – the week's mission's, from the 4 weeks before
- * it; the map's brightest field is the period's, said so, with the mission's hour beside it when it runs.
+ * it; the map's strongest field is the period's, said so, with the mission's hour beside it when it runs.
  */
 export function killzoneNote(months: number, mission: Pick<GameMission, 'template' | 'params'> | null): string {
-  const period = `Najjaśniejsze pole (z obwódką) to killzone wydatków tego okresu (${months} mies.).`
+  const period = `Najmocniej zaznaczone pole to pora największych wydatków w tym okresie (${months} mies.).`
   if (mission?.template !== 'killzone') return period
   return `${period} Misja tygodnia liczy swoją z 4 tygodni przed nią: ${killzoneSlot(Number(mission.params.weekday ?? 1), Number(mission.params.hour ?? 0))}.`
 }

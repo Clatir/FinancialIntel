@@ -92,8 +92,8 @@ describe('AP-30: jedna „Twoja killzone” i nazwa misji inna niż osiągnięci
 
   it('misja mówi, z jakiego okresu jest jej killzone; Wywiad – killzone swojego okresu, z godziną misji obok', () => {
     expect(missionText(mission, () => '', money)).toBe('Twoja killzone wydatków z 4 tygodni przed misją – wtorek 20:00–21:00: najwyżej 19,43 zł (połowa średniej).')
-    expect(killzoneNote(6, null)).toBe('Najjaśniejsze pole (z obwódką) to killzone wydatków tego okresu (6 mies.).')
-    expect(killzoneNote(3, mission)).toBe('Najjaśniejsze pole (z obwódką) to killzone wydatków tego okresu (3 mies.). Misja tygodnia liczy swoją z 4 tygodni przed nią: wtorek 20:00–21:00.')
+    expect(killzoneNote(6, null)).toBe('Najmocniej zaznaczone pole to pora największych wydatków w tym okresie (6 mies.).')
+    expect(killzoneNote(3, mission)).toBe('Najmocniej zaznaczone pole to pora największych wydatków w tym okresie (3 mies.). Misja tygodnia liczy swoją z 4 tygodni przed nią: wtorek 20:00–21:00.')
     // Only the mission says „Twoja killzone”.
     expect(killzoneNote(3, mission)).not.toContain('Twoja')
     expect(killzoneNote(12, { template: 'nospend', params: {} })).not.toContain('Misja')

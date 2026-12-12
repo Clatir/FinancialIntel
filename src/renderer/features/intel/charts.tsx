@@ -1,82 +1,26 @@
-// adapted from ICTTJ src/renderer/components/charts/EquityChart.tsx and WeekdayHourHeatmap.tsx @ 84a8339
 /**
- * The analyses' charts (E8, D117): the wealth week by week with the marks of a new high / a change of direction and the
- * drop-from-the-peak pane (lightweight-charts), when one spends the most (weekday × hour, SVG).
+ * The analyses' charts (E8, D117; the look of variant A, D119): the wealth week by week – an SVG with the drop from the peak as a
+ * field between the line and the running peak, the new highs as points, the deepest drop said on the chart (and a small one
+ * for the bridge) – and when one spends the most (weekday × hour, SVG). The words are 12 px (11 on the phone), never scaled.
  */
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  ColorType,
-  createChart,
-  createSeriesMarkers,
-  CrosshairMode,
-  HistogramSeries,
-  LineSeries,
-  LineStyle,
-  type ChartOptions,
-  type DeepPartial,
-  type IChartApi,
-  type Logical,
-  type SeriesMarker,
-  type Time
-} from 'lightweight-charts'
+import { useContext, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { KillzoneCell, StructureMark, WealthPoint } from '@shared/calc/intel'
+import { axisAmount, monthTicks } from '../../components/chart/axis'
+import { ChartBubble, ChartDot, ChartGrid } from '../../components/chart/primitives'
+import { bubbleSide, linePath, linearScale, nearestIndex } from '../../components/chart/scale'
+import { useChartSize, useChartWidth } from '../../components/chart/useChartSize'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
 import { CompactContext, cx, usePanelFill } from '../../components/ui'
 import { plDate } from '../../lib/format'
-import { alpha, type ChartColors } from '../../lib/theme'
-import { useChartColors, useTheme } from '../../store/theme'
-import { addDays } from '@shared/calc/dates'
+import type { ChartColors } from '../../lib/theme'
+import { useChartColors } from '../../store/theme'
+import { selectionKey } from './killzoneDrill'
+import { cellText, dayParts, DAY_SHORT, mapPitch, partCells, rampSteps, type HeatCell } from './killzoneGeometry'
+import { captionSide, WEALTH_BOX, wealthGeometry, type WealthGeometry } from './wealthGeometry'
 
 const zl = (g: number) => `${plnText(g)} zł`
 
-/** The wealth chart's colours (W1, T744): set when it is made and again by `applyOptions` when the mode changes. */
-export function wealthChartOptions(c: ChartColors): DeepPartial<ChartOptions> {
-  return {
-    layout: { background: { type: ColorType.Solid, color: c.background }, textColor: c.text, panes: { separatorColor: c.border, separatorHoverColor: c.borderHover } },
-    grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
-    rightPriceScale: { borderColor: c.border },
-    timeScale: { borderColor: c.border },
-    crosshair: { vertLine: { color: c.crosshair, labelBackgroundColor: c.crosshairLabel }, horzLine: { color: c.crosshair, labelBackgroundColor: c.crosshairLabel } }
-  }
-}
-
-/** The name of a mark of the wealth's structure (D117): a change of direction, or a new high / low along the trend. */
-export const markName = (m: Pick<StructureMark, 'kind' | 'direction'>): string => (m.kind === 'choch' ? 'Zmiana kierunku' : m.direction === 'up' ? 'Nowy szczyt' : 'Nowy dołek')
-
-/** The marks of the structure in the mode's colours. */
-function wealthMarkers(marks: readonly StructureMark[], c: ChartColors): SeriesMarker<Time>[] {
-  return marks.map((m) => ({
-    time: m.date as Time,
-    position: m.direction === 'up' ? ('aboveBar' as const) : ('belowBar' as const),
-    shape: m.direction === 'up' ? ('arrowUp' as const) : ('arrowDown' as const),
-    color: m.kind === 'choch' ? c.choch : c.bos,
-    // The arrow alone (its name is in the list under the chart; a label at the chart's edge is cut).
-    text: ''
-  }))
-}
-
-/** What of a drawn wealth chart takes colours: the chart, its series, the levels and the marks. */
-export interface WealthHandles {
-  chart: { applyOptions(o: DeepPartial<ChartOptions>): void }
-  line: { applyOptions(o: { color: string }): void }
-  second: { applyOptions(o: { color: string }): void } | null
-  drawdown: { applyOptions(o: { color: string }): void }
-  priceLines: ReadonlyArray<{ applyOptions(o: { color: string }): void }>
-  markers: { setMarkers(m: SeriesMarker<Time>[]): void }
-  marks: readonly StructureMark[]
-}
-
-/** A change of the mode (D114): the drawn chart takes the new colours – nothing drawn anew, the view (zoom, scroll) kept. */
-export function restyleWealthChart(h: WealthHandles, c: ChartColors): void {
-  h.chart.applyOptions(wealthChartOptions(c))
-  h.line.applyOptions({ color: c.line })
-  h.second?.applyOptions({ color: c.second })
-  h.drawdown.applyOptions({ color: c.drawdown })
-  for (const p of h.priceLines) p.applyOptions({ color: c.priceLine })
-  h.markers.setMarkers(wealthMarkers(h.marks, c))
-}
-
-/** The wealth (the budget's money) at each week's end; the drop from the peak below; the marks where the structure broke. */
+/** The wealth (the budget's money) at each week's end; the drop from the peak as a field; the new highs as points. */
 export function WealthChart({
   points,
   marks,
@@ -85,108 +29,97 @@ export function WealthChart({
   testId = 'intel-wealth-chart',
   legend
 }: {
-  /** The line the structure and the drawdown are of (the accounts' money, or the net worth – F24). */
+  /** The line the drop from the peak and the highs are of (the accounts' money, or the net worth – F24). */
   points: readonly WealthPoint[]
   marks: readonly StructureMark[]
-  /** The other line, thin and dashed (F24: the net worth beside the accounts, or the accounts beside it). */
+  /** The other line, thin and muted (F24: the net worth beside the accounts, or the accounts beside it). */
   net?: readonly WealthPoint[]
   height?: number
   testId?: string
-  /** Names of the two lines for the legend under the chart (UX-42); none – no legend (the bridge's small chart). */
+  /** Names of the two lines for the legend under the chart (UX-42) and the bubble; none – no legend. */
   legend?: { main: string; second: string }
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const chartRef = useRef<IChartApi | null>(null)
-  // The drawn chart's parts that take colours, and the mode's colours: a change of the mode restyles them (never draws anew).
-  const handles = useRef<WealthHandles | null>(null)
+  const size = useChartSize(ref)
   const colors = useChartColors()
-  const colorsRef = useRef(colors)
-  colorsRef.current = colors
   const fill = usePanelFill()
   const hidden = amountsHidden()
-  // The phone: no hover – a finger on the chart (a long press, a drag along it) moves the crosshair and the readout under
-  // the chart says its week; a vertical drag scrolls the screen, never the chart.
+  // The phone: no hover – a finger on the chart moves the line and the readout under the chart says its week; a vertical
+  // drag scrolls the screen, never the chart (`touch-action: pan-y`).
   const compact = useContext(CompactContext)
+  const face = compact ? WEALTH_BOX.phone : WEALTH_BOX.desktop
   // The finger's week with the line it was read on (review R2 of G5): new points – the chart drawn anew, no finger on it – say the latest.
   const [pointed, setPointed] = useState<Pointed | null>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    // The phone (X-9, T698): lightweight-charts centres a label on its week and clips it at the chart's edge („aj” for
-    // „maj”) and lets no empty room before the first week – empty weeks before it (whitespace, no labels) and as many after
-    // the last one (`rightOffset`) give both LEFT_ROOM px; counted from the chart's width now and again from the weeks' own.
-    let lead = compact ? leadWeeks(points.length, el.clientWidth - PRICE_SCALE) : 0
-    const first = points[0]?.date ?? ''
-    const empty = (from: string, step: number) => Array.from({ length: lead }, (_, i) => ({ time: addDays(from, step * (i + 1)) as Time }))
-    const lineData = () => [...(first ? empty(first, -7).reverse() : []), ...points.map((p) => ({ time: p.date as Time, value: p.value / 100 }))]
-    const c = colorsRef.current
-    const look = wealthChartOptions(c)
-    const chart = createChart(el, {
-      autoSize: true,
-      ...(compact ? { handleScroll: { vertTouchDrag: false, mouseWheel: false }, handleScale: { mouseWheel: false, axisPressedMouseMove: false } } : {}),
-      layout: { ...look.layout, fontFamily: "'Inter', system-ui, sans-serif", fontSize: 12, attributionLogo: false },
-      grid: look.grid,
-      rightPriceScale: { ...look.rightPriceScale, visible: !hidden },
-      timeScale: { ...look.timeScale, ...(compact ? { rightOffset: lead, tickMarkFormatter: (t: Time) => (typeof t === 'string' && first && t < first ? '' : null) } : {}) },
-      crosshair: { ...look.crosshair, mode: CrosshairMode.Magnet },
-      localization: { locale: 'pl-PL', priceFormatter: (p: number) => (hidden ? '•••' : zl(Math.round(p * 100))) }
-    })
-    chartRef.current = chart
-    const line = chart.addSeries(LineSeries, { color: c.line, lineWidth: 2, priceLineVisible: false, lastValueVisible: !hidden })
-    line.setData(lineData())
-    let second: WealthHandles['second'] = null
-    if (net?.length) {
-      const s = chart.addSeries(LineSeries, { color: c.second, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false })
-      s.setData(net.map((p) => ({ time: p.date as Time, value: p.value / 100 })))
-      second = s
-    }
-    const markers = createSeriesMarkers(line, wealthMarkers(marks, c))
-    const priceLines = marks.slice(-3).map((m) => line.createPriceLine({ price: m.level / 100, color: c.priceLine, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false }))
-    const dd = chart.addSeries(HistogramSeries, { color: c.drawdown, priceLineVisible: false, lastValueVisible: false }, 1)
-    dd.setData(points.map((p) => ({ time: p.date as Time, value: p.drawdown / 100 })))
-    handles.current = { chart, line, second, drawdown: dd, priceLines, markers, marks }
-    chart.panes()[1]?.setHeight(Math.round((fill ? Math.max(el.clientHeight, height) : height) * 0.24))
-    const time = chart.timeScale()
-    time.fitContent()
-    // The weeks' width known (and changed): the empty weeks again if another number is needed; what the first week has to
-    // its left once drawn (read by the phone's test).
-    let frame = 0
-    const measure = (width?: number) => {
-      const need = width ? leadWeeks(points.length, width) : lead
-      if (need !== lead) {
-        lead = need
-        line.setData(lineData())
-        time.applyOptions({ rightOffset: lead })
-        time.fitContent()
-      }
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => (el.dataset.leftRoom = String(Math.round(time.logicalToCoordinate(lead as Logical) ?? 0))))
-    }
-    if (compact) {
-      measure()
-      time.subscribeSizeChange(measure)
-      const onMove = (p: { time?: Time }) => setPointed(typeof p.time === 'string' ? { of: points, time: p.time } : null)
-      chart.subscribeCrosshairMove(onMove)
-    }
-    return () => {
-      if (compact) {
-        cancelAnimationFrame(frame)
-        time.unsubscribeSizeChange(measure)
-      }
-      chart.remove()
-      chartRef.current = null
-      handles.current = null
-    }
-  }, [points, marks, net, height, fill, hidden, compact])
-  // The mode changed (D114): the drawn chart restyled – its scroll and zoom stay.
-  useEffect(() => {
-    if (handles.current) restyleWealthChart(handles.current, colors)
-  }, [colors])
+  const [hover, setHover] = useState<number | null>(null)
+  const geo = useMemo<WealthGeometry | null>(
+    () => (size.width > face.right && size.height > face.bottom + face.top && points.length > 1 ? wealthGeometry(points, net, marks, { width: size.width, height: size.height, ...face }) : null),
+    [points, net, marks, size.width, size.height, face]
+  )
+  const months = useMemo(() => (geo ? monthTicks(points.map((p) => p.date), geo.x, { left: 0, right: geo.plotRight, charWidth: face.font * 0.62, gap: 12 }) : []), [geo, points, face.font])
   const shown = compact ? wealthShown(points, pointedAt(pointed, points)) : undefined
   const shownNet = compact && shown ? net?.find((p) => p.date === shown.date) : undefined
+  const fingerAt = compact && pointedAt(pointed, points) != null && shown ? points.indexOf(shown) : -1
+  const active = compact ? (fingerAt >= 0 ? fingerAt : null) : hover
+  const activePoint = active != null ? points[active] : undefined
+  const activeNet = activePoint ? net?.find((p) => p.date === activePoint.date) : undefined
+
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    if (!geo) return
+    const mouse = e.pointerType === 'mouse'
+    if (compact ? mouse && e.buttons === 0 : !mouse) return
+    const i = nearestIndex(e.clientX - e.currentTarget.getBoundingClientRect().left, 0, geo.plotRight, points.length)
+    if (i < 0) return
+    if (compact) setPointed({ of: points, time: points[i]!.date })
+    else setHover(i)
+  }
+  const first = points[0]
+  const last = points.at(-1)
+  const label = first && last ? `Majątek tydzień po tygodniu, od ${plDate(first.date)} do ${plDate(last.date)}${hidden ? '' : `, na końcu ${zl(last.value)}`}` : 'Majątek tydzień po tygodniu'
   return (
     <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
-      <div ref={ref} style={fill ? { minHeight: 200 } : { height }} className={cx(fill ? 'w-full flex-1' : 'w-full')} data-testid={testId} data-points={points.length} data-marks={marks.length} data-second={net?.length ?? 0} />
+      <div
+        ref={ref}
+        style={fill ? { minHeight: 200 } : { height }}
+        className={cx('relative w-full', fill && 'flex-1')}
+        data-testid={testId}
+        data-points={points.length}
+        data-marks={marks.length}
+        data-second={net?.length ?? 0}
+      >
+        {geo && (
+          <svg
+            width={size.width}
+            height={size.height}
+            className="absolute left-0 top-0 block"
+            style={{ touchAction: 'pan-y', fontSize: face.font }}
+            role="img"
+            aria-label={label}
+            onPointerDown={move}
+            onPointerMove={move}
+            onPointerLeave={() => setHover(null)}
+          >
+            <WealthDrawing geo={geo} colors={colors} points={points} face={face} hidden={hidden} compact={compact} months={months} height={size.height} />
+            {activePoint && active != null && (
+              <g pointerEvents="none" data-testid="intel-wealth-cursor" data-date={activePoint.date}>
+                <line x1={geo.x(active)} x2={geo.x(active)} y1={face.top} y2={geo.plotBottom} stroke={colors.crosshair} strokeWidth={1} />
+                {activeNet && geo.second[active] && <ChartDot x={geo.x(active)} y={geo.second[active]![1]} r={3} color={colors.context} ring={colors.background} />}
+                <ChartDot x={geo.x(active)} y={geo.line[active]![1]} r={4} color={colors.series} ring={colors.background} />
+              </g>
+            )}
+          </svg>
+        )}
+        {geo && !compact && activePoint && active != null && (
+          <ChartBubble x={geo.x(active)} top={face.top + 4} side={bubbleSide(geo.x(active), geo.plotRight)} width={size.width} testId="intel-wealth-bubble">
+            <span className="num text-muted">tydzień do {plDate(activePoint.date)}</span>
+            <span className="num text-fg-strong">{hidden ? AMOUNT_MASK : zl(activePoint.value)}</span>
+            {activeNet && legend && (
+              <span className="num text-muted">
+                {legend.second} {hidden ? AMOUNT_MASK : zl(activeNet.value)}
+              </span>
+            )}
+          </ChartBubble>
+        )}
+      </div>
       {shown && (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-1 text-[12px]" data-testid="intel-wealth-readout" data-date={shown.date}>
           <span className="num text-dim">tydzień do {plDate(shown.date)}</span>
@@ -197,30 +130,130 @@ export function WealthChart({
         </div>
       )}
       {legend && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-1 text-[12px] text-muted" data-testid="intel-wealth-legend">
-          <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke={colors.line} strokeWidth="2" />} label={`${legend.main} (ciągła)`} />
-          {!!net?.length && <LegendItem swatch={<line x1="0" y1="3" x2="22" y2="3" stroke={colors.second} strokeWidth="1" strokeDasharray="4 3" />} label={`${legend.second} (przerywana)`} />}
-          <LegendItem swatch={<rect x="0" y="0" width="22" height="6" fill={colors.drawdown} />} label="spadek od szczytu (słupki pod wykresem)" />
-          <span>
-            <span style={{ color: colors.bos }}>▲▼</span> nowy szczyt (dołek)
-          </span>
-          <span>
-            <span style={{ color: colors.choch }}>▲▼</span> zmiana kierunku
-          </span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-[12px] text-muted" data-testid="intel-wealth-legend">
+          <LegendItem swatch={<line x1="0" y1="4" x2="16" y2="4" stroke={colors.series} strokeWidth="2" strokeLinecap="round" />} label={legend.main} />
+          {!!net?.length && <LegendItem swatch={<line x1="0" y1="4" x2="16" y2="4" stroke={colors.context} strokeWidth="1.5" strokeLinecap="round" />} label={legend.second} />}
+          {!compact && <LegendItem swatch={<circle cx="5" cy="4" r="3.5" fill={colors.series} />} label="nowy szczyt" />}
+          <LegendItem swatch={<rect x="0" y="0" width="12" height="8" rx="2" fill={colors.drawdownField} />} label="spadek od szczytu" />
         </div>
       )}
     </div>
   )
 }
 
+/** The still picture of the wealth chart: the grid and the axis, the months, the drop's field, the lines, the highs, the caption. */
+function WealthDrawing({
+  geo,
+  colors,
+  points,
+  face,
+  hidden,
+  compact,
+  months,
+  height
+}: {
+  geo: WealthGeometry
+  colors: Readonly<ChartColors>
+  points: readonly WealthPoint[]
+  face: { font: number; top: number }
+  hidden: boolean
+  compact: boolean
+  months: ReturnType<typeof monthTicks>
+  height: number
+}) {
+  const n = points.length
+  const second = geo.second.filter((p): p is [number, number] => p != null)
+  const lastX = geo.x(n - 1)
+  const trough = geo.trough
+  const tx = trough ? geo.x(trough.index) : 0
+  const caption = trough ? (hidden ? `${AMOUNT_MASK} od szczytu` : `${zl(trough.drawdown)} od szczytu`) : ''
+  const side = trough ? captionSide(tx, caption.length * face.font * 0.6, geo.plotRight) : 'start'
+  return (
+    <>
+      <ChartGrid ys={geo.ticks.map((t) => t.y)} x1={0} x2={geo.plotRight} color={colors.grid} />
+      {geo.ticks.map((t) => (
+        <text key={t.value} x={geo.plotRight + 10} y={t.y + 4} fontSize={face.font} fill={colors.text} className="num">
+          {axisAmount(t.value, hidden)}
+        </text>
+      ))}
+      {months.map((m) => (
+        <text key={m.index} x={m.x} y={height - 6} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num" data-testid="intel-wealth-month">
+          {m.label}
+        </text>
+      ))}
+      <path d={`${linePath(geo.peak)} L${linePath([...geo.line].reverse()).slice(1)} Z`} fill={colors.drawdownField} />
+      <path d={linePath(geo.peak)} fill="none" stroke={colors.peakLine} strokeWidth={1} />
+      <path d={`${linePath(geo.line)} L${lastX.toFixed(1)},${geo.plotBottom.toFixed(1)} L${geo.x(0).toFixed(1)},${geo.plotBottom.toFixed(1)} Z`} fill={colors.fill} />
+      {second.length > 1 && <path d={linePath(second)} fill="none" stroke={colors.context} strokeWidth={1.5} strokeLinejoin="round" />}
+      <path d={linePath(geo.line)} fill="none" stroke={colors.series} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {!compact && geo.highs.map((i) => <ChartDot key={i} x={geo.x(i)} y={geo.line[i]![1]} r={3.5} color={colors.series} ring={colors.background} />)}
+      {!compact && trough && (
+        <g data-testid="intel-wealth-drop">
+          <line x1={tx} x2={tx} y1={geo.peak[trough.index]![1]} y2={geo.line[trough.index]![1]} stroke={colors.down} strokeWidth={1.5} />
+          <text x={side === 'start' ? tx + 8 : tx - 8} y={geo.line[trough.index]![1] + 16} fontSize={face.font} fill={colors.fg} fontWeight={600} textAnchor={side} className="num">
+            {caption}
+          </text>
+          <text x={side === 'start' ? tx + 8 : tx - 8} y={geo.line[trough.index]![1] + 31} fontSize={face.font} fill={colors.text} textAnchor={side} className="num">
+            {plDate(points[trough.index]!.date)}
+          </text>
+        </g>
+      )}
+      <ChartDot x={lastX} y={geo.line[n - 1]![1]} r={4} color={colors.series} ring={colors.background} />
+    </>
+  )
+}
+
 function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
   return (
-    <span className="flex items-center gap-1">
-      <svg width="22" height="6" aria-hidden="true">
+    <span className="flex items-center gap-1.5">
+      <svg width="16" height="8" aria-hidden="true">
         {swatch}
       </svg>
       {label}
     </span>
+  )
+}
+
+/**
+ * The bridge's small chart (D119, the mock's `mini_card`): only the line, its wash and the dot at its end – no axes, no drop
+ * from the peak. The amount and the change are the page's, above it; the edge dates are under it.
+ */
+export function WealthMini({ points, height = 72, testId = 'bridge-wealth-chart' }: { points: readonly WealthPoint[]; height?: number; testId?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const size = useChartSize(ref)
+  const colors = useChartColors()
+  const fill = usePanelFill()
+  const inset = 6
+  const geo = useMemo(() => {
+    if (size.width < 20 || size.height < 20 || points.length < 2) return null
+    const values = points.map((p) => p.value)
+    const lo = Math.min(...values)
+    const hi = Math.max(...values)
+    const pad = (hi - lo) * 0.12 || 1
+    const y = linearScale(lo - pad, hi + pad, size.height - inset, inset)
+    const x = linearScale(0, points.length - 1, 0, size.width - inset)
+    return { line: points.map((p, i): [number, number] => [x(i), y(p.value)]) }
+  }, [points, size.width, size.height])
+  const first = points[0]
+  const last = points.at(-1)
+  return (
+    <div className={cx(fill ? 'flex min-h-0 w-full flex-1 flex-col' : 'w-full')}>
+      <div ref={ref} style={fill ? { minHeight: 72 } : { height }} className={cx('relative w-full', fill && 'flex-1')} data-testid={testId} data-points={points.length}>
+        {geo && (
+          <svg width={size.width} height={size.height} className="absolute left-0 top-0 block" role="img" aria-label={first && last ? `Majątek, od ${plDate(first.date)} do ${plDate(last.date)}` : 'Majątek'}>
+            <path d={`${linePath(geo.line)} L${geo.line.at(-1)![0].toFixed(1)},${size.height} L0,${size.height} Z`} fill={colors.fill} />
+            <path d={linePath(geo.line)} fill="none" stroke={colors.series} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <ChartDot x={geo.line.at(-1)![0]} y={geo.line.at(-1)![1]} r={3.5} color={colors.series} ring={colors.background} />
+          </svg>
+        )}
+      </div>
+      {first && last && (
+        <div className="flex justify-between pt-1.5 text-[12px] text-muted">
+          <span className="num">{plDate(first.date)}</span>
+          <span>dziś</span>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -236,8 +269,8 @@ export function pointedAt(pointed: Pointed | null, points: readonly WealthPoint[
 }
 
 /**
- * The week the phone's readout says: the one under the finger; on the empty weeks before the first (its label's room – T698) the first
- * (review R1 of G5 – never the latest); none – the latest.
+ * The week the phone's readout says: the one under the finger; a date before the first week – the first (review R1 of G5 –
+ * never the latest); none – the latest.
  */
 export function wealthShown(points: readonly WealthPoint[], at: string | null): WealthPoint | undefined {
   const first = points[0]
@@ -245,135 +278,133 @@ export function wealthShown(points: readonly WealthPoint[], at: string | null): 
   return points.find((p) => p.date === at) ?? points.at(-1)
 }
 
-/** The room of the wealth curve's first (and last) week on the phone: half of its widest axis label (a year at 11 px) and a margin. */
-const LEFT_ROOM = 16
-/** The price scale's width on the phone's chart („80 000,00 zł” at 11 px) – the weeks get the rest (a first guess). */
-const PRICE_SCALE = 100
+/** The computer's map: the hour columns 12 px words, rows 22 px, a gap of 2 px, corners 4 px (the mock's `heat_card`). */
+const MAP = { desktop: { label: 34, head: 20, row: 22, font: 12 }, phone: { label: 30, head: 22, row: 46, font: 11 } } as const
 
-/** The empty weeks on each side that give the first week LEFT_ROOM px when the weeks are drawn `pane` px wide. */
-export function leadWeeks(weeks: number, pane: number): number {
-  if (!weeks || pane <= 2 * LEFT_ROOM) return 0
-  return Math.ceil((LEFT_ROOM * weeks) / (pane - 2 * LEFT_ROOM))
-}
-
-const DAYS = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd']
-const LEFT = 34
-const TOP = 18
 /**
- * The phone's map (X-9, T698): the days across, the hours down – every cell 44 pt for a finger, its words 11 px; 338 px
- * wide (no gap after the last day) – inside its card (6a, T766: 16 px from the screen's edges, 8 px inside) on 390 pt.
+ * When one spends the most – weekday × hour of the purchases with a time (W2 of the charts 6a, D119): the cells on a ramp of five
+ * greens by the quartile of their cost (the dearest the darkest, an empty one the colour of a selected row), the dearest named
+ * under the map. The computer: the hours across (06–22); the phone: the parts of the day across (06–09 … 21–24) × the 7 days
+ * down, every cell at least 44 × 44 px for a finger – a tap on a part chooses all its hours. Details on hover (a `title`).
  */
-const PHONE = { left: 18, top: 18, cell: 46, font: 11 }
-
-/** Weekday × hour of the purchases with a time (when one spends the most): the costs in the accent's intensity, details on hover. */
 export function KillzoneMap({
   cells,
   selected,
   onCell
 }: {
   cells: ReadonlyMap<string, KillzoneCell>
-  /** The chosen cell's key (`weekday:hour`), outlined. */
+  /** The chosen cell's key (`weekday:hour`, a part of the day `weekday:first-last`), outlined. */
   selected?: string | null
-  /** A cell with purchases opened (UX-74): its operations are listed beside the map. */
-  onCell?: (weekday: number, hour: number) => void
+  /** A cell with purchases opened (UX-74): its operations are listed beside the map – the hours `hour` … `lastHour`. */
+  onCell?: (weekday: number, hour: number, lastHour: number) => void
 }) {
-  // The phone: the whole map in the screen's width – turned (the days across, the hours down) so that every cell is a
-  // finger's 44 pt (X-9, T698); a computer: the hours across.
   const compact = useContext(CompactContext)
   const colors = useChartColors()
-  const theme = useTheme()
-  const list = [...cells.values()]
-  const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
-  const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22
-  const hours = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
-  const max = Math.max(1, ...list.map((c) => c.cost))
-  const top = list.sort((a, b) => b.cost - a.cost)[0]
   const hidden = amountsHidden()
-  // The grid: the hours' axis and the days' axis, where each one's cell starts.
-  const g = compact
-    ? { left: PHONE.left, top: PHONE.top, w: PHONE.cell, h: PHONE.cell, font: PHONE.font, at: (di: number, i: number) => ({ x: PHONE.left + di * PHONE.cell, y: PHONE.top + i * PHONE.cell }) }
-    : { left: LEFT, top: TOP, w: 26, h: 20, font: 9, at: (di: number, i: number) => ({ x: LEFT + i * 26, y: TOP + di * 20 }) }
-  const W = compact ? g.left + 7 * g.w - 2 : g.left + hours.length * g.w
-  const H = compact ? g.top + hours.length * g.h : g.top + 7 * g.h
+  const ref = useRef<HTMLDivElement>(null)
+  const width = useChartWidth(ref)
+  const face = compact ? MAP.phone : MAP.desktop
+  const list = useMemo(() => [...cells.values()], [cells])
+  const model = useMemo(() => {
+    // The columns / rows of the map: the hours (the night's too when there were purchases in it), or the parts of the day.
+    const lo = list.length ? Math.min(6, ...list.map((c) => c.hour)) : 6
+    const hi = list.length ? Math.max(22, ...list.map((c) => c.hour)) : 22
+    const rows: ReadonlyArray<readonly [number, number]> = compact ? dayParts(list) : Array.from({ length: hi - lo + 1 }, (_, i) => [lo + i, lo + i + 1] as const)
+    const heat = compact ? partCells(cells, rows) : new Map([...cells].map(([, c]) => [`${c.weekday}:${c.hour}`, { weekday: c.weekday, from: c.hour, to: c.hour + 1, cost: c.cost, count: c.count }]))
+    const filled = [...heat.values()]
+    const steps = rampSteps(filled.map((c) => c.cost))
+    const step = new Map(filled.map((c, i) => [`${c.weekday}:${c.from}`, steps[i]!]))
+    const top = filled.reduce<HeatCell | null>((a, c) => (!a || c.cost > a.cost ? c : a), null)
+    return { rows, heat, step, top }
+  }, [list, cells, compact])
+  const { rows, heat, step, top } = model
   const hh = (h: number) => String(h).padStart(2, '0')
+  // The grid: a cell's pitch (its width / height with the 2 px gap) and where it starts.
+  // The hours (the phone: the parts of the day) across, the 7 days down – on the phone a part is ≥ 44 px wide and 44 px high.
+  const cols = rows.length
+  // The phone: never under 44 px a cell (a night part makes 7 columns – the map then scrolls sideways).
+  const pitchX = mapPitch(width, face.label, cols, compact)
+  const pitchY = face.row
+  const H = face.head + 7 * pitchY
+  const cellAt = (d: number, k: number) => ({ x: face.label + k * pitchX, y: face.head + d * pitchY })
+  const topText = top ? cellText(top.weekday, top.from, top.to) : ''
+  const open = (weekday: number, from: number, to: number) => onCell?.(weekday, from, to - 1)
   return (
     <>
-      <div className="overflow-x-auto">
-        <svg width={W} height={H} role="img" aria-label="Kiedy wydajesz najwięcej" data-testid="intel-killzones" data-layout={compact ? 'days-across' : 'hours-across'}>
-          {hours.map((h, i) =>
-            compact ? (
-              <text key={h} x={0} y={g.top + i * g.h + g.h / 2 + 4} fontSize={g.font} fill={colors.text} className="num">
-                {hh(h)}
-              </text>
-            ) : (
-              <text key={h} x={g.left + i * g.w + g.w / 2} y={11} fontSize="12" fill={colors.text} textAnchor="middle" className="num">
-                {hh(h)}
-              </text>
-            )
-          )}
-          {DAYS.map((d, di) => (
-            <g key={d}>
-              {compact ? (
-                <text x={g.left + di * g.w + (g.w - 2) / 2} y={12} fontSize={g.font} fill={colors.text} textAnchor="middle">
-                  {d}
+      <div ref={ref} className="w-full overflow-x-auto">
+        {pitchX > 0 && (
+          <svg width={face.label + cols * pitchX} height={H} role="img" aria-label={`Kiedy wydajesz najwięcej${top ? ` – najwięcej: ${topText}` : ''}`} data-testid="intel-killzones" data-layout={compact ? 'parts-across' : 'hours-across'} style={{ fontSize: face.font }}>
+            {rows.map(([a, b], i) =>
+              compact || i % 2 === 0 ? (
+                <text key={a} x={cellAt(0, i).x + (pitchX - 2) / 2} y={compact ? 13 : 11} fontSize={face.font} fill={colors.text} textAnchor="middle" className="num">
+                  {compact ? `${hh(a)}–${hh(b)}` : hh(a)}
                 </text>
-              ) : (
-                <text x={0} y={TOP + di * g.h + g.h / 2 + 4} fontSize="12" fill={colors.text}>
-                  {d}
-                </text>
-              )}
-              {hours.map((h, i) => {
-                const c = cells.get(`${di + 1}:${h}`)
-                const k = c ? 0.2 + 0.8 * (c.cost / max) : 0
-                const { x, y } = g.at(di, i)
+              ) : null
+            )}
+            {DAY_SHORT.map((d, di) => (
+              <text key={d} x={0} y={cellAt(di, 0).y + (pitchY - 2) / 2 + 4} fontSize={face.font} fill={colors.text}>
+                {d}
+              </text>
+            ))}
+            {DAY_SHORT.map((d, di) =>
+              rows.map(([a, b], k) => {
+                const c = heat.get(`${di + 1}:${a}`)
+                const { x, y } = cellAt(di, k)
+                const key = selectionKey(di + 1, a, b - 1)
+                const fillColor = c ? colors.ramp[step.get(`${di + 1}:${a}`) ?? 0]! : colors.empty
                 return (
-                  <rect
-                    key={h}
-                    x={x}
-                    y={y}
-                    width={g.w - 2}
-                    height={g.h - 2}
-                    fill={c ? alpha(colors.heat, Number(k.toFixed(2))) : colors.empty}
-                    stroke={selected === `${di + 1}:${h}` ? colors.accent : c && top && c === top ? colors.top : c ? 'none' : colors.emptyEdge}
-                    strokeWidth={selected === `${di + 1}:${h}` ? 2 : 1}
-                    data-testid={c ? 'killzone-cell' : undefined}
-                    data-weekday={c ? di + 1 : undefined}
-                    data-hour={c ? h : undefined}
-                    className={c && onCell ? 'cursor-pointer' : undefined}
-                    role={c && onCell ? 'button' : undefined}
-                    tabIndex={c && onCell ? 0 : undefined}
-                    onClick={c && onCell ? () => onCell(di + 1, h) : undefined}
-                    onKeyDown={
-                      c && onCell
-                        ? (e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault()
-                              onCell(di + 1, h)
+                  <g key={`${di}:${a}`}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={pitchX - 2}
+                      height={pitchY - 2}
+                      rx={compact ? 6 : 4}
+                      fill={fillColor}
+                      data-testid={c ? 'killzone-cell' : undefined}
+                      data-weekday={c ? di + 1 : undefined}
+                      data-hour={c ? a : undefined}
+                      data-hours={c && compact ? `${a}-${b - 1}` : undefined}
+                      className={c && onCell ? 'cursor-pointer' : undefined}
+                      role={c && onCell ? 'button' : undefined}
+                      tabIndex={c && onCell ? 0 : undefined}
+                      aria-label={c ? `${d} ${hh(a)}:00–${hh(b)}:00 · ${c.count} zak. · ${hidden ? AMOUNT_MASK : zl(c.cost)}` : undefined}
+                      onClick={c && onCell ? () => open(di + 1, a, b) : undefined}
+                      onKeyDown={
+                        c && onCell
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                open(di + 1, a, b)
+                              }
                             }
-                          }
-                        : undefined
-                    }
-                  >
-                    <title>{c ? `${d} ${hh(h)}:00–${hh(h + 1)}:00 · ${c.count} zak. · ${hidden ? '•••' : zl(c.cost)}` : `${d} ${hh(h)}:00 · bez zakupów`}</title>
-                  </rect>
+                          : undefined
+                      }
+                    >
+                      <title>{c ? `${d} ${hh(a)}:00–${hh(b)}:00 · ${c.count} zak. · ${hidden ? AMOUNT_MASK : zl(c.cost)}` : `${d} ${hh(a)}:00–${hh(b)}:00 · bez zakupów`}</title>
+                    </rect>
+                    {selected === key && <rect x={x + 1} y={y + 1} width={pitchX - 4} height={pitchY - 4} rx={compact ? 5 : 3} fill="none" stroke={colors.fg} strokeWidth={2} pointerEvents="none" data-testid="killzone-selected" />}
+                  </g>
                 )
-              })}
-            </g>
-          ))}
-        </svg>
+              })
+            )}
+          </svg>
+        )}
       </div>
-      {/* The scale (UX-42): the intensity is the cost of the cell, the outline marks the dearest. */}
+      {/* The scale (UX-42): the ramp from less to more, the dearest cell named. */}
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="intel-killzones-legend">
         <span>mniej</span>
-        <svg width="60" height="8" aria-hidden="true">
-          {[0.2, 0.4, 0.6, 0.8, 1].map((k, i) => (
-            <rect key={k} x={i * 12} y={0} width={11} height={8} fill={alpha(colors.heat, k)} />
+        <svg width="88" height="10" aria-hidden="true">
+          {colors.ramp.map((c, i) => (
+            <rect key={c} x={i * 18} y={0} width={16} height={10} rx={3} fill={c} />
           ))}
         </svg>
-        {/* The dearest's outline is the text's colour: white in the dark mode, dark in the light one. */}
-        <span>
-          więcej – do {hidden ? '•••' : zl(list.length ? max : 0)} w komórce; {theme === 'dark' ? 'biały' : 'ciemny'} obrys – najdroższa
-        </span>
+        <span>więcej</span>
+        {top && (
+          <span className="ml-auto text-fg" data-testid="intel-killzones-top">
+            najwięcej: {topText}
+          </span>
+        )}
       </div>
     </>
   )

@@ -1,13 +1,13 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState, type DragEvent } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { DecisionSource } from '@shared/import/classify'
-import { choiceOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, searchGroups, type Choice, type ImportGroup, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
+import { choiceOf, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
 import { TX_KIND_LABEL, type Account, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
 import { memberName } from '@shared/calc/household'
 import { keywordMatcher } from '@shared/import/brands'
 import { noNarrowing } from '@shared/operationsView'
-import { useData, useFolderLocked, useLockedReason } from '../../store/data'
+import { listOf, useData, useFolderLocked, useLockedReason } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { noteImportTrace, useWizard } from '../wizard/state'
 import { useFleet } from '../../store/fleet'
@@ -37,6 +37,8 @@ import { addMemberFromBank, useMembers } from '../household/actions'
 import { showFilter } from '../operations/state'
 import { CashOffer } from './cash'
 import { CsvSetupPanel } from './CsvSetup'
+import { imageOfPaste, openDroppedFile, openScreenFile } from './screen'
+import { ScreenProgress, ScreenReview } from './ScreenReview'
 import { ShareEditor, shareNames } from '../household/ShareEditor'
 import { financeLabelInline } from '../household/financeWords'
 import {
@@ -55,7 +57,6 @@ import {
   decideGroup,
   deletedUnreadWarning,
   decideNewMember,
-  dropImportFile,
   editCsvMapping,
   hintable,
   IMPORT_BUSY,
@@ -105,11 +106,43 @@ const OP_LABEL: Record<'in' | 'out', Record<OpKind, string>> = {
 }
 const STATUS_LABEL: Record<ThemeStatus, string> = { todo: 'Do decyzji', check: 'Rozpoznane – sprawdź', done: 'Gotowe' }
 
-/** What a file is (AP-43): mBank's list of operations, its account history, another bank's CSV. */
-const FORMAT_TEXT = { lista: 'lista operacji', historia: 'historia rachunku', csv: 'CSV innego banku' } as const
+/** What a file is (AP-43, D118): mBank's list of operations, its account history, another bank's CSV, a screenshot. */
+const FORMAT_TEXT = { lista: 'lista operacji', historia: 'historia rachunku', csv: 'CSV innego banku', zrzut: 'zrzut ekranu' } as const
 
 /** Where a row found by the B5 measure came from – the other format of the file than this plan's. */
-const otherFormatText = (format: keyof typeof FORMAT_TEXT): string => (format === 'historia' ? 'z listy operacji' : format === 'lista' ? 'z historii rachunku' : 'z innego pliku – po kwocie, dacie i nazwie')
+const OTHER_FORMAT = { lista: 'z listy operacji', historia: 'z historii rachunku', csv: 'z pliku CSV', zrzut: 'ze zrzutu ekranu' } as const
+
+/**
+ * Where the rows found by the B5 measure came from. `found` – the formats of the operations the plan matched; without
+ * a screenshot in play the plan's own format says it (the other mBank format – the only one there was). A screenshot
+ * (D118, T798) is named; mixed formats, or one like the plan's own, are „z innego pliku”. `sure: false` – the format of
+ * the operation is not known (a deleted one): only without a screenshot in play it is told.
+ */
+function otherFormatText(format: keyof typeof FORMAT_TEXT, found: ReadonlySet<keyof typeof FORMAT_TEXT>, sure = true): string {
+  const generic = 'z innego pliku – po kwocie, dacie i nazwie'
+  if (format !== 'zrzut' && !found.has('zrzut')) return format === 'historia' ? 'z listy operacji' : format === 'lista' ? 'z historii rachunku' : generic
+  if (!sure || found.size !== 1) return generic
+  const only = [...found][0]!
+  return only === format ? (format === 'zrzut' ? 'z wcześniej dodanego zrzutu ekranu – po kwocie, dacie i nazwie' : generic) : OTHER_FORMAT[only]
+}
+
+/**
+ * The texts of rows found in another format (`other`): of the operations the plan matched, and of the deleted ones. The
+ * formats of the budget's operations are read only when there are such rows.
+ */
+function useOtherFormat(plan: ImportPlan | null): { found: string; deleted: string } {
+  const transactions = useData((s) => s.records.transactions)
+  const deletedRows = useImport((s) => s.deletedRows)
+  return useMemo(() => {
+    if (!plan) return { found: '', deleted: '' }
+    const matched = plan.rows.filter((p): p is Extract<RowPlan, { status: 'known' | 'elsewhere' }> => (p.status === 'known' || p.status === 'elsewhere') && !!p.other)
+    const formatOf = matched.length ? formatsOf(listOf(transactions)) : null
+    const found = new Set<keyof typeof FORMAT_TEXT>(formatOf ? matched.map((p) => formatOf(p.tx)) : [])
+    // A deleted row has no operation here: when a screenshot is in the history of the deleted, its format is not told.
+    const screenDeleted = deletedRows.some((d) => d.format === 'zrzut')
+    return { found: otherFormatText(plan.format, found), deleted: otherFormatText(plan.format, new Set(screenDeleted ? ['zrzut'] : []), false) }
+  }, [plan, transactions, deletedRows])
+}
 
 /** How far the open file is read (AP-35): the phase and its share of the bar – reading the rows, recognizing them. */
 function LoadingBar() {
@@ -162,12 +195,14 @@ function FilePanel() {
   )
   const accounts = useAccounts()
   const [over, setOver] = useState(false)
+  const shotInput = useRef<HTMLInputElement>(null)
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
     setOver(false)
     const f = e.dataTransfer.files[0]
-    // Within the limit of a chosen file, never while an import is written (B93, B94).
-    if (f) void dropImportFile(f)
+    if (!f) return
+    // An image is a screenshot (D118): recognized, its rows checked; any other file – one that cannot be read too – is a bank's (B93, B94, T815).
+    void openDroppedFile(f)
   }
   const importable = accounts.filter((a) => !a.archived)
   return (
@@ -186,7 +221,24 @@ function FilePanel() {
           <button className="btn btn-accent" disabled={busy} onClick={() => void pickImportFile()} data-testid="import-pick">
             <IconImport size={13} /> Wybierz plik CSV…
           </button>
-          <span className="text-muted">albo upuść go tutaj</span>
+          <button className="btn" disabled={busy} onClick={() => shotInput.current?.click()} data-testid="import-pick-screenshot">
+            <IconImport size={13} /> Zrzut ekranu…
+          </button>
+          <input
+            ref={shotInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            tabIndex={-1}
+            aria-label="Zrzut ekranu"
+            data-testid="import-screenshot"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (f) void openScreenFile(f)
+            }}
+          />
+          <span className="text-muted">albo upuść go tutaj, albo wklej obraz (Ctrl+V)</span>
           {file && (
             <button className="btn" disabled={busy} onClick={closeImport} data-testid="import-close">
               Zamknij plik
@@ -196,9 +248,11 @@ function FilePanel() {
         <p className="text-[12px] text-dim">
           mBank → Historia → lista operacji → „Eksportuj” CSV (albo historia rachunku CSV). Plik innego banku (CSV): przy pierwszym wskażesz kolumny –
           zapamiętane przy koncie. Kolejne importy mogą się nakładać: operacje już wczytane są rozpoznawane i pomijane. Przed zapisem powstaje kopia zapasowa.
+          Zrzut ekranu (XTB, mBank) czytam na tym komputerze – obraz nie jest nigdzie wysyłany.
         </p>
         <NewBankFiles />
         <LoadingBar />
+        <ScreenProgress />
         <CsvSetupPanel />
         {error && (
           <div className="rounded-lg border border-down/50 px-2 py-1.5 text-down" data-testid="import-error">
@@ -225,7 +279,7 @@ function FilePanel() {
               Konto w budżecie
               <AccountSelect className="w-[180px]" value={accountId} onChange={(id) => id && setImportAccount(id)} data-testid="import-account" />
             </label>
-            {importable.length > 1 && <span className="text-[12px] text-dim">Plik z banku trafia na wybrane konto; Portfel XTB nie ma eksportu – jego operacje dopisujesz ręcznie.</span>}
+            {importable.length > 1 && <span className="text-[12px] text-dim">Plik z banku trafia na wybrane konto. Portfel XTB nie ma eksportu – jego operacje możesz wczytać ze zrzutu ekranu.</span>}
             <AccountWarning account={file.account} accountId={accountId} />
             <CashOffer accountName={accounts.find((a) => a.id === accountId)?.name ?? 'konto'} />
             {file.skipped.length > 0 && (
@@ -269,8 +323,10 @@ function DeletedUnread() {
 function Summary() {
   // What it counts (W17): not the ticks, the search or the proposals.
   const { plan, choices } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices })))
+  const otherText = useOtherFormat(plan)
   if (!plan) return null
-  const { created, merged, sides, removed, moved, known, settle, settledFlags, restored, excluded, copies, nothing } = previewCounts(plan, choices)
+  const { created, merged, sides, removed, moved, known, settle, settledFlags, restored, maybe, excluded, copies, nothing } = previewCounts(plan, choices)
+  const maybes = plan.rows.filter((p) => p.status === 'maybe').length
   const deleted = plan.rows.filter((p) => p.status === 'deleted')
   const elsewhere = plan.rows.filter((p): p is Extract<RowPlan, { status: 'elsewhere' }> => p.status === 'elsewhere')
   const otherFormat = plan.rows.filter((p) => p.status === 'known' && p.other).length
@@ -279,9 +335,9 @@ function Summary() {
     <Panel title="Podgląd">
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-summary">
         <DeletedUnread />
-        {nothing && known > 0 && (
+        {nothing && known > 0 && !maybe && (
           <div className="rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-already">
-            Wszystkie operacje z tego pliku są już w budżecie – ten plik (albo okres) był już zaimportowany.
+            {plan.format === 'zrzut' ? 'Wszystkie operacje z tego zrzutu ekranu są już w budżecie.' : 'Wszystkie operacje z tego pliku są już w budżecie – ten plik (albo okres) był już zaimportowany.'}
           </div>
         )}
         <div className="grid grid-cols-2 gap-x-4 gap-y-1">
@@ -333,11 +389,21 @@ function Summary() {
           )}
           {otherFormat > 0 && (
             <>
-              <span className="pl-3 text-dim" title="Ta sama operacja z drugiego formatu pliku (lista operacji ↔ historia rachunku): opis jest tam inny, więc FI łączy ją po kwocie, dacie (±3 dni) i nazwie.">
-                w tym {otherFormatText(plan.format)}
+              <span className="pl-3 text-dim" title="Ta sama operacja z innego formatu (lista operacji, historia rachunku, zrzut ekranu): opis jest tam inny, więc FI łączy ją po kwocie, dacie (±3 dni) i nazwie.">
+                w tym {otherText.found}
               </span>
               <span className="num text-right text-dim" data-testid="import-count-other-format">
                 {otherFormat}
+              </span>
+            </>
+          )}
+          {maybes > 0 && (
+            <>
+              <span className="text-muted" title="Ten sam dzień, nazwa i kwota co operacja z wcześniej dodanego zrzutu ekranu – sprawdź je w „Dopasowaniach”; zaznaczone wejdą jako nowe (albo połączą się z wpisem ręcznym).">
+                może już w budżecie (do sprawdzenia)
+              </span>
+              <span className="num text-right text-warn" data-testid="import-count-maybe">
+                {maybe}
               </span>
             </>
           )}
@@ -379,29 +445,31 @@ const PAGE = 100
 function MatchesPanel() {
   const { plan, choices, file } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices, file: s.file })))
   // Each list its own page, from the first one again with another file.
-  const [limits, setLimits] = useState({ merges: PAGE, sides: PAGE, deleted: PAGE })
-  useEffect(() => setLimits({ merges: PAGE, sides: PAGE, deleted: PAGE }), [file])
+  const [limits, setLimits] = useState({ merges: PAGE, sides: PAGE, deleted: PAGE, maybe: PAGE })
+  useEffect(() => setLimits({ merges: PAGE, sides: PAGE, deleted: PAGE, maybe: PAGE }), [file])
   const cats = useCategories()
   const accounts = useAccounts()
   const members = useMembers()
   const loans = useRecordList('loans')
+  const otherText = useOtherFormat(plan)
   if (!plan) return null
   const merges = plan.rows.filter((p): p is Extract<RowPlan, { status: 'merge' }> => p.status === 'merge' && !p.side)
   // The other sides of transfers between the budget's accounts (F10): joined to their transfer.
   const sides = plan.rows.filter((p): p is Extract<RowPlan, { status: 'merge' }> => p.status === 'merge' && !!p.side)
   const settles = plan.rows.filter((p): p is Extract<RowPlan, { status: 'settle' }> => p.status === 'settle')
   const deleted = plan.rows.filter((p): p is Extract<RowPlan, { status: 'deleted' }> => p.status === 'deleted')
+  const maybes = plan.rows.filter((p): p is Extract<RowPlan, { status: 'maybe' }> => p.status === 'maybe')
   const elsewhere = plan.rows.filter((p): p is Extract<RowPlan, { status: 'elsewhere' }> => p.status === 'elsewhere')
   const withCopy = plan.rows.filter((p): p is Extract<RowPlan, { status: 'known' }> => p.status === 'known' && !!p.copy)
   const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? '?'
   // The file's other format (B5): where a row was found in it (AF-1, AF-9).
-  const otherFormat = otherFormatText(plan.format)
+  const otherFormat = otherText.found
   // A matched hand-typed operation left apart (B36): what its row comes in as – its group's, theme's or the proposal.
   const decidedAs = (p: Extract<RowPlan, { status: 'merge' }>) => {
     const c = choices.rows[p.key] ?? choices.groups[p.planned.group] ?? choiceOf(p.planned.decision)
     return choiceText(c, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)
   }
-  if (!merges.length && !sides.length && !settles.length && !plan.vanished.length && !deleted.length && !elsewhere.length && !withCopy.length) return null
+  if (!merges.length && !sides.length && !settles.length && !plan.vanished.length && !deleted.length && !maybes.length && !elsewhere.length && !withCopy.length) return null
   return (
     <Panel title="Dopasowania">
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-matches">
@@ -555,6 +623,36 @@ function MatchesPanel() {
             ))}
           </div>
         )}
+        {maybes.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <span className="label">Może już są w budżecie ({maybes.length})</span>
+            <p className="text-[12px] text-dim">
+              Ten sam dzień, nazwa i kwota co operacja z wcześniej dodanego zrzutu ekranu, a nie widać, czy zrzuty pokazują cały dzień – to ta sama operacja
+              albo druga taka sama (np. dwa bilety). Nie wejdą; zaznacz te, które są nowe.
+            </p>
+            {maybes.slice(0, limits.maybe).map((p) => (
+              <label key={p.key} className="flex items-center gap-2" data-testid="import-maybe">
+                <input type="checkbox" checked={!!choices.restoreDeleted[p.key]} onChange={(e) => setRestoreDeleted(p.key, e.currentTarget.checked)} data-testid="import-maybe-take" />
+                <span className="min-w-0 flex-1 truncate">
+                  {p.row.counterparty || p.row.description} {fullDay(p.row.date)}
+                  <span className="text-dim">
+                    {' '}
+                    ⟷ w budżecie: {p.tx.counterparty || '(bez kontrahenta)'} {fullDay(p.tx.date)}
+                  </span>
+                  {p.join && (
+                    // Ticked, it joins the typed entry or the transfer's side it surely is (T818) – not a new operation.
+                    <span className="text-dim" data-testid="import-maybe-join">
+                      {' '}
+                      · zaznaczona połączy się z {p.join.side ? 'drugą stroną przelewu' : `wpisem ręcznym ${p.join.tx.counterparty || '(bez kontrahenta)'} ${fullDay(p.join.tx.date)}`}
+                    </span>
+                  )}
+                </span>
+                <span className="num">{signedPln(p.row.amount)}</span>
+              </label>
+            ))}
+            <ShowMore page={PAGE} shown={limits.maybe} total={maybes.length} onMore={() => setLimits((l) => ({ ...l, maybe: l.maybe + PAGE }))} testId="import-maybe-more" />
+          </div>
+        )}
         {deleted.length > 0 && (
           <div className="flex flex-col gap-1">
             <span className="label">Usunięte przez Ciebie wcześniej ({deleted.length})</span>
@@ -564,7 +662,7 @@ function MatchesPanel() {
                 <input type="checkbox" checked={!!choices.restoreDeleted[p.key]} onChange={(e) => setRestoreDeleted(p.key, e.currentTarget.checked)} />
                 <span className="min-w-0 flex-1 truncate">
                   {p.row.counterparty || p.row.description} {fullDay(p.row.date)}
-                  {p.other && <span className="text-dim"> · usunięta {otherFormat}</span>}
+                  {p.other && <span className="text-dim"> · usunięta {otherText.deleted}</span>}
                 </span>
                 <span className="num">{signedPln(p.row.amount)}</span>
               </label>
@@ -1479,6 +1577,19 @@ export function ImportPage() {
   // the operations (B38), the accounts (AP-33 – the cash account) – here, in the settings, on another computer: the open
   // file planned again.
   useEffect(() => replanIfChanged(planInputsNow()), [rules, aliases, members, ownNames, categories, containers, loans, transactions, budgetAccounts])
+  // An image pasted on this page (Ctrl+V) is a screenshot, unless the focus is in a field (its own paste).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
+      const image = imageOfPaste(e.clipboardData)
+      if (!image) return
+      e.preventDefault()
+      void openScreenFile(image.name && image.name !== 'image.png' ? image : new File([image], 'Wklejony obraz.png', { type: image.type }))
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [])
   const done = useImport((s) => s.done)
   const lastImport = useData((s) => s.fi?.settings.import.lastImport ?? null)
   const accounts = useAccounts()
@@ -1515,12 +1626,13 @@ export function ImportPage() {
             {(done || !plan) && <BalanceCheck />}
           </fieldset>
           <fieldset disabled={busy} className="flex min-w-0 flex-col" data-testid="import-right">
+            <ScreenReview />
             <MatchesPanel />
             {plan && <SimilarPanel />}
             <ThemesPanel />
             {!plan && (
               <Panel title="Kategoryzacja">
-                <div className="p-4 text-center text-[12px] text-dim">Wybierz plik CSV z banku – operacje pojawią się tu w tematach (kategoriach) i grupach marek.</div>
+                <div className="p-4 text-center text-[12px] text-dim">Wybierz plik CSV z banku albo zrzut ekranu – operacje pojawią się tu w tematach (kategoriach) i grupach marek.</div>
               </Panel>
             )}
           </fieldset>

@@ -15,6 +15,7 @@ paths:
   - "scripts/ci-verdict.mjs"
   - "scripts/flaky.mjs"
   - "scripts/check-code.mjs"
+  - "scripts/ocr-assets.mjs"
   - "tests/unit/ci-shape.test.ts"
   - "playwright.config.ts"
   - "playwright.update.config.ts"
@@ -27,6 +28,11 @@ paths:
   `Financial-Intel-portable.exe`; `appId` `app.financialintel.desktop`, `productName` „Financial Intel”. iPhone: Capacitor 8
   (`ios/`, `capacitor.config.json`, `app.financialintel.ios`), web app telefonu `vite.mobile.config.mts` → `out/mobile`;
   `.ipa` bez podpisu (AltStore), źródło AltStore `altstore.json` w wydaniu.
+- **Rozpoznawanie zrzutu (D118, T789):** `scripts/ocr-assets.mjs` (oba buildy) kopiuje z `node_modules` pod stałymi
+  nazwami (`OCR_FILES` w `src/renderer/lib/ocr/lines.ts`) pracownika Tesseracta, rdzeń `simd-lstm` i `lstm` (`.wasm.js`)
+  i `pol.traineddata.gz` do `out/renderer/ocr/` i `out/mobile/ocr/` (ok. 10,5 MB; dev – serwowane); okno ładuje je
+  względem `document.baseURI` (`file://`, także z asar). CSP obu buildów: `'wasm-unsafe-eval'`, `worker-src 'self'`, bez
+  `blob:` (`workerBlobURL: false`); bez IndexedDB (`cacheMethod: 'none'`). Nowa wersja Tesseracta – dokładnie przypięta.
 - CI (`.github/workflows/ci.yml`, wzór ICTTJ, kształt RegulatedDay – T566–T569) dla PR, gałęzi domyślnej i ręcznie
   (T531). Linux, Windows i iPhone ruszają razem (nikt nie czeka na Linuksa): Linux `test` (Node 22.12.0 / 24 / 26,
   `check-code`, `release-notes`, `check-context`), `e2e` (komputer, `--shard` 1/2 i 2/2), `e2e-mobile`, `node-gate`;

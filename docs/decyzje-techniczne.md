@@ -559,3 +559,124 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   200 px), zamiast przewijać całe okno pod menu; edytor operacji nie ściska swoich wierszy (`shrink-0`, panel obok
   przewija się – „Kierunek” nie znika do linii). Testy: menu wiersza po przewinięciu go do widoku (`menuOn`), Sankey
   w 75 % na ekranie węższym niż 1280 px (Windows: `setSize` liczy ramkę – 1008 px strony).
+- **T779** (D118, Z1) Zrzut ekranu – obróbka (`import/screen/pixels.ts`, czyste TS na RGBA): tło = mediana jasności
+  (0,299 / 0,587 / 0,114), tusz = |jasność − tło| / 110 (do 1), obraz szary: biały = brak tuszu – ciemne tło odwrócone,
+  kolorowy tekst szary.
+- **T780** Kreska (przekreślona kwota): w wierszu pikseli ciąg tuszu > 0,5 ≥ 1,5 × wysokość tekstu (mediana wysokości
+  bloków tuszu – słów, bez pionowych ciągów > 80 px i > 1/12 wysokości: pasek przewijania, ramka; bez bloków 20 px),
+  ≤ 3 wiersze grubości, 2 wiersze nad i pod w większości bez tuszu, < 40 % szerokości (dłuższa – linia listy, też
+  wymazana). Wymazana przed powiększeniem; kreska litery przez nią (tusz nad i pod) zostaje.
+- **T781** Powiększenie dwuliniowe ×(35 px ÷ wysokość tekstu) w 1…4, wynik ≤ 16 Mpx – obraz większy niż 16 Mpx bywa
+  zmniejszony (pamięć Tesseracta w WebAssembly). `Stroke` we współrzędnych wyniku: `y` – górny wiersz, `x1` – wyłącznie.
+- **T782** Układ (`screen/layout.ts`): linie rozpoznania łączone po wysokości (kolumny wiersza bywają w osobnych blokach),
+  komórki po przerwach > 1,5 × wysokość tekstu. Linia bez kwoty z datą – nagłówek dnia; wiersz = linia z kwotą i datą
+  (własną albo nagłówka), „Szczegóły” albo kategorią – saldo nad listą nie jest wierszem.
+- **T783** Data: `d.mm.rrrr`, `rrrr-mm-dd`, „20 listopada[ 2026][, 14:03]” (dopełniacz, mianownik, skróty, bez ogonków),
+  „dzisiaj”, „wczoraj”; bez roku – D118 (4) (29 lutego – ostatni rok przestępny). Z dwóch dat ta sama w swojej komórce
+  („Kino 3 Maja” to nazwa). Godzina tylko do sprawdzenia.
+- **T784** Kwota: ostatnia w wierszu (słowa jednej komórki razem); O→0 w cyfrach, „PŁN”, „zł” / „zl”, każda pauza = minus,
+  spacje tysięcy, przecinek / kropka groszy; bez separatora groszy – dwie ostatnie cyfry i `doubt: 'amount'`; sama liczba
+  (bez znaku, groszy i PLN) nie jest kwotą.
+- **T785** Nazwa: reszta wiersza bez śmieci ikony (nawias i ≤ 3 litery), „Szczegóły”, „v”, „|”, „>”, daty i kwoty;
+  kategoria mBanku – komórka „X - Y” przed kwotą, gdy obok jest nazwa. Słowo nazwy < 60 % – `doubt: 'name'`
+  (kolejność: kwota, data, nazwa). `cancelled` – środek kreski w 25–85 % wysokości słów kwoty, ≥ 50 % ich szerokości.
+- **T786** `screenFile` (`screen/file.ts`): `MbankFile` 'zrzut' z wierszy z datą i kwotą, `line` kolejno od 1,
+  `counterparty` = `description` = nazwa, `operation` ''; tożsamość – `rowIdentity` (data, nazwa, kwota).
+- **T787** Format `zrzut` w planie: klucz `scr:` (`keyKindOf`, `keyKindOfFile`, `formatOfBanks`), bez `bank.source`
+  (jak CSV); miara B5 także do zrzutów (`byMeasure`, `fileKeys` usuniętych), nazwy z tolerancją błędów rozpoznania
+  (`misreadAlike`: klucze o 1 zmianę na 6 liter, co najmniej 4 litery, krótsza w dłuższej od 5 – tylko przy wierszu
+  zrzutu). Panel duplikatów: zrzut ↔ inny format tylko na tym samym koncie, nigdy zrzut ↔ zrzut. `Returned.format`
+  – „wróciła z importem zrzutu ekranu” („pliku CSV”). `analyzeImport({ parsed })` – plan na koncie `chosen`.
+- **T794** (1.26.0, po połączeniu Z1 + Z2 na prawdziwym Tesseract) Kreska przekreślenia przecina tekst: tusz glifów nad
+  i pod nią (do 0,6 × wysokości tekstu) w ≥ 25 % jej kolumn. Brzeg ikony (obrys karty mBanku) i podkreślenie nie są
+  kreskami i nie są wymazywane – połowa wymazanej ikony czytała się jako „|”, a obok psuła daty i kwoty („70,002”).
+  Wysokość tekstu: blok słowa dzielony w pionie na wiersze tuszu (nazwa nad datą to dwie wysokości, nie jedna).
+- **T795** (1.26.0) Odczyt wierszy po prawdziwym Tesseract: data bez kropek albo z przesuniętą („2122026”, „212.2026”)
+  jako d(d) mm rrrr (rok do 10 lat wstecz, dzień nie po dziś); ikona przeczytana jako 1–2 znaki przed nazwą i dalej od
+  niej niż 0,6 × wysokość tekstu odpada; strzałka kategorii czytana jako litera odcięta.
+- **T796** (1.26.0) Lista telefonu (nazwa i kwota w linii, data z godziną albo „Szczegóły” tuż pod nią): linia daty bez
+  kwoty bliżej niż 1,2 × wysokość tekstu pod wierszem bez własnej daty należy do niego, nie jest nagłówkiem dnia; wiersz
+  bez daty, linku i kategorii czeka na taką linię, bez niej odpada (saldo nad listą). Test na fiksturach porównuje nazwę
+  bez spacji i wielkości liter – to poprawia użytkownik na liście; data, kwota i przekreślenie dokładnie.
+- **T800** (1.26.0, Z4) Ekran telefonu „Dodaj ze zrzutu ekranu” to `PhoneTab 'screenshot'` (wiersz „Więcej” pod
+  Powiadomieniami), bez trasy w `PAGE_IDS`; własne karty zamiast tabeli `ScreenReview` (nie mieści się w 324 pt).
+- **T801** Telefon w imporcie: `importOnPhone()` (`appInfo.platform === 'ios'`) – bez `importBackup` (kopie robi
+  komputer), paczka `imports/` zostaje („Cofnij”), teksty ponowień mówią „dotknij”.
+- **T802** `runImport({ quiet })` zwraca `ImportDone | null`; telefon sam mówi „Dodano N operacji z konta X” z „Cofnij”.
+- **T803** Decyzje domyślne telefonu = puste `choices` (jak „Importuj” bez decyzji na komputerze): propozycje reguł
+  i rozpoznania przyjęte, bez uczenia reguł, kategoria banku nieprzyjęta (D68), niepewne połączenie z wpisem ręcznym nie.
+- **T804** Plan przed zapisem przy każdej zmianie listy (300 ms), zapamiętany plik sesji (Worker oddaje kopię – nie
+  porównuj obiektu wysłanego); „Dodaj N” = wiersze tworzące operację; zero nowych – zero zapisów (także `log`).
+- **T805** Dane zmienione w trakcie: nowy plan, odmowa podpisu planu w `runImport`, `reimportSuspicion` jako pytanie.
+- **T806** Synchronizacja nie blokuje dodawania (offline, D118 (1)); przy nieświeżej kopii ekran o tym mówi.
+- **T807** Wskazówka po zapisie: budżet uruchomiony → Powiadomienia („Bez kategorii”), inaczej → Operacje.
+- **T808** HEIC bez konwersji (iOS zwykle oddaje JPEG przy `accept="image/*"`): komunikat dekodera + zdanie o HEIC.
+- **T809** `recognize.ts` – rzutowanie wejścia Tesseracta (tsconfig telefonu z typami Node); E2E telefonu na fiksturze
+  `xtb-ciemny.png`, daty przez `dayWithYear`.
+- **T788** (1.26.0, Z2, dopisane po przeglądzie R1) Zależności OCR przypięte dokładnie: `tesseract.js` 7.0.0 i
+  `@tesseract.js-data/pol` 1.0.0 (słownik `4.0.0_best_int`); `pngjs` tylko w testach; postinstall Tesseracta wyłączony.
+- **T789** Pliki OCR (pracownik, rdzenie, `pol.traineddata.gz`) kopiuje wtyczka `scripts/ocr-assets.mjs` do
+  `out/renderer/ocr/` i `out/mobile/ocr/` pod stałymi nazwami, ładowane względem `document.baseURI` (działa z `file://`
+  i z asar). CSP obu buildów: `'wasm-unsafe-eval'` i `worker-src 'self'`, bez `blob:`; `check-code` pomija ciągi base64
+  ≥ 1000 znaków.
+- **T790** Obraz do Tesseracta jako PGM (szary z `prepare`); `lines.ts` – wspólne dla okna i testu w node; rdzeń
+  simd-lstm albo lstm wybiera aplikacja (test SIMD WebAssembly); `cacheMethod: 'none'` (nic w IndexedDB).
+- **T791** Fikstury zrzutów syntetyczne: PNG z HTML przez Playwright (zmyślone nazwy i kwoty) + oczekiwane wiersze JSON.
+- **T792** Jeden pracownik OCR, uruchamiany leniwie, obrazy w kolejce, zamknięcie po 60 s bezczynności i po błędzie;
+  `errorHandler` (błąd startu bez nieobsłużonego wyjątku); limity obrazu 25 MB, 8000 px na bok, 40 Mpx.
+- **T793** E2E plików OCR (`ocr-files.spec.ts`): w oknie zbudowanej aplikacji pracownik Tesseracta z `ocr/` przez jego
+  protokół wiadomości (jak `createWorker.js` 7.0.0) – rdzeń, słownik bez pamięci podręcznej, odczyt obrazu PGM.
+- **T797** (Z3) Sklep komputera `features/import/screen.ts` (osobny od `useImport`); `loadScreenFile` przez wspólne
+  `openFile` (te same strażniki co plik z banku); konto domyślne według D118 (5).
+- **T798** Zrzut nie przesuwa `lastImport` ani `coveredTo` konta (i od T813 nie pisze `log`); teksty „znalezione
+  w innym formacie” biorą format z operacji.
+- **T799** Wejścia komputera: przycisk „Zrzut ekranu…”, upuszczenie obrazu (rozpoznany po typie albo pierwszych bajtach),
+  wklejenie (Ctrl+V poza polem tekstowym).
+- **T810** (przegląd R1 1) Zrzut pokazuje część dnia (krawędź ekranu, zrzut przed końcem dnia) – dopasowanie wiersza
+  do operacji tylko ze zrzutów (klucz `scr:`, bez klucza pliku banku w `altKeys`) jest pewne, gdy dzień jest cały
+  w którymś zrzucie (między pierwszym a ostatnim dniem pliku albo operacji tamtego importu – `importedAt`), gdy oba
+  ucinają go po tej samej stronie (oba najwcześniejszy albo oba najpóźniejszy – części są jedna w drugiej) albo gdy zrzut
+  ma wszystkie operacje tamtego importu (ten sam zrzut). Inaczej najpierw pewna operacja tego dnia, nazwy i kwoty, potem
+  `maybe`: pominięty (liczony jako znany), zaznaczony (`restoreDeleted`) – nowa operacja z kolejnym wolnym wystąpieniem
+  klucza. Komputer: „Dopasowania” → „Może już są w budżecie”; telefon: „To inna operacja – dodaj” (zostaje po zmianie listy).
+- **T811** (R1 2, 4) Pokrycie zrzutu = daty jego wierszy (`coverageOf`), ±3 dni do operacji tylko z tych dni (przejścia
+  B5 i usuniętych); plik banku – okres jak dotąd. Wpisy ręczne przy zrzucie: `alikeNames(…, screen)` i
+  `looseMatch(…, screen)` (błąd rozpoznania = ta sama nazwa).
+- **T812** (R1 5) `runImport` zwraca `ImportDone` także przy części odmówionej po operacjach (`partial` – czego nie
+  zapisano); komputer bez zmian (czyta `done`), telefon: notka „Dodano …” z „Zapis niepełny”, „Cofnij” gdy paczka jest.
+- **T813** (R1 7) Import zrzutu nie pisze `settings.import.log`; „Cofnij” cofnięcia przywraca wpis tylko importowi, który
+  go napisał (`after.lastImport === at`). Skutek: `importsMark` (T332) nie widzi importu zrzutu z innego komputera –
+  „Wróciły po usunięciu” po nim pokaże ekran Powiadomień albo następny import.
+- **T814** (R1 6, 9) Panel duplikatów: klucze `scr:` poza parą „ten sam wiersz na dwóch kontach” (konto zrzutu wybiera
+  użytkownik). Kwota 0 zł zrzutu = brak kwoty (`takenByDefault`, `fileRows`, `screenFile`).
+- **T815** (R1 3, 8, 10) Upuszczony plik nieczytelny (folder, plik zniknął) idzie drogą pliku z banku („Nie udało się
+  odczytać pliku…”, `openDroppedFile`). Nieudany start OCR kończy pracownika Tesseracta (złapany przy `new Worker` w
+  wywołaniu `createWorker`). Powiększenie zrzutu na komputerze należy do jednego obrazu.
+- **T816** (przegląd R2 1) „Ten sam zrzut jeszcze raz” (T810) tylko, gdy zrzut ma każdą inną operację tamtego importu
+  i co najmniej jedną – sama jedna to żaden znak (import mógł wnieść jeden wiersz, resztę usunięto albo przeniesiono). Dni
+  tamtego importu – z dat odczytanych (data w kluczu `scr:`: operacja się liczy, gdy jej klucz pasuje do daty, kwoty
+  i opisu banku – `readDay`), nigdy z daty zmienionej potem przez użytkownika. Koszt: zrzut jednej operacji drugi raz to
+  `maybe` – domyślnie niebrany, więc bez dubla i bez zapisu (rozróżnić go od innego zrzutu z tym dniem na brzegu się nie
+  da; okres z paczki `imports/` odrzucony – plan go nie dostaje, paczek jest 10).
+- **T817** (R2 5, zmienia T811) Pokrycie zrzutu: dni wierszy wziętych oraz dni ściśle między pierwszym a ostatnim dniem
+  odczytanym (wiersze wzięte i nie), na których zrzut nie ma żadnego wiersza – pokazane w całości, puste (operacja banku
+  z takiego dnia to wiersz zrzutu z inną datą, B5 ±3 dni). Dzień tylko z wierszami niewziętymi (odznaczone, przekreślone,
+  bez kwoty – `MbankFile.notTakenDays` ze `screenFile`, który dostaje całą listę z `take`) – niepokryty (R1 2); dni przed
+  pierwszym i po ostatnim – nigdy. Te same pierwszy i ostatni dzień liczy `screenDoubts`.
+- **T818** (R2 3) Wiersz `maybe` dostaje w planie `join` – wpis ręczny (dokładny albo pewny luźny, bez `ask`) albo stronę
+  przelewu F10 z tego, co zostało po wierszach bez wątpliwości (drugi przebieg `joinWaiting`); zaznaczony łączy się z nim
+  jak `merge` (`maybeJoins`: liczony jako połączony, poza grupami, bez nowej operacji). Wire: `join.tx` jako `txRef`.
+- **T819** (R2 2, 4) Telefon trzyma „To inna operacja – dodaj” w `useScreen.picks` po id wiersza listy i nakłada na każdy
+  plan (`syncPicks` – po `planScreen`, po każdej zmianie `useImport.plan`; `planned.ids` – wiersz listy wiersza planu).
+  Plany listy telefonu bez migawki N12 (`loadScreenFile(…, { quiet })`), „Odrzuć” = `discardScreenImport` (bez „Cofnij”);
+  komputer bez zmian. `ImportDone.created` – „bez kategorii” na telefonie z utworzonych operacji (też bez paczki).
+- **T820** (1.26.0, D119) Wykresy jako własne SVG: szerokość z `ResizeObserver` (`components/chart/useChartSize.ts`),
+  napisy 12 px / 11 px telefon, nigdy `viewBox` skalujący tekst; prymitywy i skale w `components/chart/`; tokeny
+  `ChartColors` (`series`, `fill`, `context`, `wash`, `ramp`…) z `THEME_TOKENS`. `lightweight-charts` usunięty.
+- **T828** (1.26.0) Prognoza: addytywne `Forecast.monthsNet` (ta sama formuła co `ForecastYear.net`, ostatni miesiąc roku =
+  `net`) i `Forecast.purchases` (miesiąc zakupu celu z terminem wg T498, kwota = cel) – liczby silnika bez zmian.
+- **T830** (1.26.0) Mapa „Kiedy wydajesz”: kroki rampy z kwartyli kosztów komórek, najdroższa – krok 4; telefon – pory
+  dnia po 3 h w poprzek, dni w dół, komórka ≥ 44 × 44 px (kolumna 00–06 tylko z zakupami nocnymi – wtedy mapa przewija się w bok), wybór pory = zakres godzin (`d:h-h2`).
+- **T836** (1.26.0) Test okna 1100 × 680 (`operations-bulk-menu.spec.ts`) przewija ostatni wiersz na środek listy przed
+  prawym klikiem – wieczorem baner przypomnienia spycha go pod stopkę sum (test zależny od pory dnia, czerwony też na `main`); po przewinięciu czeka dwie klatki, bo menu zamyka się na zdarzenie przewinięcia.
+- **T837** (1.26.0) `inFakeTime` w `tests/mobile/phone.test.ts` po wyczerpaniu budżetu daje jeszcze do 20 prawdziwych obrotów pętli (bez przesuwania zegara) – praca poza zegarem (IndexedDB) kończyła się tuż po budżecie na Node 26 w CI; granica czasu testu bez zmian.

@@ -18,6 +18,7 @@
     "playwright.mobile.config.ts",
     "tests/e2e-mobile/**/*",
     "tests/mobile/**/*",
-    "scripts/mobile-aliases.d.mts"
+    "scripts/mobile-aliases.d.mts",
+    "scripts/ocr-assets.d.mts"
   ]
 }

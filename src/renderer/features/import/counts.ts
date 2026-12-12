@@ -5,7 +5,7 @@
 import { uncategorizedOf } from '@shared/calc/inbox'
 import { isUncategorized } from '@shared/operationsView'
 import type { Transaction } from '@shared/schema'
-import { choiceOf, createsRow, joins, movesHere, removesCopy, type ImportChoices, type ImportGroup, type ImportPlan, type RowPlan } from '@shared/import/reconcile'
+import { choiceOf, createsRow, joins, maybeJoins, movesHere, removesCopy, takenBack, type ImportChoices, type ImportGroup, type ImportPlan, type RowPlan } from '@shared/import/reconcile'
 
 export interface PreviewCounts {
   /** New operations (new rows, rows kept apart from a typed entry, brought back – without the ones left out). */
@@ -22,6 +22,8 @@ export interface PreviewCounts {
   copies: number
   known: number
   restored: number
+  /** A screenshot's rows maybe in the budget already (T810) left out – not ticked („to inna operacja”). */
+  maybe: number
   excluded: number
   /** Nothing changes: the import only remembers the time and the file's period. */
   nothing: boolean
@@ -33,13 +35,18 @@ export function previewCounts(plan: ImportPlan, choices: ImportChoices): Preview
   const n = (status: RowPlan['status']) => plan.rows.filter((p) => p.status === status).length
   const merges = plan.rows.filter((p) => p.status === 'merge')
   const joined = merges.filter((p) => joins(p, choices))
+  const maybes = plan.rows.filter((p) => p.status === 'maybe')
+  const maybeTaken = maybes.filter((p) => choices.restoreDeleted[p.key]).length
+  // Ticked, joining the typed entry or the transfer's side it surely is (T818): joined, not new.
+  const maybeJoined = plan.rows.flatMap((p) => (maybeJoins(p, choices) ? [p] : []))
   // The other sides of transfers between the budget's accounts (F10): joined to their transfer, not „wpisy ręczne”.
-  const sides = joined.filter((p) => p.side).length
-  const merged = joined.length - sides
+  const maybeSides = maybeJoined.filter((p) => p.join.side).length
+  const sides = joined.filter((p) => p.side).length + maybeSides
+  const merged = joined.length + maybeJoined.length - sides
   const deleted = plan.rows.filter((p) => p.status === 'deleted')
   const restored = deleted.filter((p) => choices.restoreDeleted[p.key]).length
-  const excluded = plan.rows.filter((p) => (p.status === 'new' || (p.status === 'deleted' && choices.restoreDeleted[p.key])) && choices.skip[p.key]).length
-  const created = n('new') + merges.length - merged - sides + restored - excluded
+  const excluded = plan.rows.filter((p) => (p.status === 'new' || (takenBack(p) && !maybeJoins(p, choices) && choices.restoreDeleted[p.key])) && choices.skip[p.key]).length
+  const created = n('new') + merges.length - joined.length + restored + maybeTaken - maybeJoined.length - excluded
   const removed = plan.vanished.filter((t) => choices.removeVanished[t.id]).length
   const elsewhere = plan.rows.filter((p): p is Extract<RowPlan, { status: 'elsewhere' }> => p.status === 'elsewhere')
   const moved = elsewhere.filter((p) => movesHere(p, choices)).length
@@ -50,7 +57,7 @@ export function previewCounts(plan: ImportPlan, choices: ImportChoices): Preview
   const copies = withCopy.filter((p) => removesCopy(p, choices)).length
   const settle = n('settle') + settledFlags
   const nothing = created + merged + sides + n('settle') + removed + settledFlags + moved + copies === 0
-  return { created, merged, sides, settle, settledFlags, removed, moved, copies, known, restored, excluded, nothing, total: created + merged + settle + removed + moved + copies }
+  return { created, merged, sides, settle, settledFlags, removed, moved, copies, known, restored, maybe: maybes.length - maybeTaken, excluded, nothing, total: created + merged + settle + removed + moved + copies }
 }
 
 /**
@@ -86,7 +93,7 @@ export function uncategorizedIn(plan: ImportPlan, choices: ImportChoices, groups
   const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
   let n = 0
   for (const p of plan.rows) {
-    if (p.status !== 'new' && p.status !== 'merge' && p.status !== 'deleted') continue
+    if (p.status !== 'new' && p.status !== 'merge' && p.status !== 'deleted' && p.status !== 'maybe') continue
     if (!createsRow(p, choices)) continue
     const planned = p.status === 'merge' ? p.planned : p
     const theme = themeOf.get(planned.group)

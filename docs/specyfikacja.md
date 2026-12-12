@@ -447,8 +447,8 @@ pisać od nowa. Decyzje techniczne podejmuje Claude, a użytkownik zatwierdza fu
 
 **Stos** (wersje jak w `package.json` ICTTJ)
 - Electron, React, TypeScript (strict), Vite (`electron-vite`), Tailwind.
-- zod (schematy), zustand (stan), luxon (czas), ulid, yazl i yauzl (ZIP), cmdk (paleta), @tanstack/react-virtual,
-  lightweight-charts.
+- zod (schematy), zustand (stan), luxon (czas), ulid, yazl i yauzl (ZIP), cmdk (paleta), @tanstack/react-virtual;
+  wykresy jako własne SVG (od 1.26.0, D119 – bez lightweight-charts).
 - Bez natywnych modułów Node; biblioteki bundlowane do `out/`.
 - Testy: Vitest (obliczenia i pliki) oraz Playwright `_electron` (E2E). Każda reguła pieniędzy i ostrzeżeń ma test
   na przykładzie z tej specyfikacji.

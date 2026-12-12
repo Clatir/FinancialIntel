@@ -27,7 +27,7 @@ paths:
   cudzysłowem w `unclosed`, import go pomija z powodem, T673; `IMPORT_MAX_BYTES`) → `mbank.ts`
   (`parseMbank` – „Lista operacji” / „Historia rachunku”, `splitDescription`; klucz wiersza zależy od konta –
   `keyOnAccount`) → `classify.ts` (`classifyRow`, `findRule`) → `reconcile.ts` (`planImport` → known / settle / merge /
-  new / deleted / elsewhere; `buildImport`).
+  new / deleted / elsewhere / maybe; `buildImport`).
 - `runImport` (`features/import/state.ts`): tylko do odczytu → zapis zmian → kopia (`backups/pre-import`) → plan od
   nowa → `buildImport` → zapis paczką z rekordem `imports/` (cofnięcie: `shared/import/batch.ts`) → reguły i nazwiska.
   Zmiana tylko kluczy (`keysOnly` – same `altKeys`) to „bez zmian”: bez kopii i paczki (T323).
@@ -67,6 +67,33 @@ paths:
   zapisuj (1.15.9 by je zgubiło). Tożsamość – cały wiersz pliku (`rowText`, w limicie 2000 z odciskiem), nigdy role
   kolumn; rodzaj operacji słowami, które czyta `classify.ts` (`readsOperation`, `operationOf`) – nowe słowo rozpoznania
   dodaj w `classify.ts` (`isTransferOperation`…), nie listą w `csv.ts`.
+- Zrzut ekranu (D118, T779–T787): `screen/pixels.ts` (`prepare` – szary obraz, kreski wymazane, powiększenie) →
+  rozpoznanie w oknie → `screen/layout.ts` (`readScreen` – wiersze, daty, kwota, `cancelled`) → `screen/file.ts`
+  (`screenFile` – `MbankFile` 'zrzut') → `analyzeImport({ parsed })`, dalej ten sam plan. Klucz `scr:` (`keyKindOf`);
+  **pułapka:** `bank.source` dla zrzutu nie zapisuj (jak CSV); miara B5 łączy zrzut też ze zrzutem (`byMeasure`), nazwy
+  przez `alikeNames(…, screen)` – tolerancja błędów rozpoznania (`misreadAlike`) tylko przy wierszu zrzutu.
+  Komputer (T797–T799): `features/import/screen.ts` (sklep „Sprawdź odczytane operacje”, osobny od `useImport`; rozpoznanie
+  ładowane dynamicznym `import()`) → `screenToImport` → `loadScreenFile(name, file, accountId)` w `state.ts` (te same strażniki
+  co `loadImportFile` – wspólne `openFile`; bez DOM, używa go też telefon). **Pułapka:** `runImport` dla `zrzut` nie rusza
+  `lastImport` ani `coveredTo` konta (zrzut to kilka operacji, nie okres – przypomnienie o pliku z banku działa dalej); teksty
+  „znalezione w innym formacie” (`useOtherFormat`) biorą format z operacji, nie z formatu planu; dziennika `log` też nie
+  pisze (T813 – `settingsRedone` przywraca wpis tylko, gdy `after.lastImport === at`).
+  **Pułapka (T810, T816):** zrzut pokazuje część dnia – dopasowanie do operacji tylko ze zrzutów jest pewne według
+  `screenDoubts` (dzień cały w którymś zrzucie, ucięty po tej samej stronie albo zrzut z każdą inną operacją tamtego
+  importu, co najmniej jedną; dni importu z dat w kluczach – `readDay`, nigdy z `t.date`), inaczej `maybe`: pominięty,
+  zaznaczony (`restoreDeleted`, `takenBack`) – nowa operacja z kolejnym wolnym wystąpieniem klucza, nigdy kluczem tamtej,
+  albo `join` (T818, `maybeJoins`: wpis ręczny / strona przelewu z drugiego przebiegu `joinWaiting`). Pokrycie zrzutu
+  (`coverageOf`, T817): dni wierszy wziętych i puste dni między pierwszym a ostatnim; dzień tylko z niewziętymi
+  (`notTakenDays` – `screenFile` dostaje całą listę z `take`) nie. Wpisy ręczne, duplikaty, płatności planowane –
+  `alikeNames` / `looseMatch(…, screen)`; duplikaty nie grupują `scr:` między kontami (T814).
+  Telefon (Z4, T800–T809, T819): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z listą przy każdej jej zmianie –
+  `loadScreenFile(…, { quiet })` bez migawki N12, `planned = { sig, file, ids }`; „To inna operacja” w `useScreen.picks` po
+  id wiersza listy, `syncPicks` na każdy plan; „Odrzuć” – `discardScreenImport`) → `screenPreview` (wiersz planu ↔ wiersz
+  listy po `row.line`) → `addScreen` = `runImport({
+  quiet })` z pustymi `choices` (propozycje jak „Importuj” bez decyzji, bez uczenia reguł), tylko z czymś nowym; na telefonie
+  (`importOnPhone` – `appInfo.platform === 'ios'`) bez `importBackup`, paczka do „Cofnij” zostaje. `runImport` zwraca
+  `ImportDone`, gdy operacje weszły (`partial` – czego folder potem nie przyjął, T812), albo null. **Pułapka:** plik planu z Workera to jego kopia – porównuj
+  `useImport.file` z zapamiętanym po wczytaniu, nigdy z obiektem wysłanym do `loadScreenFile`.
 - Kwota w walucie (AP-48, T494): import jej nie pisze – znane pliki mBanku jej nie mają (wiersz w innej walucie pominięty);
   usuwana kopia oddaje ją zostającej operacji (`takeUserData`), jak notatkę.
 

@@ -116,15 +116,17 @@ export interface LooseMatch {
 /**
  * One rule for the import and the duplicates panel (D77): a hand-typed operation and the bank's are the same one when
  * on the same side, ±3 days apart, of the same amount (`exact`) or a close one under a similar name. Null = not.
+ * `screen` – the bank's name read from a screenshot (T811): one but for the recognition's misreadings (`misreadAlike`)
+ * is the same name.
  */
-export function looseMatch(own: { amount: number; date: string; counterparty: string }, bank: { amount: number; date: string; name: string }): LooseMatch | null {
+export function looseMatch(own: { amount: number; date: string; counterparty: string }, bank: { amount: number; date: string; name: string }, screen = false): LooseMatch | null {
   if (Math.sign(own.amount) !== Math.sign(bank.amount)) return null
   // The cheap checks first: the names are compared only for an amount that may match (W4).
   const exact = own.amount === bank.amount
   if (!exact && !closeAmount(own.amount, bank.amount)) return null
   const days = Math.abs(daysBetween(own.date, bank.date))
   if (days > MATCH_DAYS) return null
-  const how = counterpartySimilarity(own.counterparty, bank.name)
+  const how = counterpartySimilarity(own.counterparty, bank.name) ?? (screen && misreadAlike(own.counterparty, bank.name) ? 'key' : null)
   return exact || how ? { days, exact, similar: !!how, strong: !!how && how !== 'word' } : null
 }
 
@@ -135,8 +137,17 @@ export function looseMatch(own: { amount: number; date: string; counterparty: st
 export const looseSure = (m: Pick<LooseMatch, 'similar' | 'strong' | 'days'>, operation: string): boolean =>
   (m.similar && m.strong) || (m.days <= 1 && /^(ZAKUP|BLIK ZAKUP|PŁATNOŚĆ|PLATNOSC)/.test(operation))
 
-/** What a bank's row tells of the file it came from (`formatOfBanks`); `key` – another bank's CSV (`csv:`, T461). */
+/**
+ * What a bank's row tells of the file it came from (`formatOfBanks`); `key` – another bank's CSV (`csv:`, T461) or a
+ * screenshot (`scr:`, T787).
+ */
 export type FormatBank = Pick<BankRow, 'source' | 'operation' | 'description' | 'importedAt'> & { key?: string }
+
+/** The format a row's key tells by itself: another bank's CSV, a screenshot; null – mBank's (its file's format apart). */
+const keyFormat = (b: FormatBank): MbankFile['format'] | null => {
+  const kind = b.key ? keyKindOf(b.key) : 'mbank'
+  return kind === 'csv' ? 'csv' : kind === 'scr' ? 'zrzut' : null
+}
 
 /**
  * The file format of bank's rows (B5): a row's own (`bank.source`, 1.4.2), else the format of the import it came with –
@@ -145,15 +156,15 @@ export type FormatBank = Pick<BankRow, 'source' | 'operation' | 'description' | 
  */
 export function formatOfBanks(banks: Iterable<FormatBank | null | undefined>): (bank: FormatBank | null | undefined) => MbankFile['format'] {
   const votes = new Map<string, number>()
-  const csv = (b: FormatBank) => !!b.key && keyKindOf(b.key) === 'csv'
   for (const b of banks) {
-    if (!b || b.source || csv(b)) continue
+    if (!b || b.source || keyFormat(b)) continue
     const op = b.operation.trim().toUpperCase()
     const history = !!op && b.description.trim().toUpperCase().startsWith(op)
     votes.set(b.importedAt, (votes.get(b.importedAt) ?? 0) + (history ? 1 : -1))
   }
-  // Another bank's CSV (AP-43) by its row's key – written by every version, `source` of it is none (T461).
-  return (b) => (b && csv(b) ? 'csv' : (b?.source ?? ((votes.get(b?.importedAt ?? '') ?? 0) > 0 ? 'historia' : 'lista')))
+  // Another bank's CSV (AP-43) and a screenshot (D118) by its row's key – written by every version, `source` of them is
+  // none (T461, T787).
+  return (b) => (b && keyFormat(b)) || (b?.source ?? ((votes.get(b?.importedAt ?? '') ?? 0) > 0 ? 'historia' : 'lista'))
 }
 
 /** The file format of each bank's operation (B5, `formatOfBanks`). */
@@ -163,17 +174,42 @@ export function formatsOf(txs: readonly Transaction[]): (t: Transaction) => Mban
 }
 
 /**
- * The bank's operations a file's rows are matched to by the B5 measure (the same row in other words – the amount, ±3
- * days, a similar name) when no key finds them: of mBank's other format; of another bank's CSV any – its own too (T461,
- * przegląd R1 1): a bank that rewrote a row's cells (a pending one booked – its balance, its state) gives it another
- * key, the measure finds it still – never a second operation. A deleted one of the CSV's own format only when the file
- * has not its row by its key (`DeletedRow.keys`): by the measure a new purchase like it (the same shop and amount a day
- * later) would stay out with it.
+ * A format whose rows the B5 measure matches to its own too (T461, T787): another bank's CSV (a bank rewrites a row's
+ * cells – another key) and a screenshot (the recognition reads a name otherwise – „Googie” for „Google”).
  */
-export const byMeasure = (operation: MbankFile['format'], file: MbankFile['format']): boolean => operation !== file || file === 'csv'
+const measuresOwn = (format: MbankFile['format']): boolean => format === 'csv' || format === 'zrzut'
 
-/** The days a file covers: its period, else its rows' first and last day. */
-export function coverageOf(file: Pick<MbankFile, 'period' | 'rows'>): (date: string) => boolean {
+/**
+ * The bank's operations a file's rows are matched to by the B5 measure (the same row in other words – the amount, ±3
+ * days, a similar name) when no key finds them: of mBank's other format; of another bank's CSV or of a screenshot any –
+ * its own too (T461, przegląd R1 1, T787): a bank that rewrote a row's cells (a pending one booked – its balance, its
+ * state) gives it another key, as does a name read otherwise from a screenshot – the measure finds it still, never a
+ * second operation. A deleted one of the file's own format only when the file has not its row by its key
+ * (`DeletedRow.keys`): by the measure a new purchase like it (the same shop and amount a day later) would stay out with it.
+ */
+export const byMeasure = (operation: MbankFile['format'], file: MbankFile['format']): boolean => operation !== file || measuresOwn(file)
+
+/**
+ * The days a file covers: its period, else its rows' first and last day. A screenshot (T811, T817): its rows' days, and the
+ * days strictly between the first and the last day it shows (its rows taken or not) without a row on its list – shown
+ * whole, empty: an operation of the bank of such a day is one of its rows under another date (B5, ±3 days). A day of a row
+ * not taken (`notTakenDays` – unticked, crossed out) and none taken is not (its rows are not in the file: an operation of
+ * it may be one of them – review R1 2); nor a day before its first or after its last one (it does not show them).
+ */
+export function coverageOf(file: Pick<MbankFile, 'period' | 'rows' | 'notTakenDays'> & { format?: MbankFile['format'] }): (date: string) => boolean {
+  if (file.format === 'zrzut') {
+    const shown = new Set(file.rows.map((r) => r.date))
+    const left = new Set(file.notTakenDays ?? [])
+    let lo = ''
+    let hi = ''
+    // The first and last day of the rows taken only (R3): an unticked row's date is not checked by the user – a misread one
+    // must not make weeks around it „shown, empty”.
+    for (const d of shown) {
+      if (!lo || d < lo) lo = d
+      if (!hi || d > hi) hi = d
+    }
+    return (date) => shown.has(date) || (lo < date && date < hi && !left.has(date))
+  }
   let from = file.period?.from ?? ''
   let to = file.period?.to ?? ''
   if (!from || !to)
@@ -223,6 +259,39 @@ export function counterpartySimilarity(a: string, b: string): 'empty' | 'key' | 
   for (const w of nameWords(b)) if (wa.has(w)) common++
   return common > 1 ? 'words' : common || inOther ? 'word' : null
 }
+
+/** The edits a name read from a screenshot may differ by (T787): one in 4–11 letters, two in 12–17… */
+const misreadEdits = (letters: number): number => Math.max(1, Math.floor(letters / 6))
+
+/** Levenshtein's distance of `a` and `b`; `substring` – of `a` and the closest part of `b` (its ends free). */
+function editDistance(a: string, b: string, substring = false): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => (substring ? 0 : j))
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+    prev = cur
+  }
+  return substring ? Math.min(...prev) : prev[b.length]!
+}
+
+/**
+ * Two names one but for the recognition's misreadings (D118 (6), T787): their keys (`counterpartyKey`) a letter or two
+ * apart by their length („Googie” – „Google”, „Bo1t” – „BOLT”, „M0KKA” – „Mokka”), or the shorter one so within the
+ * longer when it tells who (5 letters at least – „Googie” in „GOOGLE*YOUTUBE PREMIUM”). Keys under 4 letters never
+ * („KFC” – „KFG”). Only where a screenshot's row is matched – never between the bank's own rows.
+ */
+export function misreadAlike(a: string, b: string): boolean {
+  const ka = counterpartyKey(a)
+  const kb = counterpartyKey(b)
+  const [short, long] = ka.length <= kb.length ? [ka, kb] : [kb, ka]
+  if (short.length < 4) return false
+  const edits = misreadEdits(short.length)
+  if (long.length - short.length <= edits) return editDistance(short, long) <= edits
+  return short.length >= 5 && telling(short) && editDistance(short, long, true) <= edits
+}
+
+/** The same counterparty for the B5 measure (`similarCounterparty`); `screen` – a screenshot's name in it (`misreadAlike`). */
+export const alikeNames = (a: string, b: string, screen: boolean): boolean => similarCounterparty(a, b) || (screen && misreadAlike(a, b))
 
 /** A word of a name that tells who (B102): no generic word, kind of place, keyword's word or town. */
 const telling = (w: string) => !isGenericWord(w) && !isKindWord(w) && !isKeywordWord(w) && !isCityWord(w)
@@ -285,6 +354,25 @@ export type RowPlan =
    * the other format of the file, found by the B5 measure (AF-1).
    */
   | ({ status: 'deleted'; other?: boolean } & PlannedRow)
+  /**
+   * A screenshot's row maybe in the budget already (T810): the operation `tx` of the same day, name and amount came only
+   * with another screenshot, and neither of them surely shows the whole day – one operation or two alike (two tickets),
+   * the data cannot tell. Left out unless the user ticks it (`ImportChoices.restoreDeleted`): a new operation then, under
+   * a key of its own (`key` – the row's next occurrence free on the account, never the operation's) – or, `join` (T818),
+   * the typed entry or the transfer's other side it surely is (as a `merge` row joins by default), taking the row.
+   */
+  | ({ status: 'maybe'; tx: Transaction; join?: MaybeJoin } & PlannedRow)
+
+/**
+ * What a row maybe in the budget joins when ticked (T818): a hand-typed operation it surely is (the same amount and a
+ * similar name, or a close amount under one) or a transfer's other side waiting for its row (F10, `side`) – what is left
+ * of them after the rows not in doubt took theirs; never a possible duplicate only asked about (`ask`).
+ */
+export interface MaybeJoin {
+  tx: Transaction
+  loose?: 'name' | 'amount'
+  side?: 'other' | 'legacy'
+}
 
 /**
  * The copy of a row on another account (AF-9): this account's file imported there by mistake before (B35), while the row
@@ -329,8 +417,11 @@ interface Planned {
 
 export type NewRow = Extract<RowPlan, { status: 'new' }>
 
-/** A row's plan before the matched hand-typed ones get their decision (`planImport`). */
-type Draft = Exclude<RowPlan, { status: 'merge' }> | Omit<Extract<RowPlan, { status: 'merge' }>, 'planned'>
+/** A row's plan before the matched hand-typed ones (and the rows maybe in the budget) get their decision (`planImport`). */
+type Draft =
+  | Exclude<RowPlan, { status: 'merge' | 'maybe' }>
+  | Omit<Extract<RowPlan, { status: 'merge' }>, 'planned'>
+  | Pick<Extract<RowPlan, { status: 'maybe' }>, 'status' | 'row' | 'key' | 'tx' | 'join'>
 
 export interface ImportPlan {
   accountId: string
@@ -511,6 +602,112 @@ function coveredOf(existing: readonly Transaction[]): ReadonlySet<string> {
 }
 
 /**
+ * A screenshot's rows known by an operation only screenshots brought (T810): a screenshot shows a part of a day – cut by
+ * the screen's edge, or taken before the day ended –, so alike rows of one day (two tickets, two rides) are not counted
+ * as a bank's file counts them, and the occurrence of a row's key is no sure count either. A match (by the key or by the
+ * B5 measure) is sure when either screenshot shows the whole day (a day between its first and last one – this file's
+ * rows taken or not, the days the other import's operations were read on), when both cut it on the same side (both its
+ * earliest day, or both its latest – the parts of the day shown are one within the other), or when this screenshot shows
+ * every other operation the other import brought, one at least (the same screenshot again – T816: one operation alone is
+ * no sign, the import may have brought one of its rows, the others deleted or moved since); an operation a bank's file
+ * has (its key in `altKeys`, or of a bank's file itself) is of a whole day. The days of an import are the ones its rows
+ * were read on (held by their keys – `readDay`), never the operations' dates the user changed since (review R2 1). Else
+ * another operation of the day, name and amount whose match is sure takes the row (an earlier import of this
+ * screenshot's own); without one the row is `maybe` – left out unless the user ticks it, then a new operation under the
+ * next occurrence free on the account. `plans` and `used` are changed in place.
+ */
+function screenDoubts(
+  file: MbankFile,
+  accountId: string,
+  keys: readonly string[],
+  plans: Array<Draft | null>,
+  budget: Budgeted,
+  used: Set<string>,
+  deletedKeys: ReadonlySet<string>,
+  writable: (t: Transaction) => boolean
+): void {
+  const screensOnly = (t: Transaction) => !!t.bank && keyKindOf(t.bank.key) === 'scr' && !(t.bank.altKeys ?? []).some((k) => keyKindOf(k) !== 'scr')
+  // The day a screenshot's operation was read on: its key holds it (`rowIdentity` – the date, the name as read, the
+  // amount) – its date while the user changed neither it nor the amount; else unknown (null).
+  const readDay = (t: Transaction): string | null => {
+    const b = t.bank!
+    return keyOnAccount(t.accountId, rowIdentity({ date: t.date, description: b.description, amount: t.amount }), keyOccurrence(b.key), 'scr') === b.key ? t.date : null
+  }
+  // The account's screenshot imports: the operations each brought (by record) and the first and last day they were read on.
+  const shots = new Map<string, { ids: Set<string>; lo: string; hi: string }>()
+  for (const t of budget.mine) {
+    if (!t.bank || keyKindOf(t.bank.key) !== 'scr') continue
+    let s = shots.get(t.bank.importedAt)
+    if (!s) shots.set(t.bank.importedAt, (s = { ids: new Set(), lo: '', hi: '' }))
+    s.ids.add(realOf(t).id)
+    const day = readDay(t)
+    if (!day) continue
+    if (!s.lo || day < s.lo) s.lo = day
+    if (!s.hi || day > s.hi) s.hi = day
+  }
+  // This screenshot's first and last day: of its rows taken (R3 – an unticked row's date is not checked by the user).
+  let lo = file.rows[0]!.date
+  let hi = lo
+  for (const d of file.rows.map((r) => r.date)) {
+    if (d < lo) lo = d
+    if (d > hi) hi = d
+  }
+  const matched = new Set<string>()
+  for (const p of plans) if (p && (p.status === 'known' || p.status === 'elsewhere')) matched.add(realOf(p.tx).id)
+  // `instead` – the operation the row is matched to now, when another one is tried for it.
+  const sure = (row: MbankRow, t: Transaction, instead?: Transaction): boolean => {
+    if (!screensOnly(t)) return true
+    const shot = shots.get(t.bank!.importedAt)
+    if (!shot) return true
+    const id = realOf(t).id
+    const freed = instead ? realOf(instead).id : null
+    // The same screenshot again: every other operation of that import matched here, one at least (T816).
+    let others = 0
+    for (const x of shot.ids) {
+      if (x === id) continue
+      if (x === freed || !matched.has(x)) {
+        others = -1
+        break
+      }
+      others++
+    }
+    if (others > 0) return true
+    const day = readDay(t)
+    if (day == null || row.date !== day) return false
+    if ((lo < row.date && row.date < hi) || (shot.lo < day && day < shot.hi)) return true
+    return lo !== hi && shot.lo !== shot.hi && ((row.date === lo && day === shot.lo) || (row.date === hi && day === shot.hi))
+  }
+  const nameOf = (t: Transaction) => t.bank!.counterparty || t.bank!.description
+  const taken = new Set(keys)
+  const freeKey = (row: MbankRow, from: number): string => {
+    const id = rowIdentity(row)
+    for (let n = from; ; n++) {
+      const k = keyOnAccount(accountId, id, n, 'scr')
+      if (budget.byKey.has(k) || deletedKeys.has(k) || taken.has(k)) continue
+      taken.add(k)
+      return k
+    }
+  }
+  file.rows.forEach((row, i) => {
+    const p = plans[i]
+    if (p?.status !== 'known' || p.moved || p.copy || sure(row, p.tx)) return
+    const name = row.counterparty || row.description
+    const other = (budget.booked.get(row.date) ?? []).find((t) => !used.has(t.id) && t.amount === row.amount && writable(t) && alikeNames(nameOf(t), name, true) && sure(row, t, p.tx))
+    if (other) {
+      used.delete(p.tx.id)
+      used.add(other.id)
+      matched.delete(realOf(p.tx).id)
+      matched.add(realOf(other).id)
+      // A bank's file's operation remembers the row's key (B5); another screenshot's needs none – its own import knows it.
+      const remember = !screensOnly(other) && other.bank!.key !== keys[i] && !(other.bank!.altKeys ?? []).includes(keys[i]!)
+      plans[i] = { status: 'known', row, key: keys[i]!, tx: other, settled: false, ...(remember ? { other: true } : {}) }
+      return
+    }
+    plans[i] = { status: 'maybe', row, key: freeKey(row, keyOccurrence(keys[i]!) + 1), tx: p.tx }
+  })
+}
+
+/**
  * `deletedKeys` = the keys of the rows of the operations the user deleted (`.history/` – `bank.key` and `altKeys`):
  * their rows do not come back by themselves; `deletedRows` = those of them a row is matched to without its key – the
  * pending ones (B96) and the booked ones of the other format (AF-1).
@@ -607,13 +804,16 @@ export function planImport(
   const covers = coverageOf(file)
   const nameOf = (t: Transaction) => t.bank!.counterparty || t.bank!.description
   const rowName = (row: MbankRow) => row.counterparty || row.description
-  /** The B5 pairs of the rows `open` lets in with the operations of `byDay` (`${date}|${amount}`), the closest first. */
-  const formatPairs = (byDay: ReadonlyMap<string, Transaction[]>, open: (i: number) => boolean) => {
+  // A screenshot's name – the file's or the operation's – may be misread (T787).
+  const screen = file.format === 'zrzut'
+  /** The B5 pairs of the rows `open` lets in with the operations of `byDay` (`${date}|${amount}`, of `formatOfTx`), the closest first. */
+  const formatPairs = (byDay: ReadonlyMap<string, Transaction[]>, open: (i: number) => boolean, formatOfTx: (t: Transaction) => MbankFile['format']) => {
     const pairs: Array<{ i: number; tx: Transaction; days: number }> = []
     file.rows.forEach((row, i) => {
       if (!open(i)) return
       for (let d = -MATCH_DAYS; d <= MATCH_DAYS; d++)
-        for (const tx of byDay.get(`${addDays(row.date, d)}|${row.amount}`) ?? []) if (similarCounterparty(nameOf(tx), rowName(row))) pairs.push({ i, tx, days: Math.abs(d) })
+        for (const tx of byDay.get(`${addDays(row.date, d)}|${row.amount}`) ?? [])
+          if (alikeNames(nameOf(tx), rowName(row), screen || formatOfTx(tx) === 'zrzut')) pairs.push({ i, tx, days: Math.abs(d) })
     })
     return pairs.sort((a, b) => a.days - b.days || a.i - b.i)
   }
@@ -635,7 +835,7 @@ export function planImport(
     return !p || (p.status === 'elsewhere' && !p.other)
   }
   if (other.size)
-    for (const c of formatPairs(other, openHere)) {
+    for (const c of formatPairs(other, openHere, formatOf)) {
       if (!openHere(c.i) || used.has(c.tx.id)) continue
       used.add(c.tx.id)
       const there = plans[c.i]
@@ -655,12 +855,14 @@ export function planImport(
       for (const t of list) if (sameNumber.has(t.accountId) && !used.has(t.id) && !t.bank!.pending && byMeasure(formatAll(t), file.format)) push(there, `${t.date}|${t.amount}`, t)
     }
     if (there.size)
-      for (const c of formatPairs(there, (i) => !plans[i])) {
+      for (const c of formatPairs(there, (i) => !plans[i], formatAll)) {
         if (plans[c.i] || used.has(c.tx.id)) continue
         used.add(c.tx.id)
         plans[c.i] = { status: 'elsewhere', row: file.rows[c.i]!, key: keys[c.i]!, tx: c.tx, move: false, other: true }
       }
   }
+
+  if (screen && days.length) screenDoubts(file, accountId, keys, plans, budget, used, deletedKeys, (t) => !locked(t))
 
   // An operation the user deleted (T39): its row stays out – by its key (below); without it, the closest pairs first,
   // each deleted one and each row once, only the bank's booked rows (a later purchase of the same shop comes in):
@@ -672,9 +874,10 @@ export function planImport(
   //   format (by its key) takes its deleted one as well – the row is there, its deleted copy hides no other purchase.
   const deletedOut = new Set<number>()
   const deletedOther = new Set<number>()
-  // Of another bank's CSV also of its own format (drugi przegląd R1, 1 – a row whose cells the bank changed, another key):
-  // only a deleted one whose row the file has not by its key – else a new purchase like it would stay out with it.
-  const fileKeys = file.format === 'csv' ? new Set(keys) : null
+  // Of another bank's CSV and a screenshot also of its own format (drugi przegląd R1, 1 – a row whose cells the bank
+  // changed, a name read otherwise – another key): only a deleted one whose row the file has not by its key – else a new
+  // purchase like it would stay out with it.
+  const fileKeys = measuresOwn(file.format) ? new Set(keys) : null
   const byKeyHere = (d: DeletedRow) => !!fileKeys && !!d.keys?.some((k) => fileKeys.has(k))
   const gone = deletedRows.filter((d) => d.accountId === accountId && (!d.format || (byMeasure(d.format, file.format) && !byKeyHere(d) && covers(d.date))))
   if (gone.length) {
@@ -690,7 +893,7 @@ export function planImport(
         for (const at of goneOn.get(addDays(row.date, d)) ?? []) {
           const del = gone[at]!
           const score = del.format
-            ? (p && !thisFormat) || del.amount !== row.amount || !similarCounterparty(del.name, rowName(row))
+            ? (p && !thisFormat) || del.amount !== row.amount || !alikeNames(del.name, rowName(row), screen || del.format === 'zrzut')
               ? null
               : Math.abs(d)
             : since != null && since <= del.deletedAt
@@ -712,30 +915,8 @@ export function planImport(
     }
   }
 
-  // The other side of a transfer between two accounts of the budget (F10, D87): a row of the transfer's amount here, ±3
-  // days from its side here, joins the transfer – one operation for both sides (a one-sided one of before 1.7.0 becomes
-  // one). No name to compare: the other account's bank names the transfer its own way. The closest days first, a
-  // transfer in one operation before a one-sided one; each side and row once; a row of an operation the user deleted
-  // never.
-  if (budget.waiting.size) {
-    const pairs: Array<{ i: number; tx: Transaction; days: number; side: 'other' | 'legacy' }> = []
-    file.rows.forEach((row, i) => {
-      if (plans[i] || deletedOut.has(i) || deletedKeys.has(keys[i]!)) return
-      // A transfer naming no account (an import before 1.7.0 offered none): only a row the bank calls an own transfer.
-      const own = isOwnTransferRow(row, ctx.ownNames)
-      for (let d = -MATCH_DAYS; d <= MATCH_DAYS; d++)
-        for (const w of budget.waiting.get(addDays(row.date, d)) ?? []) if (w.tx.amount === row.amount && (w.named || own)) pairs.push({ i, tx: w.tx, days: Math.abs(d), side: w.side })
-    })
-    pairs.sort((a, b) => a.days - b.days || Number(a.side === 'legacy') - Number(b.side === 'legacy') || a.i - b.i)
-    for (const c of pairs) {
-      if (plans[c.i] || used.has(c.tx.id) || locked(c.tx)) continue
-      used.add(c.tx.id)
-      plans[c.i] = { status: 'merge', row: file.rows[c.i]!, key: keys[c.i]!, tx: c.tx, side: c.side }
-    }
-  }
-
-  // Operations typed by hand (the evening entries, D26): the same amount within ±3 days, a similar counterparty. A row
-  // looks at the hand-typed ones of ±3 days (W18), in their order still.
+  // Operations typed by hand (the evening entries, D26) – each row looks at the hand-typed ones of ±3 days (W18), in
+  // their order still.
   const nearOf = new Map<string, Transaction[]>()
   const manualNear = (date: string): Transaction[] => {
     if (!budget.manual.size) return []
@@ -747,45 +928,90 @@ export function planImport(
     }
     return near
   }
-  const candidates: Array<{ i: number; tx: Transaction; days: number; named: boolean }> = []
-  file.rows.forEach((row, i) => {
-    if (plans[i] || deletedOut.has(i)) return
-    for (const tx of manualNear(row.date)) {
-      if (tx.amount !== row.amount || locked(tx)) continue
-      const days = Math.abs(daysBetween(tx.date, row.date))
-      if (days > MATCH_DAYS || !similarCounterparty(tx.counterparty, row.counterparty || row.description)) continue
-      candidates.push({ i, tx, days, named: !!counterpartyKey(tx.counterparty) })
+  type Joined = Omit<Extract<RowPlan, { status: 'merge' }>, 'status' | 'row' | 'key' | 'planned'>
+  /**
+   * The rows `open` lets in joined to the operations waiting for them (`side` – to a transfer's other side) – `take` gets
+   * each pair, `asked` whether the possible duplicates only asked about are taken too:
+   * - the other side of a transfer between two accounts of the budget (F10, D87): a row of the transfer's amount here, ±3
+   *   days from its side here, joins the transfer – one operation for both sides (a one-sided one of before 1.7.0 becomes
+   *   one). No name to compare: the other account's bank names the transfer its own way. The closest days first, a
+   *   transfer in one operation before a one-sided one; each side and row once;
+   * - a hand-typed operation: the same amount within ±3 days, a similar counterparty – the closest dates first, a named
+   *   counterparty before an empty one; each side at most once;
+   * - possible duplicates (D77): a hand-typed operation left over, the same amount under another name or a close amount
+   *   under a similar name – the same amount first, then the closest date; each side once. Joined by default when surely
+   *   the same (a similar name; or a card purchase a day apart at most), else only when ticked (ICTTJ: a possible
+   *   duplicate is never taken by itself) – one not joined is still found later by the duplicates panel.
+   */
+  const joinWaiting = (open: (i: number, side: boolean) => boolean, take: (i: number, j: Joined) => void, asked: boolean): void => {
+    if (budget.waiting.size) {
+      const pairs: Array<{ i: number; tx: Transaction; days: number; side: 'other' | 'legacy' }> = []
+      file.rows.forEach((row, i) => {
+        if (!open(i, true)) return
+        // A transfer naming no account (an import before 1.7.0 offered none): only a row the bank calls an own transfer.
+        const own = isOwnTransferRow(row, ctx.ownNames)
+        for (let d = -MATCH_DAYS; d <= MATCH_DAYS; d++)
+          for (const w of budget.waiting.get(addDays(row.date, d)) ?? []) if (w.tx.amount === row.amount && (w.named || own)) pairs.push({ i, tx: w.tx, days: Math.abs(d), side: w.side })
+      })
+      pairs.sort((a, b) => a.days - b.days || Number(a.side === 'legacy') - Number(b.side === 'legacy') || a.i - b.i)
+      for (const c of pairs) {
+        if (!open(c.i, true) || used.has(c.tx.id) || locked(c.tx)) continue
+        used.add(c.tx.id)
+        take(c.i, { tx: c.tx, side: c.side })
+      }
     }
-  })
-  // Closest dates first, a named counterparty before an empty one; each side at most once.
-  candidates.sort((a, b) => a.days - b.days || Number(b.named) - Number(a.named) || a.i - b.i)
-  for (const c of candidates) {
-    if (plans[c.i] || used.has(c.tx.id)) continue
-    used.add(c.tx.id)
-    plans[c.i] = { status: 'merge', row: file.rows[c.i]!, key: keys[c.i]!, tx: c.tx }
-  }
-
-  // Possible duplicates (D77): a hand-typed operation left over, the same amount under another name or a close amount
-  // under a similar name – the same amount first, then the closest date; each side once. Joined by default when
-  // surely the same (a similar name; or a card purchase a day apart at most), else only when ticked (ICTTJ: a possible
-  // duplicate is never taken by itself) – one not joined is still found later by the duplicates panel.
-  const loose: Array<{ i: number; tx: Transaction } & LooseMatch> = []
-  file.rows.forEach((row, i) => {
-    if (plans[i] || deletedOut.has(i)) return
-    const bank = { amount: row.amount, date: row.date, name: row.counterparty || row.description }
-    for (const tx of manualNear(row.date)) {
-      if (used.has(tx.id) || locked(tx)) continue
-      const m = looseMatch(tx, bank)
-      if (m) loose.push({ i, tx, ...m })
+    const candidates: Array<{ i: number; tx: Transaction; days: number; named: boolean }> = []
+    file.rows.forEach((row, i) => {
+      if (!open(i, false)) return
+      for (const tx of manualNear(row.date)) {
+        if (tx.amount !== row.amount || locked(tx)) continue
+        const days = Math.abs(daysBetween(tx.date, row.date))
+        // A screenshot's name read with the recognition's misreadings (T811): „Googie” is the hand-typed „Google”.
+        if (days > MATCH_DAYS || !alikeNames(tx.counterparty, rowName(row), screen)) continue
+        candidates.push({ i, tx, days, named: !!counterpartyKey(tx.counterparty) })
+      }
+    })
+    candidates.sort((a, b) => a.days - b.days || Number(b.named) - Number(a.named) || a.i - b.i)
+    for (const c of candidates) {
+      if (!open(c.i, false) || used.has(c.tx.id)) continue
+      used.add(c.tx.id)
+      take(c.i, { tx: c.tx })
     }
-  })
-  loose.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.strong) - Number(a.strong) || Number(b.similar) - Number(a.similar) || a.days - b.days || a.i - b.i)
-  for (const c of loose) {
-    if (plans[c.i] || used.has(c.tx.id)) continue
-    used.add(c.tx.id)
-    const row = file.rows[c.i]!
-    plans[c.i] = { status: 'merge', row, key: keys[c.i]!, tx: c.tx, loose: c.exact ? 'name' : 'amount', ask: !looseSure(c, row.operation) }
+    const loose: Array<{ i: number; tx: Transaction } & LooseMatch> = []
+    file.rows.forEach((row, i) => {
+      if (!open(i, false)) return
+      const bank = { amount: row.amount, date: row.date, name: row.counterparty || row.description }
+      for (const tx of manualNear(row.date)) {
+        if (used.has(tx.id) || locked(tx)) continue
+        const m = looseMatch(tx, bank, screen)
+        if (m) loose.push({ i, tx, ...m })
+      }
+    })
+    loose.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.strong) - Number(a.strong) || Number(b.similar) - Number(a.similar) || a.days - b.days || a.i - b.i)
+    for (const c of loose) {
+      if (!open(c.i, false) || used.has(c.tx.id)) continue
+      const ask = !looseSure(c, file.rows[c.i]!.operation)
+      if (ask && !asked) continue
+      used.add(c.tx.id)
+      take(c.i, { tx: c.tx, loose: c.exact ? 'name' : 'amount', ...(asked ? { ask } : {}) })
+    }
   }
+  // The rows of no operation yet first (a transfer's side never with a row of an operation the user deleted)…
+  joinWaiting(
+    (i, side) => !plans[i] && !deletedOut.has(i) && !(side && deletedKeys.has(keys[i]!)),
+    (i, j) => (plans[i] = { status: 'merge', row: file.rows[i]!, key: keys[i]!, ...j }),
+    true
+  )
+  // …then the rows maybe in the budget already (T818): what is left that they surely are – joined only when ticked.
+  if (plans.some((p) => p?.status === 'maybe'))
+    joinWaiting(
+      (i) => plans[i]?.status === 'maybe' && !(plans[i] as Extract<Draft, { status: 'maybe' }>).join,
+      (i, j) => {
+        const p = plans[i] as Extract<Draft, { status: 'maybe' }>
+        plans[i] = { ...p, join: { tx: j.tx, ...(j.loose ? { loose: j.loose } : {}), ...(j.side ? { side: j.side } : {}) } }
+      },
+      false
+    )
 
   // The new rows – and the matched hand-typed ones (B36: imported apart, each is decided as the file's row is). The cash
   // is another account than the file's (AP-33): never a transfer onto itself.
@@ -793,7 +1019,8 @@ export function planImport(
   const classifyCtx: ClassifyContext = { ...ctx, accountId, ...(ctx.cash && ctx.cash.id === accountId ? { cash: null } : {}) }
   const classified = file.rows.map((row, i) => {
     if (progress && i % PROGRESS_EVERY === 0) progress(i, file.rows.length)
-    return plans[i] && plans[i]!.status !== 'merge' ? null : classifyRow(row, classifyCtx)
+    const p = plans[i]
+    return p && p.status !== 'merge' && p.status !== 'maybe' ? null : classifyRow(row, classifyCtx)
   })
   shareMerged(classified, file.rows)
   const plannedOf = (i: number): Planned => {
@@ -803,6 +1030,7 @@ export function planImport(
   const rows: RowPlan[] = file.rows.map((row, i) => {
     const p = plans[i]
     if (p?.status === 'merge') return { ...p, planned: plannedOf(i) }
+    if (p?.status === 'maybe') return { ...p, ...plannedOf(i) }
     if (p) return p
     if (deletedKeys.has(keys[i]!) || deletedOut.has(i)) return { status: 'deleted', row, key: keys[i]!, ...(deletedOther.has(i) && !deletedKeys.has(keys[i]!) ? { other: true } : {}), ...plannedOf(i) }
     return { status: 'new', row, key: keys[i]!, ...plannedOf(i) }
@@ -847,7 +1075,7 @@ export function reimportSuspicion(plan: ImportPlan, existing: readonly Transacti
   if (!free.size) return null
   let suspect = 0
   for (const p of plan.rows) {
-    if (!(p.status === 'new' || (p.status === 'deleted' && choices.restoreDeleted[p.key])) || choices.skip[p.key]) continue
+    if (!(p.status === 'new' || (takenBack(p) && !(p.status === 'maybe' && p.join) && choices.restoreDeleted[p.key])) || choices.skip[p.key]) continue
     const k = `${p.row.date}|${p.row.amount}`
     const n = free.get(k) ?? 0
     if (!n) continue
@@ -1001,7 +1229,8 @@ export function importGroups(plan: ImportPlan | null, restored: Readonly<Record<
   if (!plan) return []
   const byGroup = new Map<string, NewRow[]>()
   for (const p of plan.rows) {
-    const row: NewRow | null = p.status === 'new' ? p : p.status === 'deleted' && restored[p.key] ? { ...p, status: 'new' } : null
+    // A row maybe in the budget ticked comes in as new – unless it joins its typed entry (T818).
+    const row: NewRow | null = p.status === 'new' ? p : (p.status === 'deleted' || (p.status === 'maybe' && !p.join)) && restored[p.key] ? { ...p, status: 'new' } : null
     if (!row) continue
     const list = byGroup.get(row.group)
     if (list) list.push(row)
@@ -1207,7 +1436,10 @@ export interface ImportChoices {
   noMerge: Record<string, boolean>
   /** Vanished pending operations (ids) to delete. */
   removeVanished: Record<string, boolean>
-  /** Rows of deleted operations (`RowPlan.key`) to import again. */
+  /**
+   * Rows the plan leaves out (`RowPlan.key`, `takenBack`) to import after all: of deleted operations, and a screenshot's
+   * rows maybe in the budget already (`maybe`, T810 – „to inna operacja”).
+   */
   restoreDeleted: Record<string, boolean>
   /** New rows (`RowPlan.key`) the user leaves out of this import (1.2.1): the next file brings them again. */
   skip: Record<string, boolean>
@@ -1356,9 +1588,23 @@ export const loanKey = (loanId: string): string => `loan:${loanId}`
 /** Whose a part is: its member, or its loan's key (`loanKey`). */
 export const shareWho = (x: Pick<SharePart, 'memberId' | 'loanId'>): string => (x.loanId ? loanKey(x.loanId) : x.memberId)
 
-/** Does the import make a new operation of the row (as `buildImport`): new, brought back, kept apart from a typed entry – not left out. */
+/**
+ * Does the import make a new operation of the row (as `buildImport`): new, brought back, kept apart from a typed entry,
+ * maybe in the budget ticked without a typed entry to join (T818) – not left out.
+ */
 export const createsRow = (p: RowPlan, choices: ImportChoices): boolean =>
-  p.status === 'merge' ? !joins(p, choices) : p.status === 'new' ? !choices.skip[p.key] : p.status === 'deleted' && !!choices.restoreDeleted[p.key] && !choices.skip[p.key]
+  p.status === 'merge'
+    ? !joins(p, choices)
+    : p.status === 'new'
+      ? !choices.skip[p.key]
+      : takenBack(p) && !(p.status === 'maybe' && p.join) && !!choices.restoreDeleted[p.key] && !choices.skip[p.key]
+
+/** A row maybe in the budget the user ticked that joins the typed entry or the transfer's side it surely is (T818): no new operation. */
+export const maybeJoins = (p: RowPlan, choices: Pick<ImportChoices, 'restoreDeleted'>): p is Extract<RowPlan, { status: 'maybe' }> & { join: MaybeJoin } =>
+  p.status === 'maybe' && !!p.join && !!choices.restoreDeleted[p.key]
+
+/** A row the plan leaves out that the user may take after all (`ImportChoices.restoreDeleted`): deleted before, maybe in the budget (T810). */
+export const takenBack = (p: Pick<RowPlan, 'status'>): boolean => p.status === 'deleted' || p.status === 'maybe'
 
 /** A row's decision: its own, its group's (`from` `g:<group>`), its theme's (`t:<theme>`), else the proposal. */
 function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): { c: Choice; from: string | null; own: boolean; group: string; theme: string | undefined } {
@@ -1686,8 +1932,9 @@ export function buildImport(
     category: p.row.category,
     pending: p.row.pending,
     importedAt: opts.now,
-    // Another bank's CSV: told by its key (`csv:`, T461) – no value of `source` an older version would drop.
-    ...(plan.format === 'csv' ? {} : { source: plan.format })
+    // Another bank's CSV and a screenshot: told by their keys (`csv:`, `scr:` – T461, T787) – no value of `source` an
+    // older version would drop.
+    ...(plan.format === 'lista' || plan.format === 'historia' ? { source: plan.format } : {})
   })
   const create: Transaction[] = []
   const update: Transaction[] = []
@@ -1697,6 +1944,17 @@ export function buildImport(
     ...t,
     bank: { ...t.bank!, key, altKeys: [...(t.bank!.altKeys ?? []), t.bank!.key].slice(-20), pending: settled ? false : t.bank!.pending }
   })
+  // A row joined to a typed entry (it takes the bank's data, keeps the user's category, time and notes) or to a transfer's
+  // other side waiting for it (F10: only its row and day change, on the operation itself).
+  const join = (p: RowPlan, to: { tx: Transaction; side?: 'other' | 'legacy' }): void => {
+    if (to.side) {
+      counts.sides++
+      update.push(withOtherSide(realOf(to.tx), plan.accountId, bankOf(p), p.row.date))
+      return
+    }
+    counts.merged++
+    update.push(withBankAmount({ ...to.tx, date: p.row.date, counterparty: to.tx.counterparty || p.row.counterparty, title: to.tx.title || p.row.title, bank: bankOf(p) }, p.row.amount))
+  }
   // A settled row's operation keeps its pending row's key (AF-28): an older file still showing it pending knows it.
   const settledBank = (p: Extract<RowPlan, { status: 'settle' }>): BankRow => ({ ...bankOf(p), altKeys: withKeys(p.tx.bank?.altKeys, [p.tx.bank?.key]) })
   // The copy of the row on another account removed (AF-9): what only it had goes to the operation here.
@@ -1765,29 +2023,22 @@ export function buildImport(
       counts.skipped++
       continue
     }
-    if ((p.status === 'new' || p.status === 'deleted') && choices.skip[p.key]) {
+    // Maybe in the budget already (T810), not ticked: as a known one – nothing written.
+    if (p.status === 'maybe' && !choices.restoreDeleted[p.key]) {
+      counts.known++
+      continue
+    }
+    // Ticked, and the typed entry or the transfer's side it surely is waits (T818): joined to it, as a `merge` row is.
+    if (maybeJoins(p, choices)) {
+      join(p, p.join)
+      continue
+    }
+    if ((p.status === 'new' || takenBack(p)) && choices.skip[p.key]) {
       counts.excluded++
       continue
     }
-    if (p.status === 'merge' && joins(p, choices) && p.side) {
-      counts.sides++
-      update.push(withOtherSide(realOf(p.tx), plan.accountId, bankOf(p), p.row.date))
-      continue
-    }
     if (p.status === 'merge' && joins(p, choices)) {
-      counts.merged++
-      update.push(
-        withBankAmount(
-          {
-            ...p.tx,
-            date: p.row.date,
-            counterparty: p.tx.counterparty || p.row.counterparty,
-            title: p.tx.title || p.row.title,
-            bank: bankOf(p)
-          },
-          p.row.amount
-        )
-      )
+      join(p, p)
       continue
     }
     // A matched hand-typed operation left apart (B36): its row decided as the file's (its group, theme, proposal).

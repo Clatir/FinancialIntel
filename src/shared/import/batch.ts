@@ -363,7 +363,10 @@ export function settingsRedone(s: Settings, batch: ImportBatch): Settings {
   }
   const out = settingsUndone(s, swapped)
   const imp = out.import
-  const log = imp.log[batch.at] ? imp.log : { ...imp.log, [batch.at]: batch.accountId }
+  // Only an import that wrote its entry (its time the account's last import – a bank's file; a screenshot writes none,
+  // T813) gets it back.
+  const wrote = batch.after.lastImport === batch.at
+  const log = !wrote || imp.log[batch.at] ? imp.log : { ...imp.log, [batch.at]: batch.accountId }
   const ownNames = batch.ownName && !imp.ownNames.includes(batch.ownName) ? [...imp.ownNames, batch.ownName] : imp.ownNames
   return log === imp.log && ownNames === imp.ownNames ? out : { ...out, import: { ...imp, log, ownNames } }
 }
