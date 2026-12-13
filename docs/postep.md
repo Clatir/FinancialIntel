@@ -5,6 +5,24 @@ Stan bieżący, kolejka i komunikat przed najbliższą grupą. Zakończone etapy
 grupie albo identyfikatorze). Po wydaniu wpisy grupy przenoś do archiwum – tutaj zostaje stan (≤ 20 KB, sprawdza CI – D103).
 Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarzach (sekcje do 1.15.1 i audyt) prowadzą do archiwum.
 
+## Teraz
+
+- **Wersja:** wydana **1.26.0** (PR #92, 12.12.2026) – import operacji ze zrzutu ekranu (D118) i wykresy 6a (D119);
+  `main` = f9cf3c4. Nic w toku poza usprawnieniami pracy niżej.
+- **Usprawnienia pracy (13.12.2026, D120, T840):** gałąź `claude/usprawnienia-pracy` – wykonawcy globalni
+  (`~/.claude/agents/`) + `.claude/wykonawca.md`, `docs/gotowe.json`, bramka Stop, deny, SessionStart. Do przeglądu
+  i commitu przez sesję główną.
+- **Dalej:** brak zaplanowanej grupy; G6 (CI, bezpieczeństwo, dokumenty) – wpisy niżej, bez wersji, wydanie z następną grupą.
+- **Czeka na użytkownika:**
+  - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, zdjęcia HEIC; wyszukiwanie `journal.json` ICTTJ na OneDrive,
+    tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy.
+  - Układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy) – decyzja.
+  - Z-2, Q13, Q14 po przeglądzie 1.24.0 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie, decyzje T z 05–06.12).
+  - Odbiór zbiorczy 1.15.5–1.19.1 (sekcja „Otwarte”).
+- **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
+
+## Stan szczegółowy (dawny nagłówek pliku)
+
 **Stan (12.12.2026):** wydana **1.26.0** (PR #92): import operacji ze zrzutu ekranu (D118, T778–T819) i wykresy w wyglądzie 6a (D119, T820–T839, z zamkniętego PR #91); wpisy obu grup – archiwum `postep-od-1.15.4.md` (Grep „Grupa 1.26.0”). Do sprawdzenia na prawdziwym iPhonie: rozpoznawanie zrzutu przez `capacitor://`, pamięć, zdjęcia HEIC. Uwagi na później z przeglądów 1.26.0 – we wpisie w archiwum. Wcześniej wydana **1.25.0** (PR #89): bez metafor gry i języka ICT, wygląd 6a, tryb jasny i ciemny (D113–D117, T715–T777); wpis – archiwum (Grep „Grupa 1 – bez metafor”, „Grupa 2 – wygląd 6a”). Do decyzji użytkownika: układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy). **Wcześniej (06.12.2026):** wersja wtedy: **1.24.5**. Wydane i opisane w archiwum: do 1.24.5 (praca autonomiczna
 z 05.12.2026, D108: CI i zasady z RegulatedDay – PR #78, 1.22.0 odporność telefonu, 1.23.0 ekrany iD + iE, 1.24.0
 dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 – bez wersji, wpis i kontrakt niżej. Wpisy starszych grup – archiwum
@@ -22,7 +40,7 @@ tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza 
 
 ## Naprawy po przeglądzie 1.24.0 (06.12.2026, D108, D112) – kolejka
 
-Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy z `.claude/agents/`, gałąź `claude/project-thread-n04q2i`
+Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy (agenci globalni + `.claude/wykonawca.md`), gałąź `claude/project-thread-n04q2i`
 (wymóg środowiska), PR na grupę. Numery z góry: wersje i T – G1 **1.24.1** T620–T629 · G2 **1.24.2** T630–T649 ·
 G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T699 · G6 (z G5 albo bez wersji) T700–T714.
 Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).

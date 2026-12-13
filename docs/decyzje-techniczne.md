@@ -680,3 +680,7 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T836** (1.26.0) Test okna 1100 × 680 (`operations-bulk-menu.spec.ts`) przewija ostatni wiersz na środek listy przed
   prawym klikiem – wieczorem baner przypomnienia spycha go pod stopkę sum (test zależny od pory dnia, czerwony też na `main`); po przewinięciu czeka dwie klatki, bo menu zamyka się na zdarzenie przewinięcia.
 - **T837** (1.26.0) `inFakeTime` w `tests/mobile/phone.test.ts` po wyczerpaniu budżetu daje jeszcze do 20 prawdziwych obrotów pętli (bez przesuwania zegara) – praca poza zegarem (IndexedDB) kończyła się tuż po budżecie na Node 26 w CI; granica czasu testu bez zmian.
+- **T840** (13.12.2026, D120) Bramka Stop uruchamia testy powiązane po nazwie pliku, nie `vitest related`: dla wspólnego
+  modułu w RD `related` brał prawie cały zestaw (6 min 45 s). Najwyżej 3 odbicia bramki na zmianę; bramka jest fail-open
+  (błąd samej bramki nie blokuje sesji). `docs/gotowe.json` – wpis nie znika, jego `test` się nie zmienia, wolno zmienić
+  `passes`; po wydaniu lista trafia do `docs/archiwum/gotowe-<wersja>.json`.
