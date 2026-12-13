@@ -8,10 +8,9 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 ## Teraz
 
 - **Wersja:** wydana **1.26.0** (PR #92, 12.12.2026) – import operacji ze zrzutu ekranu (D118) i wykresy 6a (D119);
-  `main` = f9cf3c4. Nic w toku poza usprawnieniami pracy niżej.
-- **Usprawnienia pracy (13.12.2026, D120, T840):** gałąź `claude/usprawnienia-pracy` – wykonawcy globalni
-  (`~/.claude/agents/`) + `.claude/wykonawca.md`, `docs/gotowe.json`, bramka Stop, deny, SessionStart. Do przeglądu
-  i commitu przez sesję główną.
+  Nic w toku.
+- **Usprawnienia pracy (13.12.2026, D120, T840) – scalone (PR #94):** wykonawcy globalni (`~/.claude/agents/`)
+  + `.claude/wykonawca.md`, `docs/gotowe.json`, bramka Stop, deny, SessionStart.
 - **Dalej:** brak zaplanowanej grupy; G6 (CI, bezpieczeństwo, dokumenty) – wpisy niżej, bez wersji, wydanie z następną grupą.
 - **Czeka na użytkownika:**
   - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, zdjęcia HEIC; wyszukiwanie `journal.json` ICTTJ na OneDrive,
