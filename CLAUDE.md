@@ -19,7 +19,7 @@ i stos, inny wygląd.
   i jedno wydanie na grupę.
 - **Wykonawcy, grupy, jedno CI (D104, wzorzec `Clatir/RegulatedDay`, szczegóły w skillu `etap`):** sesja główna Opus 5.5 ·
   high prowadzi (kontrakt w `docs/postep.md`, przegląd diffu, testy, `/code-review`, git, dokumenty, PR, CI, wydanie);
-  test i kod pisze wykonawca z `.claude/agents/` według kolumny „Wykonawca · przegląd”; pytania grupy z góry; CI tylko
+  test i kod pisze wykonawca (`~/.claude/agents/` + `.claude/wykonawca.md`) według kolumny „Wykonawca · przegląd”; pytania grupy z góry; CI tylko
   na PR i na `main` – jedna runda na grupę.
 - Przed etapem komunikat „Przed etapem N”; po etapie: testy → `/code-review` → commit + push → wpis w `docs/postep.md` →
   tabela postępu → pauza. Szablon, scalanie PR (D71) i wydanie: skill `etap` – wywołaj go **raz na sesję** (przed
@@ -28,6 +28,12 @@ i stos, inny wygląd.
 - Po wznowieniu (limit, nowa sesja, streszczenie) najpierw przeczytaj `docs/postep.md` i kontynuuj od zapisanego miejsca.
 - Gdy specyfikacja milczy: sprawę techniczną rozstrzygnij sam (T-decyzja); zachowanie widoczne dla użytkownika – zapytaj
   z propozycją.
+
+## Wspólne bramki (każdy projekt)
+- **Stop:** zmiany muszą przejść typecheck, lint i testy powiązane; pominięcie raz: `<git-dir>/claude-stop-gate.skip`,
+  wyłączenie: `.claude/gate.json`. **SessionStart** pokazuje stan. **Deny:** force-push, zapis w folderach danych OneDrive.
+- **`docs/gotowe.json`:** „gotowe, gdy” etapu (zmieniasz tylko `passes`; skill `etap`). Wykonawcy: `~/.claude/agents/`
+  + `.claude/wykonawca.md` (D120, T840).
 
 ## Dokumenty i kontekst
 - `docs/specyfikacja.md` (co budujemy), `docs/plan.md` (etapy, „gotowe, gdy”), `docs/postep.md` (stan i kolejka,

@@ -63,11 +63,15 @@ modelu, a stan przenosi `docs/postep.md`.
 - **Sesja główna – Opus 5.5 · high:** kontrakt każdego kroku w sekcji grupy w `docs/postep.md` (typy, sygnatury,
   istniejące funkcje do użycia z `plik:linia`, „gotowe, gdy”, pułapki niżej), przegląd diffu wykonawcy w kodzie, pełne
   testy, `/code-review`, git, dokumenty, CHANGELOG, PR, CI, scalanie i wydanie (zmienia D103 cz. 2 „zamknięcie – Sonnet”).
-- **Test i kod pisze wykonawca** z `.claude/agents/` według kolumny „Wykonawca · przegląd” w tabeli prac (D96):
+- **Test i kod pisze wykonawca** (agenci globalni `~/.claude/agents/wykonawca-*`; specyfika projektu: `.claude/wykonawca.md`) według kolumny „Wykonawca · przegląd” w tabeli prac (D96):
   `wykonawca-opus` (xhigh) – silnik pieniędzy, migracje, synchronizacja, folder danych, telefon, granica ICTTJ, zapis
   rekordów, zmiany zbiorcze pól pieniędzy; kroki „max” z D103 – ten sam wykonawca z `effort: max` w wywołaniu, przegląd
   max w sesji głównej; `wykonawca-sonnet` (high) – ekrany na gotowej logice, interakcje, testy według kontraktu;
   `wykonawca-haiku` (high) – tylko teksty, opisy, listy odbioru, bez kodu funkcji.
+- **`docs/gotowe.json` (D120):** na starcie etapu / grupy sesja główna wpisuje „gotowe, gdy” jako `items`
+  (`id`, `opis`, `test`, `passes: false`; brak testu → `"test": null`). `passes` zmienia na `true` tylko sesja albo
+  wykonawca po wyniku testu z tej sesji; wpisów nie usuwa się, testów nie zmienia. Po wydaniu lista trafia do
+  `docs/archiwum/gotowe-<wersja>.json`, w pliku zostaje `"items": []`. Bramka Stop pilnuje tych zasad.
 - Kroki niezależne – równolegle (najwyżej 4–5 naraz), każdy we własnym drzewie (`isolation: "worktree"`); zależne – po
   scaleniu poprzednich do gałęzi grupy. Numery T przydzielaj z góry. **Równoległe gałęzie i sesje (RD):** zakresy T
   i numery wersji każdej z nich z góry w `docs/postep.md` (inaczej dwa PR-y biorą te same T i tę samą wersję); przed
@@ -80,8 +84,9 @@ modelu, a stan przenosi `docs/postep.md`.
   `claude/<wersja>-<opis>` nie uruchamiają CI (bez `[skip ci]`). PR otwierasz na końcu grupy, po wersji i CHANGELOG –
   każdy push do otwartego PR to nowa runda, więc poprawki po CI zbieraj w jeden push. Scalanie według D71.
 - **Pułapki (z TJ, 15.11.2026):**
-  - agent z nowego pliku w `.claude/agents/` widać dopiero w nowej sesji – do tego czasu `general-purpose` z `model`
-    i `effort` z pliku wykonawcy i poleceniem „przeczytaj `.claude/agents/wykonawca-<x>.md` i postępuj według niego”;
+  - agent z nowego pliku w `~/.claude/agents/` widać dopiero w nowej sesji – do tego czasu `general-purpose` z `model`
+    i `effort` z pliku wykonawcy i poleceniem „przeczytaj `~/.claude/agents/wykonawca-<x>.md` i `.claude/wykonawca.md`
+    i postępuj według nich”;
   - drzewo wykonawcy nie startuje od gałęzi grupy – w poleceniu `git fetch origin && git merge --ff-only
     origin/<gałąź grupy>` i oczekiwany hash HEAD (gałąź grupy wypchnięta przed startem wykonawcy);
   - drzewo nie ma `node_modules` – łącze przez PowerShell: `New-Item -ItemType Junction -Path node_modules -Target

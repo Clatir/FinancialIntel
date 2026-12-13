@@ -580,3 +580,9 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   seria główna w akcencie, porównanie w szarości, napisy w px, bez lightweight-charts. Krzywa majątku – pole spadku od
   szczytu, kropki nowych szczytów i podpis największego spadku zamiast listy zdarzeń; prognoza wieloletnia miesięcznie ze
   znacznikami zakupów celów; mapa „Kiedy wydajesz” na telefonie w porach dnia. Bez przełącznika „bez zakupów celów”. (1.26.0.)
+- **D120** (13.12.2026, użytkownik: cztery usprawnienia pracy, wspólne dla wszystkich projektów) (1) Konfiguracja
+  `~/.claude` (agenci, hooki, ustawienia, reguły) w prywatnym repozytorium GitHub; (2) bramka Stop – zmieniony kod musi
+  przejść typecheck, lint i testy powiązane, zanim sesja się zakończy; (3) deny w ustawieniach: force-push oraz zapis
+  w folderach danych OneDrive (FI, ICTTJ); (4) `docs/gotowe.json` – lista „gotowe, gdy” etapu, w której zmieniamy tylko
+  `passes`. Wykonawcy są globalni (`~/.claude/agents/`), a specyfika FI w `.claude/wykonawca.md`; `## Teraz` na górze
+  `docs/postep.md` pokazuje stan na starcie sesji.
