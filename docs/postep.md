@@ -13,7 +13,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
   + `.claude/wykonawca.md`, `docs/gotowe.json`, bramka Stop, deny, SessionStart.
 - **Profil decyzyjny (17.12.2026, D121, T841):** skill `profil-decyzji` (kopia z `Clatir/claude-config`, suma w
   `check-context`), `.claude/profil-projektu.md` – gałąź `claude/peaceful-gauss-hnroyy`, PR do `main` (bez wersji).
-  Następne numery: D122, T842.
+  Następne numery: D122, T843 (T842 – E2E „Kiedy wydajesz” bez zależności od dnia tygodnia).
 - **Dalej:** brak zaplanowanej grupy; G6 (CI, bezpieczeństwo, dokumenty) – wpisy niżej, bez wersji, wydanie z następną grupą.
 - **Czeka na użytkownika:**
   - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, zdjęcia HEIC; wyszukiwanie `journal.json` ICTTJ na OneDrive,
