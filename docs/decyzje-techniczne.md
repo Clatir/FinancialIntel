@@ -684,3 +684,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   modułu w RD `related` brał prawie cały zestaw (6 min 45 s). Najwyżej 3 odbicia bramki na zmianę; bramka jest fail-open
   (błąd samej bramki nie blokuje sesji). `docs/gotowe.json` – wpis nie znika, jego `test` się nie zmienia, wolno zmienić
   `passes`; po wydaniu lista trafia do `docs/archiwum/gotowe-<wersja>.json`.
+- **T841** (17.12.2026, D121) Źródło profilu w prywatnym `Clatir/claude-config` (`skills/profil-decyzji/`), kopia
+  w `.claude/skills/profil-decyzji/` z sumą `SHA256` (SHA-256 tekstu z LF). `scripts/profile-sum.mjs` (czyste funkcje,
+  test `tests/unit/profile-sum.test.ts`) sprawdza zgodność kopii w `scripts/check-context.mjs` (CI); skill ma limit pliku
+  reguł. Część FI (strefy, reguły FI-1…FI-5, dziennik korekt, liczniki) – `.claude/profil-projektu.md`, bo sesja
+  w chmurze nie widzi `~/.claude`. Szczegóły pieniędzy tylko w części FI, wspólny skill cytuje same identyfikatory.

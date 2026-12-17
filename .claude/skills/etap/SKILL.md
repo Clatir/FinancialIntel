@@ -30,7 +30,10 @@ modelu, a stan przenosi `docs/postep.md`.
 
 ## Przed etapem N – komunikat (zapisz go też w `docs/postep.md`)
 1. **Co trzeba wiedzieć** – zakres etapu, stan poprzednich, rzeczy otwarte.
-2. **Co użytkownik musi powiedzieć** – pytania z propozycją, odbiór poprzedniego etapu.
+2. **Co użytkownik musi powiedzieć** – tylko pytania klasy (c) skilla `profil-decyzji` (D121), jedną klikalną serią
+   z rekomendacją (brak odpowiedzi = rekomendacja), pod nią „Rozstrzygam sam według profilu” (co · wybór · reguła);
+   lista „Do przejrzenia” poprzedniej grupy (bez odpowiedzi → „zostaw”, `.claude/profil-projektu.md` „Zapis”); odbiór
+   poprzedniego etapu.
 3. **Co trzeba dodać / przygotować** – pliki, klucze, ustawienia, testy po stronie użytkownika.
 4. **Model, thinking, szacunek czasu** – tabela prac jak wyżej.
 
@@ -47,7 +50,7 @@ modelu, a stan przenosi `docs/postep.md`.
    bez testu) → „Uwagi na później” we wpisie w `docs/postep.md`. Z przeglądu nie wchodzi zmiana zachowania widocznego dla
    użytkownika bez pytania.
 3. Commit + push (gałąź `claude/<wersja>-<krótki-opis>`).
-4. Wpis w `docs/postep.md` (cały plik ≤ 20 KB – D103): zakres, decyzje (D… / T…), testy, czas faktyczny, rzeczy otwarte,
+4. Wpis w `docs/postep.md` (cały plik ≤ 20 KB – D103): zakres, decyzje (D… / T…; według profilu także w „Do przejrzenia”), testy, czas faktyczny, rzeczy otwarte,
    „Uwagi na później”. **Wiersz „Przegląd” (pomiar jakości, D107, T565)** – każda runda osobno:
    `R1 high (całość main...HEAD): 3 uwagi – high 1 · medium 1 · low 1; poprawione 2, na później 1`, `R2 high (poprawki):
    0 uwag` (wagi w nazwach `/code-review`: critical / high / medium / low / nit albo important / pre_existing / nit);
@@ -57,7 +60,8 @@ modelu, a stan przenosi `docs/postep.md`.
    `.claude/rules/<moduł>.md`; zmiany dla użytkownika → `CHANGELOG.md`. Do CLAUDE.md nie dopisuj map kodu.
 5. Zaktualizowana tabela postępu (etap / grupa, model i thinking z górką, szacowany czas, stan).
 6. Pauza – użytkownik zmienia model / thinking. Bez komendy nie zaczynaj kolejnego etapu ani grupy (D67). W grupie
-   (ciągu) pauza dopiero na jej końcu albo przy pytaniu o zachowanie widoczne dla użytkownika (D104).
+   (ciągu) pauza dopiero na jej końcu albo przy nowym pytaniu klasy (c) (D104, D121; użytkownik nieobecny –
+   rekomendacja z zapisem jak w klasie b, bez pauzy).
 
 ## Wykonawcy, grupy, jedno CI (D104, wzorzec `Clatir/RegulatedDay` D317, D349, D351, D354, D413)
 - **Sesja główna – Opus 5.5 · high:** kontrakt każdego kroku w sekcji grupy w `docs/postep.md` (typy, sygnatury,
@@ -76,10 +80,10 @@ modelu, a stan przenosi `docs/postep.md`.
   scaleniu poprzednich do gałęzi grupy. Numery T przydzielaj z góry. **Równoległe gałęzie i sesje (RD):** zakresy T
   i numery wersji każdej z nich z góry w `docs/postep.md` (inaczej dwa PR-y biorą te same T i tę samą wersję); przed
   PR scal `main` do gałęzi grupy. Poprawki po przeglądzie wracają do tego samego
-  wykonawcy (SendMessage – jego kontekst zostaje). Pytania wykonawcy o zachowanie widoczne dla użytkownika – do
-  użytkownika; techniczne rozstrzyga sesja główna (T-decyzja).
-- **Grupa = ciąg (D67, D104):** komunikat „Przed etapem” i pytania o wygląd całej grupy z góry; kroki bez pauzy; pauza
-  na końcu albo przy nowym pytaniu o zachowanie widoczne dla użytkownika.
+  wykonawcy (SendMessage – jego kontekst zostaje). Pytania wykonawcy o zachowanie widoczne – sesja główna
+  klasyfikuje według profilu: (b) rozstrzyga i zapisuje, (c) – do użytkownika; techniczne – T-decyzja.
+- **Grupa = ciąg (D67, D104):** komunikat „Przed etapem” i pytania klasy (c) całej grupy z góry; kroki bez pauzy;
+  pauza na końcu albo przy nowym pytaniu klasy (c).
 - **Jedno CI na grupę (T531):** `ci.yml` rusza tylko na PR, pushu do `main` i ręcznie – commity kroków na gałęzi grupy
   `claude/<wersja>-<opis>` nie uruchamiają CI (bez `[skip ci]`). PR otwierasz na końcu grupy, po wersji i CHANGELOG –
   każdy push do otwartego PR to nowa runda, więc poprawki po CI zbieraj w jeden push. Scalanie według D71.
@@ -103,6 +107,8 @@ modelu, a stan przenosi `docs/postep.md`.
     (pliki, linie, istniejące funkcje) skraca pracę najbardziej; każdy wykonawca wczytuje pełny CLAUDE.md.
 
 ## PR, scalanie (D71), wydanie
+- Po wydaniu grupy (i w raporcie po nieobecności) pokaż listę „Do przejrzenia” z `docs/postep.md` (profil, rozdz. 7):
+  „zostaw wszystko” albo wskazanie pozycji do zmiany; korekty → dziennik w `.claude/profil-projektu.md`.
 - Nowa wersja: `package.json` + sekcja w `CHANGELOG.md` (CI sprawdza `scripts/release-notes.mjs`); jedna wersja i jedna
   sekcja na grupę, PR otwierany po nich (T531).
 - PR grupy scalam sam, gdy CI jest zielone (job „Wynik CI i wydanie” – werdykt wszystkich jobów: Linux, Windows,

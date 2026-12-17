@@ -11,14 +11,31 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
   Nic w toku.
 - **Usprawnienia pracy (13.12.2026, D120, T840) – scalone (PR #94):** wykonawcy globalni (`~/.claude/agents/`)
   + `.claude/wykonawca.md`, `docs/gotowe.json`, bramka Stop, deny, SessionStart.
+- **Profil decyzyjny (17.12.2026, D121, T841):** skill `profil-decyzji` (kopia z `Clatir/claude-config`, suma w
+  `check-context`), `.claude/profil-projektu.md` – gałąź `claude/peaceful-gauss-hnroyy`, PR do `main` (bez wersji).
+  Następne numery: D122, T842.
 - **Dalej:** brak zaplanowanej grupy; G6 (CI, bezpieczeństwo, dokumenty) – wpisy niżej, bez wersji, wydanie z następną grupą.
 - **Czeka na użytkownika:**
   - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, zdjęcia HEIC; wyszukiwanie `journal.json` ICTTJ na OneDrive,
     tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy.
   - Układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy) – decyzja.
-  - Z-2, Q13, Q14 po przeglądzie 1.24.0 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie, decyzje T z 05–06.12).
+  - Z-2 i Q14 po przeglądzie 1.24.0 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie); Q13 – w „Do przejrzenia”.
   - Odbiór zbiorczy 1.15.5–1.19.1 (sekcja „Otwarte”).
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
+
+## Do przejrzenia (profil decyzji, D121)
+Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej grupy → „zostaw” (zapis według
+`.claude/profil-projektu.md` „Zapis”), poza pozycjami **jawna odpowiedź** – te czekają. Zmiana pozycji = nowa decyzja D
+i wpis w dzienniku korekt.
+1. **Q13 – jawna odpowiedź:** T z 05–06.12 zmieniające zachowanie widoczne (lista: `docs/przeglad-1.24.0/obszary/Z.md`,
+   „Zadanie 2”, „Do potwierdzenia”) – zwłaszcza T603 (dokowanie z ostatniej migawki, gdy folder ICTTJ zniknął), T580
+   (dotknięcie obok arkusza nie zamyka), T582 („×” zachowuje szkic), T589 / T617, T606, T607.
+2. **D109 IP15 – jawna odpowiedź:** założenie, że folder danych ICTTJ jest na OneDrive (telefon szuka `journal.json`).
+3. D109 IP21, IP24 – bez kreatora startu na telefonie; zapisy w tle z telefonu z kontrolą konfliktu.
+4. D112 Q1–Q12 (przegląd 1.24.0) – kopia konfliktu zamiast cichego powrotu, zbiorcza zmiana rodzaju z licznikiem
+   pominiętych, „najpierw oddokuj”, boje roczne w prognozie, duplikaty między kontami, zatrzymanie importu > 50 % par,
+   telefon: przycisk „» kopiuj”, pasek zmian zbiorczych, skróty ukryte, „Pobierz ponownie”, „Przyjęte koszty” = 0 zł,
+   jedna liczba meldunków.
 
 ## Stan szczegółowy (dawny nagłówek pliku)
 

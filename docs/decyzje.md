@@ -586,3 +586,14 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   w folderach danych OneDrive (FI, ICTTJ); (4) `docs/gotowe.json` – lista „gotowe, gdy” etapu, w której zmieniamy tylko
   `passes`. Wykonawcy są globalni (`~/.claude/agents/`), a specyfika FI w `.claude/wykonawca.md`; `## Teraz` na górze
   `docs/postep.md` pokazuje stan na starcie sesji.
+- **D121** (17.12.2026, użytkownik: „Wdróż wg rekomendacji” po dochodzeniu w RD, FI i ICTTJ) Profil decyzyjny na stałe,
+  wspólny dla trzech projektów (skill `profil-decyzji`, część FI w `.claude/profil-projektu.md`). Sprawę widoczną, która
+  przechodzi test profilu (poza strefami „zawsze pytaj”, z reguły R… z ≥ 2 precedensami, cofnięcie jedną zmianą,
+  forma – nie znaczenie, reguły nie ciągną w dwie strony), Claude rozstrzyga sam także przy obecności użytkownika,
+  z dopiskiem „wg profilu R… – do przejrzenia” i pozycją w `docs/postep.md` „Do przejrzenia”; po grupie lista do
+  przejrzenia, bez odpowiedzi do startu następnej grupy → „zostaw” (poza pozycjami wymagającymi jawnej odpowiedzi:
+  pieniądze przesuwane bez udziału użytkownika, uwagi przeglądu, fakty o kontach – np. Q13, D109 IP15). Pytania tylko
+  o resztę, jedną klikalną serią; brak odpowiedzi = rekomendacja. Uczenie: dziennik korekt; dwie zmiany w 10 decyzjach
+  obszaru → obszar wraca do pytań; próba – trzy grupy, potem podsumowanie liczników. Zastępuje część D108 o pytaniach
+  („według rekomendacji” – teraz na stałe, według profilu) i zdanie CLAUDE.md „zachowanie widoczne – zapytaj
+  z propozycją”. Nie zmienia D67 (bez komendy nie zaczynam etapu ani grupy), D103 (rundy przeglądu) ani zasad wydań.
