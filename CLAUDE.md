@@ -26,8 +26,8 @@ i stos, inny wygląd.
   pierwszym etapem; po streszczeniu kontekstu – znowu, D107).
 - **`/clear` po każdym scalonym PR:** powiedz wprost, że można (wszystko wypchnięte, `docs/postep.md` mówi, co dalej).
 - Po wznowieniu (limit, nowa sesja, streszczenie) najpierw przeczytaj `docs/postep.md` i kontynuuj od zapisanego miejsca.
-- Gdy specyfikacja milczy: sprawę techniczną rozstrzygnij sam (T-decyzja); zachowanie widoczne dla użytkownika – zapytaj
-  z propozycją.
+- Gdy specyfikacja milczy: technika – T-decyzja; zachowanie widoczne – skill `profil-decyzji` (D121; część FI:
+  `.claude/profil-projektu.md`).
 
 ## Wspólne bramki (każdy projekt)
 - **Stop:** zmiany muszą przejść typecheck, lint i testy powiązane; pominięcie raz: `<git-dir>/claude-stop-gate.skip`,

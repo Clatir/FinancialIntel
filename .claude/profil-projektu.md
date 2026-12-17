@@ -1,0 +1,47 @@
+# Profil decyzji – część Financial Intel
+
+Uzupełnia skill `profil-decyzji` (wspólny dla RD, FI i ICTTJ; D121).
+
+## Zapis
+- Decyzja według profilu (klasa b) → `docs/decyzje.md`, wpis `- **D…** (data, wg profilu R… (precedensy) – do
+  przejrzenia) treść` (zastępuje dawne „według rekomendacji – D108, do potwierdzenia w raporcie”).
+- Ta sama pozycja w `docs/postep.md`, sekcja `## Do przejrzenia`. Po „zostaw” (jawnie albo bez odpowiedzi do startu
+  następnej grupy) dopisek zmienia się na „wg profilu R… – zostawione <data>”, pozycja wypada z listy. Zaległe grupy
+  sprzed D121 – zamiast zmiany wpisów jedna T-decyzja z listą zostawionych grup.
+
+## Strefy „zawsze pytaj” – dodatkowe w FI
+- Silnik pieniędzy: warstwy i ich kolejność, przesuwanie pieniędzy między warstwami, dokowanie, rozliczenia
+  z domownikami i wpłaty osób trzecich, zwroty, plan miesiąca – każda zmiana znaczenia, kwoty domyślnej albo kolejności
+  (D83, D100, D103).
+- Granica ICTTJ: co FI czyta z folderu ICTTJ i jak to dopasowuje; konto maklerskie XTB jest poza FI (D5, D54).
+- Rozpoznawanie operacji, które zmienia rodzaj albo kategorię już zapisanych operacji.
+
+## Reguły tylko FI
+- **FI-1** Zwykłe nazwy pojęć (bufor płynności, fundusz awaryjny, budżet miesiąca, stałe koszty) – bez metafor gry
+  i bez języka ICT (D113, D117); nowa nazwa z tego słownika.
+- **FI-2** Wygląd 6a: zielony akcent, menu boczne, bez cieni i gradientów (D116); wykresy własne SVG w stylu „Jedna
+  zieleń” (D119).
+- **FI-3** Kwoty w groszach, tylko PLN; waluta obca tylko informacyjnie (CLAUDE.md „Dane”, T492).
+- **FI-4** Gotówka to konto „Gotówka”: bankomat = przelew, zakupy gotówką = wydatki z tego konta (D100 (1)).
+- **FI-5** Zbiorcza zmiana pieniędzy zawsze z podglądem skutku i „Cofnij” (D106 (3)) – R2 w FI.
+
+## Jawna odpowiedź wymagana
+- Ponad wspólne (rozdz. 7 skilla): każda decyzja, która przesuwa pieniądze bez udziału użytkownika albo dokuje na
+  podstawie niepełnych danych (wzór: T603 – dokowanie z ostatniej migawki, gdy folder ICTTJ zniknął); fakty
+  o kontach i folderach użytkownika (wzór: D109 IP15).
+
+## Dziennik korekt (rozdz. 8 skilla)
+| Data | Obszar | Reguła | Co wybrał użytkownik | Wniosek |
+|---|---|---|---|---|
+
+## Liczniki obszarów (ostatnie 10 decyzji klasy b)
+| Obszar | Decyzje (b) | Zmienione | Stan |
+|---|---|---|---|
+| Operacje, import, rozpoznanie | 0 | 0 | (b), zmiana zapisanych – strefa FI |
+| Ekrany i nawigacja komputera | 0 | 0 | (b), warianty – strefa 4 |
+| Telefon | 0 | 0 | (b) |
+| Wykresy i analizy | 0 | 0 | (b) |
+| Synchronizacja i folder danych | 0 | 0 | (b), trudne do cofnięcia – strefa 10 |
+| Silnik pieniędzy | – | – | pytaj (strefa FI) |
+
+Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników.

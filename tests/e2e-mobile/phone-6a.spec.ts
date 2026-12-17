@@ -255,7 +255,9 @@ test('W2 wykresów 6a: Kiedy wydajesz – pory dnia × 7 dni (komórki 44 pt wys
   const ops = page.getByTestId('intel-killzone-ops')
   await expect(ops).toHaveAttribute('data-cell', `${day}:15-17`)
   await expect(ops).toContainText('15:00–18:00')
-  await expect(page.getByTestId('intel-killzone-op').first()).toContainText('Biedronka')
+  // The cell lists the largest first; the seed's Allegro (180 zł, 16:20, three days back) ties with Biedronka on the weekday
+  // three days back (a Monday when the test runs on a Thursday) – so Biedronka is in the list, not necessarily first.
+  await expect(page.getByTestId('intel-killzone-op').filter({ hasText: 'Biedronka' }).first()).toBeVisible()
   await expect(page.getByTestId('killzone-selected')).toHaveCount(1)
   await expect(page.getByTestId('intel-killzones-top')).toContainText('najwięcej:')
 
