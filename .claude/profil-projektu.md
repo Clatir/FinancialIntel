@@ -28,7 +28,7 @@ Uzupełnia skill `profil-decyzji` (wspólny dla RD, FI i ICTTJ; D121).
 ## Jawna odpowiedź wymagana
 - Ponad wspólne (rozdz. 7 skilla): każda decyzja, która przesuwa pieniądze bez udziału użytkownika albo dokuje na
   podstawie niepełnych danych (wzór: T603 – dokowanie z ostatniej migawki, gdy folder ICTTJ zniknął); fakty
-  o kontach i folderach użytkownika (wzór: D109 IP15).
+  o kontach i folderach użytkownika (wzór: D109 IP15). Oba wzory potwierdzone 17.12.2026 – D122.
 
 ## Dziennik korekt (rozdz. 8 skilla)
 | Data | Obszar | Reguła | Co wybrał użytkownik | Wniosek |

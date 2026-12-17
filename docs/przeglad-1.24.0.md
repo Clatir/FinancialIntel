@@ -141,8 +141,8 @@ rekomendacje i zapisuje je jako D „do potwierdzenia”; inaczej – pyta przed
 | Q10 | T-4: komunikat „kopia zniknęła” z reguły `telefon-sync.md:31` – nie ma go w kodzie | Dodać komunikat z przyciskiem „Pobierz ponownie”. |
 | Q11 | E1-6: „Przyjęte koszty” = 0 zł | Traktować 0 jak brak (jak kreator). |
 | Q12 | X-4…X-9: liczba meldunków (10 / 9 / 9), stałe nagłówki, kontrast `text-dim` 2,7 : 1, tabele Wywiadu od najnowszego miesiąca, opisy wykresów 9 px | Jedna liczba meldunków z jednego źródła; kontrast ≥ 4,5 : 1 dla tekstu z instrukcją; tabele przewinięte do najnowszego; nagłówki zwijane przy przewijaniu. |
-| Q13 | Decyzje T z 05–06.12 przyjęte bez pytania (lista w `obszary/Z.md`, „Zadanie 2”) – zwłaszcza **T603** (dokowanie z ostatniej migawki, gdy folder ICTTJ zniknął), T580 (dotknięcie obok arkusza nie zamyka), T582 („×” zachowuje szkic), T606, T607, T589 / T617 | Pokazać użytkownikowi jako jedną listę do potwierdzenia; T582 przemyśleć razem z U-1 (zachowany szkic jest źródłem błędu). |
-| Q14 | D109 IP15: założenie „folder ICTTJ leży na OneDrive” – nadal niepotwierdzone | Potwierdzić na iPhonie razem z Z-2. |
+| Q13 | Decyzje T z 05–06.12 przyjęte bez pytania (lista w `obszary/Z.md`, „Zadanie 2”) – zwłaszcza **T603** (dokowanie z ostatniej migawki, gdy folder ICTTJ zniknął), T580 (dotknięcie obok arkusza nie zamyka), T582 („×” zachowuje szkic), T606, T607, T589 / T617 | Pokazać użytkownikowi jako jedną listę do potwierdzenia; T582 przemyśleć razem z U-1 (zachowany szkic jest źródłem błędu). **17.12.2026: potwierdzone – D122.** |
+| Q14 | D109 IP15: założenie „folder ICTTJ leży na OneDrive” – nadal niepotwierdzone | Potwierdzić na iPhonie razem z Z-2. **17.12.2026: położenie potwierdzone (D122); sprawdzenie na iPhonie z Z-2.** |
 
 ## Minor i nit (bez weryfikacji, chyba że zaznaczono)
 

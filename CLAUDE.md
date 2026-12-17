@@ -112,6 +112,6 @@ node scripts/check-context.mjs   # limity CLAUDE.md, postępu, rejestrów decyzj
   i zapisy w tle; D108–D110), przegląd całości po 1.24.0 i naprawy G1–G6 (1.24.1–1.24.5, G6 bez wersji; D112). Lista z zakresem:
   archiwa (sekcje „Etapy”, „Kolejka prac”).
 - Otwarte: odbiór zbiorczy 1.15.5–1.19.1 (maszyna wirtualna,
-  sesje „Ty”) i pytania do użytkownika po przeglądzie 1.24.0 (Z-2, Q13, Q14) – stan w `docs/postep.md`.
+  sesje „Ty”) i pytania do użytkownika po przeglądzie 1.24.0 (Z-2, Q14) – stan w `docs/postep.md`.
 - Odrzucone (D88): F32 flota rezerwowa, F38 paragony i gwarancje, F39 ulgi PIT-37 / PIT-36, F41 skrót iOS zapisujący plik
   (wpisy z telefonu zastąpiła aplikacja – D92), F43 archiwizacja starych lat.
