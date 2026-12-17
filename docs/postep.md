@@ -13,13 +13,15 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
   + `.claude/wykonawca.md`, `docs/gotowe.json`, bramka Stop, deny, SessionStart.
 - **Profil decyzyjny (17.12.2026, D121, T841):** skill `profil-decyzji` (kopia z `Clatir/claude-config`, suma w
   `check-context`), `.claude/profil-projektu.md` – gałąź `claude/peaceful-gauss-hnroyy`, PR do `main` (bez wersji).
-  Następne numery: D122, T843 (T842 – E2E „Kiedy wydajesz” bez zależności od dnia tygodnia).
+  Następne numery: D123, T843 (T842 – E2E „Kiedy wydajesz” bez zależności od dnia tygodnia). Q13 i D109 IP15
+  potwierdzone 17.12 (D122).
 - **Dalej:** brak zaplanowanej grupy; G6 (CI, bezpieczeństwo, dokumenty) – wpisy niżej, bez wersji, wydanie z następną grupą.
 - **Czeka na użytkownika:**
   - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, zdjęcia HEIC; wyszukiwanie `journal.json` ICTTJ na OneDrive,
     tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy.
   - Układ okna 1024 px (lista Operacji obok edytora ok. 370 px, Sankey skraca nazwy) – decyzja.
-  - Z-2 i Q14 po przeglądzie 1.24.0 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie); Q13 – w „Do przejrzenia”.
+  - Z-2 i Q14 po przeglądzie 1.24.0 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie – położenie potwierdzone,
+    D122).
   - Odbiór zbiorczy 1.15.5–1.19.1 (sekcja „Otwarte”).
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
@@ -27,15 +29,13 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej grupy → „zostaw” (zapis według
 `.claude/profil-projektu.md` „Zapis”), poza pozycjami **jawna odpowiedź** – te czekają. Zmiana pozycji = nowa decyzja D
 i wpis w dzienniku korekt.
-1. **Q13 – jawna odpowiedź:** T z 05–06.12 zmieniające zachowanie widoczne (lista: `docs/przeglad-1.24.0/obszary/Z.md`,
-   „Zadanie 2”, „Do potwierdzenia”) – zwłaszcza T603 (dokowanie z ostatniej migawki, gdy folder ICTTJ zniknął), T580
-   (dotknięcie obok arkusza nie zamyka), T582 („×” zachowuje szkic), T589 / T617, T606, T607.
-2. **D109 IP15 – jawna odpowiedź:** założenie, że folder danych ICTTJ jest na OneDrive (telefon szuka `journal.json`).
-3. D109 IP21, IP24 – bez kreatora startu na telefonie; zapisy w tle z telefonu z kontrolą konfliktu.
-4. D112 Q1–Q12 (przegląd 1.24.0) – kopia konfliktu zamiast cichego powrotu, zbiorcza zmiana rodzaju z licznikiem
+1. D109 IP21, IP24 – bez kreatora startu na telefonie; zapisy w tle z telefonu z kontrolą konfliktu.
+2. D112 Q1–Q12 (przegląd 1.24.0) – kopia konfliktu zamiast cichego powrotu, zbiorcza zmiana rodzaju z licznikiem
    pominiętych, „najpierw oddokuj”, boje roczne w prognozie, duplikaty między kontami, zatrzymanie importu > 50 % par,
    telefon: przycisk „» kopiuj”, pasek zmian zbiorczych, skróty ukryte, „Pobierz ponownie”, „Przyjęte koszty” = 0 zł,
    jedna liczba meldunków.
+
+Zostawione: 17.12.2026 – Q13 i D109 IP15 (jawna odpowiedź, zgodnie z rekomendacją) – D122.
 
 ## Stan szczegółowy (dawny nagłówek pliku)
 
@@ -52,14 +52,14 @@ tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza 
   (priorytety, pytania z rekomendacją, podział napraw G1–G6, założenia), szczegóły w `docs/przeglad-1.24.0/`.
 - Wynik po weryfikacji: critical 1 (U-1 – Enter na telefonie zapisuje ukryty szkic szybkiego wpisu), high 3 (E3-1 kurs
   gubi boje wpływów, E2-1 cofnięcie „Rozliczenia od” gubi dług domownika, U-2 „»” w Planie kampanii na telefonie), medium 23.
-- **Następny krok:** G6 (CI, bezpieczeństwo, dokumenty); po nim sprawy dla użytkownika – Z-2, Q13, Q14.
+- **Następny krok:** G6 (CI, bezpieczeństwo, dokumenty); po nim sprawy dla użytkownika – Z-2, Q14 (Q13 – D122).
 
 ## Naprawy po przeglądzie 1.24.0 (06.12.2026, D108, D112) – kolejka
 
 Orkiestrator Opus 5.5 · high (sesja główna), wykonawcy (agenci globalni + `.claude/wykonawca.md`), gałąź `claude/project-thread-n04q2i`
 (wymóg środowiska), PR na grupę. Numery z góry: wersje i T – G1 **1.24.1** T620–T629 · G2 **1.24.2** T630–T649 ·
 G3 **1.24.3** T650–T664 · G4 **1.24.4** T665–T679 · G5 **1.24.5** T680–T699 · G6 (z G5 albo bez wersji) T700–T714.
-Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12).
+Do użytkownika na koniec: Z-2 i Q14 (skrypt na prawdziwym OneDrive, folder ICTTJ na iPhonie), Q13 (decyzje T z 05–06.12 – potwierdzone, D122).
 
 Wpisy i kontrakty G1–G5 (1.24.1–1.24.5 – wydane): `docs/archiwum/postep-od-1.15.4.md`.
 

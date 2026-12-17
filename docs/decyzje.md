@@ -519,7 +519,7 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   z `Clatir/RegulatedDay`. Znosi D98 (iD i iE wznowione) i D67 na czas tej pracy (grupy idą jedna po drugiej bez
   komendy; zachowanie widoczne – według rekomendacji, zapisane w raporcie).
 - **D109** (05.12.2026, według rekomendacji – D108) Pytania przed iD / iE: IP15 – folder danych ICTTJ jest na OneDrive
-  (założenie, do potwierdzenia w raporcie): telefon wykrywa go sam (`journal.json`) i tylko czyta `payouts/**`
+  (założenie, do potwierdzenia w raporcie; potwierdzone 17.12.2026 – D122): telefon wykrywa go sam (`journal.json`) i tylko czyta `payouts/**`
   i `forecasts/*.json`; bez folderu dokowanie zostaje na komputerze. IP21 – bez kreatora startu na telefonie (start
   budżetu na komputerze). IP24 – zapisy w tle z telefonu tak (z tą samą kontrolą konfliktu co komputer).
 - **D110** (05.12.2026) Lekcje z przeglądu telefonu RegulatedDay (RD przeniósł `src/mobile` z FI): przed nowymi ekranami
@@ -597,3 +597,10 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   obszaru → obszar wraca do pytań; próba – trzy grupy, potem podsumowanie liczników. Zastępuje część D108 o pytaniach
   („według rekomendacji” – teraz na stałe, według profilu) i zdanie CLAUDE.md „zachowanie widoczne – zapytaj
   z propozycją”. Nie zmienia D67 (bez komendy nie zaczynam etapu ani grupy), D103 (rundy przeglądu) ani zasad wydań.
+- **D122** (17.12.2026, użytkownik – jawna odpowiedź według D121, wszystko zgodnie z rekomendacją) Q13 i D109 IP15
+  potwierdzone. Q13: decyzje T z 05–06.12 zmieniające zachowanie telefonu zostają – T570, T576, T577, T578, T579, T580,
+  T581 / T598, T582, T583, T585, T589 / T617, T590, T591, T593, T595, T601, T602, T603 (dokowanie z ostatniej dobrej
+  migawki, gdy folder ICTTJ zniknął), T607, T609, T619; T606 nieaktualna (gra usunięta w 1.25.0 – T729). IP15: folder
+  danych ICTTJ leży na OneDrive, na tym samym koncie co folder FI (`Trading/Journal` – drugi poziom od głównego folderu,
+  w zasięgu wyszukiwania telefonu); założenie D109 jest faktem. Sprawdzenie na iPhonie z prawdziwym OneDrive (Z-2, Q14)
+  zostaje.
