@@ -29,8 +29,9 @@ function balancesOracle(input: FleetInput, today: string): number {
   for (const b of input.balances ?? []) {
     if (b.kind !== 'opening' || b.date > today) continue
     const prev = openings.get(b.accountId)
-    // The latest opening in force; of one day the one edited last.
-    if (!prev || b.date > prev.date || (b.date === prev.date && b.updatedAt > prev.updatedAt)) openings.set(b.accountId, b)
+    // The latest opening in force; of one day the one edited last – of one moment too the higher id (T890: never the
+    // order of the folder's files).
+    if (!prev || b.date > prev.date || (b.date === prev.date && (b.updatedAt > prev.updatedAt || (b.updatedAt === prev.updatedAt && b.id > prev.id)))) openings.set(b.accountId, b)
   }
   const accounts = new Set<string>([...input.settings.accounts.map((a) => a.id), ...openings.keys()])
   for (const t of input.transactions) {
@@ -50,10 +51,6 @@ function balancesOracle(input: FleetInput, today: string): number {
   return total
 }
 
-/** Two opening balances of one account, of one day, edited at the same moment (bug W-F1). */
-const openingTie = (balances: readonly Balance[]): boolean =>
-  balances.some((a, i) => balances.some((b, j) => j > i && a.kind === 'opening' && b.kind === 'opening' && a.accountId === b.accountId && a.date === b.date && a.updatedAt === b.updatedAt))
-
 /** The layers of a state – what the spec's sum is made of. */
 const layersOf = (s: FleetState) => ({
   total: s.total,
@@ -70,9 +67,7 @@ const layersOf = (s: FleetState) => ({
 /** A state with its lists that carry no order of their own sorted (the accounts – a set of balances). */
 const canonical = (s: FleetState) => ({
   ...s,
-  accounts: [...s.accounts].sort((a, b) => (a.id < b.id ? -1 : 1)),
-  // excluded until bug W-F2 is fixed: the corrections' alarms come in the list's order – compared as a set.
-  alarms: [...s.alarms].sort((a, b) => (a.kind === 'correction' && b.kind === 'correction' ? ((a.txId ?? '') < (b.txId ?? '') ? -1 : 1) : 0))
+  accounts: [...s.accounts].sort((a, b) => (a.id < b.id ? -1 : 1))
 })
 
 /** Numbers of a state that are not grosze: ratios and months shown (the range in months, percentages). */
@@ -155,8 +150,6 @@ describe('determinizm (spec „Zasady”: stany liczy czysta funkcja z rekordów
   it('permutacja każdej listy wejścia → ten sam stan', async () => {
     await fc.assert(
       fc.property(worldArb, fc.integer(), ({ input }, seed) => {
-        // excluded until bug W-F1 is fixed
-        fc.pre(!openingTie(input.balances ?? []))
         const a = computeFleet(input)
         const b = computeFleet(shuffledInput(input, seed))
         expect(canonical(b)).toEqual(canonical(a))
@@ -165,10 +158,10 @@ describe('determinizm (spec „Zasady”: stany liczy czysta funkcja z rekordów
     )
   })
 
-  // bug W-F1: two opening balances of one account of one day with the same `updatedAt` (two computers, a hand-edited
-  // file) – the one listed first wins (`laterOpening`, calc/balances.ts), so the order the folder's files come in decides
-  // the balance and the layers: another computer, another total. A tie needs a rule of its own (the id).
-  it.fails('W-F1: saldo otwarcia nie zależy od kolejności plików przy remisie dnia i updatedAt', () => {
+  // W-F1 (fixed – T890): two opening balances of one account of one day with the same `updatedAt` (two computers, a
+  // hand-edited file) – the one listed first won (`laterOpening`, calc/balances.ts), so the order the folder's files came
+  // in decided the balance and the layers: another computer, another total. The tie's rule is the id.
+  it('W-F1: saldo otwarcia nie zależy od kolejności plików przy remisie dnia i updatedAt', () => {
     const at = '2026-01-01T00:00:00.000Z'
     const opening = (n: number, amount: number) =>
       balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: ulid('B', n), createdAt: at, updatedAt: at, date: '2026-10-30', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount })
@@ -180,10 +173,10 @@ describe('determinizm (spec „Zasady”: stany liczy czysta funkcja z rekordów
     expect(openingOf(MBANK_ACCOUNT_ID, [...input.balances!].reverse())?.id).toBe(openingOf(MBANK_ACCOUNT_ID, input.balances!)?.id)
   })
 
-  // bug W-F2: the yellow alarms „korekta salda” are listed in the order of the operations' list (`for (const t of txs)`
-  // in computeFleet, calc/fleet.ts – not `sortedOps`): the same folder shows them in another order on another computer
-  // or after „Cofnij” (the window's list puts a restored record at its end – E1-1).
-  it.fails('W-F2: kolejność alarmów korekty nie zależy od kolejności listy operacji', () => {
+  // W-F2 (fixed – T891): the yellow alarms „korekta salda” were listed in the order of the operations' list (`for (const
+  // t of txs)` in computeFleet, calc/fleet.ts – not `sortedOps`): the same folder showed them in another order on another
+  // computer or after „Cofnij” (the window's list puts a restored record at its end – E1-1).
+  it('W-F2: kolejność alarmów korekty nie zależy od kolejności listy operacji', () => {
     const at = '2026-01-01T00:00:00.000Z'
     const correction = (n: number, amount: number) =>
       transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: ulid('T', n), createdAt: at, updatedAt: at, date: '2026-08-01', accountId: MBANK_ACCOUNT_ID, kind: 'correction', amount })
@@ -387,12 +380,10 @@ describe('salda kont (spec „Potwierdzanie sald”: saldo otwarcia na początek
     )
   })
 
-  it('kolejność operacji i sald nie zmienia salda (bez remisu W-F1)', async () => {
+  it('kolejność operacji i sald nie zmienia salda (także przy remisie dnia i updatedAt – T890)', async () => {
     await fc.assert(
       fc.property(worldArb, accountArb, dayArb, fc.integer(), ({ input }, accountId, day, seed) => {
         const balances = input.balances ?? []
-        // excluded until bug W-F1 is fixed
-        fc.pre(!openingTie(balances))
         const s = shuffledInput(input, seed)
         expect(balanceAt(accountId, day, s.transactions, s.balances ?? [])).toBe(balanceAt(accountId, day, input.transactions, balances))
         expect(openingsOf(s.balances ?? [], day)).toEqual(openingsOf(balances, day))

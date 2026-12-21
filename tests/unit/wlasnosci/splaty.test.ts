@@ -17,13 +17,25 @@ import { arbDebts, arbShuffled, BIG, dayIn, loan, notWhole, tx, ulid } from './a
 const START = '2026-11'
 const RUNS = { numRuns: 200 }
 
-const arbInput = (month = START): fc.Arbitrary<PayoffInput> =>
+const arbAnyInput = (month = START): fc.Arbitrary<PayoffInput> =>
   fc.record({
     debts: arbDebts(month),
     month: fc.constant(month),
     extra: fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 1_000_000 }), fc.integer({ min: 0, max: BIG })),
     once: fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 5_000_000 }))
   })
+
+/** Every number of a value at most `limit` in size (no paths built – a plan holds thousands of numbers). */
+const within = (v: unknown, limit: number): boolean =>
+  typeof v === 'number' ? Math.abs(v) <= limit : Array.isArray(v) ? v.every((x) => within(x, limit)) : v && typeof v === 'object' ? Object.values(v).every((x) => within(x, limit)) : true
+
+/**
+ * The inputs whose plan counts in exact grosze (T896): a debt growing past `Number.MAX_SAFE_INTEGER` grosze – millions at
+ * about 100 % waiting up to 600 months – is no longer exact (its sums depend on the order of the additions); whether the
+ * plan should stop there is a question to the user (doubt 3 of docs/wlasnosci-niestabilne-raport.md). An eighth of it:
+ * the sums of a few of the plan's numbers stay exact too. Such inputs – only the finite numbers (below).
+ */
+const arbInput = (month = START): fc.Arbitrary<PayoffInput> => arbAnyInput(month).filter((input) => within(payoff(input), Number.MAX_SAFE_INTEGER / 8))
 
 /** The schedule's installments by the plan's month (a late one – in the first, T481), written apart from the module. */
 const duesOf = (d: PayoffDebt, start: string): Map<number, number> => {
@@ -52,6 +64,17 @@ const roundingSlack = (d: PayoffDebt, months: number): number => {
 const plans = (p: ReturnType<typeof payoff>): PayoffPlan[] => [p.none, p.avalanche, p.snowball]
 
 describe('plan spłaty pożyczek (T480–T482) – własności', () => {
+  it('skrajne wejście (wątpliwość 3): liczby planu skończone, bez NaN, najwyżej 600 miesięcy – dokładność ponad bezpieczny zakres do decyzji', async () => {
+    await fc.assert(
+      fc.property(arbAnyInput(), (input) => {
+        const p = payoff(input)
+        expect(within(p, Number.MAX_VALUE)).toBe(true)
+        for (const plan of plans(p)) expect(plan.months.length).toBeLessThanOrEqual(PAYOFF_MAX_MONTHS)
+      }),
+      RUNS
+    )
+  })
+
   it('liczby: całkowite grosze, skończone, nieujemne; miesiąc = suma linii; najwyżej 600 miesięcy (T481, PAYOFF_MAX_MONTHS)', async () => {
     await fc.assert(
       fc.property(arbInput(), (input) => {

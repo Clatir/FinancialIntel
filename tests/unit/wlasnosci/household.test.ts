@@ -12,8 +12,8 @@
  */
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { incomeShares, ledgerOrder, settleHousehold, type HouseholdLedger, type MemberFlow } from '@shared/calc/household'
-import { financedOf } from '@shared/calc/operations'
+import { assignsOn, incomeShares, ledgerOrder, settleHousehold, type HouseholdLedger, type MemberFlow } from '@shared/calc/household'
+import { financedOf, financerOf, partsOf } from '@shared/calc/operations'
 import { HOUSE_MEMBER_ID, type Split, type Transaction } from '@shared/schema'
 import { allIntegers, dayOf, shuffled, splitOf, START, txOf, ulidOf } from './arb-household'
 
@@ -100,6 +100,56 @@ function build(specs: readonly Spec[]): Transaction[] {
 
 const opsArb = (o: { simple?: boolean } = {}) => fc.array(specArb(o), { minLength: 1, maxLength: 14 }).map(build)
 
+/**
+ * One member's purchases and payments, the payments naming earlier and later purchases or none (1.15.1, D91, D94): the
+ * reservations' cases dense – money waiting to be assigned, then a payment for a purchase paid and one still to come (W-H1).
+ */
+const reservingArb = fc
+  .array(
+    fc.oneof(
+      { arbitrary: fc.record({ k: fc.constant('buy' as const), m: fc.constant(1), amount: amountArb, day: dayArb, gift: fc.constant(false) }), weight: 2 },
+      {
+        arbitrary: fc.record({
+          k: fc.constant('pay' as const),
+          m: fc.constant(1),
+          amount: amountArb,
+          day: dayArb,
+          advance: fc.constant(false),
+          kind: fc.constant<Kind>(undefined),
+          covers: fc.array(fc.nat(30), { maxLength: 3 }),
+          opening: fc.constant(false)
+        }),
+        weight: 3
+      }
+    ),
+    { minLength: 2, maxLength: 10 }
+  )
+  .map(build)
+
+/**
+ * The skeleton of W-H1 with any amounts and days, among other operations: a member's purchase, their money with no purchase
+ * named (waiting to be assigned from „przypisuj od”), a payment naming that purchase and one still to come, that purchase.
+ */
+const waitingThenNamingArb = fc
+  .record({
+    open: amountArb,
+    waiting: amountArb,
+    pay: amountArb,
+    later: amountArb,
+    days: fc.array(dayArb, { minLength: 4, maxLength: 4 }).map((d) => [...d].sort((a, b) => a - b)),
+    rest: fc.array(specArb({ simple: true }), { maxLength: 4 })
+  })
+  .map(({ open, waiting, pay, later, days: [d0, d1, d2, d3], rest }) =>
+    build([
+      { k: 'buy', m: 1, amount: open, day: d0!, gift: false },
+      { k: 'pay', m: 1, amount: waiting, day: d1!, advance: false, kind: undefined, covers: [], opening: false },
+      // The purchases of the list: the first is the open one, the second the one to come (`build` – `covers` by index).
+      { k: 'pay', m: 1, amount: pay, day: d2!, advance: false, kind: undefined, covers: [0, 1], opening: false },
+      { k: 'buy', m: 1, amount: later, day: d3!, gift: false },
+      ...rest
+    ])
+  )
+
 // ---------------------------------------------------------------- helpers
 
 const NUMERIC: ReadonlyArray<keyof MemberFlow> = ['fromDeposit', 'lent', 'repaid', 'advance', 'income', 'gift']
@@ -134,10 +184,24 @@ const flowSums = (l: HouseholdLedger) => {
   return out
 }
 
-/** Does an operation name (`covers`) a purchase that comes after it in the engine's order? */
-function namesLater(txs: readonly Transaction[]): boolean {
-  const rank = new Map([...txs].sort(ledgerOrder).map((t, i) => [t.id, i]))
-  return txs.some((t) => t.covers.some((id) => (rank.get(id) ?? -1) > rank.get(t.id)!))
+/** The members whose money an operation carries: an income's shares, a product return of a purchase they financed (D91 e). */
+const moneyOfMembers = (t: Transaction): string[] =>
+  t.kind === 'income' ? incomeShares(t).flatMap((s) => (s.memberId ? [s.memberId] : [])) : t.kind === 'expense' ? partsOf(t).filter((p) => p.refundable && !p.gift && p.amount > 0).map(financerOf) : []
+
+/**
+ * Does an operation name (`covers`) a purchase that comes after it in the engine's order (1.15.1) while its member's
+ * earlier money of the explicit way (D91, from „przypisuj od”) may wait to be assigned? The old way gave that money to
+ * the oldest purchase, the explicit way keeps it waiting – so the named purchase's open part, and what is left of the
+ * payment for the purchase to come, may differ by design (D91 d – W-H1b, a question in docs/silnik-poprawki-raport.md).
+ */
+function namesLaterWhileWaiting(txs: readonly Transaction[], assignFrom: string | null): boolean {
+  const order = [...txs].sort(ledgerOrder)
+  const rank = new Map(order.map((t, i) => [t.id, i]))
+  return order.some((t, i) => {
+    if (!t.covers.some((id) => (rank.get(id) ?? -1) > i)) return false
+    const own = new Set(moneyOfMembers(t))
+    return order.slice(0, i).some((e) => assignsOn(assignFrom, e.date) && moneyOfMembers(e).some((m) => own.has(m)))
+  })
 }
 
 // ---------------------------------------------------------------- properties
@@ -300,8 +364,9 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
   it('wskazywanie zakupów (D91 a, od dnia „przypisuj od”) nie zmienia pieniędzy – tylko stan zakupów', async () => {
     await fc.assert(
       fc.property(opsArb(), fc.constantFrom<string | null>(null, dayOf(10), dayOf(25)), (txs, assignFrom) => {
-        // excluded until bug W-H1 is fixed: a payment naming a purchase that comes after it (the 1.15.1 reservation).
-        fc.pre(!namesLater(txs))
+        // A payment naming a purchase that comes after it (the 1.15.1 reservation) – W-H1 fixed (T894); only while the
+        // member's earlier money waits to be assigned the purchases' state decides (D91 d, W-H1b – by design).
+        fc.pre(!namesLaterWhileWaiting(txs, assignFrom))
         // D91's rule is the repaying money's (`repays: 'debt'`). An explicit kind naming purchases (AP-4 `named`, a record
         // contradictory in itself) repays the named purchase's open part – open or not by the day's own assignment of the
         // earlier money (D91 d) – so its money follows the purchases' state by design.
@@ -315,11 +380,38 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     )
   })
 
-  // bug W-H1: with „przypisuj od” set (D91 explicit), a member's money waiting to be assigned (here 1 gr) makes a later
-  // payment naming an open purchase and a purchase still to come spend its whole amount on the open one – the earlier
-  // money is assigned there instead – so the future purchase gets no reservation (1.15.1) and the grosz left over becomes
-  // my income; without the day it stays the member's advance for that purchase. The money must not depend on the day.
-  it.fails('W-H1: zwrot do przypisania + wpłata wskazująca zakup otwarty i przyszły – pieniądze jak bez „przypisuj od”', () => {
+  it('wpłata wskazująca późniejszy zakup (D94) trzyma dla niego to, czego nie spłaca: przychód z niej tylko, gdy zakup ma już całą kwotę', async () => {
+    await fc.assert(
+      fc.property(fc.oneof(opsArb(), reservingArb, waitingThenNamingArb), fc.constantFrom<string | null | undefined>(undefined, null, dayOf(10), dayOf(25)), (txs, assignFrom) => {
+        const l = settleHousehold(txs, { assignFrom })
+        const rank = new Map([...txs].sort(ledgerOrder).map((t, i) => [t.id, i]))
+        for (const t of txs) {
+          // One member's payment repaying their debt (an explicit kind naming purchases repays them only – AP-4).
+          if (t.kind !== 'income' || t.splits.length || !t.memberId || t.inflowKind === 'income' || t.inflowKind === 'advance') continue
+          const income = l.byTx.get(t.id)?.find((f) => f.memberId === t.memberId)?.income ?? 0
+          if (!income) continue
+          for (const id of t.covers) {
+            if ((rank.get(id) ?? -1) <= rank.get(t.id)!) continue
+            // Its money became my income: the purchase named after it holds the member's whole part from the payments before it.
+            const x = txs.find((y) => y.id === id)!
+            const part = partsOf(x)
+              .filter((p) => p.refundable && !p.gift && p.amount < 0 && financerOf(p) === t.memberId)
+              .reduce((a, p) => a - p.amount, 0)
+            if (!part) continue
+            const held = (l.purchases.get(id)?.find((p) => p.memberId === t.memberId)?.by ?? []).filter((b) => (rank.get(b.txId) ?? Infinity) < rank.get(id)!).reduce((a, b) => a + b.amount, 0)
+            expect(held, `${t.id} → ${id}`).toBe(part)
+          }
+        }
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  // W-H1 (fixed – T894): with „przypisuj od” set (D91 explicit), a member's money waiting to be assigned (here 1 gr) made a
+  // later payment naming an open purchase and a purchase still to come spend its whole amount on the open one – the
+  // earlier money is assigned there too – so the future purchase got no reservation (1.15.1, D94) and the grosz left over
+  // became my income; without the day it stays the member's advance for that purchase.
+  it('W-H1: zwrot do przypisania + wpłata wskazująca zakup otwarty i przyszły – pieniądze jak bez „przypisuj od”', () => {
     const open = txOf(901, { date: dayOf(0), amount: -1000, refundable: true, memberId: MAMA })
     const later = txOf(902, { date: dayOf(2), amount: -1000, refundable: true, memberId: MAMA })
     const unassigned = txOf(903, { date: dayOf(1), kind: 'income', amount: 1, memberId: MAMA })
@@ -331,6 +423,29 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     expect(plain.byTx.get(pay.id)![0]).toMatchObject({ repaid: 999, advance: 1, income: 0 })
     const explicit = settleHousehold(txs, { assignFrom: null })
     expect(moneyOf(explicit)).toEqual(moneyOf(plain))
+  })
+
+  // W-H1b (by design – D91 d; a question in docs/silnik-poprawki-raport.md): the old way gave the earlier money waiting to
+  // be assigned to the oldest purchase, the explicit way keeps it waiting – a later payment naming that purchase and one
+  // still to come pays the first one whole and holds less for the second. The member's balance (owed less the advance)
+  // after it is the same, my income too; only its split between „ma oddać” and the advance differs until the purchase.
+  it('W-H1b: zwrot do przypisania z dawnym zakupem – wpłata dzieli się inaczej, saldo osoby i przychód te same', () => {
+    const a = txOf(911, { date: dayOf(0), amount: -300, refundable: true, memberId: MAMA })
+    const b = txOf(912, { date: dayOf(0), amount: -300, refundable: true, memberId: MAMA })
+    const earlier = txOf(913, { date: dayOf(2), kind: 'income', amount: 100, memberId: MAMA })
+    const later = txOf(915, { date: dayOf(4), amount: -1000, refundable: true, memberId: MAMA })
+    const pay = txOf(914, { date: dayOf(3), kind: 'income', amount: 1000, memberId: MAMA, covers: [a.id, later.id] })
+    const txs = [a, b, earlier, pay, later]
+    const before = (assignFrom: string | null | undefined) => settleHousehold(txs, { assignFrom, until: dayOf(3) }).members[0]
+    const flow = (assignFrom: string | null | undefined) => settleHousehold(txs, { assignFrom }).byTx.get(pay.id)![0]!
+    // Before the purchase to come: 500 gr of the member's money net either way (advance − owed), split differently.
+    expect(before(undefined)).toMatchObject({ owed: 300, deposit: 800 })
+    expect(before(null)).toMatchObject({ owed: 200, deposit: 700, unassigned: [{ txId: earlier.id, amount: 100 }] })
+    expect(flow(undefined)).toMatchObject({ repaid: 200, advance: 800, income: 0 })
+    expect(flow(null)).toMatchObject({ repaid: 300, advance: 700, income: 0 })
+    // After it: the same balance.
+    expect(settleHousehold(txs, { assignFrom: null }).members[0]).toMatchObject({ owed: 500, deposit: 0 })
+    expect(settleHousehold(txs).members[0]).toMatchObject({ owed: 500, deposit: 0 })
   })
 
   it('saldo na start osoby (D81): ma oddać i zaliczka zaczynają się od niego, dalej rosną i maleją tylko przepływami', async () => {

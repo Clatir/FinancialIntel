@@ -220,9 +220,12 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   }
   const paired = (e: IctjEntry, pair: Transaction, near: boolean): Delivery => {
     free.delete(pair.id)
+    // What the pair is – one of nearly the amount (B22), an inflow typed on Portfel XTB (B69) – before the start too
+    // (W-H3, T893): the list says the amounts differ wherever it shows the pair.
+    const flags = { mismatch: near, near, walletTyped: pair.kind !== 'trading' }
     // The money came before the budget's start: in the opening balances – and the pair with it (B19).
-    if (!counted(pair.date)) return { ...base(e), state: 'before-start', transaction: pair, docking: null }
-    return { ...base(e), state: 'pending', transaction: pair, docking: dockingByTx.get(pair.id) ?? null, mismatch: near, near, walletTyped: pair.kind !== 'trading' }
+    if (!counted(pair.date)) return { ...base(e), state: 'before-start', transaction: pair, docking: null, ...flags }
+    return { ...base(e), state: 'pending', transaction: pair, docking: dockingByTx.get(pair.id) ?? null, ...flags }
   }
 
   const entries = [...o.entries].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))

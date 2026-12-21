@@ -151,19 +151,18 @@ describe('zwroty w drodze – własności (F34, T289)', () => {
   it('kolejność rekordów nie zmienia, który wpływ zamyka który zakup (silnik.md)', async () => {
     await fc.assert(
       fc.property(listArb.chain((txs) => fc.tuple(fc.constant(txs), shuffled(txs))), todayArb, ([txs, perm], today) => {
-        // excluded until bug W-H2 is fixed: two money backs equally close to a purchase's amount – one above it, one
-        // below, or of one amount and day – fit one purchase.
-        fc.pre(!equallyClose(txs))
+        // Two money backs equally close to a purchase's amount – one above it, one below, or of one amount and day – too
+        // (W-H2, T892: the earlier day, then the lower id).
         expect(pairsOf(awaitedReturns(perm, today))).toEqual(pairsOf(awaitedReturns(txs, today)))
       }),
       { numRuns: RUNS }
     )
   })
 
-  // bug W-H2: of two money backs as close to the awaited amount (100 zł: 95 zł and 105 zł), the purchase takes the one
-  // first on the list – the input's order decides which purchase gets which money, so a later purchase (awaiting 112 zł,
-  // only 105 zł fits it) is „arrived” or „late” depending on how the records were listed.
-  it.fails('W-H2: wybór między wpływami równie bliskimi kwocie nie zależy od kolejności listy', () => {
+  // W-H2 (fixed – T892): of two money backs as close to the awaited amount (100 zł: 95 zł and 105 zł), the purchase took
+  // the one first on the list – the input's order decided which purchase got which money, so a later purchase (awaiting
+  // 112 zł, only 105 zł fits it) was „arrived” or „late” depending on how the records were listed.
+  it('W-H2: wybór między wpływami równie bliskimi kwocie nie zależy od kolejności listy', () => {
     const first = txOf(801, { date: dayOf(0), amount: -10_000, counterparty: 'Allegro', awaitReturn: { amount: 10_000, until: dayOf(14), closedAt: null } })
     const second = txOf(802, { date: dayOf(1), amount: -11_200, counterparty: 'Allegro', awaitReturn: { amount: 11_200, until: dayOf(15), closedAt: null } })
     const below = txOf(803, { date: dayOf(5), amount: 9_500, counterparty: 'Allegro', kind: 'income' })
@@ -174,13 +173,3 @@ describe('zwroty w drodze – własności (F34, T289)', () => {
     expect(pairsOf(b)).toEqual(pairsOf(a))
   })
 })
-
-/** Two money backs fitting one purchase equally close to its amount (`W-H2`). */
-function equallyClose(txs: readonly Transaction[]): boolean {
-  for (const t of txs) {
-    if (!t.awaitReturn || t.kind !== 'expense' || t.amount >= 0) continue
-    const diffs = txs.filter((b) => fits(b, t)).map((b) => Math.abs(b.amount - t.awaitReturn!.amount))
-    if (new Set(diffs).size !== diffs.length) return true
-  }
-  return false
-}

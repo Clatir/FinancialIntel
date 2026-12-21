@@ -37,8 +37,9 @@ const isMoneyBack = (t: Transaction) => t.amount > 0 && (t.kind === 'expense' ||
 
 /**
  * Every purchase awaiting a return, with its state: each money back pairs with one purchase only – the earliest
- * awaiting first, the closest amount. Only a purchase (money out) awaits: never money coming in – it would be its own
- * return.
+ * awaiting first, the closest amount; of two as close (one above it, one below, or one amount) the earlier day, then the
+ * lower id – never the list's order (W-H2, T892). Only a purchase (money out) awaits: never money coming in – it would
+ * be its own return.
  */
 export function awaitedReturns(transactions: readonly Transaction[], today: string, aliases?: BrandAliases): AwaitedReturn[] {
   const awaiting = transactions.filter((t) => t.awaitReturn && t.kind === 'expense' && t.amount < 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
@@ -51,10 +52,11 @@ export function awaitedReturns(transactions: readonly Transaction[], today: stri
     const key = brandKeyOf(t, aliases)
     let refund: Transaction | null = null
     if (key) {
+      const off = (b: Transaction) => Math.abs(b.amount - r.amount)
       for (const b of back) {
         if (used.has(b.id) || b.date < t.date || brandKeyOf(b, aliases) !== key) continue
-        if (Math.abs(b.amount - r.amount) > r.amount * RETURN_TOLERANCE) continue
-        if (!refund || Math.abs(b.amount - r.amount) < Math.abs(refund.amount - r.amount) || (b.amount === refund.amount && b.date < refund.date)) refund = b
+        if (off(b) > r.amount * RETURN_TOLERANCE) continue
+        if (!refund || off(b) < off(refund) || (off(b) === off(refund) && (b.date < refund.date || (b.date === refund.date && b.id < refund.id)))) refund = b
       }
     }
     if (refund) used.add(refund.id)

@@ -6,6 +6,7 @@
  */
 import type { Balance, MonthPlan, Transaction } from '../schema/records'
 import type { Category, Orders } from '../schema/budget'
+import { openingsOf } from './balances'
 import { addDays, addMonths, daysBetween, firstDayOf, lastDayOf, monthOf, monthRange, mondayOf, weekdayOf } from './dates'
 import type { FleetEvent } from './fleet'
 import { financedBy } from './household'
@@ -26,12 +27,8 @@ export interface WealthPoint {
 
 /** The balance of every account at the end of each day asked: from its latest opening, back and forth (imported history). */
 export function balancesAt(dates: readonly string[], transactions: readonly Transaction[], balances: readonly Balance[], accountIds: readonly string[], today: string): number[] {
-  const openings = new Map<string, Balance>()
-  for (const b of balances) {
-    if (b.kind !== 'opening' || b.date > today) continue
-    const prev = openings.get(b.accountId)
-    if (!prev || b.date > prev.date || (b.date === prev.date && b.updatedAt > prev.updatedAt)) openings.set(b.accountId, b)
-  }
+  // The engine's one rule of the opening in force (`openingsOf` – its tie too, W-F1): the curve's balances are the layers'.
+  const openings = openingsOf(balances, today)
   // Per account: the operations by date with running sums – a day's balance by a binary search (years of history); a
   // transfer in one operation on both of its accounts (F10).
   const byAccount = new Map<string, Array<{ date: string; amount: number }>>()

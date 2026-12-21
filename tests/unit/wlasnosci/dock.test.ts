@@ -210,9 +210,9 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
           const sign = e.kind === 'withdrawal' ? 1 : -1
           const { from, until } = windowOf(e)
           expect(d.direction).toBe(sign > 0 ? 'in' : 'out')
-          // excluded until bug W-H3 is fixed: a pair before the start does not say whether it is of nearly the amount.
-          const near = d.near || (d.state === 'before-start' && t.amount !== sign * e.amount)
-          if (near) {
+          // A pair of nearly the amount says so in every state – before the start too (W-H3, T893).
+          expect(d.mismatch).toBe(d.near)
+          if (d.near) {
             expect(t.kind).toBe('trading')
             expect(Math.sign(t.amount)).toBe(sign)
             expect(nearAmount(Math.abs(t.amount), e.amount)).toBe(true)
@@ -221,8 +221,7 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
             expect(t.amount).toBe(sign * e.amount)
             expect(t.date >= from && t.date <= until, `${t.date} poza ${from}…${until}`).toBe(true)
           }
-          // excluded until bug W-H3 is fixed: before the start the flags of the pair are not set (`walletTyped` too).
-          if (d.state !== 'before-start') expect(d.walletTyped).toBe(t.kind !== 'trading')
+          expect(d.walletTyped).toBe(t.kind !== 'trading')
           // D72 / B19: the money in the bank before the start – in the opening balances; after it – to dock.
           if (d.state === 'pending') expect(t.date >= START).toBe(true)
           if (d.state === 'before-start') expect(t.date < START).toBe(true)
@@ -325,12 +324,11 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
     )
   })
 
-  // bug W-H3: an entry of the start day whose possible pair of nearly the amount (B22: 1 200,00 zł in the bank, 1 188,12 zł
-  // in ICTTJ) came the day before the start goes „sprzed startu” with that operation as if it were its pair – without
-  // `near` / `mismatch` (nor `walletTyped` for an inflow typed on Portfel XTB), so the list never says the amounts differ,
-  // and nobody confirms the pair (B22: a possible pair is to confirm in the window); the entry's real money, if
-  // elsewhere, is never docked.
-  it.fails('W-H3: para „prawie tej kwoty” sprzed startu jest oznaczona jako inna kwota', () => {
+  // W-H3 (fixed – T893): an entry of the start day whose possible pair of nearly the amount (B22: 1 200,00 zł in the bank,
+  // 1 188,12 zł in ICTTJ) came the day before the start went „sprzed startu” with that operation as if it were its pair –
+  // without `near` / `mismatch` (nor `walletTyped` for an inflow typed on Portfel XTB), so the list never said the
+  // amounts differ (B22: a possible pair is to confirm). It stays before the start (B19: the money of the bank decides).
+  it('W-H3: para „prawie tej kwoty” sprzed startu jest oznaczona jako inna kwota', () => {
     const e: IctjEntry = { id: ulidOf('01KEN', 801), kind: 'withdrawal', date: START, amount: 118_812, pool: 'current', note: '', updatedAt: null }
     const t = txOf(801, { date: dayOf(-1), kind: 'trading', amount: 120_000, counterparty: 'XTB S.A.' })
     const [d] = deliveries({ entries: [e], transactions: [t], dockings: [], start: START, today: dayOf(10), skipped: [], ictjOn: true, coveredTo: null })
