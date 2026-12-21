@@ -1,0 +1,397 @@
+[
+  {
+    "id": "SY.2",
+    "zrodlo": "maszyna",
+    "tytul": "Instalacja na czystym Windows",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Instalatora NSIS nie da się uruchomić na Linuksie. Pośrednio: CI na Windows (job „Windows – pomocnik i test aktualizacji”, tests/update/windows-update.spec.ts) instaluje Setup /S i sprawdza wersję w rejestrze, „Uninstall Financial Intel.exe” i start aplikacji – zielony w biegach PR z 17.12.2026 (50167051794, 50076297332). Konfiguracja electron-builder.cjs: oneClick false, perMachine false, skrót w menu Start i na pulpicie (shortcutName „Financial Intel”).",
+    "testy": [
+      "tests/update/windows-update.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na czystym Windows (maszyna wirtualna albo drugi komputer): pobierz Financial-Intel-Setup.exe z ostatniego wydania, porównaj SHA-256 z SHA256SUMS.txt (Get-FileHash), zainstaluj, sprawdź skrót „Financial Intel” z ikoną w menu Start, uruchom; Ustawienia → Aktualizacje: „Ta wersja …”, „wersja zainstalowana – nowa wersja instaluje się w tle po zamknięciu aplikacji, bez okien instalatora”. Uwaga: punkt mówi o 1.15.3 – użyj bieżącej wersji.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.3",
+    "zrodlo": "maszyna",
+    "tytul": "Pierwsze uruchomienie i kreator na świeżym Windows",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-kreator.spec.ts: start bez folderu, bez FI_DEFAULT_DATA_DIR i bez zmiennych OneDrive (własny HOME). Ekran wyboru folderu: przycisk „Utwórz w Dokumentach”, ścieżka „…/FinancialIntel – OneDrive nie jest skonfigurowany na tym komputerze” (na Linuksie bez folderu Documents app.getPath('documents') daje HOME – na Windows Dokumenty; kod src/main/index.ts:211). Kreator „Szybki start” (saldo mBank 25 000, XTB 0, pensja 5 000) do końca → Pulpit; w podsumowaniu „…; start z Windows włączony (Ustawienia → Zasobnik i start).”; config.json tray.launchAtLogin = true, autostartAsked = true. Ctrl+Alt+B zaraz po kreatorze (wywołanie zarejestrowanego skrótu) – okno szybkiego wpisu widoczne. Istniejące E2E smoke.spec.ts:10 (propozycja OneDrive, fi.json, drugi start) – zielony. Sam wpis w rejestrze Run – zob. SY.12/SY.7.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-kreator.spec.ts",
+      "tests/e2e/smoke.spec.ts",
+      "tests/e2e/wizard-z12.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.4",
+    "zrodlo": "maszyna",
+    "tytul": "Aktualizacja przez „Uruchom ponownie teraz”",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "W laboratorium aplikacja nie jest spakowana – tryb aktualizacji „manual” (detectInstallMode, src/shared/update.ts:224), więc pobrania i instalacji tu nie ma. Sprawdzone: testy jednostkowe i fs aktualizatora (tests/unit/update.test.ts, tests/fs/updater.test.ts – 64 testy zielone razem z autostartem: SHA-256, pobranie, instalator cicho przy zamknięciu, komunikat po aktualizacji raz, pobrana czeka dalej). CI Windows (windows-update.spec.ts: portable i instalator – „banner-restart-update”, cichy instalator w tym samym folderze, start nowej wersji, „Wersja X jest pobrana”) zielony na PR 17.12.2026. Zapis przed instalacją: „Uruchom ponownie i zaktualizuj” woła requestRestart() i zwykłe zamknięcie z flushem (src/main/index.ts:187, 1319) – zamknięcie z zapisem pola sprawdzone w SY.23.",
+    "testy": [
+      "tests/unit/update.test.ts",
+      "tests/fs/updater.test.ts",
+      "tests/update/windows-update.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows z zainstalowaną poprzednią wersją (np. przedostatnie wydanie): zrób kopię folderu danych i config.json; okno otwarte – Ustawienia → Aktualizacje → „Sprawdź teraz”; obserwuj „Dostępna wersja…” → „Pobieranie…” → „pobrana i sprawdzona (SHA-256)”; zmień kwotę operacji i od razu „Uruchom ponownie teraz”; po starcie: nowa wersja, baner „Zaktualizowano do wersji …” z „Co nowego”, zmiana zapisana, config.json zachowany, Ctrl+Alt+B działa.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.5",
+    "zrodlo": "maszyna",
+    "tytul": "Aktualizacja przy zamykaniu do zasobnika",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Stanu „pobrana” nie da się wywołać w niespakowanej aplikacji. Kod: powiadomienie „Aktualizacja czeka” tylko gdy okno w zasobniku i raz na wersję (readyNoticed, src/main/index.ts:323–330), treść dosłownie „Wersja X jest pobrana – zainstaluje się po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.”; pozycja menu „Uruchom ponownie i zaktualizuj” tylko przy gotowej aktualizacji (tray.ts). Klik takiego powiadomienia (tag 'update') sprawdzony w sys-okna.spec.ts (SY.20): okno z zasobnika pokazane na Ustawienia → Aktualizacje. Zamknięcie systemu odkłada instalację (postponeInstall w query-session-end / session-end, test fs updater.test.ts:265).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/fs/updater.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows z czekającą aktualizacją (zainstaluj poprzednią wersję, pozwól jej pobrać nową): schowaj okno do zasobnika przed końcem pobierania; ma przyjść raz „Aktualizacja czeka”; klik → Ustawienia → Aktualizacje; prawy klik ikony → „Uruchom ponownie i zaktualizuj” albo „Zakończ” – instalacja w tle bez okien, następny start w nowej wersji. Wariant: zamknij Windows z czekającą aktualizacją – instalacja przy następnym zamknięciu, dane całe.",
+    "minuty_uzytkownika": 20,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.7",
+    "zrodlo": "maszyna",
+    "tytul": "Wersja portable",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Rejestru Run i Menedżera zadań tu nie ma (applyLoginItem działa tylko w spakowanej aplikacji na Windows/macOS). Sprawdzone testy jednostkowe reguł autostartu (tests/unit/n5-ap28-autostart.test.ts, tests/fs/n5b-fixes.test.ts – zielone): jedna nazwa wpisu „Financial Intel (portable)” (loginItemName), wyłączenie usuwa tylko wpis tego exe, stare wpisy pod inną nazwą (B52) usuwane przy zmianie, start nie mnoży wpisów, wpis wyłączony w Menedżerze zadań nie wraca sam. Tekst trybu w Ustawieniach → Aktualizacje (UpdatesTab.tsx:83): „wersja portable – nowy plik .exe zastępuje obecny po zamknięciu aplikacji, bez instalatora”. Start ukryty (--hidden) bez okna – sprawdzony w SY.12.",
+    "testy": [
+      "tests/unit/n5-ap28-autostart.test.ts",
+      "tests/fs/n5b-fixes.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Financial-Intel-portable.exe z Pobranych (zainstalowana wersja zamknięta przez „Zakończ”); Ustawienia → Aktualizacje – tryb portable; Zasobnik i start → „Uruchamiaj z Windows”; Menedżer zadań → Uruchamianie: jeden wpis „Financial Intel (portable)”; wyloguj/zaloguj – tylko ikona w zasobniku; wyłącz – wpis znika, po zalogowaniu brak startu.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.10",
+    "zrodlo": "maszyna",
+    "tytul": "Zasobnik – ikona, dymek, menu",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts (stan rok, 22.12.2026 10:00). Pierwszy X: dymek dosłownie „Financial Intel działa w zasobniku – przypomnienia i powiadomienia pracują dalej. Ikona przy zegarze: Otwórz / Zakończ.” raz (config.json tray.notified = true); drugi X i X po ponownym uruchomieniu – bez dymka. Podpowiedź ikony: „Financial Intel | Na dziś: 93,54 zł” = Pulpit 93,54 zł; po wpisie 12,50 „Na dziś: 81,04 zł (przydział 93,54 − dziś 12,50)” = Pulpit 81,04 zł. Menu w kolejności: Szybki wpis, Otwórz, Wieczorne dopisanie, Dziś bez wydatków, Przypomnij za 30 min, —, Zakończ (teksty według D113: „Raport wachty dnia” → „Wieczorne dopisanie”, „Energia dziś” → „Na dziś”). Klik ikony pokazuje okno. „Wieczorne dopisanie” przy oknie w zasobniku: okno pokazane, Operacje z okresem 22.12.2026 – 22.12.2026, 1 wiersz (dzisiejszy), zapisany filtr w localStorage (kwota od 10 zł) bez zmian, powrót przez link „mój filtr” (B88 nie wraca). „Dziś bez wydatków” przy dzisiejszym wydatku: toast „Wieczorne dopisanie zamknięte, ale dziś jest już wydatek 12,50 zł – to nie jest dzień bez wydatków.”, dzień zapisany w fi.json. „Przypomnij za 30 min”: localStorage fi.evening.snooze {date 2026-12-22, until 10:3x, n 1}. „Zakończ” kończy po zapisie (każdy przebieg kończy się nim). Nie sprawdzone: przy oknie w zasobniku odpowiedź „Przypomnę za 30 minut.” / „Dziś bez wydatków – zapisane.” ma przyjść jako powiadomienie, gdy document.visibilityState ≠ 'visible' (store/notifier.ts:62) – pod Xvfb ukryte okno zostaje 'visible', więc odpowiedź poszła tylko do toastu w ukrytym oknie (ograniczenie laboratorium, nie błąd).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: schowaj okno krzyżykiem, prawy klik ikony → „Przypomnij za 30 min” – ma przyjść powiadomienie „Przypomnę za 30 minut.”; potem „Dziś bez wydatków” (bez wydatku dziś) – „Dziś bez wydatków – zapisane.”; najedź na ikonę i dwuklik.",
+    "minuty_uzytkownika": 3,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/SY.10-wieczorne-dopisanie.png"
+    ],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.13",
+    "zrodlo": "maszyna",
+    "tytul": "Globalny skrót nad innym oknem",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts: okno w zasobniku, skrót Ctrl+Alt+B (wywołanie zarejestrowanego callbacku jak system) – okno szybkiego wpisu widoczne po 91 ms i 432 ms (dwa przebiegi, < 1 s), alwaysOnTop = true (poziom 'floating'), na ekranie kursora (workArea okna = workArea ekranu kursora), wyśrodkowane 440×600; główne okno zostaje ukryte. Wydatek 12,50 + Enter: okno chowa się, operacja w folderze (−1250 gr), podpowiedź ikony zmienia się na „− dziś 12,50”. Esc chowa okno (sys-skrot.spec.ts). Bez paska zadań: skipTaskbar: true w konstrukcji okna (src/main/quick.ts:98; Electron nie ma odczytu tej właściwości). AltGr: Ctrl+Alt+polska litera nie do ustawienia, zastany zamieniany na Ctrl+Alt+B (tests/unit/system.test.ts, tests/e2e/system.spec.ts:72 – zielone).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts",
+      "tests/odbior-maszynowy/sys-skrot.spec.ts",
+      "tests/unit/system.test.ts",
+      "tests/e2e/system.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Notatnik na pełnym ekranie, FI w zasobniku; Ctrl+Alt+B – okno nad Notatnikiem, bez ikony na pasku zadań; 12,50 + Enter; Ctrl+Alt+B, Esc – fokus wraca do Notatnika; w Notatniku AltGr+A, C, E, L, N, O, S, X, Z piszą ąćęłńóśźż.",
+    "minuty_uzytkownika": 4,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.14",
+    "zrodlo": "maszyna",
+    "tytul": "Zmiana globalnego skrótu",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-skrot.spec.ts: Ustawienia → Zasobnik i start (skrót przeniesiony tam w D106 pkt 7; punkt mówi „Powiadomienia i dźwięki”) → „Skrót globalny” → Ctrl+Shift+F9: dziennik rejestracji [Control+Alt+B zarejestrowany, Control+Alt+B wyrejestrowany, Control+Shift+F9 zarejestrowany], stan „działa”, config.json quickShortcut = Control+Shift+F9; Ctrl+Alt+B nie ma już callbacku, Ctrl+Shift+F9 otwiera szybki wpis. Ściągawka F1: „szybki wpis – w całym systemie (zmiana: Ustawienia → Zasobnik i start) Ctrl+Shift+F9”, bez „Ctrl+Alt+B”. Backspace: pole „brak”, nic nie zarejestrowane, config.json quickShortcut = '', ściągawka „brak skrótu”, menu stopki „Szybki wpis” bez klawiszy. Po ponownym uruchomieniu aplikacji (ten sam config.json; restart Windows uruchamia ją tak samo) zarejestrowany tylko Control+Shift+F9. Rejestracja to prawdziwy globalShortcut (X11) – w całym systemie.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-skrot.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SW.2",
+    "zrodlo": "maszyna",
+    "tytul": "Globalny skrót, jego zmiana i skrót zajęty",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-skrot.spec.ts (stan rok): menu zasobnika → „Szybki wpis” przy oknie w zasobniku, 12,50 + Enter – okno chowa się, operacja zapisana, główne okno nie wyskakuje. Ctrl+Shift+Spacja: zarejestrowany tylko Control+Shift+Space, Ctrl+Shift+F9 już nie, nowy otwiera okno (pole pokazuje „Ctrl+Shift+Space” – angielska nazwa klawisza, drobiazg). Skrót zajęty (symulacja: register() zwraca false dla Ctrl+Shift+F10 – tak odpowiada Windows, gdy klawisze ma inny program): przy polu „zajęty przez inny program – wybierz inny niż Ctrl+Shift+F10”, ściągawka F1 „zajęty przez inny program – zmień go w Ustawieniach” (nie po cichu). Ściągawka i menu „Folder i synchronizacja” → „Szybki wpis” (w 6a przycisk z Mostka przeszedł do menu stopki – D116/W2) pokazują bieżący skrót „Ctrl+Shift+F9”. Okno na ekranie kursora, nad innymi (zob. SY.13).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-skrot.spec.ts",
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: ustaw skrót zajęty naprawdę przez inny program (np. ten sam skrót w innej aplikacji z globalnym skrótem) – komunikat w Ustawieniach i w F1; jeśli jest drugi monitor: kursor na drugim, skrót – okno na drugim; po Enter fokus wraca do poprzedniego programu.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/SW.2-skrot-zajety.png"
+    ],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "US.25",
+    "zrodlo": "maszyna",
+    "tytul": "Ukrycie kwot – prawdziwa bezczynność i blokada ekranu",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-prywatnosc.spec.ts, „po 1 min” (hideIdleMin 1), sprawdzanie co 1 s (FI_IDLE_CHECK_MS): bezczynność systemu 70 s (FI_SYSTEM_IDLE czytane przez proces główny przy każdym sprawdzeniu) – kwoty ukryte po 1,2 s w oknie (Pulpit „•••”) i w podpowiedzi ikony „Na dziś: ••• zł (przydział ••• − dziś •••)”, config.json hideAmounts = true. „Pokaż do końca sesji” + bezczynność 70 s – zostają widoczne; powerMonitor 'lock-screen' – ukryte od razu, po 'unlock-screen' dalej ukryte (okno i dymek). „Pokaż na 5 minut” + blokada – ukryte.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows (prawdziwe źródła sygnałów: GetLastInputInfo i blokada ekranu): Ustawienia → Wygląd i prywatność → ukrywanie „po 1 min”; nie ruszaj myszą 70 s – kwoty ukryte w oknie i w dymku; pokaż kwoty „do końca sesji”, Win+L, odblokuj – ukryte.",
+    "minuty_uzytkownika": 3,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.20",
+    "zrodlo": "maszyna",
+    "tytul": "Kliknięcie powiadomienia i „Nie przeszkadzać”",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts: okno w zasobniku; klik powiadomienia z tagiem 'update' (jak „Aktualizacja czeka”) – okno pokazane z fokusem na Ustawienia → Aktualizacje („Aktualizacje z GitHuba”), w granicach ekranu {0,62,1280×900} na ekranie 1280×1024; klik „Podsumowanie dnia” – Pulpit. Powiadomienia z startu łączą się w jedno „Podsumowanie dnia” (AP-16), więc osobnego „Zaległy import” przy starcie nie było. Jeden ekran pod Xvfb – drugi ekran i „Nie przeszkadzać” poza zasięgiem.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: okno na drugim ekranie, schowane do zasobnika – klik powiadomienia pokazuje je tam; włącz „Nie przeszkadzać”, wywołaj powiadomienie (np. „Przypomnij za 30 min” z menu ikony), wyłącz – bez wyskakującego okna, jest w Centrum powiadomień, bez lawiny.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.12",
+    "zrodlo": "maszyna",
+    "tytul": "Start z Windows ukryty w zasobniku",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts: start z argumentem --hidden (jak wpis autostartu), config.json z oknem zmaksymalizowanym i launchAtLogin: okno niewidoczne, podpowiedź ikony „Financial Intel | Na dziś: 93,54 zł”, menu zasobnika kompletne, kopia dzienna backups/daily/2026-12-22.zip powstała bez otwierania okna; klik ikony – okno widoczne z fokusem. Zmaksymalizowania nie da się tu sprawdzić: pod Xvfb bez menedżera okien maximize() wywołane wprost też daje isMaximized() = false (próba w teście); kod odkłada maximize do pierwszego pokazania (pendingMaximize, src/main/index.ts:1645, 151). Jeden wpis i wyłączenie – reguły w tests/unit/n5-ap28-autostart.test.ts (zielone); rejestru tu nie ma.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/unit/n5-ap28-autostart.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows (wersja zainstalowana): „Uruchamiaj z Windows” włączone, okno zmaksymalizowane, „Zakończ”; uruchom ponownie Windows – tylko ikona; Menedżer zadań → Uruchamianie: jeden wpis „Financial Intel”; klik ikony – okno zmaksymalizowane; wyłącz przełącznik, uruchom ponownie Windows – brak startu i wpisu.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.23",
+    "zrodlo": "maszyna",
+    "tytul": "Zamknięcie Windows z otwartą aplikacją i zmianą",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts (stan rok): edytor operacji „Mokka” (21.12), w polu kwoty wpisane 777,77 bez wyjścia z pola (fokus w polu); zamknięcie systemu odtworzone jak w Electronie: 'query-session-end', 'session-end' na oknie, potem app.quit(). Proces skończył się sam po 5,9 s z kodem 0 (main.log: „zapis wszystkiego: rundy 1, niezapisane 0 2305 ms”, „zamykanie: okno zamknięte”, „koniec pracy”), bez pytania (nic niezapisanego); w folderze operacja ma −77 777 gr, po ponownym uruchomieniu też. Okno nie poszło do zasobnika mimo „Zamykaj do zasobnika” (quitting przy session-end). Pytanie z przyczyną przy niezapisanej zmianie – istniejące E2E unsaved-drafts.spec.ts:37 i tests/unit/system.test.ts (unsavedQuestion).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/e2e/unsaved-drafts.spec.ts",
+      "tests/unit/system.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: w edytorze operacji wpisz kwotę bez wyjścia z pola, Start → Zamknij system; Windows ma się wyłączyć bez długiego „Ta aplikacja uniemożliwia zamknięcie” (laboratorium: ok. 6 s na zapis i wyjście na wolnym dysku); po starcie kwota zapisana.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.24",
+    "zrodlo": "maszyna",
+    "tytul": "Odinstalowanie bez utraty danych",
+    "werdykt": "NIE_PRZECHODZI",
+    "jak_sprawdzono": "Deinstalatora NSIS nie da się uruchomić tutaj – sprawdzona konfiguracja i szablon. Dane: electron-builder.cjs nsis.deleteAppDataOnUninstall: false (userData z config.json zostaje – ponowna instalacja otwiera zapamiętany folder), folder danych i kopie leżą poza folderem instalacji (Dokumenty/OneDrive) – deinstalator ich nie dotyka; skrót menu Start usuwa standardowy deinstalator. Autostart: wpis HKCU\\…\\Run „Financial Intel” zapisuje aplikacja przez app.setLoginItemSettings (src/main/tray.ts applyLoginItem), a deinstalator go nie usuwa – w electron-builder.cjs nie ma własnego skryptu NSIS (brak nsis.include, w resources/ tylko icon.png, brak makra customUnInstall), a szablony node_modules/app-builder-lib/templates/nsis/*.nsh nie mają żadnego DeleteRegValue dla klucza Run. Po odinstalowaniu z włączonym startem z Windows zostaje martwy wpis autostartu (warunek „Nie przechodzi, gdy” punktu). Wniosek z kodu, nie zaobserwowany na Windows – do potwierdzenia jednym odinstalowaniem.",
+    "testy": [],
+    "zostaje_dla_uzytkownika": "Na Windows: włącz „Uruchamiaj z Windows”, zanotuj sumy kontrolne folderu danych i kopii, odinstaluj (Ustawienia → Aplikacje); sprawdź Menedżer zadań → Uruchamianie (czy został „Financial Intel”) i regedit HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run; folder danych i kopie bez zmian; zainstaluj ponownie i uruchom – zapamiętany folder, dane pełne.",
+    "minuty_uzytkownika": 15,
+    "blad": {
+      "kroki": "Zainstaluj Financial-Intel-Setup.exe, włącz Ustawienia → Zasobnik i start → „Uruchamiaj z Windows”, odinstaluj aplikację z Ustawień Windows, otwórz Menedżer zadań → Uruchamianie / regedit HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run.",
+      "oczekiwane": "Wpis autostartu „Financial Intel” usunięty razem z aplikacją.",
+      "faktyczne": "(z kodu) Wpis zostaje – wskazuje na nieistniejący Financial Intel.exe; deinstalator electron-builder nie czyści klucza Run, a projekt nie dodaje makra customUnInstall.",
+      "plik_linia": "electron-builder.cjs:34"
+    },
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "PR.6",
+    "zrodlo": "maszyna",
+    "tytul": "Energia w dymku zasobnika",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts (stan rok, 22.12.2026 – przed pierwszym wydatkiem dnia): dymek „Na dziś: 93,54 zł” (bez nawiasu, dziś 0) = Pulpit „Na dziś zostało 93,54 zł”; po wpisie 12,50 szybkim wpisem (okno w zasobniku) dymek od razu „Na dziś: 81,04 zł (przydział 93,54 − dziś 12,50)” = Pulpit 81,04 zł (X = Y − Z co do grosza); Ctrl+$ – „Na dziś: ••• zł (przydział ••• − dziś •••)”, bez cyfr; Ctrl+$ ponownie – kwoty wracają. Teksty według D113 („Energia dziś” → „Na dziś”, Mostek → Pulpit).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.11",
+    "zrodlo": "maszyna",
+    "tytul": "Zasobnik – ukryte kwoty i nowy dzień",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts: 22.12 23:55, Ctrl+$, okno w zasobniku – dymek „Na dziś: ••• zł (przydział ••• − dziś •••)”; Ctrl+$ ponownie, zostawione w zasobniku, zegar na 23.12 00:03 – po 6 s dymek „Na dziś: 102,54 zł” (bez wczorajszego „dziś 12,50”), po otwarciu Pulpit 102,54 zł. Teksty według D113.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "MO.18",
+    "zrodlo": "maszyna",
+    "tytul": "Odsłuch bez polskiego głosu systemu",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "sys-prywatnosc.spec.ts: Chromium w laboratorium nie ma żadnego głosu (getVoices() = []) – po 3 s na Pulpicie nie ma przycisku „Odsłuchaj” ani żadnego tekstu o głosie; nic nie czyta obcym głosem. Napis „Odsłuch: brak polskiego głosu systemu” z podpowiedzią usunięto decyzją D106 pkt 4 (puste elementy Mostka chowają się same; BridgePage.tsx:580–586).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Z podstawionym polskim głosem systemu (pl-PL) przycisk „Odsłuchaj” wraca po przerysowaniu Pulpitu i czyta polskim głosem (utterance lang pl-PL, voice = głos polski); bez głosu – brak przycisku, brak czytania obcym głosem. Wynik: zgodnie z D106.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": "Bez polskiego głosu nie ma żadnej wskazówki, jak go dodać (punkt 1.15.4 jej oczekiwał, D106 pkt 4 ją schował). Czy dodać jedną linię w F1 (słowniczek/skróty) albo w Ustawieniach → Powiadomienia i dźwięki: „Odsłuch podsumowania dnia pojawi się po dodaniu polskiego głosu: Ustawienia Windows → Czas i język → Mowa”? Rekomendacja: tak, w Ustawieniach (nie na Pulpicie – zgodnie z D106)."
+  },
+  {
+    "id": "IN.12",
+    "zrodlo": "ty",
+    "tytul": "Drugi monitor",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts: config.json z oknem zapisanym na nieobecnym monitorze {x 3000, y 200, 1600×1200} przy ekranie 1280×1024 – okno otwiera się na ekranie {0,0,1279×1023}, nie większe niż ekran (windowBounds, src/shared/bounds.ts; test jednostkowy tests/unit/system.test.ts:24 zielony). Odłączony panel „Podsumowanie dnia” w osobnym oknie, główne okno w zasobniku, zegar 22.12 21:00 → 23.12 07:30: panel sam przeszedł na „Podsumowanie dnia – 23 grudnia”, „Na dziś zostało 103,93 zł” = Pulpit rano 103,93 zł (wieczorem 93,54 zł).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/unit/system.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Z prawdziwym drugim monitorem: panel odłączony na drugim monitorze przez noc (aplikacja w zasobniku) – rano nowy dzień; okno główne przeniesione na drugi monitor, „Zakończ”, odłącz monitor, uruchom – okno na ekranie.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/IN.12-panel-odlaczony-rano.png"
+    ],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "DA.6",
+    "zrodlo": "ty",
+    "tytul": "Folder „tylko online” w OneDrive",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Pliki „tylko online” OneDrive istnieją tylko na Windows. Sprawdzone testy: tests/fs/open-progress.test.ts (licznik plików x z N, najwolniejszy plik, przerwanie bez zmian w folderze), tests/fs/folder-speed.test.ts, tests/fs/n2-review-presence.test.ts – 21 testów zielonych; podpowiedź „Zawsze zachowuj na tym urządzeniu” i pula wątków (threadpool.ts, UV_THREADPOOL_SIZE 32) – w kodzie, nie do wywołania bez OneDrive.",
+    "testy": [
+      "tests/fs/open-progress.test.ts",
+      "tests/fs/folder-speed.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Jak w docs/audyt/ty.md pkt 4: na drugim komputerze syntetyczny folder rok w OneDrive z „Zwolnij miejsce”; otwórz w FI; licznik rośnie bez minutowych przestojów, podpowiedź „Zawsze zachowuj na tym urządzeniu”; Pulpit jak na pierwszym komputerze.",
+    "minuty_uzytkownika": 20,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "DA.37",
+    "zrodlo": "ty",
+    "tytul": "Dwa prawdziwe komputery z OneDrive",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-dwa.spec.ts – symulacja jednego folderu i dwóch komputerów po kolei (różne FI_MACHINE_NAME i userData, nigdy dwa zapisujące naraz – D2): KOMPUTER-A dodaje 11,17 i jest „w zasobniku” (jego plik obecności z sygnałem sprzed minuty), KOMPUTER-B 14:00: brak banera „w użyciu na”, Synchronizacja „KOMPUTER-A – w zasobniku, sygnał 13:59, ostatni ruch w oknie 13:39”, wpis A widoczny w Operacjach; B dodaje 22,29; A wraca 18:00 – wpis B widoczny, brak banera; updatedBy KOMPUTER-A / KOMPUTER-B; nowe pliki tylko 2 operacje i backups/daily/2026-12-22.zip – zero kopii -KOMPUTER- i -zewnetrzna-. Istniejące E2E presence.spec.ts (baner tylko dla komputera w użyciu) – zielony. Podwójne powiadomienia przy dwóch działających naraz – nie da się (jedno Electron naraz; reguła w notifier.ts: inny komputer w użyciu → ten nie powiadamia).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-dwa.spec.ts",
+      "tests/e2e/presence.spec.ts",
+      "tests/fs/n2-review-presence.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Jak w docs/audyt/ty.md pkt 5 (dwa prawdziwe komputery z OneDrive, dwa dni): zmiany w obie strony, brak banera przy drugim w zasobniku, brak kopii konfliktu, powiadomienia tylko przy komputerze, przy którym siedzisz, kopia dzienna. Czynnie ok. 30 min rozłożone na 2 dni.",
+    "minuty_uzytkownika": 30,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "US.19",
+    "zrodlo": "ty",
+    "tytul": "Dźwięki – odsłuch",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-dzwieki.spec.ts (WebAudio okna nagrywane): po D113 w Ustawieniach → Powiadomienia i dźwięki zdarzenia: Wpis operacji, Podział wpływu z XTB, Alert, Miesiąc zamknięty na plus („Awans” ukryty – B3/T733). „▶” przy 30 %: każdy gra z głośnością główną 0,105 (= 0,3 × 0,35) i różnymi nutami: sine 880/1320; triangle 523/659/784; square 440/330; sine 392/523/659. 100 %: 0,35. Szybki wpis – dźwięk wpisu; „Wpis operacji” wyłączony – szybki wpis bez dźwięku (0); wszystkie dźwięki wyłączone – bez dźwięku (0); „▶” przy wyłączonych gra jako podgląd. Alarm gra przy nowym powiadomieniu z alarmem (notifier.ts:148).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-dzwieki.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Słuchem na Windows (jak docs/audyt/ty.md pkt 7): „▶” przy każdym zdarzeniu na 30 % i 100 % – słychać, różnią się, 30 % ciche, 100 % nie drażni, bez trzasków; DO OCENY: czy pasują do aplikacji.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "MO.17",
+    "zrodlo": "ty",
+    "tytul": "„Odsłuchaj” – odprawa polskim głosem",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-prywatnosc.spec.ts z podstawionym polskim głosem (speechSynthesis.speak przechwycone): zwykły dzień: „Podsumowanie dnia, 22 grudnia. Na dziś: 93 złote 54 grosze. Ocena dnia: spokojny. Najważniejsze: Koperta Dom ponad limit o 154 złote 14 groszy. Na Pulpicie jeszcze 11 spraw.” (lang pl-PL, głos polski); ukryte kwoty: „… Na dziś: kwota ukryta. … Najważniejsze: Koperta Dom ponad limit o kwota ukryta. …” – bez żadnej kwoty; przekroczenie (wydatek 500,00, Pulpit −406,46 zł): „Na dziś przekroczone o 406 złotych 46 groszy. Ocena dnia: trudny. …” – nie „0 złotych”. Teksty według D113/D117 („Odprawa” → „Podsumowanie dnia”, „Daily Bias” → „Ocena dnia”, „Bez alarmów” → „Bez ostrzeżeń”). Uwaga do oceny: „ponad limit o kwota ukryta” – niegramatycznie (lepiej „o kwotę ukrytą”).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts",
+      "tests/unit/briefing-n4-hierarchy.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows z polskim głosem: „Odsłuchaj” na Pulpicie – zwykły dzień, z Ctrl+$ i w dniu przekroczonym; DO OCENY zrozumiałość i tempo.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": "Przy ukrytych kwotach głos mówi „ponad limit o kwota ukryta” (spokenText zamienia „••• zł” na „kwota ukryta” bez odmiany). Czy zmienić na „o kwotę ukrytą” / „o ukrytą kwotę”? Rekomendacja: tak – drobna poprawka tekstu wypowiedzi."
+  },
+  {
+    "id": "RY.4",
+    "zrodlo": "ty",
+    "tytul": "Odsłuch odprawy polskim głosem",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "Jak MO.17 (ten sam przebieg sys-prywatnosc.spec.ts): data, „Na dziś: 93 złote 54 grosze” / „Na dziś przekroczone o 406 złotych 46 groszy” (nie „0 złotych”), „Ocena dnia: …”, najważniejsza pozycja i liczba spraw; przy ukrytych kwotach „kwota ukryta”, bez kwot; nic nie czyta samo (tylko po kliknięciu – speak wywołane dokładnie raz na klik). Odłączony panel podsumowania nie był sprawdzany z głosem (w laboratorium bez głosu przycisku nie ma).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Razem z MO.17: także „Odsłuchaj” w odłączonym panelu „Podsumowanie dnia”; tempo i wymowa.",
+    "minuty_uzytkownika": 2,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  }
+]
