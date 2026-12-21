@@ -131,7 +131,11 @@ Rozmiary wyjścia (bajty): `out/main` 892 595 → 922 266 (+3,3 %, inny bundler)
 | `node scripts/check-code.mjs --mobile` / `--self-test` | ok | ok |
 
 ## CI
-WYNIK_CI
+PR #98, bieg `50915168162` (commit `9011c36`): **zielony w pierwszej rundzie** – 21 jobów, w tym Linux (testy na
+Node 22.12.0 / 24 / 26, E2E komputera 1/2 i 2/2, E2E telefonu, blokady Node 20.19 i 22.11), Windows (`build-windows.cmd`,
+testy na NTFS, następna wersja, E2E spakowanej aplikacji 1–4/4, pomocnik i test aktualizacji), iPhone (`.ipa` i E2E
+w WebKit, start w symulatorze) i „Wynik CI i wydanie”. Czas biegu 8 min 47 s. Bez testów zielonych dopiero za drugim
+razem; jedyna adnotacja – istniejące ostrzeżenie GitHub o akcji `download-artifact` na Node 20.
 
 ## Do powtórzenia w RD i ICTTJ
 1. `npm pkg set devDependencies.electron=^45.8.2 devDependencies.vite=^8.4.5 devDependencies.electron-vite=^6.0.0
