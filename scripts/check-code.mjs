@@ -4,7 +4,7 @@
  * Checks of the code that a type checker cannot do (T569):
  * - the code the phone runs too (`vite.mobile.config.mts`: `safari16` – the phone bundles `src/renderer`, `src/shared` and
  *   parts of `src/main`, so all of `src`) has no regular expression WebKit of iOS 16.0 cannot read – a lookbehind (16.4) or
- *   the flag `v` (17): esbuild does not rewrite them, the whole module throws a SyntaxError and the phone's app is a white
+ *   the flag `v` (17): the bundler (Oxc since Vite 8) does not rewrite them, the whole module throws a SyntaxError and the phone's app is a white
  *   screen (`checkPhoneSyntax`);
  * - the same in the built web app of the phone (`out/mobile`, after `npm run build:mobile`), the libraries too
  *   (`checkPhoneBundle` – minified code, so comments are not cut: a text with `//` or `/*` would hide what follows it).
@@ -85,7 +85,7 @@ export function checkPhoneSyntax(text) {
 const BASE64_TEXT = /(["'`])[A-Za-z0-9+/=]{1000,}\1/g
 
 /**
- * The built web app (minified by esbuild – its comments are gone but legal notes, so nothing is cut) and the scripts the
+ * The built web app (minified by Oxc – its comments are gone but legal notes, so nothing is cut) and the scripts the
  * build copies as they are (`ocr/`); texts of base64 data are skipped.
  */
 export function checkPhoneBundle(code) {

@@ -65,7 +65,7 @@ export default defineConfig(({ mode }) => ({
     // iOS 16 and newer (Object.hasOwn, Array.prototype.at and structuredClone are in its WebKit).
     target: 'safari16',
     chunkSizeWarningLimit: 4000,
-    minify: 'esbuild'
+    minify: 'oxc'
   },
   server: { port: 5174 }
 }))
