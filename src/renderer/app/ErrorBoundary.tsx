@@ -11,8 +11,10 @@ interface State {
 /**
  * Keeps a rendering bug in one screen from blanking the whole window. „Spróbuj ponownie” draws the screen again; „Wróć
  * na mostek” only where the bridge is not the screen that failed (`onBridge` – it would fail again at once, UX-20).
+ * `detached` – a panel's own window: the way back is closing it, the panel returns to the main window.
+ * adapted from ICTTJ src/renderer/app/ErrorBoundary.tsx @ 29f53ae
  */
-export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: () => void; onBridge?: boolean }, State> {
+export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: () => void; onBridge?: boolean; detached?: boolean }, State> {
   override state: State = { error: null }
 
   static getDerivedStateFromError(error: Error): State {
@@ -33,13 +35,19 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: ()
             {plainError(this.state.error.message)}
           </div>
           <div className="mb-3 text-[12px] text-muted">
-            Dane na dysku nie zostały naruszone.{this.props.onBridge ? ' Spróbuj ponownie; gdy błąd wraca, zajrzyj do folderu logów.' : ' Możesz spróbować ponownie albo wrócić na Pulpit.'}
+            Dane na dysku nie zostały naruszone.
+            {this.props.onBridge ? ' Spróbuj ponownie; gdy błąd wraca, zajrzyj do folderu logów.' : ` Możesz spróbować ponownie albo wrócić ${this.props.detached ? 'do okna głównego' : 'na Pulpit'}.`}
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn" onClick={() => this.setState({ error: null })} data-testid="error-boundary-retry">
               Spróbuj ponownie
             </button>
-            {!this.props.onBridge && (
+            {this.props.detached && (
+              <button className="btn" onClick={() => window.close()} data-testid="error-boundary-close">
+                Wróć do okna głównego
+              </button>
+            )}
+            {!this.props.onBridge && !this.props.detached && (
               <button
                 className="btn"
                 onClick={() => {

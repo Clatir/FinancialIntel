@@ -5,6 +5,8 @@ import { api } from '../../lib/api'
 import { DetachedContext } from '../../components/Panel'
 import { setAmountsHidden } from '../../components/fields'
 import { IconClose, IconMaximize, IconRestore } from '../../components/icons'
+import { Toasts } from '../../components/Toasts'
+import { ErrorBoundary } from '../../app/ErrorBoundary'
 import { useMachine } from '../../store/machine'
 import { BridgeDetached, type BridgeDetachProps } from '../bridge/BridgePage'
 
@@ -71,8 +73,12 @@ export function DetachedApp() {
         </button>
       </header>
       <DetachedContext.Provider value={true}>
-        <main className="flex min-h-0 flex-1 flex-col p-4">{payload ? view(payload) : null}</main>
+        <main className="flex min-h-0 flex-1 flex-col p-4">
+          {/* A rendering bug in the panel leaves the window with its way back. adapted from ICTTJ src/renderer/features/detach/DetachedApp.tsx @ 29f53ae */}
+          <ErrorBoundary detached>{payload ? view(payload) : null}</ErrorBoundary>
+        </main>
       </DetachedContext.Provider>
+      <Toasts />
     </div>
   )
 }

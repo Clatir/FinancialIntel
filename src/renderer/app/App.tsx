@@ -45,6 +45,7 @@ import { IconChevronDown, IconExternal, IconInbox, IconSliders, IconSync } from 
 import { Kbd, cx } from '../components/ui'
 import { Popover } from '../components/Popover'
 import { PageBar } from './PageBar'
+import { fileErrorCount } from './syncNotices'
 import { SaveIndicator } from './SaveIndicator'
 import { Banners } from './Banners'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -268,7 +269,7 @@ function FootMenu() {
  */
 function SideMenu({ route }: { route: Route }) {
   const shipName = useData((s) => s.fi?.settings.shipName ?? '')
-  const issues = useData((s) => s.conflicts.length + s.problems.filter((p) => p.kind !== 'unknown-file').length)
+  const issues = useData((s) => s.conflicts.length + fileErrorCount(s.problems))
   const reports = useInboxCountHost()
   const row = (p: (typeof PAGES)[number]) => (
     <NavItem key={p.page} active={route.page === p.page} onClick={() => navigate({ page: p.page })} icon={p.icon(16)} label={p.label} sub={p.sub} hint={pageKeys(p.key)} testId={`nav-${p.page}`} />

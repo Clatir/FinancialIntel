@@ -101,6 +101,8 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
   // the focus: a field saving at every valid key goes back to it.
   const cancelled = useRef(false)
   const atFocus = useRef<number | null>(null)
+  // The typed text already handled by Enter: a blur before the next render (Ctrl+Enter, the quick entry) says nothing twice.
+  const handled = useRef(false)
   // A decimal comma, as the app writes numbers everywhere (AP-23): „1,0”, never „1.0” (the field reads both).
   const formatted = value == null ? '' : (decimals != null ? value.toFixed(decimals) : String(value)).replace('.', ',')
   const shown = draft ?? (typographicMinus ? formatted.replace('-', '\u2212') : formatted)
@@ -111,6 +113,17 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
     return parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))
   }
   const invalid = draft != null && !accepts(draft)
+  // What leaving the field does with a typed text – on blur and on Enter alike (AP-15: a refused one is never dropped
+  // without a word). adapted from ICTTJ src/renderer/components/ui.tsx @ 6ea6b36
+  const leave = () => {
+    if (draft == null || readOnly || cancelled.current || handled.current) return
+    handled.current = true
+    const parsed = parseNumberInput(draft)
+    if (parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))) {
+      if (commitOnBlur && parsed !== value) onChange(parsed)
+    } else if (onReject) onReject(parsed ?? null)
+    else toast(refusal(parsed, decimals, range), 'error', 6000)
+  }
   return (
     <input
       ref={ref}
@@ -131,6 +144,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
       }}
       onChange={(e) => {
         const t = e.currentTarget.value
+        handled.current = false
         setDraft(t)
         const parsed = parseNumberInput(t)
         const ok = parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))
@@ -138,13 +152,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
         if (ok) onChange(parsed ?? null)
       }}
       onBlur={() => {
-        if (draft != null && !readOnly && !cancelled.current) {
-          const parsed = parseNumberInput(draft)
-          if (parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))) {
-            if (commitOnBlur && parsed !== value) onChange(parsed)
-          } else if (onReject) onReject(parsed ?? null)
-          else toast(refusal(parsed, decimals, range), 'error', 6000)
-        }
+        leave()
         cancelled.current = false
         setDraft(null)
         onDraft?.(null)
@@ -163,7 +171,10 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
         if (readOnly || !step || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
           if (e.key === 'Enter') {
             if (commitOnBlur) e.currentTarget.blur()
-            else setDraft(null)
+            else {
+              leave()
+              setDraft(null)
+            }
           }
           return
         }
