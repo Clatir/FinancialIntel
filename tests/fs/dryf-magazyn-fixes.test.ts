@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ConflictChangedError, DataStore, ReadOnlyError } from '../../src/main/datastore/store'
+import { ConflictChangedError, DataStore, READ_CONCURRENCY, ReadOnlyError } from '../../src/main/datastore/store'
 import { unreadableFileOf, zipFolder } from '../../src/main/datastore/zip'
 import { writeFileAtomic } from '../../src/main/datastore/atomic'
 import { copyKeptText, keepOriginalRefusal } from '@shared/conflicts'
@@ -95,6 +95,56 @@ describe('poz. 11: plik, którego chwilowo nie da się sprawdzić, to nie plik u
     const rel = recordRelPath('transactions', t)
     await writeFileAtomic(join(store.root, ...rel.split('/')), serializeRecord('transactions', { ...t, note: 'z laptopa', updatedAt: '2026-03-20T10:00:00.000Z' }), store.root)
     failing('readFile', `${t.id}.json`, 'EIO', 2)
+    await store.refresh([rel])
+    expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual(['z laptopa'])
+  })
+})
+
+describe('poz. 11 (przegląd R1): offline ponowienia nie mnożą czasu otwarcia ani odświeżeń', () => {
+  it('otwarcie: 60 plików „tylko online” bez sieci (UNKNOWN) – w pełni ponawiane najwyżej pierwsza fala, reszta jedną próbą', async () => {
+    const first = await freshStore()
+    const root = first.root
+    const rels: string[] = []
+    for (let i = 0; i < 60; i++) {
+      const t = sampleTransaction({ date: `2026-03-${String((i % 28) + 1).padStart(2, '0')}` })
+      const rel = recordRelPath('transactions', t)
+      await writeFileAtomic(join(root, ...rel.split('/')), serializeRecord('transactions', t), root)
+      rels.push(rel)
+    }
+    const offline = new Set(rels.map((rel) => join(root, ...rel.split('/'))))
+    const opens = new Map<string, number>()
+    vi.spyOn(fs, 'open').mockImplementation(((path: unknown, ...rest: unknown[]) => {
+      const p = String(path)
+      if (!offline.has(p)) return (real.open as unknown as Fn).call(fs, path, ...rest)
+      opens.set(p, (opens.get(p) ?? 0) + 1)
+      return Promise.reject(fsError('UNKNOWN', 'open', p))
+    }) as never)
+    const store = new DataStore(root, { machineName: 'TEST-PC' })
+    await store.open()
+    const snap = await store.snapshot()
+    expect(snap.problems.filter((p) => p.unreadable)).toHaveLength(60)
+    // Retried in full: the files started before the budget ran out (one wave of the reads side by side and the budget).
+    const retried = [...opens.values()].filter((n) => n > 1)
+    expect(retried.length).toBeGreaterThan(0)
+    expect(retried.length).toBeLessThanOrEqual(READ_CONCURRENCY + 4)
+    expect(opens.size).toBe(60)
+  })
+
+  it('znany wpis, którego nowej wersji nie da się odczytać: pierwsze odświeżenie ponawia, następne – jedną próbą', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: '' })
+    await store.saveRecord('transactions', t)
+    const rel = recordRelPath('transactions', t)
+    await writeFileAtomic(join(store.root, ...rel.split('/')), serializeRecord('transactions', { ...t, note: 'z laptopa', updatedAt: '2026-03-20T10:00:00.000Z' }), store.root)
+    const reads = failing('readFile', `${t.id}.json`, 'UNKNOWN')
+    await store.refresh([rel])
+    expect(reads.length).toBe(8)
+    await store.refresh([rel])
+    await store.refresh()
+    expect(reads.length).toBe(8 + 1 + 1)
+    // Still the version read before; once OneDrive brings the file, the new one – and full tries again after that.
+    expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual([''])
+    vi.restoreAllMocks()
     await store.refresh([rel])
     expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual(['z laptopa'])
   })
