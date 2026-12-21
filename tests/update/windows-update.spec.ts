@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from '@playwright/test'
-import { APP_EXE, PORTABLE, PRODUCT, SETUP, appProcessPaths, dump, powershell, readText, sha256, shots, sleep, stopApp } from './util'
+import { APP_EXE, PORTABLE, PRODUCT, SETUP, appProcessPaths, dump, powershell, readText, runEntry, sha256, shots, sleep, stopApp } from './util'
 
 const FROM = resolve(process.env.FI_UPDATE_FROM ?? 'release')
 const TO = resolve(process.env.FI_UPDATE_TO ?? 'release-next')
@@ -296,6 +296,47 @@ test('zainstalowana: cichy instalator nowej wersji w tym samym folderze i start 
     await dump(`zainstalowana: ${step}`, userData, [installDir || root, join(userData, 'updates')])
     throw e
   } finally {
+    await stopApp()
+  }
+})
+
+// adapted from RD tests/update/install.spec.ts @ cee1937e (+ 924a8902: nothing of the autostart left behind)
+test('zainstalowana: Uruchamiaj z systemem – przełącznik pokazuje prawdziwy stan (ścieżka ze spacją), wpis Run powstaje i da się go usunąć', async () => {
+  // The app's own profile (no FI_USER_DATA – a test profile never touches the Run key, AP-28): it writes this Windows
+  // user's entry „Financial Intel” – on CI only, never on a computer where the app is in use (testy.md, 03.11.2026).
+  test.skip(!process.env.CI, 'CI only: writes the Run entry „Financial Intel” of this Windows user')
+  test.setTimeout(5 * 60_000)
+  const inst = installed()
+  expect(inst).not.toBeNull()
+  const exe = join(inst!.dir, APP_EXE)
+  const root = mkdtempSync(join(tmpdir(), 'fi-autostart-'))
+  const env: Record<string, string> = { ...appEnv(root), FI_UPDATE_URL: 'http://127.0.0.1:9' }
+  delete env.FI_USER_DATA
+  const userData = join(process.env.APPDATA ?? root, PRODUCT)
+  type Tray = { loginSupported: boolean; launchAtLogin: boolean; loginEntry?: boolean | null; loginDisabled?: boolean }
+  let set: (on: boolean) => Promise<Tray> = () => Promise.reject(new Error('okno nie otwarte'))
+  const app = await electron.launch({ executablePath: exe, env })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => 'fi' in globalThis)
+    set = (on) => page.evaluate((v) => (globalThis as unknown as { fi: { setTrayPrefs: (p: { launchAtLogin: boolean }) => Promise<Tray> } }).fi.setTrayPrefs({ launchAtLogin: v }), on)
+    // „…\Programs\Financial Intel\Financial Intel.exe”: Electron cuts a bare path at the space and reads no entry.
+    expect(exe).toContain(' ')
+    expect(await set(true)).toMatchObject({ loginSupported: true, launchAtLogin: true, loginEntry: true, loginDisabled: false })
+    expect(runEntry(PRODUCT)?.toLowerCase()).toBe(`"${exe}" --hidden`.toLowerCase())
+    expect(await set(false)).toMatchObject({ launchAtLogin: false, loginEntry: false, loginDisabled: false })
+    expect(runEntry(PRODUCT)).toBeNull()
+  } catch (e) {
+    await dump('autostart', userData, [inst!.dir])
+    throw e
+  } finally {
+    // Nothing of the autostart is left behind, whatever happened above: the switch off in config.json, the Run entry and
+    // Windows' own mark of it (StartupApproved, which Task Manager also writes).
+    await set(false).catch(() => undefined)
+    powershell(`Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name '${PRODUCT}' -ErrorAction SilentlyContinue`)
+    powershell(`Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -Name '${PRODUCT}' -ErrorAction SilentlyContinue`)
+    // Closing quits through the usual flush; a close that hangs is ended by force.
+    await Promise.race([app.close().catch(() => undefined), sleep(40_000)])
     await stopApp()
   }
 })

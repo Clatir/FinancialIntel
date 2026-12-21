@@ -14,7 +14,10 @@
  *   config.json's write (`config.ts` `changeTray`), so a refused write never leaves the entry behind the setting.
  */
 
-/** An entry of the Run key as Electron gives it (`getLoginItemSettings({ path, args }).launchItems` – of this exe). */
+/**
+ * An entry of the Run key as Electron gives it (`getLoginItemSettings({ path, args }).launchItems` – of this exe; asked
+ * with the path in quotes, `loginReadPath`).
+ */
 export interface LaunchItem {
   name: string
   path: string
@@ -22,6 +25,16 @@ export interface LaunchItem {
   /** Windows: false = turned off in Task Manager (the system does not start it). */
   enabled?: boolean
 }
+
+// adapted from RD src/main/autostart.ts @ cee1937e (readPath)
+/**
+ * The exe as `app.getLoginItemSettings({ path })` must be asked for it on Windows: in quotes. Electron reads that `path`
+ * as a command line and cuts a bare one at the first space („…\Financial” of „…\Financial Intel\Financial Intel.exe”):
+ * `launchItems` came back empty – the switch read „off” with the entry there and no note of Task Manager, switching off
+ * removed nothing, and every start wrote the entry again, enabled (Task Manager's „off” undone). `setLoginItemSettings`
+ * quotes the path itself (the entry is `"…\Financial Intel.exe" --hidden`), so it gets the bare one.
+ */
+export const loginReadPath = (path: string): string => `"${path}"`
 
 /** One call of `app.setLoginItemSettings`. */
 export interface LoginWrite {
@@ -50,7 +63,10 @@ export interface LoginContext {
   items: readonly LaunchItem[]
 }
 
-const samePath = (a: string, b: string, windows: boolean) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b)
+// adapted from RD src/main/autostart.ts @ cee1937e (unquote, samePath)
+/** A path as a command line has it may come in quotes (`"…\Financial Intel.exe"`): compared without them. */
+const unquote = (p: string) => (p.length > 1 && p.startsWith('"') && p.endsWith('"') ? p.slice(1, -1) : p)
+const samePath = (a: string, b: string, windows: boolean) => (windows ? unquote(a).toLowerCase() === unquote(b).toLowerCase() : unquote(a) === unquote(b))
 const sameArgs = (a: readonly string[] | undefined, b: readonly string[]) => (a ?? []).length === b.length && b.every((x, i) => a?.[i] === x)
 
 /**

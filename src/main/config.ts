@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { MachineConfig, TrayPrefs } from '@shared/api'
 import { DEFAULT_UPDATE_PREFS, type PendingUpdate } from '@shared/update'
 import { DEFAULT_MACHINE_PREFS, altGrConflict, machinePrefsFrom } from '@shared/machine'
+import { stripBom } from '@shared/json'
 import { withRetry, writeFileAtomic } from './datastore/atomic'
 
 /** Per-machine settings (never synced): stored in %APPDATA%/Financial Intel/config.json. */
@@ -19,6 +20,23 @@ const DEFAULTS: MachineConfig = {
   prefs: DEFAULT_MACHINE_PREFS,
   ictj: { dir: null, exe: null },
   importDir: null
+}
+
+// adapted from ICTTJ src/main/config.ts @ 08f5ae5 (CONFIG_TEMP, parseConfig; BOM – f014105, 09aa5a3)
+/** Temp files of `writeFileAtomic` (`tempPathFor`) left by an exit in the middle of a write of config.json. */
+const CONFIG_TEMP = /^\.config\.json\.tmp-[0-9a-f]+$/
+
+/**
+ * The stored object, or null for text that is not a JSON object (cut off, edited by hand). A byte order mark (the file
+ * saved in Notepad as „UTF-8 with BOM”) is no reason to call the file broken (`stripBom`).
+ */
+function parseConfig(text: string): Partial<MachineConfig> | null {
+  try {
+    const raw = JSON.parse(stripBom(text)) as unknown
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Partial<MachineConfig>) : null
+  } catch {
+    return null
+  }
 }
 
 /** What the renderer may see: everything but the GitHub token (encrypted, or plain text without safeStorage). */
@@ -112,8 +130,13 @@ export class ConfigStore {
    * defaults are used in memory, nothing is written over the file and the autostart is left alone – until it is read.
    */
   loadFailed: string | null = null
-  /** A broken config.json moved aside at the load (its new name); the defaults are used. */
+  /** A broken config.json moved aside at the load (its new name); the defaults are used – or `restoredFrom`. */
   setAside: string | null = null
+  /**
+   * config.json missing or broken at the load: the settings of the newest whole temp file a write cut off by an exit left
+   * (its name) – written as config.json; null = none taken.
+   */
+  restoredFrom: string | null = null
   /**
    * The changes made while config.json could not be read (B114), field by field: put onto the file's settings once it is
    * read – a choice made meanwhile (an update downloaded, the tray, a folder) is kept, never the defaults beside it.
@@ -137,6 +160,11 @@ export class ConfigStore {
     return join(this.userDataDir, 'config.json')
   }
 
+  /**
+   * Reads config.json – only in the primary instance (called after `requestSingleInstanceLock`): the temp files of
+   * config.json left there are orphans and go once it is read (a write cut off by an exit), right only while no other
+   * instance on this userData can be writing.
+   */
   async load(): Promise<MachineConfig> {
     const base = await this.read()
     this.saved = base
@@ -146,33 +174,53 @@ export class ConfigStore {
     let next = base
     for (const h of this.held) next = applyHeld(next, h)
     this.config = next
+    // Not readable (B114): nothing written, nothing removed – the temp files may be all there is besides the file.
+    if (this.loadFailed) return this.config
     // Read (or gone, or set aside), but refused for writing (an antivirus holds it – AP-28): the changes work and stay
     // held till a write takes them – the retry writes them, a read again puts them on the file's settings once more.
-    if (this.held.length && !this.loadFailed) await this.queueWrite().catch(() => this.retryLater())
+    // Settings taken from a temp file (`restoredFrom`) are written as config.json the same way.
+    if (this.held.length || this.restoredFrom) {
+      const written = await this.queueWrite().then(
+        () => true,
+        () => {
+          this.retryLater()
+          return false
+        }
+      )
+      // Restored, not written yet: its temp file is the only copy of these settings – kept for the next start.
+      if (!written && this.restoredFrom) return this.config
+    }
+    await this.removeTemps()
     return this.config
   }
 
-  /** config.json's settings; the defaults when it is missing (the first start), not readable now (`loadFailed`) or broken. */
+  /**
+   * config.json's settings; the defaults when it is missing (the first start), not readable now (`loadFailed`) or broken
+   * – missing or broken, those of the newest whole temp file of a write cut off by an exit, if there is one (`restoredFrom`).
+   */
   private async read(): Promise<MachineConfig> {
-    let text: string
+    this.restoredFrom = null
+    let text: string | null = null
     try {
       text = await withRetry(() => fs.readFile(this.file, 'utf8'), 10)
     } catch (e) {
       // No file: the first start on this computer. Any other error: the file is there – never replaced by defaults.
       this.loadFailed = (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : e instanceof Error ? e.message : String(e)
-      return { ...DEFAULTS }
+      if (this.loadFailed) return { ...DEFAULTS }
     }
     this.loadFailed = null
-    let raw: Partial<MachineConfig>
-    try {
-      raw = JSON.parse(text) as Partial<MachineConfig>
-      if (!raw || typeof raw !== 'object') throw new Error('not an object')
-    } catch {
-      // Broken (a power cut while it was written): kept aside for a look, the defaults from here on.
+    let raw = text == null ? null : parseConfig(text)
+    if (text != null && !raw) {
+      // Broken (a power cut while it was written): kept aside for a look, the defaults from here on – or a temp file's.
       const aside = `config.uszkodzony-${new Date().toISOString().replace(/[-:.]/g, '')}.json`
       await fs.rename(this.file, join(this.userDataDir, aside)).catch(() => undefined)
       this.setAside = aside
-      return { ...DEFAULTS }
+    }
+    if (!raw) {
+      const temp = await this.newestTemp()
+      if (!temp) return { ...DEFAULTS }
+      raw = temp.raw
+      this.restoredFrom = temp.name
     }
     const shortcut = (raw.prefs as { quickShortcut?: unknown } | undefined)?.quickShortcut
     this.replacedShortcut = typeof shortcut === 'string' && altGrConflict(shortcut) ? shortcut : null
@@ -236,6 +284,53 @@ export class ConfigStore {
       undone = true
     }
     return undone
+  }
+
+  /**
+   * The writes queued done – and one waiting for its retry (US.33) tried now – before the process ends
+   * (`window-all-closed`): a write cut off by the exit lost the window's bounds and the tray's flag and left a
+   * `.config.json.tmp-*` behind. Never rejects; at once when nothing is to write – also while config.json is not readable
+   * (B114: nothing is written over it).
+   */
+  flush(): Promise<void> {
+    if (this.retryTimer && !this.loadFailed) {
+      clearTimeout(this.retryTimer)
+      this.retryTimer = null
+      void this.queueWrite().catch(() => this.retryLater())
+    }
+    return this.writing
+  }
+
+  // adapted from ICTTJ src/main/config.ts @ 08f5ae5 (temps, newestTemp, removeTemps)
+  private async temps(): Promise<string[]> {
+    const names = await fs.readdir(this.userDataDir).catch(() => [] as string[])
+    return names.filter((n) => CONFIG_TEMP.test(n))
+  }
+
+  /** The newest temp file that holds a whole config object (one cut off by the exit does not parse). */
+  private async newestTemp(): Promise<{ name: string; raw: Partial<MachineConfig> } | null> {
+    let best: { name: string; raw: Partial<MachineConfig>; mtimeMs: number } | null = null
+    for (const name of await this.temps()) {
+      try {
+        const path = join(this.userDataDir, name)
+        const st = await fs.stat(path)
+        if (best && st.mtimeMs <= best.mtimeMs) continue
+        const raw = parseConfig(await fs.readFile(path, 'utf8'))
+        if (raw) best = { name, raw, mtimeMs: st.mtimeMs }
+      } catch {
+        /* removed meanwhile or unreadable: not a candidate */
+      }
+    }
+    return best && { name: best.name, raw: best.raw }
+  }
+
+  /** The orphaned temp files removed – in the queue of writes, so never the temp file of a write of ours under way. */
+  private removeTemps(): Promise<void> {
+    const run = this.writing.then(async () => {
+      for (const name of await this.temps()) await fs.rm(join(this.userDataDir, name), { force: true }).catch(() => undefined)
+    })
+    this.writing = run.catch(() => undefined)
+    return run
   }
 
   /** The latest settings written, after the writes queued before. */
