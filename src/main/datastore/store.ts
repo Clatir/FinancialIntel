@@ -390,11 +390,11 @@ function stamp(iso: string): string {
 }
 
 /**
- * A file's stat and content through one open (W24); null = not a file. The open and the read retried together on the
- * errors of a lock and of a cloud file not downloaded yet (`READ_RETRYABLE` – OneDrive answers a read of a file it is
- * still bringing with UNKNOWN or EIO): a failed read never goes on from where the handle stopped.
+ * A file's stat and content through one open (W24); null = not a file. The open and the read retried together – a failed
+ * read never goes on from where the handle stopped – on `retryable` (none given: the errors of a lock; `READ_RETRYABLE`:
+ * also those of a cloud file not downloaded yet, OneDrive answering with UNKNOWN or EIO).
  */
-async function readWithStat(abs: string, attempts = 8): Promise<{ st: { mtimeMs: number; size: number; mode?: number }; buf: Buffer } | null> {
+async function readWithStat(abs: string, retryable?: ReadonlySet<string>): Promise<{ st: { mtimeMs: number; size: number; mode?: number }; buf: Buffer } | null> {
   return withRetry(
     async () => {
       const fh = await fs.open(abs, 'r')
@@ -406,8 +406,8 @@ async function readWithStat(abs: string, attempts = 8): Promise<{ st: { mtimeMs:
         await fh.close()
       }
     },
-    attempts,
-    READ_RETRYABLE
+    8,
+    retryable
   )
 }
 
@@ -430,14 +430,6 @@ const gone = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoEx
  * nobody could clear.
  */
 const isStoreFile = (rel: string): boolean => rel.toLowerCase().endsWith('.json') && kindOfDir(rel) !== null
-
-/**
- * Files of one read of the folder (an open, a refresh) whose look may still fail after every try of `READ_RETRYABLE`
- * (review R1, T870); past them that read's other files try once. Offline, thousands of files only online would each take
- * ~1.5 s of retries – an open of minutes (hours at 125 thousand files), every refresh seconds again. A file whose last
- * look failed tries once too (`lookFailed`); the next read of the folder gives the budget anew.
- */
-const RETRY_FAILED_FILES = 4
 
 /**
  * A file time another version of the file may share (review R2 of G2-1, T630): whole hundredths of a second – FAT and
@@ -504,10 +496,8 @@ export class DataStore {
   private removedOutside = new Set<string>()
   /** Paths whose last read failed (B42) – a write's check of them costs nothing when there are none. */
   private unreadable = new Set<string>()
-  /** Files whose last look (stat or read) failed, not gone: the next look tries once (`loadFile`, review R1, T870). */
-  private lookFailed = new Set<string>()
-  /** What is left of `RETRY_FAILED_FILES` in the read of the folder going on (set anew by an open and a refresh). */
-  private retryLeft = RETRY_FAILED_FILES
+  /** Known files whose last stat failed (not gone) – kept as they were read; the next look tries once (`loadFile`). */
+  private statFailed = new Set<string>()
   /**
    * Old files of records moved by a date change whose removal failed (D-6) – by path: the state the write started from
    * and the hash of the file's content as it was on the disk then (a version from outside kept – a copy, the history).
@@ -843,7 +833,6 @@ export class DataStore {
     const t0 = performance.now()
     tracker.step = 'list'
     const rels = await this.listDataFiles(tracker, opts.signal, temps)
-    this.retryLeft = RETRY_FAILED_FILES
     tracker.total = rels.length
     tracker.step = 'read'
     const t1 = performance.now()
@@ -855,7 +844,7 @@ export class DataStore {
         tracker.start(rel)
         try {
           if (delay) await new Promise((r) => setTimeout(r, delay))
-          return await this.loadFile(rel)
+          return await this.loadFile(rel, true)
         } finally {
           tracker.end(rel)
         }
@@ -869,51 +858,48 @@ export class DataStore {
     return { listMs: Math.round(t1 - t0), readMs: Math.round(performance.now() - t1) }
   }
 
-  private async loadFile(rel: string): Promise<FileState | null> {
+  /**
+   * A file read into its state. `scan` – a read of the folder (an open, a refresh: `scanAll`, `rescanAll`, `rescanPaths`):
+   * a lock retried as ever, a cloud file's error (UNKNOWN, EIO…) tried once – offline, thousands of files only online must
+   * not each hold up an open or every refresh (review R1, R2 – T870); the next refresh reads such a file again. Any other
+   * caller (one file a write or a decision needs) retries those errors too (`READ_RETRYABLE`).
+   */
+  private async loadFile(rel: string, scan = false): Promise<FileState | null> {
     // Only a file of the data (`isStoreFile`, from any caller – a watcher's path too): any other is nothing to this store.
     if (!isStoreFile(rel)) return null
     const abs = join(this.root, ...rel.split('/'))
     const prev = this.files.get(rel)
-    // adapted from ICTTJ src/main/datastore/store.ts @ ad7c282 / 41900ac (known unreadable: one try)
-    // Every try (`READ_RETRYABLE`) only while this read of the folder has some left (`RETRY_FAILED_FILES`) and the file's
-    // last look did not fail (`lookFailed`, a problem read again – B42): offline, files only online must not each hold up
-    // an open or every refresh for ~1.5 s (review R1, T870).
-    const tries = this.lookFailed.has(rel) || prev?.readError || this.retryLeft <= 0 ? 1 : 8
-    const failed = () => {
-      this.lookFailed.add(rel)
-      if (tries > 1) this.retryLeft--
-    }
+    const codes = scan ? undefined : READ_RETRYABLE
     let st: { mtimeMs: number; size: number; mode?: number }
     let buf: Buffer
     if (prev && !prev.readError) {
       // Known: read again only when its stat says it changed.
       let now
       try {
-        now = await withRetry(() => fs.stat(abs), tries, READ_RETRYABLE)
+        // adapted from ICTTJ src/main/datastore/store.ts @ ad7c282 / 41900ac (failed before: one try – many such files
+        // must not hold up every refresh)
+        now = await withRetry(() => fs.stat(abs), this.statFailed.has(rel) ? 1 : 8, codes)
+        this.statFailed.delete(rel)
       } catch (e) {
         // Gone (ENOENT, ENOTDIR): no file. Any other error – OneDrive replacing it with another computer's version, a file
         // „delete pending”, an antivirus, a cloud file's error (UNKNOWN) – is a file there that cannot be looked at now:
         // it stays as it was (its record in the lists and the budget), looked at again next time – never taken for removed.
         if (gone(e)) {
-          this.lookFailed.delete(rel)
+          this.statFailed.delete(rel)
           return null
         }
-        failed()
+        this.statFailed.add(rel)
         return prev
       }
       if (!now.isFile()) return null
       const ro = isOsReadOnly(now)
       const sameStat = prev.mtimeMs === now.mtimeMs && prev.size === now.size
       // A coarse time (review R3 of G2-1, T630) – another version may share it: the content is compared.
-      if (sameStat && !coarseTime(now.mtimeMs)) {
-        this.lookFailed.delete(rel)
-        return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
-      }
+      if (sameStat && !coarseTime(now.mtimeMs)) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
       st = now
       try {
-        buf = await readFileRetry(abs, tries)
+        buf = await withRetry(() => fs.readFile(abs), 8, codes)
       } catch (e) {
-        failed()
         // A record read before stays as it was (read again next time – its stamps differ); else a problem read again later.
         // The same stat read again only for its coarse time: nothing known changed – it stays as it was too.
         if (prev.status === 'record' || sameStat) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
@@ -922,20 +908,15 @@ export class DataStore {
     } else {
       // Nothing to compare with (an open, a new file): one open for the stat and the content (W24).
       try {
-        const read = await readWithStat(abs, tries)
+        const read = await readWithStat(abs, codes)
         if (!read) return null
         ;({ st, buf } = read)
       } catch (e) {
         const code = (e as NodeJS.ErrnoException).code
-        if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR') {
-          this.lookFailed.delete(rel)
-          return null
-        }
-        failed()
+        if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR') return null
         return this.unreadableState(rel, (await fs.stat(abs).catch(() => null)) ?? { mtimeMs: 0, size: 0 }, e)
       }
     }
-    this.lookFailed.delete(rel)
     const hash = sha1(buf)
     const osReadOnly = isOsReadOnly(st)
     if (prev && prev.hash === hash) {
@@ -1411,8 +1392,6 @@ export class DataStore {
 
   /** The refresh in its turn of the queue; `listing` = a full check's files and their stats made before it. */
   private async refreshInQueue(paths?: string[], listing?: Map<string, FileStat | null>): Promise<ChangeSet | null> {
-    // A read of the folder: its budget of files retried in full after a failure anew (`RETRY_FAILED_FILES`).
-    this.retryLeft = RETRY_FAILED_FILES
     const wasAvailable = this.available
     this.available = (await DataStore.inspect(this.root)) === 'data'
     if (!this.available) {
@@ -1470,7 +1449,7 @@ export class DataStore {
       else if (coarseTime(st.mtimeMs) && Math.abs(nowMs - st.mtimeMs) < COARSE_RECHECK_MS) check.push(rel)
     }
     for (const rel of this.files.keys()) if (!seen.has(rel)) check.push(rel)
-    const states = await mapLimit(check, READ_CONCURRENCY, (rel) => this.loadFile(rel))
+    const states = await mapLimit(check, READ_CONCURRENCY, (rel) => this.loadFile(rel, true))
     check.forEach((rel, i) => this.put(rel, states[i] ?? null))
   }
 
@@ -1499,7 +1478,7 @@ export class DataStore {
       else if (!(await this.changedInDir(rel, rels, deep))) return false
     }
     const list = [...rels]
-    const states = await mapLimit(list, READ_CONCURRENCY, (rel) => this.loadFile(rel))
+    const states = await mapLimit(list, READ_CONCURRENCY, (rel) => this.loadFile(rel, true))
     const gone: FileState[] = []
     list.forEach((rel, i) => {
       const old = this.put(rel, states[i] ?? null)

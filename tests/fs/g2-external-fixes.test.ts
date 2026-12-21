@@ -531,8 +531,7 @@ describe('G2-1 R3 (T630): odczyt z dysku – przy zgrubnym czasie pliku ten sam 
     await store.refresh()
     const reads = failReads(copyAbs, 'EIO')
     await store.refresh([copyRel])
-    // Read again – each of the tries of a read (EIO is retried, READ_RETRYABLE) failed.
-    expect(reads.failed()).toBe(8)
+    expect(reads.failed()).toBe(1)
     reads.stop()
     const snap = await store.snapshot()
     expect([snap.conflicts.map((c) => c.id), snap.problems]).toEqual([[copyRel], []])

@@ -117,11 +117,12 @@ paths:
   ponowny odczyt.
 - OneDrive „tylko online”: `threadpool.ts` importowany pierwszy w `index.ts` (`UV_THREADPOOL_SIZE` 32),
   `READ_CONCURRENCY` 24; postęp otwarcia z „Przerwij” (`ReadTracker`).
-- Plik w chmurze (dryf 21.12.2026, ICTTJ K2): odczyty – także `stat` znanego pliku, `readOrRefuse`, ZIP – ponawiane
-  z `READ_RETRYABLE` (UNKNOWN, EIO, ETIMEDOUT…; zapis dalej tylko na kodach blokady); w pełni tylko do
-  `RETRY_FAILED_FILES` nieudanych plików na jeden odczyt folderu (otwarcie, odświeżenie), reszta i plik po nieudanym
-  spojrzeniu (`lookFailed`) – jedna próba (offline tysiące plików „tylko online” nie mnożą czasu);
-  `stat`, który pada inaczej niż ENOENT / ENOTDIR, zostawia plik, jak był – nigdy „usunięty”. Czytane tylko pliki `.json`
+- Plik w chmurze (dryf 21.12.2026, ICTTJ K2): skan folderu (`loadFile(rel, true)` w `scanAll`, `rescanAll`,
+  `rescanPaths`) ponawia tylko kody blokady, kod chmury (UNKNOWN, EIO, ETIMEDOUT…) – jedna próba (offline tysiące plików
+  „tylko online” nie mnożą czasu otwarcia ani odświeżeń; przeglądy R1, R2); każdy inny odczyt jednego pliku (`loadFile`
+  poza skanem – `keepCopy`, `monthCopy`, `setAsideProblem`, `freshConflict`; `readOrRefuse`, ZIP) – pełne
+  `READ_RETRYABLE`; zapis dalej tylko na kodach blokady. `stat` znanego pliku, który pada inaczej niż ENOENT / ENOTDIR,
+  zostawia plik, jak był – nigdy „usunięty” (następny raz jedna próba, `statFailed`). Czytane tylko pliki `.json`
   kolekcji i korzenia (`isStoreFile` – desktop.ini, notatka nigdy nie są czytane ani problemem). ZIP: błąd z nazwą pliku
   (`unreadableFileOf` – powiadomienie B123 i Ustawienia mówią wtedy o pliku, nie o folderze kopii), `zipFolder` próbuje
   drugi raz po 1,5 s; EPERM pliku w trakcie usuwania = zniknął tylko, gdy `lstat` mówi ENOENT.
