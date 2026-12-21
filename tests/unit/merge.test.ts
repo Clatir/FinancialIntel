@@ -178,6 +178,36 @@ describe('kolejność listy po id jest zmianą (reguły importu z warunkami – 
     expect(diffRecords(fi([ruleA, ruleB]), fi([ruleA, { ...ruleB, hits: 8 }])).map((c) => c.path.join('.'))).toEqual([`settings.import.rules.#${ruleB.id}.hits`])
   })
 
+  // adapted from RD tests (A6-02 – `mineOrders` in src/shared/data/merge.ts @ 5e9f8b2f; T886)
+  it('scalanie ze znaną bazą: kolejność bierze strona, która jako jedyna ją zmieniła – bez konfliktu, zmiana pola drugiej strony też zostaje', () => {
+    const a = { id: 'a', hits: 1 }
+    const b = { id: 'b', hits: 1 }
+    const a2 = { ...a, hits: 2 }
+    // Swapped here, a rule's hits counted there: the swap stays, the hits too.
+    const here = merge3({ r: [a, b] }, { r: [b, a] }, { r: [a2, b] })
+    expect(here).toEqual({ merged: { r: [b, a2] }, conflicts: [] })
+    // The same the other way round: swapped there, counted here.
+    expect(merge3({ r: [a, b] }, { r: [a2, b] }, { r: [b, a] })).toEqual({ merged: { r: [b, a2] }, conflicts: [] })
+    // Swapped here, an item added there: my order, theirs added after it; an item added here while swapped there: their order.
+    const c = { id: 'c', hits: 0 }
+    expect(merge3({ r: [a, b] }, { r: [b, a] }, { r: [a, b, c] }).merged.r).toEqual([b, a, c])
+    expect(merge3({ r: [a, b] }, { r: [a, b, c] }, { r: [b, a] }).merged.r).toEqual([b, a, c])
+  })
+
+  it('scalanie: kolejność zmieniona po obu stronach różnie albo baza nieznana – jak dotąd strona „theirs”, bez konfliktu', () => {
+    const [a, b, c] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    expect(merge3({ r: [a, b, c] }, { r: [b, a, c] }, { r: [a, c, b] })).toEqual({ merged: { r: [a, c, b] }, conflicts: [] })
+    expect(merge3(undefined, { r: [a, b] }, { r: [b, a] })).toEqual({ merged: { r: [b, a] }, conflicts: [] })
+  })
+
+  it('zmiana z drugiego komputera (liczniki reguł) przy przestawionych regułach tutaj: scalona z kolejnością stąd', () => {
+    const base = fi([ruleA, ruleB])
+    const mine = fi([ruleB, ruleA])
+    const theirs = fi([ruleA, { ...ruleB, hits: 8 }], 'PC-B')
+    const d = decideRemote({ mode: 'merge', dirty: true, base, mine, theirs })
+    expect(d).toEqual({ action: 'merge', merged: { ...theirs, settings: { import: { rules: [{ ...ruleB, hits: 8 }, ruleA] } } } })
+  })
+
   it('zmiana z drugiego komputera, która tylko przestawia reguły, przy zmianach tutaj: scalona, nie pominięta', () => {
     const base = fi([ruleA, ruleB])
     const mine = { ...fi([ruleA, ruleB]), settings: { import: { rules: [ruleA, ruleB] }, shipName: 'Dom' } }

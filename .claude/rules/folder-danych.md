@@ -34,7 +34,9 @@ paths:
   **Pułapka:** karta zależy od tego, czy id kopii żyje – `FileMap.copyIds` ustawia `metaDirty` przy zmianie takiego id.
 - Różnice (`diffRecords`): lista z `id` po pozycjach, ale te same id w innej kolejności to zmiana całej listy (reguły importu
   z warunkami – decyduje pierwsza pasująca; wzór RD A6-02) – karta konfliktu, Historia, `decideRemote` nie widzą „bez różnic”.
-  **Pułapka:** `merge3` bierze kolejność drugiej strony (`theirs`) i kolejności nigdy nie zgłasza jako konfliktu.
+  `merge3` (T886): kolejność bierze strona, która jako jedyna zmieniła ją względem znanej bazy (`mineOrders`, RD A6-02);
+  obie różnie albo baza nieznana – `theirs`. **Pułapka:** kolejność nigdy nie jest konfliktem do wyboru – „Scal…” bez bazy
+  bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
