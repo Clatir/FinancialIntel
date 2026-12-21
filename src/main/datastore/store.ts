@@ -394,7 +394,7 @@ function stamp(iso: string): string {
  * read never goes on from where the handle stopped – on `retryable` (none given: the errors of a lock; `READ_RETRYABLE`:
  * also those of a cloud file not downloaded yet, OneDrive answering with UNKNOWN or EIO).
  */
-async function readWithStat(abs: string, retryable?: ReadonlySet<string>): Promise<{ st: { mtimeMs: number; size: number; mode?: number }; buf: Buffer } | null> {
+async function readWithStat(abs: string, retryable?: ReadonlySet<string>, tries = 8): Promise<{ st: { mtimeMs: number; size: number; mode?: number }; buf: Buffer } | null> {
   return withRetry(
     async () => {
       const fh = await fs.open(abs, 'r')
@@ -406,7 +406,7 @@ async function readWithStat(abs: string, retryable?: ReadonlySet<string>): Promi
         await fh.close()
       }
     },
-    8,
+    tries,
     retryable
   )
 }
@@ -498,6 +498,8 @@ export class DataStore {
   private unreadable = new Set<string>()
   /** Known files whose last stat failed (not gone) – kept as they were read; the next look tries once (`loadFile`). */
   private statFailed = new Set<string>()
+  /** Known records whose changed content could not be read at the last look: within a scan one try next time (review R3). */
+  private readFailed = new Set<string>()
   /**
    * Old files of records moved by a date change whose removal failed (D-6) – by path: the state the write started from
    * and the hash of the file's content as it was on the disk then (a version from outside kept – a copy, the history).
@@ -862,14 +864,16 @@ export class DataStore {
    * A file read into its state. `scan` – a read of the folder (an open, a refresh: `scanAll`, `rescanAll`, `rescanPaths`):
    * a lock retried as ever, a cloud file's error (UNKNOWN, EIO…) tried once – offline, thousands of files only online must
    * not each hold up an open or every refresh (review R1, R2 – T870); the next refresh reads such a file again. Any other
-   * caller (one file a write or a decision needs) retries those errors too (`READ_RETRYABLE`).
+   * caller (one file a write or a decision needs) retries those errors too (`READ_RETRYABLE`). Within a scan fi.json is
+   * still read with them (one cloud error on it would fail the whole open – review R3), and a file whose last look failed
+   * (`statFailed`, `readError`) gets one try (a file stuck on a lock never holds up every scan – review R3, as ICTTJ).
    */
   private async loadFile(rel: string, scan = false): Promise<FileState | null> {
     // Only a file of the data (`isStoreFile`, from any caller – a watcher's path too): any other is nothing to this store.
     if (!isStoreFile(rel)) return null
     const abs = join(this.root, ...rel.split('/'))
     const prev = this.files.get(rel)
-    const codes = scan ? undefined : READ_RETRYABLE
+    const codes = scan && rel !== SETTINGS_FILE ? undefined : READ_RETRYABLE
     let st: { mtimeMs: number; size: number; mode?: number }
     let buf: Buffer
     if (prev && !prev.readError) {
@@ -878,7 +882,7 @@ export class DataStore {
       try {
         // adapted from ICTTJ src/main/datastore/store.ts @ ad7c282 / 41900ac (failed before: one try – many such files
         // must not hold up every refresh)
-        now = await withRetry(() => fs.stat(abs), this.statFailed.has(rel) ? 1 : 8, codes)
+        now = await withRetry(() => fs.stat(abs), scan && this.statFailed.has(rel) ? 1 : 8, codes)
         this.statFailed.delete(rel)
       } catch (e) {
         // Gone (ENOENT, ENOTDIR): no file. Any other error – OneDrive replacing it with another computer's version, a file
@@ -898,8 +902,10 @@ export class DataStore {
       if (sameStat && !coarseTime(now.mtimeMs)) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
       st = now
       try {
-        buf = await withRetry(() => fs.readFile(abs), 8, codes)
+        buf = await withRetry(() => fs.readFile(abs), scan && this.readFailed.has(rel) ? 1 : 8, codes)
+        this.readFailed.delete(rel)
       } catch (e) {
+        if (!gone(e)) this.readFailed.add(rel)
         // A record read before stays as it was (read again next time – its stamps differ); else a problem read again later.
         // The same stat read again only for its coarse time: nothing known changed – it stays as it was too.
         if (prev.status === 'record' || sameStat) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
@@ -908,7 +914,7 @@ export class DataStore {
     } else {
       // Nothing to compare with (an open, a new file): one open for the stat and the content (W24).
       try {
-        const read = await readWithStat(abs, codes)
+        const read = await readWithStat(abs, codes, scan && prev?.readError ? 1 : 8)
         if (!read) return null
         ;({ st, buf } = read)
       } catch (e) {
@@ -1478,7 +1484,10 @@ export class DataStore {
       else if (!(await this.changedInDir(rel, rels, deep))) return false
     }
     const list = [...rels]
-    const states = await mapLimit(list, READ_CONCURRENCY, (rel) => this.loadFile(rel, true))
+    // A few files the watcher reported (another computer's save OneDrive is still bringing – ICTTJ K2): read as single
+    // files, a cloud error retried; a mass of them (a folder synced at once) – as a scan (review R3 – T870).
+    const asScan = list.length > READ_CONCURRENCY
+    const states = await mapLimit(list, READ_CONCURRENCY, (rel) => this.loadFile(rel, asScan))
     const gone: FileState[] = []
     list.forEach((rel, i) => {
       const old = this.put(rel, states[i] ?? null)

@@ -58,9 +58,9 @@ describe('poz. 11: plik, którego chwilowo nie da się sprawdzić, to nie plik u
         expect(snap.records.transactions.map((e) => e.record.note)).toEqual(['zostaje'])
         expect(snap.problems).toEqual([])
       }
-      // A scan: a lock tried 8 times, a cloud file's error once; failed before – the full check's listing once and the
-      // store's look once.
-      expect(stats.length).toBe((code === 'EPERM' ? 8 : 1) + 1 + 1)
+      // The watcher's few files: read as single files, both codes tried 8 times (review R3); the full check (a scan) after
+      // a failed look – its listing once and the store's look once.
+      expect(stats.length).toBe(8 + 1 + 1)
       vi.restoreAllMocks()
       await store.refresh([rel])
       expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual(['zostaje'])
@@ -136,7 +136,7 @@ describe('poz. 11 (przeglądy R1, R2): skan folderu – blokada ponawiana, błą
     expect(store.status().readOnly).toBe(false)
   })
 
-  it('znany wpis, którego nowej wersji nie da się odczytać (UNKNOWN): każde odświeżenie jedną próbą, wpis zostaje; pobrany – nowa wersja', async () => {
+  it('znany wpis, którego nowej wersji nie da się odczytać (UNKNOWN): zgłoszenie obserwatora – pełne ponowienia, pełne sprawdzenie po nieudanym – jedną próbą; wpis zostaje; pobrany – nowa wersja', async () => {
     const store = await freshStore()
     const t = sampleTransaction({ note: '' })
     await store.saveRecord('transactions', t)
@@ -146,7 +146,7 @@ describe('poz. 11 (przeglądy R1, R2): skan folderu – blokada ponawiana, błą
     await store.refresh([rel])
     await store.refresh([rel])
     await store.refresh()
-    expect(reads.length).toBe(3)
+    expect(reads.length).toBe(8 + 8 + 1)
     expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual([''])
     vi.restoreAllMocks()
     await store.refresh([rel])
@@ -192,6 +192,78 @@ describe('poz. 11 (przeglądy R1, R2): skan folderu – blokada ponawiana, błą
     const snap = await store.snapshot()
     expect(snap.conflicts.map((c) => [c.copy.relPath.includes('-zewnetrzna-'), (c.copy.record as { note?: string } | null)?.note])).toEqual([[true, 'z laptopa']])
     expect(snap.problems.filter((p) => p.relPath.includes('-zewnetrzna-'))).toEqual([])
+  })
+})
+
+describe('poz. 11 (przegląd R3): fi.json i zgłoszenia obserwatora z pełnymi ponowieniami, plik po nieudanym spojrzeniu w skanie jedną próbą', () => {
+  it('otwarcie: fi.json z chwilowym błędem pliku w chmurze (UNKNOWN) wczytany – otwarcie się udaje', async () => {
+    const first = await freshStore()
+    const fi = join(first.root, 'fi.json')
+    let cloud = 1
+    vi.spyOn(fs, 'open').mockImplementation(((path: unknown, flags?: unknown, ...rest: unknown[]) => {
+      const p = String(path)
+      if (p === fi && (flags ?? 'r') === 'r' && cloud-- > 0) return Promise.reject(fsError('UNKNOWN', 'open', p))
+      return (real.open as unknown as Fn).call(fs, path, flags, ...rest)
+    }) as never)
+    const store = new DataStore(first.root, { machineName: 'TEST-PC' })
+    await store.open()
+    expect(cloud).toBeLessThan(0)
+    expect(store.status().readOnly).toBe(false)
+  })
+
+  it('zgłoszenie obserwatora: nowy plik z drugiego komputera z chwilowym EIO – wczytany od razu, bez problemu', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: 'z laptopa' })
+    const rel = recordRelPath('transactions', t)
+    await writeFileAtomic(join(store.root, ...rel.split('/')), serializeRecord('transactions', t), store.root)
+    const opens = failing('open', `${t.id}.json`, 'EIO', 1)
+    await store.refresh([rel])
+    expect(opens.length).toBe(2)
+    const snap = await store.snapshot()
+    expect(snap.records.transactions.map((e) => e.record.note)).toEqual(['z laptopa'])
+    expect(snap.problems).toEqual([])
+  })
+
+  it('po nieudanym stat w pełnym sprawdzeniu zgłoszenie obserwatora dalej ponawia stat (skrót tylko w skanie)', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: '' })
+    await store.saveRecord('transactions', t)
+    const rel = recordRelPath('transactions', t)
+    failing('stat', `${t.id}.json`, 'UNKNOWN')
+    await store.refresh()
+    vi.restoreAllMocks()
+    await writeFileAtomic(join(store.root, ...rel.split('/')), serializeRecord('transactions', { ...t, note: 'z laptopa', updatedAt: '2026-03-20T10:00:00.000Z' }), store.root)
+    const stats = failing('stat', `${t.id}.json`, 'EPERM', 2)
+    await store.refresh([rel])
+    expect(stats.length).toBe(3)
+    expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual(['z laptopa'])
+  })
+
+  it('plik trwale zablokowany (EPERM): otwarcie – pełne ponowienia, każde następne pełne sprawdzenie – jedna próba', async () => {
+    const first = await freshStore()
+    const t = sampleTransaction({ note: '' })
+    const rel = recordRelPath('transactions', t)
+    await writeFileAtomic(join(first.root, ...rel.split('/')), serializeRecord('transactions', t), first.root)
+    const opens = failing('open', `${t.id}.json`, 'EPERM')
+    const store = new DataStore(first.root, { machineName: 'TEST-PC' })
+    await store.open()
+    expect(opens.length).toBe(8)
+    await store.refresh()
+    await store.refresh()
+    expect(opens.length).toBe(8 + 1 + 1)
+    expect((await store.snapshot()).problems.map((p) => p.relPath)).toEqual([rel])
+  })
+  it('znany wpis, którego nowej wersji nie da się odczytać przez trwałą blokadę (EBUSY): pełne sprawdzenie – raz pełne ponowienia, potem jedna próba', async () => {
+    const store = await freshStore()
+    const t = sampleTransaction({ note: '' })
+    await store.saveRecord('transactions', t)
+    const rel = recordRelPath('transactions', t)
+    await writeFileAtomic(join(store.root, ...rel.split('/')), serializeRecord('transactions', { ...t, note: 'z laptopa', updatedAt: '2026-03-20T10:00:00.000Z' }), store.root)
+    const reads = failing('readFile', `${t.id}.json`, 'EBUSY')
+    await store.refresh()
+    await store.refresh()
+    expect(reads.length).toBe(8 + 1)
+    expect((await store.snapshot()).records.transactions.map((e) => e.record.note)).toEqual([''])
   })
 })
 
