@@ -102,8 +102,9 @@ function LayoutMenuBody({
   return (
     // Many saved layouts make the menu taller than a low window: it scrolls instead of running off the screen. 160 px =
     // the head of the screen wrapped to two rows (a narrow window), the panel's padding and the edge below.
+    // No child shrinks: the panels' list scrolls by itself, so flex would squeeze it to its frame first.
     // adapted from ICTTJ src/renderer/features/layout/LayoutMenu.tsx @ 7d6b12d
-    <div className="flex max-h-[calc(100vh-160px)] flex-col gap-2 overflow-y-auto" data-testid="layout-menu-body">
+    <div className="flex max-h-[calc(100vh-160px)] flex-col gap-2 [&>*]:shrink-0 overflow-y-auto" data-testid="layout-menu-body">
       <div className="flex items-baseline justify-between">
         <span className="label">Panele – {label}</span>
         {hidden.length > 0 && (

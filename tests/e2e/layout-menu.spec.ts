@@ -25,6 +25,12 @@ test('menu „Układ” mieści się w najmniejszym oknie i przewija się do uk�
   await page.getByTestId('layout-menu').click()
   const body = page.getByTestId('layout-menu-body')
   await expect(body.getByTestId('layout-preset')).toHaveCount(14)
+  // The panels' list keeps its height – the whole menu scrolls, not the list squeezed to its frame.
+  const firstPanel = body.getByTestId('layout-panel').first()
+  const list = firstPanel.locator('xpath=ancestor::div[1]')
+  const size = await list.evaluate((el) => ({ shown: el.clientHeight, whole: el.scrollHeight }))
+  expect(size.shown).toBeGreaterThanOrEqual(Math.min(size.whole, 258))
+  await expect(firstPanel).toBeInViewport()
   const box = (await body.boundingBox())!
   expect(box.y + box.height).toBeLessThanOrEqual(await page.evaluate<number>('window.innerHeight'))
   await body.evaluate((el) => el.scrollTo(0, el.scrollHeight))
