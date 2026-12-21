@@ -2,7 +2,7 @@
 import { promises as fs, type Stats } from 'node:fs'
 import { join } from 'node:path'
 import zlib from 'node:zlib'
-import { dataRootOf, mkdirFor, tempPathFor, withRetry } from './atomic'
+import { READ_RETRYABLE, dataRootOf, mkdirFor, sleep, tempPathFor, withRetry } from './atomic'
 import { mapLimit, walkFiles } from './fsutil'
 
 /**
@@ -199,20 +199,50 @@ class ZipWriter {
   }
 }
 
-/** A file's stat and content through one open; null = gone (or no file any more). */
+const vanished = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException | null)?.code ?? '')
+
+// adapted from ICTTJ src/main/datastore/zip.ts @ 5db7b42 (the file named; `unreadableFile` – the notice, 1.30.3)
+/** A file that could not be read: the error names it (the window, the log, the notice – `unreadableFile`); the fs error is its cause. */
+function unreadableError(rel: string, cause: unknown): Error {
+  return Object.assign(new Error(`Nie można odczytać pliku ${rel} (OneDrive jeszcze go nie pobrał?) – plik ZIP nie powstał. Spróbuj ponownie za chwilę.`, { cause }), {
+    code: (cause as NodeJS.ErrnoException | null)?.code,
+    unreadableFile: rel
+  })
+}
+
+/** The file a ZIP could not read (`unreadableError`); null – it failed otherwise (e.g. the folder of backups away). */
+export function unreadableFileOf(e: unknown): string | null {
+  const f = (e as { unreadableFile?: unknown } | null)?.unreadableFile
+  return typeof f === 'string' && f ? f : null
+}
+
+// adapted from ICTTJ src/main/datastore/zip.ts @ a2899f0 (the open retried as the store's reads, EPERM = gone only by lstat)
+/**
+ * A file's stat and content through one open; null = gone (or no file any more). The open and the read retried together
+ * on the errors of a lock and of a cloud file not downloaded yet (`READ_RETRYABLE`): an antivirus on a record just
+ * written, OneDrive bringing it – a failed read never goes on from where the handle stopped.
+ */
 async function readFile(abs: string): Promise<{ st: Stats; data: Buffer } | null> {
-  let fh
   try {
-    fh = await withRetry(() => fs.open(abs, 'r'))
+    return await withRetry(
+      async () => {
+        const fh = await fs.open(abs, 'r')
+        try {
+          const st = await fh.stat()
+          return st.isFile() ? { st, data: await fh.readFile() } : null
+        } finally {
+          await fh.close()
+        }
+      },
+      8,
+      READ_RETRYABLE
+    )
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null
+    if (vanished(e)) return null
+    // Windows: a file being deleted answers EPERM until it is gone – gone only when lstat says so (a file still there and
+    // locked is unreadable, not vanished).
+    if ((e as NodeJS.ErrnoException).code === 'EPERM' && (await fs.lstat(abs).then(() => false, vanished))) return null
     throw e
-  }
-  try {
-    const st = await fh.stat()
-    return st.isFile() ? { st, data: await fh.readFile() } : null
-  } finally {
-    await fh.close()
   }
 }
 
@@ -227,12 +257,17 @@ export interface ZipContent {
   mtime: Date
 }
 
-/** A file on the disk, read whole at once when its turn comes; gone = left out, unreadable = an error. */
+/** A file on the disk, read whole at once when its turn comes; gone = left out, unreadable = an error naming it. */
 export function diskSource(abs: string, name: string): ZipSource {
   return {
     name,
     read: async () => {
-      const f = await readFile(abs)
+      let f
+      try {
+        f = await readFile(abs)
+      } catch (e) {
+        throw unreadableError(name, e)
+      }
       return f && { data: f.data, mtime: f.st.mtime }
     }
   }
@@ -277,15 +312,26 @@ export async function writeZipFile(outFile: string, items: readonly ZipSource[],
   }
 }
 
+// adapted from ICTTJ src/main/datastore/zip.ts @ a2899f0 (a gap before the second attempt)
+/** Before the second attempt when a file failed the first one: a lock of a few ms is gone by then, too. */
+const RETRY_GAP_MS = 1500
+
 /**
  * Zip files under `root` (relative paths accepted by `include`; directories `skip` says are not walked – `.history/`
  * with a directory per record, W7) into `outFile`, atomically. Each file is read whole at once, so one rewritten
  * meanwhile (an atomic write replaces it) goes in old or new, never half; one gone before its turn is left out. A file
- * locked while zipping (sync tools) fails the attempt; it is retried once with a fresh listing before giving up. A zip
+ * locked or not downloaded while zipping (sync tools, OneDrive) fails the attempt (its read retried first); it is retried
+ * once with a fresh listing – after `gapMs` when a file failed it – before giving up with an error naming the file. A zip
  * written inside `root` (the backup before a migration, in `backups/`) never makes `root` itself (AP-1): gone meanwhile,
  * the zip fails instead of a new folder in its old place.
  */
-export async function zipFolder(root: string, outFile: string, include: (rel: string) => boolean, skip?: (rel: string) => boolean): Promise<ZipResult> {
+export async function zipFolder(
+  root: string,
+  outFile: string,
+  include: (rel: string) => boolean,
+  skip?: (rel: string) => boolean,
+  gapMs = RETRY_GAP_MS
+): Promise<ZipResult> {
   for (let attempt = 1; ; attempt++) {
     const rels = (await walkFiles(root, root, skip)).filter(include).sort()
     const items = rels.map((rel) => diskSource(join(root, ...rel.split('/')), rel))
@@ -293,6 +339,7 @@ export async function zipFolder(root: string, outFile: string, include: (rel: st
       return await writeZipFile(outFile, items, dataRootOf(root, outFile))
     } catch (e) {
       if (attempt >= 2) throw e
+      if (unreadableFileOf(e)) await sleep(gapMs)
     }
   }
 }

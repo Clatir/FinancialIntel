@@ -70,9 +70,13 @@ paths:
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
   Kosz (`moveToBin`, `datastore/trash.ts`, T706) nigdy nie przechodzi w usunięcie na stałe: plik chwilowo trzymany –
   ponowienia, Kosz odmawia (dysk bez Kosza) – plik zostaje, `TrashRefusedError` mówi to sam (`discardCopy` go nie opakowuje).
-  Konflikt: „Zachowaj oryginał” przy odmowie – nic nie zapisane, wersja kopii zostaje w historii (B44; `drop` przy pełnej
-  historii zgubiłby najstarszą) i komunikat to mówi; „Zachowaj kopię” / „Scal” – Kosz zawsze po zapisie (przed nim
-  nieudany zapis zostawiłby wybraną wersję tylko w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
+  Konflikt: „Zachowaj oryginał” nigdy nie wyrzuca kopii nowszej wersji (`keepOriginalRefusal` – też kopia bez rekordu,
+  'too-new' zostaje przy kopii i daje `ConflictSide.readOnly`; przycisk nieaktywny z tym słowem), uszkodzona – może;
+  kopia nieczytelna teraz to problem, nie kopia; strona, której `stat` pada (nie ENOENT), wstrzymuje decyzję
+  (`freshConflict`, „decyzja wstrzymana”). Przy odmowie Kosza – nic nie zapisane,
+  wersja kopii zostaje w historii (B44; `drop` przy pełnej historii zgubiłby najstarszą) i komunikat to mówi;
+  „Zachowaj kopię” / „Scal” – Kosz zawsze po zapisie (przed nim nieudany zapis zostawiłby wybraną wersję tylko
+  w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
   (`change`, `settingsWritten`) – `conflictDecision` w main wysyła ją do okna (log raz). Ponowna próba bez nowych migawek
   (`newestIs`) i bez ponownego zapisu, gdy oryginał ma już wybraną treść (`sameContentAs`) – tylko Kosz.
 - Kanały historii (okno i telefon) wołają `DataStore.history*` – rodzaj tylko kolekcja albo `fi`, id i powód zwykłe
@@ -113,6 +117,12 @@ paths:
   ponowny odczyt.
 - OneDrive „tylko online”: `threadpool.ts` importowany pierwszy w `index.ts` (`UV_THREADPOOL_SIZE` 32),
   `READ_CONCURRENCY` 24; postęp otwarcia z „Przerwij” (`ReadTracker`).
+- Plik w chmurze (dryf 21.12.2026, ICTTJ K2): odczyty – także `stat` znanego pliku, `readOrRefuse`, ZIP – ponawiane
+  z `READ_RETRYABLE` (UNKNOWN, EIO, ETIMEDOUT…; zapis dalej tylko na kodach blokady), znany nieczytelny – jedna próba;
+  `stat`, który pada inaczej niż ENOENT / ENOTDIR, zostawia plik, jak był – nigdy „usunięty”. Czytane tylko pliki `.json`
+  kolekcji i korzenia (`isStoreFile` – desktop.ini, notatka nigdy nie są czytane ani problemem). ZIP: błąd z nazwą pliku
+  (`unreadableFileOf` – powiadomienie B123 i Ustawienia mówią wtedy o pliku, nie o folderze kopii), `zipFolder` próbuje
+  drugi raz po 1,5 s; EPERM pliku w trakcie usuwania = zniknął tylko, gdy `lstat` mówi ENOENT.
 - Widoki magazynu przyrostowe (`FileMap`) – testy porównują je z pełną przebudową (`FI_VERIFY_VIEWS`).
 - Folder ICTTJ nigdy nie jest folderem danych ani folderem kopii FI – także folder w nim i folder z `fi.json` obok
   dziennika ICTTJ (T627): `ictjJournalOver` (`main/ictj/boundary.ts` – sam folder i foldery nad nim; rodzic, którego nie

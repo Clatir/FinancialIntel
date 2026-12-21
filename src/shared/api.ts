@@ -36,7 +36,10 @@ export interface ConflictSide {
   missing?: boolean
   /** No file here, but the record is in the folder at another path (its date changed): the copy is no deletion's. */
   moved?: boolean
-  /** Read, but written by a newer version of the app: nothing decided on it here (B45). */
+  /**
+   * Written by a newer version of the app – read in its newer format, or (a copy, `record` null) not readable by this one
+   * at all: nothing decided on it here (B45), neither kept nor binned by keeping the other side.
+   */
   readOnly?: boolean
 }
 
@@ -408,9 +411,12 @@ export interface FiApi {
   saveXlsx(defaultName: string, sheets: XlsxSheet[]): Promise<string | null>
   /** A report's self-contained HTML printed to an A4 PDF. */
   savePdf(defaultName: string, html: string): Promise<string | null>
-  /** `failure` – the last daily backup that did not come (B123), null when the last one did. */
+  /**
+   * `failure` – the last daily backup that did not come (B123), null when the last one did; its `file` – a data file that
+   * could not be read failed it (OneDrive had not brought it), not the folder of backups.
+   */
   /** `earlier`: backups in the folders of backups used before for this data folder (AP-28). */
-  listBackups(): Promise<{ dir: string; files: BackupInfo[]; failure: { at: string; message: string; dir: string } | null; earlier?: Array<{ dir: string; files: BackupInfo[] }> }>
+  listBackups(): Promise<{ dir: string; files: BackupInfo[]; failure: { at: string; message: string; dir: string; file?: string } | null; earlier?: Array<{ dir: string; files: BackupInfo[] }> }>
   backupNow(): Promise<string>
   /** The backup before an import from the bank (backups/pre-import); returns its path. */
   importBackup(): Promise<string>

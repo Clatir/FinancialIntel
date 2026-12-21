@@ -39,11 +39,25 @@ export function copyDiscardable(c: Pick<ConflictEntry, 'kind' | 'type' | 'canoni
   return copyWithoutOriginal(c) && c.copy.record != null && c.copy.readOnly !== true
 }
 
-/** Why „Usuń kopię” waits on a copy without its original ('' – it can go): the main process says the same. */
+const NEWER_COPY_TEXT = 'Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.'
+
+/**
+ * Why „Usuń kopię” waits on a copy without its original ('' – it can go): the main process says the same. A newer
+ * version's copy first – this one may not read it at all (`readOnly` without a record), and updating is the way on.
+ */
 export function copyKeptText(c: Pick<ConflictEntry, 'copy'>): string {
+  if (c.copy.readOnly === true) return NEWER_COPY_TEXT
   if (c.copy.record == null) return 'Kopii nie da się odczytać – nie zostanie usunięta.'
-  if (c.copy.readOnly === true) return 'Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.'
   return ''
+}
+
+/**
+ * Why „Zachowaj tę wersję” of the original waits ('' – it can go): its copy goes to the bin then, and a copy a newer
+ * version of the app wrote – read in its newer format or not readable by this one at all – never does (B45); a broken
+ * copy may (nothing of it to keep). The main process refuses with the same words.
+ */
+export function keepOriginalRefusal(c: Pick<ConflictEntry, 'copy'>): string {
+  return c.copy.readOnly === true ? NEWER_COPY_TEXT : ''
 }
 
 /** The newer side of one conflict; null = equally new (the bulk action keeps the original then). */

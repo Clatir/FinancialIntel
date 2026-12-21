@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSelection, type Selection } from '../../lib/selection'
 import type { ConflictEntry, HistoryEntry, HistoryKind, Problem } from '@shared/api'
 import { COLLECTIONS, type Collection } from '@shared/paths'
-import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, copyKeptText, copyWithoutOriginal, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
+import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, copyKeptText, copyWithoutOriginal, keepOriginalRefusal, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
 import { chooser, deepEqual, fieldLabel, formatValue, merge3, pathKey, readableDiff, valueAt, type MergeConflict, type Side } from '@shared/merge'
 import { plnText, signedPln } from '../../components/fields'
 import { plDateTime } from '../../lib/format'
@@ -257,6 +257,12 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
       setBusy(false)
     }
   }
+  // Why „Zachowaj tę wersję” waits ('' – it can go): a side without a record; the original over a copy a newer version
+  // wrote (it would go to the bin – the main process refuses the same); a newer version's copy says so, not „unreadable”.
+  const keepHeld = (s: ConflictEntry['canonical'], keep: 'canonical' | 'copy'): string => {
+    if (!s.record) return keep === 'copy' && c.copy.readOnly === true ? copyKeptText(c) : 'Tej wersji nie da się odczytać – zachowaj drugą.'
+    return keep === 'canonical' ? keepOriginalRefusal(c) : ''
+  }
   const side = (label: string, s: ConflictEntry['canonical'], keep: 'canonical' | 'copy') => (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -294,7 +300,7 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
           </ConfirmButton>
         </div>
       ) : (
-        <button className="btn self-start" disabled={busy || readOnly || !s.record} title={!s.record ? 'Tej wersji nie da się odczytać – zachowaj drugą.' : undefined} onClick={() => resolve(keep)} data-testid={`keep-${keep}`}>
+        <button className="btn self-start" disabled={busy || readOnly || !!keepHeld(s, keep)} title={keepHeld(s, keep) || undefined} onClick={() => resolve(keep)} data-testid={`keep-${keep}`}>
           Zachowaj tę wersję
         </button>
       )}

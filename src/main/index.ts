@@ -20,6 +20,7 @@ import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
 import { initLog, log } from './log'
 import { importBackup, listBackups, manualBackup, runBackups, type DataSource } from './datastore/backup'
+import { unreadableFileOf } from './datastore/zip'
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
 import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
 import { describeProgress, untilAborted } from './datastore/progress'
@@ -434,9 +435,10 @@ function checkedData(s: DataStore): DataSource {
 
 /**
  * The last daily backup that did not come (B123): Ustawienia → Kopie say it; cleared by the next one made. Several days
- * without a backup – one notification a day.
+ * without a backup – one notification a day. `file` – a data file that could not be read failed it (OneDrive had not
+ * brought it), not the folder of backups.
  */
-let backupFailure: { at: string; message: string; dir: string } | null = null
+let backupFailure: { at: string; message: string; dir: string; file?: string } | null = null
 /** Since when the daily backups of the folder fail without a break (a success, or another folder, clears it). */
 let backupFailingSince: number | null = null
 let backupNoticeDay: string | null = null
@@ -463,7 +465,8 @@ function dailyBackup(): void {
       async (e) => {
         log('warn', 'backup failed', e)
         if (s !== store) return
-        backupFailure = { at: new Date().toISOString(), message: plainError(e instanceof Error ? e.message : String(e)), dir: s.backupsDir }
+        const file = unreadableFileOf(e)
+        backupFailure = { at: new Date().toISOString(), message: plainError(e instanceof Error ? e.message : String(e)), dir: s.backupsDir, ...(file ? { file } : {}) }
         backupFailingSince ??= Date.now()
         await noticeStaleBackups(s)
       }
@@ -492,7 +495,9 @@ async function noticeStaleBackups(s: DataStore): Promise<void> {
   const failingDays = backupFailingSince == null ? 0 : (Date.now() - backupFailingSince) / 86_400_000
   if (days != null ? days < BACKUP_STALE_DAYS : failingDays < BACKUP_STALE_DAYS) return
   backupNoticeDay = today
-  systemNotify('Kopie zapasowe nie powstają', `${days == null ? `Kopie dzienne nie powstają od ${Math.floor(failingDays)} dni` : `Ostatnia kopia: ${days} dni temu`} – folder kopii jest niedostępny. Ustawienia → Folder i kopie.`, 'backups')
+  // The cause the last failure had: a data file not read (OneDrive) is no folder of backups away.
+  const cause = backupFailure?.file ? `nie można odczytać pliku ${backupFailure.file} (OneDrive jeszcze go nie pobrał?)` : 'folder kopii jest niedostępny'
+  systemNotify('Kopie zapasowe nie powstają', `${days == null ? `Kopie dzienne nie powstają od ${Math.floor(failingDays)} dni` : `Ostatnia kopia: ${days} dni temu`} – ${cause}. Ustawienia → Folder i kopie.`, 'backups')
 }
 
 /** The longest quitting waits for the writes already queued (B43). */
