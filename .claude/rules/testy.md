@@ -27,7 +27,8 @@ paths:
   odczyt `toHaveAttribute('data-value', id)`; „Podziel…” – `splitOperation` (szybki wpis: `splitQuick`).
 - Zmienne testowe: `FI_USER_DATA`, `FI_DATA_DIR`, `FI_MACHINE_NAME`, `FI_DEFAULT_DATA_DIR`, `FI_UPDATE_URL`,
   `FI_UPDATE_CHECK_DELAY_MS`, `FI_UPDATE_TOKEN`, `FI_E2E_EXECUTABLE`, `FI_ICTJ_DIR` / `FI_ICTJ_APPDATA` /
-  `FI_ICTJ_LAUNCH`, `FI_SYSTEM_IDLE`, `FI_IDLE_CHECK_MS`, `FI_CONFIG_RETRY_MS`, `FI_CONFIG_WRITE_DELAY_MS`,
+  `FI_ICTJ_LAUNCH` / `FI_ICTJ_INSTALLED` (zainstalowany ICTTJ: ścieżka programu albo `none`; `launch()` daje `none` –
+  nigdy %LOCALAPPDATA% ani rejestr komputera, T851), `FI_SYSTEM_IDLE`, `FI_IDLE_CHECK_MS`, `FI_CONFIG_RETRY_MS`, `FI_CONFIG_WRITE_DELAY_MS`,
   `FI_DOWNLOADS_DIR`, `FI_BANK_FILES_POLL_MS`, `FI_OPEN_DELAY_MS`, `FI_OPEN_SLOW_MS`, `FI_FOLDER_CHECK_MS`,
   `FI_FREEZE_AFTER_OPEN_MS`, `FI_FREEZE_QUIET_MS`, `FI_VERIFY_VIEWS`, `FI_PHONE_BROWSER`, `FI_CHROMIUM`,
   `FI_WIZARD_AUTO` (`'0'` – kreator nie otwiera się sam w nowym pustym folderze; `launch()` i test aktualizacji ustawiają
@@ -47,8 +48,7 @@ paths:
 - **Pułapka (04.11.2026):** w ciszy nocnej (23:00–05:00) szybki wpis wymaga notatki (`quick-log-note`) i potwierdzenia
   (`quick-night-ok`) – pomocnik E2E zapisujący szybki wpis musi to obsłużyć i poczekać na pytanie (`quickExpense`
   w `tests/e2e-mobile/phone.spec.ts`), inaczej CI w nocy pada.
-- **Lokalnie na komputerze użytkownika:** `ictj.spec.ts` (krok „Nie znaleziono ICT Trade Journal”) pada, bo ICTTJ jest
-  zainstalowany – CI to nie dotyczy. `folder-speed` ZIP64 (ok. 20 s) przekracza 60 s, gdy obok idą E2E – powtórz osobno.
+- **Lokalnie na komputerze użytkownika:** `folder-speed` ZIP64 (ok. 20 s) przekracza 60 s, gdy obok idą E2E – powtórz osobno.
   Systemowy Node 20 nie przejdzie `check-node.mjs` – testy i build z `.tools\node-v24.21.0-win-x64` na początku `PATH`.
 - **Pułapka (05.11.2026):** Windows CI ma ekran 1024×768 – długie etykiety (np. Sankey) są tam ucięte „…”, choć lokalnie
   i na Linuksie nie; E2E sprawdza kwotę dokładnie, a nazwę wzorcem. Wzorzec `toHaveText(/…/)` nie normalizuje spacji jak
@@ -67,10 +67,15 @@ paths:
   i telefon bez ponowień. Test z tej listy to błąd do naprawy (zwykle czekanie na zdarzenie albo zegar – niżej).
 - **Czekaj na stan, nie na zdarzenie (RD T4830, E2E 8/20 padało):** `pointerover` pod stojącym kursorem nie przychodzi
   (kod reaguje na `pointermove`); w teście `expect(…).toHaveX` / `expect.poll` na stanie widoku albo pliku, nigdy
-  `waitForTimeout` ani jednorazowy odczyt tuż po akcji.
+  `waitForTimeout` ani jednorazowy odczyt tuż po akcji. Akcji nie ponawiaj w pętli „aż zadziała” (`toPass` z ruchem myszy
+  chował zgubione pierwsze najechanie – T852): najpierw stan, w którym akcja ma sens (`settledBox` w `u5-fields.spec.ts`),
+  potem jedna akcja i oczekiwanie na skutek.
 - **Ustalony zegar w E2E (RD T4831 – test padał w piątek po 04:00):** test zależny od godziny albo dnia tygodnia ustawia
   zegar (`page.clock.install({ time })` / `setFixedTime`, w telefonie wzór RD `przegladPhone.ts` z `hour`), nie liczy
   „jutra” z kalendarza; daty względne – pułapki wyżej.
+- **Praca poza udawanym zegarem (T850):** `crypto.subtle.digest` (PKCE logowania) idzie w puli wątków libuv – test na
+  udawanym zegarze (`inFakeTime` w `tests/mobile/phone.test.ts`) zużywał budżet, zanim wróciła (CI pod obciążeniem).
+  Wszystko, na co czeka badany kod, musi być na zegarze testu – `phone.test.ts` podstawia skrót liczony od razu (`digestAtOnce`).
 - **Bramka na delcie w testach harmonogramu synchronizacji (RD T4832, T4850):** pierwszy przebieg harmonogramu ściga
   się z testem – atrapa OneDrive trzyma odpowiedź delty (`hold()`), test liczy zapytania przed jej puszczeniem i woła
   `syncNow()` dwa razy przed odebraniem logowania. Kod bez zmian, poprawka w teście (`tests/mobile/host.test.ts`,

@@ -56,9 +56,18 @@ async function installedIctj(env: NodeJS.ProcessEnv): Promise<string | null> {
   return null
 }
 
-/** The program to start: the one chosen on this computer (a portable copy), else the installed one. */
+/**
+ * The program to start: the one chosen on this computer (a portable copy), else the installed one. Test runs say which
+ * ICTTJ is installed (`FI_ICTJ_INSTALLED`: its program, `none` – none): the machine's %LOCALAPPDATA% and registry are not
+ * asked, so a test of „not found” holds on a computer with ICTTJ installed too.
+ */
 export async function findIctjExe(chosen: string | null, env: NodeJS.ProcessEnv = process.env): Promise<{ exe: string | null; source: 'chosen' | 'installed' | null }> {
   if (chosen && existsSync(chosen)) return { exe: chosen, source: 'chosen' }
+  const given = env.FI_ICTJ_INSTALLED
+  if (given) {
+    const exe = given !== 'none' && existsSync(given) ? given : null
+    return { exe, source: exe ? 'installed' : null }
+  }
   if (process.platform !== 'win32') return { exe: null, source: null }
   const exe = await installedIctj(env)
   return { exe, source: exe ? 'installed' : null }

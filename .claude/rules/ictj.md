@@ -76,6 +76,7 @@ paths:
   leży w samym folderze – na przeniesienie danych ICTTJ z folderu budżetu; nie na sieć). Komunikat `ictjFolderText` ze
   ścieżką dziennika (telefon – od głównego folderu OneDrive). Wyszukiwarka i kopia ICTTJ na telefonie (`find.ts`, `copy.ts`)
   nadal po samej nazwie.
-- Testy: `FI_ICTJ_DIR`, `FI_ICTJ_APPDATA`, `FI_ICTJ_LAUNCH=dry`; przykładowy folder ICTTJ tylko zanonimizowany.
+- Testy: `FI_ICTJ_DIR`, `FI_ICTJ_APPDATA`, `FI_ICTJ_LAUNCH=dry`, `FI_ICTJ_INSTALLED` (ścieżka albo `none` – `findIctjExe` nie pyta
+  komputera; E2E domyślnie `none`, T851); przykładowy folder ICTTJ tylko zanonimizowany.
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i `docs/decyzje-techniczne*.md` (T).

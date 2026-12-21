@@ -42,7 +42,6 @@ pełne testy, `/code-review`, git, dokumenty, PR, CI, wydanie.
 - W trakcie: `npx vitest run <plik> --reporter=dot`; na końcu `npm run typecheck`. Pełne testy, build i E2E (Playwright,
   po `npm run build`) uruchamia sesja główna; E2E pisz, gdy zadanie tego wymaga.
 - Tylko CI: macOS / WebKit i Swift (pęk kluczy, klawiatura telefonu), instalator i pełny zestaw E2E; nie uruchamiaj.
-  `ictj.spec.ts:172` bywa lokalnie czerwony (ICTTJ zainstalowany na tym komputerze) – nie naprawiaj.
 - Node z `.tools\node-v<.node-version>-win-x64` na początku `PATH` (systemowy 20.12 za stary; w piaskownicy Bash:
   `/c/CC-Projekty/RegulatedDay/.tools/node-v24.21.0-win-x64`).
 - `tsconfig.web.json` ma jawną listę testów store'u w `include`: nowy test store'u i czysty moduł renderera testowany
