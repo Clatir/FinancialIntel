@@ -531,7 +531,8 @@ describe('G2-1 R3 (T630): odczyt z dysku – przy zgrubnym czasie pliku ten sam 
     await store.refresh()
     const reads = failReads(copyAbs, 'EIO')
     await store.refresh([copyRel])
-    expect(reads.failed()).toBe(1)
+    // The watcher's one file is read as a single file: EIO (a cloud file's error) retried 8 times (T870, review R3).
+    expect(reads.failed()).toBe(8)
     reads.stop()
     const snap = await store.snapshot()
     expect([snap.conflicts.map((c) => c.id), snap.problems]).toEqual([[copyRel], []])
