@@ -33,7 +33,7 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
   brak historii za pustą (przywracał celowo usunięte), sprzątanie załączników zostawiało sieroty.
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
 - **Kod dla iOS 16 (T569):** telefon bundluje `src/renderer`, `src/shared` i część `src/main` z `target: 'safari16'`;
-  esbuild nie przepisze wyrażenia regularnego z lookbehind (`(?<=`, `(?<!` – iOS 16.4) ani z flagą `v` (iOS 17) – cały
+  Oxc (Vite 8; wcześniej esbuild) nie przepisze wyrażenia regularnego z lookbehind (`(?<=`, `(?<!` – iOS 16.4) ani z flagą `v` (iOS 17) – cały
   moduł rzuca SyntaxError, telefon pokazuje biały ekran. Pilnuje `scripts/check-code.mjs` (źródła `src/` w jobie `test`,
   zbudowane `out/mobile` z bibliotekami w `ios`); tekst podobny do `/x/v` rozdziel (`'/x/' + 'v'`). Tekst samych znaków
   base64 (≥ 1000 – WebAssembly w `ocr/tesseract-core-*.wasm.js`, T789) to dane – sprawdzenie zbudowanego go pomija.

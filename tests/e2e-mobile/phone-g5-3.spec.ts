@@ -76,7 +76,9 @@ function driveTransactions(): Array<Record<string, unknown>> {
 }
 
 test.describe('375×667', () => {
-  test.use({ viewport: { width: 375, height: 667 } })
+  // The screen too (T849): in Playwright 1.66 (not 1.63) a viewport alone keeps the device's screen (iPhone 13: 390 × 844), and
+  // „Rozmiar tekstu” sizes the page from `screen.width` (`textSize.ts`) – an iPhone SE's screen is 375 wide.
+  test.use({ viewport: { width: 375, height: 667 }, screen: { width: 375, height: 667 } })
 
   test('X-1: „Zaznacz” – pasek zaznaczonych w jednej linii, zmiany w arkuszu od dołu; lista widoczna (≥ 3 karty)', async ({ page }) => {
     await connect(page, '12:00')
