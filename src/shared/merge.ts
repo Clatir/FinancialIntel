@@ -5,7 +5,8 @@ import { TX_KIND_LABEL } from './schema/records'
 /**
  * Field-level differences and three-way merges of records (JSON values).
  * - Objects are compared key by key; arrays of objects with a string `id` (split lines, categories,
- *   accounts…) item by item; any other array, and scalars, as one value.
+ *   accounts…) item by item – the same ids in another order are a change of the whole array; any other array, and
+ *   scalars, as one value.
  * - merge3(base, mine, theirs): a field changed on one side only takes that side; changed on both sides to different
  *   values it is a conflict (`choose` decides, by default "mine"). Bookkeeping fields (updatedAt, updatedBy,
  *   schemaVersion, computed) never conflict: the newer / theirs wins.
@@ -72,10 +73,14 @@ export function diffRecords(a: unknown, b: unknown, path: Path = []): FieldChang
     return out
   }
   if (isIdArray(a) && isIdArray(b) && (a.length || b.length)) {
-    const out: FieldChange[] = []
-    const ids = [...new Set([...a.map((x) => x.id), ...b.map((x) => x.id)])]
     const ma = byIds(a)
     const mb = byIds(b)
+    // adapted from RD src/shared/data/merge.ts @ 5e9f8b2f (A6-02)
+    // The order changed (two import rules with conditions swapped – the first that holds decides): item by item it would
+    // be no change at all, so the whole array is the change.
+    if (!deepEqual(commonOrder(a, mb), commonOrder(b, ma))) return [{ path, before: a, after: b }]
+    const out: FieldChange[] = []
+    const ids = [...new Set([...a.map((x) => x.id), ...b.map((x) => x.id)])]
     for (const id of ids) {
       const x = ma.get(id)
       const y = mb.get(id)
@@ -94,6 +99,12 @@ function byIds<T extends { id: string }>(arr: readonly T[]): Map<string, T> {
   const out = new Map<string, T>()
   for (const x of arr) if (!out.has(x.id)) out.set(x.id, x)
   return out
+}
+
+// adapted from RD src/shared/data/merge.ts @ 5e9f8b2f
+/** The order of the ids of `arr` that `other` has too. */
+function commonOrder(arr: ReadonlyArray<{ id: string }>, other: ReadonlyMap<string, unknown>): string[] {
+  return [...new Set(arr.map((x) => x.id))].filter((id) => other.has(id))
 }
 
 interface MergeResult<T> {

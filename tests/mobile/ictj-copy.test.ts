@@ -377,3 +377,14 @@ describe('przegląd całości telefonu (1.24.0) pkt 4: znaczniki wersji OneDrive
     expect(drive.log.filter((l) => /^GET \/__download\//.test(l))).toHaveLength(1)
   })
 })
+
+describe('odczyt folderu ICTTJ: błąd OneDrive po polsku (RD 2dd542cf – graphErrorText)', () => {
+  it('folder ICTTJ odmawia dostępu (403): powód po polsku, nigdy tekst Graph', async () => {
+    seedIctj(drive)
+    const id = drive.find(ICTJ_FOLDER)!.id
+    drive.failWhen(new RegExp(`^GET /me/drive/items/${id}/children`), 403)
+    const r = await copy().refresh(folderOf(), NOW)
+    expect(r.snap).toMatchObject({ status: 'error', message: 'Nie udało się odczytać folderu ICTTJ: OneDrive odmówił dostępu – sprawdź, czy folder jest dalej udostępniony temu kontu.' })
+    expect(r.snap.message).not.toContain('fail403')
+  })
+})

@@ -32,6 +32,9 @@ paths:
   format (`ConflictSide.readOnly`, `copyDiscardable` – przycisk nieaktywny ze słowem `copyKeptText`). Id żywe pod inną
   ścieżką (zmiana daty) – `ConflictSide.moved`, „przeniesione na komputerze…”, wersja jako `discarded`, wpis zostaje.
   **Pułapka:** karta zależy od tego, czy id kopii żyje – `FileMap.copyIds` ustawia `metaDirty` przy zmianie takiego id.
+- Różnice (`diffRecords`): lista z `id` po pozycjach, ale te same id w innej kolejności to zmiana całej listy (reguły importu
+  z warunkami – decyduje pierwsza pasująca; wzór RD A6-02) – karta konfliktu, Historia, `decideRemote` nie widzą „bez różnic”.
+  **Pułapka:** `merge3` bierze kolejność drugiej strony (`theirs`) i kolejności nigdy nie zgłasza jako konfliktu.
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;

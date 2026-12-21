@@ -32,6 +32,9 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
   nie pisze w folderze ICTTJ (`FakeDrive.guard`). RD P-17 / P-18: kod bez `.history` brał
   brak historii za pustą (przywracał celowo usunięte), sprzątanie załączników zostawiało sieroty.
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
+- Błąd OneDrive na ekranie i w linii synchronizacji (także odczyt folderu ICTTJ) – tylko `graphErrorText` (`sync/graph.ts`, wzór RD:
+  polskie zdanie według statusu i kodu; pełny dysk – „Brak miejsca na OneDrive…”); angielski tekst Graph (`GraphError.message`)
+  tylko do konsoli (`warnGraphError`), nigdy `OneDrive: ${e.message}`. Błąd jednego pliku w linii – `fileErrorText` (`engine.ts`).
 - **Kod dla iOS 16 (T569):** telefon bundluje `src/renderer`, `src/shared` i część `src/main` z `target: 'safari16'`;
   esbuild nie przepisze wyrażenia regularnego z lookbehind (`(?<=`, `(?<!` – iOS 16.4) ani z flagą `v` (iOS 17) – cały
   moduł rzuca SyntaxError, telefon pokazuje biały ekran. Pilnuje `scripts/check-code.mjs` (źródła `src/` w jobie `test`,

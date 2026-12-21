@@ -1615,3 +1615,16 @@ describe('przegląd R2 G5: czekanie bez anulowania, powiadomienia przy wylogowan
     expect(state().phase).toBe('ready')
   })
 })
+
+describe('błąd OneDrive na ekranie telefonu po polsku (RD 2dd542cf – graphErrorText)', () => {
+  it('wybór folderu, a OneDrive odmawia dostępu (403): komunikat po polsku, tekst Graph tylko w konsoli', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    drive.failWhen(/^GET \/me\/drive\/root:\/FinancialIntel$/, 403)
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state()).toMatchObject({ phase: 'folder', busy: false, message: 'OneDrive odmówił dostępu – sprawdź, czy folder jest dalej udostępniony temu kontu.' })
+    // The fake's own text of the error („fail403”) – in the console, never on the screen.
+    expect(state().message).not.toContain('fail403')
+    expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).toContain('fail403')
+  })
+})

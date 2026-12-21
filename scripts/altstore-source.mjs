@@ -2,7 +2,9 @@
 // The AltStore source of the phone's app (T309): `altstore.json` of a release – AltStore (or SideStore) added once with
 // https://github.com/<repo>/releases/latest/download/altstore.json shows each new version and installs its .ipa.
 // node scripts/altstore-source.mjs <version> <ipa> <owner/repo> [notes.md] > altstore.json
-import { readFileSync, statSync } from 'node:fs'
+// adapted from RD scripts/altstore-source.mjs @ 8bdb39a5 (the .ipa read once, its sha256, the notes' fallback)
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 const [version, ipa, repo, notesFile] = process.argv.slice(2)
 if (!version || !ipa || !repo) {
@@ -32,11 +34,15 @@ const plain = (md) => {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .trim()
 }
-const notes = notesFile ? plain(readFileSync(notesFile, 'utf8')) : `Financial Intel ${version}`
+// A version without its section in CHANGELOG gives empty notes: the version's name then, never an empty description.
+const notes = (notesFile ? plain(readFileSync(notesFile, 'utf8')) : '') || `Financial Intel ${version}`
+// Read once: the size and the hash of the same bytes – AltStore / SideStore checks the downloaded file by `sha256`
+// (an .ipa uploaded again with `--clobber`, or broken on the way, never installs unchecked).
+const bytes = readFileSync(ipa)
 const source = {
   name: 'Financial Intel',
   identifier: 'app.financialintel.source',
-  subtitle: 'Budżet kapitana okrętu – na telefonie',
+  subtitle: 'Osobisty budżet – na telefonie',
   website: `https://github.com/${repo}`,
   apps: [
     {
@@ -45,7 +51,7 @@ const source = {
       developerName: 'Financial Intel',
       subtitle: 'Ten sam budżet co na komputerze (OneDrive)',
       localizedDescription:
-        'Osobisty budżet z okrętem: Mostek, szybki wpis, operacje, meldunki, plan miesiąca, Radar i powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.',
+        'Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele, Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.',
       iconURL: `https://raw.githubusercontent.com/${repo}/main/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`,
       tintColor: 'e8a33d',
       category: 'utilities',
@@ -55,7 +61,8 @@ const source = {
           date: new Date().toISOString().slice(0, 10),
           localizedDescription: notes,
           downloadURL: `https://github.com/${repo}/releases/download/v${version}/Financial-Intel.ipa`,
-          size: statSync(ipa).size,
+          size: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
           minOSVersion: '16.0'
         }
       ],

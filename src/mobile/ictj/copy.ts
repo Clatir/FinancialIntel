@@ -38,7 +38,7 @@ import {
   type IctjSnapshot
 } from '@shared/ictj'
 import { plainError } from '@shared/plainError'
-import { AuthError, GraphError, idOf, isItemError, isThrottled, type DriveItem } from '../sync/graph'
+import { AuthError, GraphError, graphErrorText, idOf, isItemError, isThrottled, warnGraphError, type DriveItem } from '../sync/graph'
 import { NetworkError, type Http } from '../sync/http'
 import { sameTag } from '../sync/engine'
 import type { SyncPersistence } from '../sync/state'
@@ -329,7 +329,9 @@ export class IctjCopy {
     } catch (e) {
       if (e instanceof IctjStopped) throw e
       if (e instanceof ListingError) return { ...base, status: 'error', message: `Nie udało się odczytać folderu ICTTJ – ${e.message}.` }
-      const why = e instanceof NetworkError || e instanceof AuthError ? e.message : e instanceof GraphError ? `OneDrive: ${e.message}` : plainError(e instanceof Error ? e.message : String(e))
+      // Graph's error in Polish by its status and code; its own (English) text to the console only.
+      if (e instanceof GraphError) warnGraphError('odczyt folderu ICTTJ', e)
+      const why = e instanceof NetworkError || e instanceof AuthError ? e.message : e instanceof GraphError ? graphErrorText(e) : plainError(e instanceof Error ? e.message : String(e))
       return { ...base, status: 'error', message: `Nie udało się odczytać folderu ICTTJ: ${why}` }
     }
   }

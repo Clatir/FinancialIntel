@@ -220,11 +220,14 @@ test('portable: pobranie w tle, podmiana exe po zamknięciu i start nowej wersji
 
     step = 'start nowej wersji'
     await expect.poll(() => readText(mainLog), { timeout: 120_000, intervals: [1000] }).toContain(`updated ${CURRENT} -> ${NEXT}`)
-    const helperLog = await readText(join(userData, 'logs', 'update.log'))
-    expect(helperLog).toContain('swapped')
-    expect(helperLog).toContain('restarted')
+    // adapted from ICTTJ tests/update/windows-update.spec.ts @ e929bc7
+    // Polled like the next line: a single read can hit the moment the helper's `Add-Content` holds the file, and
+    // `readText` gives '' for a file it cannot open (ICTTJ 1.41.0: "swapped" was in the log, the read came back empty).
+    const helperLog = () => readText(join(userData, 'logs', 'update.log'))
+    await expect.poll(helperLog, { timeout: 30_000, intervals: [500] }).toContain('swapped')
+    await expect.poll(helperLog, { timeout: 30_000, intervals: [500] }).toContain('restarted')
     // The status window stays until the new version's window is there (the helper sees it).
-    await expect.poll(() => readText(join(userData, 'logs', 'update.log')), { timeout: 60_000, intervals: [1000] }).toContain('new window after')
+    await expect.poll(helperLog, { timeout: 60_000, intervals: [1000] }).toContain('new window after')
     expect(existsSync(`${exe}.update`)).toBe(false)
     expect(existsSync(`${exe}.old`)).toBe(false)
     await dump('portable: OK', userData, [dir])

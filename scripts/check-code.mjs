@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // adapted from RegulatedDay scripts/check-code.mjs @ eb54cd3 (checkPhoneSyntax and --self-test)
+// adapted from RD scripts/check-code.mjs @ d6cecc37 (checkCaseClash)
 /**
  * Checks of the code that a type checker cannot do (T569):
  * - the code the phone runs too (`vite.mobile.config.mts`: `safari16` – the phone bundles `src/renderer`, `src/shared` and
@@ -7,7 +8,10 @@
  *   the flag `v` (17): esbuild does not rewrite them, the whole module throws a SyntaxError and the phone's app is a white
  *   screen (`checkPhoneSyntax`);
  * - the same in the built web app of the phone (`out/mobile`, after `npm run build:mobile`), the libraries too
- *   (`checkPhoneBundle` – minified code, so comments are not cut: a text with `//` or `/*` would hide what follows it).
+ *   (`checkPhoneBundle` – minified code, so comments are not cut: a text with `//` or `/*` would hide what follows it);
+ * - no two files of `src`, `tests` or `scripts` in one folder have names that differ only in letter case, extension aside
+ *   (`TileFit.tsx` and `tileFit.ts`): Windows and macOS do not tell them apart, so an import without extension finds the
+ *   other file there – Linux builds, the Windows and iPhone builds fail (`checkCaseClash`).
  * node scripts/check-code.mjs [--mobile] [--root <folder>]  – `--mobile`: the built web app must be there (CI after the build)
  * node scripts/check-code.mjs --self-test                    – each check catches its case
  */
@@ -96,12 +100,28 @@ export function checkPhoneBundle(code) {
   return problems
 }
 
-/** `src/` and, when built, `out/mobile/` of a tree. */
+/** Paths (relative, with `/`) whose folder and name without extension are the same ignoring letter case. */
+export function checkCaseClash(paths) {
+  const seen = new Map()
+  const problems = []
+  for (const p of paths) {
+    const key = p.replace(/\.[^./]+$/, '').toLowerCase()
+    const other = seen.get(key)
+    if (other !== undefined && other !== p)
+      problems.push(`${other} i ${p} różnią się tylko wielkością liter – na Windows i macOS import bez rozszerzenia trafia w zły plik`)
+    else seen.set(key, p)
+  }
+  return problems
+}
+
+/** `src/` and, when built, `out/mobile/` of a tree; the names of `src/`, `tests/` and `scripts/` (`checkCaseClash`). */
 export function checkTree(root, opts = {}) {
   const rel = (p) => relative(root, p).replace(/\\/g, '/')
   const problems = []
   const notes = []
   for (const f of files(join(root, 'src'), SOURCES)) problems.push(...checkPhoneSyntax(readFileSync(f, 'utf8')).map((p) => `${rel(f)}: ${p}`))
+  const sources = ['src', 'tests', 'scripts'].flatMap((d) => files(join(root, d), [...SOURCES, '.cjs'])).map(rel)
+  problems.push(...checkCaseClash(sources))
   const bundle = files(join(root, 'out', 'mobile'), ['.js'])
   for (const f of bundle) problems.push(...checkPhoneBundle(readFileSync(f, 'utf8')).map((p) => `${rel(f)}: ${p}`))
   if (!bundle.length) {
@@ -142,6 +162,8 @@ function selfTest() {
     [checkPhoneSyntax("const re = new RegExp(`(${a})|(b)`, 'v')").length === 1, 'telefon: flaga v w RegExp z nawiasami w pierwszym argumencie'],
     [checkPhoneSyntax("const u = 'https://x.pl'; const re = /[a-z]/v").length === 1, 'telefon: flaga v za adresem (:// to nie komentarz)'],
     [checkPhoneSyntax('// see: /usr/v\n/* a: /b/v */ const x = 1').length === 0, 'telefon: ok (komentarze)'],
+    [checkCaseClash(['src/a/TileFit.tsx', 'src/a/tileFit.ts']).length === 1, 'pliki: nazwy różne tylko wielkością liter'],
+    [checkCaseClash(['src/a/TileFit.tsx', 'src/a/tileFitRules.ts', 'src/b/tileFit.ts']).length === 0, 'pliki: ok (inna nazwa, inny folder)'],
     [checkPhoneBundle('var a=1,b=/(?<=\\d)x/g;').length === 1, 'zbudowany: lookbehind'],
     [checkPhoneBundle('function q(e){return/[a-z]/v.test(e)}').length === 1, 'zbudowany: flaga v po return'],
     [checkPhoneBundle('var u="a//b",r=/[a-z]/v;').length === 1, 'zbudowany: flaga v za tekstem z //'],
