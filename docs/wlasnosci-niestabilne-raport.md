@@ -89,7 +89,7 @@ Windows 11.12 – T775–T777; `ci-shape`, `phone-id`, `ap23`, `folder-gone`, ty
   podstawiony przez `digestAtOnce` (SHA-256 z `node:crypto` przez `process.getBuiltinModule` – aliasy telefonu podmieniają
   `node:crypto`), kod aplikacji bez zmian.
 - **T851** – `FI_ICTJ_INSTALLED` (ścieżka programu albo `none`): `findIctjExe` nie pyta wtedy `%LOCALAPPDATA%` ani rejestru;
-  `launch()` w E2E daje `none` – E2E nie zależy od ICTTJ zainstalowanego na komputerze. Laboratorium audytu bez zmian.
+  `launch()` w E2E daje `none` – E2E nie zależy od ICTTJ zainstalowanego na komputerze. Pusta wartość = pytanie komputera jak bez zmiennej: laboratorium audytu (`tests/audyt/lab.ts`) podaje `''`, bo obserwuje stan maszyny (DO.25).
 - **T852** – W E2E bez ponawiania akcji w pętli „aż zadziała”: najpierw stan, w którym akcja ma sens (`settledBox`), potem
   jedna akcja i oczekiwanie na skutek.
 - **T853** – Testy własności: fast-check 5.0.1 (dokładnie przypięty, devDependency), pliki `tests/unit/wlasnosci/*.test.ts`,

@@ -136,6 +136,8 @@ describe('odczyt folderu ICTTJ (tylko payouts/ i forecasts/, nigdy zapis)', () =
     const chosen = join(tempDir(), 'ICTTJ-portable.exe')
     await fs.writeFile(chosen, 'x')
     expect(await findIctjExe(chosen, { FI_ICTJ_INSTALLED: exe })).toEqual({ exe: chosen, source: 'chosen' })
+    // Empty (the audit lab, which observes the machine): asked as without the variable – off Windows nothing installed.
+    if (process.platform !== 'win32') expect(await findIctjExe(null, { FI_ICTJ_INSTALLED: '', LOCALAPPDATA: local })).toEqual({ exe: null, source: null })
   })
 
   it('obserwacja: nowa wypłata w ICTTJ trafia do okna bez restartu; zmiana folderu i wyłączenie', async () => {
