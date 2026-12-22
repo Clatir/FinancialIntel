@@ -6,6 +6,6 @@
     { "id": "N-g3", "opis": "Grupa 3 (WAR-2, DOK-1, DOK-2, DOK-3, ICT-1, ICT-2, STO-1, granica ICTTJ): przeniesione testy zielone", "test": "tests/unit/wizard-war2.test.ts tests/unit/dock-dok1.test.ts tests/unit/dock-dok2.test.ts tests/unit/dock-dok3.test.ts tests/unit/dock-dok3-store.test.ts tests/mobile/ictj-ict1.test.ts tests/fs/ictj-ict1.test.ts tests/fs/ictj-ict2.test.ts tests/unit/store-sto1.test.ts tests/fs/ictj-boundary.test.ts", "passes": true },
     { "id": "N-g6", "opis": "Grupa 6 (AKT-1, AKT-2, POW-2, KOP-1, EKR-1, EKR-2, EKS-1, EKS-2): testy zielone", "test": "tests/unit/update-akt-1.test.ts tests/unit/update-akt-2.test.ts tests/unit/backup-pow-2.test.ts tests/fs/backup-kop-1.test.ts tests/unit/record-title-ekr-1.test.ts tests/unit/starmap-ekr-2.test.ts tests/unit/export-eks-1.test.ts tests/unit/export-eks-2.test.ts", "passes": true },
     { "id": "N-g7", "opis": "Silnik drobne (ZWR-3, ZWR-1, E1-2, E1-5): testy zielone", "test": "tests/unit/tags-zwr-3.test.ts tests/unit/returns-zwr-1.test.ts tests/unit/fleet-e1-2.test.ts tests/unit/fleet-e1-5.test.ts", "passes": true },
-    { "id": "N-cale", "opis": "typecheck, npm test, build, E2E komputera i telefonu, check-context zielone", "test": null, "passes": false }
+    { "id": "N-cale", "opis": "typecheck, npm test, build, E2E komputera i telefonu, check-context zielone", "test": null, "passes": true }
   ]
 }
