@@ -122,9 +122,9 @@ paths:
 - Wpłata domownika (AP-4, T350): `incomeShares` (czyje pieniądze) → `planOf` / `inflowPlanOf` (spłata / tylko wskazane /
   bez spłaty) → `repay` (które zakupy). Jawny przychód i zaliczka omijają dług (D99 S4), spłacają tylko własne wskazanie
   (`explicitNamesOf`: nie przy części „spłata” tej osoby; saldo na start i zakup osoby spłacającej – jej, D138); omijające
-  – `ledger.skipped` → meldunek, „Spłać” spłaca to (`SkippedDebt.open`, T352). Od „przypisuj od” wskazane płacą najpierw
-  czekające pieniądze osoby (D144; jawny rodzaj – swoimi do długu) – **pułapka:** zmienia `paidFor` / `unassigned` ich
-  przepływu. Księga przed operacją – `householdBefore` (późniejsze znane – D94). Nowy sposób wpłaty – część albo plan tu.
+  – `ledger.skipped` → meldunek, „Spłać” spłaca to (`SkippedDebt.open`, T352). Wskazane płaci swoimi do długu, ponad –
+  czekające osoby; spłata „przypisuj od” z przyszłym zakupem – czekającymi najpierw (D144; **pułapka:** zmienia `paidFor`
+  / `unassigned` ich przepływu). Przed operacją – `householdBefore` (późniejsze znane, D94). Nowy sposób wpłaty – tu.
   **Pułapka:** dług i zaliczka naraz (`balanceText`, AF-16). **Pułapka:** zmiana dawnej wpłaty liczy się od jej dnia –
   nie zabierze długu późniejszej spłacie ani zaliczki późniejszemu zakupowi (przegląd 2 N2).
 - Nadwyżka przelewu za kilku domowników (D102, T519–T521, od 1.19.0): `surplusView`, `evenShares`, `debtShares`,

@@ -296,7 +296,9 @@ export function choicesForRepayment(before: HouseholdLedger, ledger: HouseholdLe
   const extra: OpenPurchase[] = []
   for (const list of ledger.purchases.values())
     for (const p of list) {
-      if (p.memberId !== memberId || openBefore.some((o) => o.txId === p.txId)) continue
+      // Never the operation itself (a receipt of a member's purchase line and their return line – review R1 of DOM-5),
+      // unless it names itself already (shown to be taken off).
+      if (p.memberId !== memberId || (p.txId === t.id && !names(t, t.id)) || openBefore.some((o) => o.txId === p.txId)) continue
       const openNow = Math.max(0, p.lent - p.paid)
       const byThis = p.by.filter((b) => b.txId === t.id).reduce((a, b) => a + b.amount, 0)
       if (names(t, p.txId)) {
@@ -341,7 +343,8 @@ export function waitingForPurchase(
   if (openNow > 0)
     for (const u of unassigned) {
       const pay = txOf(u.txId)
-      if (pay && !names(pay, purchase.id) && u.amount > 0) out.set(u.txId, { txId: u.txId, date: u.date, amount: u.amount })
+      // Never the purchase's own operation (its return line waiting – review R1 of DOM-5).
+      if (pay && u.txId !== purchase.id && !names(pay, purchase.id) && u.amount > 0) out.set(u.txId, { txId: u.txId, date: u.date, amount: u.amount })
     }
   for (const [txId, flows] of ledger.byTx) {
     const f = flows.find((x) => x.memberId === p.memberId)

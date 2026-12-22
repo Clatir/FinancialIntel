@@ -3,9 +3,9 @@
 // expense below zero: the editor offered no purchase, the import and the quick entry named none, the copies (`copies.ts`)
 // took it for nobody's money. Now the same line everywhere.
 import { describe, expect, it } from 'vitest'
-import { householdOf, type FleetInput } from '../../src/shared/calc/fleet'
+import { householdBefore, householdOf, type FleetInput } from '../../src/shared/calc/fleet'
 import { balanceOf, purchaseOf } from '../../src/shared/calc/household'
-import { linkRepayments, repaymentShares, waitingForPurchase } from '../../src/shared/calc/repayments'
+import { choicesForRepayment, linkRepayments, repaymentShares, waitingForPurchase } from '../../src/shared/calc/repayments'
 import { dropsCovers } from '../../src/shared/import/copies'
 import { createDefaultSettings } from '../../src/shared/defaults'
 import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type Settings, type Split, type Transaction } from '../../src/shared/schema'
@@ -71,6 +71,25 @@ describe('DOM-5: zwrot towaru domownika linią paragonu z ujemną sumą – jak 
     const ps = purchaseOf(ledger, later.id)!
     const byId = new Map([early, later].map((t) => [t.id, t]))
     expect(waitingForPurchase(ledger, later, ps, (id) => byId.get(id))).toEqual([{ txId: early.id, date: '2026-10-01', amount: zl(20) }])
+  })
+
+  it('paragon z linią zakupu i linią zwrotu tej samej osoby: ani wybór zakupu, ani „Przypisz zwrot…” nie podsuwa tego samego paragonu', () => {
+    // Mama's purchase P before; the receipt: my line −100 zł, Mama's purchase line −50 zł and her return line +20 zł.
+    const both = tx('2026-10-10', -zl(130), {
+      categoryId: GROCERIES,
+      counterparty: 'Sklep',
+      splits: [mine(), { id: nextId(), amount: -zl(50), categoryId: GROCERIES, refundable: true, memberId: MAMA, advance: false, note: '' }, hers()]
+    })
+    const now = input([p, both])
+    const ledger = householdOf(now, TODAY)
+    const choices = choicesForRepayment(householdBefore(now, both, TODAY), ledger, both, MAMA)
+    expect(choices.map((c) => c.txId)).toEqual([p.id])
+    // Its return line's money waits to be assigned – offered for P, never for its own purchase line.
+    const byId = new Map([p, both].map((t) => [t.id, t]))
+    expect(waitingForPurchase(ledger, both, purchaseOf(ledger, both.id, MAMA)!, (id) => byId.get(id))).toEqual([])
+    expect(waitingForPurchase(ledger, p, purchaseOf(ledger, p.id, MAMA)!, (id) => byId.get(id)).map((w) => w.txId)).toEqual([both.id])
+    // Named by itself already (an older record): shown, to be taken off.
+    expect(choicesForRepayment(householdBefore(now, both, TODAY), ledger, { ...both, covers: [both.id] }, MAMA).map((c) => c.txId)).toEqual([p.id, both.id])
   })
 
   it('kopie (copies.ts): usunięcie kopii zwrotu, której zakupów zostająca nie przejmie, jest zgłaszane', () => {

@@ -72,23 +72,21 @@ describe('zwrot domownika przypisany do wydatku (1.12.0, D91)', () => {
     expect(ledger.byTx.get(all.id)).toMatchObject([{ repaid: zl(130), advance: zl(20) }])
   })
 
-  it('zwrot czekający na przypisanie, potem wpłata za zakup – najpierw przypisane czekające pieniądze (D144), nadwyżka to zaliczka', () => {
+  it('zwrot czekający na przypisanie, potem wpłata za zakup już spłacony tą kwotą – przypisany (z czekających pieniędzy), nadwyżka to zaliczka', () => {
     const first = paid('2026-10-08', 50, MAMA)
     const second = paid('2026-10-09', 80, MAMA, { covers: [a.id] })
     const third = paid('2026-10-12', 50, MAMA, { covers: [b.id], advance: true })
     const mid = settleHousehold([a, b, first, second], EXPLICIT)
-    // A: the waiting 50 zł first, the payment 30 zł – its other 50 zł waits to be assigned now.
-    expect(balanceOf(mid, MAMA)).toMatchObject({ owed: 0, open: [{ txId: b.id, amount: zl(50) }], unassigned: [{ txId: second.id, amount: zl(50) }] })
-    expect(purchaseOf(mid, a.id)).toMatchObject({ paid: zl(80), by: [{ txId: first.id, amount: zl(50) }, { txId: second.id, amount: zl(30) }] })
-    expect(mid.byTx.get(first.id)).toMatchObject([{ repaid: zl(50), paidFor: [{ txId: a.id, amount: zl(50) }], unassigned: 0 }])
-    expect(mid.byTx.get(second.id)).toMatchObject([{ repaid: zl(80), paidFor: [{ txId: a.id, amount: zl(30) }], unassigned: zl(50) }])
+    // A payment naming a bought purchase only pays it itself (D144 is for one holding money for a later purchase).
+    expect(balanceOf(mid, MAMA)).toMatchObject({ owed: 0, open: [{ txId: b.id, amount: zl(50) }], unassigned: [{ txId: first.id, amount: zl(50) }] })
+    expect(purchaseOf(mid, a.id)).toMatchObject({ paid: zl(80), by: [{ txId: second.id, amount: zl(80) }] })
     const end = settleHousehold([a, b, first, second, third], EXPLICIT)
-    // The money as before 1.12.0: Mama owed nothing – the third payment is her advance; the purchase it names is paid by
-    // her money waiting to be assigned (D144) – nothing waits any more.
+    // The money as before 1.12.0: Mama owed nothing – the third payment is her advance; the purchase it names her money
+    // waiting had repaid already – assigned now, its operation pays it back (its „do przypisania” goes).
     expect(balanceOf(end, MAMA)).toMatchObject({ owed: 0, deposit: zl(50), open: [], unassigned: [] })
     expect(end.byTx.get(third.id)).toMatchObject([{ repaid: 0, advance: zl(50), paidFor: [] }])
-    expect(end.byTx.get(second.id)).toMatchObject([{ paidFor: [{ txId: a.id, amount: zl(30) }, { txId: b.id, amount: zl(50) }], unassigned: 0 }])
-    expect(purchaseOf(end, b.id)).toMatchObject({ paid: zl(50), by: [{ txId: second.id, amount: zl(50) }] })
+    expect(end.byTx.get(first.id)).toMatchObject([{ repaid: zl(50), paidFor: [{ txId: b.id, amount: zl(50) }], unassigned: 0 }])
+    expect(purchaseOf(end, b.id)).toMatchObject({ paid: zl(50), by: [{ txId: first.id, amount: zl(50) }] })
   })
 
   it('dzień przejścia: wcześniejsze wpłaty od najstarszego, od niego tylko wskazane', () => {
