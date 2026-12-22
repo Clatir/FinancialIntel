@@ -212,8 +212,8 @@ export const ICTJ_LAST_READ_FAILED = 'Ostatni odczyt folderu ICTTJ nieudany – 
 
 /**
  * How much newer a good read of the same content must be to go to the windows anyway (ICT-1): the docking's list tells a
- * docking written since the folder last changed from one of an entry deleted in ICTTJ only by the time of a read after it
- * (`DeliveriesInput.entriesReadAt` = the snapshot's `readAt`) – a window's read is never older than this and a read
+ * docking of an entry deleted in ICTTJ only by the time of a read `ENTRY_GONE_GRACE_MS` after the window first saw the
+ * docking (`DeliveriesInput.entriesReadAt` = the snapshot's `readAt`) – a window's read is never older than this and a read
  * interval, yet the screens do not count again at every read of an unchanged folder (the computer reads every 30 s).
  */
 export const ICTJ_READ_SHOWN_MS = 2 * 60_000

@@ -36,8 +36,9 @@ paths:
 - Czytnik (`reader.ts`, `source.ts` – obserwacja i odczyt co 30 s): tylko ENOENT = pusto (`ListingError`); nieudany
   odczyt zostawia ostatnią dobrą migawkę (`LAST_READ_FAILED`); dwa pliki jednego wpisu – ostrzeżenie (`oneEntryPerId`).
   „Nie folder ICTTJ” tylko bez `journal.json` (ENOENT) albo z dziennikiem innej aplikacji – chwilowy błąd stat folderu
-  (`inspect` 'unavailable') albo dziennika (EBUSY, UNKNOWN – `ictjJournalState`, jeden stat) to nieudany odczyt, a pierwszy
-  „nie folder ICTTJ” zaraz po dobrym odczycie też (OneDrive podmienia plik – `notIctjOnce`; drugi z rzędu mówi to, ICT-2).
+  (`inspect` 'unavailable') albo dziennika (EBUSY, UNKNOWN – `ictjJournalState`, jeden stat) to nieudany odczyt, a „nie
+  folder ICTTJ” zaraz po dobrym odczycie też – przez `POLL_MS` od pierwszego takiego (czas, nie liczba odczytów: OneDrive
+  podmienia plik, obserwatory czytają w sekundzie; nieudany między nimi nie przerywa, dobry kończy – `notIctjSince`, ICT-2).
   Ta sama treść idzie do okien znowu, gdy odczyt jest nowszy o `ICTJ_READ_SHOWN_MS` (2 min – `ictjNewerRead`, komputer
   i telefon): `readAt` okna to czas odczytu, nie tylko ostatniej zmiany (ICT-1).
 - Dostawy (`calc/dock.ts` `deliveries`): stany pending / waiting / docked / skipped / before-start, okno −3 dni … +3 dni
@@ -47,11 +48,13 @@ paths:
   dzień dostawy na ekranach – `deliveryDay` (operacja banku); „ostatnia dostawa” tylko zadokowana; „firewall” w tekstach
   tylko z alarmem silnika (`againstFirewall`, T438). Pary dokładne: najbliższa wolna operacja, a wpis bez wolnej bierze
   operację wcześniejszego, który ma inną w swoim oknie (ścieżka powiększająca – DOK-1; nigdy fałszywe „Portfel XTB?”).
-  Wpis usunięty tylko dla dokowania zapisanego przed odczytem migawki (`entriesReadAt` = `readAt`: kopia telefonu przy
-  starcie, ostatnia dobra po błędzie, odczyt telefonu sprzed 2 min – ICT-1); dopłata z usuniętym wpisem też zostaje
+  Wpis usunięty tylko przy odczycie (`entriesReadAt` = `readAt`) `ENTRY_GONE_GRACE_MS` (10 min) po tym, jak okno pierwszy
+  raz zobaczyło dokowanie (`dockingSeenAt` – pamięć `store/deliveries.ts`, po starcie chwila wczytania): plik wpisu bywa
+  z OneDrive po pliku dokowania (ICT-1); dopłata z usuniętym wpisem też zostaje
   (`tx:` „out”, DOK-2). „Policzone” jak w silniku: od startu i od salda otwarcia konta (`openings` z `openingDaysOf` –
   także `preStartTaxOf`; sprzed salda – 'before-start' z `opening`, „w saldzie otwarcia konta” – DOK-3): wpis bez pary
-  sprzed salda Portfela XTB – nigdy podział na Portfelu (też czekający); pierwszy dzień okna widziany od sald kont, na
+  sprzed salda Portfela XTB – nigdy podział na Portfelu (też czekający i okno z dawnego powiadomienia – `splitRefusal`
+  w `dockDelivery`); pierwszy dzień okna widziany od sald kont, na
   które przychodzą pieniądze z XTB (`pairAccounts` z `coveredOf`), inaczej tylko z historią banku (`unseen`).
 - Cele ICTTJ: `syncIctjGoals` – rekordy z id ICTTJ; pula Cele najpierw do celów ICTTJ.
 - **Telefon (1.24.0, IP15, D109 – T600–T605, T609):** folder ICTTJ na OneDrive tylko pobierany (`src/mobile/ictj/`):
@@ -74,7 +77,7 @@ paths:
   i telefonie – `isIctjFolder` / `foreignJournal` (`shared/ictj.ts`): folder z `journal.json` jest ICTTJ, chyba że
   dziennik na pewno obcy (JSON nie-obiekt albo obiekt z polami bez `schemaVersion` i `settings`) i obok nie ma `trades` /
   `payouts` / `forecasts`; nieczytelny, uszkodzony, `{}`, ponad `ICTJ_MAX_FILE_BYTES`, folder nie do wylistowania – ICTTJ.
-  Komputer: `main/ictj/boundary.ts` (`ictjJournalIn` – też `inspect` i czytnik; `ictjJournalOver` – `folder-danych.md`).
+  Komputer: `main/ictj/boundary.ts` (`ictjJournalState` – `inspect` i czytnik; `ictjJournalOver` – `folder-danych.md`).
   Telefon: `mobile/ictj/boundary.ts` (`ictjOver` – w górę po `parentReference.id` do folderu z `root`, nigdy po
   `parentReference.path`; tylko GET; błąd inny niż 404 – rzucony, folder nigdy niesprawdzony) – `phone.ts`
   `checkOutside`: wybór folderu odmawia (`InsideIctjError`, nic nie zapisane), przebieg synchronizacji sprawdza w

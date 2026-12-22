@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ICTJ_LAST_READ_FAILED, type IctjSnapshot } from '@shared/ictj'
-import { IctjSource } from '../../src/main/ictj/source'
+import { IctjSource, POLL_MS } from '../../src/main/ictj/source'
 import { readIctjFolder } from '../../src/main/ictj/reader'
 
 // Synthetic data only.
@@ -37,6 +37,7 @@ const temps: string[] = []
 const sources: IctjSource[] = []
 afterEach(async () => {
   vi.restoreAllMocks()
+  vi.useRealTimers()
   for (const s of sources.splice(0)) s.stop()
   for (const d of temps.splice(0)) await rm(d, { recursive: true, force: true })
 })
@@ -129,8 +130,10 @@ describe('ICT-2: chwilowy błąd odczytu folderu ICTTJ nie jest „to nie folder
     expect(snap.entries.map((e) => e.id)).toEqual([W1])
   })
 
-  it('ICT-2 (przegląd R1): chwilowe ENOENT dziennika (OneDrive go podmienia) zaraz po dobrym odczycie – dobra migawka zostaje; dziennik naprawdę usunięty – „to nie folder ICTTJ” przy drugim odczycie z rzędu', async () => {
+  it('ICT-2 (przegląd R1): chwilowe ENOENT dziennika (OneDrive go podmienia) zaraz po dobrym odczycie – dobra migawka zostaje; dziennik naprawdę usunięty – „to nie folder ICTTJ” po odczycie POLL_MS od pierwszego takiego', async () => {
     const root = await ictjFolder()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'))
     const { src } = await goodSource(root)
     statFails(join(root, 'journal.json'), 'ENOENT')
     const replaced = await src.refresh()
@@ -140,11 +143,41 @@ describe('ICT-2: chwilowy błąd odczytu folderu ICTTJ nie jest „to nie folder
     vi.restoreAllMocks()
     const back = await src.refresh()
     expect(back).toMatchObject({ status: 'ok', warnings: [] })
-    // Deleted for good (the folder no longer ICTTJ's): the first read keeps the good one, the next says it.
+    // Deleted for good (the folder no longer ICTTJ's): reads keep the good one for POLL_MS, the first after says it.
     await fs.rm(join(root, 'journal.json'))
+    vi.setSystemTime(new Date('2026-10-20T10:01:00.000Z'))
     expect((await src.refresh()).status).toBe('ok')
+    vi.setSystemTime(new Date(Date.parse('2026-10-20T10:01:00.000Z') + POLL_MS))
     expect(await src.refresh()).toMatchObject({ status: 'not-ictj', entries: [] })
     // Chosen anew while not ICTTJ's: said at once.
     expect((await src.setDir(root)).status).toBe('not-ictj')
+  })
+
+  it('ICT-2 (przegląd R2): odczyty obserwatorów payouts/ i forecasts/ w tej samej sekundzie, oba „nie folder ICTTJ” – dobra migawka zostaje przez POLL_MS od pierwszego, nieudany odczyt między nimi tego nie przerywa', async () => {
+    const root = await ictjFolder()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'))
+    const { src, seen } = await goodSource(root)
+    // OneDrive replacing journal.json: missing for a while.
+    statFails(join(root, 'journal.json'), 'ENOENT')
+    const first = Date.parse('2026-10-20T10:00:10.000Z')
+    vi.setSystemTime(new Date(first))
+    expect((await src.refresh()).status).toBe('ok')
+    // The other watcher's read 300 ms later – before: the second „not ICTTJ” in a row dropped the snapshot.
+    vi.setSystemTime(new Date(first + 300))
+    expect(await src.refresh()).toMatchObject({ status: 'ok', entries: [expect.objectContaining({ id: W1 })] })
+    // A failed read between (the journal busy) and „not ICTTJ” again – all within POLL_MS of the first: the good one stays.
+    vi.restoreAllMocks()
+    statFails(join(root, 'journal.json'), 'EBUSY')
+    vi.setSystemTime(new Date(first + 5_000))
+    expect((await src.refresh()).status).toBe('ok')
+    vi.restoreAllMocks()
+    statFails(join(root, 'journal.json'), 'ENOENT')
+    vi.setSystemTime(new Date(first + POLL_MS - 1))
+    expect((await src.refresh()).status).toBe('ok')
+    expect(seen.every((s) => s.status === 'ok' && s.entries.length === 1)).toBe(true)
+    // Still missing POLL_MS after the first: said.
+    vi.setSystemTime(new Date(first + POLL_MS))
+    expect(await src.refresh()).toMatchObject({ status: 'not-ictj', entries: [] })
   })
 })

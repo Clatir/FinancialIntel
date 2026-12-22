@@ -10,7 +10,8 @@ import { FolderWatcher } from '../datastore/watch'
 import { readIctjFolder } from './reader'
 
 const SUBDIRS = ['payouts', 'forecasts'] as const
-const POLL_MS = 30_000
+/** The re-read of the folder (and how long a read finding it not ICTTJ's right after a good one counts as failed – ICT-2). */
+export const POLL_MS = 30_000
 /** The warning of a read that failed after a good one (B73): the good one stays (the phone's copy says it too – T603). */
 const LAST_READ_FAILED = ICTJ_LAST_READ_FAILED
 
@@ -29,8 +30,12 @@ export class IctjSource {
   private published = signature(EMPTY_ICTJ)
   /** The snapshot the windows have (the last one sent – ICT-1). */
   private shown: IctjSnapshot = EMPTY_ICTJ
-  /** A read found the chosen folder not ICTTJ's right after a good one (ICT-2): taken for a failed read once, the next says it. */
-  private notIctjOnce = false
+  /**
+   * When a read first found the chosen folder not ICTTJ's right after a good one (ICT-2); null – the last read did not. Such
+   * reads count as failed for `POLL_MS` from it – a time, not a number of reads: the watchers of payouts/ and forecasts/ read
+   * within a second of each other while OneDrive replaces journal.json.
+   */
+  private notIctjSince: number | null = null
 
   constructor(private readonly opts: { onSnapshot: (s: IctjSnapshot) => void; log: (level: 'info' | 'warn' | 'error', msg: string, e?: unknown) => void }) {}
 
@@ -42,7 +47,7 @@ export class IctjSource {
   async setDir(dir: string | null): Promise<IctjSnapshot> {
     this.stop()
     this.dir = dir
-    this.notIctjOnce = false
+    this.notIctjSince = null
     if (!dir) {
       this.publish(EMPTY_ICTJ)
       return this.snap
@@ -76,12 +81,16 @@ export class IctjSource {
       if (this.dir !== dir) return (this.readingDir === this.dir ? this.reading : null) ?? this.snap
       const good = this.snap.dir === dir && this.snap.status === 'ok'
       // The folder not ICTTJ's right after a good read (ICT-2): OneDrive replacing journal.json for a moment (a missing
-      // file a moment, a stat failing) – a failed read once; the next read in a row that says so says it (a folder that
-      // really stopped being ICTTJ's – within one more read).
-      if (snap.status === 'not-ictj' && good && !this.notIctjOnce) {
-        this.notIctjOnce = true
-        snap = { ...snap, status: 'error' }
-      } else if (snap.status !== 'not-ictj') this.notIctjOnce = false
+      // file a moment, a stat failing) – a failed read until POLL_MS passed since the first such read (a failed read between
+      // them goes on with it; a good one ends it); a read saying so after that says it (a folder that really stopped being
+      // ICTTJ's – within two re-reads at most).
+      if (snap.status === 'not-ictj') {
+        const now = Date.now()
+        if (good) {
+          this.notIctjSince ??= now
+          if (now - this.notIctjSince < POLL_MS) snap = { ...snap, status: 'error' }
+        }
+      } else if (snap.status === 'ok') this.notIctjSince = null
       // One failed read after a good one (B73 – OneDrive busy with the folder): the good one stays, with a warning.
       if (snap.status === 'error' && good)
         snap = { ...this.snap, warnings: [...this.snap.warnings.filter((w) => !w.startsWith(LAST_READ_FAILED)), `${LAST_READ_FAILED} ${snap.message ?? ''}`.trim()] }
