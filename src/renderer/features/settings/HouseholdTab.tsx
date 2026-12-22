@@ -9,7 +9,7 @@ import { IconPlus } from '../../components/icons'
 import { NameInput, Panel, Segmented, Toggle, cx } from '../../components/ui'
 import { plDate } from '../../lib/format'
 import { useTapOnce } from '../../lib/useTapGuard'
-import { addBankName, addMember, patchMember, removeBankName, setAssignFrom, setHouseholdSince, useMembers } from '../household/actions'
+import { addBankName, addMember, patchMember, removeBankName, setAssignFrom, setHouseholdSince, useMembers, withOpeningPart } from '../household/actions'
 import { useFocusRecord } from '../../components/focus'
 
 const INFLOW_OPTIONS: Array<{ value: MemberInflow; label: string }> = [
@@ -148,32 +148,40 @@ function SinceRow() {
   )
 }
 
-/** A member's balance at the settlements' start (D81): what they owed then, or what they had paid ahead. */
+/**
+ * A member's balance at the settlements' start (D81): what they owed then and what they had paid ahead – both at once
+ * (D139: „Rozliczenia od” moved keeps a debt beside an advance, T354), each field its own part only – as the start
+ * wizard's two fields (never the other one zeroed without a word).
+ */
 function OpeningField({ m }: { m: HouseholdMember }) {
-  // The kind follows the balance kept (also when another computer or „Cofnij” changes it); chosen here while empty.
-  const [chosen, setKind] = useState<'owed' | 'deposit'>('owed')
-  const kind = m.opening.deposit > 0 ? 'deposit' : m.opening.owed > 0 ? 'owed' : chosen
-  const value = kind === 'deposit' ? m.opening.deposit : m.opening.owed
-  // Typed by hand: the day of its oldest purchase is not known any more (N41) – the settlements' start dates it.
-  const set = (k: 'owed' | 'deposit', v: number) => patchMember(m.id, { opening: k === 'deposit' ? { owed: 0, deposit: v, since: null } : { owed: v, deposit: 0, since: null } })
+  const set = (part: 'owed' | 'deposit', amount: number | null) => patchMember(m.id, { opening: withOpeningPart(m.opening, part, amount ?? 0) })
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-2" data-testid="member-opening-fields">
       <span className="text-muted">Na start rozliczeń:</span>
-      <Segmented
-        size="sm"
-        value={kind}
-        onChange={(k) => {
-          setKind(k)
-          if (value) set(k, value)
-        }}
-        options={[
-          { value: 'owed', label: 'ma oddać' },
-          { value: 'deposit', label: 'zaliczka' }
-        ]}
-        aria-label="Saldo na start rozliczeń"
-      />
-      <AmountField className="w-[100px]" value={value || null} allowEmpty onChange={(v) => set(kind, v ?? 0)} aria-label="Kwota na start rozliczeń" data-testid="member-opening" />
-      <span className="text-muted">zł</span>
+      <label className="flex items-center gap-1.5 text-muted">
+        <span>ma oddać</span>
+        <AmountField
+          className="w-[100px]"
+          value={m.opening.owed || null}
+          allowEmpty
+          placeholder="0,00"
+          onChange={(v) => set('owed', v)}
+          aria-label={`${m.name} ma oddać na start rozliczeń`}
+          data-testid="member-opening"
+        />
+      </label>
+      <label className="flex items-center gap-1.5 text-muted">
+        <span>zaliczka</span>
+        <AmountField
+          className="w-[100px]"
+          value={m.opening.deposit || null}
+          allowEmpty
+          placeholder="0,00"
+          onChange={(v) => set('deposit', v)}
+          aria-label={`${m.name} zaliczka na start rozliczeń`}
+          data-testid="member-opening-deposit"
+        />
+      </label>
     </span>
   )
 }

@@ -385,6 +385,14 @@ export function setAssignFrom(assignFrom: string | null): void {
   })
 }
 
+/**
+ * A member's opening balance with one part typed (Ustawienia → Domownicy – D139: a debt beside an advance): the other part
+ * stays as it is; a debt typed by hand has no day of its oldest purchase any more (N41 – the settlements' start dates it),
+ * an advance typed leaves the debt's day.
+ */
+export const withOpeningPart = (o: MemberOpening, part: 'owed' | 'deposit', amount: number): MemberOpening =>
+  part === 'owed' ? { ...o, owed: Math.max(0, amount), since: null } : { ...o, deposit: Math.max(0, amount) }
+
 const sameOpening = (a: MemberOpening, b: MemberOpening | undefined) => !b || (a.owed === b.owed && a.deposit === b.deposit)
 const sameDatedOpening = (a: MemberOpening, b: MemberOpening) => sameOpening(a, b) && (a.since ?? null) === (b.since ?? null)
 // Both at once (D139, T354 – a debt beside an advance stays so on another start).
