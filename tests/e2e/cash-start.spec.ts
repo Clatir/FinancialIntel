@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
+import { addDays } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
@@ -15,8 +15,8 @@ const CASH = '01KDEFACC00000000000000003'
 // Pulpit proposes „Saldo Gotówki na start: 0 zł” once – the preview of what it changes, „Ustaw 0 zł” with „Cofnij”, „×”
 // refuses it for good (fi.json – every computer and the phone).
 test('Saldo Gotówki na start (WAR-2 w działającym budżecie): propozycja na Pulpicie – podgląd, „Ustaw 0 zł”, „Cofnij”, „×”', async () => {
-  const { month } = warsawNow()
-  const start = `${addMonths(month, -1)}-01`
+  // A budget started before 1.27.1 came out (`CASH_WIZARD_SINCE`): a fixed day – one counted from today would pass it.
+  const start = '2026-12-01'
   const atm = (date: string, amount: number) => ({ date, accountId: MBANK, amount: -amount, kind: 'transfer', categoryId: null, counterAccountId: CASH, bothSides: true, counterparty: 'WYPŁATA W BANKOMACIE' })
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-cash-start-')), 'FinancialIntel')
   seedFolder(dataDir, {

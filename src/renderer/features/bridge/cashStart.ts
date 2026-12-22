@@ -29,15 +29,23 @@ export interface CashStartOffer {
 }
 
 /**
+ * The day 1.27.1 came out (22.12.2026, T928): its wizard writes the cash's opening also for an empty field (0 zł), so a
+ * budget started that day or later has it – WAR-2 is not there. Without the mark (started before 1.28.0) it is never
+ * proposed: a gap there is only the start's opening still on its way from OneDrive, and „Ustaw 0 zł” would write a second
+ * one with a later `updatedAt` – the one `laterOpening` takes, over the amount typed in the wizard.
+ */
+export const CASH_WIZARD_SINCE = '2026-12-22'
+
+/**
  * The proposal now, or null (D143, T961): a budget the problem may be in – its start set, nothing in `cashStart` (no answer,
- * and not started by the wizard since 1.28.0: 'wizard' – the start set the cash), the start before today (a start of
- * 1.27.1 – its cash's opening written by it, T928 – had a day for its records to come from OneDrive) – and a cash account
- * it applies to. The start's openings of other accounts say nothing (B8: none for an account that had one; a date changed
- * in Ustawienia → Konta).
+ * and not started by the wizard since 1.28.0: 'wizard' – the start set the cash), started before 1.27.1 came out
+ * (`CASH_WIZARD_SINCE`) and before today (a start's records on their way get a day to come) – and a cash account it applies
+ * to. The start's openings of other accounts say nothing (B8: none for an account that had one; a date changed in
+ * Ustawienia → Konta).
  */
 export function cashStartOfferOf(fi: SettingsFile | null, transactions: readonly Transaction[], balances: readonly Balance[], today: string): CashStartOffer | null {
   const start = fi?.settings.budget.start ?? null
-  if (!fi || !start || fi.settings.budget.cashStart != null || start >= today) return null
+  if (!fi || !start || fi.settings.budget.cashStart != null || start >= CASH_WIZARD_SINCE || start >= today) return null
   const gaps = cashStartGaps(fi.settings.accounts, start, today, transactions, balances)
   return gaps.length ? { gaps, start } : null
 }
@@ -101,8 +109,9 @@ export function cashStartText(o: CashStartOffer): string {
 
 /**
  * The openings of 0 zł at the start's day the proposal writes (one per cash account it applies to), each with its id derived
- * from the account and the start (`derivedId`): two devices taking it write one file – never a second opening, never one
- * left by „Cofnij” of the other. The account in the seed too: fixed accounts' ids share their time.
+ * from the account and the start (`derivedId`): two devices taking it write one record (the same id) – at most a sync copy of
+ * the same content (their stamps differ; its card in Synchronizacja), never a second opening. The account in the seed too:
+ * fixed accounts' ids share their time.
  */
 export function cashStartOpenings(o: CashStartOffer, now: string): Balance[] {
   return o.gaps.map((g) =>

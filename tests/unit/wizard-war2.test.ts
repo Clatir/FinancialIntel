@@ -161,8 +161,12 @@ describe('WAR-2: „Uruchom budżet” w oknie zapisuje saldo 0 zł pustej Gotó
     const without = data.listOf(s.records.balances).filter((b) => b.accountId !== CASH_ACCOUNT_ID)
     const txs = data.listOf(s.records.transactions)
     expect(cashStart.cashStartOfferOf(s.fi, txs, without, addDays(now, 1))).toBeNull()
-    // Without the mark (a start of 1.27.1) the gap would be proposed – the mark is what keeps it away.
-    const { cashStart: _mark, ...budget } = s.fi!.settings.budget
-    expect(cashStart.cashStartOfferOf({ ...s.fi!, settings: { ...s.fi!.settings, budget } }, txs, without, addDays(now, 1))).toMatchObject({ start: now, gaps: [{ accountId: CASH_ACCOUNT_ID, before: zl(900) }] })
+    // The mark keeps it away by itself – also for a start moved before 1.27.1 came out (an ATM withdrawal before it); without
+    // the mark that one is proposed.
+    const early = { ...s.fi!, settings: { ...s.fi!.settings, budget: { ...s.fi!.settings.budget, start: addDays(cashStart.CASH_WIZARD_SINCE, -1) } } }
+    const before = [...txs, atm(addDays(cashStart.CASH_WIZARD_SINCE, -10), zl(100))]
+    expect(cashStart.cashStartOfferOf(early, before, without, addDays(now, 1))).toBeNull()
+    const { cashStart: _mark, ...budget } = early.settings.budget
+    expect(cashStart.cashStartOfferOf({ ...early, settings: { ...early.settings, budget } }, before, without, addDays(now, 1))).toMatchObject({ gaps: [{ accountId: CASH_ACCOUNT_ID }] })
   })
 })

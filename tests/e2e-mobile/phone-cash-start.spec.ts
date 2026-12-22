@@ -3,7 +3,7 @@
 // the cash's opening of 0 zł at the start's day and the answer in fi.json (to OneDrive), once whatever the taps.
 import type { Page } from '@playwright/test'
 import { expect, test } from './page-errors'
-import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
+import { addDays } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 
 const FOLDER = 'FinancialIntel'
@@ -18,7 +18,8 @@ let start: string
 
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
-  start = `${addMonths(warsawNow().month, -1)}-01`
+  // A budget started before 1.27.1 came out (`CASH_WIZARD_SINCE`): a fixed day – one counted from today would pass it.
+  start = '2026-12-01'
   const atm = (date: string, amount: number) => ({ date, accountId: MBANK, amount: -amount, kind: 'transfer', categoryId: null, counterAccountId: CASH, bothSides: true, counterparty: 'WYPŁATA W BANKOMACIE' })
   seedDrive(srv.drive, FOLDER, {
     settings: (s) => ({ ...s, budget: { ...s.budget, start, initial: { shields: 0, hull: 0, goals: {} } } }),
