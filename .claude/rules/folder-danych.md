@@ -38,6 +38,9 @@ paths:
   obie różnie albo baza nieznana – `theirs`. **Pułapka:** kolejność nigdy nie jest konfliktem do wyboru – „Scal…” bez bazy
   bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
+  Wersja z historii też (`putVersion` / `putSettings` – `inThisFormat`: nowsza odmawia, starsza migrowana; FOL-4).
+- Nadpisanie bez wersji w historii (B112, FOL-1): „Zachowaj kopię” / „Scal” przy czytelnym oryginale, przywrócenie wersji
+  i nadpisanie drugiego pliku tego id (`keepDuplicate`) odmawiają (`notKeptText`), nic nie zapisane; zwykły zapis – nie.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
   budżet już działa – `running`, nic nie zapisane, a start z drugiego komputera zamyka kreator ze słowem; `fi.json` z

@@ -1,9 +1,9 @@
-// bug STO-2: wybór „Usuń też tutaj” / „ich wersja” podjęty, zanim skończył się zapis tego rekordu w locie, nie trafia na dysk
+// STO-2 (correctness review 22.12.2026): wybór „Usuń też tutaj” / „ich wersja” podjęty, zanim skończył się zapis tego rekordu w locie, nie trafia na dysk
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChangeSet, FolderStatus, RecordEntry, Snapshot } from '../../../src/shared/api'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { COLLECTIONS } from '../../../src/shared/paths'
-import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../../src/shared/schema'
+import type { ChangeSet, FolderStatus, RecordEntry, Snapshot } from '../../src/shared/api'
+import { createDefaultSettings } from '../../src/shared/defaults'
+import { COLLECTIONS } from '../../src/shared/paths'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../src/shared/schema'
 
 // The renderer store talks to the main process through window.fi (preload); here a mock.
 const api = {
@@ -15,8 +15,8 @@ const api = {
   historyKeep: vi.fn()
 }
 vi.stubGlobal('window', { fi: api })
-const store = await import('../../../src/renderer/store/data')
-const { useRemote } = await import('../../../src/renderer/store/remote')
+const store = await import('../../src/renderer/store/data')
+const { useRemote } = await import('../../src/renderer/store/remote')
 
 const ID = '01K6H3Z0W8Q4M2N5P7R9S1T3V5'
 
@@ -80,7 +80,7 @@ afterEach(() => {
 })
 
 describe('STO-2: decyzja o zmianie z drugiego komputera przed końcem zapisu w locie', () => {
-  it.fails('STO-2: „Usuń też tutaj” wybrane w trakcie zapisu usuwa plik, który ten zapis założył od nowa', async () => {
+  it('STO-2: „Usuń też tutaj” wybrane w trakcie zapisu usuwa plik, który ten zapis założył od nowa', async () => {
     const t = transaction()
     load(t)
     const finish = holdSaves()
@@ -107,7 +107,7 @@ describe('STO-2: decyzja o zmianie z drugiego komputera przed końcem zapisu w l
     expect(deleted).toBe(true)
   })
 
-  it.fails('STO-2: „ich wersja” wybrana w trakcie zapisu zostaje w oknie i trafia na dysk', async () => {
+  it('STO-2: „ich wersja” wybrana w trakcie zapisu zostaje w oknie i trafia na dysk', async () => {
     const t = transaction()
     load(t)
     const finish = holdSaves()
@@ -135,5 +135,70 @@ describe('STO-2: decyzja o zmianie z drugiego komputera przed końcem zapisu w l
     // The user's choice stays and is written back.
     expect(current()?.note).toBe('z laptopa')
     expect(api.saveRecord).toHaveBeenLastCalledWith('transactions', expect.objectContaining({ note: 'z laptopa' }))
+    // That write answered too – the next test starts with no write of the record on its way.
+    finish()
+    await vi.advanceTimersByTimeAsync(10)
+  })
+
+  it('STO-2: zapis w locie, który się nie udał, zostawia dysk jak był – decyzja niczego już nie zapisuje', async () => {
+    const t = transaction()
+    load(t)
+    const waiting: Array<() => void> = []
+    api.saveRecord.mockImplementation(() => new Promise<never>((_resolve, reject) => waiting.push(() => reject(new Error('Plik zajęty')))))
+    store.updateRecord('transactions', ID, (r) => ({ ...r, note: 'moja notatka' }))
+    await vi.advanceTimersByTimeAsync(450)
+    expect(api.saveRecord).toHaveBeenCalledTimes(1)
+    change({ removals: [{ collection: 'transactions', id: ID }] })
+    const [item] = useRemote.getState().pending
+    store.resolveRemote(item!.key, 'theirs')
+    for (const w of waiting.splice(0)) w()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.deleteRecord).not.toHaveBeenCalled()
+    expect(api.saveRecord).toHaveBeenCalledTimes(1)
+    expect(current()).toBeUndefined()
+  })
+
+  it('STO-2: zapis paczką (zmiana zbiorcza) – „ich wersja” wybrana w trakcie zostaje w oknie i trafia na dysk', async () => {
+    const t = transaction()
+    load(t)
+    const waiting: Array<() => void> = []
+    api.saveRecords.mockImplementation((_c: string, rs: Transaction[]) => new Promise((resolve) => waiting.push(() => resolve(rs.map((r) => ({ id: r.id, entry: saved(r) }))))))
+    api.saveRecord.mockImplementation((_c: string, r: Transaction) => Promise.resolve(saved(r)))
+    store.replaceRecords('transactions', [{ ...t, note: 'moja zbiorcza' }])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(api.saveRecords).toHaveBeenCalledTimes(1)
+    change({
+      upserts: [
+        {
+          collection: 'transactions',
+          entry: { record: { ...t, note: 'z laptopa', updatedAt: '2026-03-16T07:30:00.000Z', updatedBy: 'LAPTOP' }, relPath: `transactions/2026/2026-03-16_${ID}.json`, readOnly: false }
+        }
+      ]
+    })
+    const [item] = useRemote.getState().pending
+    store.resolveRemote(item!.key, 'theirs')
+    for (const w of waiting.splice(0)) w()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(current()?.note).toBe('z laptopa')
+    expect(api.saveRecord).toHaveBeenLastCalledWith('transactions', expect.objectContaining({ note: 'z laptopa' }))
+  })
+
+  it('STO-2: ustawienia – „ich wersja” wybrana w trakcie zapisu zostaje w oknie i trafia na dysk', async () => {
+    const t = transaction()
+    load(t)
+    const fi = store.useData.getState().fi!
+    const waiting: Array<() => void> = []
+    api.saveSettings.mockImplementation((f: typeof fi) => new Promise((resolve) => waiting.push(() => resolve({ ...f, updatedAt: '2026-03-16T08:00:00.000Z', updatedBy: 'PC-A' }))))
+    store.updateSettings((f) => ({ ...f, settings: { ...f.settings, shipName: 'Mój' } }))
+    await vi.advanceTimersByTimeAsync(450)
+    expect(api.saveSettings).toHaveBeenCalledTimes(1)
+    change({ fi: { ...fi, settings: { ...fi.settings, shipName: 'Z laptopa' }, updatedAt: '2026-03-16T07:30:00.000Z', updatedBy: 'LAPTOP' } })
+    const [item] = useRemote.getState().pending
+    expect(item?.collection).toBe('fi')
+    store.resolveRemote(item!.key, 'theirs')
+    for (const w of waiting.splice(0)) w()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(store.useData.getState().fi?.settings.shipName).toBe('Z laptopa')
+    expect(api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ settings: expect.objectContaining({ shipName: 'Z laptopa' }) }))
   })
 })

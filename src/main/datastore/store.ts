@@ -26,6 +26,7 @@ import {
 import { sameContentAs } from '@shared/merge'
 import { CONFLICT_CHANGED_TEXT, copyKeptText, keepOriginalRefusal } from '@shared/conflicts'
 import { SCHEMAS, parseRecordObject, parseRecordText, serializeRecord, type AnyRecord, type RecordTypes } from '@shared/records'
+import { SchemaTooNewError, migrateRaw } from '@shared/migrations'
 import { SCHEMA_VERSION, type SettingsFile } from '@shared/schema'
 import { READ_RETRYABLE, atomicFailure, dataRootOf, mkdirWithin, pathExists, readFileRetry, removeFile, sha1, withRetry, writeFileAtomic } from './atomic'
 import { mapLimit, walkFiles } from './fsutil'
@@ -78,6 +79,15 @@ export class FolderUnavailableError extends ReadOnlyError {
 }
 
 export const NEWER_FILE_MESSAGE = 'Ten wpis zapisała nowsza wersja aplikacji (na drugim komputerze) – ta wersja go nie zmieni. Zaktualizuj aplikację (Ustawienia → Aktualizacje).'
+
+/** A version of the history a newer version of the app kept (FOL-4): read-only – never made current by this one. */
+export const NEWER_VERSION_MESSAGE = 'Tę wersję zapisała nowsza wersja aplikacji (na drugim komputerze) – ta wersja jej nie przywróci. Zaktualizuj aplikację (Ustawienia → Aktualizacje).'
+
+/**
+ * The version about to be replaced not kept in the history (B112, FOL-1: the history folder not writable for a moment):
+ * a decision that would let it go without a trace is refused – `what` says what was left as it was.
+ */
+const notKeptText = (what: string): string => `Nie udało się odłożyć wersji do historii (folder .history niedostępny?) – ${what}. Spróbuj ponownie za chwilę.`
 
 /**
  * A record's file a newer version of the app wrote (B67): never written over nor deleted by this one – unlike a folder
@@ -1595,7 +1605,8 @@ export class DataStore {
   private async keepDuplicate(occupant: FileState | undefined, existing: FileState | null, kind: Collection, id: string): Promise<void> {
     if (occupant?.status !== 'record' || occupant === existing || (occupant.record as AnyRecord | null)?.id !== id) return
     if (occupant.readOnly) throw new NewerFileError(`Plik ${occupant.relPath} zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby go zmienić.`)
-    await this.history.snapshot(kind, occupant.record as AnyRecord, 'discarded')
+    // Overwritten, it goes nowhere else (not to the bin): without its version in the history – not written (FOL-1).
+    if (!(await this.history.snapshot(kind, occupant.record as AnyRecord, 'discarded'))) throw new Error(notKeptText('nic nie zostało zapisane'))
   }
 
   private currentState(collection: Collection, id: string): FileState | null {
@@ -2221,8 +2232,12 @@ export class DataStore {
     // aside) – no version kept again, nothing written again; only the bin.
     const done = keptPath === conflict.canonical.relPath && canonicalState?.status === 'record' && sameContentAs(canonicalState.record, kept)
     if (!done) {
-      await keepAside(canonicalState, source.id, merged !== undefined ? 'merge' : 'discarded')
-      if (merged !== undefined) await keepAside(copyState, source.id, 'merge')
+      // The original is overwritten – it goes to no bin: without its version in the history the decision is refused, as a
+      // deletion is (B112, FOL-1); nothing written yet. A version kept before a refusal stays – tried again, it is the
+      // newest one already (`keepAside`, no second snapshot).
+      const refused = notKeptText('nic nie zostało zmienione')
+      if (!(await keepAside(canonicalState, source.id, merged !== undefined ? 'merge' : 'discarded')) && canonicalState?.status === 'record' && canonicalState.record) throw new Error(refused)
+      if (merged !== undefined && !(await keepAside(copyState, source.id, 'merge'))) throw new Error(refused)
       // A broken original is moved aside, never overwritten (B45).
       if (canonicalState?.status === 'problem') await this.setAsideProblem(canonicalState)
       if (conflict.kind === 'fi') {
@@ -2375,16 +2390,30 @@ export class DataStore {
 
   /** Settings made current again (a version of the history, a backup's): the current ones kept first ('restore'). */
   private async putSettings(old: unknown): Promise<SettingsFile> {
-    const fi = SCHEMAS.fi.parse({ ...(old as object), ...this.stampNow() })
+    const fi = SCHEMAS.fi.parse({ ...this.inThisFormat('fi', old), ...this.stampNow() })
     const existing = this.files.get(SETTINGS_FILE)
     // A broken fi.json is moved aside, never overwritten (B107) – as a save of the settings does.
     if (existing?.status === 'problem') await this.setAsideProblem(existing)
     // The version on disk now (D-2) – another device's, not reported yet – is the one kept in the history.
     const current = existing?.status === 'record' ? (await this.keptVersion(existing, 'przywrócenie wstrzymane')).record : null
-    if (current) await this.history.snapshot('fi', current as SettingsFile, 'restore')
+    // Never overwritten without its version in the history (FOL-1): „Poprzednia wersja jest w historii”.
+    if (current && !(await this.history.snapshot('fi', current as SettingsFile, 'restore'))) throw new Error(notKeptText('ustawienia nie zostały przywrócone'))
     await this.writeState(SETTINGS_FILE, 'fi', fi, serializeRecord('fi', fi))
     this.fi = fi
     return fi
+  }
+
+  /**
+   * A version to make current again (the history, a backup) in this app's format, as a read takes it (FOL-4): one a newer
+   * version wrote is read-only – never written with this version's stamp (`NewerFileError`); an older one migrated first.
+   */
+  private inThisFormat(kind: FileKind, old: unknown): Record<string, unknown> {
+    try {
+      return migrateRaw(kind, old).data
+    } catch (e) {
+      if (e instanceof SchemaTooNewError) throw new NewerFileError(NEWER_VERSION_MESSAGE)
+      throw new Error(`Tej wersji nie da się odtworzyć: ${plainError((e as Error).message)}`)
+    }
   }
 
   /**
@@ -2392,7 +2421,7 @@ export class DataStore {
    * first ('restore'), the old one written with a new updatedAt at its canonical path (a deleted record comes back).
    */
   private async putVersion(kind: Collection, id: string, old: unknown): Promise<void> {
-    const parsed = SCHEMAS[kind].safeParse({ ...(old as object), id, ...this.stampNow() })
+    const parsed = SCHEMAS[kind].safeParse({ ...this.inThisFormat(kind, old), id, ...this.stampNow() })
     if (!parsed.success) throw new Error(`Tej wersji nie da się odtworzyć: ${parsed.error.issues[0]?.path.join('.')}: ${parsed.error.issues[0]?.message}`)
     const record = parsed.data as AnyRecord
     // An old file left by a date change goes first (D-6).
@@ -2409,7 +2438,8 @@ export class DataStore {
     }
     if (occupant?.status === 'problem') await this.setAsideProblem(occupant)
     await this.keepDuplicate(occupant, existing, kind, id)
-    if (current) await this.history.snapshot(kind, current as AnyRecord, 'restore')
+    // Never overwritten without its version in the history (FOL-1): „Poprzednia wersja jest w historii”.
+    if (current && !(await this.history.snapshot(kind, current as AnyRecord, 'restore'))) throw new Error(notKeptText('wersja nie została przywrócona'))
     await this.writeState(rel, kind, record, serializeRecord(kind, record))
     if (existing && existing.relPath !== rel) {
       try {

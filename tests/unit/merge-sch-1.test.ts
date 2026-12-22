@@ -1,6 +1,6 @@
-// bug SCH-1: zapas kopert planu miesiąca (loot.envelopes), pominięta nowa cena kontenera (priceIgnored) i dawny zwrot należności (repaid) w Historii, zmianach z drugiego komputera i konfliktach jako surowe grosze bez „zł” i bez ukrycia kwot
+// SCH-1 (correctness review 22.12.2026): zapas kopert planu miesiąca (loot.envelopes), pominięta nowa cena kontenera (priceIgnored) i dawny zwrot należności (repaid) w Historii, zmianach z drugiego komputera i konfliktach jako surowe grosze bez „zł” i bez ukrycia kwot
 import { expect, it } from 'vitest'
-import { diffRecords, formatValue, isAmountPath, readableChanges } from '../../../src/shared/merge'
+import { diffRecords, formatValue, isAmountPath, readableChanges } from '@shared/merge'
 
 const FOOD = '01K6H3Z0W8Q4M2N5P7R9S1T3V5'
 const PLAN = '01K6H3Z0W8Q4M2N5P7R9S1T3V7'
@@ -14,7 +14,7 @@ function shown(before: unknown, after: unknown): Array<{ path: string; text: str
   return readableChanges(diffRecords(before, after)).map((c) => ({ path: c.path.join('.'), text: formatValue(c.after, 80, { path: c.path, amount: masked }) }))
 }
 
-it.fails('SCH-1: kwoty w groszach loot.envelopes.*, priceIgnored i repaid są kwotami – pokazane jako złote i ukrywane z kwotami', () => {
+it('SCH-1: kwoty w groszach loot.envelopes.*, priceIgnored i repaid są kwotami – pokazane jako złote i ukrywane z kwotami', () => {
   // Plan miesiąca: zapas koperty „Jedzenie” na następny miesiąc 50,00 zł → 70,00 zł na drugim komputerze.
   const loot = { decidedAt: '2026-12-02T08:00:00.000Z', shields: 10000, nextMonth: 0, goals: {}, envelopes: { [FOOD]: 5000 } }
   const planA = { id: PLAN, month: '2026-11', salary: 500000, envelopes: { [FOOD]: 80000 }, loot }

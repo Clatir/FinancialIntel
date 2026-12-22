@@ -1,16 +1,16 @@
-// bug TSY-1: przeniesienia ze zmiany nazwy folderu idą przed usunięciami liczonymi po starych ścieżkach – plik usunięty (albo przeniesiony) na OneDrive zostaje na telefonie pod nową nazwą folderu
+// TSY-1 (correctness review 22.12.2026): przeniesienia ze zmiany nazwy folderu idą przed usunięciami liczonymi po starych ścieżkach – plik usunięty (albo przeniesiony) na OneDrive zostaje na telefonie pod nową nazwą folderu
 import { expect, it } from 'vitest'
-import { useVfs } from '../../../src/mobile/node/fs'
-import { MemoryPersistence, Vfs } from '../../../src/mobile/vfs/vfs'
-import { MemorySyncPersistence } from '../../../src/mobile/sync/state'
-import { GraphClient } from '../../../src/mobile/sync/graph'
-import { MIRROR, SyncEngine } from '../../../src/mobile/sync/engine'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { newId } from '../../../src/shared/ids'
-import { recordRelPath } from '../../../src/shared/paths'
-import { serializeRecord } from '../../../src/shared/records'
-import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../../src/shared/schema'
-import { FakeDrive } from '../../mobile/fakeGraph'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import { MIRROR, SyncEngine } from '../../src/mobile/sync/engine'
+import { createDefaultSettings } from '../../src/shared/defaults'
+import { newId } from '../../src/shared/ids'
+import { recordRelPath } from '../../src/shared/paths'
+import { serializeRecord } from '../../src/shared/records'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../src/shared/schema'
+import { FakeDrive } from './fakeGraph'
 
 const CREATED = '2026-01-01T00:00:00.000Z'
 const FOLDER = 'FinancialIntel'
@@ -40,7 +40,7 @@ async function setup() {
   return { drive, vfs, engine, t, local }
 }
 
-it.fails('TSY-1: plik usunięty na OneDrive w tej samej delcie co zmiana nazwy jego folderu znika też z telefonu', async () => {
+it('TSY-1: plik usunięty na OneDrive w tej samej delcie co zmiana nazwy jego folderu znika też z telefonu', async () => {
   const { drive, engine, t, local } = await setup()
   await engine.pull()
   const rel = recordRelPath('transactions', t)
@@ -58,7 +58,7 @@ it.fails('TSY-1: plik usunięty na OneDrive w tej samej delcie co zmiana nazwy j
   expect(local(renamed)).toBeNull()
 })
 
-it.fails('TSY-1: plik przeniesiony do innego folderu w tej samej delcie co zmiana nazwy jego folderu ma na telefonie jedną kopię', async () => {
+it('TSY-1: plik przeniesiony do innego folderu w tej samej delcie co zmiana nazwy jego folderu ma na telefonie jedną kopię', async () => {
   const { drive, vfs, engine, t, local } = await setup()
   await engine.pull()
   const rel = recordRelPath('transactions', t)
