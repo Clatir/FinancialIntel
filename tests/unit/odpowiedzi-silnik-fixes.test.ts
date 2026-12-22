@@ -13,6 +13,7 @@ import { computeFleet, layersSum, type FleetInput, type FleetState } from '@shar
 import { payoff, principalOf, PAYOFF_MAX_BALANCE, PAYOFF_MAX_MONTHS, type PayoffDebt } from '@shared/calc/payoff'
 import { ratesOf, ratesShortOf, ratesShortText } from '@shared/calc/plan'
 import { cashStartGaps } from '@shared/calc/start'
+import { mergeDuplicate, takeUserData } from '@shared/import/copies'
 import { createDefaultSettings } from '@shared/defaults'
 import { formatPln } from '@shared/format'
 import type { IctjEntry } from '@shared/ictj'
@@ -141,6 +142,20 @@ describe('P3 (D146): „to nie ta para” dla pary „prawie tej kwoty” – ta
     expect(deliveries(input({ entries: [e], transactions: [{ ...t, notPairOf: [e.id] }] }))[0]).toMatchObject({ state: 'pending', near: false, transaction: { id: t.id } })
   })
 
+  it('usuwana kopia (naprawa importu, panel duplikatów) oddaje „to nie ta para” – suma obu, ostatnie 50', () => {
+    const keep = xtb('2026-10-12', zl(1200), { notPairOf: ['W-1'] })
+    const copy = xtb('2026-10-12', zl(1200), { notPairOf: ['W-1', 'W-2'] })
+    expect(takeUserData(keep, [copy], AT).notPairOf).toEqual(['W-1', 'W-2'])
+    expect(takeUserData(xtb('2026-10-12', zl(1200)), [copy], AT).notPairOf).toEqual(['W-1', 'W-2'])
+    expect(mergeDuplicate(xtb('2026-10-12', zl(1200)), [copy], 'same-row', AT).notPairOf).toEqual(['W-1', 'W-2'])
+    // Neither said it: none written.
+    expect(takeUserData(xtb('2026-10-12', zl(1200)), [xtb('2026-10-12', zl(1200))], AT)).not.toHaveProperty('notPairOf')
+    const many = xtb('2026-10-12', zl(1200), { notPairOf: Array.from({ length: 50 }, (_, i) => `A-${i}`) })
+    const out = takeUserData(many, [xtb('2026-10-12', zl(1200), { notPairOf: ['B-0'] })], AT).notPairOf!
+    expect(out).toHaveLength(50)
+    expect(out.at(-1)).toBe('B-0')
+  })
+
   it('„to nie ta para” jednego wpisu nie odrzuca operacji dla innego wpisu', () => {
     const e = entry('2026-10-09', 118_812)
     const t = xtb('2026-10-12', zl(1200), { notPairOf: ['01K9W2INNYWPIS000000000001'] })
@@ -259,10 +274,28 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
     const after = run([mbank, balance(CASH_START, CASH_ACCOUNT_ID, 0)])
     const lines = cashStartEffect(before, after, [CASH_ACCOUNT_ID])
     const at = (label: string) => lines.find((l) => l.label === label)
-    expect(at('Pieniądze startu')).toEqual({ label: 'Pieniądze startu', before: zl(10900), after: zl(10000) })
-    expect(at('Gotówka – saldo teraz')).toEqual({ label: 'Gotówka – saldo teraz', before: zl(900), after: 0 })
+    expect(at('Pieniądze startu')).toEqual({ key: 'start', label: 'Pieniądze startu', before: zl(10900), after: zl(10000) })
+    expect(at('Gotówka – saldo teraz')).toEqual({ key: `account:${CASH_ACCOUNT_ID}`, label: 'Gotówka – saldo teraz', before: zl(900), after: 0 })
     expect(at('Bufor płynności')!.before! - at('Bufor płynności')!.after!).toBe(zl(900))
     // Nothing else of the cash's: an account without a change is not a line.
     expect(lines.some((l) => l.label.startsWith('mBank'))).toBe(false)
+  })
+
+  it('podgląd: dwa konta gotówkowe o tej samej nazwie (zarchiwizowane i bieżące) – osobne linie, klucze po id konta', () => {
+    const OLD_CASH = '01K9W2ACC00000000000000008'
+    const s0 = createDefaultSettings(AT).settings
+    const settings: Settings = {
+      ...s0,
+      accounts: [...s0.accounts, { id: OLD_CASH, name: 'Gotówka', kind: 'cash', importFormat: null, archived: true }],
+      budget: { start: CASH_START, initial: { shields: 0, hull: 0, goals: {} } }
+    }
+    const transactions = [...history, atm('2026-09-09', zl(300), OLD_CASH)]
+    const run = (balances: Balance[]) => computeFleet({ settings, transactions, balances, now: '2026-10-20T12:00:00+02:00' })
+    const gaps = cashStartGaps(settings.accounts, CASH_START, TODAY, transactions, [mbank])
+    expect(gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, OLD_CASH])
+    const lines = cashStartEffect(run([mbank]), run([mbank, ...gaps.map((g) => balance(CASH_START, g.accountId, 0))]), gaps.map((g) => g.accountId))
+    const keys = lines.map((l) => l.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys).toEqual(expect.arrayContaining([`account:${CASH_ACCOUNT_ID}`, `account:${OLD_CASH}`]))
   })
 })

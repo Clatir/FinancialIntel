@@ -8,12 +8,12 @@
  */
 import { useMemo } from 'react'
 import { computeFleet, type FleetState } from '@shared/calc/fleet'
-import { cashStartEffect, type LayersLine } from '@shared/calc/effect'
+import { cashStartEffect, type CashStartLine } from '@shared/calc/effect'
 import { warsawNow } from '@shared/calc/dates'
 import { cashStartGaps, type CashStartGap } from '@shared/calc/start'
 import { newId } from '@shared/ids'
 import { balanceSchema, SCHEMA_VERSION, type Balance, type CashStartAnswer, type SettingsFile, type Transaction } from '@shared/schema'
-import { addRecord, canWrite, deleteOrSay, listOf, updateSettings, useData, useFolderLocked } from '../../store/data'
+import { addRecord, canWrite, deleteOrSay, listOf, updateSettings, useData, writesInBackground } from '../../store/data'
 import { fleetInputNow, fleetNow, useToday } from '../../store/fleet'
 import { toast } from '../../store/ui'
 import { asLeft, leftNow, undoable } from '../../store/undo'
@@ -26,39 +26,69 @@ export interface CashStartOffer {
   start: string
 }
 
-/** The proposal now, or null: not answered yet, the budget's start set, a cash account it applies to (D143). */
+/**
+ * The proposal now, or null: not answered yet, the budget's start set, a cash account it applies to (D143) – and the
+ * start's own openings here (an opening of another account at the start's day, as „Uruchom budżet” writes them with
+ * fi.json's start – T446): without one the cash's may still be on its way (another computer's start coming from
+ * OneDrive, its records not written yet) – never a second opening of it.
+ */
 export function cashStartOfferOf(fi: SettingsFile | null, transactions: readonly Transaction[], balances: readonly Balance[], today: string): CashStartOffer | null {
   const start = fi?.settings.budget.start ?? null
   if (!fi || !start || fi.settings.budget.cashStart != null) return null
   const gaps = cashStartGaps(fi.settings.accounts, start, today, transactions, balances)
-  return gaps.length ? { gaps, start } : null
+  if (!gaps.length) return null
+  const cash = new Set(gaps.map((g) => g.accountId))
+  return balances.some((b) => b.kind === 'opening' && b.date === start && !cash.has(b.accountId)) ? { gaps, start } : null
 }
 
-/** The Pulpit's proposal (D143): none in a folder that cannot be written (nothing could be set or refused there). */
+type DataNow = ReturnType<typeof useData.getState>
+
+/**
+ * Not now (D143, T446): the start's records of this computer not all in the folder yet (`startLeft` – „Dokończ”), or the
+ * folder not as the app writes on its own (`writesInBackground`: shown in full, not read only, not switching, nothing
+ * being written) – the cash's opening of the start may come with them.
+ */
+const notNow = (s: DataNow): boolean => !!s.startLeft || !writesInBackground(s)
+
+/** The proposal as the store holds it now (`notNow` – none). */
+export function cashStartOfferIn(s: DataNow, today: string): CashStartOffer | null {
+  return notNow(s) ? null : cashStartOfferOf(s.fi, listOf(s.records.transactions), listOf(s.records.balances ?? {}), today)
+}
+
+/** The Pulpit's proposal (D143): none while it is not the time (`notNow` – also a folder that cannot be written). */
 export function useCashStartOffer(): CashStartOffer | null {
   const fi = useData((s) => s.fi)
   const transactions = useData((s) => s.records.transactions)
   const balances = useData((s) => s.records.balances)
-  const locked = useFolderLocked()
+  const held = useData(notNow)
   const today = useToday()
-  return useMemo(() => (locked ? null : cashStartOfferOf(fi, listOf(transactions), listOf(balances ?? {}), today)), [locked, fi, transactions, balances, today])
+  return useMemo(() => (held ? null : cashStartOfferOf(fi, listOf(transactions), listOf(balances ?? {}), today)), [held, fi, transactions, balances, today])
 }
 
 /** One cash account named as the budget's own („Gotówka”), else by its name; several – together. */
 const isCash = (gaps: readonly CashStartGap[]) => gaps.length === 1 && gaps[0]!.name.trim().toLowerCase() === 'gotówka'
+const several = (gaps: readonly CashStartGap[]) => gaps.length > 1
 
-/** The proposal's button and the dialog's title: „Saldo Gotówki na start: 0 zł” (D143). */
-export function cashStartLabel(gaps: readonly CashStartGap[]): string {
-  if (isCash(gaps)) return 'Saldo Gotówki na start: 0 zł'
-  return gaps.length === 1 ? `Saldo konta „${gaps[0]!.name}” na start: 0 zł` : 'Salda kont gotówkowych na start: 0 zł'
+/** The accounts after „saldo” – by the account's own name: „Gotówki”, „konta „Portfel””, „kont gotówkowych”. */
+export function cashStartWhose(gaps: readonly CashStartGap[]): string {
+  if (isCash(gaps)) return 'Gotówki'
+  return several(gaps) ? 'kont gotówkowych' : `konta „${gaps[0]!.name}”`
 }
+
+/** „Saldo Gotówki” – „Salda kont gotówkowych” (the proposal's words wherever it speaks). */
+export const cashStartBalance = (gaps: readonly CashStartGap[]): string => `${several(gaps) ? 'Salda' : 'Saldo'} ${cashStartWhose(gaps)}`
+
+/** Whose history: „jej” (Gotówka), „jego” (an account), „ich” (several). */
+export const cashStartTheir = (gaps: readonly CashStartGap[]): string => (several(gaps) ? 'ich' : isCash(gaps) ? 'jej' : 'jego')
+
+/** The proposal's name: „Saldo Gotówki na start: 0 zł” (D143). */
+export const cashStartLabel = (gaps: readonly CashStartGap[]): string => `${cashStartBalance(gaps)} na start: 0 zł`
 
 /** The Pulpit's line: what the start's money counts now (the hidden amounts masked). */
 export function cashStartText(o: CashStartOffer): string {
   const before = o.gaps.reduce((a, g) => a + g.before, 0)
-  const who = isCash(o.gaps) ? 'Gotówka nie ma' : o.gaps.length === 1 ? `Konto „${o.gaps[0]!.name}” nie ma` : 'Konta gotówkowe nie mają'
-  const whose = o.gaps.length > 1 ? 'ich' : 'jego'
-  return `${who} salda na start – do pieniędzy startu (${plDate(o.start)}) liczy się ${isCash(o.gaps) ? 'jej' : whose} historia sprzed startu: ${signedPln(before)} zł.`
+  const who = isCash(o.gaps) ? 'Gotówka nie ma' : several(o.gaps) ? 'Konta gotówkowe nie mają' : `Konto „${o.gaps[0]!.name}” nie ma`
+  return `${who} salda na start – do pieniędzy startu (${plDate(o.start)}) liczy się ${cashStartTheir(o.gaps)} historia sprzed startu: ${signedPln(before)} zł.`
 }
 
 /** The openings of 0 zł at the start's day the proposal writes (one per cash account it applies to). */
@@ -73,7 +103,7 @@ export function fleetWithCashStart(o: CashStartOffer): FleetState | null {
 }
 
 /** What the proposal changes (the dialog's preview): only the lines that change. */
-export function cashStartPreview(o: CashStartOffer): LayersLine[] | null {
+export function cashStartPreview(o: CashStartOffer): CashStartLine[] | null {
   const before = fleetNow()
   const after = before ? fleetWithCashStart(o) : null
   return before && after ? cashStartEffect(before, after, o.gaps.map((g) => g.accountId)) : null
@@ -94,9 +124,13 @@ function answer(value: CashStartAnswer | undefined): boolean {
  */
 export function takeCashStart(o: CashStartOffer): boolean {
   if (!canWrite()) return false
-  // As the folder holds it now: another computer (or the phone) may have answered or set the cash's opening meanwhile.
   const s = useData.getState()
-  const fresh = cashStartOfferOf(s.fi, listOf(s.records.transactions), listOf(s.records.balances ?? {}), warsawNow().date)
+  if (notNow(s)) {
+    toast(`${cashStartBalance(o.gaps)} na start ustawisz za chwilę – rekordy startu budżetu albo zmiany jeszcze się zapisują.`, 'error', 6000)
+    return false
+  }
+  // As the folder holds it now: another computer (or the phone) may have answered or set the cash's opening meanwhile.
+  const fresh = cashStartOfferIn(s, warsawNow().date)
   if (!fresh || fresh.start !== o.start) return false
   const openings = cashStartOpenings(fresh, new Date().toISOString())
   const written: Balance[] = []
@@ -122,11 +156,11 @@ export function takeCashStart(o: CashStartOffer): boolean {
  * „Zostaw bez zmian” and the banner's „×” (D143): the answer 'kept' – the proposal never comes back; the cash's opening can
  * still be set in Ustawienia → Konta. „Cofnij” brings the proposal back while the answer is still that one.
  */
-export function keepCashStart(): boolean {
+export function keepCashStart(o: CashStartOffer): boolean {
   if (!canWrite()) return false
   const fi = useData.getState().fi
   if (!fi || fi.settings.budget.cashStart != null || !answer('kept')) return false
-  toast('Saldo Gotówki na start zostaje puste – ta propozycja nie wróci (saldo otwarcia ustawisz w Ustawieniach → Konta).', 'info', 8000, {
+  toast(`${cashStartBalance(o.gaps)} na start ${several(o.gaps) ? 'zostają puste' : 'zostaje puste'} – ta propozycja nie wróci (saldo otwarcia ustawisz w Ustawieniach → Konta).`, 'info', 8000, {
     label: 'Cofnij',
     run: () => {
       if (useData.getState().fi?.settings.budget.cashStart === 'kept') answer(undefined)

@@ -151,7 +151,8 @@ export function mergeDuplicate(keep: Transaction, copies: readonly Transaction[]
 /**
  * The kept operation with the user's fields only the copies had (category and the whole decision when it has none,
  * what a member's money pays back when it names nothing and pays back those members – `takesCovers`, notes, log, time,
- * container…); its bank's rows as they are – a copy removed by the import's repair (AF-9).
+ * container…, the ICTTJ payouts said not to be its pair – D146); its bank's rows as they are – a copy removed by the
+ * import's repair (AF-9).
  */
 export function takeUserData(keep: Transaction, copies: readonly Transaction[], now: string): Transaction {
   let out: Transaction = { ...keep }
@@ -186,6 +187,8 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
     // their repayment away; when it would, `dropsCovers` says so before).
     else if (mine != null && takesCovers(out, c))
       out = { ...out, covers: c.covers, coversOpening: c.coversOpening, coversOpeningMembers: c.coversOpeningMembers, repaid: c.repaid }
+    // „To nie ta para” said on either (D146): the kept operation is not those ICTTJ payouts' pair either – the latest 50.
+    const notPairOf = [...new Set([...(out.notPairOf ?? []), ...(c.notPairOf ?? [])])].slice(-50)
     out = {
       ...out,
       note: out.note.trim() ? out.note : c.note,
@@ -196,7 +199,8 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
       goalId: out.goalId ?? c.goalId,
       loanId: out.loanId ?? c.loanId,
       // The amount in a currency typed on the copy (AP-48 – a quick entry abroad, the bank's row kept).
-      ...((out.foreign ?? c.foreign) ? { foreign: out.foreign ?? c.foreign } : {})
+      ...((out.foreign ?? c.foreign) ? { foreign: out.foreign ?? c.foreign } : {}),
+      ...(notPairOf.length ? { notPairOf } : {})
     }
   }
   return { ...out, updatedAt: now }

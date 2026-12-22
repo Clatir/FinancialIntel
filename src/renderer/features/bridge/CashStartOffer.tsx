@@ -11,7 +11,7 @@ import { cx } from '../../components/ui'
 import { IconWarn } from '../../components/icons'
 import { useEngineParts } from '../../store/fleet'
 import { useTapOnce } from '../../lib/useTapGuard'
-import { cashStartLabel, cashStartPreview, cashStartText, keepCashStart, previewAmount, takeCashStart, useCashStartOffer, type CashStartOffer as Offer } from './cashStart'
+import { cashStartBalance, cashStartPreview, cashStartText, cashStartTheir, cashStartWhose, keepCashStart, previewAmount, takeCashStart, useCashStartOffer, type CashStartOffer as Offer } from './cashStart'
 import { plDate } from '../../lib/format'
 import { plnText } from '../../components/fields'
 import { countLabel } from '@shared/format'
@@ -33,7 +33,7 @@ export function CashStartOffer() {
         <button className="btn" onClick={() => setOpen(true)} data-testid="bridge-cash-start-show">
           Pokaż skutek
         </button>
-        <button className="btn btn-ghost w-[32px] justify-center px-0" aria-label="Zamknij" title="Zostaw bez zmian – propozycja nie wróci" onClick={() => tap('cash-start-keep', () => keepCashStart())} data-testid="bridge-cash-start-close">
+        <button className="btn btn-ghost w-[32px] justify-center px-0" aria-label="Zamknij" title="Zostaw bez zmian – propozycja nie wróci" onClick={() => tap('cash-start-keep', () => keepCashStart(offer))} data-testid="bridge-cash-start-close">
           ×
         </button>
       </div>
@@ -58,13 +58,13 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
     })
   return (
     <Modal
-      title={cashStartLabel(offer.gaps).replace(/: 0 zł$/, '')}
+      title={`${cashStartBalance(offer.gaps)} na start`}
       width={560}
       onClose={onClose}
       testId="cash-start-dialog"
       footer={
         <>
-          <button className="btn" onClick={() => decide('cash-start-keep', keepCashStart)} data-testid="cash-start-keep">
+          <button className="btn" onClick={() => decide('cash-start-keep', () => keepCashStart(offer))} data-testid="cash-start-keep">
             Zostaw bez zmian
           </button>
           <span className="flex-1" />
@@ -79,8 +79,8 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
     >
       <div className="flex flex-col gap-3 text-[13px]">
         <p className="text-fg">
-          Kreator startu bierze puste saldo Gotówki za 0 zł, ale ten budżet wystartował bez zapisanego salda – dlatego do pieniędzy startu ({plDate(offer.start)}) liczy się historia
-          sprzed startu: {countLabel(count, 'operacja', 'operacje', 'operacji')}, razem {plnText(before)} zł (np. wypłaty z bankomatu zapisane jako przelew na Gotówkę).
+          Kreator startu bierze puste saldo za 0 zł, ale ten budżet wystartował bez zapisanego salda {cashStartWhose(offer.gaps)} – dlatego do pieniędzy startu ({plDate(offer.start)}) liczy się{' '}
+          {cashStartTheir(offer.gaps)} historia sprzed startu: {countLabel(count, 'operacja', 'operacje', 'operacji')}, razem {plnText(before)} zł (np. wypłaty z bankomatu zapisane jako przelew własny).
         </p>
         <section className="flex flex-col gap-1" data-testid="cash-start-preview">
           <span className="label">Po ustawieniu salda na start 0 zł – historia budżetu policzy się od startu od nowa</span>
@@ -90,7 +90,7 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
             <span className="text-dim">bez zmian w liczbach</span>
           ) : (
             lines.map((l) => (
-              <div key={l.label} className="flex items-baseline gap-2 border-b border-line/60 py-0.5" data-testid="cash-start-line" data-label={l.label}>
+              <div key={l.key} className="flex items-baseline gap-2 border-b border-line/60 py-0.5" data-testid="cash-start-line" data-label={l.label}>
                 <span className="min-w-0 flex-1 text-muted">{l.label}</span>
                 <span className="num">{previewAmount(l.before)}</span>
                 <span className="text-dim">→</span>
@@ -100,7 +100,8 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
           )}
         </section>
         <p className="text-[12px] text-muted">
-          Saldo Gotówki policzy się wtedy od dnia startu – sprawdzisz je i potwierdzisz w Ustawieniach → Konta. „Zostaw bez zmian” – liczby zostają jak są, a ta propozycja nie wróci.
+          {cashStartBalance(offer.gaps)} {offer.gaps.length > 1 ? 'policzą' : 'policzy'} się wtedy od dnia startu – sprawdzisz je i potwierdzisz w Ustawieniach → Konta. „Zostaw bez zmian” – liczby zostają
+          jak są, a ta propozycja nie wróci.
         </p>
       </div>
     </Modal>

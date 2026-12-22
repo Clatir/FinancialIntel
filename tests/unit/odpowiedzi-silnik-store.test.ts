@@ -54,6 +54,7 @@ function open(o: { transactions?: Transaction[]; cashOpening?: boolean } = {}): 
     status: { dataDir: '/dane-w2', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null },
     loadMs: 0
   })
+  data.useData.setState({ startLeft: null, startMissing: [], backgroundHeld: false })
   useUi.setState({ toasts: [] })
 }
 const lastToast = () => useUi.getState().toasts.at(-1)
@@ -141,8 +142,8 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
   it('podgląd skutku przed zapisem: pieniądze startu i saldo Gotówki – liczby, które da zapis', () => {
     open({ transactions: [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))] })
     const lines = cash.cashStartPreview(offerNow()!)!
-    expect(lines.find((l) => l.label === 'Pieniądze startu')).toEqual({ label: 'Pieniądze startu', before: zl(10900), after: zl(10000) })
-    expect(lines.find((l) => l.label === 'Gotówka – saldo teraz')).toEqual({ label: 'Gotówka – saldo teraz', before: zl(900), after: 0 })
+    expect(lines.find((l) => l.label === 'Pieniądze startu')).toEqual({ key: 'start', label: 'Pieniądze startu', before: zl(10900), after: zl(10000) })
+    expect(lines.find((l) => l.label === 'Gotówka – saldo teraz')).toEqual({ key: `account:${CASH_ACCOUNT_ID}`, label: 'Gotówka – saldo teraz', before: zl(900), after: 0 })
     // Nothing written by the preview.
     expect(cashOpening()).toBeUndefined()
     expect(startMoney()).toBe(zl(10900))
@@ -167,13 +168,15 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
 
   it('„Zostaw bez zmian” (i „×”): tylko odpowiedź – liczby bez zmian, propozycja nie wraca; „Cofnij” ją przywraca', () => {
     open({ transactions: [atm('2026-08-03', zl(500))] })
-    expect(cash.keepCashStart()).toBe(true)
+    const offer = offerNow()!
+    expect(cash.keepCashStart(offer)).toBe(true)
+    expect(lastToast()!.text).toContain('Saldo Gotówki na start zostaje puste')
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('kept')
     expect(cashOpening()).toBeUndefined()
     expect(startMoney()).toBe(zl(10500))
     expect(offerNow()).toBeNull()
     // Answered once – never asked again (another answer refused too).
-    expect(cash.keepCashStart()).toBe(false)
+    expect(cash.keepCashStart(offer)).toBe(false)
     undo()
     expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
     expect(offerNow()).not.toBeNull()
@@ -196,5 +199,44 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     undo()
     expect(cashOpening()).toMatchObject({ id, amount: zl(150) })
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('set')
+  })
+  it('niedokończony start (rekordy startu nie w folderze – „Dokończ”) albo zapis w toku: bez propozycji, „Ustaw 0 zł” odmawia – nigdy drugie saldo Gotówki', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    const offer = offerNow()!
+    data.useData.setState({ startLeft: { start: START, records: [] } })
+    expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).toBeNull()
+    expect(cash.takeCashStart(offer)).toBe(false)
+    expect(lastToast()!.text).toContain('ustawisz za chwilę')
+    data.useData.setState({ startLeft: null, backgroundHeld: true })
+    expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).toBeNull()
+    expect(cash.takeCashStart(offer)).toBe(false)
+    expect(cashOpening()).toBeUndefined()
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+    data.useData.setState({ backgroundHeld: false })
+    expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).not.toBeNull()
+  })
+
+  it('salda startu jeszcze nie ma (fi.json ze startem przyszedł, pliki sald nie) – bez propozycji', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    const s = data.useData.getState()
+    const others = data.listOf(s.records.balances).filter((b) => b.accountId !== MBANK_ACCOUNT_ID)
+    expect(cash.cashStartOfferOf(s.fi, data.listOf(s.records.transactions), others, '2026-10-20')).toBeNull()
+    // The mBank opening of another day (moved since) is no opening of the start either.
+    const moved = data.listOf(s.records.balances).map((b) => ({ ...b, date: '2026-10-02' }))
+    expect(cash.cashStartOfferOf(s.fi, data.listOf(s.records.transactions), moved, '2026-10-20')).toBeNull()
+    expect(cash.cashStartOfferOf(s.fi, data.listOf(s.records.transactions), data.listOf(s.records.balances), '2026-10-20')).not.toBeNull()
+  })
+  it('nazwy w propozycji – faktyczne konto: „Gotówka”, konto o innej nazwie, kilka kont', () => {
+    const gap = (accountId: string, name: string) => ({ accountId, name, before: zl(100), count: 1 })
+    const own = [gap(CASH_ACCOUNT_ID, 'Portfel')]
+    const two = [gap(CASH_ACCOUNT_ID, 'Gotówka'), gap('01K9W2ACC00000000000000007', 'Gotówka')]
+    expect(cash.cashStartLabel(own)).toBe('Saldo konta „Portfel” na start: 0 zł')
+    expect(cash.cashStartLabel(two)).toBe('Salda kont gotówkowych na start: 0 zł')
+    expect(cash.cashStartText({ start: START, gaps: own })).toBe('Konto „Portfel” nie ma salda na start – do pieniędzy startu (01.10.2026) liczy się jego historia sprzed startu: +100,00 zł.')
+    expect(cash.cashStartText({ start: START, gaps: two })).toContain('Konta gotówkowe nie mają salda na start')
+    expect(cash.cashStartText({ start: START, gaps: two })).toContain('liczy się ich historia')
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    expect(cash.keepCashStart({ start: START, gaps: own })).toBe(true)
+    expect(lastToast()!.text).toContain('Saldo konta „Portfel” na start zostaje puste')
   })
 })
