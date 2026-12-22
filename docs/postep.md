@@ -9,7 +9,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 - **Wersja:** gotowa **1.27.1** na gałęzi `claude/naprawy-przegladu-fi` (naprawy po przeglądzie poprawności, 22.12.2026)
   – PR, scalenie i wydanie robi orkiestrator. 1.27.0 scalona PR #99. Przegląd: `docs/przeglad-poprawnosci/raport.md`.
-- **Następne numery:** D138, T952 (wolne: T926, T927, T938, T945–T947, T903, T898, T899, T887–T889, T854–T869).
+- **Następne numery:** D151, T952 (wolne: T926, T927, T938, T945–T947, T903, T898, T899, T887–T889, T854–T869).
 - **Dalej:** grupy 4 (domownicy) i 5 (import i kopie) z raportu przeglądu – po odpowiedziach na DOM-1, DOM-3, IMR-1, IMR-2
   (testy w `tests/audyt/`); „Do przejrzenia” i pytania niżej (jedna seria).
 - **Czeka na użytkownika:**
@@ -21,85 +21,12 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
 ## Do przejrzenia (profil decyzji, D121)
-Decyzje przyjęte bez pytania (paczka 1.27.0). Bez odpowiedzi do startu następnej grupy → „zostaw” (zapis według
-`.claude/profil-projektu.md` „Zapis”). Zmiana pozycji = nowa decyzja D i wpis w dzienniku korekt. Co zobaczysz · wybór ·
-alternatywa · jak cofnąć:
-1. **D123** Synchronizacja, kopia konfliktu z nowszej wersji: „Zachowaj tę wersję” przy oryginale nieaktywny z podpowiedzią ·
-   odmowa (kopia nie ginie) · pozwolić z ostrzeżeniem · warunek w `keepOriginalRefusal`.
-2. **D124** AltStore: podtytuł „Osobisty budżet – na telefonie” i opis bez metafor (także opis pakietu) · zwykłe nazwy z
-   menu · inne brzmienie · teksty w `scripts/altstore-source.mjs`, `package.json`.
-3. **D125** Szary baner „Pliki czekają na pobranie z OneDrive: N.” zamiast „Pliki z błędami” · cichy baner · bez banera
-   albo jak dawniej · `syncNotices`.
-4. **D126** Komunikaty z prawdziwą przyczyną (nazwa pliku w błędzie kopii, błędy OneDrive po polsku) · prawdziwa przyczyna ·
-   dawne ogólne teksty · `zip.ts`, `index.ts`, `graph.ts`.
-5. **D127** Podział wpływu, „Pominięte i sprzed startu”: znacznik „inna kwota” z kwotą banku w podpowiedzi · ten sam znacznik
-   co w wierszu do podziału · lista milczy · 6 linii w `DockPanel.tsx`.
-6. **D128** PDF podsumowania, „Skąd i dokąd”: nazwa nad kwotą, w kilku wierszach (wykres wyższy) · nazwy całe · krótkie nazwy
-   albo jak dawniej („…”) · `sankeyPdfSvg` → `sankeySvg(layoutOf…)`.
-7. **D129** Znacznik nigdy nie łamie linii – „…” i pełny tekst w podpowiedzi (Operacje 1280 px: „domownik…”) · jedna linia ·
-   łamanie w dwóch liniach · `Badge` w `components/ui.tsx`.
-8. **D130** iPhone: linia podziału w dwóch wierszach (kwota i kategoria; pod nimi kto płaci, tagi, „×”) · nic nie ucięte ·
-   jeden wiersz (kategoria ściśnięta) · `OperationEditor` / `QuickApp` (`compact`).
-9. **D131** F1: hasło „Spadek od szczytu”; dymek „Analizy →” bez „drawdown” · zwykłe słowa (D117 do końca) · bez hasła ·
-   wpis w `GLOSSARY`.
-10. **D132** iPhone, folder się nie otwiera: komunikat jak na komputerze, przycisk synchronizacji otwiera „Telefon”, ponowne
-    wczytanie po udanej synchronizacji · jak komputer · tylko komunikat do restartu · `Shell.tsx`, `onConfigReady`.
-11. **D133** Radar: rata/spłata pożyczki wpisana z góry bez osobnego wiersza (częściowo pokryta – reszta) · jak opłaty (T398)
-    · wiersz „zaplanowana dd.mm” bez konta · pętla pożyczek w `radar()`.
-12. **D134** Pożyczka liczy się od dnia wpisu albo pierwszych pieniędzy (co wcześniej); z datą w przyszłości bez pieniędzy
-    nie obniża zasięgu do swojego dnia · wszędzie tak samo · od dnia wpisu zawsze · `loanCounts` w `loans.ts`.
-13. **D135** Podział wpływu: „w saldzie otwarcia konta”, „przed startem budżetu albo saldem otwarcia konta”, okno bez
-    „Podziel” dla takiego wpisu · prawdziwy tekst · dawne „sprzed startu” · `DockPanel.tsx`, `splitRefusal`.
-14. **D136** „Wypływ do XTB” i „Wpis tej dopłaty usunięto w ICTTJ – podziel ponownie” · słowa dopłaty · słowa wpływu ·
-    teksty w `DockPanel.tsx`, `DockingDialog.tsx`, `briefing.ts`.
-15. **D137** ICTTJ: odmowa folderu z nieczytelnym `journal.json`; „wpis usunięty” po 10 min; „nie folder ICTTJ” po 30–60 s ·
-    ochrona folderu ICTTJ i dobrej migawki · szybciej, z ryzykiem fałszywych stanów · `ENTRY_GONE_GRACE_MS`, `POLL_MS`.
-    **Jawna odpowiedź** (`.claude/profil-projektu.md` – dokowanie na niepełnych danych).
+Pusto – D123–D137 przejrzane 22.12.2026: „zostaw wszystkie”, D137 przyjęte jawnie (D150).
 
-Zostawione: 17.12.2026 – Q13 i D109 IP15 (D122); 22.12.2026 – D109 IP21, IP24 i D112 Q1–Q12 bez odpowiedzi (T910).
-
-## Pytania (klasa c) – jedna seria przed następną grupą; brak odpowiedzi = rekomendacja
-Naprawy 1.27.1 (`docs/przeglad-poprawnosci/naprawy.md`):
-- **N1 POW-1 – przypomnienie wieczorne ustawione po północy** (albo przesunięte przez ciszę nocną na godzinę po północy)
-  przychodzi dziś o tej godzinie na początku dnia, którego dotyczy. **Rekomendacja:** godzina 00:00–04:59 to wieczór
-  poprzedniego dnia – przypomnienie przychodzi po północy i rozlicza dzień, który się skończył (R10; wzór: cisza nocna od
-  00:00 → 23:59, N104). Alternatywa: pole przyjmuje tylko godziny 05:00–23:59.
-- **N2 WAR-2 w działających budżetach:** budżet uruchomiony przed 1.27.1, w którym Gotówka nie ma salda otwarcia, a ma
-  operacje sprzed startu (wypłaty z bankomatu), dalej liczy je do pieniędzy startu (bufor zawyżony). **Rekomendacja:**
-  jednorazowa propozycja z przyciskiem „Saldo Gotówki na start: 0 zł”, z podglądem skutku i „Cofnij”, tylko gdy dotyczy
-  (R7, R11) – najpierw sprawdzić, czy folder użytkownika w ogóle tego dotyczy.
-Przegląd poprawności – **jawna odpowiedź**: DOM-1, DOM-3, IMR-1, IMR-2 (`docs/przeglad-poprawnosci/raport.md`, „Strefa
-„zawsze pytaj””) – blokują grupy 4 i 5.
-Silnik pieniędzy (`docs/silnik-poprawki-raport.md`, rozdz. 5) – **jawna odpowiedź**:
-1. **P1 domownicy, „przypisuj od”:** wpłata wskazująca zakup bierze go w całości z siebie, czekające pieniądze osoby czekają
-   dalej – przy kolejnej wpłacie jej reszta staje się moim przychodem, a osoba ma oddać więcej (przykład: 250 zł za 300 zł →
-   ma oddać 100 zł, przychód 50 zł). **Rekomendacja (B):** wpłata wskazująca najpierw przypisuje czekające pieniądze osoby,
-   sama dopłaca resztę (ma oddać 50 zł, przychód 0) – R10, cel D94.
-2. **P2 plan spłaty przy skrajnym wejściu** (saldo > `MAX_SAFE_INTEGER` groszy): **rekomendacja:** „—” („nigdy”), gdy saldo
-   przekroczy np. 100 mld zł (R9).
-3. **P3 „to nie ta para”** dla pary „prawie tej kwoty” sprzed startu: **rekomendacja:** zostaw (rzadkie; wrócić, gdy się zdarzy).
-4. **P4 komunikat „Raty celów: 0,00 zł – … bufor lub fundusz nie były pełne”** (odbiór, T909): **rekomendacja:** mówić, która
-   warstwa i ile brakowało na początku miesiąca, np. „fundusz awaryjny: 40 403,94 zł z <cel> zł” (R10, R9) – zmiana tekstu
-   i małe pole w logu silnika (przegląd max).
-Synchronizacja (`docs/dryf/naprawy.md`):
-5. **Poz. 19 „Otwórz inny folder…”, gdy bieżący zniknął na dobre, a są niezapisane zmiany:** dziś odmowa bez końca.
-   **Rekomendacja:** jak ICTTJ 1.38.0 – „N niezapisanych zmian przepadnie – Otwórz mimo to / Anuluj” (R13, „Zamknij mimo to”).
-6. Wiersz pliku nieczytelnego w Synchronizacji nadal czerwony – **rekomendacja:** wyciszyć jak baner D125 (R4, R21).
-7. „Scal…” bez bazy przy samej zmianie kolejności – **rekomendacja:** zdanie, że scalona wersja weźmie kolejność z kopii.
-8. Historia i karta przy zmianie kolejności „N pozycji → N pozycji” – **rekomendacja:** „kolejność zmieniona” (R10, R15).
-Odbiór maszynowy (`docs/odbior-maszynowy/raport.md`, „Pytania na później”; 2, 3, 9, 10 – zrobione w 1.27.0):
-9. **Okno 1024 px:** **rekomendacja:** Operacje poniżej ok. 1200 px – edytor jako panel wysuwany nad listą (co najmniej wąska
-   lista z kwotą nigdy nieuciętą); Sankey – krótkie stałe nazwy środkowych węzłów (R10, R20). Makiety przed zmianą (K9).
-10. Kolumna „Oznaczenia” w Operacjach (1280 px ok. 84 px – widać „domownik…”): **rekomendacja:** szersza kosztem Notatki
-    i Tagów (często pustych) – sprawa układu, makieta.
-11. „Zakup w nocy” (SW.20) – **rekomendacja:** zostawić znacznik, poprawić zdanie specyfikacji (R8).
-12. Progi ostrzeżenia o kopiach (powiadomienie od 3 dni, Ustawienia od 4) – **rekomendacja:** jeden próg ≥ 3 dni i wiek
-    ostatniej znanej kopii (R10).
-13. „Od jutra dziennie: —” ostatniego dnia miesiąca – **rekomendacja:** przydział nowego miesiąca z dopiskiem „nowy miesiąc”.
-14. „Nadwyżka miesiąca” – dwie liczby w Raportach – **rekomendacja:** węzeł przepływu „Bilans miesiąca” (R10, R4).
-15. Wskazówka o polskim głosie – **rekomendacja:** jedna linia w Ustawieniach → Powiadomienia i dźwięki.
-16. Niebieskie pola wyboru – **rekomendacja:** jedna reguła `accent-color` (zielony akcent 6a) – wygląd.
-17. Zbiorcze powiadomienie wypłat ICTTJ prowadzi na Pulpit – **rekomendacja:** zostawić.
+## Pytania (klasa c)
+Odpowiedzi 22.12.2026 w kwestionariuszu (wszystkie wg rekomendacji poza P3): D138–D150. **Do zrobienia – paczka 1.28.0
+(„Odpowiedzi 22.12”):** grupy 4–5 przeglądu (DOM-1…5, IMR-1…3, IMP-1, IMP-2, TEL-1 – D138–D141), POW-1 (D142), propozycja
+salda Gotówki (D143), P1 (D144), P2 (D145), P3 (D146), P4 (D147), synchronizacja (D148), odbiór maszynowy (D149).
 
 ## Naprawy po przeglądzie poprawności (22.12.2026, 1.27.1) – kontrakt i wpis
 

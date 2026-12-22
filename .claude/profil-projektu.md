@@ -33,6 +33,7 @@ Uzupełnia skill `profil-decyzji` (wspólny dla RD, FI i ICTTJ; D121).
 ## Dziennik korekt (rozdz. 8 skilla)
 | Data | Obszar | Reguła | Co wybrał użytkownik | Wniosek |
 |---|---|---|---|---|
+| 22.12.2026 | Dokowanie ICTTJ | R6 wyj. (bez dodatków na zapas, „wrócić, gdy się zdarzy”) | P3: naprawić teraz „to nie ta para” dla pary sprzed startu (D146) | Wyjątek: znany błąd poprawności w dokowaniu naprawiać od razu, nawet rzadki – „zostaw na później” nie dla błędów pieniędzy |
 
 ## Liczniki obszarów (ostatnie 10 decyzji klasy b)
 | Obszar | Decyzje (b) | Zmienione | Stan |
