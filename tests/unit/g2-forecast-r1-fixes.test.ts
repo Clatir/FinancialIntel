@@ -20,7 +20,7 @@ import { payoffDebtsOf } from '@shared/calc/payoff'
 import { costsByMonth } from '@shared/calc/plan'
 import { radar, type RadarItem } from '@shared/calc/radar'
 import { createDefaultSettings } from '@shared/defaults'
-import { balanceSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Loan, type Settings, type Transaction } from '@shared/schema'
+import { balanceSchema, containerSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Loan, type Settings, type Transaction } from '@shared/schema'
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -223,5 +223,45 @@ describe('3 (R2): pożyczka liczy się od dnia rekordu albo od pierwszej własne
     expect(recorded.p.range).toBeCloseTo(pointOf(nov('2026-11-28')).p.range!, 10)
     const net = (l: Loan) => netAdjustments(['2026-11-27', '2026-11-30'], { loans: [l], transactions: [...history, ...paid], containers: [], household: { owed: 0, deposit: 0, byTx: new Map() }, today: TODAY })
     expect(net(nov('2026-12-02'))).toEqual([0, -zl(6000)])
+  })
+})
+
+describe('4 (R3): koszty przyjęte – rata kontenera pożyczki, która jeszcze się nie liczy, nie schodzi z kosztów miesięcy', () => {
+  const s0 = createDefaultSettings(AT).settings
+  // Under 3 months of history: the months spend the assumed costs (5 000 zł).
+  const settings: Settings = { ...s0, budget: { ...s0.budget, start: '2026-11-01' }, layers: { ...s0.layers, assumedCosts: zl(5000) } }
+  const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+  const schedule = (dates: string[]) => dates.map((date) => ({ id: nextId(), date, amount: zl(1000) }))
+  // „Później”: 3 000 zł written for 10.01.2027, 3 × 1 000 zł in February–April, its container „Rata: Później” in the hold.
+  const later = loanSchema.parse({ ...base(), name: 'Później', direction: 'taken', amount: zl(3000), date: '2027-01-10', schedule: schedule(['2027-02-10', '2027-03-10', '2027-04-10']) })
+  const rataOf = (l: Loan, from: string, until: string) => containerSchema.parse({ ...base(), name: `Rata: ${l.name}`, type: 'installment', amount: zl(1000), dueMonth: from, dueDay: 10, from, until, loanId: l.id, accountId: MBANK_ACCOUNT_ID })
+  const history = [tx('2026-11-10', zl(6000), { kind: 'income', categoryId: null }), tx('2026-11-12', -zl(4000), { categoryId: defaultCategoryId(1) })]
+  const courseOf = (loans: Loan[], containers: ReturnType<typeof rataOf>[], transactions: Transaction[]) => {
+    const fleet = computeFleet({
+      settings,
+      balances: [balanceSchema.parse({ ...base(), date: '2026-11-01', accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })],
+      months: [monthPlanSchema.parse({ ...base(), month: '2026-11', salary: zl(5000), envelopes: {} })],
+      loans,
+      containers,
+      transactions: [...history, ...transactions],
+      now: '2026-12-29T12:00:00+01:00'
+    })
+    expect(fleet.costs.source).toBe('assumed')
+    return courseInputOf(fleet, { settings, plans: [], goals: [], scheduled: [], transactions: [...history, ...transactions], containers })!
+  }
+
+  it('„Później” z datą 10.01.2027: bez części rat w kosztach i bez rat – miesiące II–IV wydają 5 000 zł, jak bez tej pożyczki', () => {
+    const withLater = courseOf([later], [rataOf(later, '2027-02', '2027-04')], [])
+    expect(withLater.loanCosts ?? 0).toBe(0)
+    expect(withLater.loanFlows?.get('2027-02')).toBeUndefined()
+    const without = courseOf([], [], [])
+    expect(course(withLater, 'noXtb').months).toEqual(course(without, 'noXtb').months)
+  })
+
+  it('kontrola: pożyczka, która się liczy (pieniądze 01.12), zdejmuje swoją ratę z kosztów i płaci ją w swoim miesiącu', () => {
+    const now = loanSchema.parse({ ...base(), name: 'Teraz', direction: 'taken', amount: zl(3000), date: '2026-12-01', schedule: schedule(['2027-02-10', '2027-03-10', '2027-04-10']) })
+    const c = courseOf([now], [rataOf(now, '2027-02', '2027-04')], [tx('2026-12-01', zl(3000), { kind: 'loan', loanId: now.id, categoryId: null })])
+    expect(c.loanCosts).toBe(zl(1000))
+    expect(c.loanFlows?.get('2027-02')).toEqual({ out: 0, cargo: zl(1000), back: 0 })
   })
 })

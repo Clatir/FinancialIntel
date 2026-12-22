@@ -383,8 +383,10 @@ export function courseInputOf(
   for (const l of fleet.loans) if (l.loan.direction !== 'given' && !l.loan.closedAt && l.counts) for (const i of l.left) installments.push({ month: monthOf(i.date), amount: i.amount })
   // The part of the average costs the taken loans' containers' payments are (a loan closed since too: its installments
   // are in the average, none ahead). The history's average: their payments in the months it reads. The assumed costs
-  // stand for that average (R2 review 2): they hold the installment of each such container in the hold this month.
-  const taken = new Set(fleet.loans.filter((l) => l.loan.direction === 'taken').map((l) => l.loan.id))
+  // stand for that average (R2 review 2): they hold the installment of each such container in the hold this month. The
+  // loans that count only (`LoanState.counts`) – as `loanFlowsOf`: a loan of a later day without money yet takes nothing
+  // off the months' costs, its installments never leave either (przegląd R3 grupy 2).
+  const taken = new Set(fleet.loans.filter((l) => l.loan.direction === 'taken' && l.counts).map((l) => l.loan.id))
   const loanContainers = (r.containers ?? []).filter((c) => c.loanId != null && taken.has(c.loanId))
   let loanCosts = 0
   if (fleet.costs.source === 'history') {
