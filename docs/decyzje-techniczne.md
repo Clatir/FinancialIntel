@@ -760,3 +760,19 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   skrajne wejście (`arbAnyInput`) – liczby skończone, ≤ 600 miesięcy (pytanie P2).
 - **T897** Pary dokowania: przy tej samej odległości starsza operacja, przy tej samej chwili (wiersze jednego importu) –
   niższe id, w porównaniu par dokładnych i „prawie tej kwoty” (W-H4); generator testu z `oneImport`.
+- **T900** (22.12.2026, odbiór SY.16) Powiadomienia procesu głównego („Kopie zapasowe nie powstają”, „Aktualizacja
+  czeka”) tylko przez `appNotify`: w ciszy nocnej z `fi.json` (bez folderu 23:00–05:00) czekają – jedno na `tag`,
+  najnowsze – i przychodzą przy pierwszym sprawdzeniu po niej (co minutę, gdy coś czeka, i na `resume`); czysta decyzja
+  `releaseNotices` (`shared/systemNotice.ts`). Ostrzeżenie o kopiach w ciszy nie liczy się jako powiedziane – powie je
+  następne sprawdzenie kopii po ciszy, z wiekiem z tej chwili. Kanał `notify` okna bez zmian (okno szanuje ciszę samo).
+- **T901** Tytuł (120) i treść (500 znaków) powiadomienia ucinane między słowami z „…” wliczonym w limit (`clipText`);
+  słowo dłuższe niż pół limitu – w środku, nigdy pół pary znaków spoza BMP.
+- **T902** (odbiór SY.24) Deinstalator NSIS (`resources/installer.nsh`, `nsis.include`; wzór RD): `customUnInstall` tylko
+  pod `${ifNot} ${isUpdated}` usuwa `HKCU\…\Run` i `…\StartupApproved\Run` „Financial Intel”, gdy wartość zaczyna się od
+  exe tej instalacji; `loginItemName` przeniesione do czystego `main/loginItem.ts` (test porównuje nazwę).
+- **T909** (odbiór – raty celów 0 zł w personie `rok`) Silnik bez zmian: bufor i fundusz sprawdzane na przełomie przed
+  pensją (`payMonth`), więc bufor równy celowi przechodzi, choć pensja 1. dnia go uszczupla; persona miała fundusz
+  awaryjny poniżej celu (40 403,94 zł przy 6 miesiącach kosztów), stąd 0 zł – dane, nie reguła (D13, D87). Strażnik
+  `tests/unit/goal-rates-turn.test.ts` (mutacja „sprawdzenie po pensji” wykryta). Wyrocznia: remis salda otwarcia po id (T890).
+- **T910** (22.12.2026, profil D121 rozdz. 7) Bez odpowiedzi do startu paczki 1.27.0 zostawione: D109 IP21, IP24 i D112
+  Q1–Q12 (lista „Do przejrzenia” z 17.12.2026, sprzed D121 – jedna T zamiast zmiany wpisów).
