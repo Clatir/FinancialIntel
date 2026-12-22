@@ -17,8 +17,8 @@ paths:
   `vfs/idb.ts` – IndexedDB `fi-phone`).
 - Synchronizacja (`sync/`): Microsoft Graph (`graph.ts` – delta, upload z `ifMatch`), `engine.ts` (pull po id folderów,
   pełna lista po 410, push z kopią konfliktu `-telefon-<czas>`), `scheduler.ts` (30 s, 1,5 s po zmianie), `auth.ts`
-  (PKCE; 429 / 5xx nie wylogowuje). Lustro (`mirrored` w `sync/engine.ts`): tylko `.json`, bez `backups/` i ukrytych
-  folderów poza `.presence/`; z `.history/` tylko usunięcia rekordów (`deletionKept` – T39 na telefonie, TEL-1).
+  (PKCE; 429 / 5xx nie wylogowuje). Lustro (`mirrored`): `.json` bez `backups/` i ukrytych folderów poza `.presence/`,
+  z `.history/` usunięcia rekordów (`deletionKept`, TEL-1); szersze reguły – raz pełna lista (`MIRROR_RULES`, `init`).
 - Testy harmonogramu i pierwszej kopii: bramka na delcie, nie czekanie na czas (`testy.md`).
 
 ## Pułapki z RegulatedDay – lista kontrolna (1–5, 7–9 wdrożone 1.22.0–1.24.5; 6 sprawdź w kodzie)

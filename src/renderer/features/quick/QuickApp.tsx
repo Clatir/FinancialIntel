@@ -41,8 +41,11 @@ interface Line {
   gift?: boolean
 }
 
-const blank = (data: QuickData | null): QuickDraft => {
-  const { date, time } = warsawNow()
+/** A fresh draft: today and now – or the opening's day without an hour (`QuickData.draftDay`, D142 – as „wczoraj”). */
+export const blank = (data: QuickData | null): QuickDraft => {
+  const now = warsawNow()
+  const day = data?.draftDay ?? null
+  const [date, time] = day ? [day, null] : [now.date, now.time]
   return { id: newId(), kind: 'expense', amount: 0, categoryId: null, accountId: data?.accountId ?? '', date, time, counterparty: '', note: '', impulse: null, logNote: '', household: false, memberId: null, advance: false, gift: false, splits: [] }
 }
 
@@ -295,7 +298,8 @@ export function QuickApp() {
     // The folder changed while the window is open (B125): new lists and energy, the draft stays; a choice the lists no
     // longer have is cleared, with a word.
     const offUpdate = api.onQuickUpdate((fresh) => {
-      setData(fresh)
+      // The opening's day (`draftDay`, D142) stays for its fresh drafts („Wyczyść”, a template).
+      setData((x) => (fresh && x?.draftDay && fresh.draftDay === undefined ? { ...fresh, draftDay: x.draftDay } : fresh))
       if (!fresh) return
       setAmountsHidden(!!fresh.hideAmounts)
       const k = kept.current

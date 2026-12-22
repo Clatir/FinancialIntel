@@ -5,7 +5,7 @@ import { eveningAt, eveningDay, eveningDue, eveningState, eveningText } from '@s
 import { listOf, useData, useFolderLocked } from '../../store/data'
 import { useMinute } from '../../store/fleet'
 import { useMachine } from '../../store/machine'
-import { api } from '../../lib/api'
+import { quickOpenOn } from '../../store/quickHost'
 import { confirmNoSpend, eveningSnooze, reopenEvening, snoozeEvening } from './state'
 
 const NO_DAYS: Record<string, string> = {}
@@ -67,7 +67,8 @@ export function EveningReport() {
       <span className="text-fg-strong">Wieczorne dopisanie</span>
       <span className="text-muted">{eveningText(state.written)}</span>
       <span className="flex-1" />
-      <button className="btn" onClick={() => void api.quickOpen()} data-testid="evening-quick">
+      {/* After midnight (D142): a purchase of the day that ended – the quick entry on it, without an hour. */}
+      <button className="btn" onClick={() => quickOpenOn(today !== date ? today : null)} data-testid="evening-quick">
         Dopisz
       </button>
       <button
