@@ -1,6 +1,6 @@
 // adapted from ICTTJ src/main/config.ts @ 84a8339
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { MachineConfig, TrayPrefs } from '@shared/api'
 import { DEFAULT_UPDATE_PREFS, type PendingUpdate } from '@shared/update'
 import { DEFAULT_MACHINE_PREFS, altGrConflict, machinePrefsFrom } from '@shared/machine'
@@ -458,11 +458,17 @@ function listChange(before: readonly unknown[], after: readonly unknown[]): List
   }
 }
 
+/** One folder of backups by two spellings – like `sameDir` in the main process (case and a trailing slash on Windows). */
+export const sameBackupDir = (a: string, b: string): boolean => {
+  const n = (p: string) => resolve(p).replace(/[\\/]+$/, '')
+  return process.platform === 'linux' ? n(a) === n(b) : n(a).toLowerCase() === n(b).toLowerCase()
+}
+
 /** The last backups seen, one for each folder of backups: the newer time wins, `first` before the others (D149). */
-function newestPerDir(first: readonly LastBackup[], rest: readonly LastBackup[]): LastBackup[] {
+export function newestPerDir(first: readonly LastBackup[], rest: readonly LastBackup[], same: (a: string, b: string) => boolean = sameBackupDir): LastBackup[] {
   const out: LastBackup[] = []
   for (const b of [...first, ...rest]) {
-    const at = out.findIndex((x) => x.dir === b.dir)
+    const at = out.findIndex((x) => same(x.dir, b.dir))
     if (at < 0) out.push(b)
     else if (b.mtimeMs > out[at]!.mtimeMs) out[at] = b
   }

@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ConfigStore, lastBackupsAfter, publicConfig } from '../../src/main/config'
+import { ConfigStore, lastBackupsAfter, newestPerDir, publicConfig } from '../../src/main/config'
 
 const dirs: string[] = []
 async function configDir(): Promise<string> {
@@ -191,5 +191,15 @@ describe('ostatnia znana kopia (D149)', () => {
     expect(config.get().lastBackups).toHaveLength(3)
     expect(byDir(config.get().lastBackups!)).toEqual({ [A]: 5000, [B]: 900, [C]: 100 })
     expect(byDir(JSON.parse(await fs.readFile(config.file, 'utf8')).lastBackups)).toEqual({ [A]: 5000, [B]: 900, [C]: 100 })
+  })
+})
+
+describe('newestPerDir (review R3 – one backup folder by two spellings)', () => {
+  it('matches folders with the given comparison, so one folder never takes two places', () => {
+    const caseless = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+    expect(newestPerDir([{ dir: 'd:\\kopie', mtimeMs: 300 }], [{ dir: 'D:\\Kopie', mtimeMs: 900 }], caseless)).toEqual([{ dir: 'D:\\Kopie', mtimeMs: 900 }])
+  })
+  it('by default treats a trailing slash as the same folder', () => {
+    expect(newestPerDir([{ dir: '/tmp/kopie/', mtimeMs: 300 }], [{ dir: '/tmp/kopie', mtimeMs: 900 }])).toEqual([{ dir: '/tmp/kopie', mtimeMs: 900 }])
   })
 })
