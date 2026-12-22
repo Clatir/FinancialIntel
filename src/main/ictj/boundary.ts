@@ -9,6 +9,7 @@
 import { promises as fs } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ICTJ_JOURNAL, ICTJ_MAX_FILE_BYTES, ictjFolderText, isIctjFolder } from '@shared/ictj'
+import type { FolderKind } from '../datastore/store'
 
 /**
  * ICTTJ's journal found: its path, and whether it is in a folder above the one asked about; `unread` – the folder's own
@@ -45,6 +46,19 @@ export async function ictjJournalAt(dir: string): Promise<IctjFound | null> {
 export function ictjRefusalText(found: IctjFound, next?: string): string {
   if (!found.unread) return ictjFolderText(found.journal, found.inside, next)
   return `Nie udało się sprawdzić pliku ${found.journal} (${found.unread}) – to może być folder danych ICT Trade Journal, a w nim Financial Intel nigdy nie zapisuje. Spróbuj ponownie za chwilę albo wybierz inny folder.`
+}
+
+/**
+ * Why opening, the FinancialIntel subfolder or the repair of fi.json refuse a folder (`kind` – what `inspect` said, if asked):
+ * ICTTJ's journal found – 'ictj'; the folder's own journal not looked at – 'unavailable' with its word: nothing is written
+ * there until it is looked at, yet the setup screen tries the folder again by itself, as one unavailable now (a moment's
+ * failure on a network drive never leaves the data folder shut – R3); in a folder unread anyway (`inspect` 'unavailable')
+ * – null: the folder's own refusal says it. null – nothing found.
+ */
+export function ictjRefusal(found: IctjFound | null, kind?: FolderKind): { problem: 'ictj' | 'unavailable'; message: string } | null {
+  if (!found) return null
+  if (!found.unread) return { problem: 'ictj', message: ictjFolderText(found.journal, found.inside) }
+  return kind === 'unavailable' ? null : { problem: 'unavailable', message: ictjRefusalText(found) }
 }
 
 /**

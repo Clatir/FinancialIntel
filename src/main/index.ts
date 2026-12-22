@@ -41,7 +41,7 @@ import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, relea
 import { IctjSource } from './ictj/source'
 import { BankFiles } from './bankFiles'
 import { findIctjExe, suggestIctjDir } from './ictj/locate'
-import { ictjJournalAt, ictjJournalOver, ictjRefusalText } from './ictj/boundary'
+import { ictjJournalAt, ictjJournalOver, ictjRefusal, ictjRefusalText } from './ictj/boundary'
 import { ICTJ_JOURNAL } from '@shared/ictj'
 
 // Test hooks: isolated user data and a preselected data folder (no dialogs in E2E runs).
@@ -736,10 +736,12 @@ async function openFolder(dir: string, createIfEmpty: boolean, force = false): P
     let target = dir
     let kind = await untilAborted(DataStore.inspect(target), signal)
     // ICT Trade Journal's folder, a folder in one, or FI's data beside ICTTJ's journal (T627, T628): never opened, never made –
-    // its journal named (a file of another app by that name is seen for what it is). Its journal not looked at – refused too;
-    // in a folder unread anyway – as unavailable, tried again by itself (B53, B109).
+    // its journal named (a file of another app by that name is seen for what it is). Its journal not looked at – refused as
+    // unavailable now, tried again by itself (B53, B109); in a folder unread anyway – the folder's own refusal below.
     const ictj = (await untilAborted(ictjJournalOver(dir), signal)) ?? (kind === 'ictj' ? { journal: join(dir, ICTJ_JOURNAL), inside: false } : null)
-    if (ictj && !(ictj.unread && kind === 'unavailable')) return { ok: false, reason: 'not-data', problem: 'ictj', message: ictjRefusalText(ictj) }
+    const refusal = ictjRefusal(ictj, kind)
+    if (refusal?.problem === 'ictj') return { ok: false, reason: 'not-data', problem: 'ictj', message: refusal.message }
+    if (refusal) return { ok: false, reason: 'not-data', dir: target, problem: 'unavailable', remembered: rememberedDir(target), message: refusal.message }
     // A folder of other files gets a FinancialIntel subfolder – not the proposal itself (already named so) and not a
     // folder of FI data whose fi.json has not arrived yet. Its data there opens; new data – only after the question
     // (AP-25, AF-53: never a subfolder made without a word – the button „Utwórz podfolder FinancialIntel”).
@@ -757,7 +759,8 @@ async function openFolder(dir: string, createIfEmpty: boolean, force = false): P
         }
       // The subfolder ICTTJ's – also FI's data beside ICTTJ's journal there (T627): refused as the folder chosen would be.
       const subIctj = (await untilAborted(ictjJournalAt(sub), signal)) ?? (subKind === 'ictj' ? { journal: join(sub, ICTJ_JOURNAL), inside: false } : null)
-      if (subIctj && !(subIctj.unread && subKind === 'unavailable')) return { ok: false, reason: 'not-data', dir: sub, problem: 'ictj', message: ictjRefusalText(subIctj) }
+      const subRefusal = ictjRefusal(subIctj, subKind)
+      if (subRefusal) return { ok: false, reason: 'not-data', dir: sub, problem: subRefusal.problem, message: subRefusal.message, ...(subRefusal.problem === 'unavailable' ? { remembered: rememberedDir(sub) } : {}) }
       target = sub
       kind = subKind
     }
@@ -1031,8 +1034,9 @@ function registerIpc(): void {
   })
   handle('repairSettings', async (dir: string): Promise<OpenFolderResult> => {
     // Its fi.json is never written in ICT Trade Journal's folder nor in one in it (T627) – refused as opening refuses it.
-    const ictj = await ictjJournalOver(dir)
-    if (ictj) return { ok: false, reason: 'not-data', dir, problem: 'ictj', message: ictjRefusalText(ictj) }
+    // Its journal not looked at: refused as unavailable now – tried again, the repair offered again once it opens (R3).
+    const refusal = ictjRefusal(await ictjJournalOver(dir))
+    if (refusal) return { ok: false, reason: 'not-data', dir, problem: refusal.problem, message: refusal.message, ...(refusal.problem === 'unavailable' ? { remembered: rememberedDir(dir) } : {}) }
     if ((await DataStore.inspect(dir)) !== 'data') return { ok: false, reason: 'error', dir, message: 'W tym folderze nie ma pliku fi.json.' }
     const at = await DataStore.repairSettings(dir, machineName)
     if (!at) return { ok: false, reason: 'error', dir, message: 'W historii zmian nie ma poprawnej wersji ustawień. Rozpakuj ostatnią kopię zapasową (backups/daily w folderze danych) do pustego folderu i otwórz go.' }

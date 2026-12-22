@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ICTJ_MAX_FILE_BYTES, foreignJournal, ictjFolderText, isIctjFolder } from '@shared/ictj'
 import { createDefaultSettings } from '@shared/defaults'
 import { DataStore } from '../../src/main/datastore/store'
-import { ictjJournalAt, ictjJournalIn, ictjJournalOver, ictjRefusalText } from '../../src/main/ictj/boundary'
+import { ictjJournalAt, ictjJournalIn, ictjJournalOver, ictjRefusal, ictjRefusalText } from '../../src/main/ictj/boundary'
 import { tempDir } from './helpers'
 
 /** ICTTJ's journal as ICTTJ 1.20.0 writes it (the fields FI knows it by). */
@@ -179,5 +179,31 @@ describe('granica (przegląd R2): dziennik samego folderu nie do sprawdzenia to 
     expect(await ictjJournalOver(join(parent, 'FinancialIntel'))).toEqual({ journal: join(parent, 'journal.json'), inside: true })
     expect(await ictjJournalAt(join(parent, 'Pusty'))).toBeNull()
     expect(await ictjJournalIn(join(parent, 'Pusty'))).toBeNull()
+  })
+})
+
+describe('granica (przegląd R3): dziennik folderu danych nie do sprawdzenia – odmowa jak dla folderu niedostępnego, z ponowieniem', () => {
+  it('folder z fi.json i chwilowy błąd stat journal.json (dysk sieciowy): otwieranie i naprawa fi.json odmawiają jako „niedostępny” ze słowem (ekran folderu ponawia sam, nic nie zapisane), nigdy „folder ICTTJ”', async () => {
+    const data = join(tempDir(), 'FinancialIntel')
+    await DataStore.initialize(data, createDefaultSettings('2026-01-01T00:00:00.000Z'))
+    statFails(join(data, 'journal.json'), 'ETIMEDOUT')
+    // `inspect` looks at fi.json first: the data folder – opening asks the boundary.
+    expect(await DataStore.inspect(data)).toBe('data')
+    const found = await ictjJournalOver(data)
+    expect(found).toEqual({ journal: join(data, 'journal.json'), inside: false, unread: 'ETIMEDOUT' })
+    // Before: 'ictj' – the remembered folder shut, no retry, no „Weź ustawienia z historii”. Now: unavailable now, with the word.
+    const word = ictjRefusalText(found!)
+    expect(ictjRefusal(found, 'data')).toEqual({ problem: 'unavailable', message: word })
+    // The repair of fi.json asks no `inspect` first – the same.
+    expect(ictjRefusal(found)).toEqual({ problem: 'unavailable', message: word })
+    // A folder unread anyway: its own refusal (unavailable) says it.
+    expect(ictjRefusal(found, 'unavailable')).toBeNull()
+    // Looked at again: nothing in the way.
+    vi.restoreAllMocks()
+    expect(ictjRefusal(await ictjJournalOver(data), 'data')).toBeNull()
+    // ICTTJ's journal found: 'ictj', named – as ever.
+    const ictj = join(tempDir(), 'ICT Trade Journal')
+    await write(ictj, 'journal.json', JOURNAL)
+    expect(ictjRefusal(await ictjJournalOver(join(ictj, 'FinancialIntel')), 'missing')).toEqual({ problem: 'ictj', message: ictjFolderText(join(ictj, 'journal.json'), true) })
   })
 })

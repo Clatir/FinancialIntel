@@ -117,6 +117,11 @@ export interface Delivery {
    * (T106, DOK-3), the list says so rather than „sprzed startu”.
    */
   opening?: true
+  /**
+   * 'skipped' without a pair, dated where Portfel XTB counts nothing (DOK-3): before the budget's start ('start') or before
+   * that account's opening balance ('opening') – its money is in the opening balance, never split on Portfel XTB.
+   */
+  walletUncounted?: 'start' | 'opening'
 }
 
 /**
@@ -224,15 +229,32 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   const counted = (date: string, accountId?: string) => o.start != null && date >= o.start && (accountId == null || date >= (o.openings?.get(accountId) ?? date))
   // The accounts a pair in the bank comes to (B18): the window's first day is seen only from all their opening balances.
   const moneyAccounts = o.pairAccounts?.length ? o.pairAccounts : [MBANK_ACCOUNT_ID]
+  // The operations of an entry's exact pair: its amount, from 3 days before it to 3 working days after (D72).
+  const exactFits = (e: IctjEntry) => {
+    const sign = e.kind === 'withdrawal' ? 1 : -1
+    const from = addDays(e.date, -PAIR_DAYS_BEFORE)
+    const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
+    return (t: Transaction) => t.amount === sign * e.amount && t.date >= from && t.date <= until
+  }
   // An entry deleted in ICTTJ (its payouts listed whole; a file still syncing or unreadable deletes nothing – B21), read
   // without it the grace after this device first saw its docking: the entry's file, older than the docking, may come from
-  // OneDrive after it – a read before that is no deletion (ICT-1).
+  // OneDrive after it – a read before that is no deletion (ICT-1). The grace is only for that: a docking whose operation is
+  // the exact pair of an entry ICTTJ shows and no docking holds (deleted and written again) gives it up at once – never
+  // „Portfel XTB?” for that entry with its money in the bank (DOK-1).
   const entryIds = new Set(o.entries.map((e) => e.id))
   const unread = new Set(o.unreadEntries ?? [])
   const readAt = o.entriesReadAt ? Date.parse(o.entriesReadAt) : null
   const seenAt = o.dockingSeenAt ?? ((d: Docking) => Date.parse(d.updatedAt))
   const readLater = (d: Docking) => readAt == null || readAt - seenAt(d) >= ENTRY_GONE_GRACE_MS
-  const gone = (d: Docking) => !!d.ictjEntryId && !!o.entriesComplete && o.ictjOn && !entryIds.has(d.ictjEntryId) && !unread.has(d.ictjEntryId) && readLater(d)
+  let undockedFits: Array<(t: Transaction) => boolean> | null = null
+  const pairOfUndocked = (d: Docking): boolean => {
+    const t = txById.get(d.transactionId)
+    if (!t) return false
+    undockedFits ??= o.entries.filter((e) => !dockedByEntry.has(e.id)).map(exactFits)
+    return undockedFits.some((fits) => fits(t))
+  }
+  const gone = (d: Docking) =>
+    !!d.ictjEntryId && !!o.entriesComplete && o.ictjOn && !entryIds.has(d.ictjEntryId) && !unread.has(d.ictjEntryId) && (readLater(d) || pairOfUndocked(d))
   // An entry is docked by the dockings that count for their operations (the engine's) – an operation still there (B15).
   const dockedByEntry = new Map<string, Docking[]>()
   const orphansByEntry = new Map<string, Docking[]>()
@@ -289,13 +311,6 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   const placed = new Map<string, Delivery>()
   // The bank's operation first; an inflow typed on Portfel XTB only when the bank has none (B69).
   const typedLast = (t: Transaction) => (t.kind === 'trading' ? 0 : 1)
-  // The operations of an entry's exact pair: its amount, from 3 days before it to 3 working days after (D72).
-  const exactFits = (e: IctjEntry) => {
-    const sign = e.kind === 'withdrawal' ? 1 : -1
-    const from = addDays(e.date, -PAIR_DAYS_BEFORE)
-    const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
-    return (t: Transaction) => t.amount === sign * e.amount && t.date >= from && t.date <= until
-  }
   const exactBetter = (e: IctjEntry) => (a: Transaction, b: Transaction) =>
     typedLast(a) < typedLast(b) || (typedLast(a) === typedLast(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
   const exact = (e: IctjEntry, only?: (t: Transaction) => boolean) => {
@@ -416,7 +431,9 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   for (const e of skippedEntries) {
     const pair = exact(e, (t) => t.kind === 'trading')
     if (pair) free.delete(pair.id)
-    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null })
+    // Without its operation, dated where Portfel XTB counts nothing (DOK-3): never split there, skipped or brought back.
+    const walletUncounted = pair || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
+    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null, ...(walletUncounted ? { walletUncounted } : {}) })
   }
   for (const e of entries) out.push(placed.get(e.id)!)
   // Docked with an entry ICTTJ does not show now (DO sp. 13, T437) – switched off, not read, a file still syncing: the
