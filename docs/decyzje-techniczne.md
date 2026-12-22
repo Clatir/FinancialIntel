@@ -789,3 +789,74 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T911** (przegląd R1–R2 paczki) Telefon: linie podziału (edytor operacji, szybki wpis) – kolumna kwoty na szerokość pola
   (`--amount-track` w `phone.css`), kategoria obok, kto płaci / tagi / „×” w wierszu pod spodem, tagi części bez wcięcia
   komputera; komputer bez zmian (stała kolumna 96 / 92 px). Test na 288 px (375 pt przy 130 %).
+
+### Naprawy po przeglądzie poprawności (22.12.2026, 1.27.1; raport `docs/przeglad-poprawnosci/naprawy.md`)
+Każda poprawka przywraca zachowanie ze specyfikacji albo decyzji (klasa a, D121); zmiany widoczne wg profilu – D132–D137.
+- **T912** (FOL-1) Nadpisanie, które usuwa wersję bez śladu („Zachowaj kopię”, „Scal”, przywrócenie rekordu i fi.json,
+  `keepDuplicate`), odmawia, gdy wersja nie trafiła do `.history` – jak usunięcie (B112, T249); zwykły zapis edycji nie.
+- **T913** (FOL-4) Wersja nowszego formatu z historii jest tylko do odczytu: przywrócenie przez `migrateRaw`,
+  `NewerFileError` z `NEWER_VERSION_MESSAGE`; starsza – migrowana.
+- **T914** (SCH-1) `AMOUNT_FIELDS` scalania: `loot.envelopes.*`, `priceIgnored`, `repaid`.
+- **T915** (SCH-2) Reguła importu: `match` i `label` do 300 znaków (jak `counterparty` i nazwa z banku, T241); bez
+  przycinania klucza (dopasowanie bez zmian).
+- **T916** (STO-2) Decyzja „ich wersja” / usunięcie w trakcie zapisu rekordu (`sending`) → `decidedMidSave`; po udanym
+  zapisie `followDecision` powtarza usunięcie albo zapis ich wersji (wzór B48 `savedAfter`).
+- **T917** (TEL-2) Host telefonu: `open()` trzyma obietnicę `opening`; `applyExternal` w trakcie otwierania czeka (pętla
+  do skutku) i idzie kolejką magazynu (T306); `opening` zeruje tylko jego właściciel; licznik zamknięć – `close()` czeka na
+  otwarcie, otwarcie po zamknięciu nie przypisuje magazynu.
+- **T918** (TEL-3) Nieczytelny / uszkodzony / nowszy fi.json na telefonie → `loadCurrent` `{ ok: false }` z komunikatem
+  jak na komputerze; okno ponawia po `host.pulled()` (udany przebieg synchronizacji, nigdy w pierwszej kopii – T576);
+  `close()` zeruje stan porażki.
+- **T919** (TSY-1) Synchronizacja telefonu: przeniesienia plików i folderów osobno; plik – najgłębsze przeniesienie
+  folderu; usunięcia za przeniesieniem folderu, chyba że folder wyniósł plik z wnętrza usuwanego poddrzewa.
+- **T920** (RAP-1) Termin opłaty po bieżącym miesiącu zapłacony płatnością do dziś (w jego oknie, T208/T375) należy do
+  `plannedDues` jak termin zaplanowany (T398): nie jest pozycją Radaru ani najbliższym terminem; `accountsAhead` liczy
+  pozycje tylko w oknie.
+- **T921** (PLN-1) Płatność pożyczki z datą po dziś płaci w swoim dniu (T398 dla pożyczek): `LoanState.ahead`; Radar
+  pokrywa nimi raty po kolei (pokryta – bez wiersza, częściowo – reszta), salda naprzód liczą operację raz; spłaty udzielonej
+  i pożyczenie wpisane z góry (`lentAhead`) w linii osłon w swoich dniach.
+- **T922** (KRE-1) Zasięg po resztce miesiąca liczy dług po ratach zapłaconych w resztce (`debtAt(month)`).
+- **T923** (WAR-1, KRE-2) Pożyczka zamknięta od warszawskiego dnia `closedAt` (T293). Pożyczka liczy się od dnia rekordu
+  albo pierwszej własnej operacji – co wcześniej (`LoanState.first`, `counts`, `loanCounts`) – w silniku, kursie (raty,
+  przepływy, `loanCosts`), prognozie, planie spłaty, zasięgu na koniec miesięcy i majątku netto (D72).
+- **T924** (PLN-2) Limit koperty z zapasem i pokryciami – jedna funkcja `envelopeLimit` (silnik, debriefing, plan roczny,
+  „Podstawowy przydział”).
+- **T925** (RAP-2, RAP-3) Porównanie miesiąca i „Plan czy impuls” (także w debriefingu) liczą miesiąc w toku do dziś:
+  wymagany `today`, lista przez `upToDay` (AP-36, T421).
+- **T928** (WAR-2) „Uruchom budżet” zapisuje saldo otwarcia każdego konta budżetu regułą kroku 6 (puste pole bez salda →
+  0 zł na początek dnia startu, T51, T158; konto z saldem – zostaje, B8); jedno źródło `startOpenings` / `startMoney`.
+  Budżety uruchomione wcześniej – bez zmian (pytanie w `docs/postep.md`).
+- **T929** (DOK-1) Parowanie dokładne: najbliższa wolna operacja (T897), a wpis bez wolnej operacji w oknie przejmuje
+  operację wcześniejszego wpisu, który ma inną (ścieżka powiększająca); przy pełnym parowaniu wynik bez zmian.
+- **T930** (DOK-2) Dopłata zadokowana z wpisem usuniętym w ICTTJ zostaje na liście jako wypływ do ponownego podziału ze
+  znacznikiem „wpis usunięty” (T162); „Podziel” – dokowanie bez wpisu i puli.
+- **T931** (DOK-3) Dostawy liczą się jak w silniku – od startu i od salda otwarcia konta; pierwszy dzień okna pary widziany
+  od sald kont, na które przychodzą pieniądze z XTB; wpis bez pary sprzed salda Portfela XTB – „sprzed startu” z dopiskiem
+  „w saldzie otwarcia konta”; `splitRefusal` – podział wpisu sprzed startu albo salda otwarcia odmawia.
+- **T932** (ICT-1) Wpis uznany za usunięty, gdy odczyt migawki jest ≥ `ENTRY_GONE_GRACE_MS` (10 min) późniejszy od chwili,
+  gdy to urządzenie pierwszy raz zobaczyło dokowanie – chyba że operacja dokowania jest dokładną parą obecnego,
+  niezadokowanego wpisu (wtedy od razu); migawka o tej samej treści idzie do okien, gdy odczyt jest ≥ 2 min nowszy.
+- **T933** (ICT-2) „To nie folder ICTTJ” tylko przy braku `journal.json` albo dzienniku innej aplikacji; chwilowy błąd stat
+  to nieudany odczyt (zostaje ostatnia dobra migawka); „nie ICTTJ” po dobrym odczycie – nieudany odczyt przez `POLL_MS`.
+- **T934** (STO-1) `useEngineParts` przelicza się po zmianie `settings.ictj.skipped`.
+- **T935** (granica ICTTJ) Sam folder, w którym nie da się sprawdzić `journal.json` (błąd inny niż ENOENT), jest
+  traktowany jak ICTTJ – nic się w nim nie zapisuje (`ictjJournalAt`, `ictjRefusalText`, `inspect` → 'unavailable' z
+  samoczynnym ponowieniem); B120 tylko dla rodziców.
+- **T936** (AKT-1) Odłożenie instalacji trwa tylko tyle, co zamykanie Windows – cofa je brak `session-end` po 30 s albo
+  „Uruchom ponownie teraz” (`resumeInstall`).
+- **T937** (AKT-2 = M-2) `psLiteral` podwaja każdy znak, który PowerShell czyta jak apostrof (U+0027, U+2018–U+201B).
+- **T939** (POW-2) „Raz dziennie” dla ostrzeżenia o kopiach – dzień warszawski (`staleNoticeDay`).
+- **T940** (KOP-1) Nazwy i granice kopii dziennych, tygodniowych, ręcznych i sprzed importu w strefie Europe/Warsaw.
+- **T941** (EKR-1) Dzień importu w tytule rekordu – dzień lokalny, jak ekran Importu (AP-23).
+- **T942** (EKR-2) „Cofnij” archiwizacji i przeniesienia środków celu przez `undoable`: cel zmieniony po działaniu zostaje,
+  z komunikatem (T418).
+- **T943** (EKS-1) Remis kolejności wierszy eksportu rozstrzyga `id`.
+- **T944** (EKS-2) Właściciel linii reszty w „Częściach” eksportu z `incomeShares` / `partsOf` silnika.
+- **T948** (ZWR-3) Pierwsza pisownia tagu (T291, T420) – najwcześniejsza operacja w kolejności silnika (`ledgerOrder`);
+  ostatni tag szybkiego wpisu przy remisie – wyższe id.
+- **T949** (ZWR-1 = E2-6) Zwrot w drodze (T289, T892): otwarte zakupy parują się tak, jakby zamkniętych nie było (remis
+  T892 tylko wśród otwartych); zamknięte tym samym sposobem z pozostałych wpływów.
+- **T950** (E1-2) Odliczenie pierwszej pensji (T45, N9) po częściach operacji: poza nim tylko część podpięta do opłaty
+  okresowej żyjącej w miesiącu startu (`activeIn`) – na operacji albo na linii (N-PC-13); silnik i kreator jedną funkcją.
+- **T951** (E1-5) Ruchy zbiorników w logu silnika sumowane w obrębie operacji.
+- Wolne: T926, T927, T938 (POW-1 – pytanie), T945–T947.

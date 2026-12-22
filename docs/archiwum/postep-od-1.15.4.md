@@ -1460,3 +1460,49 @@ Opisy: `docs/przeglad-1.24.0/obszary/{C,M,R2,Z}.md`. Drzewa od gałęzi G5; PR b
 | G6-1 | C-1 (`forbidOnly` i pusty shard = błąd we wszystkich konfiguracjach Playwright), C-2 (wydanie: szkic po przerwanym `gh release create`, `.ipa` do wydania tego samego commita, źródło AltStore – wzór RD T4840, T4346, T4345), C-5 (`check-node` ≥ 22), C-6 (akcje przypięte do SHA, `permissions:` workflow, bez tokenu zapisu w `.git/config` jobów wydania) | `wykonawca-opus` · high | T700–T704 |
 | G6-2 | M-1 (kanały historii – `kind` z listy dozwolonych / zod), M-7 (`trash()` bez Kosza – komunikat zgodny z prawdą), R2-4 (`ErrorBoundary` obejmuje globalne okna) | `wykonawca-opus` · xhigh | T705–T709 |
 | G6-3 | Z-4 (CLAUDE.md „Etapy”, `docs/plan.md`, stan), Z-5 (reguły sprzeczne z kodem), Z-6 (`docs/specyfikacja.md`), Z-7 (`docs/iphone.md` – Entra bez „przepływów klienta publicznego”) | `wykonawca-sonnet` · high | T710–T714 |
+
+## Paczka 1.27.0 (przeniesione z `docs/postep.md` 22.12.2026, scalona PR #99)
+
+
+Gałąź `claude/paczka-autonomia-fi` (sesja pomocnicza orkiestratora; bez PR, scalania i wydania). Baza: `main` @ 8945140
+(zależności – PR #98) + scalone `claude/dryf-fi`, `claude/silnik-fi` (z `claude/wlasnosci-niestabilne-fi`),
+`claude/odbior-maszynowy-fi` @ ffa47cc. Pula: T900–T919, D od D127 (tylko „do przejrzenia” wg profilu).
+
+| Krok | Zakres | Wykonawca · przegląd | T |
+| --- | --- | --- | --- |
+| P-1 | SY.16 – powiadomienia procesu głównego (`systemNotify` w `src/main/index.ts`: „Kopie zapasowe nie powstają”, „Aktualizacja czeka”) w ciszy nocnej (`settings.orders.quietHours` z `fi.json`, domyślnie 23:00–05:00) czekają do jej końca (najwyżej jedno na `tag`, po wybudzeniu też); kanał `notify` z okna bez zmian (okno ciszę szanuje); telefon – sprawdzić, czy coś planuje powiadomienie poza `notifyPlan`. Treść > 500 znaków ucinana na słowie z „…”. SY.24 – `customUnInstall` NSIS (wzór RD `resources/installer.nsh`): tylko gdy nie aktualizacja (`${ifNot} ${isUpdated}`), usuwa `HKCU\…\Run` i `…\StartupApproved\Run` „Financial Intel”, gdy wpis wskazuje ten `$INSTDIR`; `nsis.include`. DO.20 – spróbować odtworzyć (trzy pliki `payouts/` naraz), poprawka tylko z przyczyną | opus · xhigh | T900–T903 |
+| P-2 | TEL-4 – pola liczb na telefonie (16 px) mieszczą wartość: Plan roku (`YearPlan.tsx:117`), Plan spłaty (`Payoff.tsx:196`) i każde inne pole liczby z szerokością w px na ekranach telefonu (komputer bez zmian); znacznik „domownik · do oddania” w jednej linii (`OperationsPage.tsx:398`, `Badge`); PDF podsumowania – nazwy węzłów Sankeya całe (`sankeyPdfSvg`, ekran bez zmian); „drawdown” → „spadek od szczytu” (`BridgePage.tsx:290`) i hasło w słowniku F1 (`GLOSSARY`); głos przy ukrytych kwotach „o ukrytą kwotę” (`spokenText`) | sonnet · high | T904–T908 |
+| P-3 | „Raty celów 0 zł” w personie `rok` – zbadać (silnik bez zmian, zmiana znaczenia tylko pytaniem); test strażnik | sesja główna | T909 |
+| P-4 | Dokumenty: rejestry T i D, odbiór (`docs/audyt/`), CHANGELOG, wersja | sesja główna | – |
+
+Gotowe, gdy: każda poprawka ma test, który bez niej pada; `npm run typecheck`, `npm test`, build, E2E komputera i telefonu,
+`check-context` zielone; `/code-review` według D103 (max na diffie silnika z `claude/silnik-fi`, xhigh scalenie
+i synchronizacja, high reszta).
+
+### Wpis paczki 1.27.0
+- **Zakres:** scalone gałęzie zależności (PR #98, T843–T849), testów własności i niestabilnych testów (T850–T853), dryfu
+  z ICTTJ / RD (T870–T886, D123–D126), poprawek silnika (T890–T897, D127) i odbioru maszynowego (laboratorium, `wyniki.json`);
+  `package-lock.json` z `main` + fast-check 5.0.1. Poprawki odbioru: SY.16 (T900), treść „…” (T901), SY.24 (T902), TEL-4
+  (T904), znacznik (T905), Sankey w PDF (T906), „spadek od szczytu” (T907), głos (T908), linie podziału na telefonie po
+  przeglądzie (T911). Raty celów 0 zł w personie – dane, nie reguła (T909, test strażnik). DO.20 – przyczyny nie
+  znaleziono (proces główny wykluczony 15 przebiegami; hipoteza: drugi komputer „w użyciu” w kopii persony – D86 – do
+  sprawdzenia `fi.notify.sent` w laboratorium; T903 wolne). Wyrocznia: remis salda otwarcia po id (T890). Opis pakietu bez
+  metafory. Odbiór: punkty PRZECHODZI / ZASTĄPIONE odhaczone, „zostaje dla Ciebie”, nowe punkty (`docs/audyt/ty.md` sekcja 3).
+- **iPhone:** 1.27.0 zmienia część natywną (Capacitor 8.5.2 → 8.7.1, `capacitor-swift-pm` w `Package.swift`) – i tak każda
+  wersja telefonu to nowa `.ipa` (ekrany są w `.ipa`): AltStore → My Apps → Update (CHANGELOG to mówi).
+- **Testy (Linux, Node 22.24, po R3):** typecheck, `npm test` 343 pliki / 3638 zielonych (3 pominięte), build, E2E komputera
+  190/190, E2E telefonu 66 + 11 pominiętych, `check-code`, `check-context` – zielone. Baza po scaleniu (przed poprawkami):
+  338 plików, E2E 189/189 i 63 + 11. Instalator NSIS (SY.24) i WebKit sprawdzi dopiero CI (Windows, `ios`).
+- **Przegląd:** R1 high (P-1, 0ad12cf..71fe1d1): 0 uwag · R1 xhigh (P-2, 0ad12cf..7a070e7): 1 uwaga – important 1;
+  poprawiona 1 · R2 xhigh (poprawki R1): 2 uwagi – important 2; poprawione 2 · R3 xhigh (poprawki R2): 0 uwag. Gałęzie
+  scalone miały własne przeglądy (silnik R1 max 4 uwagi, R2 max 6 nit; dryf R1–R3); scalenie – konflikty tylko
+  `package.json`, `package-lock.json`, `tsconfig.node.json`, pokryte pełnym zestawem testów; diff paczki nie zmienia silnika.
+- **Czas:** ok. 2 h sesji głównej (wykonawcy P-1 ok. 27 min, P-2 ok. 53 min, równolegle).
+- **Uwagi na później:** szybki wpis – dotknięcie „Podziel…” przy otwartym polu kwoty chybia (zatwierdzenie przesuwa arkusz);
+  pierwsza wypłata w folderze ICTTJ bez `payouts/` czeka do 30 s (obserwacja korzenia); plik wypłaty bez poprawnego ULID
+  pomijany po cichu; „raz dziennie” ostrzeżenia o kopiach liczone w UTC; PDF Sankey przy ok. 20 kategoriach blisko wysokości
+  A4; silnik – `transfers.ts` remis par po dniach, kolejność `FleetState.accounts`; dryf – kopia tygodniowa może przerwać
+  `runBackups`, kopia przed migracją pakuje `desktop.ini`, `ictj/locate.ts` bez `stripBom`, test autostartu Windows CI pisze
+  prawdziwy `%APPDATA%`, stały tag AltStore (decyzja); zależności – `@vitejs/plugin-react` 6, `@types/node` 24+,
+  `safeStorage` `*Async` przed Electronem 46, pobieranie słownika pisowni (`redirector.gvt1.com`, R22).
+

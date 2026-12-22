@@ -638,3 +638,24 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
 - **D131** (22.12.2026, wg profilu R5 (FI D117, RD D561) i R15 (FI D113, RD D664) – do przejrzenia) Słownik F1: hasło
   „Spadek od szczytu” – „O ile majątek na kontach jest poniżej swojego najwyższego dotąd poziomu; w Analizach także
   największy taki spadek na krzywej majątku.”; dymek „Analizy →” na Pulpicie mówi „spadek od szczytu”.
+- **D132** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6)) i R25 (FI D112 Q7–Q9, RD D898) – do przejrzenia) iPhone:
+  gdy folder się nie otwiera (nieczytelny, uszkodzony albo nowszy fi.json), komunikat jak na komputerze, przycisk
+  synchronizacji u góry otwiera ekran „Telefon”, a telefon sam wczytuje folder ponownie po udanej synchronizacji (T918).
+- **D133** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R17 (T398, T282) – do przejrzenia) Radar: rata albo spłata
+  pożyczki wpisana już jako operacja z datą w oknie nie ma osobnego wiersza (częściowo pokryta – wiersz z resztą), jak
+  termin opłaty zapłacony z góry (T921).
+- **D134** (22.12.2026, wg profilu R10 (FI D84 C7, RD D688) i R4 (D72, T388) – do przejrzenia) Pożyczka liczy się od dnia
+  wpisu albo od pierwszych pieniędzy – co wcześniej; pożyczka z datą w przyszłości bez pieniędzy nie obniża zasięgu ani
+  majątku do swojego dnia, w każdym miejscu tak samo (T923).
+- **D135** (22.12.2026, wg profilu R10 (T893, B8) i R15 (FI D113, RD D664) – do przejrzenia) Podział wpływu: wpis sprzed
+  salda otwarcia konta ma dopisek „w saldzie otwarcia konta” (w „Pominięte i sprzed startu”, także wpis bez pary sprzed
+  salda Portfela XTB); stan „czeka na import” mówi „przed startem budżetu albo saldem otwarcia konta”; okno podziału
+  takiego wpisu pokazuje tylko komunikat, bez „Podziel” (T931).
+- **D136** (22.12.2026, wg profilu R4 (N43, toast „wypływ w banku”) – do przejrzenia) Dopłata do XTB z wpisem usuniętym w
+  ICTTJ: wiersz „Wypływ do XTB”, dymek „Wpis tej dopłaty usunięto w ICTTJ – podziel ponownie”, ta sama treść w odprawie
+  i meldunkach (T930).
+- **D137** (22.12.2026, wg profilu R1 wyjątek – ochrona danych (FI D112 Q3) i R13 (RD D885) – do przejrzenia) Odczyt
+  ICTTJ: folder, w którym nie da się sprawdzić `journal.json`, jest odmawiany komunikatem „Nie udało się sprawdzić pliku …
+  – to może być folder danych ICT Trade Journal…” (zapamiętany folder danych – jako chwilowo niedostępny, z ponowieniem);
+  „wpis usunięty” najwcześniej 10 min po pierwszym zobaczeniu dokowania na urządzeniu; „to nie folder ICTTJ” po ok. 30–60 s
+  zamiast przy pierwszym nieudanym odczycie (T932, T933, T935).
