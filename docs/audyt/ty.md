@@ -124,3 +124,49 @@ liczby) – tu zostaje tylko część „Ty”, jak wyżej.
 ## Podsumowanie
 - Pozycji: 18 grup punktów „Kto: Ty” (20 numerów punktów, w tym RE.6 częściowo) + 8 rzeczy spoza punktów = 26 pozycji.
 - Szacunek: ok. 5–6 h czynnych + DA.37 (2 dni) + DO.24 (tydzień) + kryterium przyjemności (tydzień po kilka minut).
+
+## 3. Nowe punkty po 1.27.0 (22.12.2026)
+Do sprawdzenia przy okazji sesji z sekcji „Zostaje dla Ciebie” (Windows, iPhone). Werdykt jak wyżej.
+
+**Poprawki po odbiorze maszynowym**
+1. **SY.16** – folder kopii na pendrive, pendrive wyjęty, zegar +3 dni, aplikacja w zasobniku przez noc (albo uśpienie
+   23:30 → wybudzenie 02:00): w ciszy nocnej żadnego „Kopie zapasowe nie powstają”; po 5:00 (najbliższe sprawdzenie
+   kopii, najpóźniej ok. 6:00) jedno. To samo „Aktualizacja czeka” przy aktualizacji pobranej w nocy.
+2. **SY.24** – odinstalowanie przy włączonym „Uruchamiaj z systemem”: Menedżer zadań → Uruchamianie bez „Financial
+   Intel”, folder danych bajt w bajt. Aktualizacja instalatorem (1.27.0 → następna) zostawia wpis włączony.
+3. **TEL-4** – iPhone: Plan → „Rok” → następny rok – kwoty ≥ 1 000 zł całe („4 000,00”); Więcej → Nadchodzące → Plan
+   spłaty, pożyczka 24 % – „24,00”; przy rozmiarze tekstu 130 % też.
+4. **IN.25** – Operacje w oknie 1280 px i 1024 px: znacznik „domownik · do oddania” w jednej linii, nieucięty w pionie.
+5. **RE.10** – PDF podsumowania miesiąca: w „Skąd i dokąd” nazwy węzłów całe (bez „M…”, „B…”).
+6. **WY.25** – F1: hasło „Spadek od szczytu”; dymek „Analizy →” na Pulpicie bez słowa „drawdown”.
+7. **MO.17** – ukryte kwoty i „Odsłuchaj”: „ponad limit o ukrytą kwotę”.
+8. Zbiorcze powiadomienie na starcie (kilkanaście pozycji) kończy się „…” na całym słowie.
+
+**Silnik (raport `docs/silnik-poprawki-raport.md`, rozdz. 7)**
+9. Domownicy, „przypisuj od” ustawione: zakup Mamy 50 zł, przelew 10 zł bez wskazania, przelew 100 zł wskazujący ten
+   zakup i przyszły 80 zł, potem zakup 80 zł → Mama ma oddać 20 zł, w Przychodach nic z tych przelewów; bez „przypisuj
+   od” – to samo.
+10. Zwroty w drodze: zakupy 100 zł i 112 zł „czekam na zwrot”, wpływy 95 zł i 105 zł jednego dnia (import w dowolnej
+    kolejności) → oba „przyszedł”, bez „nie dotarło” w Nadchodzących i Powiadomieniach.
+11. Podział wpływu: wypłata ICTTJ z dnia startu 1 188,12 zł, wpływ z XTB 1 200,00 zł dzień przed startem → „Pominięte
+    i sprzed startu (1)”: „inna kwota”, w podpowiedzi 1 200,00 zł i dzień; to samo na iPhonie.
+12. Dwie wypłaty ICTTJ po 500 zł z jednego dnia (pule Cele i Bieżące), jeden import z dwoma wpływami 500 zł → te same
+    pary po „Cofnij” i na drugim komputerze.
+
+**Synchronizacja i ustawienia (raport `docs/dryf/naprawy.md`)**
+13. Ustawienia → „Uruchamiaj z systemem” zgodne z Menedżerem zadań (instalacja w folderze ze spacją); wyłączenie usuwa
+    wpis; wpis wyłączony w Menedżerze zadań zostaje wyłączony po kolejnym uruchomieniu.
+14. Stary ZIP z `backups\daily` otwarty w podglądzie + „Kopia teraz” – kopia powstaje bez błędu.
+15. `%APPDATA%\Financial Intel\config.json` zapisany w Notatniku jako „UTF-8 z BOM” – ustawienia zostają po starcie.
+16. Nowy komputer z OneDrive „pliki na żądanie”: szary baner „Pliki czekają na pobranie z OneDrive: N.” zamiast
+    czerwonego „Pliki z błędami”, znika sam.
+17. Zamiana kolejności dwóch reguł importu na jednym komputerze + kopia konfliktowa fi.json – karta w Synchronizacji
+    pokazuje „Reguły importu”, nie „Treść identyczna”.
+18. Telefon: odłączone udostępnienie folderu na OneDrive – linia synchronizacji po polsku „OneDrive odmówił dostępu…”.
+
+**Zależności (raport `docs/zaleznosci-raport.md`)**
+19. Aktualizacja z 1.26.0 do 1.27.0 – instalator i portable (pierwsza wersja na Electronie 45); autostart i zasobnik
+    po aktualizacji.
+20. Tryb ciemny ekranów komputera i iPhone'a (inna minifikacja CSS): przełączniki, pola, karty – bez różnic wobec 1.26.0.
+21. iPhone: AltStore → My Apps → Update do 1.27.0 (zmienia się też część natywna – Capacitor 8.7.1); logowanie i kopia
+    folderu zostają; uruchomienie na najstarszym iPhonie (iOS 16).
