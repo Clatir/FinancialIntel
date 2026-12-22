@@ -22,7 +22,8 @@ export function LogTab({ fleet, settings, period }: { fleet: FleetState; setting
   const transactions = useRecordList('transactions')
   const { today, month } = fleet
   const months = useMemo(() => periodMonths(month, period), [month, period])
-  const log = useMemo(() => logAccuracy(transactions, settings.orders, months), [transactions, settings.orders, months])
+  // The month in progress up to today (AP-36), as the notes below.
+  const log = useMemo(() => logAccuracy(transactions, settings.orders, months, today), [transactions, settings.orders, months, today])
   const logWritten = useMemo(() => (months.length ? logEntries(transactions, `${months[0]}-01`, today, LOG_SHOWN) : { entries: [], total: 0 }), [transactions, months, today])
   return (
     <div className="max-w-[964px] px-8 pb-6">

@@ -147,7 +147,7 @@ describe('drążenie Wywiadu (1.10.0, F20)', () => {
     const months = ['2025-10', '2026-07', '2026-08', '2026-09', '2026-10']
     const txs = [tx('2025-10-03', -zl(200)), tx('2026-07-03', -zl(100)), tx('2026-08-03', -zl(100)), tx('2026-09-03', -zl(100)), tx('2026-10-03', -zl(300))]
     const covered = ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', ...months.slice(1, 4)]
-    const [food] = monthComparison(txs, categories, '2026-10', covered)
+    const [food] = monthComparison(txs, categories, '2026-10', covered, '2026-10-31')
     expect(food).toMatchObject({ id: FOOD, value: zl(300), avg3: zl(100), yearAgo: zl(200) })
     // 12 months: 200 + 3 × 100 over 12 = 41,67 zł.
     expect(food!.avg12).toBe(Math.round(zl(500) / 12))
@@ -415,7 +415,7 @@ describe('poprawki z przeglądu grupy V (1.10.0, T298)', () => {
   it('porównanie miesiąca: średnie i rok wcześniej tylko z miesięcy objętych historią', () => {
     const txs = [tx('2025-10-03', -zl(200)), tx('2026-08-03', -zl(100)), tx('2026-09-03', -zl(100)), tx('2026-10-03', -zl(300))]
     // July and the October before are not in the history: no 0 zł for them.
-    const [food] = monthComparison(txs, categories, '2026-10', ['2026-08', '2026-09'])
+    const [food] = monthComparison(txs, categories, '2026-10', ['2026-08', '2026-09'], '2026-10-31')
     expect(food).toMatchObject({ id: FOOD, value: zl(300), avg3: zl(100), avg12: zl(100), yearAgo: null })
   })
 

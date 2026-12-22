@@ -234,7 +234,7 @@ function useDebrief(month: string) {
   const loans = useRecordList('loans')
   return useMemo(() => {
     const brief = debriefing(month, { transactions, categories: settings.categories, plans, log: fleet.log, alarms: fleet.alarms, containers, today: fleet.today })
-    const log = logAccuracy(transactions, settings.orders, [month])[0]!
+    const log = logAccuracy(transactions, settings.orders, [month], fleet.today)[0]!
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, fleet.today)
     // AP-46 (T490): the month's flows from these numbers – the operations the debriefing reads (up to the budget's day).
     const ops = monthToDate(transactions, month, fleet.today)

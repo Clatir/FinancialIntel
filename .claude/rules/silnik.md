@@ -62,7 +62,7 @@ paths:
   i `noSpend` (wieczorne „Dziś bez wydatków”). Strażnik: `tests/unit/b3-game-hidden-sources.test.ts`.
 - Kurs i symulator (1.15.7, T385–T387): osłony w kursie nigdy poniżej zera – czego brak, to `short`, pensja bez
   pieniędzy `partial`; „teraz” symulatora = stan silnika (`rangeNow` z `courseInputOf`), boje i spłaty reszty miesiąca
-  tylko w `rangeRest`; warstwa pełna teraz – data tego miesiąca. Resztka miesiąca płaci plan z energii miesiąca
+  tylko w `rangeRest` (dług po ratach resztki – `debtAt`, KRE-1); warstwa pełna teraz – data tego miesiąca. Resztka miesiąca płaci plan z energii miesiąca
   (`CourseInput.energy`, `restNeeds` – pula dzienna, koperty planowe, opłaty ze stanu AP-10), ponad nią z osłon (T390);
   kadłub pełny w kursie od 99 % (`hullCountsFull`), raty celów kursu przy 100 % (T391).
 - Osłony + kadłub na koniec miesiąca (`cushion.ts`, T388–T389) to sumy `moves` logu silnika: **każdy ruch osłon
@@ -101,7 +101,8 @@ paths:
   Zwrot ponad dzisiejsze zakupy swojej kategorii głównej (`returned`) nie wchodzi do dziś, od jutra jest w puli (T370).
   Podgląd szybkiego wpisu – `energyAfter` (z `month`, `returned`), „Pokryj z koperty…” – `energyAfterLimit`.
   Energia dni minionych miesiąca (AP-42, T472) – `daily.days` z tego samego przebiegu (jak `rateDay`: pokrycia sprzed
-  dnia, łupy od dnia decyzji); kalendarz Radaru (`calc/calendar.ts`) nie liczy energii sam.
+  dnia, łupy od dnia decyzji); kalendarz Radaru (`calc/calendar.ts`) nie liczy energii sam. Limit koperty z zapasem
+  i pokryciami – tylko `envelopeLimit` (≥ 0: silnik, debriefing, plan roczny, „Podstawowy przydział” – PLN-2).
 - Kadłub pełny dla firewalla i „wolnego do decyzji” od 99 % celu (`hullCountsFull`, T372) – dokowanie dalej do 100 %,
   raty celów (T272) przy 100 %. „Dopełnij kadłub z osłon” (T373): wpis `hullTopUps` planu miesiąca, silnik w jego chwili
   (kolejka przeniesień T340), nigdy więcej niż nadwyżka osłon i brak kadłuba.
@@ -117,6 +118,7 @@ paths:
   do dziś (jak silnik); termin, któremu ta sama reguła ją daje (wszystkie płatności, okno Radaru `AHEAD_DAYS`), jest
   zaplanowany – jeden zbiór `plannedDues` dla Radaru, odprawy i `nextDueOf` (salda naprzód liczą samą operację, raz),
   `CargoStatus.planned` z tej samej reguły; „Zapłacone (dziś)” liczone z nimi. Nowy konsument terminów naprzód – też z nim.
+  W zbiorze też termin po tym miesiącu zapłacony już wcześniej płatnością do dziś (okno 14 dni – RAP-1).
 - Wpłata domownika (AP-4, T350): `incomeShares` (czyje pieniądze) → `planOf` / `inflowPlanOf` (spłata długu / tylko
   wskazane / bez spłaty; wskazane należą do części „spłata” tej osoby, gdy ją ma) → `repay` (które zakupy). Jawny
   niezależny przychód i zaliczka na przyszłość omijają dług (D99 S4), ale wskazane zakupy spłacają (naprawa liczona przy
@@ -136,7 +138,8 @@ paths:
   `loanIdsOf` (stan, silnik `repayLoanParts`, wartość netto, statystyki, filtr), nigdy samo `t.loanId`; ile spłaty idzie
   na dług (reszta – odsetki, przychód T70) – tylko `loanBacksOf` (silnik i statystyki, po kolei całej historii, także
   w saldzie otwarcia konta). **Pułapka:** linia ma `memberId: null` – kod, który bierze takie części za „mój przychód”
-  (tagi), musi pominąć `loanId`.
+  (tagi), musi pominąć `loanId`. Stan pożyczki – do dziś: zamknięta od dnia `closedAt` (T293, WAR-1), płatności z datą
+  po dziś w `LoanState.ahead` – Radar pokrywa nimi raty po kolei (salda naprzód liczą operację raz – PLN-1).
 - Plan spłaty pożyczek wziętych (AP-41, T480–T482): `calc/payoff.ts` – propozycja z `LoanState` (`open`, `left`) i pola
   `rate` pożyczki; nic nie zapisuje, silnik `rate` nigdy nie czyta. Raty harmonogramu zawierają odsetki – kapitał to ich
   wartość obecna (`principalOf`), ostatnia rata płaci resztę; bez nadpłaty strategie = harmonogram. **Pułapka (przegląd
@@ -144,7 +147,8 @@ paths:
   od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts` – własność na losowych zestawach).
 
 - Miesiąc w toku liczony do dziś (AP-36, T421, T654): debriefing, plan roczny, anomalia kategorii i Sankey miesiąca –
-  operacje miesiąca przez `monthToDate` (`calc/plan.ts`), przegląd roczny, bilans paliwa i „Wydatki w czasie” – lista przez `upToDay`;
+  operacje miesiąca przez `monthToDate` (`calc/plan.ts`), przegląd roczny, bilans paliwa i „Wydatki w czasie” – lista przez `upToDay`
+  (porównanie miesiąca i „Plan czy impuls” – `today` w `monthComparison`, `logAccuracy`; RAP-2, RAP-3);
   późniejsze – osobno `planned` („Zaplanowane”); nowe zestawienie miesiąca w toku tak samo – jak salda i silnik.
   **Pułapka (E3-3, E3-4):** samo `transactionsOfMonth` liczy wpisane z góry (fałszywe „ponad limit”, anomalia przed wydatkiem).
 - „Przyjęte koszty” 0 zł = brak (D112 Q11, T655) – tylko przez `assumedCostsOf` (`averageCosts`, kreator), nigdy średnia 0 zł.

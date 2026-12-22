@@ -1,4 +1,4 @@
-// bug RAP-3: „Plan czy impuls” liczy w miesiącu w toku zakup z datą po dziś (oznaczony impuls albo bez oznaczenia) – inaczej niż wpisy dziennika obok (do dziś)
+// RAP-3 (przegląd poprawności 22.12.2026, AP-36, T421) – było: „Plan czy impuls” liczy w miesiącu w toku zakup z datą po dziś (oznaczony impuls albo bez oznaczenia) – inaczej niż wpisy dziennika obok (do dziś)
 import * as React from 'react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -21,11 +21,11 @@ vi.mock('zustand', async (importOriginal) => {
   return { ...z, create }
 })
 
-const { createDefaultSettings } = await import('../../../src/shared/defaults')
-const { SCHEMA_VERSION, transactionSchema, defaultCategoryId, MBANK_ACCOUNT_ID } = await import('../../../src/shared/schema')
-const { COLLECTIONS } = await import('../../../src/shared/paths')
-const data = await import('../../../src/renderer/store/data')
-const { LogTab } = await import('../../../src/renderer/features/intel/LogTab')
+const { createDefaultSettings } = await import('../../src/shared/defaults')
+const { SCHEMA_VERSION, transactionSchema, defaultCategoryId, MBANK_ACCOUNT_ID } = await import('../../src/shared/schema')
+const { COLLECTIONS } = await import('../../src/shared/paths')
+const data = await import('../../src/renderer/store/data')
+const { LogTab } = await import('../../src/renderer/features/intel/LogTab')
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-08-01T00:00:00.000Z'
@@ -49,7 +49,7 @@ beforeAll(() => {
   data.useData.setState({ fi: { ...fi, settings }, records } as never)
 })
 
-it.fails('RAP-3: miesiąc w toku w „Plan czy impuls” liczony do dziś – zakupy z datą po dziś jeszcze nie są impulsem ani „bez oznaczenia”', () => {
+it('RAP-3: miesiąc w toku w „Plan czy impuls” liczony do dziś – zakupy z datą po dziś jeszcze nie są impulsem ani „bez oznaczenia”', () => {
   const html = renderToStaticMarkup(createElement(LogTab, { fleet: { today: TODAY, month: MONTH } as never, settings, period: '3' }))
   // The notes beside it count up to today: the 20.12 note is not there.
   expect(html).not.toContain('intel-log-entries')

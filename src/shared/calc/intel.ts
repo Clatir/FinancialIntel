@@ -278,12 +278,14 @@ export interface LogMonth {
 /**
  * „Plan czy impuls” month by month (spec): how many impulses, for how much – my own part of each purchase (R-17, D99 pkt 9
  * – T439: as „sfinansowane przez domowników” is apart; a household member's purchase is no impulse of mine, as in the
- * game).
+ * game). The month in progress up to `today` (AP-36, T421 – `upToDay`, as the notes beside it and „Wydatki w czasie”): a
+ * purchase dated later is not bought yet (przegląd poprawności RAP-3).
  */
-export function logAccuracy(transactions: readonly Transaction[], orders: Pick<Orders, 'impulseThreshold'>, months: readonly string[]): LogMonth[] {
+export function logAccuracy(transactions: readonly Transaction[], orders: Pick<Orders, 'impulseThreshold'>, months: readonly string[], today: string): LogMonth[] {
+  const done = upToDay(transactions, today)
   return months.map((month) => {
     const out: LogMonth = { month, plan: { count: 0, amount: 0 }, impulse: { count: 0, amount: 0 }, unmarked: 0 }
-    for (const t of transactions) {
+    for (const t of done) {
       if (monthOf(t.date) !== month || t.kind !== 'expense' || t.amount >= 0) continue
       const own = ownSpent(t)
       if (t.impulse === 'plan') {

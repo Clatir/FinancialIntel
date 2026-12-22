@@ -7,6 +7,7 @@
 import { envelopeKind, type Category, type EnvelopeKind } from '../schema/budget'
 import type { Container, MonthPlan, Transaction } from '../schema/records'
 import { addMonths } from './dates'
+import { envelopeLimit } from './fleet'
 import { categoryIndex, costOf, sum } from './operations'
 import { monthSpending, monthToDate, planFor } from './plan'
 
@@ -80,7 +81,7 @@ export function yearPlan(
       const limit = limitOf(plans[i]!)
       const extra = kind === 'salary' ? 0 : (extras[i]?.get(id) ?? 0)
       // The engine's limit: the plan's with what the month added (an envelope without one – the extra alone).
-      const engine = limit == null && !extra ? null : Math.max(0, (limit ?? 0) + extra)
+      const engine = envelopeLimit(limit, extra)
       const spent = m <= current ? factOf(m) : null
       return { month: m, limit, extra, own: own.has(m), spent, yearAgo: known(addMonths(m, -12)) ? factOf(addMonths(m, -12)) : null, over: spent != null && engine != null && spent > engine, editable: m >= current }
     })

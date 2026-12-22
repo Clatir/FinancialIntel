@@ -136,6 +136,14 @@ export function coverMoves(own: Pick<MonthPlan, 'envelopeCovers'> | null | undef
   return out
 }
 
+/**
+ * An envelope's limit in its month (F28): the plan's limit with what the month adds to it (the loot kept in it, the covers
+ * moved to it – less the ones from it), never below zero – a cover larger than a limit lowered since leaves 0; null – no
+ * limit and nothing added. One rule for the engine, the debriefing and the month's plan („Podstawowy przydział” –
+ * przegląd poprawności PLN-2).
+ */
+export const envelopeLimit = (base: number | null | undefined, extra: number): number | null => (base == null && !extra ? null : Math.max(0, (base ?? 0) + extra))
+
 /** The salary on the 1st (D11, D14): from the shields, what is missing from the hull. */
 export function paySalary(salary: number, shields: number, hull: number): SalaryPayment {
   const fromShields = Math.min(salary, Math.max(0, shields))
@@ -1756,7 +1764,8 @@ export function computeFleet(input: FleetInput): FleetState {
   const incomeNow = incomeStats(incomeMonths, monthsBefore(covered, month, 12))
   const income = { average: incomeNow.windows[6].total, months: incomeNow.windows[6].months }
   // A loan taken is in the shields, but it is not the ship's money: the range counts the shields less the debt (D72).
-  const loanList = loanStates(input.loans ?? [], txs, containers, today)
+  // All the operations: the state counts up to today, the ones written ahead are its `ahead` – the Radar's (PLN-1).
+  const loanList = loanStates(input.loans ?? [], input.transactions, containers, today)
   const debt = debtOf(loanList)
   const range = started ? rangeMonths(shields, hull, costs.average, debt) : null
   // The loans given still open: by their records (closed = none); operations of a loan without its record as counted.
@@ -1821,11 +1830,7 @@ export function computeFleet(input: FleetInput): FleetState {
     const cut = input.coversBefore ? Date.parse(input.coversBefore) : Infinity
     const moved = coverMoves(own, nowMs, cut)
     /** A main category's limit (null – none) with the loot kept and the covers moved (one rule – today and the days past). */
-    const limitOf = (id: string, keptIn: number, movedIn: number): number | null => {
-      const base = plan.envelopes[id]
-      const extra = keptIn + movedIn
-      return base == null && !extra ? null : Math.max(0, (base ?? 0) + extra)
-    }
+    const limitOf = (id: string, keptIn: number, movedIn: number): number | null => envelopeLimit(plan.envelopes[id], keptIn + movedIn)
     for (const main of cats.mains) {
       const kind = envelopeKind(main)
       if (!kind) continue

@@ -1,7 +1,7 @@
-// bug KRE-1: zasięg po resztce miesiąca odejmuje ratę pożyczki z bufora, a dług zostawia cały (rata liczona dwa razy)
+// KRE-1 (przegląd poprawności 22.12.2026, T486) – było: zasięg po resztce miesiąca odejmuje ratę pożyczki z bufora, a dług zostawia cały (rata liczona dwa razy)
 import { expect, it } from 'vitest'
-import { course, type CourseInput } from '../../../src/shared/calc/course'
-import { rangeMonths } from '../../../src/shared/calc/fleet'
+import { course, type CourseInput } from '@shared/calc/course'
+import { rangeMonths } from '@shared/calc/fleet'
 
 const zl = (v: number) => Math.round(v * 100)
 
@@ -29,7 +29,7 @@ const input = (): CourseInput => ({
   ]
 })
 
-it.fails('KRE-1: rata zapłacona w resztce miesiąca zmniejsza też dług – zasięg po resztce = (bufor po racie + fundusz − dług po racie) ÷ koszty', () => {
+it('KRE-1: rata zapłacona w resztce miesiąca zmniejsza też dług – zasięg po resztce = (bufor po racie + fundusz − dług po racie) ÷ koszty', () => {
   const c = course(input(), 'noXtb')
   // Now: (16 000 − 4 000) ÷ 3 000 = 4,0 – Mostek's.
   expect(c.rangeNow).toBeCloseTo(4)

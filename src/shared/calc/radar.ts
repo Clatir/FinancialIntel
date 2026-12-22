@@ -61,8 +61,9 @@ export interface RadarInput {
   /** Each container's payment day (`cargoDays`, T376): the dues ahead on it – as the briefing and Ładownia count them. */
   payDays?: ReadonlyMap<string, number>
   /**
-   * The dues a payment written ahead pays (`plannedDues`, T398 – container → due months): none of them is an item – the
-   * balances ahead count that payment on its day, once.
+   * The dues ahead no longer to pay (`plannedDues` – container → due months): a payment written ahead pays them (T398) or
+   * one made already paid them early (T375, RAP-1). None of them is an item – the balances ahead count a payment written
+   * ahead on its day, once, and one made already never again.
    */
   planned?: ReadonlyMap<string, ReadonlySet<string>>
   /** The purchases awaiting a return (F34, `awaitedReturns`). */
@@ -120,7 +121,8 @@ export function radar(o: RadarInput): RadarItem[] {
   }
   // A periodic fee due this month (F1): its cycle on the payment day of its history – once, below.
   const cycleNow = new Map((o.cargo ?? []).filter((s) => s.cycleMonths > 1 && !s.carried).map((s) => [s.containerId, s]))
-  // A due a payment written ahead pays (T398): that payment's – on the accounts' forecast on its day, never here again.
+  // A due a payment written ahead pays (T398): that payment's – on the accounts' forecast on its day, never here again;
+  // one paid early already (next month's rent paid at this month's end – T375) is no payment ahead at all.
   const planned = (id: string, month: string) => !!o.planned?.get(id)?.has(month)
   // The asteroids: every payment of a periodic fee in the window, during the container's life – on its payment day.
   for (const fee of o.containers) {
@@ -168,8 +170,14 @@ export function radar(o: RadarInput): RadarItem[] {
   for (const s of o.loans) {
     if (s.loan.closedAt) continue
     const taken = s.loan.direction === 'taken'
+    // Its payments written ahead in the window cover the installments in their order, as its payments do (T398's rule,
+    // for a loan – PLN-1): what one covers is that operation's – the balances ahead count it on its day, once.
+    let cover = s.ahead.reduce((a, p) => (p.date <= end ? a + p.amount : a), 0)
     for (const inst of s.left) {
       if (inst.date > end) break
+      const covered = Math.min(cover, inst.amount)
+      cover -= covered
+      if (covered === inst.amount) continue
       // „Zaległa” as the loans and the briefing say it (N59, D72): from 3 days after the due; before – days past it.
       const days = daysBetween(inst.date, o.today)
       const note = days >= OVERDUE_DAYS ? (taken ? 'zaległa rata' : 'spóźniona spłata') : days > 0 ? `po terminie ${days} ${days === 1 ? 'dzień' : 'dni'}` : s.loan.counterparty
@@ -178,7 +186,7 @@ export function radar(o: RadarInput): RadarItem[] {
         date: inst.date,
         kind: taken ? 'installment' : 'repayment',
         name: `${taken ? 'Rata' : 'Spłata'}: ${s.loan.name}`,
-        amount: inst.amount,
+        amount: inst.amount - covered,
         direction: taken ? 'out' : 'in',
         note,
         ref: s.loan.id,

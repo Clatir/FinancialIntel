@@ -1,9 +1,9 @@
-// bug KRE-2: pożyczka zamknięta później liczy się jak zamknięta także w dniach sprzed zamknięcia (zasięg na koniec miesięcy)
+// KRE-2 (przegląd poprawności 22.12.2026, duplikat WAR-1 – ta sama przyczyna w `stateOf`; T293, T388) – było: pożyczka zamknięta później liczy się jak zamknięta także w dniach sprzed zamknięcia (zasięg na koniec miesięcy)
 import { expect, it } from 'vitest'
-import { cushionMonths, cushionTrend } from '../../../src/shared/calc/cushion'
-import { computeFleet, rangeMonths, type FleetInput } from '../../../src/shared/calc/fleet'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { balanceSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Loan, type Settings, type Transaction } from '../../../src/shared/schema'
+import { cushionMonths, cushionTrend } from '@shared/calc/cushion'
+import { computeFleet, rangeMonths, type FleetInput } from '@shared/calc/fleet'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Loan, type Settings, type Transaction } from '@shared/schema'
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -48,7 +48,7 @@ const trendOf = (loan: Loan) => {
   return cushionTrend({ fleet: f, transactions, loans: [loan], containers: [], assumedCosts: settings.layers.assumedCosts, months: cushionMonths(f.month) })
 }
 
-it.fails('KRE-2: zasięg na koniec czerwca 2026 liczy dług tego dnia (4 000 zł) także po zamknięciu pożyczki 15.12.2026 – zamknięcie nie zmienia historii', () => {
+it('KRE-2: zasięg na koniec czerwca 2026 liczy dług tego dnia (4 000 zł) także po zamknięciu pożyczki 15.12.2026 – zamknięcie nie zmienia historii', () => {
   const open = trendOf(loanOf(null)).find((p) => p.month === '2026-06')!
   const closed = trendOf(loanOf('2026-12-15T10:00:00.000Z')).find((p) => p.month === '2026-06')!
   // The layers of that day are the same either way; on 30.06 one installment (2 000 zł) of 6 000 was paid – 4 000 owed.
