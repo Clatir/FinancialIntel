@@ -104,7 +104,7 @@ paths:
   ZIP osobno z `withRetry`, błędy w `rotateErrors` – log „backup rotate failed” w `index.ts` (`backup.ts` jedzie do
   telefonu przez `store.ts` – bez `main/log`), zablokowany plik czeka na następną rotację. Stare kopie (D149): jeden próg
   ≥ 3 dni kalendarzowych w powiadomieniu i Ustawieniach (`shared/backupAge.ts`); folder niedostępny – wiek ostatniej
-  znanej kopii (`config.json` `lastBackup`), nie „Brak kopii.”.
+  znanej kopii tego folderu kopii (`config.json` `lastBackups`, nigdy starszą w miejsce nowszej), nie „Brak kopii.”.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
   w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`; telefon – po pełnej synchronizacji, `telefon-sync.md`); zmiany z drugiego komputera rozstrzygane paczką –
   okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).

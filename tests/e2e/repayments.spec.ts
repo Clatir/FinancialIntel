@@ -5,8 +5,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
+import { ROW_DATE } from './forms'
 import { seedFolder, zl } from './seed'
-import { closeDetails } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -86,7 +86,7 @@ test('Zwrot domownika przypisany do zakupu (1.12.0, D91): pewne dopasowanie, „
 
     // From the purchase: „Przypisz zwrot…” – Mama's money waiting goes to it.
     await page.keyboard.press('Control+2')
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Lidl' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Lidl' }).click({ position: ROW_DATE })
     await expect(page.getByTestId('purchase-repaid-status')).toHaveText('Mama: do oddania 50,00 zł')
     await page.getByTestId('purchase-assign').click()
     await page.getByTestId('purchase-assign-option').click()
@@ -118,7 +118,6 @@ test('Zwrot domownika przypisany do zakupu (1.12.0, D91): pewne dopasowanie, „
     await page.screenshot({ path: join('test-results', 'screens', '12-zwroty.png') })
 
     // The list's marks: paid back – Biedronka, Lidl, Rossmann; still owed – Apteka.
-    await closeDetails(page)
     await page.getByTestId('operations-marks').click()
     await page.getByTestId('operations-marks-repaid').check()
     await page.keyboard.press('Escape')
@@ -171,7 +170,7 @@ test('Wcześniejsza wpłata domownika finansuje późniejszy zakup (1.15.1): „
     await expect(page.getByTestId('operation-row')).toHaveCount(2)
 
     // Open purchase: Mama owes 80 zł
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click({ position: ROW_DATE })
     await expect(page.getByTestId('purchase-repaid-status')).toHaveText('Mama: do oddania 80,00 zł')
 
     // Click "Przypisz zwrot..." and select earlier payment

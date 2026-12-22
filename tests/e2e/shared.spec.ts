@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory, splitOperation, splitQuick, ROW_DATE, closeDetails } from './forms'
+import { pickCategory, splitOperation, splitQuick, ROW_DATE } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -188,7 +188,6 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
     await expect(bulk.getByTestId('operations-bulk-share-sum')).toHaveText('razem 60 % – podział zapisze się dopiero przy 100 %')
     await expect(bulk.getByTestId('operations-bulk-share-fill')).toBeVisible()
     await bulk.getByRole('radio', { name: 'równo' }).click()
-    await closeDetails(page)
     await page.getByTestId('operations-bulk-finance').click()
     await expect.poll(async () => [partsOf(await opOf(dir, 'Rossmann')), partsOf(await opOf(dir, 'Apteka'))]).toEqual([
       [

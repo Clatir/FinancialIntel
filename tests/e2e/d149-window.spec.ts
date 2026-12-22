@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
+import { ROW_DATE } from './forms'
 import { seedFolder, zl } from './seed'
 
 // D149 (from the machine acceptance): below 1200 px the editor of Operacje lies over the list (the amount never cut),
@@ -59,10 +60,15 @@ test('okno 1024 px: edytor jako panel nad listą pełnej szerokości; od 1200 px
     // The list keeps the page's width: the panel lies over its right part.
     expect((await box(page.getByTestId('operations-list'))).width).toBe(full)
     await amountsWhole(page)
-    const view = await box(page.getByTestId('page-operations'))
+    // Over the list's area only: its top and bottom, its right edge – the figures, the period, the filters and „Kolumny”
+    // stay uncovered (a click reaches them: Playwright refuses a covered button).
+    const area = await box(page.getByTestId('operations-area'))
     const panel = await box(page.getByTestId('operations-details'))
-    expect(Math.round(panel.x + panel.width)).toBe(Math.round(view.x + view.width))
-    expect(panel.x).toBeLessThan(view.x + full)
+    expect(Math.round(panel.y)).toBe(Math.round(area.y))
+    expect(Math.round(panel.y + panel.height)).toBe(Math.round(area.y + area.height))
+    expect(Math.round(panel.x + panel.width)).toBe(Math.round(area.x + area.width))
+    expect(panel.x).toBeGreaterThan(area.x)
+    for (const id of ['operations-sums', 'operations-period-menu', 'operations-columns', 'toggle-details']) await page.getByTestId(id).click({ trial: true })
     // „×” and Esc close it; another row opens it again.
     await page.getByTestId('operation-close').click()
     await expect(editor).toHaveCount(0)
@@ -74,12 +80,37 @@ test('okno 1024 px: edytor jako panel nad listą pełnej szerokości; od 1200 px
     // The ticks in the accent of 6a, not the system's blue.
     expect(await page.getByTestId('operations-tick-all').evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).accentColor)).toBe('rgb(31, 107, 74)')
 
+    // A width of 1199 px (and, zoomed, anything under 1200) is still the panel over the list – no width without a layout.
+    await size(1199)
+    await expect(editor).toHaveCount(0)
+    await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click({ position: ROW_DATE })
+    await expect(editor).toBeVisible()
+    await expect(page.getByTestId('operation-close')).toBeVisible()
+    // The list keeps the page's width (less the column's padding) – polled while the resized window settles.
+    await expect.poll(async () => (await box(page.getByTestId('page-operations'))).width - (await box(page.getByTestId('operations-list'))).width).toBeLessThanOrEqual(66)
+    const shown = await box(page.getByTestId('operations-list'))
+    const at = await box(page.locator('[data-panel="operations:Szczegóły"]'))
+    expect(at.x).toBeGreaterThan(shown.x)
+    expect(at.x).toBeLessThan(shown.x + shown.width)
+    expect(at.y).toBeGreaterThanOrEqual(shown.y - 40)
+    await page.getByTestId('operation-close').click()
+
     await size(1280)
     await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click()
     await expect(editor).toBeVisible()
     await expect(page.getByTestId('operation-close')).toBeHidden()
-    const list = await box(page.getByTestId('operations-list'))
-    expect(list.x + list.width).toBeLessThanOrEqual((await box(page.locator('[data-panel="operations:Szczegóły"]'))).x)
+    const details = page.locator('[data-panel="operations:Szczegóły"]')
+    // Polled: the resized window's layout settles a moment after its width.
+    await expect.poll(async () => {
+      const list = await box(page.getByTestId('operations-list'))
+      return list.x + list.width - (await box(details)).x
+    }).toBeLessThanOrEqual(0)
+    const beside = await box(details)
+    // Beside the whole page, as before: its full height and to its right edge.
+    const view = await box(page.getByTestId('page-operations'))
+    expect(Math.round(beside.y)).toBe(Math.round(view.y))
+    expect(Math.round(beside.height)).toBe(Math.round(view.height))
+    expect(Math.round(beside.x + beside.width)).toBe(Math.round(view.x + view.width))
     // Esc leaves the editor beside the list as it did.
     await page.keyboard.press('Escape')
     await expect(editor).toBeVisible()
@@ -97,7 +128,7 @@ test('kopie: folder niedostępny – wiek ostatniej znanej kopii zamiast „Brak
   writeFileSync(backups, 'to nie folder')
   const userData = join(mkdtempSync(join(tmpdir(), 'fi-d149-user-')), 'userData')
   mkdirSync(userData, { recursive: true })
-  writeFileSync(join(userData, 'config.json'), `${JSON.stringify({ lastBackup: { dir: backups, mtimeMs: Date.now() - 5 * 86_400_000 } }, null, 2)}\n`)
+  writeFileSync(join(userData, 'config.json'), `${JSON.stringify({ lastBackups: [{ dir: backups, mtimeMs: Date.now() - 5 * 86_400_000 }] }, null, 2)}\n`)
   const { app, page, errors } = await launch({ dataDir, userData })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()

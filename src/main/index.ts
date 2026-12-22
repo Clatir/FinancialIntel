@@ -14,7 +14,7 @@ import { COLLECTIONS, SETTINGS_FILE, type Collection } from '@shared/paths'
 import type { AnyRecord } from '@shared/records'
 import type { SettingsFile } from '@shared/schema'
 import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateTokenState } from '@shared/update'
-import { ConfigStore, backupDirsAfter, changeTray, earlierBackupDirsOf, publicConfig, type TrayPatch } from './config'
+import { ConfigStore, backupDirsAfter, changeTray, earlierBackupDirsOf, lastBackupsAfter, publicConfig, type TrayPatch } from './config'
 import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
@@ -450,18 +450,19 @@ let backupFailure: { at: string; message: string; dir: string; file?: string } |
 let backupFailingSince: number | null = null
 let backupNoticeDay: string | null = null
 
-/** The newest backup seen of a folder of backups kept on this computer (D149): its age is said while it cannot be listed. */
+/** The newest backup seen of each folder of backups kept on this computer (D149): its age is said while it cannot be listed. */
 async function rememberBackup(dir: string, files?: readonly BackupInfo[]): Promise<void> {
   const newest = newestBackupMs(files ?? (await listBackups(dir).catch(() => [])))
-  const seen = config.get().lastBackup
-  if (newest == null || (seen && sameDir(seen.dir, dir) && seen.mtimeMs === newest)) return
-  await config.update({ lastBackup: { dir, mtimeMs: newest } }).catch((e) => log('warn', 'wiek ostatniej kopii – zapis nie udał się', e))
+  if (newest == null) return
+  // Compared and changed in one step (no await between): calls in any order leave the newest.
+  const next = lastBackupsAfter(config.get().lastBackups ?? [], dir, newest, sameDir)
+  if (next) await config.update({ lastBackups: next }).catch((e) => log('warn', 'wiek ostatniej kopii – zapis nie udał się', e))
 }
 
 /** The last backup seen of `dir` when it cannot be listed now (a drive unplugged, not a folder); else null. */
 async function unavailableBackupMs(dir: string): Promise<number | null> {
-  const seen = config.get().lastBackup
-  if (!seen || !sameDir(seen.dir, dir)) return null
+  const seen = config.get().lastBackups?.find((b) => sameDir(b.dir, dir))
+  if (!seen) return null
   const there = await fs.stat(dir).then((st) => st.isDirectory(), () => false)
   return there ? null : seen.mtimeMs
 }
@@ -480,8 +481,11 @@ function dailyBackup(): void {
   backupRun = runBackups(checkedData(s), s.backupsDir, undefined, rotateErrors)
     .then(
       (file) => {
-        if (s === store) backupSucceeded()
-        void rememberBackup(s.backupsDir)
+        if (s === store) {
+          backupSucceeded()
+          // A folder left meanwhile: its backups directory is read from the store that is gone – not remembered.
+          void rememberBackup(s.backupsDir)
+        }
         if (file) log('info', `backup ${file}`)
         logRotateErrors(rotateErrors)
       },
@@ -1249,7 +1253,7 @@ function registerIpc(): void {
       if (files.length) earlier.push({ dir, files })
     }
     const files = await listBackups(s.backupsDir)
-    void rememberBackup(s.backupsDir, files)
+    if (s === store) void rememberBackup(s.backupsDir, files)
     return { dir: s.backupsDir, files, failure: backupFailure?.dir === s.backupsDir ? backupFailure : null, earlier, lastKnownMs: await unavailableBackupMs(s.backupsDir) }
   })
   handle('backupNow', async () => {
@@ -1257,7 +1261,7 @@ function registerIpc(): void {
     const rotateErrors: unknown[] = []
     const file = await manualBackup(checkedData(s), s.backupsDir, undefined, rotateErrors)
     logRotateErrors(rotateErrors)
-    void rememberBackup(s.backupsDir)
+    if (s === store) void rememberBackup(s.backupsDir)
     // A backup made in the folder of the failed ones: the warning goes (B123).
     if (s === store && backupFailure?.dir === s.backupsDir) backupSucceeded()
     return file
@@ -1267,7 +1271,7 @@ function registerIpc(): void {
     const rotateErrors: unknown[] = []
     const file = await importBackup(s, s.backupsDir, undefined, rotateErrors)
     logRotateErrors(rotateErrors)
-    void rememberBackup(s.backupsDir)
+    if (s === store) void rememberBackup(s.backupsDir)
     return file
   })
   handle('backupPreview', async (path: string) => {

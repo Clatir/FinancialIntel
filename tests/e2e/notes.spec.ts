@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { launch } from './app'
 import { records } from './files'
-import { splitOperation, closeDetails, ROW_DATE } from './forms'
+import { splitOperation, ROW_DATE } from './forms'
 
 /** Every operation file of the folder, parsed. */
 const operations = (dataDir: string) => records(dataDir, 'transactions')
@@ -62,7 +62,6 @@ test('Opis wydatku (1.11.0, D89): notatka na liście, opis części paragonu, wy
     await page.getByTestId('operations-search').fill('')
 
     // Sorted by the counterparty: hiding its column brings the newest first back (its header was the only sign).
-    await closeDetails(page)
     await page.getByTestId('operations-sort-counterparty').click()
     await expect(page.getByTestId('operations-sort-counterparty')).toHaveAttribute('aria-pressed', 'true')
     await page.getByTestId('operations-columns').click()
@@ -78,7 +77,6 @@ test('Opis wydatku (1.11.0, D89): notatka na liście, opis części paragonu, wy
     await expect(page.getByTestId('operation-row')).toHaveCount(1)
 
     // „Kolumny”: hidden ones leave the header and the rows, the date and the amount stay.
-    await closeDetails(page)
     await page.getByTestId('operations-columns').click()
     await page.getByTestId('operations-column-counterparty').check()
     await page.getByTestId('operations-column-note').uncheck()

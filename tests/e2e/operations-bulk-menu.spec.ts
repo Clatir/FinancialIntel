@@ -242,7 +242,7 @@ test('edycja, która wyprowadza zaznaczony wiersz poza filtr, nie rusza zaznacze
     await counterparty.press('Enter')
     await expect(page.getByTestId('operation-row')).toHaveCount(0)
     // Esc with nothing visible ticked leaves the hidden tick alone (and does not swallow the key).
-    await page.getByTestId('operations-sums').click({ position: { x: 10, y: 10 } })
+    await page.getByTestId('operations-sums').click()
     await page.keyboard.press('Escape')
     await counterparty.fill('Sklep Alfa')
     await counterparty.press('Enter')
