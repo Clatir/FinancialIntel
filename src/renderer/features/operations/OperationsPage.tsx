@@ -877,8 +877,9 @@ export function OperationsPage() {
           <OperationsMenu order={order} />
           {/* The one preview of the screen: the bar's, the menu's and the editor's title rule (T535 – nothing ticked) open it. */}
           <BulkPreviewHost />
-          {/* The list's area: below 1200 px the details lie over it, never over the figures and the filters (D149). */}
-          <div className="flex min-h-[200px] min-w-0 flex-1 flex-col max-[1200px]:relative" data-testid="operations-area">
+          {/* The list's area: below 1200 px the details lie over it, never over the figures and the filters (D149). With the
+              details open it keeps a height the editor can be worked in – in a short window the column scrolls further. */}
+          <div className={cx('flex min-h-[200px] min-w-0 flex-1 flex-col max-[1200px]:relative', showDetails && 'max-[1200px]:min-h-[440px]')} data-testid="operations-area">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel">
             <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line bg-panel px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
               <TickAll rows={rows} />

@@ -161,4 +161,35 @@ describe('ostatnia znana kopia (D149)', () => {
     await fs.writeFile(config.file, JSON.stringify({ lastBackups: [{ dir: '', mtimeMs: 1 }, null, { dir: A, mtimeMs: 'wczoraj' }] }))
     expect((await new ConfigStore(dir).load()).lastBackups).toEqual([])
   })
+
+  it('config.json nie do odczytu na starcie: po odczycie wpisy z pliku zostają, dla tego samego folderu wygrywa nowsza kopia', async () => {
+    const dir = await configDir()
+    // Unreadable (a folder stands for a file held by an antivirus).
+    await fs.mkdir(join(dir, 'config.json'))
+    const config = new ConfigStore(dir, 0, 60_000)
+    await config.load()
+    expect(config.loadFailed).toBeTruthy()
+    const seen = async (backups: string, ms: number) => config.update({ lastBackups: lastBackupsAfter(config.get().lastBackups ?? [], backups, ms, same)! })
+    await seen(A, 5000)
+    await seen(B, 300)
+    await seen(B, 400)
+    await fs.rm(join(dir, 'config.json'), { recursive: true })
+    const C = 'E:/Kopie'
+    await fs.writeFile(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        lastBackups: [
+          { dir: C, mtimeMs: 100 },
+          { dir: A, mtimeMs: 1000 },
+          { dir: B, mtimeMs: 900 }
+        ]
+      })
+    )
+    await config.load()
+    const byDir = (list: ReadonlyArray<{ dir: string; mtimeMs: number }>) => Object.fromEntries(list.map((b) => [b.dir, b.mtimeMs]))
+    // The other folder stays, this session's newer backup of A wins, the file's newer one of B is not taken back.
+    expect(config.get().lastBackups).toHaveLength(3)
+    expect(byDir(config.get().lastBackups!)).toEqual({ [A]: 5000, [B]: 900, [C]: 100 })
+    expect(byDir(JSON.parse(await fs.readFile(config.file, 'utf8')).lastBackups)).toEqual({ [A]: 5000, [B]: 900, [C]: 100 })
+  })
 })
