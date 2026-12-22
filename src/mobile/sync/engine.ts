@@ -626,15 +626,20 @@ export class SyncEngine {
     for (const id of folderDeletes) this.folders.delete(id)
     this.paths = new Map()
 
-    const moves: Array<[string, string]> = []
+    // The files of a folder renamed or moved (`folderMoves`) and the files moved themselves (`fileMoves`) – apart (TSY-1).
+    const folderMoves: Array<[string, string]> = []
+    const fileMoves: Array<[string, string]> = []
     for (const [id, old] of before) {
       if (!old || deletedFolders.includes(id)) continue
       const now = this.folderPath(id)
       if (now == null || now === old) continue
-      for (const rel of this.byId.values()) if (rel.startsWith(`${old}/`)) moves.push([rel, `${now}${rel.slice(old.length)}`])
+      for (const rel of this.byId.values()) if (rel.startsWith(`${old}/`)) folderMoves.push([rel, `${now}${rel.slice(old.length)}`])
     }
 
+    // Under a folder removed (`removals`), and the items removed there themselves – in the delta or missing from the whole list
+    // (`gone`), both by the paths from before the moves.
     const removals = new Set<string>()
+    const gone = new Set<string>()
     for (const prefix of removedPrefixes) for (const rel of this.byId.values()) if (rel.startsWith(`${prefix}/`)) removals.add(rel)
     const downloads: Array<{ item: DriveItem; rel: string }> = []
     const metaOnly: Array<{ rel: string; meta: RemoteMeta }> = []
@@ -646,7 +651,7 @@ export class SyncEngine {
       if (it.deleted) {
         removedIds.add(it.id)
         const rel = this.byId.get(it.id)
-        if (rel) removals.add(rel)
+        if (rel) gone.add(rel)
         continue
       }
       if (!it.file) continue
@@ -654,7 +659,7 @@ export class SyncEngine {
       if (rel == null) continue
       seen.add(it.id)
       const prev = this.byId.get(it.id)
-      if (prev && prev !== rel) moves.push([prev, rel])
+      if (prev && prev !== rel) fileMoves.push([prev, rel])
       if (!mirrored(rel)) continue
       const e = this.d.vfs.get(absOf(rel))
       if (e?.meta && e.meta.id === it.id && sameVersion(e.meta, it)) {
@@ -667,7 +672,7 @@ export class SyncEngine {
     if (full)
       for (const e of this.d.vfs.entriesUnder(MIRROR)) {
         const rel = relOf(e.path)
-        if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) removals.add(rel)
+        if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) gone.add(rel)
       }
 
     // The files OneDrive refused to give before: asked for again (the delta brings them only when they change).
@@ -697,15 +702,14 @@ export class SyncEngine {
     // A file replaced on OneDrive by a new item of the name: the old one stays until the new one's content is here (a record
     // never gone in between; a new one OneDrive refuses to give leaves the old one meanwhile).
     // The moves in one go, by their source (TSY-1): a file's own move in this delta goes over its folder's renaming (a file
-    // moved out of a renamed folder – never a twin left under the folder's new name), and the removals – found by the paths
-    // from before – go where the moves leave the files (a file removed in a renamed folder never stays under its new name).
-    const moveTo = new Map(moves)
-    for (const rel of [...removals]) {
-      const to = moveTo.get(rel)
-      if (to == null || to === rel) continue
-      removals.delete(rel)
-      removals.add(to)
-    }
+    // moved out of a renamed folder – never a twin left under the folder's new name). A file under a removed folder that moved
+    // out by itself lives on – not removed. An item removed itself goes where its folder's move leaves it (a file removed in a
+    // renamed folder never stays under the new name); a file under a removed folder is never followed to where a move takes
+    // it (moved out with its own folder – alive there).
+    const moveTo = new Map([...folderMoves, ...fileMoves])
+    const folderTo = new Map(folderMoves)
+    for (const [from] of fileMoves) removals.delete(from)
+    for (const rel of gone) removals.add(folderTo.get(rel) ?? rel)
     const replaced = new Set([...removals].filter((rel) => incoming.has(rel)))
     for (const rel of replaced) removals.delete(rel)
 

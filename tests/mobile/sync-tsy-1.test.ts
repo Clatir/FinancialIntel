@@ -75,3 +75,23 @@ it('TSY-1: plik przeniesiony do innego folderu w tej samej delcie co zmiana nazw
   expect(twins.map((e) => e.path)).toEqual([`${MIRROR}/${elsewhere}`])
   expect(local(renamed)).toBeNull()
 })
+
+it('TSY-1: plik w folderze przeniesionym z folderu usuniętego w tej samej delcie zostaje na telefonie pod nową ścieżką', async () => {
+  const { drive, engine, t, local } = await setup()
+  // transactions/2026/B/x.json – folder B in the year's folder.
+  const name = `2026-03-16_${t.id}.json`
+  drive.put(`${FOLDER}/transactions/2026/B/${name}`, serializeRecord('transactions', t))
+  drive.remove(`${FOLDER}/${recordRelPath('transactions', t)}`)
+  await engine.pull()
+  expect(local(`transactions/2026/B/${name}`)).not.toBeNull()
+
+  // In one interval: B moved out to transactions/2027/B, then transactions/2026 removed.
+  drive.rename(`${FOLDER}/transactions/2026/B`, `${FOLDER}/transactions/2027/B`)
+  drive.remove(`${FOLDER}/transactions/2026`)
+  expect(drive.files(FOLDER).filter((p) => p.includes(t.id))).toEqual([`transactions/2027/B/${name}`])
+
+  await engine.pull()
+  // The file lives on OneDrive under its folder's new place – so on the phone.
+  expect(local(`transactions/2027/B/${name}`)).not.toBeNull()
+  expect(local(`transactions/2026/B/${name}`)).toBeNull()
+})

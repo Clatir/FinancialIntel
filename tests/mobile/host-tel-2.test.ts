@@ -1,7 +1,8 @@
 // TEL-2 (correctness review 22.12.2026): zmiana z synchronizacji w trakcie `PhoneHost.open()` (magazyn jeszcze nieprzypisany) idzie prosto do lustra,
 // z pominięciem kolejki magazynu – plik dodany po listowaniu i plik zmieniony po odczycie zostają poza oknem na stałe.
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { PhoneHost, type KeyValue, type Notifications } from '../../src/mobile/host/host'
+import { DataStore, SettingsFileError } from '../../src/main/datastore/store'
 import { useVfs } from '../../src/mobile/node/fs'
 import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MIRROR } from '../../src/mobile/sync/engine'
@@ -75,4 +76,85 @@ it('TEL-2: zmiany pobrane w trakcie otwierania magazynu trafiają do okna (dodan
   // … and so must the window (Pulpit, Operacje).
   expect(amounts.get(added.id)).toBe(-25000)
   expect(amounts.get(a.id)).toBe(-2000)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+async function seeded() {
+  const vfs = new Vfs(new MemoryPersistence(), { synced: (p) => p.startsWith(`${MIRROR}/`) })
+  await vfs.load()
+  useVfs(vfs)
+  await vfs.mkdir(`${MIRROR}/transactions/2026`, { recursive: true })
+  await vfs.writeFile(`${MIRROR}/fi.json`, enc.encode(serializeRecord('fi', createDefaultSettings(CREATED))))
+  const host = new PhoneHost({ version: '1.26.0', kv: memoryKv(), notifications: notifications(), openUrl: async () => undefined })
+  return { vfs, host }
+}
+
+/** `DataStore.open` with its calls counted: the first fails (`failFirst`), the others wait for `release`. */
+function holdOpens(failFirst: boolean) {
+  const original = DataStore.prototype.open
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const state = { calls: 0 }
+  vi.spyOn(DataStore.prototype, 'open').mockImplementation(async function (this: DataStore, ...args: Parameters<DataStore['open']>) {
+    state.calls++
+    if (failFirst && state.calls === 1) throw new SettingsFileError('broken', 'Nie można wczytać fi.json: Uszkodzony JSON')
+    await gate
+    return original.apply(this, args)
+  })
+  return { state, release }
+}
+
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+it('TEL-2: po nieudanym otwarciu czekające otwarcia robią jedno nowe, a zmiana z synchronizacji czeka na nie (nie pisze obok magazynu)', async () => {
+  const { vfs, host } = await seeded()
+  const { state, release } = holdOpens(true)
+  const first = host.open().then(
+    () => 'ok',
+    () => 'failed'
+  )
+  const second = host.open()
+  const third = host.open()
+  const added = tx({ amount: -25000, date: '2026-12-21' })
+  let applied = false
+  const pulled = host
+    .applyExternal([recordRelPath('transactions', added)], () => vfs.writeFile(`${MIRROR}/${recordRelPath('transactions', added)}`, enc.encode(serializeRecord('transactions', added))))
+    .then(() => void (applied = true))
+  expect(await first).toBe('failed')
+  await settle()
+  // The next open is under way: the sync's file waits for it, never into the mirror behind its back.
+  expect(applied).toBe(false)
+  release()
+  const [a, b] = await Promise.all([second, third])
+  await pulled
+  // One data store for both waiting opens.
+  expect(state.calls).toBe(2)
+  expect(a.generation).not.toBe(b.generation)
+  await host.store!.idle()
+  const snap = await host.store!.snapshot()
+  expect(snap.records.transactions.map((e) => e.record.id)).toContain(added.id)
+  await host.close()
+})
+
+it('TEL-2: zamknięcie w trakcie otwierania czeka na nie, a otwarcie niczego nie zostawia (magazyn, puls obecności)', async () => {
+  const { host } = await seeded()
+  const { release } = holdOpens(false)
+  const opened = host.open().then(
+    () => 'ok',
+    (e: unknown) => (e instanceof Error ? e.message : String(e))
+  )
+  await settle()
+  let closed = false
+  const closing = host.close().then(() => void (closed = true))
+  await settle()
+  expect(closed).toBe(false)
+  release()
+  await closing
+  expect(await opened).toMatch(/zamknięty w trakcie wczytywania/)
+  expect(host.store).toBeNull()
 })
