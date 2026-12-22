@@ -163,6 +163,29 @@ describe('odczyt folderu ICTTJ (tylko payouts/ i forecasts/, nigdy zapis)', () =
     }
   })
 
+  it('DO.20: trzy wypłaty dopisane naraz – migawka z trzema przez obserwatora (nie odczyt co 30 s), także w trakcie odczytu i w nowym roku', async () => {
+    // The acceptance's 1-in-3 silence (98 s): the main process is not it – each way here gives the three within seconds.
+    for (const way of ['at-once', 'during-read', 'new-year'] as const) {
+      const root = await ictjFolder()
+      const seen: IctjSnapshot[] = []
+      const src = new IctjSource({ onSnapshot: (s) => seen.push(s), log: () => undefined })
+      try {
+        expect((await src.setDir(root)).entries).toHaveLength(3)
+        await new Promise((r) => setTimeout(r, 200))
+        const date = way === 'new-year' ? '2027-01-02' : '2026-10-21'
+        const ids = ['01KPAY00000000000000000D21', '01KPAY00000000000000000D22', '01KPAY00000000000000000D23']
+        for (const [i, id] of ids.entries()) {
+          if (way === 'during-read') void src.refresh()
+          await write(root, `payouts/${date.slice(0, 4)}/${date}_${id}.json`, payout(id, 'withdrawal', date, 300 + 100 * i, 'current'))
+        }
+        await expect.poll(() => seen.at(-1)?.entries.length, { timeout: 5000 }).toBe(6)
+        expect(seen.at(-1)!.entries.filter((e) => ids.includes(e.id)).map((e) => e.amount)).toEqual([30000, 40000, 50000])
+      } finally {
+        src.stop()
+      }
+    }
+  })
+
   it('wpis przeniesiony zmianą daty w dwóch plikach: jeden – nowszy, z ostrzeżeniem (B71)', async () => {
     const root = await ictjFolder()
     // ICTTJ moved W1 to another day; OneDrive brought the new file before deleting the old one.

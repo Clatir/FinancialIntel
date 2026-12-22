@@ -36,7 +36,8 @@ import { QuickEntry } from './quick'
 import { isZoomKey, patchMachinePrefs, zoomByKey, type MachinePrefs } from '@shared/machine'
 import { THEME_TOKENS } from '@shared/theme'
 import { windowBounds } from '@shared/bounds'
-import { warsawNow } from '@shared/calc/dates'
+import { inClockWindow, warsawNow } from '@shared/calc/dates'
+import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, releaseNotices, type QuietHours, type SystemNotice } from '@shared/systemNotice'
 import { IctjSource } from './ictj/source'
 import { BankFiles } from './bankFiles'
 import { findIctjExe, suggestIctjDir } from './ictj/locate'
@@ -98,6 +99,11 @@ let ictj: IctjSource | null = null
 let bankFiles: BankFiles | null = null
 /** Notifications shown and not closed yet (a dropped reference loses its click). */
 const notifications = new Set<Notification>()
+/** The main process's own notifications waiting for the quiet hours' end (SY.16, T900): one per tag, the newest. */
+let heldNotices = new Map<string, SystemNotice>()
+let heldCheck: NodeJS.Timeout | null = null
+/** How often a waiting notification looks at the clock (the computer woken up looks at once – `resume`). */
+const HELD_CHECK_MS = 60_000
 /** The app really quits (from the tray, an update, the system): closing the window then closes it, not hides it. */
 let quitting = false
 /** The main window is closing (its last writes on the way): no rescans start meanwhile (B43). */
@@ -327,7 +333,7 @@ function createUpdater(): Updater {
       const v = state.phase === 'ready' ? state.release?.version : undefined
       if (v && v !== readyNoticed && inTray) {
         readyNoticed = v
-        systemNotify('Aktualizacja czeka', `Wersja ${v} jest pobrana – zainstaluje się po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.`, 'update')
+        appNotify('Aktualizacja czeka', `Wersja ${v} jest pobrana – zainstaluje się po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.`, 'update')
       }
     }
   })
@@ -489,6 +495,10 @@ function backupSucceeded(): void {
 async function noticeStaleBackups(s: DataStore): Promise<void> {
   const today = new Date().toISOString().slice(0, 10)
   if (backupNoticeDay === today) return
+  // Within the quiet hours not said, nor counted as said (SY.16, T900): the first check after them (every hour, on waking)
+  // says it with the age of then – and nothing, when a backup came meanwhile (the drive plugged in again).
+  const quiet = quietHoursNow()
+  if (inClockWindow(warsawNow().time, quiet.from, quiet.to)) return
   const files = (await listBackups(s.backupsDir).catch(() => [])).filter((f) => f.kind !== 'pre-migration')
   const newest = files.length ? Math.max(...files.map((f) => f.mtimeMs)) : null
   const days = newest == null ? null : Math.floor((Date.now() - newest) / 86_400_000)
@@ -497,7 +507,7 @@ async function noticeStaleBackups(s: DataStore): Promise<void> {
   backupNoticeDay = today
   // The cause the last failure had: a data file not read (OneDrive) is no folder of backups away.
   const cause = backupFailure?.file ? `nie można odczytać pliku ${backupFailure.file} (OneDrive jeszcze go nie pobrał?)` : 'folder kopii jest niedostępny'
-  systemNotify('Kopie zapasowe nie powstają', `${days == null ? `Kopie dzienne nie powstają od ${Math.floor(failingDays)} dni` : `Ostatnia kopia: ${days} dni temu`} – ${cause}. Ustawienia → Folder i kopie.`, 'backups')
+  appNotify('Kopie zapasowe nie powstają', `${days == null ? `Kopie dzienne nie powstają od ${Math.floor(failingDays)} dni` : `Ostatnia kopia: ${days} dni temu`} – ${cause}. Ustawienia → Folder i kopie.`, 'backups')
 }
 
 /** The longest quitting waits for the writes already queued (B43). */
@@ -1425,10 +1435,14 @@ function registerIpc(): void {
   handle('notify', (n: { title?: unknown; body?: unknown; tag?: unknown; silent?: unknown }) => systemNotify(String(n?.title ?? APP_TITLE), String(n?.body ?? ''), String(n?.tag ?? ''), n?.silent === true))
 }
 
-/** A system notification; its click shows the window on what it is about (`tag`, the window's `openTag`). */
+/**
+ * A system notification; its click shows the window on what it is about (`tag`, the window's `openTag`). Shown at once –
+ * the window's channel `notify` (the window keeps the quiet hours itself) and `releaseHeld`; the main process's own go
+ * through `appNotify`. The text cut between words (T901).
+ */
 function systemNotify(title: string, body: string, tag: string, silent = false): void {
   if (!Notification.isSupported()) return
-  const note = new Notification({ title: title.slice(0, 120), body: body.slice(0, 500), silent })
+  const note = new Notification({ title: clipText(title, NOTICE_TITLE_MAX), body: clipText(body, NOTICE_BODY_MAX), silent })
   note.on('click', () => {
     showMainWindow()
     mainWindow?.webContents.send('fi:notificationClick', tag)
@@ -1436,6 +1450,38 @@ function systemNotify(title: string, body: string, tag: string, silent = false):
   note.on('close', () => notifications.delete(note))
   notifications.add(note)
   note.show()
+}
+
+/** The quiet hours of the open folder (fi.json `settings.orders.quietHours`); no folder open – 23:00–05:00. */
+function quietHoursNow(): QuietHours {
+  return store?.fi?.settings.orders.quietHours ?? DEFAULT_QUIET_HOURS
+}
+
+/**
+ * A notification of the main process itself (SY.16, T900 – the backups, the update waiting): within the quiet hours it
+ * waits – one per tag, the newest text – and comes at the first check after them (`releaseHeld`).
+ */
+function appNotify(title: string, body: string, tag: string, silent = false): void {
+  releaseHeld({ title, body, tag, silent })
+}
+
+/**
+ * The waiting notifications shown once the quiet hours are over (with `fresh`, when one comes): looked at every minute
+ * while one waits, and when the computer wakes up (`resume` – the minute's timer does not run in sleep).
+ */
+function releaseHeld(fresh?: SystemNotice): void {
+  const quiet = quietHoursNow()
+  const r = releaseNotices(heldNotices, warsawNow().time, quiet, fresh)
+  heldNotices = r.held
+  if (fresh && heldNotices.has(fresh.tag)) log('info', `powiadomienie „${fresh.title}” czeka do końca ciszy nocnej (${quiet.to})`)
+  for (const n of r.show) systemNotify(n.title, n.body, n.tag, n.silent)
+  if (heldNotices.size && !heldCheck) {
+    heldCheck = setInterval(() => releaseHeld(), HELD_CHECK_MS)
+    heldCheck.unref?.()
+  } else if (!heldNotices.size && heldCheck) {
+    clearInterval(heldCheck)
+    heldCheck = null
+  }
 }
 
 /** Every window of the app: the main one, the quick entry, the detached panels. */
@@ -1882,6 +1928,8 @@ app.whenReady().then(async () => {
   // The daily backup also while the app lives in the tray (F2): every hour and after the computer slept.
   setInterval(dailyBackup, BACKUP_CHECK_MS).unref?.()
   powerMonitor.on('resume', dailyBackup)
+  // The main process's notifications waiting over the quiet hours (SY.16): a computer asleep at their end says them on waking.
+  powerMonitor.on('resume', () => releaseHeld())
   watchIdleAmounts()
   const u = updater
   void u.init().then(

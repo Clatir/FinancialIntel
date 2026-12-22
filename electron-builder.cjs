@@ -39,7 +39,9 @@ module.exports = {
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
     shortcutName: product,
-    deleteAppDataOnUninstall: false
+    deleteAppDataOnUninstall: false,
+    // The uninstaller's own step (SY.24): the start with Windows of this installation goes with it (never at an update).
+    include: 'resources/installer.nsh'
   },
   linux: { target: ['dir'], icon }
 }

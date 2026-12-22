@@ -1,10 +1,10 @@
 {
   "etap": "Paczka 1.27.0 – praca autonomiczna (21–22.12.2026)",
   "items": [
-    { "id": "P-1a", "opis": "SY.16: powiadomienia procesu głównego czekają do końca ciszy nocnej", "test": null, "passes": false },
-    { "id": "P-1b", "opis": "Treść powiadomienia ponad limit ucięta na słowie z „…”", "test": null, "passes": false },
-    { "id": "P-1c", "opis": "SY.24: odinstalowanie (nie aktualizacja) usuwa wpis autostartu tej instalacji", "test": null, "passes": false },
-    { "id": "P-1d", "opis": "DO.20: próba odtworzenia, poprawka tylko z przyczyną", "test": null, "passes": false },
+    { "id": "P-1a", "opis": "SY.16: powiadomienia procesu głównego czekają do końca ciszy nocnej", "test": null, "passes": true },
+    { "id": "P-1b", "opis": "Treść powiadomienia ponad limit ucięta na słowie z „…”", "test": null, "passes": true },
+    { "id": "P-1c", "opis": "SY.24: odinstalowanie (nie aktualizacja) usuwa wpis autostartu tej instalacji", "test": null, "passes": true },
+    { "id": "P-1d", "opis": "DO.20: próba odtworzenia, poprawka tylko z przyczyną", "test": null, "passes": true },
     { "id": "P-2a", "opis": "TEL-4: pola liczb na telefonie mieszczą wartość (Plan roku, Plan spłaty i inne)", "test": null, "passes": false },
     { "id": "P-2b", "opis": "Znacznik „domownik · do oddania” w jednej linii", "test": null, "passes": false },
     { "id": "P-2c", "opis": "PDF podsumowania: nazwy węzłów Sankeya całe", "test": null, "passes": false },
