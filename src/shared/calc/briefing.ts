@@ -600,13 +600,17 @@ export function spokenPln(grosze: number): string {
 
 /**
  * A line's text as read aloud (MO sp. 7): its amounts like the energy's („52 złote 50 groszy”, not „52,50 złotych”), a
- * hidden one „kwota ukryta”, no arrows.
+ * hidden one „kwota ukryta” – after a preposition or a verb in its case („o ukrytą kwotę”, „brakuje ukrytej kwoty”) –
+ * no arrows.
  */
 export function spokenText(text: string, mask: string): string {
+  const hidden = `${mask} zł`
+  // „Kwota ukryta” in the case the word before it asks for (T908); an arrow is read „na” and takes its case too.
+  const said = (before: string | undefined) => (!before ? 'kwota ukryta' : /^(o|na|za)$/i.test(before) ? 'ukrytą kwotę' : 'ukrytej kwoty')
   return text
-    .replaceAll(`${mask} zł`, 'kwota ukryta')
-    .replace(/([−-]?)(\d{1,3}(?:[   ]\d{3})*),(\d{2}) zł/g, (_m, sign: string, int: string, gr: string) => `${sign ? 'minus ' : ''}${spokenPln(Number(int.replace(/\D/g, '')) * 100 + Number(gr))}`)
     .replace(/\s*→\s*/g, ' na ')
+    .replace(new RegExp(`(^|[^\\p{L}])((o|na|za|z|od|do|bez|brakuje|zabraknie) )?${hidden.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'giu'), (_m, edge: string, lead: string | undefined, word: string | undefined) => `${edge}${lead ?? ''}${said(word)}`)
+    .replace(/([−-]?)(\d{1,3}(?:[   ]\d{3})*),(\d{2}) zł/g, (_m, sign: string, int: string, gr: string) => `${sign ? 'minus ' : ''}${spokenPln(Number(int.replace(/\D/g, '')) * 100 + Number(gr))}`)
 }
 
 export interface SpeechInput {

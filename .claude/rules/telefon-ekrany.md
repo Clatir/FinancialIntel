@@ -23,6 +23,9 @@ paths:
   jak RD `phone-no-keys.test.ts`.
 - Tekst ≥ 11 pt; zamiast blokady powiększenia (`maximum-scale=1` w `index.html` FI) rozmiar tekstu 100 / 115 / 130 %.
 - `min-w-0` na liniach statusu i dzieciach `flex` z tekstem (RD P-23 – bez niego wypychają ekran w bok).
+- Pole na telefonie ma czcionkę 16 px, a szerokości komputera są w px na 13 px: najmniejszą szerokość daje `data-field`
+  (ustawiają je `AmountField`, `NumberField`, `DateField`, `MonthField`, `TimeField`) w `phone.css`, w `em`; węższe
+  wcięcie pola – `--field-min`. Test: `expectFieldsWhole` (`tests/e2e-mobile/field-fit.ts`, T904).
 - Kwoty bez łamania: `whitespace-nowrap` / `[overflow-wrap:normal]` (RD T4814) – „1 050,00 zł” w jednej linii.
 - Akcje pieniężne (zaksięguj, dokuj, zwrot, „Cofnij”) odporne na dwuklik – niżej.
 

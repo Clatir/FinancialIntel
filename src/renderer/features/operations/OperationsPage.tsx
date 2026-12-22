@@ -398,8 +398,7 @@ function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock 
         <span className="flex min-w-0 items-center justify-end gap-1 overflow-hidden">
           {shownMarks.map((m) => (
             <Badge key={m} tone={m === 'impulse' || m === 'night' || m === 'pending' || m === 'anomaly' ? 'warn' : 'default'}>
-              {MARK_LABEL[m]}
-              {m === 'refundable' && repaid ? ` · ${MARK_LABEL[repaid]}` : ''}
+              {m === 'refundable' && repaid ? `${MARK_LABEL[m]} · ${MARK_LABEL[repaid]}` : MARK_LABEL[m]}
             </Badge>
           ))}
           {/* AP-48 (T493): the amount in its currency – information beside the złoty, the rate in the hint. */}

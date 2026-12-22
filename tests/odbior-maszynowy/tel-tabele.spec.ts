@@ -108,9 +108,8 @@ for (const mode of ['jasny', 'ciemny'] as const) {
     console.log(`TEL-4 ${mode} Plan roku: ${JSON.stringify(y)}`)
     const cut = await cutFields(page, 'year-plan')
     console.log(`TEL-4 ${mode} Plan roku – pola z uciętą kwotą: ${JSON.stringify(cut)}`)
-    // The defect found (TEL-4, NIE_PRZECHODZI): at 16 px (the phone's field font) „4 000,00” needs 71 px of a 62 px field
-    // (`min-w-[72px]`, YearPlan.tsx) – the state as it is; once fixed this line goes red and is to be turned around.
-    expect(cut.length, 'kwoty ≥ 1 000 zł ucięte w polach Planu roku (stan faktyczny)').toBeGreaterThan(0)
+    // TEL-4 (found NIE_PRZECHODZI, fixed – T904): no amount of the year plan is cut at the phone's 16 px.
+    expect(cut, 'kwoty ucięte w polach Planu roku').toEqual([])
     expect(y.pageWide).toBeLessThanOrEqual(390)
     expect(y.mainOver).toBe(false)
     expect(y.tables.length).toBeGreaterThan(0)
@@ -138,7 +137,9 @@ for (const mode of ['jasny', 'ciemny'] as const) {
     await page.waitForTimeout(300)
     const p = await facts(page, 'radar-payoff')
     console.log(`TEL-4 ${mode} Plan spłaty: ${JSON.stringify(p)}`)
-    console.log(`TEL-4 ${mode} Plan spłaty – pola z uciętą kwotą: ${JSON.stringify(await cutFields(page, 'radar-payoff'))}`)
+    const cutPayoff = await cutFields(page, 'radar-payoff')
+    console.log(`TEL-4 ${mode} Plan spłaty – pola z uciętą kwotą: ${JSON.stringify(cutPayoff)}`)
+    expect(cutPayoff, 'pola ucięte w Planie spłaty').toEqual([])
     expect(p.pageWide).toBeLessThanOrEqual(390)
     expect(p.mainOver).toBe(false)
     for (const t of p.tables) expect(t.right).toBeLessThanOrEqual(390)

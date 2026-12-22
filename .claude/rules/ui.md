@@ -67,6 +67,7 @@ paths:
   w `useEffect` dawał pętlę). Nowa globalna część – nowy wpis i granica (`g6-2-window-wiring.test.ts`).
 - Długie listy po 100 (`ShowMore`), wiersze w `memo`; okna przez `Modal` (portal ze stosem, Esc zamyka wierzchnie).
   Fokus uwięziony w oknie i wraca po zamknięciu (`useFocusTrap`, T442) – własna nakładka (paleta, F1) też go używa.
+- `Badge` nigdy nie łamie linii (brak miejsca – „…”, całość w `title`); znacznik będący zdaniem – `wrap` (T905).
 - Usunięcia i zmiany zbiorcze z „Cofnij”; przy ważnych rekordach `HistoryButton`.
 - **Zmiany grupowe Operacji (D105, T532–T534):** jedyny zbiór zaznaczonych to `ticked` (`rangeSelect.ts` – czyste przejścia
   Ctrl / Shift / strzałki; kotwica `tickAnchor` czyszczona z filtrem). Nowa zmiana zbiorcza = wariant `BulkChange`

@@ -203,8 +203,8 @@ export function DuplicatesPanel() {
                 {g.differs && <span className="text-dim">{DIFFERS[g.differs]}</span>}
                 {g.conflict && <Badge tone="warn">inna decyzja w kopii</Badge>}
                 {/* The same row on two accounts of no sure bank account (I1-2, D112 Q5): maybe two people's purchases. */}
-                {g.accountUnsure && <Badge tone="warn">do sprawdzenia – ten sam wiersz na dwóch kontach bez znanego numeru rachunku; zaznacz, jeśli to ta sama operacja</Badge>}
-                {g.ask && !g.conflict && !g.accountUnsure && <Badge tone="warn">możliwy duplikat – zaznacz, jeśli to ta sama operacja</Badge>}
+                {g.accountUnsure && <Badge tone="warn" wrap>do sprawdzenia – ten sam wiersz na dwóch kontach bez znanego numeru rachunku; zaznacz, jeśli to ta sama operacja</Badge>}
+                {g.ask && !g.conflict && !g.accountUnsure && <Badge tone="warn" wrap>możliwy duplikat – zaznacz, jeśli to ta sama operacja</Badge>}
                 {blockedOf(g) && <span className="text-warn">{blockedOf(g)}</span>}
                 <span className="flex-1" />
                 <button type="button" className="text-[12px] text-muted hover:text-fg-strong hover:underline" disabled={readOnly} onClick={() => dismiss(g)} data-testid="duplicate-dismiss">

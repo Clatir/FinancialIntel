@@ -35,6 +35,7 @@ export const GLOSSARY = [
   { term: 'Bieżące', meaning: 'Pula wypłaty z ICTTJ na bieżące potrzeby; dzieli się w zwykłej kolejności (bufor, fundusz awaryjny, cele).' },
   { term: 'Tempo wydatków', meaning: 'Wydane w stosunku do części miesiąca, która minęła: szybciej – wydajesz za prędko; wolniej – masz zapas.' },
   { term: 'Kiedy wydajesz najwięcej', meaning: 'Godzina tygodnia, w której wydajesz najwięcej (mapa dni i godzin w Analizach).' },
+  { term: 'Spadek od szczytu', meaning: 'O ile majątek na kontach jest poniżej swojego najwyższego dotąd poziomu; w Analizach także największy taki spadek na krzywej majątku.' },
   { term: 'Nowy szczyt', meaning: 'Majątek przebił ostatni szczyt albo dołek zgodnie z trendem – trend trwa.' },
   { term: 'Zmiana kierunku', meaning: 'Pierwsze przebicie przeciw trendowi majątku – możliwa zmiana kierunku.' },
   { term: 'Plan a wykonanie', meaning: 'Różnica między planem a faktem w kopercie (+ zostało, − ponad plan).' },
