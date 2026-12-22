@@ -892,17 +892,25 @@ export function QuickApp() {
           {d.kind !== 'income' && lines.length > 1 && (
             <div className="flex flex-col gap-1 border-l-2 border-line-strong pl-2" data-testid="quick-lines">
               {lines.map((l, i) => (
-                <div key={i} className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-1.5">
+                <div
+                  key={i}
+                  // The phone (przegląd R2 P-2): the amount's track as wide as its field (`--amount-track`, `phone.css`), the category
+                  // beside it, who pays on a line of its own – three columns at 130 % left the category a few px.
+                  className={cx('grid items-center gap-1.5', compact ? 'grid-cols-[var(--amount-track,114px)_minmax(0,1fr)]' : 'grid-cols-[92px_minmax(0,1fr)_auto]')}
+                  data-testid="quick-line"
+                >
                   <AmountField value={l.amount} onChange={(v) => setLines(lines.map((x, j) => (j === i ? { ...x, amount: v ?? 0 } : x)))} aria-label={`Część ${i + 1}`} />
                   <CategoryPick data={data} value={l.categoryId} onChange={(categoryId) => setLines(lines.map((x, j) => (j === i ? { ...x, categoryId } : x)))} />
-                  <MemberPick
-                    data={data}
-                    compact
-                    none="ja"
-                    value={l.refundable ? l.memberId : null}
-                    onChange={(memberId) => setLines(lines.map((x, j) => (j === i ? { ...x, refundable: !!memberId, memberId } : x)))}
-                    testId="quick-line-financer"
-                  />
+                  <div className={compact ? 'col-span-full' : 'contents'}>
+                    <MemberPick
+                      data={data}
+                      compact
+                      none="ja"
+                      value={l.refundable ? l.memberId : null}
+                      onChange={(memberId) => setLines(lines.map((x, j) => (j === i ? { ...x, refundable: !!memberId, memberId } : x)))}
+                      testId="quick-line-financer"
+                    />
+                  </div>
                 </div>
               ))}
               <div className="flex items-center gap-2 text-[12px]">

@@ -153,6 +153,37 @@ html[data-phone] :is(input, select, textarea) {
   font-size: 16px;
   max-width: 100%;
 }
+/*
+ * The computer's widths are px for 13 px text: at 16 px a field takes at least the room of the longest usual value of its
+ * kind, in its own font (`em` – TEL-4; `ch` would be too narrow: it measures the proportional „0”, the figures are tabular). `data-field` is set by the field components; 22px = padding and border of `.input`.
+ * A field with less padding says its own room in `--field-min`.
+ */
+/*
+ * A grid track that holds an amount field (the split lines – `OperationEditor`, `QuickApp`): the field's minimum below in
+ * px – a phone's field is always 16 px, 5.75 × 16 + 22. A fixed track narrower than the field let it spill under the
+ * next column (the category over its last figures). The computer keeps its own track (`var(--amount-track, 96px)`).
+ */
+html[data-phone] {
+  --amount-track: calc(5.75 * 16px + 22px);
+}
+html[data-phone] input[data-field='amount'] {
+  min-width: var(--field-min, calc(5.75em + 22px));
+}
+html[data-phone] input[data-field='number'] {
+  min-width: calc(3.75em + 22px);
+}
+html[data-phone] input[data-field='whole'] {
+  min-width: calc(2em + 22px);
+}
+html[data-phone] input[data-field='date'] {
+  min-width: calc(6em + 22px);
+}
+html[data-phone] input[data-field='month'] {
+  min-width: calc(8.5em + 22px);
+}
+html[data-phone] input[data-field='time'] {
+  min-width: calc(3em + 22px);
+}
 /* Amounts stay in one piece (a figure never breaks into two lines). */
 html[data-phone] .num {
   overflow-wrap: normal;

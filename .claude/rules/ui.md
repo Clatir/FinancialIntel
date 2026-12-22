@@ -67,6 +67,7 @@ paths:
   w `useEffect` dawał pętlę). Nowa globalna część – nowy wpis i granica (`g6-2-window-wiring.test.ts`).
 - Długie listy po 100 (`ShowMore`), wiersze w `memo`; okna przez `Modal` (portal ze stosem, Esc zamyka wierzchnie).
   Fokus uwięziony w oknie i wraca po zamknięciu (`useFocusTrap`, T442) – własna nakładka (paleta, F1) też go używa.
+- `Badge` nigdy nie łamie linii (brak miejsca – „…”, całość w `title`); znacznik będący zdaniem – `wrap` (T905).
 - Usunięcia i zmiany zbiorcze z „Cofnij”; przy ważnych rekordach `HistoryButton`.
 - **Zmiany grupowe Operacji (D105, T532–T534):** jedyny zbiór zaznaczonych to `ticked` (`rangeSelect.ts` – czyste przejścia
   Ctrl / Shift / strzałki; kotwica `tickAnchor` czyszczona z filtrem). Nowa zmiana zbiorcza = wariant `BulkChange`
@@ -98,6 +99,8 @@ paths:
   meldunki, Ctrl+K paleta, Alt+← / → wstecz / dalej, Ctrl+Plus / Minus / Shift+0 rozmiar; ściągawka F1. Format skrótu
   w menu, palecie, pasku i F1 – tylko `components/shortcuts.ts` (`KEYS`, `pageKeys`; T537). W edytorze operacji
   Ctrl+Enter zapisuje i zaczyna nowy wpis (UX-73) – wyjście z pola zapisuje i zostawia wpis otwarty.
+- Pliki z problemami (21.12.2026): baner, licznik „Synchronizacja” i Powiadomienia liczą błędy tylko przez
+  `fileErrorCount` (`app/syncNotices.ts`) – plik nieczytelny teraz (`unreadable`) to osobny łagodny baner, nie błąd.
 - Toasty (T537): czas domyślny `toastMs` (długość tekstu, błąd dłużej), mysz nad toastem go wstrzymuje; podane `ms` to
   minimum. Kilka toastów z „Cofnij” naraz – E2E szuka właściwego po tekście (`getByTestId('toast').filter(…)`).
 - Zakładki pamiętane na komputerze (`localStorage` z `try/catch`): grupy Ustawień – `settings/settingsNav.ts`

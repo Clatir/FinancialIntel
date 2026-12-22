@@ -38,10 +38,10 @@ Uzupełnia skill `profil-decyzji` (wspólny dla RD, FI i ICTTJ; D121).
 | Obszar | Decyzje (b) | Zmienione | Stan |
 |---|---|---|---|
 | Operacje, import, rozpoznanie | 0 | 0 | (b), zmiana zapisanych – strefa FI |
-| Ekrany i nawigacja komputera | 0 | 0 | (b), warianty – strefa 4 |
-| Telefon | 0 | 0 | (b) |
-| Wykresy i analizy | 0 | 0 | (b) |
-| Synchronizacja i folder danych | 0 | 0 | (b), trudne do cofnięcia – strefa 10 |
+| Ekrany i nawigacja komputera | 3 (D127, D129, D131) | 0 | (b), warianty – strefa 4 |
+| Telefon | 2 (D124, D130) | 0 | (b) |
+| Wykresy i analizy | 1 (D128) | 0 | (b) |
+| Synchronizacja i folder danych | 3 (D123, D125, D126) | 0 | (b), trudne do cofnięcia – strefa 10 |
 | Silnik pieniędzy | – | – | pytaj (strefa FI) |
 
-Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników.
+Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników. Grupa 1: paczka 1.27.0 (22.12.2026).

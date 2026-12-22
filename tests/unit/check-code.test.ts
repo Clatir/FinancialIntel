@@ -2,11 +2,11 @@
 // expression with a lookbehind (iOS 16.4) or the flag `v` (iOS 17) – in the sources and in the built web app of the phone
 // (`out/mobile`, the libraries too). One such literal makes the whole module a SyntaxError: the phone's app is a white screen.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { checkPhoneBundle, checkPhoneSyntax, checkTree } from '../../scripts/check-code.mjs'
+import { checkCaseClash, checkPhoneBundle, checkPhoneSyntax, checkTree } from '../../scripts/check-code.mjs'
 
 const SCRIPT = join(process.cwd(), 'scripts', 'check-code.mjs')
 let root = ''
@@ -98,6 +98,44 @@ describe('checkTree', () => {
     const dir = tree({ 'src/mobile/c.ts': 'export const C = /a/g' })
     expect(checkTree(dir).problems).toEqual([])
     expect(checkTree(dir, { requireMobile: true }).problems).toEqual([expect.stringContaining('out/mobile')])
+  })
+})
+
+// adapted from RD scripts/check-code.mjs @ d6cecc37 (T5533 there: `TileFit.tsx` beside `tileFit.ts` broke the Windows and iPhone builds)
+describe('checkCaseClash – nazwy różne tylko wielkością liter', () => {
+  it('one folder, the same name ignoring case and extension: a problem naming both; another name or folder – none', () => {
+    expect(checkCaseClash(['src/a/TileFit.tsx', 'src/a/tileFit.ts'])).toEqual([expect.stringMatching(/^src\/a\/TileFit\.tsx i src\/a\/tileFit\.ts różnią się tylko wielkością liter/)])
+    expect(checkCaseClash(['src/a/TileFit.tsx', 'src/a/tileFitRules.ts', 'src/b/tileFit.ts'])).toEqual([])
+    // A folder of another case is the same folder there too.
+    expect(checkCaseClash(['tests/Unit/x.test.ts', 'tests/unit/X.test.ts'])).toHaveLength(1)
+    expect(checkCaseClash(['src/a/env.d.ts', 'src/a/env.ts', 'src/a/same.ts', 'src/a/same.ts'])).toEqual([])
+  })
+
+  /** Two files whose names differ only in case can live side by side here (Linux) – not on NTFS (the Windows job of the tests). */
+  const caseSensitive = (() => {
+    const dir = mkdtempSync(join(tmpdir(), 'fi-case-'))
+    writeFileSync(join(dir, 'a'), '')
+    const sensitive = !existsSync(join(dir, 'A'))
+    rmSync(dir, { recursive: true, force: true })
+    return sensitive
+  })()
+
+  it.skipIf(!caseSensitive)('checkTree: src, tests and scripts (also .cjs) – a clash in each is found', () => {
+    const dir = tree({
+      'src/renderer/TileFit.tsx': 'export const T = 1',
+      'src/renderer/tileFit.ts': 'export const t = 1',
+      'tests/unit/Rules.test.ts': '',
+      'tests/unit/rules.test.ts': '',
+      'scripts/Build.cjs': '',
+      'scripts/build.mjs': '',
+      'src/mobile/phone.css': '',
+      'src/mobile/Phone.ts': ''
+    })
+    const { problems } = checkTree(dir)
+    expect(problems).toHaveLength(3)
+    expect(problems.join('\n')).toMatch(/src\/renderer\/TileFit\.tsx i src\/renderer\/tileFit\.ts/)
+    expect(problems.join('\n')).toMatch(/tests\/unit\/Rules\.test\.ts i tests\/unit\/rules\.test\.ts/)
+    expect(problems.join('\n')).toMatch(/scripts\/Build\.cjs i scripts\/build\.mjs/)
   })
 })
 

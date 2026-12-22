@@ -24,10 +24,10 @@ import {
   type FileKind
 } from '@shared/paths'
 import { sameContentAs } from '@shared/merge'
-import { CONFLICT_CHANGED_TEXT } from '@shared/conflicts'
+import { CONFLICT_CHANGED_TEXT, copyKeptText, keepOriginalRefusal } from '@shared/conflicts'
 import { SCHEMAS, parseRecordObject, parseRecordText, serializeRecord, type AnyRecord, type RecordTypes } from '@shared/records'
 import { SCHEMA_VERSION, type SettingsFile } from '@shared/schema'
-import { atomicFailure, dataRootOf, mkdirWithin, pathExists, removeFile, sha1, withRetry, writeFileAtomic } from './atomic'
+import { READ_RETRYABLE, atomicFailure, dataRootOf, mkdirWithin, pathExists, readFileRetry, removeFile, sha1, withRetry, writeFileAtomic } from './atomic'
 import { mapLimit, walkFiles } from './fsutil'
 import { ReadTracker, type LoadProgress, type LoadStats } from './progress'
 import { HISTORY_DIR, historyCollectionOf, historyIdOf, historyKindOf, historyReasonOf, RecordHistory } from './history'
@@ -389,16 +389,26 @@ function stamp(iso: string): string {
   return iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
 }
 
-/** A file's stat and content through one open (W24); null = not a file. */
-async function readWithStat(abs: string): Promise<{ st: { mtimeMs: number; size: number; mode?: number }; buf: Buffer } | null> {
-  const fh = await withRetry(() => fs.open(abs, 'r'))
-  try {
-    const st = await fh.stat()
-    if (!st.isFile()) return null
-    return { st, buf: await fh.readFile() }
-  } finally {
-    await fh.close()
-  }
+/**
+ * A file's stat and content through one open (W24); null = not a file. The open and the read retried together – a failed
+ * read never goes on from where the handle stopped – on `retryable` (none given: the errors of a lock; `READ_RETRYABLE`:
+ * also those of a cloud file not downloaded yet, OneDrive answering with UNKNOWN or EIO).
+ */
+async function readWithStat(abs: string, retryable?: ReadonlySet<string>, tries = 8): Promise<{ st: { mtimeMs: number; size: number; mode?: number }; buf: Buffer } | null> {
+  return withRetry(
+    async () => {
+      const fh = await fs.open(abs, 'r')
+      try {
+        const st = await fh.stat()
+        if (!st.isFile()) return null
+        return { st, buf: await fh.readFile() }
+      } finally {
+        await fh.close()
+      }
+    },
+    tries,
+    retryable
+  )
 }
 
 /**
@@ -411,6 +421,15 @@ function unavailableText(rel: string, waits: string): string {
 
 /** The file is not there (any more): nothing of it to keep. */
 const gone = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')
+
+// adapted from ICTTJ src/main/datastore/store.ts @ 41900ac
+/**
+ * A file this store reads: a JSON file of a collection's directory or of the folder's root (a record, its conflict copy,
+ * an unknown JSON file). Any other – desktop.ini that OneDrive and Explorer put in folders, Thumbs.db, a note – is never
+ * read: a read would make OneDrive download it, and one that cannot be read (only online, held) would be a problem
+ * nobody could clear.
+ */
+const isStoreFile = (rel: string): boolean => rel.toLowerCase().endsWith('.json') && kindOfDir(rel) !== null
 
 /**
  * A file time another version of the file may share (review R2 of G2-1, T630): whole hundredths of a second – FAT and
@@ -477,6 +496,10 @@ export class DataStore {
   private removedOutside = new Set<string>()
   /** Paths whose last read failed (B42) – a write's check of them costs nothing when there are none. */
   private unreadable = new Set<string>()
+  /** Known files whose last stat failed (not gone) – kept as they were read; the next look tries once (`loadFile`). */
+  private statFailed = new Set<string>()
+  /** Known records whose changed content could not be read at the last look: within a scan one try next time (review R3). */
+  private readFailed = new Set<string>()
   /**
    * Old files of records moved by a date change whose removal failed (D-6) – by path: the state the write started from
    * and the hash of the file's content as it was on the disk then (a version from outside kept – a copy, the history).
@@ -800,10 +823,11 @@ export class DataStore {
       if (temps && rel.includes('.tmp-')) temps.push(rel)
       return true
     }
-    // One by one: spreading a list of 125k+ names into `push` overflows the call stack (B50).
-    for (const c of COLLECTIONS) for (const rel of await walkFiles(this.root, join(this.root, c), skip, { signal, onFile })) rels.push(rel)
+    // One by one: spreading a list of 125k+ names into `push` overflows the call stack (B50). Only the files this store
+    // reads (`isStoreFile`): desktop.ini or a note is never stat-ed, read nor counted.
+    for (const c of COLLECTIONS) for (const rel of await walkFiles(this.root, join(this.root, c), skip, { signal, onFile })) if (isStoreFile(rel)) rels.push(rel)
     const rootEntries = await fs.readdir(this.root, { withFileTypes: true })
-    for (const e of rootEntries) if (e.isFile() && !skip(e.name) && e.name.toLowerCase().endsWith('.json')) rels.push(e.name)
+    for (const e of rootEntries) if (e.isFile() && !skip(e.name) && isStoreFile(e.name)) rels.push(e.name)
     return rels
   }
 
@@ -822,7 +846,7 @@ export class DataStore {
         tracker.start(rel)
         try {
           if (delay) await new Promise((r) => setTimeout(r, delay))
-          return await this.loadFile(rel)
+          return await this.loadFile(rel, true)
         } finally {
           tracker.end(rel)
         }
@@ -836,18 +860,40 @@ export class DataStore {
     return { listMs: Math.round(t1 - t0), readMs: Math.round(performance.now() - t1) }
   }
 
-  private async loadFile(rel: string): Promise<FileState | null> {
+  /**
+   * A file read into its state. `scan` – a read of the folder (an open, a refresh: `scanAll`, `rescanAll`, `rescanPaths`):
+   * a lock retried as ever, a cloud file's error (UNKNOWN, EIO…) tried once – offline, thousands of files only online must
+   * not each hold up an open or every refresh (review R1, R2 – T870); the next refresh reads such a file again. Any other
+   * caller (one file a write or a decision needs) retries those errors too (`READ_RETRYABLE`). Within a scan fi.json is
+   * still read with them (one cloud error on it would fail the whole open – review R3), and a file whose last look failed
+   * (`statFailed`, `readError`) gets one try (a file stuck on a lock never holds up every scan – review R3, as ICTTJ).
+   */
+  private async loadFile(rel: string, scan = false): Promise<FileState | null> {
+    // Only a file of the data (`isStoreFile`, from any caller – a watcher's path too): any other is nothing to this store.
+    if (!isStoreFile(rel)) return null
     const abs = join(this.root, ...rel.split('/'))
     const prev = this.files.get(rel)
+    const codes = scan && rel !== SETTINGS_FILE ? undefined : READ_RETRYABLE
     let st: { mtimeMs: number; size: number; mode?: number }
     let buf: Buffer
     if (prev && !prev.readError) {
       // Known: read again only when its stat says it changed.
       let now
       try {
-        now = await fs.stat(abs)
-      } catch {
-        return null
+        // adapted from ICTTJ src/main/datastore/store.ts @ ad7c282 / 41900ac (failed before: one try – many such files
+        // must not hold up every refresh)
+        now = await withRetry(() => fs.stat(abs), scan && this.statFailed.has(rel) ? 1 : 8, codes)
+        this.statFailed.delete(rel)
+      } catch (e) {
+        // Gone (ENOENT, ENOTDIR): no file. Any other error – OneDrive replacing it with another computer's version, a file
+        // „delete pending”, an antivirus, a cloud file's error (UNKNOWN) – is a file there that cannot be looked at now:
+        // it stays as it was (its record in the lists and the budget), looked at again next time – never taken for removed.
+        if (gone(e)) {
+          this.statFailed.delete(rel)
+          return null
+        }
+        this.statFailed.add(rel)
+        return prev
       }
       if (!now.isFile()) return null
       const ro = isOsReadOnly(now)
@@ -856,8 +902,10 @@ export class DataStore {
       if (sameStat && !coarseTime(now.mtimeMs)) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
       st = now
       try {
-        buf = await withRetry(() => fs.readFile(abs))
+        buf = await withRetry(() => fs.readFile(abs), scan && this.readFailed.has(rel) ? 1 : 8, codes)
+        this.readFailed.delete(rel)
       } catch (e) {
+        if (!gone(e)) this.readFailed.add(rel)
         // A record read before stays as it was (read again next time – its stamps differ); else a problem read again later.
         // The same stat read again only for its coarse time: nothing known changed – it stays as it was too.
         if (prev.status === 'record' || sameStat) return Boolean(prev.osReadOnly) === ro ? prev : { ...prev, osReadOnly: ro }
@@ -866,7 +914,7 @@ export class DataStore {
     } else {
       // Nothing to compare with (an open, a new file): one open for the stat and the content (W24).
       try {
-        const read = await readWithStat(abs)
+        const read = await readWithStat(abs, codes, scan && prev?.readError ? 1 : 8)
         if (!read) return null
         ;({ st, buf } = read)
       } catch (e) {
@@ -889,12 +937,12 @@ export class DataStore {
     const conflict = detectConflictName(rel)
     if (conflict) {
       const parsed = this.parseState(rel, conflict.kind, text, hash, st)
-      return { ...parsed, status: 'copy', conflict, problemKind: null }
+      // A copy a newer version wrote that this one cannot read keeps 'too-new' (no record, `readOnly`): nothing is decided
+      // on it here (B45) – unlike a broken copy, never binned by „Zachowaj” of its original (`resolveOne`).
+      return { ...parsed, status: 'copy', conflict, problemKind: parsed.problemKind === 'too-new' ? 'too-new' : null }
     }
-    if (rel.toLowerCase().endsWith('.json') && kindOfDir(rel)) {
-      return this.problemState(rel, st, hash, 'unknown-file', 'Nieznany plik JSON (nazwa nie pasuje do układu folderu danych).')
-    }
-    return null
+    // A JSON file of the data (`isStoreFile`) that is neither a record nor a copy of one.
+    return this.problemState(rel, st, hash, 'unknown-file', 'Nieznany plik JSON (nazwa nie pasuje do układu folderu danych).')
   }
 
   /** A file that could not be read (B42): a problem read again next time. */
@@ -1209,8 +1257,9 @@ export class DataStore {
       error: s.error,
       updatedAt: (s.record as { updatedAt?: string } | null)?.updatedAt ?? null,
       mtimeMs: s.mtimeMs,
-      // A record read in a newer format (a problem is `readOnly` too – it has no record): the card decides nothing on it.
-      ...(s.readOnly && s.record != null ? { readOnly: true } : {})
+      // Written by a newer version (B45): a record read in a newer format, or a copy that does not fit this version's
+      // schema at all ('too-new' – a broken file is `readOnly` too, but no newer one): the card decides nothing on it.
+      ...((s.readOnly && s.record != null) || s.problemKind === 'too-new' ? { readOnly: true } : {})
     }
   }
 
@@ -1406,7 +1455,7 @@ export class DataStore {
       else if (coarseTime(st.mtimeMs) && Math.abs(nowMs - st.mtimeMs) < COARSE_RECHECK_MS) check.push(rel)
     }
     for (const rel of this.files.keys()) if (!seen.has(rel)) check.push(rel)
-    const states = await mapLimit(check, READ_CONCURRENCY, (rel) => this.loadFile(rel))
+    const states = await mapLimit(check, READ_CONCURRENCY, (rel) => this.loadFile(rel, true))
     check.forEach((rel, i) => this.put(rel, states[i] ?? null))
   }
 
@@ -1435,7 +1484,10 @@ export class DataStore {
       else if (!(await this.changedInDir(rel, rels, deep))) return false
     }
     const list = [...rels]
-    const states = await mapLimit(list, READ_CONCURRENCY, (rel) => this.loadFile(rel))
+    // A few files the watcher reported (another computer's save OneDrive is still bringing – ICTTJ K2): read as single
+    // files, a cloud error retried; a mass of them (a folder synced at once) – as a scan (review R3 – T870).
+    const asScan = list.length > READ_CONCURRENCY
+    const states = await mapLimit(list, READ_CONCURRENCY, (rel) => this.loadFile(rel, asScan))
     const gone: FileState[] = []
     list.forEach((rel, i) => {
       const old = this.put(rel, states[i] ?? null)
@@ -1640,7 +1692,7 @@ export class DataStore {
   /** A read (with the retries) of a file about to be replaced or deleted: null – gone; failed – refused (D-1). */
   private async readOrRefuse<T>(rel: string, waits: string, read: () => Promise<T>): Promise<T | null> {
     try {
-      return await withRetry(read)
+      return await withRetry(read, 8, READ_RETRYABLE)
     } catch (e) {
       if (gone(e)) return null
       throw new Error(unavailableText(rel, waits), { cause: e })
@@ -1816,7 +1868,7 @@ export class DataStore {
     if (moved && existing === moved && existing.record && !sameContent(existing.record, record)) {
       // Unreadable a moment after it was read: kept as it was read then – that file is removed below, never without its
       // copy (D-1); gone since – nothing to keep.
-      const buf = await withRetry(() => fs.readFile(this.abs(existing.relPath))).catch((e: unknown) => (gone(e) ? null : serializeRecord(collection, existing.record as AnyRecord)))
+      const buf = await readFileRetry(this.abs(existing.relPath)).catch((e: unknown) => (gone(e) ? null : serializeRecord(collection, existing.record as AnyRecord)))
       if (buf) await this.keepCopy(buf, rel)
       if (buf instanceof Uint8Array) onDiskHash = sha1(buf)
     } else if (existing) {
@@ -2015,6 +2067,10 @@ export class DataStore {
     if (!before) return null
     const sides = ['canonical', 'copy'] as const
     const rels = [...new Set([before.canonical.relPath, before.copy.relPath])]
+    // adapted from ICTTJ src/main/datastore/store.ts @ 41900ac (a conflict with a file unreadable now is not decided)
+    // A known side that cannot be looked at now (a lock, a cloud file's error – not gone): nothing is decided on it.
+    // `loadFile` keeps such a file as it was read, and the decision would go on over a version nobody has seen.
+    for (const rel of rels) if (this.files.get(rel)) await this.readOrRefuse(rel, 'decyzja wstrzymana', () => fs.stat(this.abs(rel)))
     const again = new Map<string, FileState | null>()
     for (const rel of rels) again.set(rel, await this.loadFile(rel))
     const own = batch?.own.get(before.canonical.relPath)
@@ -2119,6 +2175,13 @@ export class DataStore {
     if (keep === 'canonical') {
       // No original to keep (missing, unreadable): never the only readable version thrown away (B45).
       if (canonicalState?.status !== 'record' || !canonicalState.record) throw new Error('Oryginału nie ma albo nie da się go odczytać – zachowaj kopię.')
+      // adapted from ICTTJ src/main/datastore/store.ts @ bb2befa / 7c13af0 (assertResolvable)
+      // The copy goes to the bin: never one a newer version wrote (B45 – this one would keep in the history only what it
+      // can read of it, if anything); a broken copy may – nothing of it to keep. The card says the same
+      // (`keepOriginalRefusal`). A copy unreadable now (B42) is no copy here: its file is a problem („zablokowany”), the
+      // conflict gone from the views – `freshConflict` reads both files first, so such a decision is refused before this.
+      const refusal = keepOriginalRefusal(conflict)
+      if (refusal) throw new ReadOnlyError(refusal)
       const kept = await keepAside(copyState, (canonicalState.record as AnyRecord).id)
       try {
         await this.opts.trash(this.abs(conflict.copy.relPath))
@@ -2216,8 +2279,9 @@ export class DataStore {
       if (conflict.type !== 'copy' || this.files.get(conflict.canonical.relPath)) throw new Error('Oryginał jest w folderze – wybierz wersję do zachowania.')
       if (conflict.kind === 'fi') throw new Error('Bez pliku ustawień ta kopia to jedyne ustawienia – zachowaj ją.')
       const copyState = this.files.get(conflict.copy.relPath)
-      if (!copyState?.record) throw new Error('Kopii nie da się odczytać – nie zostanie usunięta.')
-      if (copyState.readOnly) throw new ReadOnlyError('Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację, żeby o niej zdecydować.')
+      // The card's word (`copyKeptText`): a newer version's copy – read or not – first, then one that cannot be read.
+      if (conflict.copy.readOnly) throw new ReadOnlyError(copyKeptText(conflict))
+      if (!copyState?.record) throw new Error(copyKeptText(conflict) || 'Kopii nie da się odczytać – nie zostanie usunięta.')
       const kind = conflict.kind as Collection
       const record = copyState.record as AnyRecord
       let kept: string | null

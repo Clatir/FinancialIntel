@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSelection, type Selection } from '../../lib/selection'
 import type { ConflictEntry, HistoryEntry, HistoryKind, Problem } from '@shared/api'
 import { COLLECTIONS, type Collection } from '@shared/paths'
-import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, copyKeptText, copyWithoutOriginal, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
-import { chooser, deepEqual, diffRecords, fieldLabel, formatValue, merge3, pathKey, readableChanges, valueAt, type MergeConflict, type Side } from '@shared/merge'
+import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, copyKeptText, copyWithoutOriginal, keepOriginalRefusal, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
+import { chooser, deepEqual, fieldLabel, formatValue, merge3, pathKey, readableDiff, valueAt, type MergeConflict, type Side } from '@shared/merge'
 import { plnText, signedPln } from '../../components/fields'
 import { plDateTime } from '../../lib/format'
 import { deletedSearchText, recordTitle } from '../../lib/recordTitle'
@@ -66,6 +66,13 @@ const zl = (g: number) => `${plnText(g)} zł`
 const shownValue = (path: readonly string[], v: unknown, names: ReadonlyMap<string, string>) => formatValue(v, 80, { path: [...path], names, amount: zl, foreign: (h) => plnText(h) })
 /** The record's own id is never a choice (AP-27): the merged version keeps the original's, at its path. */
 const isIdField = (f: MergeConflict) => f.path.length === 1 && f.path[0] === 'id'
+
+/**
+ * „Wersje mają tę samą treść.” in „Scal…” only when the card's list of differences is empty too: a merge without a base offers no
+ * choice of a list's order (it takes the copy's), so the same ids in another order – a difference the card lists – leave no field to
+ * choose, yet the versions are not the same.
+ */
+export const mergeIsClean = (fields: readonly MergeConflict[], canonical: unknown, copy: unknown): boolean => fields.length === 0 && readableDiff(canonical, copy).length === 0
 const CHANGED_WHO = {
   copy: 'Kopia zmieniła się w trakcie scalania (np. OneDrive przyniósł nowszą)',
   canonical: 'Oryginał zmienił się w trakcie scalania',
@@ -79,7 +86,7 @@ const changedText = (side: keyof typeof CHANGED_WHO) => `${CHANGED_WHO[side]} �
  * only proposes the side that changed the field; changed on both (or no base) – the newer side.
  */
 function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClose: () => void; busy: boolean; setBusy: (b: boolean) => void }) {
-  const [state, setState] = useState<{ fields: MergeConflict[]; choices: Record<string, Side> } | null>(null)
+  const [state, setState] = useState<{ fields: MergeConflict[]; choices: Record<string, Side>; clean: boolean } | null>(null)
   const names = useDictNames()
   const readOnly = useFolderLocked()
   // The versions the merge was opened on (AP-27, DA.28): a side changed meanwhile (OneDrive, the other computer) is
@@ -102,7 +109,7 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
         const theirsChanged = !deepEqual(b, f.theirs)
         return mineChanged === theirsChanged ? newer : mineChanged ? 'mine' : 'theirs'
       }
-      setState({ fields, choices: Object.fromEntries(fields.map((f) => [pathKey(f.path), proposed(f)])) })
+      setState({ fields, choices: Object.fromEntries(fields.map((f) => [pathKey(f.path), proposed(f)])), clean: mergeIsClean(fields, now.canonical.record, now.copy.record) })
     })
     return () => {
       alive = false
@@ -148,7 +155,7 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
           </button>
         </div>
       )}
-      {state.fields.length === 0 && <div className="text-[12px] text-fg" data-testid="conflict-merge-clean">Wersje mają tę samą treść.</div>}
+      {state.clean && <div className="text-[12px] text-fg" data-testid="conflict-merge-clean">Wersje mają tę samą treść.</div>}
       {state.fields.map((x) => {
         const key = pathKey(x.path)
         const pick = (side: Side) => setState((s) => (s ? { ...s, choices: { ...s.choices, [key]: side } } : s))
@@ -207,7 +214,7 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
   const names = useDictNames()
   // As the history and the window of changes compare (N94): list items by their id, the stamps of a save left out,
   // Polish names of the fields and of what they point to; the record's id never (AP-27).
-  const changes = useMemo(() => (c.canonical.record != null && c.copy.record != null ? readableChanges(diffRecords(c.canonical.record, c.copy.record)) : []), [c.canonical.record, c.copy.record])
+  const changes = useMemo(() => (c.canonical.record != null && c.copy.record != null ? readableDiff(c.canonical.record, c.copy.record) : []), [c.canonical.record, c.copy.record])
   // Which record it is (AP-27): counterparty, date and amount – the file name only on hover.
   const subject = conflictSubject(c, { amount: zl, signed: (g) => `${signedPln(g)} zł`, names })
   const resolve = async (keep: 'canonical' | 'copy') => {
@@ -250,6 +257,12 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
       setBusy(false)
     }
   }
+  // Why „Zachowaj tę wersję” waits ('' – it can go): a side without a record; the original over a copy a newer version
+  // wrote (it would go to the bin – the main process refuses the same); a newer version's copy says so, not „unreadable”.
+  const keepHeld = (s: ConflictEntry['canonical'], keep: 'canonical' | 'copy'): string => {
+    if (!s.record) return keep === 'copy' && c.copy.readOnly === true ? copyKeptText(c) : 'Tej wersji nie da się odczytać – zachowaj drugą.'
+    return keep === 'canonical' ? keepOriginalRefusal(c) : ''
+  }
   const side = (label: string, s: ConflictEntry['canonical'], keep: 'canonical' | 'copy') => (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -287,7 +300,7 @@ function ConflictCard({ c, selected, onSelect, busy, setBusy }: { c: ConflictEnt
           </ConfirmButton>
         </div>
       ) : (
-        <button className="btn self-start" disabled={busy || readOnly || !s.record} title={!s.record ? 'Tej wersji nie da się odczytać – zachowaj drugą.' : undefined} onClick={() => resolve(keep)} data-testid={`keep-${keep}`}>
+        <button className="btn self-start" disabled={busy || readOnly || !!keepHeld(s, keep)} title={keepHeld(s, keep) || undefined} onClick={() => resolve(keep)} data-testid={`keep-${keep}`}>
           Zachowaj tę wersję
         </button>
       )}

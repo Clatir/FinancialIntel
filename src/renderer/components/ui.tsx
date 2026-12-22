@@ -1,5 +1,5 @@
 // adapted from ICTTJ src/renderer/components/ui.tsx @ 84a8339
-import { forwardRef, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Children, forwardRef, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { parseNumberInput } from '../lib/format'
 import { toast } from '../store/ui'
 import { CompactContext } from './compact'
@@ -101,6 +101,8 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
   // the focus: a field saving at every valid key goes back to it.
   const cancelled = useRef(false)
   const atFocus = useRef<number | null>(null)
+  // The typed text already handled by Enter: a blur before the next render (Ctrl+Enter, the quick entry) says nothing twice.
+  const handled = useRef(false)
   // A decimal comma, as the app writes numbers everywhere (AP-23): „1,0”, never „1.0” (the field reads both).
   const formatted = value == null ? '' : (decimals != null ? value.toFixed(decimals) : String(value)).replace('.', ',')
   const shown = draft ?? (typographicMinus ? formatted.replace('-', '\u2212') : formatted)
@@ -111,11 +113,23 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
     return parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))
   }
   const invalid = draft != null && !accepts(draft)
+  // What leaving the field does with a typed text – on blur and on Enter alike (AP-15: a refused one is never dropped
+  // without a word). adapted from ICTTJ src/renderer/components/ui.tsx @ 6ea6b36
+  const leave = () => {
+    if (draft == null || readOnly || cancelled.current || handled.current) return
+    handled.current = true
+    const parsed = parseNumberInput(draft)
+    if (parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))) {
+      if (commitOnBlur && parsed !== value) onChange(parsed)
+    } else if (onReject) onReject(parsed ?? null)
+    else toast(refusal(parsed, decimals, range), 'error', 6000)
+  }
   return (
     <input
       ref={ref}
       id={id}
       autoFocus={autoFocus}
+      data-field={decimals === 0 ? 'whole' : 'number'}
       className={cx('input num text-right', className)}
       inputMode="decimal"
       spellCheck={false}
@@ -131,6 +145,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
       }}
       onChange={(e) => {
         const t = e.currentTarget.value
+        handled.current = false
         setDraft(t)
         const parsed = parseNumberInput(t)
         const ok = parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))
@@ -138,13 +153,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
         if (ok) onChange(parsed ?? null)
       }}
       onBlur={() => {
-        if (draft != null && !readOnly && !cancelled.current) {
-          const parsed = parseNumberInput(draft)
-          if (parsed !== undefined && fits(parsed) && (!isValid || isValid(parsed))) {
-            if (commitOnBlur && parsed !== value) onChange(parsed)
-          } else if (onReject) onReject(parsed ?? null)
-          else toast(refusal(parsed, decimals, range), 'error', 6000)
-        }
+        leave()
         cancelled.current = false
         setDraft(null)
         onDraft?.(null)
@@ -163,7 +172,10 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(functi
         if (readOnly || !step || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
           if (e.key === 'Enter') {
             if (commitOnBlur) e.currentTarget.blur()
-            else setDraft(null)
+            else {
+              leave()
+              setDraft(null)
+            }
           }
           return
         }
@@ -401,7 +413,11 @@ export function Chips({
   )
 }
 
-export function Badge({ children, tone = 'default', title, ...rest }: { children: ReactNode; tone?: 'default' | 'accent' | 'up' | 'down' | 'warn'; title?: string; 'data-testid'?: string }) {
+/**
+ * A short mark. It never breaks a line (T905): too little room cuts it sideways with „…”, the whole text in its hint.
+ * `wrap` – a badge that is a sentence to be read whole, broken onto more lines instead.
+ */
+export function Badge({ children, tone = 'default', title, wrap, ...rest }: { children: ReactNode; tone?: 'default' | 'accent' | 'up' | 'down' | 'warn'; title?: string; wrap?: boolean; 'data-testid'?: string }) {
   const tones = {
     default: 'border-line-strong text-muted',
     accent: 'border-accent/50 text-accent',
@@ -409,9 +425,16 @@ export function Badge({ children, tone = 'default', title, ...rest }: { children
     down: 'border-down/40 text-down',
     warn: 'border-warn/50 text-warn'
   }
+  // The whole text of a mark made of words and figures – its hint when it is cut.
+  const parts = Children.toArray(children)
+  const text = parts.every((c) => typeof c === 'string' || typeof c === 'number') ? parts.join('') : undefined
   return (
-    <span title={title} data-testid={rest['data-testid']} className={cx('inline-flex h-[20px] items-center rounded-md border px-1.5 text-[12px]', tones[tone])}>
-      {children}
+    <span
+      title={title ?? (wrap ? undefined : text)}
+      data-testid={rest['data-testid']}
+      className={cx('inline-flex min-w-0 max-w-full items-center rounded-md border px-1.5 text-[12px]', wrap ? 'min-h-[20px]' : 'h-[20px] whitespace-nowrap', tones[tone])}
+    >
+      {wrap ? children : <span className="min-w-0 truncate">{children}</span>}
     </span>
   )
 }

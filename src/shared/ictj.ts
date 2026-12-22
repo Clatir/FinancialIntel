@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import { addMonths } from './calc/dates'
 import { ICTJ_POOLS, type IctjPool } from './schema/records'
+import { stripBom } from './json'
 
 /** The ICTTJ format this FI knows (ICTTJ 1.20.0, `SCHEMA_VERSION` 1). */
 export const ICTJ_KNOWN_SCHEMA = 1
@@ -176,7 +177,7 @@ export function foreignJournal(text: string | null): boolean {
   let raw: unknown
   try {
     // A byte-order mark (a file saved by Notepad) is no reason to take the file for ICTTJ's or not.
-    raw = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
+    raw = JSON.parse(stripBom(text))
   } catch {
     return false
   }

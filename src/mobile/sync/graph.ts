@@ -67,6 +67,44 @@ export class GraphError extends Error {
   }
 }
 
+// adapted from RD src/mobile/sync/graph.ts @ 2dd542cf (without its upload's timeout – FI has no upload session)
+/** No space left on OneDrive (Graph's codes of a full drive). */
+const FULL_CODES = new Set(['quotaLimitReached', 'insufficientStorage'])
+
+/**
+ * What the user reads of Graph's error (the interface is Polish): by its status and code – Graph's own text (English, the
+ * error's `message`) only goes to the console. Also the reader of ICTTJ's folder: the texts name no folder of its own.
+ */
+export function graphErrorText(e: GraphError): string {
+  if (e.status === 507 || FULL_CODES.has(e.code)) return 'Brak miejsca na OneDrive – zwolnij miejsce, a zmiany pójdą same.'
+  if (e.status === 429) return 'OneDrive ogranicza liczbę żądań – telefon spróbuje ponownie za chwilę.'
+  // The file there, its content not given (T573): a file's error tried again – never „gone”.
+  if (e.code === 'noDownloadUrl') return 'OneDrive nie podał treści pliku.'
+  if (e.status >= 500) return `OneDrive chwilowo nie działa (błąd ${e.status}) – telefon spróbuje ponownie.`
+  switch (e.status) {
+    case 400:
+      return 'OneDrive odrzucił żądanie (błąd 400).'
+    case 403:
+      return 'OneDrive odmówił dostępu – sprawdź, czy folder jest dalej udostępniony temu kontu.'
+    case 404:
+    case 410:
+      return 'Nie ma tego pliku albo folderu na OneDrive.'
+    case 409:
+      return 'Na OneDrive jest już plik o tej nazwie.'
+    case 413:
+      return 'Plik jest za duży, by wysłać go na OneDrive.'
+    case 423:
+      return 'Plik jest zablokowany na OneDrive (otwarty gdzie indziej) – telefon spróbuje ponownie.'
+    default:
+      return `OneDrive odpowiedział błędem ${e.status}.`
+  }
+}
+
+/** Graph's own words of an error (English) for the console – never for the screen (`graphErrorText`). */
+export function warnGraphError(where: string, e: GraphError): void {
+  console.warn(`${where}: OneDrive ${e.status} ${e.code} – ${e.message}`)
+}
+
 /**
  * The longest `Retry-After` (s) one request waits for and tries again (T687, review of 1.24.0 S-4): a longer one of 429 / 503 ends the
  * request at once – the run fails throttled and its scheduler waits the whole time (`SyncScheduler`), never a run „syncing” for minutes;
@@ -81,9 +119,13 @@ export const RETRY_WAIT_MAX_S = 120
  */
 export const SCREEN_WAIT_MAX_S = 30
 
-/** `Retry-After` of an answer in seconds (null – none, or not a number of seconds). */
+// adapted from RD src/mobile/sync/graph.ts @ c69aee02 (an HTTP date too)
+/** `Retry-After` of an answer in seconds – a number of seconds or an HTTP date (null – none, past, or unreadable). */
 function retryAfterOf(res: HttpResponse): number | null {
-  const after = Number(res.headers['retry-after'])
+  const raw = res.headers['retry-after']?.trim()
+  if (!raw) return null
+  const s = Number(raw)
+  const after = Number.isFinite(s) ? s : Math.round((Date.parse(raw) - Date.now()) / 1000)
   return Number.isFinite(after) && after > 0 ? after : null
 }
 

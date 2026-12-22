@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react'
 import { doubleCorrections, openingOf } from '@shared/calc/balances'
 import { confirmationsOf } from '@shared/calc/briefing'
 import { memberName, skippedDebtsOf } from '@shared/calc/household'
+import { fileErrorCount } from '../../app/syncNotices'
 import { inboxItems, inboxStarted, topUpsToConfirm, uncategorizedOf, type InboxItem } from '@shared/calc/inbox'
 import { dockingsByTx } from '@shared/calc/fleet'
 import { noNarrowing } from '@shared/operationsView'
@@ -40,7 +41,7 @@ export function useInbox(duplicates: number, money: (grosze: number) => string =
   const fleet = useFleet()
   const deliveries = useDeliveries()
   const conflicts = useData((s) => s.conflicts.length)
-  const problems = useData((s) => s.problems.filter((p) => p.kind !== 'unknown-file').length)
+  const problems = useData((s) => fileErrorCount(s.problems))
   const transactions = useData((s) => s.records.transactions)
   const balances = useData((s) => s.records.balances)
   const drafts = useData((s) => s.drafts)

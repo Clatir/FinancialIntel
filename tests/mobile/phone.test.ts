@@ -187,8 +187,24 @@ async function connect(): Promise<void> {
   await settled()
 }
 
+/**
+ * WebCrypto's digest (the sign-in's PKCE) runs on libuv's thread pool – outside the fake clock and outside the few real turns
+ * `inFakeTime` gives: on a loaded machine it came back after the whole fake budget was spent (CI 13.12.2026, Node 22 and 26 –
+ * the sign-in throttled by OneDrive „not done in 35 s”; locally under CPU load 17 of 25 runs, T850). The same SHA-256, settled
+ * at once: whatever the code under test awaits is on the fake clock.
+ */
+function digestAtOnce(): void {
+  const { createHash } = process.getBuiltinModule('node:crypto')
+  vi.spyOn(globalThis.crypto.subtle, 'digest').mockImplementation(async (algorithm: AlgorithmIdentifier, data: BufferSource) => {
+    const name = (typeof algorithm === 'string' ? algorithm : algorithm.name).replace('-', '').toLowerCase()
+    const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data)
+    return new Uint8Array(createHash(name).update(bytes).digest()).buffer
+  })
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  digestAtOnce()
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(console, 'log').mockImplementation(() => undefined)
@@ -1613,5 +1629,18 @@ describe('przegląd R2 G5: czekanie bez anulowania, powiadomienia przy wylogowan
     vi.spyOn(Date, 'now').mockImplementation(() => now + 301_000)
     expect(await phone.chooseFolder(FOLDER)).toBe(true)
     expect(state().phase).toBe('ready')
+  })
+})
+
+describe('błąd OneDrive na ekranie telefonu po polsku (RD 2dd542cf – graphErrorText)', () => {
+  it('wybór folderu, a OneDrive odmawia dostępu (403): komunikat po polsku, tekst Graph tylko w konsoli', async () => {
+    await launch()
+    expect(await phone.signIn(CLIENT)).toBe(true)
+    drive.failWhen(/^GET \/me\/drive\/root:\/FinancialIntel$/, 403)
+    expect(await phone.chooseFolder(FOLDER)).toBe(false)
+    expect(state()).toMatchObject({ phase: 'folder', busy: false, message: 'OneDrive odmówił dostępu – sprawdź, czy folder jest dalej udostępniony temu kontu.' })
+    // The fake's own text of the error („fail403”) – in the console, never on the screen.
+    expect(state().message).not.toContain('fail403')
+    expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).toContain('fail403')
   })
 })

@@ -519,31 +519,25 @@ function repay(
       else p.by.push({ txId: t.id, date: t.date, amount: x })
     }
   }
-  let futureBudget = v
+  // What of `v` a future purchase named may still hold (1.15.1, D94): `v` less what it reserved and less its own part of
+  // the purchases it paid – what the explicit way assigns beyond what they owe is their earlier money waiting to be
+  // assigned, never this payment's (W-H1, T894: the grosz left of the payment is the future purchase's, not my income).
+  const futureBudget = () => v - reserved - Math.min(assigned, st.owed)
   const coversMemberOpening = t.coversOpeningMembers?.length ? t.coversOpeningMembers.includes(f.memberId) : !!t.coversOpening
-  if (coversMemberOpening)
-    for (const item of st.queue)
-      if (rest > 0 && isOpeningItem(item.txId)) {
-        const before = rest
-        take(item)
-        futureBudget -= before - rest
-      }
+  if (coversMemberOpening) for (const item of st.queue) if (rest > 0 && isOpeningItem(item.txId)) take(item)
   for (const id of t.covers) {
     const item = st.queue.find((i) => i.txId === id)
     if (item) {
-      if (rest > 0) {
-        const before = rest
-        take(item)
-        futureBudget -= before - rest
-      }
+      if (rest > 0) take(item)
       continue
     }
-    if (futureBudget <= 0) continue
-    const fut = takeFuture(id, futureBudget)
+    const budget = futureBudget()
+    if (budget <= 0) continue
+    const fut = takeFuture(id, budget)
     if (fut) {
-      futureBudget -= fut.amount
       reserved += fut.amount
-      rest = all ? v - assigned - reserved : Math.max(0, Math.min(v - reserved, st.owed) - assigned)
+      // Explicit: their earlier money paid a part of the assigned (above), so `v` may be spent already – nothing more then.
+      rest = all ? Math.max(0, v - assigned - reserved) : Math.max(0, Math.min(v - reserved, st.owed) - assigned)
       addPaidFor(id, fut.date, fut.amount)
     }
   }

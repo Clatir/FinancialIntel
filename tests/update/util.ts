@@ -55,3 +55,10 @@ export async function dump(title: string, userData: string, dirs: string[]): Pro
   lines.push('--- processes:', appProcessPaths().join('\n'), powershell(`Get-Process -Name '${PORTABLE.replace(/\.exe$/, '')}','powershell' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id.ToString() + ' ' + $_.Path }`))
   console.log(lines.join('\n'))
 }
+
+// adapted from RD tests/update/util.ts @ cee1937e (runEntry)
+/** The command line of the entry `name` in this Windows user's Run key; null = no entry. */
+export function runEntry(name: string): string | null {
+  const out = powershell(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -ErrorAction SilentlyContinue).'${name}'`)
+  return out || null
+}

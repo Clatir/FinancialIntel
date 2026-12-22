@@ -287,7 +287,7 @@ function BridgeWealth({ today }: { today: string }) {
       name="Krzywa majątku"
       testId="bridge-wealth"
       actions={
-        <button className="text-[13px] font-semibold text-accent hover:underline" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i drawdown – Analizy' : 'Cała historia, struktura i drawdown – Analizy (Ctrl+9)'} data-testid="bridge-wealth-open">
+        <button className="text-[13px] font-semibold text-accent hover:underline" onClick={() => navigate({ page: 'intel' })} title={compact ? 'Cała historia, struktura i spadek od szczytu – Analizy' : 'Cała historia, struktura i spadek od szczytu – Analizy (Ctrl+9)'} data-testid="bridge-wealth-open">
           Analizy →
         </button>
       }

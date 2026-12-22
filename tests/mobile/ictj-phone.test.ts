@@ -461,3 +461,14 @@ describe('przegląd całości telefonu (1.24.0) pkt 3: folder ICTTJ wpisany ręc
     expect(drive.log).toEqual([])
   })
 })
+
+describe('folder ICTTJ na telefonie: błąd OneDrive po polsku (RD 2dd542cf – graphErrorText)', () => {
+  it('folder wpisany ręcznie, a OneDrive ogranicza zapytania (429): powód po polsku, nigdy kod ani tekst Graph', async () => {
+    seedIctj(drive)
+    await connect()
+    await ok()
+    drive.throttleNext(1, 300)
+    expect(await phone.phoneIctj().choose(ICTJ_FOLDER)).toBe(false)
+    expect(ictj.usePhoneIctj.getState().message).toBe('OneDrive ogranicza liczbę żądań – telefon spróbuje ponownie za chwilę.')
+  })
+})

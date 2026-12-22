@@ -7,8 +7,12 @@ import type { Balance, Transaction } from '../schema/records'
 import { daysBetween } from './dates'
 import { accountAmounts, amountOn, dateOn, touchesAccount } from './operations'
 
-/** Is `b` an account's opening balance in force rather than `prev`: the later one, of one day the last edited. */
-const laterOpening = (b: Balance, prev: Balance | null | undefined): boolean => !prev || b.date > prev.date || (b.date === prev.date && b.updatedAt > prev.updatedAt)
+/**
+ * Is `b` an account's opening balance in force rather than `prev`: the later one, of one day the last edited – of one
+ * moment too (two computers, a file edited by hand) the higher id, never the order the folder's files come in (W-F1, T890).
+ */
+const laterOpening = (b: Balance, prev: Balance | null | undefined): boolean =>
+  !prev || b.date > prev.date || (b.date === prev.date && (b.updatedAt > prev.updatedAt || (b.updatedAt === prev.updatedAt && b.id > prev.id)))
 
 /** The opening balance in force for an account: the latest one (an opening moved later restarts the account). */
 export function openingOf(accountId: string, balances: readonly Balance[]): Balance | null {
@@ -71,12 +75,15 @@ export function doubleCorrections(transactions: readonly Transaction[]): Array<{
   return out
 }
 
-/** The last confirmed balance of an account (for „potwierdzone N dni temu”). */
+/**
+ * The last confirmed balance of an account (for „potwierdzone N dni temu” and its amount): of one day the last made – of
+ * one moment too the higher id, never the order of the files (W-F1, T890).
+ */
 export function lastConfirmation(accountId: string, balances: readonly Balance[]): Balance | null {
   let found: Balance | null = null
   for (const b of balances) {
     if (b.accountId !== accountId || b.kind !== 'confirmation') continue
-    if (!found || b.date > found.date || (b.date === found.date && b.createdAt > found.createdAt)) found = b
+    if (!found || b.date > found.date || (b.date === found.date && (b.createdAt > found.createdAt || (b.createdAt === found.createdAt && b.id > found.id)))) found = b
   }
   return found
 }

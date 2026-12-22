@@ -20,6 +20,8 @@ export interface SankeyOptions {
   pad?: number
   /** A group's heading above its first node („Koperty codzienne”). */
   heading?: number
+  /** Room between a heading and the group's first node (px) – labels of several lines rise above their nodes. */
+  headingGap?: number
   top?: number
 }
 
@@ -79,6 +81,7 @@ export function sankeyLayout(flows: Flows, o: SankeyOptions): SankeyLayout {
   const bar = o.bar ?? 10
   const pad = o.pad ?? 10
   const headingH = o.heading ?? 16
+  const headingGap = o.headingGap ?? 0
   const top = o.top ?? 4
   const bands = o.bands ?? 260
   const cols = Math.max(1, ...flows.nodes.map((n) => n.column))
@@ -131,7 +134,7 @@ export function sankeyLayout(flows: Flows, o: SankeyOptions): SankeyLayout {
       if (x.node && x.node.group !== group) {
         // A group's heading above its first node; the nodes after a group (of none) – apart by the same gap.
         if (x.node.group) {
-          heading = { group: x.node.group, value: 0, column: c, y: y + headingH - 5 }
+          heading = { group: x.node.group, value: 0, column: c, y: y + headingH - headingGap - 5 }
           headings.push(heading)
         } else heading = null
         y += headingH
@@ -237,6 +240,8 @@ export interface SankeySvgOptions {
   /** A node's name and amount („Jedzenie”, „1 520,00 zł”). */
   label: (n: LaidNode) => SankeyLabel
   heading: (h: LaidHeading) => SankeyLabel
+  /** Each label's name whole on lines of its own, its amount under it (the PDF – `sankeyPaperSvg`); else one line, cut. */
+  wrap?: boolean
   colors: {
     band: string
     bandOpacity: number
@@ -278,17 +283,24 @@ export function sankeySvg(l: SankeyLayout, o: SankeySvgOptions): string {
   }
   const text = (x: number, y: number, s: string, anchor: string, fill: string, size = 11) =>
     `<text x="${r1(x)}" y="${r1(y)}" text-anchor="${anchor}" fill="${fill}" font-size="${size}" stroke="${c.halo}" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(s)}</text>`
-  for (const h of l.headings)
-    parts.push(
-      h.column === 0
-        ? text(l.columns[0]! - 6, h.y, labelText(o.heading(h), headingRoomOf(l, h)), 'end', c.muted, 10)
-        : text(l.columns[h.column]! + l.bar + 6, h.y, labelText(o.heading(h), headingRoomOf(l, h)), 'start', c.muted, 10)
-    )
+  // A label's lines: the name broken to its room, then the amount.
+  const lines = (label: SankeyLabel, px: number, size: number) => [...wrapText(label.name, px, size), label.amount]
+  for (const h of l.headings) {
+    const start = h.column !== 0
+    const x = start ? l.columns[h.column]! + l.bar + 6 : l.columns[0]! - 6
+    const room = headingRoomOf(l, h)
+    const rows = o.wrap ? lines(o.heading(h), room, 10) : [labelText(o.heading(h), room)]
+    // The last line on the heading's baseline, the ones before it above.
+    rows.forEach((row, i) => parts.push(text(x, h.y - (rows.length - 1 - i) * (PAPER_LINE - 1), row, start ? 'start' : 'end', c.muted, 10)))
+  }
   for (const n of l.nodes) {
     const y = (n.y0 + n.y1) / 2 + 4
     const fill = n.tone === 'up' ? c.up : n.tone === 'down' ? c.down : c.text
-    if (n.column === 0) parts.push(text(n.x0 - 6, y, labelText(o.label(n), roomOf(l, n)), 'end', fill))
-    else parts.push(text(n.x1 + 6, y, labelText(o.label(n), roomOf(l, n)), 'start', fill))
+    const rows = o.wrap ? lines(o.label(n), roomOf(l, n), 11) : [labelText(o.label(n), roomOf(l, n))]
+    rows.forEach((row, i) => {
+      const at = y + (i - (rows.length - 1) / 2) * PAPER_LINE
+      parts.push(n.column === 0 ? text(n.x0 - 6, at, row, 'end', fill) : text(n.x1 + 6, at, row, 'start', fill))
+    })
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${l.width}" height="${l.height}" viewBox="0 0 ${l.width} ${l.height}" font-family="Segoe UI, Arial, sans-serif">${parts.join('')}</svg>`
 }
@@ -317,6 +329,51 @@ export function layoutOf(flows: Flows, width: number, bands = 260, size = 11): S
   const laid = sankeyLayout(flows, { width, left, right, bands })
   layouts.set(flows, { key, layout: laid })
   return laid
+}
+
+/** The printed chart's line of text (px). */
+const PAPER_LINE = 13
+
+/**
+ * A text broken into lines of at most `px`: at its spaces, a word longer than the room by its letters – never cut.
+ */
+export function wrapText(text: string, px: number, size = 11): string[] {
+  const max = Math.max(1, Math.floor(px / (6.1 * (size / 11))))
+  const lines: string[] = []
+  let line = ''
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length <= max) {
+      line += ` ${word}`
+      continue
+    }
+    if (line) lines.push(line)
+    while (word.length > max) {
+      lines.push(word.slice(0, max))
+      word = word.slice(max)
+    }
+    line = word
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
+/**
+ * The chart on paper (the debriefing's PDF, T906): every name whole – over its amount, on as many lines as its room needs,
+ * the nodes apart by the tallest label, so the chart grows downwards. The width stays the page's (a wider chart would be
+ * printed smaller).
+ */
+export function sankeyPaperSvg(flows: Flows, o: Omit<SankeySvgOptions, 'wrap'>, width = 700, bands = 240): string {
+  const nameOf = (column: number) =>
+    Math.max(0, ...flows.nodes.filter((n) => n.column === column).map((n) => Math.max(textWidth(n.label), textWidth(`${formatPln(amountOf(flows, n.id))} zł`))))
+  const left = Math.min(Math.max(120, nameOf(0) + 14), width * 0.3)
+  const right = Math.min(Math.max(150, nameOf(2) + 14), width * 0.3)
+  // The rooms do not depend on the gaps: a first layout tells them, the second one has the labels' height.
+  const first = sankeyLayout(flows, { width, left, right, bands })
+  const node = Math.max(2, ...first.nodes.map((n) => wrapText(n.label, roomOf(first, n)).length + 1))
+  const heading = Math.max(1, ...first.headings.map((h) => wrapText(h.group, headingRoomOf(first, h)).length + 1))
+  const half = Math.ceil((node * PAPER_LINE) / 2)
+  const l = sankeyLayout(flows, { width, left, right, bands, pad: node * PAPER_LINE, heading: heading * PAPER_LINE + half, headingGap: half, top: half })
+  return sankeySvg(l, { ...o, wrap: true })
 }
 
 /** A node's money: in or out of it (a node is balanced). */

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(__dirname, '../..')
 
-/** Where the user's texts live: all the screens of the computer and of the phone, and these modules of `src/shared`. */
+/** Where the user's texts live: all the screens of the computer and of the phone, these modules of `src/shared` and scripts. */
 const TREES = ['src/renderer', 'src/mobile']
 const SHARED_TEXT_MODULES = [
   'src/shared/glossary.ts',
@@ -25,7 +25,9 @@ const SHARED_TEXT_MODULES = [
   'src/shared/calc/intel.ts',
   'src/shared/calc/plan.ts',
   'src/shared/calc/returns.ts',
-  'src/shared/calc/radar.ts'
+  'src/shared/calc/radar.ts',
+  // The texts AltStore shows of the phone's app (the release's `altstore.json`).
+  'scripts/altstore-source.mjs'
 ]
 /** The game's engine and its store – switched off, never shown (D113). */
 const EXCLUDED = ['src/shared/calc/game.ts', 'src/renderer/store/game.ts']
@@ -56,6 +58,8 @@ const word = (name: string, body: string): Word => ({ name, re: new RegExp(`(?<!
 const stem = (name: string, body: string): Word => ({ name, re: new RegExp(`(?<!${L})(?:${body})`, 'iu') })
 
 const BANNED: Word[] = [
+  // Left after D117 (T907): the drop from the wealth's peak is „spadek od szczytu”.
+  word('drawdown', 'drawdown(?:u|y|ów|em)?'),
   // The game's metaphors (D113).
   word('Mostek', 'most(?:ek|ku|ka|kiem|kowi)'),
   word('Osłony', 'osłon(?:a|y|ę|ą|om|ach|ami|ie)?'),

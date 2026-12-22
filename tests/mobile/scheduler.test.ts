@@ -121,7 +121,8 @@ describe('T575: pobieranie się nie udało – zmiany z telefonu idą mimo to', 
     expect(drive.read(`${FOLDER}/${REC}`)).toBe(record('telefon'))
     expect(engine.pending()).toBe(0)
     expect(sched.status).toMatchObject({ state: 'error', pending: 0 })
-    expect(sched.status.message).toMatch(/^OneDrive: /)
+    // In Polish by the status (RD 2dd542cf – `graphErrorText`), never Graph's own text („boom”).
+    expect(sched.status.message).toBe('OneDrive chwilowo nie działa (błąd 500) – telefon spróbuje ponownie.')
   })
 
   it('brak połączenia przy pobieraniu: nic nie jest wysyłane, stan „offline”', async () => {

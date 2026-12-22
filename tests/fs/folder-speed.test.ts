@@ -270,6 +270,9 @@ describe('kopie ZIP w jednym przejściu (1.4.3, W7)', () => {
         : (realOpen as (...a: unknown[]) => Promise<unknown>).call(fs, path, ...rest)) as typeof fs.open)
     await store.refresh([lostRel])
     expect((await store.snapshot()).problems.map((p) => p.relPath)).toEqual([lostRel])
-    await expect(store.zipData(join(tempDir(), 'niepelna.zip'))).rejects.toThrow(/EIO/)
+    // The error names the file (its read retried first – READ_RETRYABLE); the fs error's code is kept.
+    const error = await store.zipData(join(tempDir(), 'niepelna.zip')).catch((e: unknown) => e)
+    expect((error as Error).message).toContain(`Nie można odczytać pliku ${lostRel} (OneDrive jeszcze go nie pobrał?)`)
+    expect((error as { code?: string }).code).toBe('EIO')
   })
 })

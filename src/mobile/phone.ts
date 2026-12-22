@@ -56,7 +56,7 @@ import { useVfs } from './node/fs'
 import { MemoryPersistence, Vfs } from './vfs/vfs'
 import { IdbSyncPersistence, IdbVfsPersistence, PhoneDb, StorageError } from './vfs/idb'
 import { MemorySyncPersistence, type SyncPersistence } from './sync/state'
-import { GraphClient, GraphError, AuthError, SCREEN_WAIT_MAX_S, Sleeper, idOf, type DriveItem } from './sync/graph'
+import { GraphClient, GraphError, AuthError, SCREEN_WAIT_MAX_S, Sleeper, graphErrorText, idOf, warnGraphError, type DriveItem } from './sync/graph'
 import { NetworkError } from './sync/http'
 import { MIRROR, SyncEngine, pendingIn, settingsWaitingIn } from './sync/engine'
 import { SyncScheduler, askedWait, type SyncStatus } from './sync/scheduler'
@@ -546,7 +546,11 @@ const failedRun = (sync: SyncStatus): boolean => sync.state === 'offline' || syn
 function messageOf(e: unknown): string {
   if (e instanceof NetworkError) return 'Brak połączenia z internetem – połącz się i spróbuj ponownie.'
   if (e instanceof AuthError || e instanceof SignInError) return e.message
-  if (e instanceof GraphError) return `OneDrive: ${e.message}`
+  // Polish by its status and code; Graph's own (English) text to the console only (RD 2dd542cf).
+  if (e instanceof GraphError) {
+    warnGraphError('telefon', e)
+    return graphErrorText(e)
+  }
   return e instanceof Error ? e.message : String(e)
 }
 

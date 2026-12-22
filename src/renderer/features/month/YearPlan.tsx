@@ -106,7 +106,7 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
 function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; name: string; readOnly: boolean }) {
   const title = `${monthLabel(cell.month)}${cell.extra ? ` · limit w miesiącu ${zl(Math.max(0, (cell.limit ?? 0) + cell.extra))} (w tym ${cell.extra > 0 ? '+' : '−'}${zl(Math.abs(cell.extra))} zapasu i pokryć)` : ''} · rok wcześniej: ${cell.yearAgo == null ? '— (przed historią)' : zl(cell.yearAgo)}`
   // The phone (U-2, T621): „»” is a visible button of its own beside the field – a finger's size, never over the field (the
-  // column's width is the field's minimum 72 + the button 44: the phone's table is a scroll of its own, auto layout).
+  // column's width is the field's minimum (`--field-min`, `phone.css`) + the button 44: the phone's table is a scroll of its own, auto layout).
   const compact = useContext(CompactContext)
   const set = (v: number | null) => (row.id === 'salary' ? setSalary(cell.month, v ?? 0) : setEnvelope(cell.month, row.id, v))
   return (
@@ -114,7 +114,7 @@ function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; nam
       {cell.editable && !readOnly ? (
         <div className={compact ? 'flex items-start gap-0.5' : 'relative'}>
           <AmountField
-            className={cx('h-8 px-1 text-[13px]', compact ? 'min-w-[72px] flex-1' : 'w-full min-w-[58px]', !cell.own && 'text-dim')}
+            className={cx('h-8 px-1 text-[13px]', compact ? '[--field-min:calc(5.25em+10px)] flex-1' : 'w-full min-w-[58px]', !cell.own && 'text-dim')}
             value={cell.limit}
             allowEmpty={row.id !== 'salary'}
             placeholder="—"

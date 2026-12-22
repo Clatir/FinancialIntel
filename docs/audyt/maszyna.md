@@ -12,6 +12,15 @@ przygotowanie i różnice w maszynie. W maszynie jest 48 punktów; zgrubnie 8–
 (etapy 1–6), potem krótkie dokończenie po restarcie Windows (etap 7) – restart zamyka Claude Desktop, więc to drugie
 polecenie.
 
+## 0. Stan po odbiorze maszynowym (22.12.2026, wersja 1.26.0)
+
+Odbiór zrobiony skryptem w laboratorium zamiast maszyny wirtualnej – raport `docs/odbior-maszynowy/raport.md`, wpisy
+z krokami `docs/odbior-maszynowy/wyniki.json`. **✅ przy numerze** = sprawdzone maszynowo (PRZECHODZI albo ZASTĄPIONE –
+29 z 48), nie trzeba powtarzać. Błędy SY.16 i SY.24 poprawione w 1.27.0 (sprawdzenie na Windows – niżej).
+
+**Zostaje dla Ciebie (19):** SY.2 (tylko Windows / iPhone, ok. 10 min), SY.4 (tylko Windows / iPhone, ok. 15 min), SY.5 (tylko Windows / iPhone, ok. 20 min), SY.7 (tylko Windows / iPhone, ok. 10 min), SY.10 (częściowo, ok. 3 min), SY.13 (częściowo, ok. 4 min), SW.2 (częściowo, ok. 5 min), US.25 (częściowo, ok. 3 min), SY.20 (częściowo, ok. 5 min), SY.17 (częściowo, ok. 5 min), DO.20 (częściowo, ok. 10 min), SY.16 (błąd – poprawiony w 1.27.0), RY.17 (częściowo, ok. 3 min), DA.16 (częściowo, ok. 15 min), SY.22 (częściowo, ok. 10 min), RY.22 (częściowo, ok. 2 min), SY.12 (częściowo, ok. 10 min), SY.23 (częściowo, ok. 5 min), SY.24 (błąd – poprawiony w 1.27.0, ok. 15 min). Kolejność oszczędzająca czas (jedna sesja Windows): raport, sekcja
+„Zostaje dla Ciebie” (B – Windows, ok. 2,5–3 h). Instrukcja maszyny niżej zostaje jako opis kroków.
+
 ## 1. Przygotowanie (Ty, raz – ok. 1 h)
 
 1. **Maszyna `FI-test`.** Jeśli masz `RD-test` z Regulated Day – sklonuj ją z migawki „czysta” (stan RD-test zostaje
@@ -118,7 +127,7 @@ Przerwany ciąg wznawiasz od pierwszego punktu, którego nie ma w raporcie (zega
 ### Etap 1 – instalacja, aktualizacja, system (prawdziwa data, ok. 3–4 h)
 1. **SY.2** – w Edge: https://github.com/Clatir/FinancialIntel/releases/tag/v1.15.3 → `Financial-Intel-Setup.exe`
    (SmartScreen: „Więcej informacji” → „Uruchom mimo to”).
-2. **SY.3** – kreator: „Nowe dane gdzie indziej” → `C:\FI-test\nowy` (utwórz pusty); w kroku importu historii plik
+2. **SY.3** ✅ – kreator: „Nowe dane gdzie indziej” → `C:\FI-test\nowy` (utwórz pusty); w kroku importu historii plik
    `Y:\pliki\rok-historia.csv`; reszta według punktu. Autostart w kreatorze – włączony.
 3. **SY.4** – Ustawienia → Aktualizacje: 1.15.4 (sieć jest) → „Uruchom ponownie teraz”.
 4. **SY.5** – zainstaluj ponownie 1.15.3 (ten sam instalator), uruchom: aktualizacja do 1.15.4 czeka → zamknij okno
@@ -126,57 +135,57 @@ Przerwany ciąg wznawiasz od pierwszego punktu, którego nie ma w raporcie (zega
 5. (SY.12 i SY.23 – restart Windows – są w etapie 7, na samym końcu.)
 6. **SY.7** – „Zakończ” w zasobniku; z https://github.com/Clatir/FinancialIntel/releases/tag/v1.15.4 pobierz
    `Financial-Intel-portable.exe`, uruchom, sprawdź według punktu, zamknij „Zakończ”; uruchom zainstalowaną z menu Start.
-7. **SY.10**, **SY.13** (Notatnik na pełnym ekranie), **SY.14**, **SW.2**, **US.25** (bezczynność i Win+L), **SY.20**.
+7. **SY.10**, **SY.13** (Notatnik na pełnym ekranie), **SY.14** ✅, **SW.2**, **US.25** (bezczynność i Win+L), **SY.20**.
 8. Folder ICTTJ: skopiuj `Y:\ictj` → `C:\FI-test\ictj`; Ustawienia → ICTTJ → wskaż go. **SY.17** (powiadomienia
    o zdarzeniach) i **DO.20**: zamknij okno do zasobnika, skopiuj do `C:\FI-test\ictj\payouts\<rok>\` nowy plik wypłaty
    (`Y:\pliki\ictj-nowa-wyplata.json` – nazwa pliku według jego daty i id, opis w pliku `Y:\pliki\CZYTAJ.txt`).
-9. **MO.18** – jeśli Windows maszyny nie ma polskiego głosu (Ustawienia → Czas i język → Mowa) – punkt według opisu;
+9. **MO.18** ✅ – jeśli Windows maszyny nie ma polskiego głosu (Ustawienia → Czas i język → Mowa) – punkt według opisu;
    z głosem – NIE DO SPRAWDZENIA (zapisz, jaki głos jest).
 10. Persona: skopiuj `Y:\rok` → `C:\FI-test\rok`; Ustawienia → Folder danych → „Otwórz istniejące” → `C:\FI-test\rok`.
-    Od teraz aplikacja pracuje w `rok`. Dopisz 2 wydatki z dziś. **PR.6** (energia w dymku = energia dziś na Mostku).
+    Od teraz aplikacja pracuje w `rok`. Dopisz 2 wydatki z dziś. **PR.6** ✅ (energia w dymku = energia dziś na Mostku).
 
 ### Etap 2 – wieczór, noc, poranek (D1 → D1+1, ok. 2 h)
 1. „Zakończ” → zegar D1 20:55 → uruchom, zamknij okno do zasobnika. **SY.16** część 1 i **RY.17** (21:00 – wieczorne
    dopisanie).
-2. „Zakończ” → zegar 23:30 → uruchom. **SW.20** (szybki wpis zakupu z godziną 23:35, potwierdzenie ciszy nocnej),
+2. „Zakończ” → zegar 23:30 → uruchom. **SW.20** ✅ (szybki wpis zakupu z godziną 23:35, potwierdzenie ciszy nocnej),
    **SY.16** część 2 (w ciszy nocnej brak powiadomień).
-3. Zegar 23:55 przy aplikacji w zasobniku (zmiana zegara przy działającej aplikacji – wyjątek z zasady 3). **SY.11**,
-   **DA.16** część 1, **MO.4** część 1 (przez północ), **DW.5** (Dowództwo przed i po północy).
+3. Zegar 23:55 przy aplikacji w zasobniku (zmiana zegara przy działającej aplikacji – wyjątek z zasady 3). **SY.11** ✅,
+   **DA.16** część 1, **MO.4** ✅ część 1 (przez północ), **DW.5** ✅ (Dowództwo przed i po północy).
 4. „Zakończ” → zegar D1+1 05:01 → uruchom (start z menu Start), zamknij do zasobnika; 07:30 otwórz z zasobnika:
-   **MO.16**, **RY.3**, **SY.16** część 3.
-5. „Zakończ” → zegar D1+1 16:25 → uruchom. **MO.19** (Silver Bullet: 10:30 czasu Nowego Jorku = 16:30 w listopadzie),
+   **MO.16** ✅, **RY.3** ✅, **SY.16** część 3.
+5. „Zakończ” → zegar D1+1 16:25 → uruchom. **MO.19** ✅ (Silver Bullet: 10:30 czasu Nowego Jorku = 16:30 w listopadzie),
    po 17:05 drugi rzut oka według punktu.
 
 ### Etap 3 – niedziela i poniedziałek (pierwsza niedziela po D1, ok. 1,5 h)
-1. „Zakończ” → zegar niedziela 10:00 → uruchom. **SA.9**, **IM.53** (zaległy import), **DM.16** (Marek – najstarszy
+1. „Zakończ” → zegar niedziela 10:00 → uruchom. **SA.9** ✅, **IM.53** ✅ (zaległy import), **DM.16** ✅ (Marek – najstarszy
    zakup ponad 30 dni).
-2. Zamknij do zasobnika; skopiuj `Y:\pliki\rok-nowe-lista.csv` do Pobranych maszyny. **IM.37**.
-3. Import tego pliku na ekranie Import, potem `Y:\pliki\rok-podwojne.csv`. **ME.9** (nietypowy sygnał).
-4. „Zakończ” → zegar niedziela 18:05 → uruchom. **RY.10**.
+2. Zamknij do zasobnika; skopiuj `Y:\pliki\rok-nowe-lista.csv` do Pobranych maszyny. **IM.37** ✅.
+3. Import tego pliku na ekranie Import, potem `Y:\pliki\rok-podwojne.csv`. **ME.9** ✅ (nietypowy sygnał).
+4. „Zakończ” → zegar niedziela 18:05 → uruchom. **RY.10** ✅.
 5. „Zakończ” → zegar poniedziałek 09:00 → uruchom. **DA.16** część 2 (kopia tygodniowa, ostrzeżenie o kopii według punktu).
 
 ### Etap 4 – terminy (11–22.11, ok. 1,5 h; każdy krok: „Zakończ” → zegar → uruchom, 10:00)
-1. 11.11 10:00 – **SY.18** część 1 i **LA.19** część 1 (OC za 14 dni).
-2. 12.11 10:00 – **SY.18** część 2 (podatek od nieruchomości za 3 dni).
-3. 22.11 10:00 – **SY.18** część 3, **LA.19** część 2 (OC za 3 dni), **OP.43** (zwrot w drodze po terminie 21.11).
+1. 11.11 10:00 – **SY.18** ✅ część 1 i **LA.19** ✅ część 1 (OC za 14 dni).
+2. 12.11 10:00 – **SY.18** ✅ część 2 (podatek od nieruchomości za 3 dni).
+3. 22.11 10:00 – **SY.18** ✅ część 3, **LA.19** ✅ część 2 (OC za 3 dni), **OP.43** ✅ (zwrot w drodze po terminie 21.11).
 4. **SY.22** – 22.11 22:00: Start → Uśpij; zegar się nie zmienia; obudź po ok. 3 min (klawisz w oknie maszyny); według
    punktu. Gdy maszyna nie umie usnąć – NIE DO SPRAWDZENIA.
 
 ### Etap 5 – przełom miesiąca (30.11 → 8.12, ok. 1,5 h)
-1. 30.11 18:05 – **RY.11** (raport wachty w ostatni dzień miesiąca); dopisz 2 wydatki z dziś.
-2. 30.11 23:00 → aplikacja działa przez północ do 1.12 00:10: **PR.11**, **MO.4** część 2, **RY.22** (dźwięk – DO OCENY).
-3. 1.12 09:00 – **SY.19** część 1 (debriefing), **PM.14** część 1 (1. dzień miesiąca).
-4. 7.12 23:50 → aplikacja działa do 8.12 00:10: **PM.19** (łupy bez decyzji do osłon).
-5. **PM.30** – według punktu (energia poniżej 20 %, koperta ponad 80 %: dopisz wydatki, aż alarm się pojawi).
+1. 30.11 18:05 – **RY.11** ✅ (raport wachty w ostatni dzień miesiąca); dopisz 2 wydatki z dziś.
+2. 30.11 23:00 → aplikacja działa przez północ do 1.12 00:10: **PR.11** ✅, **MO.4** ✅ część 2, **RY.22** (dźwięk – DO OCENY).
+3. 1.12 09:00 – **SY.19** ✅ część 1 (debriefing), **PM.14** ✅ część 1 (1. dzień miesiąca).
+4. 7.12 23:50 → aplikacja działa do 8.12 00:10: **PM.19** ✅ (łupy bez decyzji do osłon).
+5. **PM.30** ✅ – według punktu (energia poniżej 20 %, koperta ponad 80 %: dopisz wydatki, aż alarm się pojawi).
 
 ### Etap 6 – rok dalej (2.01 → 1.06.2027, ok. 2 h; każdy krok „Zakończ” → zegar → uruchom)
-1. 2.01.2027 10:00 – **RY.25** (przegląd roczny).
-2. 31.01 23:55 → 1.02 10:00 – **RA.9** część 1 (PIT-38 od 1 lutego).
-3. 28.02 10:00 i 1.03 10:00 – **PM.14** część 2.
-4. 15.03 16:00 – **RY.7** (Silver Bullet: USA już na czasie letnim, Polska jeszcze nie – okno 15:30–16:30).
-5. 16.04 10:00, 27.04 10:00 – **RA.9** część 2 (14 i 3 dni przed 30.04).
-6. 30.04 10:00, 1.05 10:00 – **PM.14** część 3, **RA.9** część 3.
-7. 31.05 10:00 → 1.06 10:00 – **PM.14** część 4.
+1. 2.01.2027 10:00 – **RY.25** ✅ (przegląd roczny).
+2. 31.01 23:55 → 1.02 10:00 – **RA.9** ✅ część 1 (PIT-38 od 1 lutego).
+3. 28.02 10:00 i 1.03 10:00 – **PM.14** ✅ część 2.
+4. 15.03 16:00 – **RY.7** ✅ (Silver Bullet: USA już na czasie letnim, Polska jeszcze nie – okno 15:30–16:30).
+5. 16.04 10:00, 27.04 10:00 – **RA.9** ✅ część 2 (14 i 3 dni przed 30.04).
+6. 30.04 10:00, 1.05 10:00 – **PM.14** ✅ część 3, **RA.9** ✅ część 3.
+7. 31.05 10:00 → 1.06 10:00 – **PM.14** ✅ część 4.
 8. **Przygotowanie restartu (SY.12, SY.23):** Ustawienia → Folder danych → „Otwórz istniejące” → `C:\FI-test\nowy`;
    autostart (Ustawienia → zasobnik i start z Windows) włączony; w Operacjach zmień notatkę jednej operacji i **od razu**
    (w ciągu 2 s) Start → Uruchom ponownie – według opisu SY.23. Zapisz w raporcie godzinę i tekst notatki, potem

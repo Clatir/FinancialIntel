@@ -8,7 +8,7 @@
  */
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { Flows } from '@shared/calc/sankey'
-import { fitLabel, headingRoomOf, layoutOf, linkRole, nodeRole, roomOf, sankeySvg, type FlowRole, type LaidNode } from '@shared/sankeyLayout'
+import { fitLabel, headingRoomOf, layoutOf, linkRole, nodeRole, roomOf, sankeyPaperSvg, type FlowRole, type LaidNode } from '@shared/sankeyLayout'
 import { percentText } from '@shared/format'
 import { monthLabel } from '../../lib/format'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
@@ -35,9 +35,9 @@ const nodeAmount = (n: LaidNode) => n.value
 /** „13,8%” of the chart's whole. */
 const share = (value: number, total: number) => (total > 0 ? percentText((value / total) * 100) : '—')
 
-/** The debriefing's PDF (light paper): the same layout, real amounts (D73). */
+/** The debriefing's PDF (light paper): the names whole (T906), real amounts (D73). */
 export function sankeyPdfSvg(flows: Flows, money: (g: number) => string): string {
-  return sankeySvg(layoutOf(flows, 700, 240), {
+  return sankeyPaperSvg(flows, {
     label: (n) => ({ name: n.label, amount: money(nodeAmount(n)) }),
     heading: (h) => ({ name: h.group, amount: money(h.value) }),
     colors: PAPER_SANKEY

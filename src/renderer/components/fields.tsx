@@ -70,6 +70,7 @@ export const AmountField = forwardRef<
   const invalid = draft != null && parse(draft) === undefined
   return (
     <input
+      data-field="amount"
       ref={ref}
       className={cx('input num text-right', className)}
       inputMode="decimal"
@@ -147,6 +148,7 @@ export function DateField(props: DateFieldProps) {
   const invalid = draft != null && parse(draft) === undefined
   return (
     <input
+      data-field="date"
       className={cx('input num', className)}
       spellCheck={false}
       placeholder={placeholder}
@@ -251,6 +253,7 @@ export function MonthField({
   }, [value])
   return (
     <input
+      data-field="month"
       ref={input}
       className={cx('input num', className)}
       spellCheck={false}
@@ -320,6 +323,7 @@ export function TimeField({
   const invalid = draft != null && read(draft) === undefined
   return (
     <input
+      data-field="time"
       className={cx('input num', className)}
       spellCheck={false}
       placeholder={allowEmpty ? '—:—' : 'GG:MM'}

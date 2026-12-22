@@ -121,7 +121,7 @@ describe('odsłuch – skrót odprawy (AP-16, T214)', () => {
   it('ukryte kwoty: „kwota ukryta”, zdanie o energii zostaje (MO sp. 7); bez alarmów – „Bez ostrzeżeń.”', () => {
     const hidden = arrangeBriefing([item('a', 'yellow', 'alarm', { text: 'Przydział dnia przekroczony o ••• zł.' })], TODAY)
     expect(briefingSpeech({ day: '4 listopada', daily: { energy: 4028 }, bias: null, view: hidden, hidden: true, mask: '•••' })).toBe(
-      'Podsumowanie dnia, 4 listopada. Na dziś: kwota ukryta. Najważniejsze: Przydział dnia przekroczony o kwota ukryta.'
+      'Podsumowanie dnia, 4 listopada. Na dziś: kwota ukryta. Najważniejsze: Przydział dnia przekroczony o ukrytą kwotę.'
     )
     const calm = arrangeBriefing([item('i', 'info', 'import')], TODAY)
     expect(briefingSpeech({ day: '4 listopada', daily: { energy: -500 }, capReason: null, bias: 'neutral', view: calm, hidden: false, mask: '•••' })).toBe(

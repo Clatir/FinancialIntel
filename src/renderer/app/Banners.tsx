@@ -10,6 +10,7 @@ import { openExternalSafe } from '../features/settings/UpdatesTab'
 import { MachineSetupDialog, dismissMachineSetup, openMachineSetup, useMachineSetup } from '../features/settings/MachineSetup'
 import { IconCheck, IconSync, IconWarn } from '../components/icons'
 import { cx } from '../components/ui'
+import { fileErrorCount, pendingFileCount, syncNotices } from './syncNotices'
 
 interface BannerItem {
   key: string
@@ -78,7 +79,8 @@ function useUpdateBanners(): BannerItem[] {
 export function Banners() {
   const status = useData((s) => s.status)
   const conflicts = useData((s) => s.conflicts.length)
-  const problems = useData((s) => s.problems.filter((p) => p.kind !== 'unknown-file').length)
+  const errors = useData((s) => fileErrorCount(s.problems))
+  const pending = useData((s) => pendingFileCount(s.problems))
   const updates = useUpdateBanners()
   const budgetStart = useData((s) => (s.fi ? s.fi.settings.budget.start : undefined))
   // The engine already counts from an opening balance (N23, T25 – `budgetStartOf`: one dated today or before): the wizard
@@ -116,11 +118,13 @@ export function Banners() {
     })
   if (status?.migratedFrom != null)
     items.push({ key: 'mig', text: `Dane zaktualizowano z formatu v${status.migratedFrom} do v${status.appSchemaVersion}. Kopia sprzed migracji: ${status.backupPath}` })
-  if (conflicts || problems)
+  for (const n of syncNotices(conflicts, errors, pending))
     items.push({
-      key: 'sync',
-      text: `${conflicts ? `Konflikty synchronizacji: ${conflicts}. ` : ''}${problems ? `Pliki z błędami: ${problems}.` : ''}`,
-      actions: [{ label: 'Rozstrzygnij', onClick: () => navigate({ page: 'sync' }), accent: true }]
+      key: n.key,
+      text: n.text,
+      // Waiting for OneDrive is no warning: the sync's icon, muted.
+      ...(n.key === 'pending' ? { icon: <IconSync size={16} className="shrink-0 text-muted" /> } : {}),
+      actions: [{ ...n.action, onClick: () => navigate({ page: 'sync' }) }]
     })
   // A folder without a running budget: the start wizard (spec, „Kreator startu”) – not while it runs.
   if (budgetStart === null && page !== 'wizard' && !status?.readOnly)

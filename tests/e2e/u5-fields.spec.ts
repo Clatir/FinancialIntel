@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addDays, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { openForm } from './forms'
@@ -13,6 +13,23 @@ const GROCERIES = '01KDEFCAT00000000000000101'
 const FOOD = '01KDEFCAT00000000000000100'
 const FUEL = '01KDEFCAT00000000000000301'
 const MEDS = '01KDEFCAT00000000000000501'
+
+/**
+ * The box of `item` once it stands still – the same in two frames in a row (the menu placed after its first render, the list
+ * scrolled to it): the pointer is moved there once, as a hand would, never again until the item answers (T852).
+ */
+async function settledBox(page: Page, item: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  let box: { x: number; y: number; width: number; height: number } | null = null
+  await expect
+    .poll(async () => {
+      const before = await item.boundingBox()
+      await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))')
+      box = await item.boundingBox()
+      return !!before && !!box && before.x === box.x && before.y === box.y && before.width === box.width && before.height === box.height
+    })
+    .toBe(true)
+  return box!
+}
 
 // U5: the category search in the right-click menu of Operacje, the same tree and wording as the editor's field.
 test('menu pod prawym przyciskiem: szukanie kategorii – pole na górze, filtr, Enter bierze pierwszą', async () => {
@@ -120,18 +137,16 @@ test('menu pod prawym przyciskiem: najechana kategoria + Enter zapisuje najechan
     await page.getByTestId('operation-row').filter({ hasText: 'Sklep Alfa' }).click({ button: 'right' })
     await page.getByTestId('operations-menu-category').click()
     await expect(page.getByTestId('operations-menu-category-search')).toBeFocused()
-    // The hover moves the focus to the item (a render later): Enter only then, as a hand would press it. The pointer moves again until it
-    // does – one move measured while the menu still settled (CI under load, PR #86 and #87) lands beside the item and never comes again.
     const meds = page.getByTestId(`operations-menu-category-${MEDS}`)
     // In a short window (Windows CI: 1024 × ~690) the list of categories scrolls inside the menu: the item is brought
     // into its view first, as a hand would scroll to it (6a's 32 px rows, T776).
     await meds.scrollIntoViewIfNeeded()
-    let nudge = 0
-    await expect(async () => {
-      const leaf = await meds.boundingBox()
-      await page.mouse.move(leaf!.x + 20 + (nudge++ % 3), leaf!.y + leaf!.height / 2)
-      await expect(meds).toBeFocused({ timeout: 1_000 })
-    }).toPass({ timeout: 15_000 })
+    // One move onto the item where it stands still – its place read only once the menu has settled (a place read while it still
+    // moved – CI under load, PR #86 and #87 – put the pointer beside the item). Never moved again until the focus comes: a hover
+    // lost on the first move fails the test (T852). The hover moves the focus to the item (a render later): Enter only then.
+    const leaf = await settledBox(page, meds)
+    await page.mouse.move(leaf.x + 20, leaf.y + leaf.height / 2)
+    await expect(meds).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('operations-menu')).toHaveCount(0)
     await expect.poll(async () => (await records(dir, 'transactions'))[0]?.categoryId).toBe(MEDS)

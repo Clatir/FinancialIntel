@@ -3,6 +3,16 @@
 Rzeczy, których ani laboratorium (Claude), ani maszyna wirtualna nie sprawdzą: prawdziwe pliki, prawdziwe komputery,
 dźwięk, Excel i Twoja ocena. Punkty i ich pełny opis: `docs/audyt/punkty/*.md` (numer punktu → Grep po numerze).
 
+## 0. Stan po odbiorze maszynowym (22.12.2026)
+
+Raport: `docs/odbior-maszynowy/raport.md` (sekcja „Zostaje dla Ciebie” – kolejność A–E), kroki każdego punktu: pole
+`zostaje_dla_uzytkownika` w `docs/odbior-maszynowy/wyniki.json`. **✅** = sprawdzone maszynowo (ZASTĄPIONE: DW.20, IN.25, TY2-25).
+Pozostałe punkty tej listy maszyna sprawdziła częściowo (logika, liczby, pliki) – zostaje prawdziwy sprzęt i ocena:
+
+**Zostaje dla Ciebie (25):** KR.33 (częściowo, ok. 15 min), IM.56 (częściowo, ok. 15 min), DO.24 (częściowo, ok. 15 min), DA.6 (tylko Windows / iPhone, ok. 20 min), DA.37 (częściowo, ok. 30 min), IN.12 (częściowo, ok. 5 min), US.19 (częściowo, ok. 5 min), MO.17 (częściowo, ok. 5 min), RY.4 (częściowo, ok. 2 min), RY.21 (częściowo), RE.6 (częściowo, ok. 5 min), RE.9 (częściowo, ok. 10 min), RE.10 (częściowo, ok. 5 min), WY.4 (częściowo, ok. 2 min), WY.9 (częściowo, ok. 2 min), WY.25 (częściowo, ok. 5 min), WY.28 (częściowo, ok. 5 min), IN.25 (zostaje ocena, ok. 5 min), TY2-19 (częściowo, ok. 20 min), TY2-20 (częściowo, ok. 10 min), TY2-21 (częściowo, ok. 10 min), TY2-22 (tylko Windows / iPhone, ok. 10 min), TY2-23 (tylko Windows / iPhone, ok. 10 min), TY2-24 (częściowo, ok. 5 min), TY2-26 (tylko Windows / iPhone, ok. 15 min).
+
+Nowe punkty po poprawkach 1.27.0 – sekcja 3 na końcu.
+
 ## Ile to zajmie
 - **Czas czynny: ok. 5–6 h**, najlepiej w 3 sesjach: (A) komputer + Excel + dźwięk ok. 2 h, (B) prawdziwe pliki z banku
   i ICTTJ ok. 1,5 h, (C) wygląd i ton ok. 1 h; do tego dwa oczekiwania (DA.37 – 2 dni, DO.24 – tydzień), które
@@ -48,7 +58,7 @@ wszystko działa. Wpisów nie poprawiaj – lepsza jedna linia z godziną niż o
 8. **MO.17** i **RY.4** (jedno podejście) – „Odsłuchaj” w Odprawie na Mostku: zwykły dzień, dzień z przekroczoną energią
    (stan `brzegi`), kwoty ukryte (Ctrl+$). Patrz: polski głos czyta datę, energię, Daily Bias, pozycje; przy ukrytych
    kwotach „kwota ukryta”; wymowa i tempo zrozumiałe; nic nie startuje samo.
-9. **DW.20** – ekran awansu (stan `rok-awans`): dźwięk awansu, animacja bez efekciarstwa; Enter zamyka, po restarcie nie
+9. **DW.20** ✅ – ekran awansu (stan `rok-awans`): dźwięk awansu, animacja bez efekciarstwa; Enter zamyka, po restarcie nie
    wraca. Patrz też zrzuty `DW.20-*.png`.
 10. **RY.21** i **RY.22** – „Miesiąc zamknięty na plus”: dźwięk dokładnie raz na komputer, drugie otwarcie bez dźwięku
     (RY.22 – po przełomie miesiąca, maszyna zmienia zegar, Ty słuchasz).
@@ -73,7 +83,7 @@ wszystko działa. Wpisów nie poprawiaj – lepsza jedna linia z godziną niż o
     Turtle Soup,
     Liquidity sweep, Premium / Discount, Equilibrium, DOL): czy każdy ma zrozumiałe zdanie „co to dla moich pieniędzy”.
 17. **WY.28** – wykresy Wywiadu (zrzuty `WY.28-*.png`): czytelne bez instrukcji, jeden akcent, bez gradientów.
-18. **IN.25** – wygląd wobec ICTTJ i ton: porównaj Mostek, Operacje, Ustawienia, paletę i panele z ICTTJ obok (zrzuty
+18. **IN.25** ✅ – wygląd wobec ICTTJ i ton: porównaj Mostek, Operacje, Ustawienia, paletę i panele z ICTTJ obok (zrzuty
     `IN.16-*.png`, `IN.17-*.png`), także wieczorem. Patrz: ta sama rodzina (menu boczne to jedyna różnica – D44).
 
 Pozostałe punkty z „Ty” w nawiasach (**RE.6**, **WY.4**, **WY.9**, **WY.25**, **RY.21**) wykonuje Claude (bajty, teksty,
@@ -94,7 +104,7 @@ liczby) – tu zostaje tylko część „Ty”, jak wyżej.
     Windows → Czas i język → Mowa) i sprawdź jeszcze raz; zapisz, jaki głos był użyty.
 24. **Otwarcie eksportu w Excelu na swoim komputerze** (wersja Excela, język, separator listy) – RE.9. Jeśli CSV ląduje
     w jednej kolumnie, zapisz ustawienie „Separator listy” (Panel sterowania → Region → Ustawienia dodatkowe).
-25. **Wygląd i ton – zrzuty „DO OCENY”** (pliki w `C:\FI-audyt\zrzuty\`; pełny wykaz uzupełni synteza AU-11, tu stan
+25. ✅ (zastąpione – D113 / D116: wygląd 6a obejrzany na 24 zrzutach, odbiór maszynowy) **Wygląd i ton – zrzuty „DO OCENY”** (pliki w `C:\FI-audyt\zrzuty\`; pełny wykaz uzupełni synteza AU-11, tu stan
     na teraz):
     - Raporty i eksport: `RE.1-ctrl0.png`, `RE.1-paleta.png`, `RE.2-raporty-odprawa.png`, `RE.2-bez-alarmow.png`,
       `RE.3-panel.png`, `RE.10-debriefing-2026-10-1.png`, `RE.10-przeglad-2026-1.png`, `RE.10-przeglad-2026-2.png`,
@@ -114,3 +124,50 @@ liczby) – tu zostaje tylko część „Ty”, jak wyżej.
 ## Podsumowanie
 - Pozycji: 18 grup punktów „Kto: Ty” (20 numerów punktów, w tym RE.6 częściowo) + 8 rzeczy spoza punktów = 26 pozycji.
 - Szacunek: ok. 5–6 h czynnych + DA.37 (2 dni) + DO.24 (tydzień) + kryterium przyjemności (tydzień po kilka minut).
+
+## 3. Nowe punkty po 1.27.0 (22.12.2026)
+Do sprawdzenia przy okazji sesji z sekcji „Zostaje dla Ciebie” (Windows, iPhone). Werdykt jak wyżej.
+
+**Poprawki po odbiorze maszynowym**
+1. **SY.16** – folder kopii na pendrive, pendrive wyjęty, zegar +3 dni, aplikacja w zasobniku przez noc (albo uśpienie
+   23:30 → wybudzenie 02:00): w ciszy nocnej żadnego „Kopie zapasowe nie powstają”; po 5:00 (najbliższe sprawdzenie
+   kopii, najpóźniej ok. 6:00) jedno. To samo „Aktualizacja czeka” przy aktualizacji pobranej w nocy.
+2. **SY.24** – odinstalowanie przy włączonym „Uruchamiaj z systemem”: Menedżer zadań → Uruchamianie bez „Financial
+   Intel”, folder danych bajt w bajt. Aktualizacja instalatorem (1.27.0 → następna) zostawia wpis włączony.
+3. **TEL-4** – iPhone: Plan → „Rok” → następny rok – kwoty ≥ 1 000 zł całe („4 000,00”); Więcej → Nadchodzące → Plan
+   spłaty, pożyczka 24 % – „24,00”; przy rozmiarze tekstu 130 % też. Podziel operację (edytor) i szybki wpis na kategorie:
+   kwota i nazwa kategorii całe w pierwszym wierszu, kto płaci (i tagi, „×”) pod spodem.
+4. **IN.25** – Operacje w oknie 1280 px i 1024 px: znacznik „domownik · do oddania” w jednej linii, nieucięty w pionie.
+5. **RE.10** – PDF podsumowania miesiąca: w „Skąd i dokąd” nazwy węzłów całe (bez „M…”, „B…”).
+6. **WY.25** – F1: hasło „Spadek od szczytu”; dymek „Analizy →” na Pulpicie bez słowa „drawdown”.
+7. **MO.17** – ukryte kwoty i „Odsłuchaj”: „ponad limit o ukrytą kwotę”.
+8. Zbiorcze powiadomienie na starcie (kilkanaście pozycji) kończy się „…” na całym słowie.
+
+**Silnik (raport `docs/silnik-poprawki-raport.md`, rozdz. 7)**
+9. Domownicy, „przypisuj od” ustawione: zakup Mamy 50 zł, przelew 10 zł bez wskazania, przelew 100 zł wskazujący ten
+   zakup i przyszły 80 zł, potem zakup 80 zł → Mama ma oddać 20 zł, w Przychodach nic z tych przelewów; bez „przypisuj
+   od” – to samo.
+10. Zwroty w drodze: zakupy 100 zł i 112 zł „czekam na zwrot”, wpływy 95 zł i 105 zł jednego dnia (import w dowolnej
+    kolejności) → oba „przyszedł”, bez „nie dotarło” w Nadchodzących i Powiadomieniach.
+11. Podział wpływu: wypłata ICTTJ z dnia startu 1 188,12 zł, wpływ z XTB 1 200,00 zł dzień przed startem → „Pominięte
+    i sprzed startu (1)”: „inna kwota”, w podpowiedzi 1 200,00 zł i dzień; to samo na iPhonie.
+12. Dwie wypłaty ICTTJ po 500 zł z jednego dnia (pule Cele i Bieżące), jeden import z dwoma wpływami 500 zł → te same
+    pary po „Cofnij” i na drugim komputerze.
+
+**Synchronizacja i ustawienia (raport `docs/dryf/naprawy.md`)**
+13. Ustawienia → „Uruchamiaj z systemem” zgodne z Menedżerem zadań (instalacja w folderze ze spacją); wyłączenie usuwa
+    wpis; wpis wyłączony w Menedżerze zadań zostaje wyłączony po kolejnym uruchomieniu.
+14. Stary ZIP z `backups\daily` otwarty w podglądzie + „Kopia teraz” – kopia powstaje bez błędu.
+15. `%APPDATA%\Financial Intel\config.json` zapisany w Notatniku jako „UTF-8 z BOM” – ustawienia zostają po starcie.
+16. Nowy komputer z OneDrive „pliki na żądanie”: szary baner „Pliki czekają na pobranie z OneDrive: N.” zamiast
+    czerwonego „Pliki z błędami”, znika sam.
+17. Zamiana kolejności dwóch reguł importu na jednym komputerze + kopia konfliktowa fi.json – karta w Synchronizacji
+    pokazuje „Reguły importu”, nie „Treść identyczna”.
+18. Telefon: odłączone udostępnienie folderu na OneDrive – linia synchronizacji po polsku „OneDrive odmówił dostępu…”.
+
+**Zależności (raport `docs/zaleznosci-raport.md`)**
+19. Aktualizacja z 1.26.0 do 1.27.0 – instalator i portable (pierwsza wersja na Electronie 45); autostart i zasobnik
+    po aktualizacji.
+20. Tryb ciemny ekranów komputera i iPhone'a (inna minifikacja CSS): przełączniki, pola, karty – bez różnic wobec 1.26.0.
+21. iPhone: AltStore → My Apps → Update do 1.27.0 (zmienia się też część natywna – Capacitor 8.7.1); logowanie i kopia
+    folderu zostają; uruchomienie na najstarszym iPhonie (iOS 16).

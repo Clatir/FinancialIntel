@@ -7,6 +7,7 @@ paths:
   - "scripts/next-version.mjs"
   - "scripts/altstore-source.mjs"
   - "electron-builder.cjs"
+  - "resources/installer.nsh"
   - "src/main/update/**"
   - "src/shared/update.ts"
   - "build-windows.cmd"
@@ -51,6 +52,11 @@ paths:
   `windows-build`, `.ipa`, werdykt i wydanie (ok. 6 min). PR i bieg ręczny nigdy nie pomijają.
 - Aktualizacje: wzór ICTTJ (GitHub Releases, SHA-256, portable i instalator); repozytorium publiczne (D61), token GitHub
   per komputer w `safeStorage` tylko na wypadek prywatnego.
+- **Deinstalator (SY.24, T902):** `resources/installer.nsh` (`nsis.include`) – makro `customUnInstall` tylko pod
+  `${ifNot} ${isUpdated}` (instalator nowej wersji uruchamia deinstalator starej – autostart musi przetrwać aktualizację)
+  usuwa `HKCU\…\Run` i `…\Explorer\StartupApproved\Run` „Financial Intel” (`loginItemName(false)` w `main/loginItem.ts`),
+  tylko gdy wartość zaczyna się od `"$INSTDIR\${APP_EXECUTABLE_FILENAME}"` – wpis innej kopii i portable nigdy. NSIS
+  kompiluje tylko Windows CI; kształt pilnuje `tests/unit/sy24-uninstall.test.ts`. Dane zostają (`deleteAppDataOnUninstall: false`).
 - Node do budowania ≥ 22.12, przypięty w `.node-version` (jak ICTTJ, `scripts/check-node.mjs` – wersja **i** require(esm),
   Node 20.19+ też zatrzymany, T703; `node-gate` 20.19 i 22.11); `build-windows.cmd` bez wymagań co do Node.
 
