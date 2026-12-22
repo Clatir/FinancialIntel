@@ -23,6 +23,7 @@ paths:
 # Silnik budżetu i obliczenia (`src/shared/calc`)
 
 ## Niezmienniki
+- Rozliczenia z domownikami (salda na start, wpłaty, zwroty, nadwyżka przelewu): `.claude/rules/silnik-domownicy.md`.
 - Stany warstw nigdy nie są zapisywane – `computeFleet` (`calc/fleet.ts`) liczy je z rekordów deterministycznie.
   Suma warstw = suma sald kont każdego dnia (`layersSum(state) === state.total`) – pilnuje `tests/unit/fleet.test.ts`.
   **Kolejność list wejścia nie zmienia wyniku:** silnik sortuje sam (operacje `sortedOps`, cele, plany, dokowania),
@@ -38,11 +39,6 @@ paths:
   `household.assignFrom` – brak = zachowanie sprzed wersji albo jednorazowe uzupełnienie (`useHouseholdSinceSeed`),
   null = od startu budżetu / zawsze; `openingIds` – brak = wszystkie operacje. Schemat: `nullable().optional()` – nie
   zamieniaj jednego na drugie.
-- Zmiana „Rozliczenia od” (T132, T159, T624–T625): salda na start (`rebaseOpenings` – dług i zaliczka osobno, D139)
-  i ich lista (`openingIdsOf`) razem, jedną regułą operacji spoza sald (`lateOf` = `HouseholdLedger.late`) – data nie
-  późniejsza niż obecna zostawia je poza saldem i listą (liczą się zaraz po saldach). **Pułapka (E2-1):** operacja na
-  liście, której saldo nie obejmuje, znika. „Cofnij” – całość albo nic: salda tylko z datą i listą, data tylko ze
-  wszystkimi saldami, które ustawiła (saldo poprawione od tego czasu – nic nie wraca, `undoKept`).
 - Start budżetu (T446): najpierw `fi.json` z `budget.start`, salda otwarcia, plan i kontenery startu dopiero po nim (okno
   dostaje start razem z nimi – `writeStart`); na dysku `budget.start` bez sald to stan przejściowy (saldo, którego zapis
   padł; okno zamknięte przed nim – baner „Dokończ”): zapisy w tle czekają, aż rekordy startu są w folderze
@@ -69,8 +65,6 @@ paths:
   i kadłuba w silniku ma wpis w logu** (`record`; także dopełnienie kadłuba `hull`, T373) – inaczej trend przechodzi na
   przebieg silnika na każdy miesiąc (wolno).
 - Schematy (zod) są źródłem typów; zmiany addytywne (`openEnum`, `lenientRecord`, `z.looseObject`).
-- Pewne dopasowanie zwrotu (D91 b, T329): osoba – suma jej linii (`repaymentSharesByMember`: `proposeCovers`, edytor
-  `moreSureCovers` / `keptCovers`); wpłata ≥ dług osoby wiąże wszystkie; zwrot towaru też w paragonie < 0 zł (DOM-5).
 - Przeniesienie środków celu (T340, od 1.15.6 – nie „na koniec dnia” T129): w chwili `at` wśród zdarzeń dnia, przed
   pierwszym, które przyszło do FI później (`cameIn` – dokowanie, inaczej operacja; łupy – `decidedAt`, `Ev.at`); czego
   cel wtedy nie ma – na koniec dnia (`short`). Kolejności operacji w dniu to nie zmienia; wydatek z celu i dostawa po
@@ -119,20 +113,6 @@ paths:
   zaplanowany – jeden zbiór `plannedDues` dla Radaru, odprawy i `nextDueOf` (salda naprzód liczą samą operację, raz),
   `CargoStatus.planned` z tej samej reguły; „Zapłacone (dziś)” liczone z nimi. Nowy konsument terminów naprzód – też z nim.
   W zbiorze też termin po tym miesiącu zapłacony już wcześniej płatnością do dziś (okno 14 dni – RAP-1).
-- Wpłata domownika (AP-4, T350): `incomeShares` (czyje pieniądze) → `planOf` / `inflowPlanOf` (spłata / tylko wskazane /
-  bez spłaty) → `repay` (które zakupy). Jawny przychód i zaliczka omijają dług (D99 S4), spłacają tylko własne wskazanie
-  (`explicitNamesOf`: nie przy części „spłata” tej osoby; saldo na start i zakup osoby spłacającej – jej, D138); omijające
-  – `ledger.skipped` → meldunek, „Spłać” spłaca to (`SkippedDebt.open`, T352). Wskazane płaci swoimi do długu, ponad –
-  czekające osoby; spłata i zwrot „przypisuj od” z przyszłym zakupem po kupionym lub saldzie na start – czekającymi najpierw
-  (D144; **pułapka:** zmienia `paidFor` / `unassigned` ich przepływu). Przed operacją – `householdBefore` (późniejsze znane,
-  D94). Nowy sposób wpłaty – tu. **Pułapka:** dług i zaliczka naraz (`balanceText`, AF-16). **Pułapka:** zmiana dawnej wpłaty
-  liczy się od jej dnia – nie zabierze długu późniejszej spłacie ani zaliczki późniejszemu zakupowi (przegląd 2 N2).
-- Nadwyżka przelewu za kilku domowników (D102, T519–T521, od 1.19.0): `surplusView`, `evenShares`, `debtShares`,
-  `fitShares`, `writeSurplus`, `loanPart`, `memberPartLines` (`calc/household.ts`) i `quickShareAs` / `quickSurplusInput` /
-  `quickPartLines` (`calc/quick.ts`) – wspólne dla edytora, szybkiego wpisu i importu. Zawsze najpierw pełna spłata długów
-  wszystkich osób przelewu, reszta groszy u nadawcy (`splitEvenly`). **Pułapka (T519):** osoba z `owed === 0` zachowuje `id`
-  i notatkę swojej linii na linii nadwyżki i z powrotem przy 0 zł. **Pułapka (T520):** `loanPart` przepisuje wyłącznie
-  linie wybranej osoby, nie podnosząc po cichu zaniżonych części innych osób z reszty nadawcy.
 - Spłata pożyczki częścią wpłaty (D100, T355–T356): linia wpływu `Split.loanId` bez domownika – część `incomeShares`
   z `loanId`, poza księgą domowników. Spłaty pożyczki czytaj tylko przez `loanParts` / `forEachLoanOperation` /
   `loanIdsOf` (stan, silnik `repayLoanParts`, wartość netto, statystyki, filtr), nigdy samo `t.loanId`; ile spłaty idzie

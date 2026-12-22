@@ -859,4 +859,81 @@ Każda poprawka przywraca zachowanie ze specyfikacji albo decyzji (klasa a, D121
 - **T950** (E1-2) Odliczenie pierwszej pensji (T45, N9) po częściach operacji: poza nim tylko część podpięta do opłaty
   okresowej żyjącej w miesiącu startu (`activeIn`) – na operacji albo na linii (N-PC-13); silnik i kreator jedną funkcją.
 - **T951** (E1-5) Ruchy zbiorników w logu silnika sumowane w obrębie operacji.
-- Wolne: T926, T927, T938 (POW-1 – pytanie), T945–T947.
+- Wolne: T926, T927, T938, T945–T947.
+
+### Paczka 1.28.0 „Odpowiedzi 22.12” (D138–D149)
+- **T952** (DOM-1, D138) Jawna część wpłaty (przychód albo zaliczka, plan AP-4 `named`) spłaca tylko własne wskazanie
+  (`explicitNamesOf`): nic, gdy osoba ma w operacji część „spłata”; saldo na start z listy, bez listy tylko gdy nikt
+  w operacji nie spłaca; zakup, który finansuje, a którego nie finansuje osoba spłacająca w tej operacji (`financersOf`).
+- **T953** (DOM-1) Saldo na start wskazane w operacji z pieniędzmi kilku osób (także jawnej części) zapisuje się
+  z `coversOpeningMembers` (`moneyMembersOf` w `withNamed` i `linkRepayments`).
+- **T954** (DOM-2) `householdBefore` liczy `settleHousehold(…, { before: t })`: późniejsze operacje są znane (rezerwacje
+  D94), ale nieliczone; wynik nie trafia do pamięci podręcznej.
+- **T955** (DOM-3, D139) `rebaseOpenings` trzyma dług i zaliczkę osobno (późniejsza data – oba pola z dnia przed nią;
+  wcześniejsza – każde pole plus część wpisana ręcznie, ujemna reszta z drugiego pola); Ustawienia → Domownicy mają dwa
+  pola salda na start, każde zmienia tylko swoją część (`withOpeningPart`).
+- **T956** (DOM-4, DOM-5) Import i szybki wpis dopasowują zakupy po osobie (`repaymentSharesByMember`); `repaymentShares`
+  i `repayersOf` widzą zwrot towaru domownika w paragonie z ujemną sumą; edytor pokazuje wybór zakupu także dla operacji
+  wychodzącej; ani wybór zakupu, ani „Przypisz zwrot…” nie podsuwają tej samej operacji.
+- **T957** (P1, D144) Spłata albo zwrot towaru przy „przypisuj od”, które wskazują zakup do trzymania pieniędzy (`canHold`)
+  po otwartym kupionym zakupie albo saldzie na start (`waitingFirstFor`): czekające pieniądze osoby (najstarsze) płacą
+  wskazane zakupy najpierw i księgują się na swoją operację (`p.by`, `paidFor`, `unassigned`); w każdym innym przypadku
+  operacja płaci swoimi pieniędzmi do wysokości długu, ponad dług – czekające.
+- **T958** (P2, D145) Plan spłaty: miesiąc zaczynający się z sumą do spłaty ponad 10^13 gr nie jest liczony – plan kończy
+  się na „nigdy” (`PAYOFF_MAX_BALANCE`); odsetki i kapitał przez `mulDivRound`; testy własności bez filtra T896.
+- **T959** (P3, D146) „To nie ta para”: id wpisu ICTTJ w `Transaction.notPairOf` (≤ 50, addytywnie) operacji banku;
+  `deliveries` wyklucza je tylko z pary „prawie tej kwoty”; zapis i „Cofnij” przez `notThePair`; usuwana kopia
+  (`takeUserData`) oddaje `notPairOf` zostającej; folder ICTTJ bez zmian.
+- **T960** (P4, D147) `FleetEvent.short` na pensji miesiąca – warstwy poniżej celu przed pensją (kwota, cel albo null),
+  tylko gdy cel miesiąca chciał raty; komunikat Planu miesiąca tylko wtedy (`ratesShortOf`, `ratesShortText`).
+- **T961** (D143) `cashStartGaps`: konta gotówki (także zarchiwizowane) bez salda otwarcia w mocy, z niezerową sumą
+  operacji sprzed `budget.start`; propozycja (`cashStartOfferOf`) tylko przy pustym `settings.budget.cashStart`, starcie
+  sprzed dziś i sprzed dnia wydania 1.27.1 (kreator 1.27.1+ zawsze zapisuje saldo Gotówki – T928), nie przy `startLeft`,
+  tylko z `writesInBackground`, na telefonie z aktualną kopią (`copyIsNow` / `phoneCopyNow`).
+- **T962** (D143) `settings.budget.cashStart` (`openEnum`, addytywnie): 'set' / 'kept' – odpowiedź na propozycję, 'wizard'
+  – zapisuje kreator od 1.28.0 razem z `budget.start`; każda wartość = brak propozycji na każdym urządzeniu; „Cofnij”
+  zdejmuje tylko 'set' i 'kept'.
+- **T963** (D143) Podgląd `cashStartEffect` (pieniądze startu, salda kont, warstwy; linie z `key`); „Ustaw 0 zł” zapisuje
+  saldo 0 zł na dzień startu z `derivedId(konto, 'cash-start:<konto>:<start>')` – jeden rekord na dwóch urządzeniach;
+  „Cofnij” usuwa je, jeśli jest takie jak zapisane.
+- **T964** (IMR-1, D140) Operacja bez decyzji bierze z kopii całą decyzję, także `gift`, `inflowKind` i `share`
+  (`takeUserData`).
+- **T965** (IMR-2, D141) `decision()` uwzględnia prezent (operacji i linii) i sposób pieniędzy domownika w postaci
+  znormalizowanej (`inflowText`, jak `inflowPlanOf`) – ta sama decyzja zapisana inaczej to nie konflikt.
+- **T966** (IMR-3) Usuwana kopia oddaje tagi (suma, każdy raz – `withTags`) i `awaitReturn` (tylko na wydatek, zwrot
+  zostającej ma pierwszeństwo).
+- **T967** (IMP-1) `readScreen`: linia bez odczytanej kwoty z nazwą i znakiem wiersza to wiersz `amount: null`,
+  `doubt: 'amount'`; zepsuta kwota nie trafia do nazwy; dzień takiego wiersza nie liczy się jako pokazany w całości.
+- **T968** (IMP-2) `startAudit` / `auditRules` dostają `categories`: reguła z kategorią zarchiwizowaną albo nieistniejącą
+  nie trafia do `differ` (jak `classifyRow`, N86).
+- **T969** (TEL-1) Lustro telefonu pobiera z `.history/` pliki usunięć rekordów (`deletionKept`: `*_delete_*`,
+  `*_undo_*`); przycinanie historii na telefonie tylko jak na pełnym zbiorze; znacznik reguł lustra (`MIRROR_RULES`)
+  wymusza raz pełną listę po poszerzeniu (`widenMirror`).
+- **T970** (POW-1, D142) `notify.ts`: `LATE_EVENING_UNTIL` 05:00, `lateEvening`, `eveningDay`, `eveningDue` – godzina
+  00:00–04:59 to wieczór dnia poprzedniego (klucz `evening:<dzień>`); plan telefonu ustawia go następnego dnia.
+- **T971** (POW-1) Raport wieczoru, odłożenie, „Wznów”, „Dziś bez wydatków” i kliknięcie powiadomienia dotyczą dnia
+  wieczoru (`eveningDayNow`); wydatek tego dnia wpisany do 05:00 zamyka jego wieczór; „Dopisz” po północy otwiera
+  szybki wpis na dzień wieczoru bez godziny (`quickOpenOn`, `draftDay`, `keptDay`); drzemka późnego wieczoru nigdy nie
+  zapisuje godziny sprzed północy.
+- **T972** (D148) Zmiana folderu przy folderze niedostępnym pyta o utratę N zmian, wstrzymuje zapisy do nowej migawki
+  i wznawia je po nieudanym otwarciu; `rescan` zwraca stan folderu (wzór ICTTJ 1.38.0 @ 29f53ae); odpowiedź zapisu
+  wysłanego pod wcześniejszą migawką (`snapshotGen`) jest porzucana.
+- **T973** (D148) Wiersz pliku nieczytelnego w Synchronizacji wyciszony tymi samymi tokenami co baner D125 (`ProblemRow`).
+- **T974** (D148) „Scal…” mówi, że scalona wersja bierze kolejność listy z kopii (`mergeOrderNote`, `isOrderChange`).
+- **T975** (D148) Listy zmian przy samej zmianie kolejności mówią „kolejność zmieniona” (`isOrderOnly`,
+  `ORDER_CHANGED_TEXT`).
+- **T976** (D149) Panel edytora Operacji poniżej 1200 px (`width < 1200px`) leży nad obszarem listy (`operations-area`,
+  z otwartym edytorem ≥ 440 px), od 1200 px przy prawej krawędzi; zamknięcie = odznaczenie wiersza.
+- **T977** (D149) Środkowy węzeł Sankeya bez miejsca na „nazwa · kwota” dostaje krótką stałą nazwę i kwotę pod nią
+  (`screenLabel`); PDF bez zmian.
+- **T978** (D149) Udziały kolumn Notatka / Tagi / Oznaczenia: 0,7 / 0,4 / 1,4.
+- **T979** (D149) Wiek kopii i próg 3 dni kalendarzowych (Warszawa) – jedna reguła `shared/backupAge.ts` dla powiadomienia
+  i Ustawień.
+- **T980** (D149) `config.json` `lastBackups` – ostatnia znana kopia każdego folderu kopii (tylko nowsza, tylko z otwartego
+  folderu danych, w `HELD_LISTS` – scalana po folderze, `sameBackupDir`); czytana, gdy folder kopii jest niedostępny.
+- **T981** (D149) „Od jutra dziennie” ostatniego dnia miesiąca – `dailyBase` z `planFor` + `salarySplit` następnego
+  miesiąca, z dopiskiem „nowy miesiąc”.
+- **T982** (D149) Wykrywanie polskiego głosu w `renderer/lib/voice.ts`, wspólne dla Pulpitu i Ustawień.
+- **T983** (D149) Jedna reguła `accent-color: var(--color-accent)` na `:root` (komputer i telefon).
+- **T984** (D149) E2E w Operacjach klikają wiersz w dacie (`ROW_DATE`) i zamykają panel (`closeDetails`) przed tym, co
+  leży pod nim.
