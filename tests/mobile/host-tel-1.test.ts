@@ -1,21 +1,22 @@
-// bug TEL-1: operacja z banku usunięta na komputerze nie jest znana telefonowi (lustro bez `.history/`) – „Dodaj ze zrzutu
-// ekranu” na telefonie (runImport → readDeletedBank → historyDeleted) nie zatrzymuje jej wiersza (T39), bez `deletedUnread`.
-// Kierunek telefon → komputer działa (telefon wysyła swoje pliki `.history/`), więc test sprawdza tylko komputer → telefon.
-import { expect, it } from 'vitest'
-import { DataStore } from '../../../src/main/datastore/store'
-import { PhoneHost, type KeyValue, type Notifications } from '../../../src/mobile/host/host'
-import { useVfs } from '../../../src/mobile/node/fs'
-import { MemoryPersistence, Vfs } from '../../../src/mobile/vfs/vfs'
-import { MemorySyncPersistence } from '../../../src/mobile/sync/state'
-import { GraphClient } from '../../../src/mobile/sync/graph'
-import { MIRROR, SyncEngine } from '../../../src/mobile/sync/engine'
+// TEL-1 (correctness review 22.12.2026): operacja z banku usunięta na komputerze była nieznana telefonowi (lustro bez
+// `.history/`) – „Dodaj ze zrzutu ekranu” na telefonie (runImport → readDeletedBank → historyDeleted) nie zatrzymywało jej
+// wiersza (T39). Lustro bierze teraz z historii same usunięcia rekordów (`deletionKept`); reszta historii zostaje przy
+// urządzeniu. Kierunek telefon → komputer działał (telefon wysyła swoje pliki `.history/`).
+import { describe, expect, it } from 'vitest'
+import { DataStore } from '../../src/main/datastore/store'
+import { PhoneHost, type KeyValue, type Notifications } from '../../src/mobile/host/host'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MemorySyncPersistence } from '../../src/mobile/sync/state'
+import { GraphClient } from '../../src/mobile/sync/graph'
+import { MIRROR, SyncEngine, deletionKept, mirrored } from '../../src/mobile/sync/engine'
 import { createDefaultSettings } from '@shared/defaults'
 import { deletedBankRows, type DeletedVersion } from '@shared/import/deleted'
 import { newId } from '@shared/ids'
 import { recordRelPath } from '@shared/paths'
 import { serializeRecord } from '@shared/records'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '@shared/schema'
-import { FakeDrive } from '../../mobile/fakeGraph'
+import { FakeDrive } from './fakeGraph'
 
 const CREATED = '2026-12-01T00:00:00.000Z'
 const FOLDER = 'FinancialIntel'
@@ -43,7 +44,7 @@ function bankTx(): Transaction {
   })
 }
 
-it.fails('TEL-1: operacja usunięta na komputerze jest na telefonie wśród usuniętych (T39 chroni „Dodaj ze zrzutu ekranu”)', async () => {
+it('TEL-1: operacja usunięta na komputerze jest na telefonie wśród usuniętych (T39 chroni „Dodaj ze zrzutu ekranu”)', async () => {
   const t = bankTx()
   const enc = new TextEncoder()
 
@@ -88,4 +89,23 @@ it.fails('TEL-1: operacja usunięta na komputerze jest na telefonie wśród usun
   // Expected: the computer's deletion is known – its row stays out of a screenshot's import on the phone.
   expect(deleted.map((d) => d.id)).toContain(t.id)
   expect(keys.has(BANK_KEY)).toBe(true)
+})
+
+describe('TEL-1: lustro telefonu bierze z historii tylko usunięcia rekordów', () => {
+  it('usunięcie i cofnięcie rekordu kolekcji – tak; inne wersje, ustawienia, pliki ukryte i nie-JSON – nie', () => {
+    const id = '01K5D000000000000000000001'
+    expect(deletionKept(`.history/transactions/${id}/20261215T101010123Z_delete_ab12.json`)).toBe(true)
+    expect(deletionKept(`.history/balances/${id}/20261215T101010123Z_undo_ab12.json`)).toBe(true)
+    expect(mirrored(`.history/transactions/${id}/20261215T101010123Z_delete_ab12.json`)).toBe(true)
+    // Versions of an edit, a merge, a restore – each device's own reading of the history.
+    expect(mirrored(`.history/transactions/${id}/20261215T101010123Z_edit_ab12.json`)).toBe(false)
+    expect(mirrored(`.history/transactions/${id}/20261215T101010123Z_restore_ab12.json`)).toBe(false)
+    // The settings' history, an unknown folder, a hidden file, a temp file, deeper paths – none.
+    expect(mirrored('.history/fi/fi/20261215T101010123Z_delete_ab12.json')).toBe(false)
+    expect(mirrored(`.history/notatki/${id}/20261215T101010123Z_delete_ab12.json`)).toBe(false)
+    expect(mirrored(`.history/transactions/${id}/.20261215T101010123Z_delete_ab12.json`)).toBe(false)
+    expect(mirrored(`.history/transactions/${id}/.a_delete_b.json.tmp-12`)).toBe(false)
+    expect(mirrored(`.history/transactions/${id}/x/20261215T101010123Z_delete_ab12.json`)).toBe(false)
+    expect(mirrored(`.history/transactions/${id}/20261215T101010123Z_delete_ab12.txt`)).toBe(false)
+  })
 })

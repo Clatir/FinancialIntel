@@ -166,9 +166,10 @@ describe('przegląd N1 2, 8: kopia z inną decyzją nie gubi po cichu zakupów, 
     expect(marks(after)).toEqual(['repaid', 'partlyRepaid'])
   })
 
-  it('ta sama decyzja, ale operacja tutaj to jej przychód (nie spłata): nie zaznaczona – zakupy kopii nie byłyby spłacone', () => {
+  it('operacja tutaj to jej przychód (nie spłata): inna decyzja w kopii (D141), nie zaznaczona – zakupy kopii nie byłyby spłacone', () => {
     const { existing, plan, copy } = twoCopies({ inflowKind: 'income' })
-    expect(copy).toMatchObject<Partial<RowCopy>>({ conflict: false, otherCovers: false, dropsCovers: true, remove: false })
+    // Another way of Mama's money (her income here, a repayment in the copy) is another decision since D141 (IMR-2).
+    expect(copy).toMatchObject<Partial<RowCopy>>({ conflict: true, otherCovers: false, dropsCovers: true, remove: false })
     // Before: removed by default – the purchases named by the copy only, open again.
     expect(run(plan, existing, NOW).result.remove).toEqual([])
   })

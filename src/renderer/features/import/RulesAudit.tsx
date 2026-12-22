@@ -50,12 +50,14 @@ export function useRuleAudit(): { audit: RuleAudit | null; progress: number } {
   // The rules of an advance for the future kept so (AP-4) – out of the review; only they (a text): another „zostaw” or „to
   // nie duplikat” never starts the audit again (przegląd N2 2.14).
   const kept = useData((s) => advanceRulesKept(s.fi?.settings.import.notDuplicates))
+  // A rule's category archived since (N86, IMP-2): applied to nothing, as the import does.
+  const categories = useCategories()
   const [state, setState] = useState<{ audit: RuleAudit | null; progress: number }>({ audit: null, progress: 0 })
   useEffect(() => {
     let stopped = false
     const txs = listOf(map).filter((t) => t.bank)
     const keys = new Set(kept ? kept.split('\n') : [])
-    const run = startAudit(rules, aliases, listOf(loans), (key) => keys.has(key))
+    const run = startAudit(rules, aliases, listOf(loans), (key) => keys.has(key), categories)
     let i = 0
     const step = () => {
       if (stopped) return
@@ -71,7 +73,7 @@ export function useRuleAudit(): { audit: RuleAudit | null; progress: number } {
       stopped = true
       clearTimeout(timer)
     }
-  }, [rules, aliases, map, loans, kept])
+  }, [rules, aliases, map, loans, kept, categories])
   return state
 }
 

@@ -24,7 +24,7 @@ import { futureNow } from '../features/radar/future'
 import { newBankFilesNow, openBankFile } from './bankFiles'
 import { openSensor } from '../features/sensors/open'
 import { anomaliesNow, returnsNow } from '../features/sensors/state'
-import { confirmNoSpend, eveningNow, noSpendWarning, snoozeEvening } from '../features/evening/state'
+import { confirmNoSpend, eveningDayNow, eveningNow, noSpendWarning, snoozeEvening } from '../features/evening/state'
 
 const SENT_KEY = 'fi.notify.sent'
 
@@ -64,7 +64,8 @@ export function openTag(tag: string): void {
     return
   }
   clickedAt = Date.now()
-  const today = warsawNow().date
+  // The evening reminder's day (D142: after midnight the day that ended).
+  const today = tag === 'evening' ? eveningDayNow() : warsawNow().date
   if (tag === 'today' || tag === 'evening') {
     showFilter({ period: { kind: 'range', from: today, to: today }, ...noNarrowing() })
     navigate({ page: 'operations' })

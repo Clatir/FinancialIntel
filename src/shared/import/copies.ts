@@ -6,6 +6,7 @@
 import { incomeShares, planOf } from '../calc/household'
 import { financerOf, isTwoSided, partsOf } from '../calc/operations'
 import { withBankAmount } from '../calc/share'
+import { withTags } from '../calc/tags'
 import type { Transaction } from '../schema/records'
 
 export type DuplicateKind = 'same-row' | 'manual' | 'bank-format'
@@ -28,19 +29,37 @@ export function userContent(t: Transaction): number {
   )
 }
 
-/** What an operation was decided to be: two different decisions of one operation are a conflict. */
+/**
+ * A member's money as the ledger reads it (`inflowPlanOf`, D141): an explicit independent income or advance for the future
+ * ('income' / 'advance' – its `advance` read no more), else a repayment (none written is one) with the rest as an advance
+ * ('a') or income (''). Two copies saying otherwise decide another way of the member's money.
+ */
+const inflowText = (s: { inflowKind?: 'repay' | 'income' | 'advance'; advance: boolean }): string =>
+  s.inflowKind === 'income' || s.inflowKind === 'advance' ? s.inflowKind : s.advance ? 'a' : ''
+
+/**
+ * What an operation was decided to be: two different decisions of one operation are a conflict – also a member's gift
+ * and the way of a member's money (D141: income, an advance, a repayment and its rest), as the import's choice reads them
+ * (`sameChoice`, `proposalSig`).
+ */
 function decision(t: Transaction): string | null {
   const decided = t.kind !== 'expense' || !!t.categoryId || t.splits.length > 0 || t.refundable || !!t.containerId || !!t.loanId || !!t.goalId
   if (!decided) return null
   const member = (refundable: boolean, memberId: string | null) => (refundable ? (memberId ?? '-') : '')
+  const income = t.kind === 'income'
   return [
     t.kind,
     t.categoryId ?? '',
-    // An income's parts are its members' money (D81): the member and the rest as an advance decide too – a part repaying
-    // a loan (D100) its loan.
-    t.splits.map((s) => `${s.categoryId}:${s.amount}:${member(s.refundable || t.kind === 'income', s.memberId)}:${t.kind === 'income' && s.advance ? 'a' : ''}${t.kind === 'income' && s.loanId ? `:l=${s.loanId}` : ''}`).join(','),
+    // An income's parts are its members' money (D81): the member and the way of their money decide too – a part repaying
+    // a loan (D100) its loan; a member's line of a purchase – their gift (D83).
+    t.splits
+      .map((s) => `${s.categoryId}:${s.amount}:${member(s.refundable || income, s.memberId)}:${income && s.memberId && !s.loanId ? inflowText(s) : ''}${income && s.loanId ? `:l=${s.loanId}` : ''}${s.refundable && s.gift ? ':g' : ''}`)
+      .join(','),
     t.refundable,
-    member(t.refundable || t.kind === 'income', t.memberId),
+    member(t.refundable || income, t.memberId),
+    // The member's own money of an income (the whole of it, or the rest beside its lines – `incomeShares`).
+    income && t.memberId ? inflowText(t) : '',
+    t.refundable && t.gift ? 'g' : '',
     t.counterAccountId ?? '',
     // A transfer in one operation is another decision than one side of it (F10).
     isTwoSided(t) ? 'both' : '',
@@ -168,6 +187,10 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
         refundable: c.refundable,
         memberId: c.memberId,
         advance: c.advance,
+        // The member's gift, the way of their money and a shared purchase's split (D140): the copy's whole decision.
+        gift: c.gift,
+        inflowKind: c.inflowKind,
+        share: c.share,
         covers: c.covers,
         coversOpening: c.coversOpening,
         coversOpeningMembers: c.coversOpeningMembers,
@@ -196,7 +219,11 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
       goalId: out.goalId ?? c.goalId,
       loanId: out.loanId ?? c.loanId,
       // The amount in a currency typed on the copy (AP-48 – a quick entry abroad, the bank's row kept).
-      ...((out.foreign ?? c.foreign) ? { foreign: out.foreign ?? c.foreign } : {})
+      ...((out.foreign ?? c.foreign) ? { foreign: out.foreign ?? c.foreign } : {}),
+      // The copy's tags beside the kept one's (F17 – a tax relief's tag), each once; a return awaited (F34) the kept one
+      // has none of – of an expense (another kind keeps none – `kinds.ts`).
+      ...(c.tags?.length ? { tags: withTags(out.tags ?? [], c.tags) } : {}),
+      ...(!out.awaitReturn && c.awaitReturn && out.kind === 'expense' ? { awaitReturn: c.awaitReturn } : {})
     }
   }
   return { ...out, updatedAt: now }

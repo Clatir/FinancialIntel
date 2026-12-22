@@ -31,7 +31,9 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
   nigdy zapis – granica z CLAUDE.md obowiązuje także tu; testy, że `push` plików ICTTJ nie obejmuje i że żadne zapytanie
   nie pisze w folderze ICTTJ (`FakeDrive.guard`). RD P-17 / P-18: kod bez `.history` brał
   brak historii za pustą (przywracał celowo usunięte), sprzątanie załączników zostawiało sieroty.
-- Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
+- Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60). Wieczorne przypomnienie o godzinie
+  00:00–04:59 (`lateEvening`, D142) to wieczór dnia poprzedniego – planowane następnego dnia pod kluczem swojego dnia
+  (`eveningDay`), jak w `dueNotices` na komputerze i w `features/evening/state.ts` (`eveningDayNow`).
 - Błąd OneDrive na ekranie i w linii synchronizacji (także odczyt folderu ICTTJ) – tylko `graphErrorText` (`sync/graph.ts`, wzór RD:
   polskie zdanie według statusu i kodu; pełny dysk – „Brak miejsca na OneDrive…”); angielski tekst Graph (`GraphError.message`)
   tylko do konsoli (`warnGraphError`), nigdy `OneDrive: ${e.message}`. Błąd jednego pliku w linii – `fileErrorText` (`engine.ts`).

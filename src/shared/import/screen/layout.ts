@@ -232,6 +232,8 @@ interface Read {
   nameSure: number
   category: string
   link: boolean
+  /** No amount read, but its cell is there (IMP-1): the last cell beside the name has the currency („-l2,0O PLN”). */
+  unread: boolean
   text: string
   /** The line's top and bottom, and its text height (T796: a row's second line below it). */
   top: number
@@ -270,7 +272,11 @@ function readRow(words: readonly OcrWord[], today: string): Read {
   // Of two dates the one alone in its cell (with its hour): „Kino 3 Maja” is a name.
   const alone = (d: DateFound) => toks.every((t, i) => t.cell !== toks[d.at[0]!]!.cell || t.junk || d.at.includes(i) || i === time?.at)
   const date = dates.find(alone) ?? dates[0] ?? null
-  const used = (i: number) => inAmount(i) || i === time?.at || !!date?.at.includes(i)
+  // No amount read (IMP-1): the last cell beside the others with the currency's word is the amount misread – no part of
+  // the name (the row is one to check, its amount typed by the user).
+  const lastCell = Math.max(-1, ...toks.filter((t) => !t.junk).map((t) => t.cell))
+  const unreadCell = !span && lastCell > 0 && toks.some((t) => t.cell === lastCell && /(^| )PLN$/.test(t.text)) ? lastCell : null
+  const used = (i: number) => inAmount(i) || i === time?.at || !!date?.at.includes(i) || toks[i]!.cell === unreadCell
   // mBank's category: a cell of its own „X - Y” before the amount, with a name's word beside it.
   const cellText = (c: number) =>
     toks
@@ -298,6 +304,7 @@ function readRow(words: readonly OcrWord[], today: string): Read {
     // The category's arrow read as a letter („Osobiste - inne x”).
     category: category != null ? cellText(category).replace(/ \S$/u, '') : '',
     link: toks.some((t) => isLink(t.raw)),
+    unread: unreadCell != null,
     text: toks.map((t) => t.raw).join(' '),
     top: Math.min(...words.map((w) => w.y0)),
     bottom: Math.max(...words.map((w) => w.y1)),
@@ -349,6 +356,17 @@ export function readScreen(lines: readonly OcrLine[], strokes: readonly Stroke[]
         continue
       }
       above = null
+      // A row whose amount was not read (IMP-1): a name and a row's mark – mBank's category, the link „Szczegóły”, the
+      // amount's cell misread – on the list to check (not taken by default, its day not „shown whole” – T817), never a day's
+      // header; its date its own or the header's, else the line below gives it (T796) or it is no row.
+      if (r.name && (r.category || r.link || r.unread)) {
+        const date = r.date?.date ?? header
+        const row: ScreenRow = { date, time: r.time, name: r.name, amount: null, category: r.category, cancelled: false, doubt: 'amount', text: r.text }
+        rows.push(row)
+        if (!date) unsure.add(row)
+        above = r.date ? null : { row, read: r }
+        continue
+      }
       if (r.date) header = r.date.date
       continue
     }

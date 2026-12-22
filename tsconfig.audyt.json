@@ -22,10 +22,6 @@
     "tests/audyt/wyrocznia/regresja.test.ts",
     "tests/audyt/vitest.config.mts",
     "tests/audyt/DOM/**/*.ts",
-    "tests/audyt/IMR/**/*.ts",
-    "tests/audyt/IMP/**/*.ts",
-    "tests/audyt/POW/**/*.ts",
-    "tests/audyt/TEL/**/*.ts",
     "src/renderer/env.d.ts"
   ]
 }
