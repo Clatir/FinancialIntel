@@ -97,7 +97,8 @@ describe('KR.29: start budżetu w całości albo wcale (AF-14)', () => {
     const fi = data.useData.getState().fi!
     expect(fi.settings.budget.start).toBe(warsawNow().date)
     expect(list('containers')).toHaveLength(1)
-    expect(list('balances')).toHaveLength(2)
+    // mBank, Portfel XTB and the cash left empty – 0 zł (WAR-2).
+    expect(list('balances')).toHaveLength(3)
     expect(list('months')).toHaveLength(1)
     expect(wizard.useWizard.getState().active).toBe(false)
     expect(wizard.wizardDraftOf('/dane')).toBeNull()

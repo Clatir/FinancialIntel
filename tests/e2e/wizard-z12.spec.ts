@@ -12,6 +12,7 @@ import { seedFolder } from './seed'
 
 const FOOD = '01KDEFCAT00000000000000100'
 const MBANK = '01KDEFACC00000000000000001'
+const CASH = '01KDEFACC00000000000000003'
 const AUTO = { FI_WIZARD_AUTO: '1' }
 
 /** An amount field: clicked first, then typed and left with Enter (it saves on leaving). */
@@ -65,8 +66,10 @@ test('UX-79: nowy folder – kreator sam, „Szybki start” (salda, pensja, kop
     expect(fi.settings.shipName).toBe('Mój budżet')
     await expect.poll(async () => (await json(join(dataDir, 'months', `${month}.json`)).catch(() => null))?.salary).toBe(500_000)
     expect((await json(join(dataDir, 'months', `${month}.json`))).envelopes).toEqual({ [FOOD]: 90_000 })
-    await expect.poll(async () => (await records(dataDir, 'balances')).length).toBe(2)
+    // mBank, Portfel XTB and the cash left empty – its 0 zł written too (WAR-2: never its history in the start's money).
+    await expect.poll(async () => (await records(dataDir, 'balances')).length).toBe(3)
     expect((await records(dataDir, 'balances')).find((b) => b.accountId === MBANK)).toMatchObject({ kind: 'opening', date: today, amount: 2_500_000 })
+    expect((await records(dataDir, 'balances')).find((b) => b.accountId === CASH)).toMatchObject({ kind: 'opening', date: today, amount: 0 })
     expect(await records(dataDir, 'containers')).toEqual([])
     expect(errors).toEqual([])
     await app.close()

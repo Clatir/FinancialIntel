@@ -1,12 +1,15 @@
-// bug STO-1: po „Pomiń wpis” ICTTJ (zmiana tylko settings.ictj.skipped) useFleet oddaje stary stan budżetu, a fleetNow już nowy
+// STO-1 (przegląd poprawności 22.12.2026): „Pomiń wpis” / „przywróć” of an ICTTJ entry changes only `settings.ictj.skipped`,
+// which the engine does not read itself – but its pairs not docked yet and the pool „Podatek” before the start are counted
+// without the skipped entries. The screens (`useFleet`) count the budget again then, as `fleetNow` (the quick entry, the
+// notifications) and the docking's list do – one budget everywhere (`useEngineParts` follows `skipped`).
 import * as React from 'react'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import type { Snapshot } from '../../../src/shared/api'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { EMPTY_ICTJ, type IctjEntry, type IctjSnapshot } from '../../../src/shared/ictj'
-import { COLLECTIONS } from '../../../src/shared/paths'
-import { balanceSchema, dockingSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../../src/shared/schema'
-import type { FleetState } from '../../../src/shared/calc/fleet'
+import type { Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { EMPTY_ICTJ, type IctjEntry, type IctjSnapshot } from '@shared/ictj'
+import { COLLECTIONS } from '@shared/paths'
+import { balanceSchema, dockingSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Transaction } from '@shared/schema'
+import type { FleetState } from '@shared/calc/fleet'
 
 // The renderer's stores talk to the main process through window.fi (preload); here a mock writing nothing.
 const api = {
@@ -22,10 +25,10 @@ vi.stubGlobal('window', { fi: api })
 vi.useFakeTimers({ toFake: ['Date'] })
 vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'))
 afterAll(() => vi.useRealTimers())
-const data = await import('../../../src/renderer/store/data')
-const fleet = await import('../../../src/renderer/store/fleet')
-const { useIctj } = await import('../../../src/renderer/store/ictj')
-const { skipEntry } = await import('../../../src/renderer/features/dock/actions')
+const data = await import('../../src/renderer/store/data')
+const fleet = await import('../../src/renderer/store/fleet')
+const { useIctj } = await import('../../src/renderer/store/ictj')
+const { skipEntry } = await import('../../src/renderer/features/dock/actions')
 
 /**
  * A minimal hooks runtime (no DOM in this environment): React's current dispatcher swapped for one that keeps the
@@ -114,7 +117,7 @@ const snapshot = (entries: IctjEntry[]): IctjSnapshot => ({ ...EMPTY_ICTJ, dir: 
 const numbers = (f: FleetState) => [f.taxHold, f.shields.amount, f.toDock.count, f.toDock.outflow]
 
 describe('STO-1: ekran a „Pomiń wpis” ICTTJ', () => {
-  it.fails('STO-1: po pominięciu wpisu ekran (useFleet) liczy to samo co fleetNow (szybki wpis, powiadomienia)', () => {
+  it('STO-1: po pominięciu wpisu ekran (useFleet) liczy to samo co fleetNow (szybki wpis, powiadomienia)', () => {
     open()
     useIctj.setState({ snap: snapshot([W, RET]) })
     const screen = component(() => fleet.useFleet())
@@ -131,5 +134,20 @@ describe('STO-1: ekran a „Pomiń wpis” ICTTJ', () => {
     // The screen re-renders (the dialog closed, a toast…): it must show the same budget.
     const after = screen()!
     expect(numbers(after)).toEqual(numbers(now))
+  })
+
+  it('STO-1: „przywróć” (i „Cofnij” pominięcia) – ekran wraca do pary liczonej według puli wpisu, jak fleetNow', () => {
+    open()
+    useIctj.setState({ snap: snapshot([W, RET]) })
+    expect(skipEntry(RET.id, true)).toBe(true)
+    const screen = component(() => fleet.useFleet())
+    const skipped = screen()!
+    expect(numbers(skipped)).toEqual(numbers(fleet.fleetNow()!))
+    expect(skipped.toDock.count).toBe(0)
+    // „przywróć” in the list of the skipped (`skipEntry(id, false)` – the same as „Cofnij” in the toast).
+    expect(skipEntry(RET.id, false)).toBe(true)
+    const back = screen()!
+    expect(back.toDock.count).toBe(1)
+    expect(numbers(back)).toEqual(numbers(fleet.fleetNow()!))
   })
 })

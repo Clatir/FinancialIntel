@@ -290,7 +290,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
     // One container a proposal – never a second (before: a container of a refused start left behind had to be found again).
     const containers = list('containers').map((e) => e.record)
     expect(containers.map((c) => c.counterparty).sort()).toEqual(['NETFLIX.COM', 'PZU SA'])
-    expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'containers', 'months'])
+    expect(startFiles()).toEqual(['balances', 'balances', 'balances', 'containers', 'containers', 'months'])
     const netflix = containers.find((c) => c.counterparty === 'NETFLIX.COM')!
     const pzu = containers.find((c) => c.counterparty === 'PZU SA')!
     expect(linked()).toEqual([
@@ -333,7 +333,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
     const r = await closing
     expect(r.saved).toBe(true)
     expect(fiOnDisk!.settings.budget.start).toBe(DAY)
-    expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
+    expect(startFiles()).toEqual(['balances', 'balances', 'balances', 'containers', 'months'])
     expect(await done).toBe(true)
   })
 
@@ -351,8 +351,9 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       // The budget runs: fi.json, the plan and the container on the disk; the openings wait – unsaved, with the folder's reason.
       expect(fiOnDisk!.settings.budget.start).toBe(DAY)
       expect(startFiles()).toEqual(['containers', 'months'])
+      // mBank, Portfel XTB – and the cash left empty: its 0 zł too (WAR-2).
       const openings = list('balances').map((e) => e.record)
-      expect(openings).toHaveLength(2)
+      expect(openings).toHaveLength(3)
       for (const b of openings) expect(data.unsavedOf('balances', b.id)).toContain('zajęty')
       expect(toasts().at(-1)).toMatch(/^Budżet uruchomiony – część zmian nie zapisała się jeszcze w folderze \(.+\) – aplikacja ponawia zapis automatycznie\.$/)
       // The window counts the budget from them meanwhile; the folder does not have them yet – nothing in the background.
@@ -365,7 +366,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       // The folder takes them at the next retry: the background writes go on.
       refuse.clear()
       await vi.advanceTimersByTimeAsync(20_000)
-      expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
+      expect(startFiles()).toEqual(['balances', 'balances', 'balances', 'containers', 'months'])
       expect(data.hasUnsaved()).toBe(false)
       expect(held()).toBe(false)
     })
@@ -409,7 +410,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       take()
       expect(await done).toBe(true)
       expect(data.useData.getState().fi!.settings.budget.start).toBe(DAY)
-      expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
+      expect(startFiles()).toEqual(['balances', 'balances', 'balances', 'containers', 'months'])
       expect(Math.min(...recordWrites())).toBeGreaterThan(api.saveSettings.mock.invocationCallOrder.at(-1)!)
       expect(toasts().at(-1)).toBe('Budżet uruchomiony – działa od dziś.')
     })
@@ -456,7 +457,7 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       expect(during).toEqual([true, null])
       await data.flushSaves()
       expect(api.saveSettings).toHaveBeenCalledTimes(1)
-      expect(list('balances')).toHaveLength(2)
+      expect(list('balances')).toHaveLength(3)
     })
 
     it('2: unsavedOf zna fi.json (Synchronizacja – własna niezapisana wersja ustawień przed decyzją konfliktu)', async () => {
@@ -476,15 +477,15 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
           .getState()
           .startLeft!.records.map((r) => r.collection)
           .sort()
-      ).toEqual(['balances', 'balances', 'containers', 'months', 'transactions'])
+      ).toEqual(['balances', 'balances', 'balances', 'containers', 'months', 'transactions'])
       expect(kept()).toBeDefined()
       // The window closed without them („Zamknij mimo to”): the folder shown again – fi.json with the start, no openings.
       reopen()
       expect(list('balances')).toEqual([])
       const s = data.useData.getState()
-      expect(s.startMissing.map((k) => k.slice(0, k.indexOf(':')))).toEqual(['balances', 'balances'])
+      expect(s.startMissing.map((k) => k.slice(0, k.indexOf(':')))).toEqual(['balances', 'balances', 'balances'])
       expect(wizard.startLeftText(s.startLeft!, s.startMissing)).toBe(
-        'Start budżetu niedokończony – w folderze brakuje: saldo otwarcia „mBank”, saldo otwarcia „Portfel XTB”. Do ich zapisu cele ICTTJ i rozliczenia czekają.'
+        'Start budżetu niedokończony – w folderze brakuje: saldo otwarcia „mBank”, saldo otwarcia „Portfel XTB”, saldo otwarcia „Gotówka”. Do ich zapisu cele ICTTJ i rozliczenia czekają.'
       )
       // Before: the budget ran from today without its openings – nothing told.
       expect(held()).toBe(true)
@@ -493,8 +494,8 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       api.saveRecord.mockClear()
       api.saveRecords.mockClear()
       await wizard.finishStart()
-      expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
-      expect([...api.saveRecord.mock.calls, ...api.saveRecords.mock.calls].map(([c]) => c)).toEqual(['balances', 'balances'])
+      expect(startFiles()).toEqual(['balances', 'balances', 'balances', 'containers', 'months'])
+      expect([...api.saveRecord.mock.calls, ...api.saveRecords.mock.calls].map(([c]) => c)).toEqual(['balances', 'balances', 'balances'])
       expect(toasts().at(-1)).toBe('Start budżetu dokończony – salda otwarcia, plan i stałe opłaty są w folderze.')
       expect([data.useData.getState().startLeft, data.useData.getState().startMissing, kept(), held()]).toEqual([null, [], undefined, false])
     })
@@ -535,9 +536,9 @@ describe('przegląd 3 N5: start budżetu – najpierw fi.json, potem rekordy sta
       expect(data.useData.getState().startLeft).toBeNull()
       expect(kept()).toBeDefined()
       reopen()
-      expect(data.useData.getState().startMissing).toHaveLength(4)
+      expect(data.useData.getState().startMissing).toHaveLength(5)
       await wizard.finishStart()
-      expect(startFiles()).toEqual(['balances', 'balances', 'containers', 'months'])
+      expect(startFiles()).toEqual(['balances', 'balances', 'balances', 'containers', 'months'])
       expect(linked()).toEqual([
         ['2026-10-07', list('containers')[0]!.record.id],
         ['2026-09-07', null]

@@ -689,7 +689,7 @@ export function bulkEffect(plan: BulkPlan): BulkEffect | null {
   const start = fi ? budgetStartOf(fi.settings, listOf(records.balances), now.today) : null
   const ictj = fi && snap.status === 'ok' && snap.entries.length && start && start <= now.today
   const deliveriesBefore = ictj ? deliveriesFor(records, fi.settings.ictj.skipped, snap, start, now.today, fi.settings.import.coveredTo) : []
-  const deliveriesAfter = ictj ? deliveriesOfLists(transactions, dockings, fi.settings.ictj.skipped, snap, start, now.today, fi.settings.import.coveredTo) : []
+  const deliveriesAfter = ictj ? deliveriesOfLists(transactions, dockings, fi.settings.ictj.skipped, snap, start, now.today, fi.settings.import.coveredTo, listOf(records.balances)) : []
   const after = computeFleet({ ...input, transactions, dockings, ...(ictj ? { pendingPairs: pendingPairsOf(deliveriesAfter) } : {}) })
   return {
     ...effectOf(now, after),

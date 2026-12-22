@@ -6,7 +6,7 @@ import { amountIn, assumedCostsOf, startMonthSpentOf } from '@shared/calc/fleet'
 import { byPriority } from '@shared/calc/goals'
 import { sum } from '@shared/calc/operations'
 import { costsByMonth, firstFullMonth, fullMonthsBefore, monthlyShare, payeeKey, proposeEnvelopes, proposeSalary, recurringPayments } from '@shared/calc/plan'
-import { fitEnvelopes, shieldsMinimum, startEffect, startMoney, startPaidDays, startSplit, startTankItems, startTanks, startTargets } from '@shared/calc/start'
+import { fitEnvelopes, shieldsMinimum, startAccountIds, startEffect, startMoney, startPaidDays, startSplit, startTankItems, startTanks, startTargets } from '@shared/calc/start'
 import { countLabel, plural, salariesText } from '@shared/format'
 import { envelopeKind, type Goal, type Orders } from '@shared/schema'
 import { api } from '../../lib/api'
@@ -50,7 +50,8 @@ export function WizardPage() {
   const saveError = useData((s) => s.save.error)
   const transactions = useRecordList('transactions')
   const containers = useRecordList('containers')
-  const accounts = useAccounts().filter((a) => !a.archived)
+  const allAccounts = useAccounts()
+  const accounts = allAccounts.filter((a) => !a.archived)
   const balanceRecords = useRecordList('balances')
   const openings = useMemo(() => new Set(balanceRecords.filter((b) => b.kind === 'opening').map((b) => b.accountId)), [balanceRecords])
   const goalRecords = useRecordList('goals')
@@ -107,14 +108,9 @@ export function WizardPage() {
   // An account with its opening balance and the field left empty (B8): what the engine will take at the start – the
   // opening and the operations up to yesterday.
   const fromOpening = (id: string) => balanceAt(id, addDays(today, -1), transactions, balanceRecords)
-  // The money at the start of today (R-4, T51): a balance typed „now” less today's operations – what the engine splits.
-  const total = startMoney(
-    accounts.map((a) => a.id),
-    w.balances,
-    today,
-    transactions,
-    balanceRecords
-  )
+  // The money at the start of today (R-4, T51): a balance typed „now” less today's operations – what the engine splits;
+  // the accounts „Uruchom budżet” writes the openings of (an archived one too, an empty cash field 0 zł – WAR-2).
+  const total = startMoney(startAccountIds(allAccounts, w.balances), w.balances, today, transactions, balanceRecords)
   const proposedSplit = startSplit(total, targets, goals)
   const hull = Math.min(Math.max(0, w.hull ?? proposedSplit.hull), Math.max(0, total))
   const goalsSplit = Object.fromEntries(goals.map((g) => [g.id, Math.max(0, w.goals?.[g.id] ?? proposedSplit.goals[g.id] ?? 0)]))

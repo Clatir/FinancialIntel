@@ -221,7 +221,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           <span className="label w-[70px] shrink-0">Źródło</span>
           <span className="min-w-0 flex-1 text-fg-strong">
             {/* One day of the money (MO.7): the bank's below – the entry's day said as the entry's. */}
-            {e ? (e.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ') : 'Wpływ z XTB'} · {e && d.transaction && d.transaction.date !== d.date ? `wpis z ${plDate(d.date)}` : plDate(d.date)}
+            {e ? (e.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ') : d.direction === 'out' ? 'Wypływ do XTB' : 'Wpływ z XTB'} · {e && d.transaction && d.transaction.date !== d.date ? `wpis z ${plDate(d.date)}` : plDate(d.date)}
             {e && (
               <span className="ml-1.5">
                 <Badge tone="accent" title="Pula wpisu w ICTTJ">
@@ -330,7 +330,10 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
             <div className="mt-1.5 flex flex-col gap-2">
               {!e && d.entryGone && (
                 <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-entry-gone">
-                  Wpis tej wypłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą kolejnością) albo dopisz wpis w ICTTJ: FI połączy go sama.
+                  {/* A top-up as well (DOK-2): split again, it goes by the rule of a top-up. */}
+                  {d.direction === 'out'
+                    ? 'Wpis tej dopłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą regułą dopłaty) albo dopisz wpis w ICTTJ: FI połączy go sama.'
+                    : 'Wpis tej wypłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą kolejnością) albo dopisz wpis w ICTTJ: FI połączy go sama.'}
                 </p>
               )}
               {d.walletTyped && d.transaction && (

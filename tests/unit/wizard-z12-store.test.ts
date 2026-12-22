@@ -260,7 +260,8 @@ describe('UX-79: „Szybki start” – trzy pola, reszta z wartości domyślnyc
     expect(await wizard.finishWizard({ salary: 500_000, hull: 0, goals: {}, tanks: {}, envelopes: { [FOOD]: 90_000 } })).toBe(true)
     const s = data.useData.getState()
     expect(s.fi!.settings.budget.start).toBe(warsawNow().date)
-    expect(Object.values(s.records.balances).map((e) => e.record.amount).sort((a, b) => a - b)).toEqual([0, 2_500_000])
+    // Portfel XTB typed 0, the cash left empty – 0 zł written too (WAR-2), mBank 25 000 zł.
+    expect(Object.values(s.records.balances).map((e) => e.record.amount).sort((a, b) => a - b)).toEqual([0, 0, 2_500_000])
     expect(Object.values(s.records.months)[0]!.record).toMatchObject({ salary: 500_000, envelopes: { [FOOD]: 90_000 } })
     // fi.json first (T446): the settings are the first write of the start.
     expect(api.saveSettings.mock.invocationCallOrder[0]!).toBeLessThan(Math.min(...api.saveRecords.mock.invocationCallOrder, ...api.saveRecord.mock.invocationCallOrder))

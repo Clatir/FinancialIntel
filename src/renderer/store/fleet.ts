@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
 import { warsawNow } from '@shared/calc/dates'
-import { pendingPairsOf, preStartTaxOf } from '@shared/calc/dock'
+import { openingDaysOf, pendingPairsOf, preStartTaxOf } from '@shared/calc/dock'
 import { budgetStartOf, computeFleet, type FleetInput, type FleetState, type PendingPair } from '@shared/calc/fleet'
 import type { HouseholdLedger } from '@shared/calc/household'
 import type { IctjEntry, IctjSnapshot } from '@shared/ictj'
@@ -82,10 +82,12 @@ let taxMemo: { parts: readonly unknown[]; map: ReadonlyMap<string, number> } | n
 function preStartTaxFor(fi: Fi, records: Records, entries: Entries, today: string): ReadonlyMap<string, number> {
   const transactions = listOf(records.transactions)
   const dockings = listOf(records.dockings)
-  const start = budgetStartOf(fi.settings, listOf(records.balances), today)
-  const parts = [entries, transactions, dockings, start, fi.settings.ictj.skipped]
+  const balances = listOf(records.balances)
+  const start = budgetStartOf(fi.settings, balances, today)
+  // The opening balances of today too (DOK-3): a pair before its account's opening is in that balance, as one before the start.
+  const parts = [entries, transactions, dockings, start, fi.settings.ictj.skipped, balances, today]
   if (taxMemo && taxMemo.parts.every((p, i) => p === parts[i])) return taxMemo.map
-  const fresh = preStartTaxOf({ entries, transactions, dockings, start, skipped: fi.settings.ictj.skipped })
+  const fresh = preStartTaxOf({ entries, transactions, dockings, start, skipped: fi.settings.ictj.skipped, openings: openingDaysOf(balances, today) })
   const same = !!taxMemo && taxMemo.map.size === fresh.size && [...fresh].every(([id, v]) => taxMemo!.map.get(id) === v)
   const map = same ? taxMemo!.map : fresh
   taxMemo = { parts, map }
@@ -105,9 +107,11 @@ let pairsMemo: { parts: readonly unknown[]; map: ReadonlyMap<string, PendingPair
 function pendingPairsFor(fi: Fi, records: Records, snap: IctjSnapshot, today: string): ReadonlyMap<string, PendingPair> {
   const transactions = listOf(records.transactions)
   const dockings = listOf(records.dockings)
-  const start = budgetStartOf(fi.settings, listOf(records.balances), today)
+  const balances = listOf(records.balances)
+  const start = budgetStartOf(fi.settings, balances, today)
   const skipped = fi.settings.ictj.skipped
-  const parts = [snap, transactions, dockings, start, skipped, today]
+  // The opening balances too (DOK-3): a pair before its account's opening is no pair to dock.
+  const parts = [snap, transactions, dockings, start, skipped, today, balances]
   if (pairsMemo && pairsMemo.parts.every((p, i) => p === parts[i])) return pairsMemo.map
   const fresh =
     snap.status === 'ok' && snap.entries.length && start && start <= today
@@ -166,13 +170,17 @@ export function fleetInputNow(): FleetInput | null {
  */
 export function useEngineParts(): readonly unknown[] {
   const parts = useData(useShallow((s) => (s.fi ? partsOf(s.fi, s.records) : NO_PARTS)))
+  // The ICTTJ entries skipped (`settings.ictj.skipped` – no part the engine reads itself): the pairs not docked yet and the
+  // pool „Podatek” before the start are counted without them, so „Pomiń wpis” and „przywróć” count them again (STO-1).
+  const skipped = useData((s) => s.fi?.settings.ictj.skipped)
   const snap = useIctj((s) => s.snap)
   const today = useToday()
   const last = useRef<readonly unknown[]>(NO_PARTS)
   const next = useMemo(() => {
     const s = useData.getState()
     return s.fi ? [...parts, preStartTaxFor(s.fi, s.records, snap.entries, today), pendingPairsFor(s.fi, s.records, snap, today)] : NO_PARTS
-  }, [parts, snap, today])
+    // `skipped` is read inside from the store's state of now (`fi.settings.ictj.skipped`).
+  }, [parts, skipped, snap, today])
   if (next.length !== last.current.length || next.some((p, i) => p !== last.current[i])) last.current = next
   return last.current
 }

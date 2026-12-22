@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { warsawNow } from '@shared/calc/dates'
 import { containerRecord, draftFromPayment, linkPayments } from '../cargo/actions'
-import { openingFromNow } from '@shared/calc/start'
+import { startAccountIds, startOpenings } from '@shared/calc/start'
 import { openingOf } from '@shared/calc/balances'
 import { counterpartyKey } from '@shared/import/classify'
 import type { RecurringPayment } from '@shared/calc/plan'
@@ -381,12 +381,12 @@ function buildStart(w: WizardState, o: StartInput, today: string, month: string)
   const txs = listOf(s.records.transactions)
   const balances = listOf(s.records.balances)
   const name = (accountId: string) => s.fi?.settings.accounts.find((a) => a.id === accountId)?.name ?? 'konto'
-  const openings = Object.entries(w.balances).flatMap(([accountId, typed]) => {
-    if (typed == null) return []
-    const amount = openingFromNow(accountId, typed, today, txs)
+  // Step 6's rule (`startOpenings`, WAR-2): an empty cash field gets its 0 zł too – never its history in the start's money.
+  const amounts = startOpenings(startAccountIds(s.fi?.settings.accounts ?? [], w.balances), w.balances, today, txs, balances)
+  const openings = [...amounts].map(([accountId, amount]) => {
     const current = openingOf(accountId, balances)
     const raw = current ? { ...current, amount, date: today } : { schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, date: today, accountId, kind: 'opening', amount }
-    return [checked(`saldo otwarcia „${name(accountId)}”`, () => balanceSchema.parse(raw))]
+    return checked(`saldo otwarcia „${name(accountId)}”`, () => balanceSchema.parse(raw))
   })
   const plan = checked(`plan miesiąca (${monthLabel(month)})`, () => plannedOf(month, (p) => ({ ...p, salary: o.salary, envelopes: { ...o.envelopes } }), now))
   const containers = Object.values(w.cargo).map((proposal): StartContainer => {
@@ -478,7 +478,7 @@ export async function finishWizard(o: StartInput): Promise<boolean> {
   }
   const w = useWizard.getState()
   const { date: today, month } = warsawNow()
-  // The cash (D83) has no history of the bank: empty = 0 zł.
+  // The cash (D83) needs no balance: empty = 0 zł – written as its opening (`startOpenings`), never its ATM history (WAR-2).
   const missing = s0.fi.settings.accounts.filter((a) => !a.archived && a.kind !== 'cash' && w.balances[a.id] == null && !openingOf(a.id, listOf(s0.records.balances)))
   if (missing.length) {
     toast(`Wpisz saldo teraz (krok 1): ${missing.map((a) => a.name).join(', ')} – 0, jeśli konto jest puste.`, 'error', 6000)

@@ -16,8 +16,8 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { addDays } from '@shared/calc/dates'
-import { addWorkingDays, deliveries, isWalletTyped, NEAR_EXTRA_DAYS, nearAmount, PAIR_DAYS_BEFORE, PAIR_WORKING_DAYS, pendingPairDays, pendingPairsOf, previewDocking, type DeliveriesInput, type Delivery } from '@shared/calc/dock'
-import { dockAmount, fitSplit, type FleetInput } from '@shared/calc/fleet'
+import { addWorkingDays, deliveries, deliveryDay, isWalletTyped, NEAR_EXTRA_DAYS, nearAmount, PAIR_DAYS_BEFORE, PAIR_WORKING_DAYS, pendingPairDays, pendingPairsOf, previewDocking, type DeliveriesInput, type Delivery } from '@shared/calc/dock'
+import { dockAmount, dockingsByTx, fitSplit, type FleetInput } from '@shared/calc/fleet'
 import { undockingOf } from '@shared/calc/undock'
 import { createDefaultSettings } from '@shared/defaults'
 import type { IctjEntry } from '@shared/ictj'
@@ -48,6 +48,8 @@ interface World {
   bankFrom: string | null
   ictjOn: boolean
   complete: boolean
+  /** The accounts' opening balances after the start (an account that joined later – T106, DOK-3): id → its day. */
+  openings: Map<string, string>
 }
 
 const amountArb = fc.oneof({ arbitrary: fc.constantFrom(...AMOUNTS), weight: 4 }, { arbitrary: fc.integer({ min: 1, max: 300_000 }), weight: 1 })
@@ -84,7 +86,10 @@ const worldArb: fc.Arbitrary<World> = fc
     ictjOn: fc.constantFrom(true, true, true, false),
     complete: fc.boolean(),
     // The bank's operations of one import share their moment (`createdAt` – the import's `now`): ties broken by id (T897).
-    oneImport: fc.boolean()
+    oneImport: fc.boolean(),
+    // mBank or Portfel XTB joining after the start now and then (T106): the money before its opening is in it (DOK-3).
+    bankOpening: fc.option(fc.integer({ min: -5, max: 30 }), { nil: null, freq: 2 }),
+    walletOpening: fc.option(fc.integer({ min: -5, max: 30 }), { nil: null, freq: 2 })
   })
   .map((w) => {
     const entries: IctjEntry[] = w.entries.map((e, i) => ({ id: ulidOf('01KEN', i + 1), kind: e.withdrawal ? 'withdrawal' : 'return', date: dayOf(e.day), amount: e.amount, pool: e.pool, note: '', updatedAt: null }))
@@ -142,7 +147,11 @@ const worldArb: fc.Arbitrary<World> = fc
       coveredTo: w.coveredTo == null ? null : dayOf(w.coveredTo),
       bankFrom: w.bankFrom == null ? null : dayOf(w.bankFrom),
       ictjOn: w.ictjOn,
-      complete: w.complete
+      complete: w.complete,
+      openings: new Map([
+        ...(w.bankOpening == null ? [] : [[MBANK_ACCOUNT_ID, dayOf(w.bankOpening)] as const]),
+        ...(w.walletOpening == null ? [] : [[XTB_WALLET_ACCOUNT_ID, dayOf(w.walletOpening)] as const])
+      ])
     }
   })
 
@@ -157,8 +166,12 @@ const inputOf = (w: World): DeliveriesInput => ({
   entriesComplete: w.complete,
   unreadEntries: w.unread,
   coveredTo: w.coveredTo,
-  bankFrom: w.bankFrom
+  bankFrom: w.bankFrom,
+  openings: w.openings
 })
+
+/** The engine runs an operation from its account's opening balance on (T106) – a delivery before it is in that balance. */
+const opened = (w: World, accountId: string, date: string) => date >= (w.openings.get(accountId) ?? '')
 
 /** A delivery's essence, independent of object identity. */
 const essence = (d: Delivery) => ({ ...d, transaction: d.transaction?.id ?? null, docking: d.docking?.id ?? null, extra: d.extra.map((x) => [x.docking.id, x.transaction.id]), orphans: d.orphans.map((o) => o.id).sort() })
@@ -190,11 +203,13 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
         for (const d of out) {
           const t = d.transaction
           if (t) expect(t.kind === 'trading' || (isWalletTyped(t) && t.accountId === XTB_WALLET_ACCOUNT_ID), `${d.key}: ${t.kind} ${t.accountId}`).toBe(true)
-          // D56: an XTB inflow without an entry – money in from the trading account.
+          // D56: an XTB inflow without an entry – money in from the trading account; money out only docked with an entry
+          // deleted in ICTTJ since (B21, DOK-2: its pool still counts – to split again).
           if (!d.entry) {
             expect(t?.kind).toBe('trading')
-            expect(t!.amount).toBeGreaterThan(0)
-            expect(d.direction).toBe('in')
+            expect(Math.abs(t!.amount)).toBe(d.amount)
+            expect(d.direction).toBe(t!.amount > 0 ? 'in' : 'out')
+            if (d.direction === 'out') expect(d.entryGone).toBe(true)
           }
         }
       }),
@@ -224,9 +239,10 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
             expect(t.date >= from && t.date <= until, `${t.date} poza ${from}…${until}`).toBe(true)
           }
           expect(d.walletTyped).toBe(t.kind !== 'trading')
-          // D72 / B19: the money in the bank before the start – in the opening balances; after it – to dock.
-          if (d.state === 'pending') expect(t.date >= START).toBe(true)
-          if (d.state === 'before-start') expect(t.date < START).toBe(true)
+          // D72 / B19: the money in the bank before the start – in the opening balances; after it – to dock. Before its
+          // account's opening balance – in that one (T106, DOK-3).
+          if (d.state === 'pending') expect(t.date >= START && opened(w, t.accountId, t.date)).toBe(true)
+          if (d.state === 'before-start') expect(t.date < START || (!!d.opening && !opened(w, t.accountId, t.date))).toBe(true)
           if (d.state === 'skipped') expect(w.skipped).toContain(e.id)
         }
       }),
@@ -244,7 +260,8 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
             expect(w.today > windowOf(d.entry).until).toBe(true)
             expect(d.entry.date >= START).toBe(true)
           }
-          if (d.state === 'before-start') expect(d.entry.date < START).toBe(true)
+          // Its money on Portfel XTB before that account's opening balance – in it (T106, DOK-3).
+          if (d.state === 'before-start') expect(d.entry.date < START || (!!d.opening && !opened(w, XTB_WALLET_ACCOUNT_ID, d.entry.date))).toBe(true)
           if (d.state === 'pending') expect(d.wallet).toBe(true)
           if (d.state === 'waiting') expect(d.wallet).toBe(false)
           expect(d.state).not.toBe('docked')
@@ -259,9 +276,39 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
       fc.property(worldArb, (w) => {
         const out = deliveries(inputOf(w))
         for (const t of w.transactions) {
-          if (t.kind !== 'trading' || t.amount <= 0 || t.date < START) continue
+          if (t.kind !== 'trading' || t.amount <= 0 || t.date < START || !opened(w, t.accountId, t.date)) continue
           const n = out.filter((d) => d.transaction?.id === t.id || d.extra.some((x) => x.transaction.id === t.id)).length
           expect(n, t.id).toBe(1)
+        }
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('nic nie ginie (B21, DOK-2): każda operacja konta tradingowego od startu zadokowana z wpisem ICTTJ jest na liście dokładnie raz – z wpisem, z rekordu dokowania albo jako „wpis usunięty”', async () => {
+    await fc.assert(
+      fc.property(worldArb, (w) => {
+        const out = deliveries(inputOf(w))
+        // The docking that counts for an operation (the engine's – T64): its pool decides, so the list shows it.
+        const counting = dockingsByTx(w.dockings)
+        for (const t of w.transactions) {
+          if (t.kind !== 'trading' || t.amount === 0 || t.date < START || !opened(w, t.accountId, t.date) || !counting.get(t.id)?.ictjEntryId) continue
+          const n = out.filter((d) => d.transaction?.id === t.id || d.extra.some((x) => x.transaction.id === t.id)).length
+          expect(n, t.id).toBe(1)
+        }
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('policzone jak w silniku (DOK-3): nic do podziału sprzed salda otwarcia konta – ani para, ani wpływ bez wpisu, ani „Portfel XTB?”', async () => {
+    await fc.assert(
+      fc.property(worldArb, (w) => {
+        for (const d of deliveries(inputOf(w))) {
+          if (d.state === 'pending' && d.transaction) expect(opened(w, d.transaction.accountId, d.transaction.date), d.key).toBe(true)
+          if (d.wallet) expect(opened(w, XTB_WALLET_ACCOUNT_ID, d.entry!.date), d.key).toBe(true)
+          // „W saldzie otwarcia konta” – only after the budget's start, never to split.
+          if (d.opening) expect([d.state, deliveryDay(d) >= START]).toEqual(['before-start', true])
         }
       }),
       { numRuns: RUNS }
