@@ -112,6 +112,19 @@ export function layersEffect(before: FleetState, after: FleetState): LayersLine[
   return lines.filter((l) => l.before !== l.after)
 }
 
+/**
+ * What the cash's opening of 0 zł at the budget's start does (D143 – the preview of „Saldo Gotówki na start: 0 zł”): the
+ * start's money (the engine's start), each of those accounts' balance now and the layers' lines (`layersEffect`) – the
+ * history counted again from the start without the cash's operations before it. Only the lines that change.
+ */
+export function cashStartEffect(before: FleetState, after: FleetState, accountIds: readonly string[]): LayersLine[] {
+  const startOf = (f: FleetState) => f.log.find((e) => e.kind === 'start')?.amount ?? null
+  const balanceOf = (f: FleetState, id: string) => f.accounts.find((a) => a.id === id)?.balance ?? 0
+  const lines: LayersLine[] = [{ label: 'Pieniądze startu', before: startOf(before), after: startOf(after) }]
+  for (const id of accountIds) lines.push({ label: `${before.accounts.find((a) => a.id === id)?.name ?? 'Konto'} – saldo teraz`, before: balanceOf(before, id), after: balanceOf(after, id) })
+  return [...lines.filter((l) => l.before !== l.after), ...layersEffect(before, after)]
+}
+
 /** A month gone by whose result the change moves (AP-38, AF-24). */
 export interface MonthEffect {
   month: string

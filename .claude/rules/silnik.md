@@ -47,7 +47,7 @@ paths:
   dostaje start razem z nimi – `writeStart`); na dysku `budget.start` bez sald to stan przejściowy (saldo, którego zapis
   padł; okno zamknięte przed nim – baner „Dokończ”): zapisy w tle czekają, aż rekordy startu są w folderze
   (`writesInBackground`). **Pułapka:** nowy zapis w tle z wyniku silnika – tylko za `writesInBackground`, inaczej zapisze
-  budżet liczony bez sald startu. Salda startu = krok 6 (`startOpenings`; puste bez salda – 0 zł, WAR-2).
+  budżet liczony bez sald startu. Salda startu = krok 6 (`startOpenings`; puste bez salda – 0 zł, WAR-2; dawne – D143, `ui.md`).
 - Przelew dwustronny (1.7.0): każda strona liczy się na swoim koncie i w swoim dniu – salda i obliczenia kont przez
   `amountOn`, `dateOn`, `touchesAccount` (`calc/operations.ts`), nigdy przez `t.amount` / `t.accountId` wprost.
 - Wspólny zakup (1.5.0): `share` to tylko opis, prawdą są linie `splits` (jedna na osobę; starsza wersja czyta je jak
@@ -104,7 +104,7 @@ paths:
   dnia, łupy od dnia decyzji); kalendarz Radaru (`calc/calendar.ts`) nie liczy energii sam. Limit koperty z zapasem
   i pokryciami – tylko `envelopeLimit` (≥ 0: silnik, debriefing, plan roczny, „Podstawowy przydział” – PLN-2).
 - Kadłub pełny dla firewalla i „wolnego do decyzji” od 99 % celu (`hullCountsFull`, T372) – dokowanie dalej do 100 %,
-  raty celów (T272) przy 100 %. „Dopełnij kadłub z osłon” (T373): wpis `hullTopUps` planu miesiąca, silnik w jego chwili
+  raty celów (T272) przy 100 % (pominięte – `ratesShortOf`, D147). „Dopełnij kadłub z osłon” (T373): wpis `hullTopUps` planu miesiąca, silnik w jego chwili
   (kolejka przeniesień T340), nigdy więcej niż nadwyżka osłon i brak kadłuba.
 - Jeden stan opłaty (T375, T376, T393, T394, od 1.15.7): płatności do terminów tylko przez `feeDuesOf` / `feeDues` /
   `dueWindow` (`calc/cargoStatus.ts` – stan, Radar, odprawa, straż ładowni, silnik, kreator); terminy budżetu od dnia
@@ -146,7 +146,7 @@ paths:
   `rate` pożyczki; nic nie zapisuje, silnik `rate` nigdy nie czyta. Raty harmonogramu zawierają odsetki – kapitał to ich
   wartość obecna (`principalOf`), ostatnia rata płaci resztę; bez nadpłaty strategie = harmonogram. **Pułapka (przegląd
   R2):** koniec planu („nigdy”) tylko pożyczka po pożyczce – pierwsza otwarta w kolejności, której odsetki nie są mniejsze
-  od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts` – własność na losowych zestawach).
+  od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts`). Ponad 100 mld zł do spłaty – „nigdy” (`PAYOFF_MAX_BALANCE`, D145).
 
 - Miesiąc w toku liczony do dziś (AP-36, T421, T654): debriefing, plan roczny, anomalia kategorii i Sankey miesiąca –
   operacje miesiąca przez `monthToDate` (`calc/plan.ts`), przegląd roczny, bilans paliwa i „Wydatki w czasie” – lista przez `upToDay`

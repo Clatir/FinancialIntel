@@ -3,7 +3,7 @@ import { addMonths, warsawNow } from '@shared/calc/dates'
 import { glossaryOf } from '@shared/glossary'
 import { energyAfterLimit, type FleetState } from '@shared/calc/fleet'
 import { capNote } from '@shared/calc/why'
-import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeEnvelopes, proposeSalary, ratesOf, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
+import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeEnvelopes, proposeSalary, ratesOf, ratesShortOf, ratesShortText, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
 import { memberName } from '@shared/calc/household'
 import { fuelSummary, rateText } from '@shared/calc/fuel'
 import { categoryIndex } from '@shared/calc/operations'
@@ -118,7 +118,9 @@ export function MonthPage() {
   // The deliveries to dock (the strip's last step): the same list as the bridge's panel.
   const cats = useCategories()
   const toDock = useDeliveries().filter((d) => d.state === 'pending' || d.state === 'waiting').length
-  const ratesSkipped = month <= current && split != null && split.rates.items.length === 0 && goalRecords.some((g) => !g.archived && !g.achievedAt && !!g.deadline)
+  // The goals' installments of a month gone by or this one skipped for the layers (D147): the engine's reason – which layer
+  // and what it had of its target at the turn; none skipped so (taken, no salary, no goal wanting one) – nothing said.
+  const ratesShort = fleet && month <= current && split != null && split.rates.items.length === 0 ? ratesShortOf(fleet.log, month) : null
   if (!fleet || !categories) return <Empty>Wczytywanie…</Empty>
 
   // The plan's tools and the inherited plan's note: on a computer in a row under the bar; on the phone they scroll away with
@@ -155,7 +157,7 @@ export function MonthPage() {
   const envelopesPanel = <EnvelopesPanel month={month} current={current} fleet={fleet} brief={shownBrief} readOnly={readOnly} covering={covering} onCovering={setCovering} />
   const splitPanel =
     split && plan ? (
-      <SplitPanel month={month} plan={plan} split={split} ratesSkipped={ratesSkipped} readOnly={readOnly} onPropose={() => applyProposals(month)} />
+      <SplitPanel month={month} plan={plan} split={split} ratesShort={ratesShort} readOnly={readOnly} onPropose={() => applyProposals(month)} />
     ) : (
       <Panel title="Podział pensji">
         <Empty>Najpierw pensja – potem jej podział na stałe koszty, odkładki i koperty.</Empty>
@@ -374,7 +376,7 @@ function SalaryPanel({ month, plan, fleet, current, readOnly, transactions }: { 
   )
 }
 
-function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: { month: string; plan: MonthPlan; split: NonNullable<ReturnType<typeof salarySplit>>; ratesSkipped: boolean; readOnly: boolean; onPropose: () => void }) {
+function SplitPanel({ month, plan, split, ratesShort, readOnly, onPropose }: { month: string; plan: MonthPlan; split: NonNullable<ReturnType<typeof salarySplit>>; ratesShort: ReturnType<typeof ratesShortOf>; readOnly: boolean; onPropose: () => void }) {
   const cats = useCategories()
   // An archived category whose envelope the plan still has (N8): it still counts – shown, so it can be cleared.
   const mains = cats.mains.filter((c) => envelopeKind(c) && (!c.archived || plan.envelopes[c.id] != null))
@@ -431,9 +433,9 @@ function SplitPanel({ month, plan, split, ratesSkipped, readOnly, onPropose }: {
             ))}
           </>
         )}
-        {ratesSkipped && (
+        {ratesShort && (
           <p className="text-[13px] text-muted" data-testid="split-rates-skipped">
-            Raty celów: 0,00 zł – w dniu 1. miesiąca bufor lub fundusz nie były pełne.
+            {ratesShortText(ratesShort, zl)}
           </p>
         )}
         {(['planned', 'daily'] as const).map((kind) => (

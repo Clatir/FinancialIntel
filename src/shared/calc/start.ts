@@ -3,12 +3,13 @@
  * targets of the layers from the salary and the costs, and the proposed split of the money at the start (the docking
  * order – D70).
  */
+import type { Account } from '../schema/budget'
 import type { Balance, Container, Transaction } from '../schema/records'
-import { balanceAt, openingOf } from './balances'
+import { balanceAt, openingOf, openingsOf } from './balances'
 import { paymentsIndex, type FeeDuesOf, type Linked } from './cargoStatus'
 import { addDays, monthOf } from './dates'
 import { activeIn, cyclePosition, dockAmount, paidBeforeStart, paySalary, sinkingSchedule, tankWant, type SalaryPayment } from './fleet'
-import { amountOn, dateOn, sum } from './operations'
+import { accountAmounts, amountOn, dateOn, sum } from './operations'
 import { ENVELOPE_STEP, linkFromOf, unlinkedPayments, type RecurringPayment } from './plan'
 
 /**
@@ -56,6 +57,47 @@ export function startOpenings(accountIds: readonly string[], typed: Readonly<Rec
 export function startMoney(accountIds: readonly string[], typed: Readonly<Record<string, number | null | undefined>>, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): number {
   const written = startOpenings(accountIds, typed, today, transactions, balances)
   return sum(accountIds.map((id) => written.get(id) ?? balanceAt(id, addDays(today, -1), transactions, balances)))
+}
+
+/** A cash account whose empty opening the start's money reads as its whole history (WAR-2 in a running budget – D143). */
+export interface CashStartGap {
+  accountId: string
+  name: string
+  /** What its operations before the budget's start add to the start's money (grosze, never 0). */
+  before: number
+  /** How many of its operations (a transfer's side on it – one) come before the start. */
+  count: number
+}
+
+/**
+ * WAR-2 in a budget started before 1.27.1 (D143): the cash accounts (kind 'cash', an archived one too – the engine counts
+ * every account) without an opening balance in force today, whose operations before the budget's start the engine adds to
+ * the start's money (`computeFleet` – an account without an opening counts its whole history), e.g. the ATM withdrawals
+ * the import writes as transfers to the cash (T422). The wizard read their empty field as 0 zł (T158), yet „Uruchom
+ * budżet” wrote no opening then – it does since (`startOpenings`, T928). One whose history before the start adds up to
+ * 0 – none (0 zł changes nothing). Empty – nothing to propose: no start set (the wizard to come writes it), a start after
+ * today, every cash account with its opening.
+ */
+export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | 'kind'>[], start: string | null, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): CashStartGap[] {
+  if (!start || start > today) return []
+  const openings = openingsOf(balances, today)
+  const cash = accounts.filter((a) => a.kind === 'cash' && !openings.has(a.id))
+  if (!cash.length) return []
+  const ids = new Set(cash.map((a) => a.id))
+  const found = new Map<string, { before: number; count: number }>()
+  for (const t of transactions)
+    for (const [id, amount, date] of accountAmounts(t)) {
+      // As the engine's start (`movedBeforeStart`): each side on its own account and day, before the start's day.
+      if (!ids.has(id) || date >= start) continue
+      const f = found.get(id) ?? { before: 0, count: 0 }
+      f.before += amount
+      f.count++
+      found.set(id, f)
+    }
+  return cash.flatMap((a) => {
+    const f = found.get(a.id)
+    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, before: f.before, count: f.count }] : []
+  })
 }
 
 export interface StartTargets {

@@ -6,7 +6,8 @@
  *   same way; each entry and each operation at most once – the nearest, yet never an entry left without its pair that
  *   another assignment would give it (DOK-1);
  * - an entry without such a pair takes an operation of nearly its amount (≤ max(5 zł, 1%)) a few days further on as its
- *   possible pair (B22): never Portfel XTB then – the window offers it, the bank's amount counts;
+ *   possible pair (B22): never Portfel XTB then – the window offers it, the bank's amount counts; never one the user said
+ *   is not its pair („to nie ta para” – D146, the operation's `notPairOf`, before the start too);
  * - an entry without a pair after 3 working days – the bank's file of the account the money comes to reaching past them
  *   (B18) – went to Portfel XTB (no export): the docking proposes that account, the user confirms;
  * - an XTB inflow without an ICTTJ entry docks the usual way (the window proposes the order), with a reminder to add the
@@ -57,6 +58,13 @@ export function addWorkingDays(date: string, n: number): string {
 
 /** An amount of the bank close to the entry's (B22): a conversion, a fee, a typo – max(5 zł, 1%). */
 export const nearAmount = (bank: number, entry: number): boolean => bank !== entry && Math.abs(bank - entry) <= Math.max(500, Math.round(entry / 100))
+
+/**
+ * The user said this operation is not the entry's pair (D146 – „to nie ta para” of a pair of nearly the amount, B22): it is
+ * never that entry's possible pair again. An exact pair is not refused so – the same amount in the window is the pair
+ * (an amount corrected in ICTTJ afterwards joins them again).
+ */
+export const notPairOf = (t: Pick<Transaction, 'notPairOf'>, e: Pick<IctjEntry, 'id'>): boolean => !!t.notPairOf?.includes(e.id)
 
 /**
  * - 'pending' – to dock now (an entry with its operation, an entry without a pair past the window – Portfel XTB, an XTB
@@ -387,7 +395,9 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     if (pair) placed.set(e.id, paired(e, pair, false))
     else unpaired.push(e)
   }
-  // The rest: a possible pair of nearly the amount (B22) – after every exact pair is taken.
+  // The rest: a possible pair of nearly the amount (B22) – after every exact pair is taken; never an operation the user
+  // said is not this entry's pair (D146 – `notPairOf`, before the start too): the entry looks further, the operation is
+  // an XTB inflow of its own.
   for (const e of unpaired) {
     const sign = e.kind === 'withdrawal' ? 1 : -1
     const from = addDays(e.date, -PAIR_DAYS_BEFORE)
@@ -395,7 +405,13 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     const diff = (t: Transaction) => Math.abs(Math.abs(t.amount) - e.amount)
     const near = closest(
       e,
-      (t) => t.kind === 'trading' && Math.sign(t.amount) === sign && nearAmount(Math.abs(t.amount), e.amount) && t.date >= from && t.date <= addDays(until, NEAR_EXTRA_DAYS),
+      (t) =>
+        t.kind === 'trading' &&
+        !notPairOf(t, e) &&
+        Math.sign(t.amount) === sign &&
+        nearAmount(Math.abs(t.amount), e.amount) &&
+        t.date >= from &&
+        t.date <= addDays(until, NEAR_EXTRA_DAYS),
       (a, b) => diff(a) < diff(b) || (diff(a) === diff(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
     )
     if (near) {

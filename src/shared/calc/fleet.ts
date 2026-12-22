@@ -122,6 +122,17 @@ export const ratedIn = (rates: ReadonlyArray<{ from: string; until: string | nul
   (rates ?? []).some((r) => r.from <= month && (r.until == null || month <= r.until))
 
 /**
+ * The layers below their target at a month's turn (D147): the shields and the hull as the goals' installments see them
+ * (full – at least the target, T909), each short one with what it had and its target (null – not known: short).
+ */
+export function layersShort(targets: { shields: number | null; hull: number | null }, shields: number, hull: number): LayersShort {
+  const out: LayersShort = {}
+  if (targets.shields == null || shields < targets.shields) out.shields = { amount: shields, target: targets.shields }
+  if (targets.hull == null || hull < targets.hull) out.hull = { amount: hull, target: targets.hull }
+  return out
+}
+
+/**
  * The month's limits moved between envelopes (F28): each cover of the month's own plan made by `now` (ms) – and, for
  * the game, before `cut` (D73: a day is rated by the limits before the covers made that day). Category → + / − grosze.
  */
@@ -722,7 +733,24 @@ export interface FleetEvent {
    * top-up the firewall checks (T374), whatever the hold had.
    */
   tax?: true
+  /**
+   * 'salary' (D147, P4): the month's goals' installments skipped – the shields or the hull below its target at the turn,
+   * before the salary (F15, T909); each layer short with what it had and its target then (null – not known).
+   */
+  short?: LayersShort
   moves: Moves
+}
+
+/** A layer below its target at a month's turn (D147): what it had and the target (null – not known yet). */
+export interface LayerShort {
+  amount: number
+  target: number | null
+}
+
+/** The layers short at a month's turn whose goals' installments were skipped (D147) – only those short. */
+export interface LayersShort {
+  shields?: LayerShort
+  hull?: LayerShort
 }
 
 export interface EnvelopeState {
@@ -1248,7 +1276,11 @@ export function computeFleet(input: FleetInput): FleetState {
     // The shields and the hull full at the turn (before the salary): the goals' installments may come after the tanks.
     const turn = targetsAt(date)
     const full = turn.shields != null && turn.hull != null && shields >= turn.shields && hull >= turn.hull
+    // The layers at the turn, before the salary takes from the shields – said when they skip the installments (D147).
+    const turnShields = shields
+    const turnHull = hull
     const salary = salaryOf(m)
+    let salaryEvent: FleetEvent | null = null
     if (salary != null && salary > 0) {
       const due = start && m === monthOf(start) ? Math.max(0, salary - startMonthSpent) : salary
       const pay = paySalary(due, shields, hull)
@@ -1256,7 +1288,8 @@ export function computeFleet(input: FleetInput): FleetState {
       hull -= pay.fromHull
       energy += pay.paid
       salaryOfMonth.set(m, pay)
-      record({ date, kind: 'salary', amount: pay.paid, moves: { shields: -pay.fromShields, ...(pay.fromHull ? { hull: -pay.fromHull } : {}), energy: pay.paid } })
+      salaryEvent = { date, kind: 'salary', amount: pay.paid, moves: { shields: -pay.fromShields, ...(pay.fromHull ? { hull: -pay.fromHull } : {}), energy: pay.paid } }
+      record(salaryEvent)
       if (pay.alarm === 'yellow') alarms.push({ kind: 'salary-from-hull', level: 'yellow', date, amount: pay.fromHull, ref: m })
       if (pay.alarm === 'red') alarms.push({ kind: 'salary-partial', level: 'red', date, amount: due - pay.paid, ref: m })
     }
@@ -1279,12 +1312,19 @@ export function computeFleet(input: FleetInput): FleetState {
     }
     // The goals' installments from the salary (F15, D87): after the tanks, only with the shields and the hull full at the
     // turn – they come first (D13); each goal of a deadline with its option on this month, by the priority then.
-    if (!paid || !full) return
+    if (!paid) return
     const at = dayStart(date)
     const rated = goalsAll
       .filter((g) => ratedIn(g.rates, m) && goalTakes(g, at))
       .map((g) => ({ g, then: goalAt(g, at) }))
       .sort((a, b) => a.then.priority - b.then.priority || a.g.createdAt.localeCompare(b.g.createdAt) || a.g.id.localeCompare(b.g.id))
+    if (!full) {
+      // Skipped for the layers (D147, P4): which of them and what they had of their targets at the turn, on the month's
+      // salary – only when a goal of the month wanted an installment (the month's plan says why it got none).
+      const wanted = rated.some(({ g, then }) => !!then.deadline && goalInstallment(then.target - (goalAmount.get(g.id) ?? 0), m, then.deadline) > 0)
+      if (salaryEvent && wanted) salaryEvent.short = layersShort(turn, turnShields, turnHull)
+      return
+    }
     for (const { g, then } of rated) {
       if (!then.deadline) continue
       const want = goalInstallment(then.target - (goalAmount.get(g.id) ?? 0), m, then.deadline)

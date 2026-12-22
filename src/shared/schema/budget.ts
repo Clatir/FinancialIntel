@@ -234,6 +234,10 @@ export const ordersSchema = z.looseObject({
 })
 export type Orders = z.infer<typeof ordersSchema>
 
+/** The answers to „Saldo Gotówki na start: 0 zł” (D143): taken, or refused. */
+export const CASH_START_ANSWERS = ['set', 'kept'] as const
+export type CashStartAnswer = (typeof CASH_START_ANSWERS)[number]
+
 export const budgetStartSchema = z.looseObject({
   /** First day of the layers (the start wizard, E3); null = the earliest opening balance. */
   start: isoDate.nullable().catch(null).default(null),
@@ -248,7 +252,13 @@ export const budgetStartSchema = z.looseObject({
     })
     .nullable()
     .catch(null)
-    .default(null)
+    .default(null),
+  /**
+   * The one-time proposal „Saldo Gotówki na start: 0 zł” of a budget started without the cash's opening (D143, WAR-2):
+   * 'set' – taken (the opening written), 'kept' – refused (its history before the start stays in the start's money);
+   * absent – not answered. Any answer – never proposed again (a newer version's value too).
+   */
+  cashStart: openEnum(CASH_START_ANSWERS).optional().catch(undefined)
 })
 export type BudgetStart = z.infer<typeof budgetStartSchema>
 
