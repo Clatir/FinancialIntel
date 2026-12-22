@@ -892,7 +892,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
               )}
             </div>
             {(!!s.tags?.length || tagLines.has(s.id)) && (
-              <div className="col-span-full pl-[100px]">
+              <div className={cx('col-span-full', !compact && 'pl-[100px]')}>
                 <TagsField value={s.tags ?? []} onChange={(tags) => setLine(s.id, { tags: tags.length ? tags : undefined })} known={knownTags} compact placeholder="tag tej części…" testId="split-tags" />
               </div>
             )}

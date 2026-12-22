@@ -130,3 +130,35 @@ test('Pozostałe ekrany i arkusze: pola mieszczą najdłuższą zwykłą wartoś
   await expect(page.getByTestId('quick-lines')).toBeVisible()
   await expectFieldsWhole(page, 'szybki wpis – linie podziału')
 })
+
+test('Linie podziału na wąskim ekranie (375 pt przy tekście 130 %): kwota, kategoria i tagi całe', async ({ page }) => {
+  await page.setViewportSize({ width: 288, height: 620 })
+  await connect(page)
+  await page.getByTestId('phone-nav-operations').click()
+  await page.getByTestId('operation-row').first().click()
+  await page.getByTestId('operation-split-menu').click()
+  await page.getByTestId('operation-split').click()
+  await page.getByTestId('split-tags-open').first().click()
+  await expect(page.getByTestId('split-tags').first()).toBeVisible()
+  await expectFieldsWhole(page, 'edytor – linie podziału, 288 px')
+  // The tags row starts where the line does (the computer's 100 px indent matched its own amount track only).
+  const line = (await page.getByTestId('split-line').first().boundingBox())!
+  const tags = (await page.getByTestId('split-tags').first().boundingBox())!
+  expect(tags.x - line.x).toBeLessThan(8)
+  await closeSheet(page)
+
+  await page.getByTestId('phone-nav-quick').click()
+  await page.getByTestId('quick-amount').fill('1234,56')
+  await page.getByTestId('quick-counterparty').click()
+  await page.getByTestId('quick-split-menu').click()
+  await page.getByTestId('quick-split').click()
+  const quickLine = page.getByTestId('quick-lines').locator(':scope > div').first()
+  await expect(quickLine).toBeVisible()
+  await quickLine.getByRole('combobox').first().click()
+  await page.getByRole('option', { name: 'Jedzenie' }).first().click()
+  await expectFieldsWhole(page, 'szybki wpis – linie podziału, 288 px')
+  // The category keeps room for a name: not squeezed between the amount and who pays.
+  const pick = (await quickLine.getByRole('combobox').first().boundingBox())!
+  expect(pick.width).toBeGreaterThan(100)
+})
+
