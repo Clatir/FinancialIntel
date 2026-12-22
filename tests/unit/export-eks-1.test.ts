@@ -1,8 +1,8 @@
-// bug EKS-1: kolejność wierszy eksportu (i „Nr operacji” w „Częściach”) zależy od kolejności rekordów w pamięci
+// EKS-1: kolejność wierszy eksportu (i „Nr operacji” w „Częściach”) nie zależy od kolejności rekordów w pamięci
 import { expect, it } from 'vitest'
-import { operationRows, operationsOfPeriod, partRowsOf } from '../../../src/shared/export/budget'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../../src/shared/schema'
+import { operationRows, operationsOfPeriod, partRowsOf } from '../../src/shared/export/budget'
+import { createDefaultSettings } from '../../src/shared/defaults'
+import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../src/shared/schema'
 
 const zl = (v: number) => Math.round(v * 100)
 // One import: every operation has the import's `now` as `createdAt` and no time (reconcile.ts).
@@ -19,7 +19,7 @@ const ops = [1, 2, 3, 4, 5].map((n) => tx('2026-12-10', -zl(10 * n), { counterpa
 // After „Cofnij” of the second one's delete the window's list (`listOf`) has it at the end (E1-1).
 const afterUndo = [ops[0]!, ops[2]!, ops[3]!, ops[4]!, ops[1]!]
 
-it.fails('EKS-1: ten sam zestaw operacji daje ten sam porządek eksportu i te same „Nr operacji” niezależnie od kolejności listy', () => {
+it('EKS-1: ten sam zestaw operacji daje ten sam porządek eksportu i te same „Nr operacji” niezależnie od kolejności listy', () => {
   const before = operationsOfPeriod(ops, '2026-12-01', '2026-12-31').map((t) => t.id)
   const after = operationsOfPeriod(afterUndo, '2026-12-01', '2026-12-31').map((t) => t.id)
   expect(after).toEqual(before)

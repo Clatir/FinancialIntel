@@ -3,6 +3,7 @@ import { layersEffect, type LayersLine } from '@shared/calc/effect'
 import { countLabel, salariesText } from '@shared/format'
 import { HIDE_IDLE_CHOICES, SOUND_KINDS, SOUND_LABEL, ZOOM_MAX, ZOOM_MIN, shortcutLabel } from '@shared/machine'
 import { THEME_PREFS, THEME_PREF_LABEL } from '@shared/theme'
+import { inClockWindow } from '@shared/calc/dates'
 import { briefingAt, eveningAt } from '@shared/notify'
 import { BRIEFING_FROM } from '@shared/notifyPlan'
 import type { LayersSettings, Orders } from '@shared/schema'
@@ -435,7 +436,7 @@ export function NotifyTab() {
   const n = prefs.notify
   const s = prefs.sounds
   const quiet = useData((st) => st.fi?.settings.orders.quietHours)
-  // The evening reminder's hour in the quiet hours (N104): it comes before them – said where it is set.
+  // The evening reminder's hour in the quiet hours (N104) or after midnight: it comes earlier – said where it is set.
   const eveningShift = quiet && eveningAt(n.eveningTime, quiet) !== n.eveningTime ? eveningAt(n.eveningTime, quiet) : null
   // The briefing's hour in the quiet hours (D99 pkt 7): it comes at their end – said where it is set.
   const briefingShift = quiet && n.briefingTime && briefingAt(n.briefingTime, quiet) !== n.briefingTime ? briefingAt(n.briefingTime, quiet) : null
@@ -527,7 +528,7 @@ export function NotifyTab() {
                     )}
                     {key === 'evening' && eveningShift && quiet && (
                       <span className="text-[12px] text-warn" data-testid="notify-evening-quiet">
-                        w ciszy nocnej ({quiet.from}–{quiet.to}) – przyjdzie o {eveningShift}
+                        {inClockWindow(n.eveningTime, quiet.from, quiet.to) ? `w ciszy nocnej (${quiet.from}–${quiet.to})` : 'po północy'} – przyjdzie o {eveningShift}
                       </span>
                     )}
                   </div>

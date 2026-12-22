@@ -355,6 +355,8 @@ export class Updater {
   /** "Restart now": the app is about to quit; apply the update and start the new version. */
   requestRestart(): void {
     this.restartAfterQuit = true
+    // Asked for by the user in a running app: no session is ending.
+    this.installPostponed = false
   }
 
   /** Closing was cancelled (unsaved changes): a later normal close only installs, without restarting. */
@@ -372,6 +374,11 @@ export class Updater {
    */
   postponeInstall(): void {
     this.installPostponed = true
+  }
+
+  /** The shutdown was cancelled (another application held it): the next close installs again. */
+  resumeInstall(): void {
+    this.installPostponed = false
   }
 
   /**

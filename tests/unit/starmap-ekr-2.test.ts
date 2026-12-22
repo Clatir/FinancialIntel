@@ -1,7 +1,7 @@
-// bug EKR-2: „Cofnij” archiwizacji celu i przeniesienia jego środków zapisuje cały cel sprzed działania – zmiany celu zrobione po nim przepadają bez słowa
+// EKR-2: „Cofnij” archiwizacji celu i przeniesienia jego środków nie nadpisuje zmian celu zrobionych po tym działaniu (T418)
 import { expect, it, vi } from 'vitest'
-import type { RecordEntry, Snapshot } from '../../../src/shared/api'
-import type { Goal } from '../../../src/shared/schema'
+import type { RecordEntry, Snapshot } from '../../src/shared/api'
+import type { Goal } from '../../src/shared/schema'
 
 const saved = <T,>(r: T): RecordEntry<T> => ({ record: r, relPath: 'x.json', readOnly: false })
 const api = {
@@ -18,12 +18,12 @@ const api = {
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
 vi.stubGlobal('window', { fi: api })
 
-const data = await import('../../../src/renderer/store/data')
-const ui = await import('../../../src/renderer/store/ui')
-const actions = await import('../../../src/renderer/features/starmap/actions')
-const { createDefaultSettings } = await import('../../../src/shared/defaults')
-const { COLLECTIONS } = await import('../../../src/shared/paths')
-const { goalSchema, SCHEMA_VERSION } = await import('../../../src/shared/schema')
+const data = await import('../../src/renderer/store/data')
+const ui = await import('../../src/renderer/store/ui')
+const actions = await import('../../src/renderer/features/starmap/actions')
+const { createDefaultSettings } = await import('../../src/shared/defaults')
+const { COLLECTIONS } = await import('../../src/shared/paths')
+const { goalSchema, SCHEMA_VERSION } = await import('../../src/shared/schema')
 
 const AT = '2026-10-15T10:00:00.000Z'
 let seq = 0
@@ -64,7 +64,7 @@ const goalNow = (id: string) => data.useData.getState().records.goals[id]!.recor
 const goal = (over: Partial<Goal> = {}): Goal =>
   goalSchema.parse({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT, name: 'Wakacje', target: 500000, priority: 1, source: 'own', ...over })
 
-it.fails('EKR-2: „Cofnij” celu zmienionego od działania nie nadpisuje tej zmiany (jak każde inne „Cofnij”, T418)', () => {
+it('EKR-2: „Cofnij” celu zmienionego od działania nie nadpisuje tej zmiany (jak każde inne „Cofnij”, T418)', () => {
   // 1. An archived goal: its money moved to the shields, then the goal brought back (przywróć) while the toast is shown.
   const g1 = goal({ archived: true })
   openStore([g1])
@@ -85,4 +85,16 @@ it.fails('EKR-2: „Cofnij” celu zmienionego od działania nie nadpisuje tej z
   undoArchive()
   expect(goalNow(g2.id).target).toBe(650000)
   expect(goalNow(g2.id).note).toBe('droższy hotel')
+})
+
+it('EKR-2: „Cofnij” celu niezmienionego od działania przywraca go', () => {
+  const g = goal()
+  openStore([g])
+  actions.archiveGoal(g, true, { to: 'shields', amount: 80000 })
+  lastUndo()()
+  expect(goalNow(g.id).archived).toBe(false)
+  expect(goalNow(g.id).transfers ?? []).toEqual([])
+  actions.moveGoalMoney(goalNow(g.id), 'shields', 50000)
+  lastUndo()()
+  expect(goalNow(g.id).transfers ?? []).toEqual([])
 })

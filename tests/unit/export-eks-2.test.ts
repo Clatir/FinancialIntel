@@ -1,10 +1,10 @@
-// bug EKS-2: linia reszty w „Częściach” ma innego właściciela („Finansuje”) niż liczy silnik (`incomeShares` / `partsOf`)
+// EKS-2: linia reszty w „Częściach” ma właściciela („Finansuje”) takiego, jak liczy silnik (`incomeShares` / `partsOf`)
 import { expect, it } from 'vitest'
-import { operationRows, partRowsOf } from '../../../src/shared/export/budget'
-import { incomeShares } from '../../../src/shared/calc/household'
-import { partsOf } from '../../../src/shared/calc/operations'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../../src/shared/schema'
+import { operationRows, partRowsOf } from '../../src/shared/export/budget'
+import { incomeShares } from '../../src/shared/calc/household'
+import { partsOf } from '../../src/shared/calc/operations'
+import { createDefaultSettings } from '../../src/shared/defaults'
+import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '../../src/shared/schema'
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -19,7 +19,7 @@ const ANIA = '01K6FMEMBER000000000000001'
 const BARTEK = '01K6FMEMBER000000000000002'
 const members = [...s.household.members, { id: ANIA, name: 'Ania' }, { id: BARTEK, name: 'Bartek' }]
 
-it.fails('EKS-2: wpłata Ani za siebie i za Bartka (D102) – reszta kwoty to pieniądze Ani („od: Ania”), jak w `incomeShares` i w wierszu „Operacje”', () => {
+it('EKS-2: wpłata Ani za siebie i za Bartka (D102) – reszta kwoty to pieniądze Ani („od: Ania”), jak w `incomeShares` i w wierszu „Operacje”', () => {
   // Ania sends 300 zł: Bartek's line 100 zł, the rest (200 zł) is the sender's – her surplus (writeSurplus: „the sender's
   // surplus – the rest of the amount”).
   const income = tx('2026-12-10', zl(300), { kind: 'income', categoryId: null, memberId: ANIA, splits: [line(zl(100), { memberId: BARTEK })] })
@@ -37,7 +37,7 @@ it.fails('EKS-2: wpłata Ani za siebie i za Bartka (D102) – reszta kwoty to pi
   ])
 })
 
-it.fails('EKS-2: wydatek finansowany przez Anię z linią nieobejmującą kwoty – reszta (jak w `partsOf`) finansowana przez Anię', () => {
+it('EKS-2: wydatek finansowany przez Anię z linią nieobejmującą kwoty – reszta (jak w `partsOf`) finansowana przez Anię', () => {
   // A file edited by hand: 100 zł financed by Ania, one line of 60 zł – the rest 40 zł is the operation's own part.
   const expense = tx('2026-12-11', -zl(100), { refundable: true, memberId: ANIA, splits: [line(-zl(60), { categoryId: FOOD })] })
   const rest = partsOf(expense)[1]!

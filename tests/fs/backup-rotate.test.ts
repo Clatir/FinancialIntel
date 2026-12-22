@@ -84,7 +84,7 @@ describe('rotacja kopii nie psuje kopii (dryf 4–5)', () => {
     await seed(join(backups, 'manual'), stamps(MANUAL_KEEP + 1))
     hold(join(backups, 'pre-import', '2026-10-01_080000.zip'))
     const importErrors: unknown[] = []
-    const before = await importBackup(source, backups, new Date('2026-10-30T10:00:00'), importErrors)
+    const before = await importBackup(source, backups, new Date('2026-10-30T10:00:00+01:00'), importErrors)
     expect(before).toBe(join(backups, 'pre-import', '2026-10-30_100000.zip'))
     expect(await fs.readFile(before, 'utf8')).toBe('zip')
     // 12 there, 10 kept: the held one stays, the next oldest is gone.
@@ -96,11 +96,11 @@ describe('rotacja kopii nie psuje kopii (dryf 4–5)', () => {
     vi.restoreAllMocks()
     hold(join(backups, 'manual', '2026-10-01_080000.zip'))
     const manualErrors: unknown[] = []
-    const made = await manualBackup(source, backups, new Date('2026-10-30T10:00:00'), manualErrors)
+    const made = await manualBackup(source, backups, new Date('2026-10-30T10:00:00+01:00'), manualErrors)
     expect(made).toBe(join(backups, 'manual', '2026-10-30_100000.zip'))
     expect((await fs.readdir(join(backups, 'manual'))).sort()).toEqual(['2026-10-01_080000.zip', ...stamps(MANUAL_KEEP + 1).slice(2), '2026-10-30_100000.zip'])
     expect(manualErrors).toHaveLength(1)
     // The callers that pass no list of errors: no throw either.
-    await expect(manualBackup(source, backups, new Date('2026-10-30T10:01:00'))).resolves.toBe(join(backups, 'manual', '2026-10-30_100100.zip'))
+    await expect(manualBackup(source, backups, new Date('2026-10-30T10:01:00+01:00'))).resolves.toBe(join(backups, 'manual', '2026-10-30_100100.zip'))
   })
 })

@@ -41,15 +41,24 @@ export interface EveningState {
 /** Expenses written from this hour on are the evening's report (F13). */
 export const EVENING_FROM = '18:00'
 
-/**
- * When the evening reminder comes (N104): its hour – or, when that falls in the quiet hours (nothing is shown then, and
- * after them it is another day), the minute before they start.
- */
-export function eveningAt(eveningTime: string, quietHours: { from: string; to: string }): string {
-  if (!inClockWindow(eveningTime, quietHours.from, quietHours.to)) return eveningTime
-  const [h, m] = quietHours.from.split(':').map(Number) as [number, number]
+/** An evening reminder's hour earlier than this is the night after the day, not the day's evening. */
+const EVENING_NIGHT_END = '05:00'
+
+const minuteBefore = (time: string): string => {
+  const [h, m] = time.split(':').map(Number) as [number, number]
   const before = (h * 60 + m + 24 * 60 - 1) % (24 * 60)
   return `${String(Math.floor(before / 60)).padStart(2, '0')}:${String(before % 60).padStart(2, '0')}`
+}
+
+/**
+ * When the evening reminder comes (N104): its hour – or, when that falls in the quiet hours (nothing is shown then, and
+ * after them it is another day), the minute before they start. A result after midnight would be due from the start of the
+ * day it is about: it comes at the end of that day instead (the last minute of it outside the quiet hours).
+ */
+export function eveningAt(eveningTime: string, quietHours: { from: string; to: string }): string {
+  const at = inClockWindow(eveningTime, quietHours.from, quietHours.to) ? minuteBefore(quietHours.from) : eveningTime
+  if (at >= EVENING_NIGHT_END) return at
+  return inClockWindow('23:59', quietHours.from, quietHours.to) ? minuteBefore(quietHours.from) : '23:59'
 }
 
 /** Today's evening report (F13): the operations typed with a time, and whether the evening's writing is done. */

@@ -36,7 +36,8 @@ export function recordTitle(kind: HistoryKind, record: unknown): string {
     case 'scheduled':
       return `Pozycja planowana ${day(r.date)}${s(r.name) ? `: ${s(r.name)}` : ''}`
     case 'imports':
-      return `Import z banku ${day(s(r.at).slice(0, 10))}${s(r.fileName) ? `: ${s(r.fileName)}` : ''}`
+      // `at` is a UTC stamp: its day in the computer's time, as the Import screen writes it.
+      return `Import z banku ${day(localDay(s(r.at)))}${s(r.fileName) ? `: ${s(r.fileName)}` : ''}`
     case 'fi':
       return 'Ustawienia'
     default:
@@ -50,5 +51,5 @@ export function recordTitle(kind: HistoryKind, record: unknown): string {
  */
 export function deletedSearchText(kind: HistoryKind, record: unknown, savedAt: string, savedBy: string | null): string {
   const r = (record ?? {}) as Record<string, unknown>
-  return [recordTitle(kind, record), s(r.date), s(r.month), s(r.at).slice(0, 10), savedBy ?? '', plDateTime(savedAt), localDay(savedAt)].join(' ').toLowerCase()
+  return [recordTitle(kind, record), s(r.date), s(r.month), localDay(s(r.at)), savedBy ?? '', plDateTime(savedAt), localDay(savedAt)].join(' ').toLowerCase()
 }

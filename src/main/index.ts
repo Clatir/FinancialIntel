@@ -19,7 +19,7 @@ import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, R
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
 import { initLog, log } from './log'
-import { importBackup, listBackups, manualBackup, runBackups, type DataSource } from './datastore/backup'
+import { importBackup, listBackups, manualBackup, runBackups, staleNoticeDay, type DataSource } from './datastore/backup'
 import { unreadableFileOf } from './datastore/zip'
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
 import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
@@ -493,8 +493,8 @@ function backupSucceeded(): void {
  * newest backup seen – or, none to be seen (the folder away, a new subfolder), the failures lasting – 3 days at least.
  */
 async function noticeStaleBackups(s: DataStore): Promise<void> {
-  const today = new Date().toISOString().slice(0, 10)
-  if (backupNoticeDay === today) return
+  const today = staleNoticeDay(backupNoticeDay)
+  if (!today) return
   // Within the quiet hours not said, nor counted as said (SY.16, T900): the first check after them (every hour, on waking)
   // says it with the age of then – and nothing, when a backup came meanwhile (the drive plugged in again).
   const quiet = quietHoursNow()
@@ -1800,11 +1800,13 @@ function createWindow(): void {
     const was = quitting
     quitting = true
     updater?.postponeInstall()
-    // Only a query: another application can cancel the logoff. Without session-end the window closes to the tray again.
-    if (!was)
-      setTimeout(() => {
-        if (!sessionEnding && !win.isDestroyed()) quitting = false
-      }, SESSION_QUERY_MS).unref?.()
+    // Only a query: another application can cancel the logoff. Without session-end the window closes to the tray again
+    // and the update may be installed again.
+    setTimeout(() => {
+      if (sessionEnding) return
+      updater?.resumeInstall()
+      if (!was && !win.isDestroyed()) quitting = false
+    }, SESSION_QUERY_MS).unref?.()
   })
   win.on('session-end', () => {
     sessionEnding = true
