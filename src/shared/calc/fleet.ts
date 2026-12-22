@@ -255,14 +255,24 @@ export function envelopeOverrun(e: { limit: number; spent: number }, seriousPct:
 /**
  * What the budget's first month spent before its start (T45, B126): its salary is paid less this – that money is gone
  * from the opening balances already. The net costs of the month's days before the start (a refund nets a purchase),
- * never below 0 – a refund is no salary; `periodic` – a periodic fee's payment is its tank's, not the salary's (N9).
+ * never below 0 – a refund is no salary. A periodic fee's payment is its tank's, not the salary's (N9): a part linked to
+ * one of `periodicIds` – by its operation or by its own line of a receipt (N-PC-13, E1-2: the parts, as the run reads
+ * them) – is not counted; `skip` – whole operations the start links to a periodic fee (the wizard's chosen proposals).
  * The engine and the start wizard count it so.
  */
-export function startMonthSpentOf(transactions: readonly Transaction[], start: string, periodic: (t: Transaction) => boolean): number {
+export function startMonthSpentOf(transactions: readonly Transaction[], start: string, periodicIds: ReadonlySet<string>, skip?: (t: Transaction) => boolean): number {
   const month = monthOf(start)
   let spent = 0
-  for (const t of transactions) if (t.date < start && monthOf(t.date) === month && !periodic(t)) spent += costOf(t)
+  for (const t of transactions) if (t.date < start && monthOf(t.date) === month && !skip?.(t)) spent += costBesideFees(t, periodicIds)
   return Math.max(0, spent)
+}
+
+/** `costOf` without the parts linked to a periodic fee (`periodicIds`) – the operation's link or its line's (E1-2). */
+function costBesideFees(t: Transaction, periodicIds: ReadonlySet<string>): number {
+  if (t.kind !== 'expense' || t.goalId) return 0
+  let mine = 0
+  for (const p of partsOf(t)) if (!p.refundable && !p.goalId && !(p.containerId && periodicIds.has(p.containerId))) mine += p.amount
+  return -mine || 0
 }
 
 /** Today's energy (spec, „Dzienny przydział”): unspent energy carries to the next days, an overspent day lowers them. */
@@ -1212,7 +1222,7 @@ export function computeFleet(input: FleetInput): FleetState {
     paidMemo.set(c.id, { n, day, paid })
     return paid
   }
-  const startMonthSpent = start ? startMonthSpentOf(txs, start, (t) => !!t.containerId && periodicIds.has(t.containerId)) : 0
+  const startMonthSpent = start ? startMonthSpentOf(txs, start, periodicIds) : 0
   const payMonth = (m: string, date: string) => {
     // A periodic fee's life over (its `until`, its archiving): what its tank still holds goes back to the shields (B56).
     for (const c of containers) {
@@ -1319,14 +1329,15 @@ export function computeFleet(input: FleetInput): FleetState {
               const tank = tanks.get(periodic.id) ?? 0
               const fromTank = Math.min(-p.amount, Math.max(0, tank))
               tanks.set(periodic.id, tank - fromTank)
-              if (fromTank) moves.tanks = { ...moves.tanks, [periodic.id]: -fromTank }
+              // Summed: two lines of one fee in one bill (E1-5 – the log kept the last line's only).
+              if (fromTank) moves.tanks = { ...moves.tanks, [periodic.id]: (moves.tanks?.[periodic.id] ?? 0) - fromTank }
               if (-p.amount > fromTank) {
                 spendEnergy(-p.amount - fromTank, t, moves)
                 alarms.push({ kind: 'sinking-short', level: 'yellow', date: t.date, amount: -p.amount - fromTank, txId: t.id, ref: periodic.id })
               }
             } else {
               tanks.set(periodic.id, (tanks.get(periodic.id) ?? 0) + p.amount)
-              moves.tanks = { ...moves.tanks, [periodic.id]: p.amount }
+              moves.tanks = { ...moves.tanks, [periodic.id]: (moves.tanks?.[periodic.id] ?? 0) + p.amount }
             }
           } else if (p.amount < 0) spendEnergy(-p.amount, t, moves)
           else refundEnergy(p.amount, t, moves)
