@@ -6,6 +6,7 @@ import { addDays, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { json, records } from './files'
 import { seedFolder } from './seed'
+import { eveningDueNow } from './evening'
 import { pickCategory } from './forms'
 
 const GROCERIES = '01KDEFCAT00000000000000101'
@@ -65,20 +66,21 @@ test('szybki wpis seriami (1.6.0, F7): Ctrl+Enter – zapisz i następny, dział
 })
 
 test('wieczorny raport wachty (1.6.0, F13): w Operacjach od godziny przypomnienia, „Dziś bez wydatków” z „Cofnij”, z menu zasobnika, „Przypomnij za 30 min”', async () => {
-  // The quiet hours of one minute before midnight: the evening's hour from midnight is not moved before them (N104).
+  // The quiet hours of one minute before midnight: the evening's hour (00:00 or 05:00) is not moved before them (N104).
   const folder = join(mkdtempSync(join(tmpdir(), 'fi-evening-')), 'FinancialIntel')
   seedFolder(folder, { settings: (s) => ({ ...s, orders: { ...s.orders, quietHours: { from: '23:59', to: '00:00' } } }) })
+  // The evening's hour due now on this computer, at any hour of the run (D142: after midnight the evening of yesterday –
+  // its answers are about that day).
+  const { eveningTime, day: today } = await eveningDueNow()
   const { app, page, dataDir, errors } = await launch({ dataDir: folder })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    // The evening's hour from midnight on this computer: the report is due now.
-    await page.evaluate(() => (globalThis as unknown as { fi: { setMachinePrefs(p: unknown): Promise<unknown> } }).fi.setMachinePrefs({ notify: { eveningTime: '00:00' } }))
+    await page.evaluate((t) => (globalThis as unknown as { fi: { setMachinePrefs(p: unknown): Promise<unknown> } }).fi.setMachinePrefs({ notify: { eveningTime: t } }), eveningTime)
     await page.keyboard.press('Control+2')
     const report = page.getByTestId('evening-report')
     await expect(report).toContainText('Dziś nic jeszcze nie dopisano')
     await page.getByTestId('evening-nospend').click()
     await expect(report).toHaveCount(0)
-    const today = warsawNow().date
     await expect.poll(async () => Object.keys((await json(join(dataDir, 'fi.json'))).settings.game.noSpend)).toEqual([today])
     await page.getByRole('button', { name: 'Cofnij', exact: true }).click()
     await expect(report).toBeVisible()
