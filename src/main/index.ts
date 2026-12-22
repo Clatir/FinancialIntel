@@ -1179,7 +1179,12 @@ function registerIpc(): void {
     await shell.openExternal(url)
   })
   handle('rescan', async () => {
+    // adapted from ICTTJ src/main/index.ts @ 29f53ae (journal:rescan)
+    // The status in the answer too (D148): the change goes as a separate message – the window's switch must not depend on
+    // its order. The folder closed or replaced while it was read: null („unknown”).
+    const s = store
     await refreshes?.request()
+    return s && store === s ? s.status() : null
   })
   handle('unlockReadOnlyFiles', async () => {
     const s = requireStore()

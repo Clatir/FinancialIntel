@@ -20,6 +20,7 @@ describe('R2-4: granice błędów globalnych okien (T707)', () => {
       ['shortcuts', 'ShortcutsHelp'],
       ['remote', 'RemoteChangesDialog'],
       ['guard', 'GuardDialog'],
+      ['discard', 'DiscardUnsavedDialog'],
       ['toasts', 'Toasts']
     ]
     for (const [key, element] of computer) expect(inside(app, key, element), `${element} w App.tsx`).toBe(true)
