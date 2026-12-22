@@ -44,7 +44,7 @@ const data = await import('../../src/renderer/store/data')
 const { useMachine } = await import('../../src/renderer/store/machine')
 const evening = await import('../../src/renderer/features/evening/state')
 const quick = await import('../../src/renderer/store/quickHost')
-const { blank } = await import('../../src/renderer/features/quick/QuickApp')
+const { blank, keptDay } = await import('../../src/renderer/features/quick/QuickApp')
 
 const AT = '2026-01-01T00:00:00.000Z'
 
@@ -136,5 +136,39 @@ describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który s
     vi.setSystemTime(new Date('2026-10-14T21:45:00.000Z'))
     open('21:00')
     expect(evening.snoozeEvening()).toBe('23:59')
+  })
+
+  it('odłożenie z zasobnika w dzień albo wieczorem (przed 23:30) przy przypomnieniu po północy – do jego godziny (przegląd R2)', () => {
+    // 14.10.2026, 22:00 Warsaw: 22:30 would hide the night's reminder – every time of it reads „before 22:30” till 05:00.
+    vi.setSystemTime(new Date('2026-10-14T20:00:00.000Z'))
+    open('00:30')
+    expect(evening.snoozeEvening()).toBe('00:30')
+    // At 00:30 of 15.10 it is due again (the notifier: time ≥ until; the report: snoozed only while time < until).
+    vi.setSystemTime(new Date('2026-10-14T22:30:00.000Z'))
+    const until = evening.eveningNow()!.snooze!.until
+    expect(['00:30' >= until, '00:30' < until]).toEqual([true, false])
+    // In the morning, too.
+    vi.setSystemTime(new Date('2026-10-14T08:00:00.000Z'))
+    open('00:30')
+    expect(evening.snoozeEvening()).toBe('00:30')
+    // The reminder at midnight, put off at 23:45: past its hour after midnight – 00:15.
+    vi.setSystemTime(new Date('2026-10-14T21:45:00.000Z'))
+    open('00:00')
+    expect(evening.snoozeEvening()).toBe('00:15')
+  })
+
+  it('„Zapisz i następny” i zmiana folderu nie gubią dnia otwarcia – „Wyczyść” i szablon zostają na nim (przegląd R2)', () => {
+    vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))
+    open('00:30')
+    const data = quick.quickData()!
+    const opened = { ...data, draftDay: '2026-10-13' }
+    // New data of the same opening (the answer to a series' save, the folder's change): the day stays.
+    expect(keptDay(opened, data)?.draftDay).toBe('2026-10-13')
+    expect(blank(keptDay(opened, data))).toMatchObject({ date: '2026-10-13', time: null })
+    // A new opening's data says its own day (none, or another).
+    expect(keptDay(data, data)?.draftDay).toBeUndefined()
+    expect(keptDay(opened, { ...data, draftDay: null })?.draftDay).toBeNull()
+    expect(keptDay(opened, null)).toBeNull()
+    // Both places of new data of the same opening keep it: `evening-late-sources.test.ts`.
   })
 })

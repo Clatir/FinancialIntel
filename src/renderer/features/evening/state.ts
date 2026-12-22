@@ -4,7 +4,7 @@
  */
 import { addDays, warsawNow } from '@shared/calc/dates'
 import { costOn } from '@shared/calc/game'
-import { eveningAt, eveningDay, eveningState, lateEvening, type EveningState } from '@shared/notify'
+import { eveningAt, eveningDay, eveningState, LATE_EVENING_UNTIL, lateEvening, type EveningState } from '@shared/notify'
 import { listOf, updateSettings, useData } from '../../store/data'
 import { useMachine } from '../../store/machine'
 import { toast } from '../../store/ui'
@@ -43,15 +43,25 @@ export function eveningSnooze(today: string): EveningState['snooze'] {
 }
 
 /**
- * Put the reminder off for 30 minutes (at most until the day's end – with the evening after midnight, D142, past midnight
- * to its real time, not before the reminder's hour: that evening is still to come); returns the time it comes again.
+ * Put the reminder off for 30 minutes (at most until the day's end); returns the time it comes again. With the evening after
+ * midnight (D142) the times compared are its night's (00:00–04:59): put off before it has begun (from 05:00 on – the tray's
+ * „Przypomnij za 30 min” in the day, or before midnight) – to its hour, or past it after midnight; never a time before
+ * midnight, which every time of that night would read as „not yet” till 05:00. Within it – the real time.
  */
 export function snoozeEvening(): string {
   const now = new Date(Date.now() + SNOOZE_MINUTES * 60_000)
-  const { date: today } = warsawNow()
+  const { date: today, time } = warsawNow()
   const later = warsawNow(now)
   const at = eveningHour()
-  const until = later.date === today ? later.time : lateEvening(at) ? (later.time < at ? at : later.time) : '23:59'
+  const until = !lateEvening(at)
+    ? later.date === today
+      ? later.time
+      : '23:59'
+    : time >= LATE_EVENING_UNTIL
+      ? later.date !== today && later.time > at
+        ? later.time
+        : at
+      : later.time
   // Kept under the day of the evening (D142: after midnight the day before's).
   const day = eveningDayNow()
   const n = (eveningSnooze(day)?.n ?? 0) + 1
