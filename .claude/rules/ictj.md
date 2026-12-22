@@ -49,7 +49,8 @@ paths:
   tylko z alarmem silnika (`againstFirewall`, T438). Pary dokładne: najbliższa wolna operacja, a wpis bez wolnej bierze
   operację wcześniejszego, który ma inną w swoim oknie (ścieżka powiększająca – DOK-1; nigdy fałszywe „Portfel XTB?”).
   Para „prawie tej kwoty” (B22) do podziału i sprzed startu – „to nie ta para” (D146, `notThePair`): id wpisu w `notPairOf`
-  operacji banku (nic w folderze ICTTJ, „Cofnij”); `notPairOf` wyklucza tylko parę „prawie tej kwoty”, dokładnej – nie.
+  operacji banku (nic w folderze ICTTJ, „Cofnij”); `notPairOf` wyklucza tylko parę „prawie tej kwoty”, dokładnej – nie;
+  kopia usuwana przez naprawę importu albo panel duplikatów oddaje go zostającej (`takeUserData` – suma, ostatnie 50).
   Wpis usunięty tylko przy odczycie (`entriesReadAt` = `readAt`) `ENTRY_GONE_GRACE_MS` (10 min) po tym, jak okno pierwszy
   raz zobaczyło dokowanie (`dockingSeenAt` – pamięć `store/deliveries.ts`, po starcie chwila wczytania): plik wpisu bywa
   z OneDrive po pliku dokowania (ICT-1); łaska nie chroni dokowania, którego operacja jest dokładną parą wpisu z migawki
