@@ -40,11 +40,13 @@ test('znacznik „domownik · do oddania” w jednej linii, ucięty tylko w pozi
       const text = el.firstElementChild ?? el
       const range = el.ownerDocument.createRange()
       range.selectNodeContents(text)
-      return { badge: el.getBoundingClientRect().height, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, over: text.scrollHeight - text.clientHeight, nowrap: el.ownerDocument.defaultView!.getComputedStyle(el).whiteSpace }
+      return { badge: el.getBoundingClientRect().height, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, over: text.scrollHeight - text.clientHeight, cut: text.scrollWidth - text.clientWidth, nowrap: el.ownerDocument.defaultView!.getComputedStyle(el).whiteSpace }
     })
     expect(box.lines).toBe(1)
     expect(box.badge).toBeLessThanOrEqual(20.5)
     expect(box.over).toBeLessThanOrEqual(1)
+    // The wider „Oznaczenia” (D149): the whole mark at 1280 px.
+    expect(box.cut).toBeLessThanOrEqual(0)
     expect(box.nowrap).toBe('nowrap')
     expect(errors).toEqual([])
   } finally {

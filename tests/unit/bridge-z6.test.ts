@@ -10,7 +10,7 @@ import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { dueNotices } from '@shared/notify'
 import { balanceSchema, containerSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Container, type Settings, type Transaction } from '@shared/schema'
-import { monthBarOf, tomorrowAllowance } from '../../src/renderer/features/bridge/monthBar'
+import { monthBarOf, nextMonthAllowance, tomorrowAllowance } from '../../src/renderer/features/bridge/monthBar'
 import { overPace } from '../../src/renderer/features/month/envelopePace'
 
 const zl = (v: number) => Math.round(v * 100)
@@ -177,6 +177,28 @@ describe('pasek miesiąca nad odprawą (UX-32)', () => {
     expect(tomorrowAllowance({ started: true, today: '2026-11-30', month: '2026-11', daily: daily() })).toBeNull()
     expect(tomorrowAllowance({ started: true, today: TODAY, month: '2026-11', daily: null })).toBeNull()
     expect(tomorrowAllowance({ started: false, today: TODAY, month: '2026-11', daily: daily() })).toBeNull()
+  })
+
+  it('ostatni dzień miesiąca (D149): „od jutra” to podstawowy przydział nowego miesiąca – ten sam, który silnik da 1.', () => {
+    const plans = [monthPlanSchema.parse({ ...base(), month: '2026-08', salary: zl(6000), envelopes: { [defaultCategoryId(1)]: zl(1500) } })]
+    const at = (now: string) =>
+      computeFleet({
+        settings,
+        balances: [balanceSchema.parse({ ...base(), date: START, accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(20000) })],
+        months: plans,
+        transactions: [],
+        containers: [],
+        now
+      })
+    const last = at('2026-11-30T12:00:00+01:00')
+    const first = at('2026-12-01T12:00:00+01:00')
+    expect(tomorrowAllowance(last)).toBeNull()
+    expect(nextMonthAllowance(last, plans, [], s0.categories)).toBe(Math.floor(zl(1500) / 31))
+    expect(nextMonthAllowance(last, plans, [], s0.categories)).toBe(first.daily!.base)
+    // Before the last day, without a plan or before the start – nothing of the new month.
+    expect(nextMonthAllowance(at('2026-11-29T12:00:00+01:00'), plans, [], s0.categories)).toBeNull()
+    expect(nextMonthAllowance({ ...last, daily: null }, plans, [], s0.categories)).toBeNull()
+    expect(nextMonthAllowance({ ...last, started: false }, plans, [], s0.categories)).toBeNull()
   })
 
   it('bez planu tego miesiąca albo przed startem – bez paska', () => {

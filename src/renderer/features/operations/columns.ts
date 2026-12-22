@@ -19,17 +19,17 @@ export const COLUMN_LABEL: Record<OperationColumn, string> = {
 }
 
 /**
- * Each column's width: the text columns give way in a narrow window (the window's least width with the details at their
- * width – CI on Windows), so the header never reaches under the details' panel; the marks take what their badges need.
+ * Each column's width: the text columns give way in a narrow window (the window's least width, CI on Windows); the marks
+ * take what their badges need, from the note's and the tags' (their whole text in the hint).
  */
 const WIDTH: Record<OperationColumn, string> = {
   time: '44px',
   counterparty: 'minmax(40px, 1.6fr)',
   category: 'minmax(0, 1.3fr)',
   account: 'minmax(0, 0.9fr)',
-  note: 'minmax(0, 1.2fr)',
-  tags: 'minmax(0, 0.5fr)',
-  marks: 'minmax(0, 0.8fr)'
+  note: 'minmax(0, 0.7fr)',
+  tags: 'minmax(0, 0.4fr)',
+  marks: 'minmax(0, 1.4fr)'
 }
 
 const COLUMNS_KEY = 'fi.operations.columns'

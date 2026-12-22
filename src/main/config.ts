@@ -54,6 +54,11 @@ function loadTray(raw: unknown): MachineConfig['tray'] {
   }
 }
 
+function loadLastBackup(raw: unknown): MachineConfig['lastBackup'] {
+  const b = (raw && typeof raw === 'object' ? raw : {}) as Partial<NonNullable<MachineConfig['lastBackup']>>
+  return typeof b.dir === 'string' && b.dir.length > 0 && b.dir.length < 1000 && typeof b.mtimeMs === 'number' && Number.isFinite(b.mtimeMs) ? { dir: b.dir, mtimeMs: b.mtimeMs } : undefined
+}
+
 /** The folders of backups used before (AP-28, T434): a few, newest first, each with its data folder. */
 export const BACKUP_DIRS_KEPT = 8
 export type BackupDirBefore = { dataDir: string; dir: string }
@@ -233,7 +238,8 @@ export class ConfigStore {
       prefs: machinePrefsFrom(raw.prefs),
       ictj: loadIctj(raw.ictj),
       importDir: typeof raw.importDir === 'string' && raw.importDir.length > 0 && raw.importDir.length < 1000 ? raw.importDir : null,
-      backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore)
+      backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore),
+      lastBackup: loadLastBackup(raw.lastBackup)
     }
   }
 

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { BackupInfo, TrayPrefs } from '@shared/api'
 import { budgetNameOf } from '@shared/schema'
-import { daysBetween, warsawNow } from '@shared/calc/dates'
+import { backupDays, backupDaysText, backupStale, newestBackupMs } from '@shared/backupAge'
 import { api, errorMessage } from '../../lib/api'
 import { countLabel, fmtBytes, plDateTime } from '../../lib/format'
 import { saveFirst, switchFolder, unsavedReport, updateSettings, useData, useFolderLocked } from '../../store/data'
@@ -174,27 +174,20 @@ const BACKUP_KIND: Record<BackupInfo['kind'], string> = {
   'pre-migration': 'przed migracją'
 }
 
-/** A backup this old or older is a warning (F2): the daily one is made every day the app runs. */
-const BACKUP_STALE_DAYS = 3
-
-/** How old the newest backup is, in whole days of Warsaw ('dziś', 'wczoraj', 'N dni temu'); null = none. */
-function backupAge(files: readonly BackupInfo[], now = new Date()): { text: string; days: number } | null {
-  if (!files.length) return null
-  const newest = Math.max(...files.map((f) => f.mtimeMs))
-  const days = daysBetween(warsawNow(new Date(newest)).date, warsawNow(now).date)
-  return { text: days <= 0 ? 'dziś' : days === 1 ? 'wczoraj' : `${days} dni temu`, days }
-}
-
-/** The newest backup's age; a warning when it is older than 3 days (F2), and why the last daily one did not come (B123). */
-function BackupAge({ files, failure }: { files: readonly BackupInfo[]; failure: { at: string; message: string; file?: string } | null }) {
-  const age = backupAge(files.filter((f) => f.kind !== 'pre-migration'))
-  const stale = !!age && age.days > BACKUP_STALE_DAYS
+/**
+ * The newest backup's age; a warning from 3 days on (F2, D149 – the rule of the notification), and why the last daily one
+ * did not come (B123). `known` – the last backup seen of a folder of backups that cannot be listed now.
+ */
+function BackupAge({ files, known, failure }: { files: readonly BackupInfo[]; known: number | null; failure: { at: string; message: string; file?: string } | null }) {
+  const newest = newestBackupMs(files, known)
+  const days = newest == null ? null : backupDays(newest)
+  const stale = days != null && backupStale(days)
   return (
     <>
-      {age && (
+      {days != null && (
         <p className={cx('mb-2 text-[12px]', stale ? 'text-warn' : 'text-muted')} data-testid="backup-age" data-stale={stale ? '1' : '0'}>
-          Ostatnia kopia: {age.text}
-          {stale && ' – starsza niż 3 dni: sprawdź folder kopii albo zrób kopię teraz.'}
+          Ostatnia kopia: {backupDaysText(days)}
+          {stale && ' – sprawdź folder kopii albo zrób kopię teraz.'}
         </p>
       )}
       {failure && (
@@ -398,8 +391,9 @@ function FolderTab() {
           zawsze. Folder kopii wybierasz na każdym komputerze osobno:{' '}
           <span className="num">{backups?.dir}</span>
         </p>
-        {backups && <BackupAge files={[...backups.files, ...(backups.earlier ?? []).flatMap((e) => e.files)]} failure={backups.failure} />}
-        {backups && backups.files.length === 0 && (
+        {backups && <BackupAge files={[...backups.files, ...(backups.earlier ?? []).flatMap((e) => e.files)]} known={backups.lastKnownMs ?? null} failure={backups.failure} />}
+        {/* A folder away whose last backup is known: its age above, never „Brak kopii.” (D149). */}
+        {backups && backups.files.length === 0 && backups.lastKnownMs == null && (
           <span className="text-[12px] text-dim">{backups.earlier?.length ? 'W tym folderze kopii jeszcze nie ma – wcześniejsze są niżej.' : 'Brak kopii.'}</span>
         )}
         {backups?.files.map((b) => <BackupRow key={b.path} b={b} disabled={switching} onRecover={setRecovering} />)}

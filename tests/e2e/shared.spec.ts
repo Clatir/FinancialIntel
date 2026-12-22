@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory, splitOperation, splitQuick } from './forms'
+import { pickCategory, splitOperation, splitQuick, ROW_DATE, closeDetails } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -91,8 +91,8 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
     await expect(share.getByTestId('operation-share-sum')).toHaveAttribute('data-state', 'refused')
     const percentsOf = async () => (await opOf(dir, 'Biedronka'))?.share?.lines.map((l) => l.value)
     await expect.poll(percentsOf).toEqual([33.33, 33.33, 33.34])
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Rossmann' }).click()
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Rossmann' }).click({ position: ROW_DATE })
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click({ position: ROW_DATE })
     await expect(share.getByTestId('operation-share-sum')).toHaveText('razem 103,34 % – podział zapisze się dopiero przy 100 %')
     expect(await percentsOf()).toEqual([33.33, 33.33, 33.34])
     await share.getByTestId('operation-share-fill').click()
@@ -188,6 +188,7 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
     await expect(bulk.getByTestId('operations-bulk-share-sum')).toHaveText('razem 60 % – podział zapisze się dopiero przy 100 %')
     await expect(bulk.getByTestId('operations-bulk-share-fill')).toBeVisible()
     await bulk.getByRole('radio', { name: 'równo' }).click()
+    await closeDetails(page)
     await page.getByTestId('operations-bulk-finance').click()
     await expect.poll(async () => [partsOf(await opOf(dir, 'Rossmann')), partsOf(await opOf(dir, 'Apteka'))]).toEqual([
       [

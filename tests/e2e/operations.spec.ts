@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { launch } from './app'
 import { records } from './files'
-import { pickCategory, splitOperation } from './forms'
+import { pickCategory, splitOperation, ROW_DATE } from './forms'
 
 /** Every operation file of the folder, parsed. */
 const operations = (dataDir: string) => records(dataDir, 'transactions')
@@ -47,7 +47,7 @@ test('Operacje: dodanie, kolory kwot, podział paragonu, wyszukiwanie, historia 
     await expect(page.locator('[data-testid="operation-row"]', { hasText: /Domownik/ }).getByTestId('operation-amount-cell')).toHaveClass(/text-up/)
 
     // A split receipt: the own part and a household member's part (D80).
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click({ position: ROW_DATE })
     await splitOperation(page, 'categories')
     await expect(page.getByTestId('split-line')).toHaveCount(2)
     await typeAmount(page, page.getByTestId('split-amount').nth(0), '35,99')
@@ -71,7 +71,7 @@ test('Operacje: dodanie, kolory kwot, podział paragonu, wyszukiwanie, historia 
     await expect(page.getByTestId('operations-outflow')).toHaveText('−45,99 zł')
 
     // An edit keeps the previous version in the history.
-    await page.locator('[data-testid="operation-row"]', { hasText: /Domownik/ }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: /Domownik/ }).click({ position: ROW_DATE })
     await typeAmount(page, 'operation-amount', '250')
     await expect.poll(async () => (await operations(dataDir)).find((t) => t.counterparty === 'Domownik')?.amount).toBe(25000)
     // Esc throws a typed date, time and name away (B24); a text is saved on leaving its field, never at every key (W2).
@@ -96,7 +96,7 @@ test('Operacje: dodanie, kolory kwot, podział paragonu, wyszukiwanie, historia 
     await page.getByRole('button', { name: 'Cofnij' }).click()
     await expect(page.getByTestId('operation-row')).toHaveCount(2)
     await expect.poll(async () => (await operations(dataDir)).map((t) => t.amount).sort()).toEqual([-4599, 25000])
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click({ position: ROW_DATE })
     await page.screenshot({ path: join('test-results', 'screens', '03-operacje.png') })
     expect(errors).toEqual([])
   } finally {

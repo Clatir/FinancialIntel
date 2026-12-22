@@ -6,6 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
+import { closeDetails } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -117,6 +118,7 @@ test('Zwrot domownika przypisany do zakupu (1.12.0, D91): pewne dopasowanie, „
     await page.screenshot({ path: join('test-results', 'screens', '12-zwroty.png') })
 
     // The list's marks: paid back – Biedronka, Lidl, Rossmann; still owed – Apteka.
+    await closeDetails(page)
     await page.getByTestId('operations-marks').click()
     await page.getByTestId('operations-marks-repaid').check()
     await page.keyboard.press('Escape')

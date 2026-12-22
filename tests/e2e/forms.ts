@@ -45,3 +45,13 @@ export async function splitQuick(quick: Pick<Page, 'getByTestId'>, how: 'categor
   await quick.getByTestId('quick-split-menu').click()
   await quick.getByTestId(how === 'categories' ? 'quick-split' : 'quick-joint-start').click()
 }
+
+/**
+ * Below 1200 px (Windows CI: 1024) the editor of Operacje lies over the right part of the list (D149): a row is clicked
+ * at its date, never covered; `closeDetails` closes the panel before something under it is used.
+ */
+export const ROW_DATE = { x: 110, y: 22 }
+export async function closeDetails(page: Page): Promise<void> {
+  const close = page.getByTestId('operation-close')
+  if (await close.isVisible()) await close.click()
+}
