@@ -771,8 +771,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   pod `${ifNot} ${isUpdated}` usuwa `HKCU\…\Run` i `…\StartupApproved\Run` „Financial Intel”, gdy wartość zaczyna się od
   exe tej instalacji; `loginItemName` przeniesione do czystego `main/loginItem.ts` (test porównuje nazwę).
 - **T909** (odbiór – raty celów 0 zł w personie `rok`) Silnik bez zmian: bufor i fundusz sprawdzane na przełomie przed
-  pensją (`payMonth`), więc bufor równy celowi przechodzi, choć pensja 1. dnia go uszczupla; persona miała fundusz
-  awaryjny poniżej celu (40 403,94 zł przy 6 miesiącach kosztów), stąd 0 zł – dane, nie reguła (D13, D87). Strażnik
+  pensją (`payMonth`), więc bufor równy celowi przechodzi, choć pensja 1. dnia go uszczupla; w personie bufor był pełny
+  (19 500 / 19 500 zł 31.12), więc poniżej celu był fundusz awaryjny (40 403,94 zł) – dane, nie reguła (D13, D87). Strażnik
   `tests/unit/goal-rates-turn.test.ts` (mutacja „sprawdzenie po pensji” wykryta). Wyrocznia: remis salda otwarcia po id (T890).
 - **T910** (22.12.2026, profil D121 rozdz. 7) Bez odpowiedzi do startu paczki 1.27.0 zostawione: D109 IP21, IP24 i D112
   Q1–Q12 (lista „Do przejrzenia” z 17.12.2026, sprzed D121 – jedna T zamiast zmiany wpisów).
