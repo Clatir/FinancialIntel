@@ -90,3 +90,9 @@ już własnego przeglądu (najwyżej trzy rundy) – mają testy z mutacją; ses
   komputer w innej strefie: jednorazowo inna kolejność rotacji kopii ręcznych.
 - E1-2 przelicza liczby miesiąca startu w folderach z płatnością opłaty okresowej podpiętą na linii albo podpiętą do opłaty
   dodanej później (pensja wyższa / niższa o tę płatność) – to poprawka reguły T45, ale zmienia przeszłe liczby.
+
+## Grupy 4–5 i POW-1 – naprawione w 1.28.0 (D138–D142)
+Testy z `tests/audyt/DOM|IMR|IMP|TEL|POW` przeniesione jako zwykłe `it`: DOM-1…5 → `tests/unit/household-dom-*.test.ts`
+(T952–T956), P1 → `household-p1-d144.test.ts` (T957); IMR-1…3 → `import-copies-fixes.test.ts` (T964–T966); IMP-1, IMP-2 →
+`import-screen-rules-fixes.test.ts` (T967, T968); TEL-1 → `tests/mobile/host-tel-1.test.ts` (T969); POW-1 →
+`notify-late-evening.test.ts`, `evening-late-store.test.ts` (T970, T971). Przeglądy – wpis 1.28.0 w `docs/postep.md`.

@@ -693,3 +693,40 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   wyboru w kolorze akcentu 6a (jedna reguła `accent-color`); zbiorcze powiadomienie wypłat ICTTJ prowadzi dalej na Pulpit.
 - **D150** (22.12.2026, odpowiedź użytkownika) D137 przyjęte jawnie (ochrona folderu ICTTJ i dobrej migawki, łaska 10 min,
   „nie folder ICTTJ” po 30–60 s); D123–D136 – „zostaw wszystkie”.
+- **D151** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R11 (FI D84 C1) – do przejrzenia, **jawna odpowiedź**:
+  rozliczenia z domownikami) Zakres D144: czekające pieniądze osoby płacą najpierw tylko wtedy, gdy wpłata albo zwrot
+  towaru wskazuje zakup przyszły po zakupie kupionym (albo po saldzie na start) – tylko wtedy D144 zmienia kwoty. Wpłata
+  wskazująca same kupione zakupy (także wybór z „Przypisz zwrot…”) i jawny przychód albo zaliczka (AP-4) płacą swoimi
+  pieniędzmi do wysokości długu, jak dotąd; przypisane czekające pieniądze widać przy ich własnej operacji (T957).
+- **D152** (22.12.2026, wg profilu R17 (wzorzec pól kreatora) i R4 (FI D102 (6), T354) – do przejrzenia) Ustawienia →
+  Domownicy: saldo na start w dwóch polach „ma oddać” i „zaliczka”, oba zawsze aktywne, każde zmienia tylko swoją część
+  (po D139 osoba może mieć oba naraz); komputer i telefon (T955).
+- **D153** (22.12.2026, wg profilu R8 (RD D868, FI AP-28) i R2/FI-5 (D106 (3), AP-17) – do przejrzenia) Propozycja „Saldo
+  Gotówki na start: 0 zł” (D143): linia z „×” nad panelami Pulpitu (komputer i telefon), „Pokaż skutek” (okno z podglądem
+  pieniędzy startu, salda konta i warstw), „Ustaw 0 zł” i „Zostaw bez zmian” / „×” – oba z „Cofnij”; odpowiedź w folderze
+  danych, wspólna dla urządzeń; tylko budżety uruchomione przed 22.12.2026 (T961–T963).
+- **D154** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6); RD D1042) – do przejrzenia, **jawna odpowiedź**: granica
+  ICTTJ) „To nie ta para” (D146) także w oknie podziału przy parze „prawie tej kwoty” po starcie, nie tylko na liście
+  „Pominięte i sprzed startu” (T959).
+- **D155** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i D126 – do przejrzenia) Komunikat rat celów w Planie miesiąca
+  (D147) tylko z prawdziwą przyczyną – gdy raty pominęły niepełne warstwy; bez pensji, przy celu bez rat w miesiącu albo
+  przy pełnych warstwach – bez komunikatu (dawny ogólny tekst był wtedy nieprawdziwy) (T960).
+- **D156** (22.12.2026, wg profilu R13 (RD D885) i R17 (ICTTJ 1.38.0) – do przejrzenia) Pytanie przy zmianie folderu (D148):
+  tytuł „Niezapisane zmiany”, „N … przepadnie – folder danych jest niedostępny.”, druga linia „„Anuluj” zostawia zmiany
+  w pamięci aplikacji – zapiszą się same, gdy folder wróci.”, przycisk „Otwórz mimo to” w kolorze akcentu; N bez wpisów
+  nowszej wersji; folder, który jest, ale nie przyjmuje zapisów – dalej odmowa (T972).
+- **D157** (22.12.2026, wg profilu R10 (FI D84 C7) i R15 (FI D113) – do przejrzenia) Zdanie o kolejności w „Scal…” przy
+  każdej innej kolejności wspólnych pozycji (także obok innych różnic); „kolejność zmieniona” tylko przy samej zmianie
+  kolejności – z inną zmianą treści dalej „N pozycji” (T974, T975).
+- **D158** (22.12.2026, wg profilu R8 (RD D946) i R4 (D142) – do przejrzenia) Późny wieczór (D142): teksty raportu bez
+  zmian („dziś” = dzień, którego wieczór trwa); wydatek tego dnia wpisany 00:00–04:59 zamyka jego wieczór; „Dopisz” po
+  północy otwiera szybki wpis na dzień wieczoru bez godziny (jak „wczoraj” w szybkim wpisie) (T971).
+- **D159** (22.12.2026, wg profilu R13 (RD D885, FI D112 Q1) – do przejrzenia) Scalenie duplikatu: tagi obu kopii łączone
+  (każdy raz), zamiast brać tagi kopii tylko przy braku własnych (T966).
+- **D160** (22.12.2026, wg profilu R10, R16, R17, R19, R20 (FI D84 C7, D106 (4)–(8), D105; RD D527) – do przejrzenia) Odbiór
+  maszynowy (D149): panel edytora < 1200 px zamyka „×” i Esc, bez przyciemnienia tła, szerokość jak dotąd z przeciąganiem
+  krawędzi, obszar listy z edytorem ≥ 440 px; krótkie nazwy węzłów Sankeya „Miesiąc” / „Budżet” tylko gdy „nazwa · kwota”
+  się nie mieści; w miesiącu w toku węzeł „Ponad koszty (do dziś)” bez zmian; wiek kopii w dniach kalendarzowych
+  (Warszawa), w Ustawieniach „Ostatnia kopia: N dni temu – sprawdź folder kopii albo zrób kopię teraz.”; „nowy miesiąc”
+  drobnym tekstem pod liczbą; wskazówka o głosie w panelu „Dźwięki” tylko przy braku polskiego głosu (tekst sprzed D106);
+  `accent-color` obejmuje też suwaki i przyciski opcji (T976–T983).

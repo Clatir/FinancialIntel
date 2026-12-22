@@ -1,5 +1,23 @@
 # Financial Intel – zmiany
 
+## 1.28.0
+
+Odpowiedzi z 22.12 – poprawki rozliczeń, importu, synchronizacji i ekranów:
+
+- **Domownicy:** wskazanie salda na start albo zakupu przez jedną osobę dotyczy tylko jej – jawna zaliczka innej osoby z tej samej wpłaty zostaje zaliczką, a jej dług czeka z „Spłać / zostaw”. Przesunięcie „Rozliczenia od” zachowuje dług i zaliczkę osobno (bez potrącania); w Ustawieniach → Domownicy saldo na start ma teraz dwa pola: „ma oddać” i „zaliczka”. Wpłata wskazująca kupiony zakup i przyszły najpierw przypisuje czekające pieniądze osoby, a sama dopłaca resztę – więcej zostaje na przyszły zakup, a pieniądze domownika nie stają się Twoim przychodem, gdy ma jeszcze coś do oddania (w takich folderach liczby „ma oddać” i przychód mogą się zmienić). Edytor operacji pokazuje ten sam dług co budżet także przy zakupie wskazanym z góry; import i szybki wpis wiążą spłatę z zakupami tej osoby; zwrot towaru domownika na paragonie da się wskazać jako zwrot do zakupu.
+- **Start budżetu:** w budżetach uruchomionych przed 1.27.1, w których Gotówka nie ma salda na start, a dawne wypłaty z bankomatu liczą się do pieniędzy startu, na Pulpicie pojawia się raz propozycja „Saldo Gotówki na start: 0 zł” – z podglądem skutku, „Ustaw 0 zł” albo „Zostaw bez zmian”, oba z „Cofnij”. Nic nie zmienia się samo.
+- **Plan miesiąca:** gdy raty celów wyszły 0 zł przez niepełne warstwy, komunikat mówi która i ile brakowało (np. „fundusz awaryjny: 40 403,94 zł z 45 000,00 zł”). Plan spłaty pożyczek przy skrajnych liczbach (ponad 100 mld zł) kończy się na „nigdy” zamiast pokazywać niedokładne kwoty.
+- **Podział wpływu z ICTTJ:** przy parze „prawie tej kwoty” (także sprzed startu budżetu) jest „to nie ta para” – z „Cofnij”; wpis szuka dalej, a budżet od razu przestaje liczyć tę parę. W folderze ICTTJ nic się nie zapisuje.
+- **Import i duplikaty:** scalenie duplikatu przenosi z kopii całą decyzję pieniędzy – także „prezent”, rodzaj wpłaty domownika i udział – oraz tagi i oczekiwany zwrot; inny prezent, zaliczka albo rodzaj wpłaty w kopii to „inna decyzja w kopii” (grupa niezaznaczona). Wiersz zrzutu ekranu bez odczytanej kwoty nie znika – jest do sprawdzenia. Audyt reguł nie stosuje zarchiwizowanej kategorii.
+- **Wieczorne przypomnienie po północy** (godzina 00:00–04:59) przychodzi po północy i rozlicza dzień, który się skończył – raport, „Dopisz” (na ten dzień, bez godziny), odłożenie i „Dziś bez wydatków” dotyczą tamtego dnia.
+- **Synchronizacja:** gdy folder danych zniknął na dobre, a są niezapisane zmiany, „Otwórz inny folder…” pyta „N niezapisanych zmian przepadnie – Otwórz mimo to / Anuluj” zamiast odmawiać bez końca. Wiersz pliku nieczytelnego jest wyciszony jak baner. „Scal…” mówi, że scalona wersja weźmie kolejność z kopii; Historia i karta konfliktu przy samej zmianie kolejności piszą „kolejność zmieniona”.
+- **Operacje w węższym oknie (poniżej ok. 1200 px):** edytor wysuwa się nad listą, a lista ma pełną szerokość – kwoty nigdy nieucięte. Kolumna „Oznaczenia” szersza (pełny tekst Notatki i Tagów w podpowiedzi).
+- **Raporty:** w wąskim wykresie „Skąd i dokąd” środkowe węzły mają krótkie nazwy; węzeł przepływu nazywa się „Bilans miesiąca” (nie udaje już „Nadwyżki miesiąca” z tabeli).
+- **Pulpit:** ostatniego dnia miesiąca „Od jutra dziennie” pokazuje przydział nowego miesiąca z dopiskiem „nowy miesiąc”.
+- **Kopie zapasowe:** jeden próg ostrzeżenia – 3 dni – w powiadomieniu i w Ustawieniach; przy niedostępnym folderze kopii widać wiek ostatniej znanej kopii zamiast „Brak kopii.”.
+- **Ustawienia → Powiadomienia i dźwięki:** wskazówka, jak dodać polski głos (gdy go brak). Pola wyboru w kolorze akcentu aplikacji.
+- **iPhone:** te same poprawki rozliczeń, propozycji salda Gotówki, „to nie ta para”, wieczoru po północy i wykresów; telefon zna teraz usunięcia operacji z komputera, więc „Dodaj ze zrzutu ekranu” nie przywraca usuniętych. To zmiany ekranów i synchronizacji – część natywna aplikacji (Capacitor) bez zmian; jak każda wersja telefonu: AltStore → My Apps → Update.
+
 ## 1.27.1
 
 Poprawki po przeglądzie poprawności całego kodu:

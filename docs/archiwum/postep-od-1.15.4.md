@@ -1506,3 +1506,33 @@ i synchronizacja, high reszta).
   prawdziwy `%APPDATA%`, stały tag AltStore (decyzja); zależności – `@vitejs/plugin-react` 6, `@types/node` 24+,
   `safeStorage` `*Async` przed Electronem 46, pobieranie słownika pisowni (`redirector.gvt1.com`, R22).
 
+
+## Naprawy po przeglądzie poprawności (22.12.2026, 1.27.1) – kontrakt i wpis
+
+Gałąź `claude/naprawy-przegladu-fi` (sesja pomocnicza orkiestratora, polecenie użytkownika „Napraw FI teraz”; bez PR,
+scalania i wydania). Baza: `claude/przeglad-poprawnosci-fi` @ 952f8cd. Pula T912–T951, D132–D137. Raport napraw (id → test
+→ T → runda przeglądu, nienaprawione z powodem): `docs/przeglad-poprawnosci/naprawy.md`.
+
+| Krok | Zakres | Wykonawca · przegląd | T |
+| --- | --- | --- | --- |
+| g1 | Grupa 1 – FOL-1, FOL-4, SCH-2, STO-2, TEL-2, TEL-3 + SCH-1, TSY-1 (synchronizacja, D103) | opus xhigh · xhigh | T912–T919 |
+| g2 | Grupa 2 – RAP-1, PLN-1, PLN-2, KRE-1, WAR-1 + KRE-2, RAP-2, RAP-3 | opus max · max | T920–T925 |
+| g3 | Grupa 3 – WAR-2, DOK-1, DOK-2, DOK-3, ICT-1, ICT-2, STO-1 (+ granica z przeglądu) | opus max · max | T928–T935 |
+| g6 | Grupa 6 – AKT-1, AKT-2 (M-2), POW-1, POW-2, KOP-1, EKR-1, EKR-2, EKS-1, EKS-2 | sonnet high · high | T936–T944 |
+| g7 | Silnik drobne – ZWR-3, ZWR-1 (E2-6), E1-2, E1-5 (z grupy 6 – silnik pieniędzy, D103) | opus max · max | T948–T951 |
+
+### Wpis 1.27.1
+- **Zakres:** 34 znaleziska naprawione (lista w `naprawy.md`); nienaprawione: POW-1 i WAR-2 dla działających budżetów
+  (pytania niżej), grupy 4–5 (DOM-*, IMR-*, IMP-*, TEL-1 – czekają na odpowiedzi). Testy z `tests/audyt/` przeniesione
+  do `tests/unit|fs|mobile` jako zwykłe `it`; `tsconfig.audyt.json` – tylko obszary z testami.
+- **iPhone:** zmiany w kodzie web telefonu (host, synchronizacja, ekran folderu), część natywna (Capacitor) bez zmian.
+- **Testy (Linux, Node 22.24):** typecheck, `npm test` 381 plików / 3762 zielonych (3 pominięte), build, E2E komputera
+  190/190 (`system.spec.ts:195` czerwony tylko przy wersji podbitej w trakcie biegu – po przebudowie 6/6), E2E telefonu 66
+  + 11 pominiętych, `typecheck:audyt`, `check-context` – zielone. Audyt: 12 plików w `tests/audyt/[A-Z]*` (grupy 4–5, POW-1).
+- **Przegląd:** g6 R1 high: 1 – important 1 (cofnięte do pytania) · g1 R1 xhigh: 4 important; R2: 1 important; R3: 0 ·
+  g2 R1 max: important 2, nit 2; R2: important 2, pre_existing 2, nit 2; R3: important 1, pre_existing 5 · g3 R1 max:
+  important 1, pre_existing 3; R2: important 1, pre_existing 3, nit 1; R3: important 2, pre_existing 2, nit 4 · g7 R1 max:
+  important 1, pre_existing 1, nit 1; R2: pre_existing 1, nit 1. Poprawki po R3 (g2, g3) bez 4. rundy – z testami.
+- **Czas:** ok. 3 h (wykonawcy równolegle: g6 5 min, g1 18 + 6 + 2 min, g7 18 + 8 min, g2 30 + 9 + 9 + 2 min, g3 45 + 15
+  + 26 + 10 min).
+- **Uwagi na później:** `docs/przeglad-poprawnosci/naprawy.md`, sekcja „Uwagi na później”.

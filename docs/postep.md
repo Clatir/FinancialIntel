@@ -11,23 +11,45 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
   orkiestratora; PR, scalenie i wydanie – orkiestrator). 1.27.1 scalona PR #100.
 - **Następne numery:** D151, T985 (pula paczki T952–T984; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
-- **Dalej:** grupy 4 (domownicy) i 5 (import i kopie) z raportu przeglądu – po odpowiedziach na DOM-1, DOM-3, IMR-1, IMR-2
-  (testy w `tests/audyt/`); „Do przejrzenia” i pytania niżej (jedna seria).
+- **Dalej:** PR, scalenie i wydanie 1.28.0 (orkiestrator); potem „Do przejrzenia” (D151–D160) i nowe pytania niżej
+  (jedna seria).
 - **Czeka na użytkownika:**
   - Odbiór: punkty „zostaje dla Ciebie” po odbiorze maszynowym (`docs/audyt/maszyna.md` i `ty.md`, sekcja 0; raport
     `docs/odbior-maszynowy/raport.md`, „Zostaje dla Ciebie” A–E, ok. 7 h) i nowe punkty po 1.27.0 (`ty.md`, sekcja 3).
   - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, HEIC; `journal.json` ICTTJ na OneDrive (Z-2, Q14);
     klawiatura i pęk kluczy; najstarszy iPhone (iOS 16) i tryb ciemny po zmianie minifikacji CSS.
-  - Pytania klasy (c) – sekcja „Pytania” niżej (m.in. okno 1024 px, P1 domownicy, poz. 19 dryfu).
+  - Pytania klasy (c) – sekcja „Pytania” niżej; punkty odbioru 1.28.0 – `docs/audyt/ty.md`, sekcja 4.
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
 ## Do przejrzenia (profil decyzji, D121)
-Pusto – D123–D137 przejrzane 22.12.2026: „zostaw wszystkie”, D137 przyjęte jawnie (D150).
+Paczka 1.28.0 (rejestr `docs/decyzje.md`; cofnięcie – jedna zmiana w następnym wydaniu, bez migracji):
+- **D151** (jawna odpowiedź – rozliczenia) zakres D144: czekające pieniądze najpierw tylko przy wskazaniu przyszłego zakupu
+  po kupionym · alternatywa: także wpłata wskazująca same kupione zakupy (wtedy „do przypisania” znika, kwoty te same).
+- **D152** saldo na start w Ustawieniach → Domownicy – dwa pola · alternatywa: jedno pole z przełącznikiem rodzaju.
+- **D153** propozycja salda Gotówki – linia z „×” na Pulpicie · alternatywa: Ustawienia → Konta.
+- **D154** (jawna odpowiedź – granica ICTTJ) „to nie ta para” także w oknie podziału po starcie · alternatywa: tylko lista
+  sprzed startu.
+- **D155** komunikat rat celów tylko z prawdziwą przyczyną · alternatywa: dawny ogólny tekst w pozostałych przypadkach.
+- **D156** okno „Niezapisane zmiany” przy zmianie folderu (teksty, akcent) · alternatywa: inne brzmienie.
+- **D157** zdanie o kolejności w „Scal…” także obok innych różnic; „kolejność zmieniona” tylko przy samej kolejności.
+- **D158** późny wieczór: teksty bez zmian, „Dopisz” na dzień wieczoru bez godziny.
+- **D159** scalenie duplikatu łączy tagi obu kopii · alternatywa: tagi kopii tylko przy braku własnych.
+- **D160** szczegóły odbioru maszynowego (panel < 1200 px: „×”, Esc, ≥ 440 px; „Miesiąc” / „Budżet”; wiek kopii
+  w dniach kalendarzowych; „nowy miesiąc”; wskazówka o głosie; `accent-color` z suwakami i opcjami).
 
 ## Pytania (klasa c)
-Odpowiedzi 22.12.2026 w kwestionariuszu (wszystkie wg rekomendacji poza P3): D138–D150. **Do zrobienia – paczka 1.28.0
-(„Odpowiedzi 22.12”):** grupy 4–5 przeglądu (DOM-1…5, IMR-1…3, IMP-1, IMP-2, TEL-1 – D138–D141), POW-1 (D142), propozycja
-salda Gotówki (D143), P1 (D144), P2 (D145), P3 (D146), P4 (D147), synchronizacja (D148), odbiór maszynowy (D149).
+Odpowiedzi 22.12.2026: D138–D150 – zrobione w 1.28.0. Nowe po 1.28.0 (do kwestionariusza; brak odpowiedzi = rekomendacja):
+1. **Konta inne niż gotówka** bez salda otwarcia z historią sprzed startu (np. zarchiwizowane konto bankowe) – budżet
+   nadal liczy całą ich historię do pieniędzy startu. **Rekomendacja:** ta sama jednorazowa propozycja „saldo na start:
+   0 zł” także dla nich (R4; kreator od 1.27.1 zapisuje im 0 zł – T928).
+2. **„Pomiń wpis” przy parze „prawie tej kwoty”** zostawia operację jako „bez wpisu w ICTTJ” z przypomnieniem, choć
+   podpowiedź mówi „bez przypominania” (pominięty wpis zatrzymuje tylko parę dokładną – N45). **Rekomendacja:**
+   zatrzymywać też parę „prawie tej kwoty” (R10 – tekst prawdziwy).
+3. **Zmiana folderu, gdy folder jest, ale nie przyjmuje zapisów** (brak prawa zapisu) – dziś odmowa. **Rekomendacja:**
+   zostawić odmowę (pytanie D148 tylko przy folderze niedostępnym; R1 wyjątek – ochrona danych).
+4. **Zwrot towaru domownika z jawnym rodzajem / wpłata wskazująca same kupione zakupy przy czekających pieniądzach**
+   (D151) – rozszerzyć D144? **Rekomendacja:** zostawić jak w D151 (kwoty te same, wybór użytkownika w „Przypisz
+   zwrot…” zostaje).
 
 ## Paczka 1.28.0 „Odpowiedzi 22.12” – kontrakt (D138–D149)
 
@@ -47,36 +69,6 @@ decyzje klasy (b)/(c).
 
 Miejsca styku: w3 (`notify.ts`) i w5 (Ustawienia → Powiadomienia); w4 i w5 (`src/main/index.ts` – ostrzeżenie o kopiach);
 w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
-
-## Naprawy po przeglądzie poprawności (22.12.2026, 1.27.1) – kontrakt i wpis
-
-Gałąź `claude/naprawy-przegladu-fi` (sesja pomocnicza orkiestratora, polecenie użytkownika „Napraw FI teraz”; bez PR,
-scalania i wydania). Baza: `claude/przeglad-poprawnosci-fi` @ 952f8cd. Pula T912–T951, D132–D137. Raport napraw (id → test
-→ T → runda przeglądu, nienaprawione z powodem): `docs/przeglad-poprawnosci/naprawy.md`.
-
-| Krok | Zakres | Wykonawca · przegląd | T |
-| --- | --- | --- | --- |
-| g1 | Grupa 1 – FOL-1, FOL-4, SCH-2, STO-2, TEL-2, TEL-3 + SCH-1, TSY-1 (synchronizacja, D103) | opus xhigh · xhigh | T912–T919 |
-| g2 | Grupa 2 – RAP-1, PLN-1, PLN-2, KRE-1, WAR-1 + KRE-2, RAP-2, RAP-3 | opus max · max | T920–T925 |
-| g3 | Grupa 3 – WAR-2, DOK-1, DOK-2, DOK-3, ICT-1, ICT-2, STO-1 (+ granica z przeglądu) | opus max · max | T928–T935 |
-| g6 | Grupa 6 – AKT-1, AKT-2 (M-2), POW-1, POW-2, KOP-1, EKR-1, EKR-2, EKS-1, EKS-2 | sonnet high · high | T936–T944 |
-| g7 | Silnik drobne – ZWR-3, ZWR-1 (E2-6), E1-2, E1-5 (z grupy 6 – silnik pieniędzy, D103) | opus max · max | T948–T951 |
-
-### Wpis 1.27.1
-- **Zakres:** 34 znaleziska naprawione (lista w `naprawy.md`); nienaprawione: POW-1 i WAR-2 dla działających budżetów
-  (pytania niżej), grupy 4–5 (DOM-*, IMR-*, IMP-*, TEL-1 – czekają na odpowiedzi). Testy z `tests/audyt/` przeniesione
-  do `tests/unit|fs|mobile` jako zwykłe `it`; `tsconfig.audyt.json` – tylko obszary z testami.
-- **iPhone:** zmiany w kodzie web telefonu (host, synchronizacja, ekran folderu), część natywna (Capacitor) bez zmian.
-- **Testy (Linux, Node 22.24):** typecheck, `npm test` 381 plików / 3762 zielonych (3 pominięte), build, E2E komputera
-  190/190 (`system.spec.ts:195` czerwony tylko przy wersji podbitej w trakcie biegu – po przebudowie 6/6), E2E telefonu 66
-  + 11 pominiętych, `typecheck:audyt`, `check-context` – zielone. Audyt: 12 plików w `tests/audyt/[A-Z]*` (grupy 4–5, POW-1).
-- **Przegląd:** g6 R1 high: 1 – important 1 (cofnięte do pytania) · g1 R1 xhigh: 4 important; R2: 1 important; R3: 0 ·
-  g2 R1 max: important 2, nit 2; R2: important 2, pre_existing 2, nit 2; R3: important 1, pre_existing 5 · g3 R1 max:
-  important 1, pre_existing 3; R2: important 1, pre_existing 3, nit 1; R3: important 2, pre_existing 2, nit 4 · g7 R1 max:
-  important 1, pre_existing 1, nit 1; R2: pre_existing 1, nit 1. Poprawki po R3 (g2, g3) bez 4. rundy – z testami.
-- **Czas:** ok. 3 h (wykonawcy równolegle: g6 5 min, g1 18 + 6 + 2 min, g7 18 + 8 min, g2 30 + 9 + 9 + 2 min, g3 45 + 15
-  + 26 + 10 min).
-- **Uwagi na później:** `docs/przeglad-poprawnosci/naprawy.md`, sekcja „Uwagi na później”.
 
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
