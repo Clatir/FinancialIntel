@@ -21,7 +21,6 @@
     "vitest.wyrocznia.config.mts",
     "tests/audyt/wyrocznia/regresja.test.ts",
     "tests/audyt/vitest.config.mts",
-    "tests/audyt/DOM/**/*.ts",
     "src/renderer/env.d.ts"
   ]
 }
