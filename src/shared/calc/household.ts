@@ -864,12 +864,14 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
           // A returned gift: back to the shields that paid it (or to me – it was given).
           f.gift -= p.amount
         } else {
-          // A product return of a purchase they financed: their money – the purchase it names (D91).
-          // It pays the purchase it names itself (not D144 – the waiting money first is a payment's).
+          // A product return of a purchase they financed: their money – the purchase it names (D91). As a repayment (D144,
+          // review R2): their money waiting pays the purchases it names first only when it holds money for a later one too
+          // (else its money would be my income while they owe – W-H1b); naming bought ones only, it pays them itself.
+          const explicit = explicitOn(t.date)
           const { paid: back, reserved } = repay(st, p.amount, t, f, {
-            explicit: explicitOn(t.date),
+            explicit,
             named: false,
-            waitingFirst: false,
+            waitingFirst: explicit && t.covers.some((x) => !st.queue.some((i) => i.txId === x) && canHold(t, id, x)),
             purchase: (x) => purchases.get(x)?.find((y) => y.memberId === id),
             takeFuture: (txId, max) => reserveFuture(t, id, txId, max),
             creditOf: (txId) => byTx.get(txId)?.find((x) => x.memberId === id)

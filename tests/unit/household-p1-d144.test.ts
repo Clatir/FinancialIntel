@@ -2,8 +2,8 @@
 // purchases first assigns to them the member's money waiting to be assigned, the oldest first, and pays the rest itself –
 // so what it does not need stays the member's (held for a later purchase it names – D94 – or waiting to be assigned), never
 // my income while they still owe. Before: it paid the named purchases whole itself, the waiting money kept waiting. Only
-// a payment holding money for a later purchase it names (where it changes the money – review R1): a product return and a
-// payment naming bought purchases only („Przypisz zwrot…”) pay them themselves, as before.
+// a payment – or a product return (review R2) – holding money for a later purchase it names (where it changes the money –
+// review R1): one naming bought purchases only („Przypisz zwrot…”, a return of its purchase) pays them itself, as before.
 import { describe, expect, it } from 'vitest'
 import { computeFleet, type FleetInput } from '../../src/shared/calc/fleet'
 import { balanceOf, purchaseOf, settleHousehold } from '../../src/shared/calc/household'
@@ -88,6 +88,25 @@ describe('P1 (D144, wariant B): wpłata wskazująca zakup najpierw przypisuje cz
     expect(purchaseOf(l, p.id)).toMatchObject({ paid: zl(40), by: [{ txId: back.id, amount: zl(40) }] })
     expect(l.byTx.get(back.id)?.[0]).toMatchObject({ repaid: zl(40), paidFor: [{ txId: p.id, amount: zl(40) }], unassigned: 0 })
     expect(balanceOf(l, MAMA)).toMatchObject({ owed: zl(50), unassigned: [{ txId: w1.id, amount: zl(30) }] })
+  })
+
+  it('zwrot towaru wskazujący kupiony i późniejszy zakup: czekające najpierw – ma oddać 20 zł, przychód 0 (przegląd R2)', () => {
+    // Mama: P 50 zł (01.10), Q 100 zł (02.10); 30 zł naming nothing (03.10); her goods returned 40 zł naming P and the later
+    // F (04.10); 100 zł naming nothing (05.10); F 40 zł (06.10) – 170 zł back for 190 zł bought.
+    const p = bought('2026-10-01', 50)
+    const q = bought('2026-10-02', 100)
+    const w1 = paid('2026-10-03', 30)
+    const f = bought('2026-10-06', 40)
+    const back = tx('2026-10-04', zl(40), { categoryId: GROCERIES, refundable: true, memberId: MAMA, counterparty: 'Sklep', covers: [p.id, f.id] })
+    const u = paid('2026-10-05', 100)
+    const l = settleHousehold([p, q, w1, back, u, f], { assignFrom: null })
+    // P: the waiting 30 zł first, the return 20 zł; its other 20 zł held for F (before: P from the return, 20 zł of u my income).
+    expect(purchaseOf(l, p.id)).toMatchObject({ paid: zl(50), by: [{ txId: w1.id, amount: zl(30) }, { txId: back.id, amount: zl(20) }] })
+    expect(purchaseOf(l, f.id)).toMatchObject({ lent: zl(20), fromDeposit: zl(20), by: [{ txId: back.id, amount: zl(20) }] })
+    expect(balanceOf(l, MAMA)).toMatchObject({ owed: zl(20), deposit: 0 })
+    for (const t of [w1, back, u]) expect(l.byTx.get(t.id)?.[0]?.income, t.id).toBe(0)
+    // The old way (no „przypisuj od”) – the same money.
+    expect(balanceOf(settleHousehold([p, q, w1, back, u, f]), MAMA)).toMatchObject({ owed: zl(20), deposit: 0 })
   })
 
   it('wpłata wskazująca tylko kupione zakupy, gdy czekające pieniądze już je spłaciły: płacą je one (ich operacja), wpłata zostaje zaliczką', () => {
