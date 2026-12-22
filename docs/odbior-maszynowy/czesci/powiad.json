@@ -1,0 +1,220 @@
+[
+  {
+    "id": "SY.17",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia o limitach i zdarzeniach",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "powiad-limity.spec.ts (persona rok, 21.12.2026, okno w zasobniku, szybkie wpisy): Jedzenie 60 zł → „Budżet na dziś na wyczerpaniu | Zostało 14,13 zł z 86,13 zł.” (Pulpit po wpisie: 14,13 zł), Zdrowie 75 zł → „Koperta Zdrowie ponad 80% | Zostało 25,49 zł z 150,00 zł.”, Zdrowie +30 zł → „Koperta Zdrowie przekroczona | Wydane 154,51 zł z 150,00 zł.” z dźwiękiem alarmu (w oknie złapane oscylatory square 440 + 330 Hz), Jedzenie +20 zł → „Przydział dnia przekroczony | Ponad przydział o 5,87 zł – kolejne dni dostaną mniej.” z alarmem; każde raz (zliczenie tytułów na końcu: po 1). powiad-zdarzenia.spec.ts: wypłata dopisana w folderze ICTTJ przy oknie w zasobniku → po 7 s „Nowa wypłata w ICTTJ do podziału | 2 200,00 zł · pula Bieżące · 21.12”, klik → Pulpit z oknem „Podział wpływu z XTB … +2 200,00 zł”; plik CSV mBanku w Pobranych → „Nowy plik z mBanku | Nowy plik z mBanku (14.12–20.12): lista_operacji_20261221.csv w folderze Pobrane – importuj.”, klik → Import z wczytanym plikiem („18 operacji · 14.12.2026 – 20.12.2026”); po minucie i po ponownym uruchomieniu – nic. Kliknięcia wywoływane w laboratorium na obiekcie Notification (hak), nie na prawdziwym toaście Windows. Teksty według D113 („Budżet na dziś…” zamiast „Energia dziś…”, „do podziału” zamiast „do zadokowania”, Pulpit zamiast Mostka, „Nowy plik z mBanku” zamiast „Nowy meldunek”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-limity.spec.ts",
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Windows: przy aplikacji w zasobniku dopisz szybkim wpisem wydatek, po którym „Na dziś zostało” spadnie poniżej 20 % przydziału; sprawdź, że przychodzi prawdziwy toast Windows z nazwą „Financial Intel”, a kliknięcie toastu (także z Centrum akcji) otwiera Plan miesiąca. Laboratorium nie pokazuje natywnych toastów (brak serwera powiadomień, klik symulowany). Ok. 5 min.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "DO.20",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie „Nowa wypłata w ICTTJ do zadokowania”",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts + powiad-dok.spec.ts (persona rok z kopią folderu ICTTJ przez FI_ICTJ_DIR, okno w zasobniku): jeden plik wpisu w payouts/2026 → po 5–7 s (obserwator folderu, nie minuta) jedno powiadomienie „Nowa wypłata w ICTTJ do podziału | 2 200,00 zł · pula Bieżące · 21.12”; klik z zasobnika → Pulpit z oknem tej dostawy („Podział wpływu z XTB · Wypłata z ICTTJ · 21.12.2026 · +2 200,00 zł”), także przy oknie widocznym (1 100,00 zł – okno tej kwoty); trzy pliki naraz → po 5 s jedno zbiorcze „Powiadomienia (3) | Nowa wypłata w ICTTJ do podziału (3) – Pulpit.”, klik → Pulpit (zbiorcze prowadzi na Pulpit – AP-16; okno pojedynczej dostawy nie otwiera się, lista „Podział wpływu” jest na Pulpicie); po ponownym uruchomieniu z tym samym userData – nic z dawnych; z ictj wyłączonym (Ustawienia komputera) kolejna wypłata – brak powiadomienia; powiad-wylaczone: przełącznik wyłączony – brak. Folder ICTTJ tylko czytany: sumy kontrolne (SHA-256 i czas zmiany) wszystkich plików przed/po bez zmian, poza wypłatami dopisanymi przez test żadnego nowego pliku. Teksty według D113 („do podziału”). Powtórka sesji głównej na dokładnym zegarze (22.12): w 1 z 3 przebiegów powiad-zdarzenia trzy pliki wypłat dopisane naraz nie dały żadnego powiadomienia przez 98 s (dwa pozostałe – zbiorcze po ok. 5 s); przyczyny nie ustalono (obserwator folderu ICTTJ pod Linuksem albo prawdziwa luka) – stąd CZĘŚCIOWO.",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/odbior-maszynowy/powiad-dok.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/n5-ap26-dock.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows (folder ICTTJ na dysku, FI w zasobniku): skopiuj naraz 3 pliki wypłat do payouts/<rok>/ i odczekaj 2 min – ma przyjść jedno zbiorcze powiadomienie; powtórz 2 razy. Ok. 10 min.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SA.9",
+    "zrodlo": "maszyna",
+    "tytul": "Niedzielne powiadomienie o potwierdzeniu sald",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok: potwierdzenie mBanku 19.12 – 8 dni przed niedzielą, Portfela XTB 25.12 – 2 dni przed; okno w zasobniku): niedziela 27.12 10:00 → jedno „Potwierdzenie sald | Niedziela: porównaj z bankiem saldo – mBank (Ustawienia → Konta).” (bez Portfela XTB i Gotówki); 12:00 tego dnia – nic; w dni 22–26.12 – brak; klik → Ustawienia. Przełącznik „Potwierdzenie sald – w niedzielę” wyłączony na ekranie Ustawienia → Powiadomienia i dźwięki (zapis w config.json sprawdzony) → niedziela 3.01.2027 10:00: zbiorcze „Zaległy import z mBanku, Podsumowanie miesiąca, Przegląd roczny” – bez sald (mBank byłby należny, 15 dni).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "IM.53",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie o zaległym imporcie",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok z importem mBanku 21.12 – dzień startu maszyny; zegar dzień po dniu, okno w zasobniku): 22, 23, 24.12 – brak; 25.12 (4. dzień) jedno „Zaległy import z mBanku | mBank: ostatni import 4 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV).”; 16:00 tego dnia – brak (raz dziennie); klik → Import; import pliku z ostatniego tygodnia (lastImport 2026-12-25) → 26.12 brak, po ponownym uruchomieniu brak. Następne dni bez importu: 31.12 „6 dni temu”, 4.01 „10 dni”, 5.01 „11 dni” – po jednym dziennie. powiad-wylaczone: przełącznik wyłączony (import 6 dni temu) – brak.",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "DM.16",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie „Rozliczenie z domownikiem”",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok + domownik Ola z zakupem 200 zł z 21.11): 21.12 (dzień 30) – brak dla Oli (Marek, najstarszy zakup 11.11, jest w zbiorczym na starcie); 22.12 10:00 (dzień 31) jedno „Rozliczenie z domownikiem | Ola: do oddania 200,00 zł – najstarszy zakup z 21.11 (31 dni).”; klik → Nadchodzące, panel „Rozliczenia z domownikami”: „Ola ma oddać 200,00 zł” (ta sama kwota); 22.12 10:05 i kolejne dni do 5.01 oraz po ponownym uruchomieniu – bez powtórki dla Oli i Marka. powiad-wylaczone: przełącznik wyłączony – brak (kontrola włączona: „Rozliczenie z domownikiem (2)”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/loans.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "IM.37",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie „Nowy meldunek z mBanku”",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts (rok, okno w zasobniku, Pobrane = FI_DOWNLOADS_DIR, sprawdzanie co 5 s): skopiowany rok-nowe-lista.csv → jedno „Nowy plik z mBanku | Nowy plik z mBanku (14.12–20.12): lista_operacji_20261221.csv w folderze Pobrane – importuj.”; minutę później – nic; klik → Import z wczytanym plikiem („lista operacji · 18 operacji · 14.12.2026 – 20.12.2026”); ponowne uruchomienie (ten sam userData, plik dalej nie zaimportowany) – 85 s bez powiadomień. Tytuł według D113 („Nowy plik z mBanku”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/unit/bank-files.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "ME.9",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie o nieznanym sygnale",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts: pierwsze uruchomienie persony rok – w zbiorczym tylko 1 „Nietypowa operacja” (bez zalewu historii); import pliku z podwójnym obciążeniem (ALLEGRO 129,99 zł 18 i 19.12) → „Nietypowa operacja – Dwa obciążenia z banku: ALLEGRO 129,99 zł – możliwe podwójne pobranie (sprawdź; nie są łączone).” oraz osobno nowy sygnał kategorii „Prezenty i inne: 579,98 zł w tym miesiącu – 2,7× średniej z 3 miesięcy”; klik → Operacje z obiema operacjami ALLEGRO −129,99; minutę później i po ponownym uruchomieniu – nic. Z „anomalies” wyłączonym drugi plik z podwójnym ZOOPLUS 89,99 zł → brak „Nietypowej operacji” (przyszło tylko przekroczenie koperty Zwierzęta – osobny przełącznik). W powiad-limity zakup u nowego kontrahenta KINO TESTOWE 460 zł → jedno „Nowy kontrahent”. Nie sprawdzano ponownego oznaczenia „to w porządku” (klucz sygnału zapamiętany – nie wraca; unit sensors.test.ts).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/odbior-maszynowy/powiad-limity.spec.ts",
+      "tests/unit/sensors.test.ts",
+      "tests/e2e/sensors.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "RY.10",
+    "zrodlo": "maszyna",
+    "tytul": "Raport wachty w niedzielę od 18:00",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-raport.spec.ts (zegar ustawiany dokładnie – setClockExact): środa 23.12 Raporty → Raport tygodnia: domyślnie 14.12–20.12, „‹ tydzień wcześniej” ×3 → 23.11–29.11; niedziela 27.12 17:58 (zegar aplikacji do 17:59:37) – w zbiorczym „Opłata okresowa wkrótce, Zaległy import z mBanku, Pozycja planowana w Nadchodzących, Potwierdzenie sald” brak raportu; 18:01 jedno „Raport tygodnia | Tydzień w liczbach, kiedy wydajesz najwięcej, koperty na następny tydzień – Raporty.” (chwila 18:01:47); to samo w powiad-terminy (17:58 nic, 18:01 raport); klik → Raporty „Raport tygodnia – 21.12.2026 – 27.12.2026”; Pulpit → Raporty z menu – ten sam tydzień (wybór sprzed 3 tygodni unieważniony); 21:30 – bez powtórki. Teksty według D113/D117 („Raport tygodnia”, „kiedy wydajesz najwięcej” zamiast killzone, bez misji).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-raport.spec.ts",
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "SY.18",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia terminowe",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts + powiad-raport.spec.ts (kopia rok z przypadkami: opłata roczna „Przegląd kominiarski” 320 zł z terminem 7.01.2027, stała „Abonament parkingowy” 40 zł z terminem 19.12 bez płatności, rata pożyczki od rodziców 28.12, boja persony „Wesele Oli” 8.01.2027, import 21.12, zakup Oli 21.11; okno w zasobniku, 10:00): T−14 24.12 „Opłata okresowa wkrótce | Opłata okresowa: Przegląd kominiarski za 14 dni – 320,00 zł, w odkładce 159,96 zł.” (23.12 brak), T−3 4.01 „… za 3 dni – 320,00 zł” (3.01 brak); P+3 22.12 „Stała opłata niezapłacona | … Abonament parkingowy 40,00 zł – termin 19.12 minął, brak płatności.”; R+3 31.12 „Rata pożyczki po terminie | Zaległa rata „Pożyczka od rodziców”: 500,00 zł od 28.12.” (30.12 brak); B−14 25.12 i B−3 5.01 „Pozycja planowana w Nadchodzących | Pozycja planowana: Wesele Oli – prezent za 14/3 dni – 800,00 zł (wydatek).” (24.12 i 4.01 brak); I+3 25.12 „Zaległy import z mBanku … 4 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV)”; Z+30 22.12 „Rozliczenie z domownikiem | Ola: do oddania 200,00 zł…”. Kliki: opłata okresowa i stała → Stałe koszty, rata i domownik → Nadchodzące, import → Import. Każde raz (powtórne kroki tego samego dnia i ponowne uruchomienie 26.12 – nic). Tytuły według D113 („Opłata okresowa wkrótce” zamiast „Asteroida na kursie”, „Stała opłata niezapłacona” zamiast „Kontener niezaładowany”, „Pozycja planowana w Nadchodzących” zamiast „Boja na kursie”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-raport.spec.ts",
+      "tests/unit/notify.test.ts",
+      "tests/unit/notify-plan.test.ts",
+      "tests/unit/cargo-status.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "LA.19",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia Ładowni",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts: opłata roczna 14 dni przed (24.12) i 3 dni przed (4.01) – po jednym, kwota 320,00 zł i termin jak na ekranie Stałe koszty (wiersz „Przegląd kominiarski · co rok · 320,00 zł”, Odkładki „termin styczeń 2027”); „Stała opłata niezapłacona” 3 dni po terminie (22.12) – raz, na ekranie „Abonament parkingowy · po terminie · 19.12 · 40,00 zł”; opłata zapłacona 17.12 przed terminem 19.12 („Abonament prasowy”, na ekranie „zapłacone 17.12”) – bez powiadomienia; „Stała opłata wyższa niż zapisana” i „Stała opłata bez płatności” z persony – raz w zbiorczym na starcie, później nie wracają; kliki → Stałe koszty. powiad-wylaczone: przełączniki „Opłata okresowa”, „Stała opłata niezapłacona”, „Stałe koszty: …” wyłączone – brak (kontrola: obecne). Nazwy według D113 (Stałe koszty zamiast Ładowni).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/cargo-status.test.ts",
+      "tests/unit/cargo-watch.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "OP.43",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie o zwrocie po terminie",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok: oczekiwany zwrot ALLEGRO 320 zł z terminem 22.12 – jutro względem 21.12): 22.12 – brak; kwoty ukryte (hideAmounts) i 23.12 10:00 → jedno „Zwrot nie dotarł | ALLEGRO: ••• zł zwrotu nie dotarło od 1 dnia (termin 22.12, zakup 09.12).” (bez kwoty); klik → Operacje z otwartym zakupem ALLEGRO (sekcja „Zwrot w drodze … Po terminie 1 dzień – zwrot nie dotarł.”); kolejne dni i ponowne uruchomienie 26.12 – bez powtórki. powiad-wylaczone: przełącznik „Zwrot pieniędzy…” wyłączony – brak (kontrola: „Zwrot nie dotarł”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/sensors.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  },
+  {
+    "id": "PM.30",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia energii i kopert",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-limity.spec.ts (rok, 21.12, szybkie wpisy, okno w zasobniku, dźwięki włączone – oscylatory WebAudio okna zapisywane): Jedzenie 60 zł → „Budżet na dziś na wyczerpaniu | Zostało 14,13 zł z 86,13 zł.” (podgląd wpisu „74,13 zł → 14,13 zł”, Pulpit 14,13 zł; tylko dźwięk wpisu sine 880/1320), klik → Plan miesiąca; Zdrowie (koperta planowa) 75 zł → „Koperta Zdrowie ponad 80% | Zostało 25,49 zł z 150,00 zł.” (podgląd „100,49 → 25,49”), +30 zł → „Koperta Zdrowie przekroczona | Wydane 154,51 zł z 150,00 zł.” z alarmem (square 440/330), klik → Plan miesiąca; Jedzenie +20 zł → „Przydział dnia przekroczony | Ponad przydział o 5,87 zł…” z alarmem (podgląd „14,13 → −5,87”); Rozrywka i hobby (koperta codzienna 450 zł) 460 zł → „Koperta Rozrywka i hobby ponad podział | Wydane 460,00 zł z 450,00 zł – liczy się pula dzienna (na dziś).” bez alarmu (tylko sine wpisu); minutę później – nic; każdy tytuł raz. Wyłączone low/overrun: Zwierzęta 75 zł ponad limit – brak powiadomienia. Teksty według D113 („Budżet na dziś” zamiast „energia dziś”). Prawdziwy dźwięk alarmu – US.19 na liście „Ty”.",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-limity.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null
+  }
+]
