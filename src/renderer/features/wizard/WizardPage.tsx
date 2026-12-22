@@ -71,13 +71,12 @@ export function WizardPage() {
   const proposals = useMemo(() => recurringPayments(transactions, month, containers, history), [transactions, month, containers, history])
   const chosen = useMemo(() => Object.values(w.cargo), [w.cargo])
   // T45: what this month spent before the start came out of its salary already – a periodic fee's payment is its
-  // tank's, never the salary's (N9): of a container now (the operation's link or its line's – E1-2), or of a proposal
-  // chosen (its payments get linked at the start).
+  // tank's, never the salary's (N9): of a container now (the operation's link or its line's, in the fee's life – E1-2),
+  // or of a proposal chosen (its payments get linked at the start).
   const spentThisMonth = useMemo(() => {
-    const periodic = new Set(containers.filter((c) => c.cycleMonths > 1).map((c) => c.id))
     const chosenKeys = new Set(chosen.filter((p) => p.cycleMonths > 1).map((p) => p.key))
     // The engine's rule (B126): the start is today; the chosen proposals' payments get linked to their containers.
-    return startMonthSpentOf(transactions, today, periodic, (t) => chosenKeys.has(payeeKey(t)))
+    return startMonthSpentOf(transactions, today, containers, (t) => chosenKeys.has(payeeKey(t)))
   }, [transactions, month, today, containers, chosen])
   // The payments of each periodic fee before the start, as the engine and Ładownia will count them (AP-5, T345, T393 –
   // one rule, `paymentsIndex`): a container's linked payments, a chosen proposal's of its payee from the 1st of the month

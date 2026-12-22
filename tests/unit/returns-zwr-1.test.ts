@@ -52,6 +52,26 @@ describe('ZWR-1 (E2-6): zakup zamknięty ręcznie nie zabiera zwrotu późniejsz
     ])
   })
 
+  it('otwarte parują się tak, jakby zamkniętego nie było: remis W-H2 nie liczy wpływu, który pasuje tylko zamkniętemu (przegląd R1)', () => {
+    // C closed (01.10, awaits 220 zł); O1 open (02.10, 249 zł until 16.10); O2 open (05.10, 270 zł until 19.10). Money back
+    // 220 zł 03.10, 259 zł 06.10, 239 zł 07.10. O1: 259 and 239 are as close; only 259 fits O2 – O1 takes 239 (T892), as
+    // without C. Counting C as a later purchase made both „wanted” – O1 took 259 by its earlier day, O2 turned „late”.
+    const c = tx('2026-10-01', -zl(220), { awaitReturn: { amount: zl(220), until: '2026-10-15', closedAt: '2026-10-04T10:00:00.000Z' } })
+    const o1 = tx('2026-10-02', -zl(249), { awaitReturn: { amount: zl(249), until: '2026-10-16', closedAt: null } })
+    const o2 = tx('2026-10-05', -zl(270), { awaitReturn: { amount: zl(270), until: '2026-10-19', closedAt: null } })
+    const m220 = tx('2026-10-03', zl(220), { kind: 'income' })
+    const m259 = tx('2026-10-06', zl(259), { kind: 'income' })
+    const m239 = tx('2026-10-07', zl(239), { kind: 'income' })
+    const list = awaitedReturns([c, o1, o2, m220, m259, m239], '2026-10-25')
+    expect(view(list)).toEqual([
+      [c.id, 'arrived', m220.id],
+      [o1.id, 'arrived', m239.id],
+      [o2.id, 'arrived', m259.id]
+    ])
+    // The open ones exactly as without the closed purchase.
+    expect(view(awaitedReturns([o1, o2, m220, m259, m239], '2026-10-25'))).toEqual(view(list).slice(1))
+  })
+
   it('otwarty zakup wcześniejszy niż zamknięty bierze zwrot jak dotąd (najwcześniejszy otwarty pierwszy)', () => {
     const open = purchase('2026-10-01', '2026-10-15')
     const closed = purchase('2026-10-10', '2026-10-24', '2026-10-12T10:00:00.000Z')

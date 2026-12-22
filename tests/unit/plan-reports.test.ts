@@ -208,7 +208,7 @@ describe('liczby, plan, raporty (1.6.1, grupa M)', () => {
 
   it('wydane w miesiącu startu przed startem: zwrot pomniejsza zakup, opłata okresowa nie, nigdy poniżej zera (B126)', () => {
     const fee = nextId()
-    const periodic = new Set([fee])
+    const periodic = [{ id: fee, cycleMonths: 12, archived: false, from: null, until: null }]
     const txs = [
       spend('2026-10-02', 300, sub(1)),
       tx('2026-10-03', zl(100), { categoryId: sub(1) }),
