@@ -46,6 +46,23 @@ dokowanie z ICTTJ i zapisy w tle, 1.24.1–1.24.5 naprawy po przeglądzie). G6 �
 iPhone'a kompletny (iA–iE). **Do sprawdzenia na prawdziwym iPhonie:** wyszukiwanie `journal.json` ICTTJ na OneDrive,
 tabele `YearPlan` / `Payoff`, klawiatura i pęk kluczy (WebKit i Swift sprawdza tylko CI macOS).
 
+## Paczka 1.27.0 – praca autonomiczna (21–22.12.2026) – kontrakt
+
+Gałąź `claude/paczka-autonomia-fi` (sesja pomocnicza orkiestratora; bez PR, scalania i wydania). Baza: `main` @ 8945140
+(zależności – PR #98) + scalone `claude/dryf-fi`, `claude/silnik-fi` (z `claude/wlasnosci-niestabilne-fi`),
+`claude/odbior-maszynowy-fi` @ ffa47cc. Pula: T900–T919, D od D127 (tylko „do przejrzenia” wg profilu).
+
+| Krok | Zakres | Wykonawca · przegląd | T |
+| --- | --- | --- | --- |
+| P-1 | SY.16 – powiadomienia procesu głównego (`systemNotify` w `src/main/index.ts`: „Kopie zapasowe nie powstają”, „Aktualizacja czeka”) w ciszy nocnej (`settings.orders.quietHours` z `fi.json`, domyślnie 23:00–05:00) czekają do jej końca (najwyżej jedno na `tag`, po wybudzeniu też); kanał `notify` z okna bez zmian (okno ciszę szanuje); telefon – sprawdzić, czy coś planuje powiadomienie poza `notifyPlan`. Treść > 500 znaków ucinana na słowie z „…”. SY.24 – `customUnInstall` NSIS (wzór RD `resources/installer.nsh`): tylko gdy nie aktualizacja (`${ifNot} ${isUpdated}`), usuwa `HKCU\…\Run` i `…\StartupApproved\Run` „Financial Intel”, gdy wpis wskazuje ten `$INSTDIR`; `nsis.include`. DO.20 – spróbować odtworzyć (trzy pliki `payouts/` naraz), poprawka tylko z przyczyną | opus · xhigh | T900–T903 |
+| P-2 | TEL-4 – pola liczb na telefonie (16 px) mieszczą wartość: Plan roku (`YearPlan.tsx:117`), Plan spłaty (`Payoff.tsx:196`) i każde inne pole liczby z szerokością w px na ekranach telefonu (komputer bez zmian); znacznik „domownik · do oddania” w jednej linii (`OperationsPage.tsx:398`, `Badge`); PDF podsumowania – nazwy węzłów Sankeya całe (`sankeyPdfSvg`, ekran bez zmian); „drawdown” → „spadek od szczytu” (`BridgePage.tsx:290`) i hasło w słowniku F1 (`GLOSSARY`); głos przy ukrytych kwotach „o ukrytą kwotę” (`spokenText`) | sonnet · high | T904–T908 |
+| P-3 | „Raty celów 0 zł” w personie `rok` – zbadać (silnik bez zmian, zmiana znaczenia tylko pytaniem); test strażnik | sesja główna | T909 |
+| P-4 | Dokumenty: rejestry T i D, odbiór (`docs/audyt/`), CHANGELOG, wersja | sesja główna | – |
+
+Gotowe, gdy: każda poprawka ma test, który bez niej pada; `npm run typecheck`, `npm test`, build, E2E komputera i telefonu,
+`check-context` zielone; `/code-review` według D103 (max na diffie silnika z `claude/silnik-fi`, xhigh scalenie
+i synchronizacja, high reszta).
+
 ## Przegląd całości po 1.24.0 (06.12.2026) – bez wersji, bez zmian w kodzie
 
 - Wieloagentowy przegląd komputera i telefonu (16 recenzentów, 6 weryfikatorów, nadzór Fable): **`docs/przeglad-1.24.0.md`**
