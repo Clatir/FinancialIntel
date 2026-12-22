@@ -54,7 +54,7 @@ test('SY.10 / PR.6 / SY.13 / SY.11: dymek, menu, szybki wpis, wieczorne dopisani
     log(P, `pierwsze ukrycie – wszystkie powiadomienia: ${JSON.stringify(await m.notes())}`)
     const hidden = await balloon()
     expect(hidden[0]!.body).toBe('Financial Intel działa w zasobniku – przypomnienia i powiadomienia pracują dalej. Ikona przy zegarze: Otwórz / Zakończ.')
-    expect((await json(join(userData, 'config.json'))).tray.notified).toBe(true)
+    await expect.poll(async () => (await json(join(userData, 'config.json'))).tray?.notified).toBe(true)
 
     // „Przypomnij za 30 min” with the window hidden: answered by a notification, the window stays hidden.
     log(P, `okno ukryte – document.visibilityState: ${await m.page.evaluate(() => document.visibilityState)}`)

@@ -9,6 +9,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { DateTime } from 'luxon'
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test'
 
 export interface Launched {
@@ -68,7 +69,17 @@ export interface MachineOptions {
   machine?: string
 }
 
-const fakeLine = (local: string) => `@${local}\n`
+/**
+ * libfaketime's line for a Warsaw local time: an offset from the real clock in seconds. Not „@<time>” – with
+ * FAKETIME_DONT_RESET that gives the time written plus the time the process has run (found by the `powiad` group:
+ * 17:58 written after 77 s running → 17:59:17), so a long run drifted by its length.
+ */
+const fakeLine = (local: string) => {
+  const target = DateTime.fromSQL(local, { zone: 'Europe/Warsaw' })
+  if (!target.isValid) throw new Error(`Zły zegar: ${local}`)
+  const offset = Math.round((target.toMillis() - Date.now()) / 1000)
+  return `${offset >= 0 ? '+' : ''}${offset}\n`
+}
 
 export async function startMachine(o: MachineOptions): Promise<Machine> {
   const base = mkdtempSync(join(tmpdir(), 'fi-odbior-'))

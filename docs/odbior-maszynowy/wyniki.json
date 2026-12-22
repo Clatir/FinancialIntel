@@ -1,0 +1,1160 @@
+[
+  {
+    "id": "SY.2",
+    "zrodlo": "maszyna",
+    "tytul": "Instalacja na czystym Windows",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Instalatora NSIS nie da się uruchomić na Linuksie. Pośrednio: CI na Windows (job „Windows – pomocnik i test aktualizacji”, tests/update/windows-update.spec.ts) instaluje Setup /S i sprawdza wersję w rejestrze, „Uninstall Financial Intel.exe” i start aplikacji – zielony w biegach PR z 17.12.2026 (50167051794, 50076297332). Konfiguracja electron-builder.cjs: oneClick false, perMachine false, skrót w menu Start i na pulpicie (shortcutName „Financial Intel”).",
+    "testy": [
+      "tests/update/windows-update.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na czystym Windows (maszyna wirtualna albo drugi komputer): pobierz Financial-Intel-Setup.exe z ostatniego wydania, porównaj SHA-256 z SHA256SUMS.txt (Get-FileHash), zainstaluj, sprawdź skrót „Financial Intel” z ikoną w menu Start, uruchom; Ustawienia → Aktualizacje: „Ta wersja …”, „wersja zainstalowana – nowa wersja instaluje się w tle po zamknięciu aplikacji, bez okien instalatora”. Uwaga: punkt mówi o 1.15.3 – użyj bieżącej wersji.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.3",
+    "zrodlo": "maszyna",
+    "tytul": "Pierwsze uruchomienie i kreator na świeżym Windows",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-kreator.spec.ts: start bez folderu, bez FI_DEFAULT_DATA_DIR i bez zmiennych OneDrive (własny HOME). Ekran wyboru folderu: przycisk „Utwórz w Dokumentach”, ścieżka „…/FinancialIntel – OneDrive nie jest skonfigurowany na tym komputerze” (na Linuksie bez folderu Documents app.getPath('documents') daje HOME – na Windows Dokumenty; kod src/main/index.ts:211). Kreator „Szybki start” (saldo mBank 25 000, XTB 0, pensja 5 000) do końca → Pulpit; w podsumowaniu „…; start z Windows włączony (Ustawienia → Zasobnik i start).”; config.json tray.launchAtLogin = true, autostartAsked = true. Ctrl+Alt+B zaraz po kreatorze (wywołanie zarejestrowanego skrótu) – okno szybkiego wpisu widoczne. Istniejące E2E smoke.spec.ts:10 (propozycja OneDrive, fi.json, drugi start) – zielony. Sam wpis w rejestrze Run – zob. SY.12/SY.7.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-kreator.spec.ts",
+      "tests/e2e/smoke.spec.ts",
+      "tests/e2e/wizard-z12.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.4",
+    "zrodlo": "maszyna",
+    "tytul": "Aktualizacja przez „Uruchom ponownie teraz”",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "W laboratorium aplikacja nie jest spakowana – tryb aktualizacji „manual” (detectInstallMode, src/shared/update.ts:224), więc pobrania i instalacji tu nie ma. Sprawdzone: testy jednostkowe i fs aktualizatora (tests/unit/update.test.ts, tests/fs/updater.test.ts – 64 testy zielone razem z autostartem: SHA-256, pobranie, instalator cicho przy zamknięciu, komunikat po aktualizacji raz, pobrana czeka dalej). CI Windows (windows-update.spec.ts: portable i instalator – „banner-restart-update”, cichy instalator w tym samym folderze, start nowej wersji, „Wersja X jest pobrana”) zielony na PR 17.12.2026. Zapis przed instalacją: „Uruchom ponownie i zaktualizuj” woła requestRestart() i zwykłe zamknięcie z flushem (src/main/index.ts:187, 1319) – zamknięcie z zapisem pola sprawdzone w SY.23.",
+    "testy": [
+      "tests/unit/update.test.ts",
+      "tests/fs/updater.test.ts",
+      "tests/update/windows-update.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows z zainstalowaną poprzednią wersją (np. przedostatnie wydanie): zrób kopię folderu danych i config.json; okno otwarte – Ustawienia → Aktualizacje → „Sprawdź teraz”; obserwuj „Dostępna wersja…” → „Pobieranie…” → „pobrana i sprawdzona (SHA-256)”; zmień kwotę operacji i od razu „Uruchom ponownie teraz”; po starcie: nowa wersja, baner „Zaktualizowano do wersji …” z „Co nowego”, zmiana zapisana, config.json zachowany, Ctrl+Alt+B działa.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.5",
+    "zrodlo": "maszyna",
+    "tytul": "Aktualizacja przy zamykaniu do zasobnika",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Stanu „pobrana” nie da się wywołać w niespakowanej aplikacji. Kod: powiadomienie „Aktualizacja czeka” tylko gdy okno w zasobniku i raz na wersję (readyNoticed, src/main/index.ts:323–330), treść dosłownie „Wersja X jest pobrana – zainstaluje się po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.”; pozycja menu „Uruchom ponownie i zaktualizuj” tylko przy gotowej aktualizacji (tray.ts). Klik takiego powiadomienia (tag 'update') sprawdzony w sys-okna.spec.ts (SY.20): okno z zasobnika pokazane na Ustawienia → Aktualizacje. Zamknięcie systemu odkłada instalację (postponeInstall w query-session-end / session-end, test fs updater.test.ts:265).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/fs/updater.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows z czekającą aktualizacją (zainstaluj poprzednią wersję, pozwól jej pobrać nową): schowaj okno do zasobnika przed końcem pobierania; ma przyjść raz „Aktualizacja czeka”; klik → Ustawienia → Aktualizacje; prawy klik ikony → „Uruchom ponownie i zaktualizuj” albo „Zakończ” – instalacja w tle bez okien, następny start w nowej wersji. Wariant: zamknij Windows z czekającą aktualizacją – instalacja przy następnym zamknięciu, dane całe.",
+    "minuty_uzytkownika": 20,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.7",
+    "zrodlo": "maszyna",
+    "tytul": "Wersja portable",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Rejestru Run i Menedżera zadań tu nie ma (applyLoginItem działa tylko w spakowanej aplikacji na Windows/macOS). Sprawdzone testy jednostkowe reguł autostartu (tests/unit/n5-ap28-autostart.test.ts, tests/fs/n5b-fixes.test.ts – zielone): jedna nazwa wpisu „Financial Intel (portable)” (loginItemName), wyłączenie usuwa tylko wpis tego exe, stare wpisy pod inną nazwą (B52) usuwane przy zmianie, start nie mnoży wpisów, wpis wyłączony w Menedżerze zadań nie wraca sam. Tekst trybu w Ustawieniach → Aktualizacje (UpdatesTab.tsx:83): „wersja portable – nowy plik .exe zastępuje obecny po zamknięciu aplikacji, bez instalatora”. Start ukryty (--hidden) bez okna – sprawdzony w SY.12.",
+    "testy": [
+      "tests/unit/n5-ap28-autostart.test.ts",
+      "tests/fs/n5b-fixes.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Financial-Intel-portable.exe z Pobranych (zainstalowana wersja zamknięta przez „Zakończ”); Ustawienia → Aktualizacje – tryb portable; Zasobnik i start → „Uruchamiaj z Windows”; Menedżer zadań → Uruchamianie: jeden wpis „Financial Intel (portable)”; wyloguj/zaloguj – tylko ikona w zasobniku; wyłącz – wpis znika, po zalogowaniu brak startu.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.10",
+    "zrodlo": "maszyna",
+    "tytul": "Zasobnik – ikona, dymek, menu",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts (stan rok, 22.12.2026 10:00). Pierwszy X: dymek dosłownie „Financial Intel działa w zasobniku – przypomnienia i powiadomienia pracują dalej. Ikona przy zegarze: Otwórz / Zakończ.” raz (config.json tray.notified = true); drugi X i X po ponownym uruchomieniu – bez dymka. Podpowiedź ikony: „Financial Intel | Na dziś: 93,54 zł” = Pulpit 93,54 zł; po wpisie 12,50 „Na dziś: 81,04 zł (przydział 93,54 − dziś 12,50)” = Pulpit 81,04 zł. Menu w kolejności: Szybki wpis, Otwórz, Wieczorne dopisanie, Dziś bez wydatków, Przypomnij za 30 min, —, Zakończ (teksty według D113: „Raport wachty dnia” → „Wieczorne dopisanie”, „Energia dziś” → „Na dziś”). Klik ikony pokazuje okno. „Wieczorne dopisanie” przy oknie w zasobniku: okno pokazane, Operacje z okresem 22.12.2026 – 22.12.2026, 1 wiersz (dzisiejszy), zapisany filtr w localStorage (kwota od 10 zł) bez zmian, powrót przez link „mój filtr” (B88 nie wraca). „Dziś bez wydatków” przy dzisiejszym wydatku: toast „Wieczorne dopisanie zamknięte, ale dziś jest już wydatek 12,50 zł – to nie jest dzień bez wydatków.”, dzień zapisany w fi.json. „Przypomnij za 30 min”: localStorage fi.evening.snooze {date 2026-12-22, until 10:3x, n 1}. „Zakończ” kończy po zapisie (każdy przebieg kończy się nim). Nie sprawdzone: przy oknie w zasobniku odpowiedź „Przypomnę za 30 minut.” / „Dziś bez wydatków – zapisane.” ma przyjść jako powiadomienie, gdy document.visibilityState ≠ 'visible' (store/notifier.ts:62) – pod Xvfb ukryte okno zostaje 'visible', więc odpowiedź poszła tylko do toastu w ukrytym oknie (ograniczenie laboratorium, nie błąd).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: schowaj okno krzyżykiem, prawy klik ikony → „Przypomnij za 30 min” – ma przyjść powiadomienie „Przypomnę za 30 minut.”; potem „Dziś bez wydatków” (bez wydatku dziś) – „Dziś bez wydatków – zapisane.”; najedź na ikonę i dwuklik.",
+    "minuty_uzytkownika": 3,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/SY.10-wieczorne-dopisanie.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.13",
+    "zrodlo": "maszyna",
+    "tytul": "Globalny skrót nad innym oknem",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts: okno w zasobniku, skrót Ctrl+Alt+B (wywołanie zarejestrowanego callbacku jak system) – okno szybkiego wpisu widoczne po 91 ms i 432 ms (dwa przebiegi, < 1 s), alwaysOnTop = true (poziom 'floating'), na ekranie kursora (workArea okna = workArea ekranu kursora), wyśrodkowane 440×600; główne okno zostaje ukryte. Wydatek 12,50 + Enter: okno chowa się, operacja w folderze (−1250 gr), podpowiedź ikony zmienia się na „− dziś 12,50”. Esc chowa okno (sys-skrot.spec.ts). Bez paska zadań: skipTaskbar: true w konstrukcji okna (src/main/quick.ts:98; Electron nie ma odczytu tej właściwości). AltGr: Ctrl+Alt+polska litera nie do ustawienia, zastany zamieniany na Ctrl+Alt+B (tests/unit/system.test.ts, tests/e2e/system.spec.ts:72 – zielone).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts",
+      "tests/odbior-maszynowy/sys-skrot.spec.ts",
+      "tests/unit/system.test.ts",
+      "tests/e2e/system.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Notatnik na pełnym ekranie, FI w zasobniku; Ctrl+Alt+B – okno nad Notatnikiem, bez ikony na pasku zadań; 12,50 + Enter; Ctrl+Alt+B, Esc – fokus wraca do Notatnika; w Notatniku AltGr+A, C, E, L, N, O, S, X, Z piszą ąćęłńóśźż.",
+    "minuty_uzytkownika": 4,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.14",
+    "zrodlo": "maszyna",
+    "tytul": "Zmiana globalnego skrótu",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-skrot.spec.ts: Ustawienia → Zasobnik i start (skrót przeniesiony tam w D106 pkt 7; punkt mówi „Powiadomienia i dźwięki”) → „Skrót globalny” → Ctrl+Shift+F9: dziennik rejestracji [Control+Alt+B zarejestrowany, Control+Alt+B wyrejestrowany, Control+Shift+F9 zarejestrowany], stan „działa”, config.json quickShortcut = Control+Shift+F9; Ctrl+Alt+B nie ma już callbacku, Ctrl+Shift+F9 otwiera szybki wpis. Ściągawka F1: „szybki wpis – w całym systemie (zmiana: Ustawienia → Zasobnik i start) Ctrl+Shift+F9”, bez „Ctrl+Alt+B”. Backspace: pole „brak”, nic nie zarejestrowane, config.json quickShortcut = '', ściągawka „brak skrótu”, menu stopki „Szybki wpis” bez klawiszy. Po ponownym uruchomieniu aplikacji (ten sam config.json; restart Windows uruchamia ją tak samo) zarejestrowany tylko Control+Shift+F9. Rejestracja to prawdziwy globalShortcut (X11) – w całym systemie.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-skrot.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SW.2",
+    "zrodlo": "maszyna",
+    "tytul": "Globalny skrót, jego zmiana i skrót zajęty",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-skrot.spec.ts (stan rok): menu zasobnika → „Szybki wpis” przy oknie w zasobniku, 12,50 + Enter – okno chowa się, operacja zapisana, główne okno nie wyskakuje. Ctrl+Shift+Spacja: zarejestrowany tylko Control+Shift+Space, Ctrl+Shift+F9 już nie, nowy otwiera okno (pole pokazuje „Ctrl+Shift+Space” – angielska nazwa klawisza, drobiazg). Skrót zajęty (symulacja: register() zwraca false dla Ctrl+Shift+F10 – tak odpowiada Windows, gdy klawisze ma inny program): przy polu „zajęty przez inny program – wybierz inny niż Ctrl+Shift+F10”, ściągawka F1 „zajęty przez inny program – zmień go w Ustawieniach” (nie po cichu). Ściągawka i menu „Folder i synchronizacja” → „Szybki wpis” (w 6a przycisk z Mostka przeszedł do menu stopki – D116/W2) pokazują bieżący skrót „Ctrl+Shift+F9”. Okno na ekranie kursora, nad innymi (zob. SY.13).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-skrot.spec.ts",
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: ustaw skrót zajęty naprawdę przez inny program (np. ten sam skrót w innej aplikacji z globalnym skrótem) – komunikat w Ustawieniach i w F1; jeśli jest drugi monitor: kursor na drugim, skrót – okno na drugim; po Enter fokus wraca do poprzedniego programu.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/SW.2-skrot-zajety.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "US.25",
+    "zrodlo": "maszyna",
+    "tytul": "Ukrycie kwot – prawdziwa bezczynność i blokada ekranu",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-prywatnosc.spec.ts, „po 1 min” (hideIdleMin 1), sprawdzanie co 1 s (FI_IDLE_CHECK_MS): bezczynność systemu 70 s (FI_SYSTEM_IDLE czytane przez proces główny przy każdym sprawdzeniu) – kwoty ukryte po 1,2 s w oknie (Pulpit „•••”) i w podpowiedzi ikony „Na dziś: ••• zł (przydział ••• − dziś •••)”, config.json hideAmounts = true. „Pokaż do końca sesji” + bezczynność 70 s – zostają widoczne; powerMonitor 'lock-screen' – ukryte od razu, po 'unlock-screen' dalej ukryte (okno i dymek). „Pokaż na 5 minut” + blokada – ukryte.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows (prawdziwe źródła sygnałów: GetLastInputInfo i blokada ekranu): Ustawienia → Wygląd i prywatność → ukrywanie „po 1 min”; nie ruszaj myszą 70 s – kwoty ukryte w oknie i w dymku; pokaż kwoty „do końca sesji”, Win+L, odblokuj – ukryte.",
+    "minuty_uzytkownika": 3,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.20",
+    "zrodlo": "maszyna",
+    "tytul": "Kliknięcie powiadomienia i „Nie przeszkadzać”",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts: okno w zasobniku; klik powiadomienia z tagiem 'update' (jak „Aktualizacja czeka”) – okno pokazane z fokusem na Ustawienia → Aktualizacje („Aktualizacje z GitHuba”), w granicach ekranu {0,62,1280×900} na ekranie 1280×1024; klik „Podsumowanie dnia” – Pulpit. Powiadomienia z startu łączą się w jedno „Podsumowanie dnia” (AP-16), więc osobnego „Zaległy import” przy starcie nie było. Jeden ekran pod Xvfb – drugi ekran i „Nie przeszkadzać” poza zasięgiem.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: okno na drugim ekranie, schowane do zasobnika – klik powiadomienia pokazuje je tam; włącz „Nie przeszkadzać”, wywołaj powiadomienie (np. „Przypomnij za 30 min” z menu ikony), wyłącz – bez wyskakującego okna, jest w Centrum powiadomień, bez lawiny.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.17",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia o limitach i zdarzeniach",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "powiad-limity.spec.ts (persona rok, 21.12.2026, okno w zasobniku, szybkie wpisy): Jedzenie 60 zł → „Budżet na dziś na wyczerpaniu | Zostało 14,13 zł z 86,13 zł.” (Pulpit po wpisie: 14,13 zł), Zdrowie 75 zł → „Koperta Zdrowie ponad 80% | Zostało 25,49 zł z 150,00 zł.”, Zdrowie +30 zł → „Koperta Zdrowie przekroczona | Wydane 154,51 zł z 150,00 zł.” z dźwiękiem alarmu (w oknie złapane oscylatory square 440 + 330 Hz), Jedzenie +20 zł → „Przydział dnia przekroczony | Ponad przydział o 5,87 zł – kolejne dni dostaną mniej.” z alarmem; każde raz (zliczenie tytułów na końcu: po 1). powiad-zdarzenia.spec.ts: wypłata dopisana w folderze ICTTJ przy oknie w zasobniku → po 7 s „Nowa wypłata w ICTTJ do podziału | 2 200,00 zł · pula Bieżące · 21.12”, klik → Pulpit z oknem „Podział wpływu z XTB … +2 200,00 zł”; plik CSV mBanku w Pobranych → „Nowy plik z mBanku | Nowy plik z mBanku (14.12–20.12): lista_operacji_20261221.csv w folderze Pobrane – importuj.”, klik → Import z wczytanym plikiem („18 operacji · 14.12.2026 – 20.12.2026”); po minucie i po ponownym uruchomieniu – nic. Kliknięcia wywoływane w laboratorium na obiekcie Notification (hak), nie na prawdziwym toaście Windows. Teksty według D113 („Budżet na dziś…” zamiast „Energia dziś…”, „do podziału” zamiast „do zadokowania”, Pulpit zamiast Mostka, „Nowy plik z mBanku” zamiast „Nowy meldunek”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-limity.spec.ts",
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Windows: przy aplikacji w zasobniku dopisz szybkim wpisem wydatek, po którym „Na dziś zostało” spadnie poniżej 20 % przydziału; sprawdź, że przychodzi prawdziwy toast Windows z nazwą „Financial Intel”, a kliknięcie toastu (także z Centrum akcji) otwiera Plan miesiąca. Laboratorium nie pokazuje natywnych toastów (brak serwera powiadomień, klik symulowany). Ok. 5 min.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "DO.20",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie „Nowa wypłata w ICTTJ do zadokowania”",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts + powiad-dok.spec.ts (persona rok z kopią folderu ICTTJ przez FI_ICTJ_DIR, okno w zasobniku): jeden plik wpisu w payouts/2026 → po 5–7 s (obserwator folderu, nie minuta) jedno powiadomienie „Nowa wypłata w ICTTJ do podziału | 2 200,00 zł · pula Bieżące · 21.12”; klik z zasobnika → Pulpit z oknem tej dostawy („Podział wpływu z XTB · Wypłata z ICTTJ · 21.12.2026 · +2 200,00 zł”), także przy oknie widocznym (1 100,00 zł – okno tej kwoty); trzy pliki naraz → po 5 s jedno zbiorcze „Powiadomienia (3) | Nowa wypłata w ICTTJ do podziału (3) – Pulpit.”, klik → Pulpit (zbiorcze prowadzi na Pulpit – AP-16; okno pojedynczej dostawy nie otwiera się, lista „Podział wpływu” jest na Pulpicie); po ponownym uruchomieniu z tym samym userData – nic z dawnych; z ictj wyłączonym (Ustawienia komputera) kolejna wypłata – brak powiadomienia; powiad-wylaczone: przełącznik wyłączony – brak. Folder ICTTJ tylko czytany: sumy kontrolne (SHA-256 i czas zmiany) wszystkich plików przed/po bez zmian, poza wypłatami dopisanymi przez test żadnego nowego pliku. Teksty według D113 („do podziału”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/odbior-maszynowy/powiad-dok.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/n5-ap26-dock.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "MO.18",
+    "zrodlo": "maszyna",
+    "tytul": "Odsłuch bez polskiego głosu systemu",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "sys-prywatnosc.spec.ts: Chromium w laboratorium nie ma żadnego głosu (getVoices() = []) – po 3 s na Pulpicie nie ma przycisku „Odsłuchaj” ani żadnego tekstu o głosie; nic nie czyta obcym głosem. Napis „Odsłuch: brak polskiego głosu systemu” z podpowiedzią usunięto decyzją D106 pkt 4 (puste elementy Mostka chowają się same; BridgePage.tsx:580–586).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Z podstawionym polskim głosem systemu (pl-PL) przycisk „Odsłuchaj” wraca po przerysowaniu Pulpitu i czyta polskim głosem (utterance lang pl-PL, voice = głos polski); bez głosu – brak przycisku, brak czytania obcym głosem. Wynik: zgodnie z D106.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": "Bez polskiego głosu nie ma żadnej wskazówki, jak go dodać (punkt 1.15.4 jej oczekiwał, D106 pkt 4 ją schował). Czy dodać jedną linię w F1 (słowniczek/skróty) albo w Ustawieniach → Powiadomienia i dźwięki: „Odsłuch podsumowania dnia pojawi się po dodaniu polskiego głosu: Ustawienia Windows → Czas i język → Mowa”? Rekomendacja: tak, w Ustawieniach (nie na Pulpicie – zgodnie z D106).",
+    "grupa": "sys"
+  },
+  {
+    "id": "PR.6",
+    "zrodlo": "maszyna",
+    "tytul": "Energia w dymku zasobnika",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts (stan rok, 22.12.2026 – przed pierwszym wydatkiem dnia): dymek „Na dziś: 93,54 zł” (bez nawiasu, dziś 0) = Pulpit „Na dziś zostało 93,54 zł”; po wpisie 12,50 szybkim wpisem (okno w zasobniku) dymek od razu „Na dziś: 81,04 zł (przydział 93,54 − dziś 12,50)” = Pulpit 81,04 zł (X = Y − Z co do grosza); Ctrl+$ – „Na dziś: ••• zł (przydział ••• − dziś •••)”, bez cyfr; Ctrl+$ ponownie – kwoty wracają. Teksty według D113 („Energia dziś” → „Na dziś”, Mostek → Pulpit).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.11",
+    "zrodlo": "maszyna",
+    "tytul": "Zasobnik – ukryte kwoty i nowy dzień",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "sys-zasobnik.spec.ts: 22.12 23:55, Ctrl+$, okno w zasobniku – dymek „Na dziś: ••• zł (przydział ••• − dziś •••)”; Ctrl+$ ponownie, zostawione w zasobniku, zegar na 23.12 00:03 – po 6 s dymek „Na dziś: 102,54 zł” (bez wczorajszego „dziś 12,50”), po otwarciu Pulpit 102,54 zł. Teksty według D113.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-zasobnik.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SA.9",
+    "zrodlo": "maszyna",
+    "tytul": "Niedzielne powiadomienie o potwierdzeniu sald",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok: potwierdzenie mBanku 19.12 – 8 dni przed niedzielą, Portfela XTB 25.12 – 2 dni przed; okno w zasobniku): niedziela 27.12 10:00 → jedno „Potwierdzenie sald | Niedziela: porównaj z bankiem saldo – mBank (Ustawienia → Konta).” (bez Portfela XTB i Gotówki); 12:00 tego dnia – nic; w dni 22–26.12 – brak; klik → Ustawienia. Przełącznik „Potwierdzenie sald – w niedzielę” wyłączony na ekranie Ustawienia → Powiadomienia i dźwięki (zapis w config.json sprawdzony) → niedziela 3.01.2027 10:00: zbiorcze „Zaległy import z mBanku, Podsumowanie miesiąca, Przegląd roczny” – bez sald (mBank byłby należny, 15 dni).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "IM.53",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie o zaległym imporcie",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok z importem mBanku 21.12 – dzień startu maszyny; zegar dzień po dniu, okno w zasobniku): 22, 23, 24.12 – brak; 25.12 (4. dzień) jedno „Zaległy import z mBanku | mBank: ostatni import 4 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV).”; 16:00 tego dnia – brak (raz dziennie); klik → Import; import pliku z ostatniego tygodnia (lastImport 2026-12-25) → 26.12 brak, po ponownym uruchomieniu brak. Następne dni bez importu: 31.12 „6 dni temu”, 4.01 „10 dni”, 5.01 „11 dni” – po jednym dziennie. powiad-wylaczone: przełącznik wyłączony (import 6 dni temu) – brak.",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "DM.16",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie „Rozliczenie z domownikiem”",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok + domownik Ola z zakupem 200 zł z 21.11): 21.12 (dzień 30) – brak dla Oli (Marek, najstarszy zakup 11.11, jest w zbiorczym na starcie); 22.12 10:00 (dzień 31) jedno „Rozliczenie z domownikiem | Ola: do oddania 200,00 zł – najstarszy zakup z 21.11 (31 dni).”; klik → Nadchodzące, panel „Rozliczenia z domownikami”: „Ola ma oddać 200,00 zł” (ta sama kwota); 22.12 10:05 i kolejne dni do 5.01 oraz po ponownym uruchomieniu – bez powtórki dla Oli i Marka. powiad-wylaczone: przełącznik wyłączony – brak (kontrola włączona: „Rozliczenie z domownikiem (2)”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/loans.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "IM.37",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie „Nowy meldunek z mBanku”",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts (rok, okno w zasobniku, Pobrane = FI_DOWNLOADS_DIR, sprawdzanie co 5 s): skopiowany rok-nowe-lista.csv → jedno „Nowy plik z mBanku | Nowy plik z mBanku (14.12–20.12): lista_operacji_20261221.csv w folderze Pobrane – importuj.”; minutę później – nic; klik → Import z wczytanym plikiem („lista operacji · 18 operacji · 14.12.2026 – 20.12.2026”); ponowne uruchomienie (ten sam userData, plik dalej nie zaimportowany) – 85 s bez powiadomień. Tytuł według D113 („Nowy plik z mBanku”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/unit/bank-files.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "ME.9",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie o nieznanym sygnale",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts: pierwsze uruchomienie persony rok – w zbiorczym tylko 1 „Nietypowa operacja” (bez zalewu historii); import pliku z podwójnym obciążeniem (ALLEGRO 129,99 zł 18 i 19.12) → „Nietypowa operacja – Dwa obciążenia z banku: ALLEGRO 129,99 zł – możliwe podwójne pobranie (sprawdź; nie są łączone).” oraz osobno nowy sygnał kategorii „Prezenty i inne: 579,98 zł w tym miesiącu – 2,7× średniej z 3 miesięcy”; klik → Operacje z obiema operacjami ALLEGRO −129,99; minutę później i po ponownym uruchomieniu – nic. Z „anomalies” wyłączonym drugi plik z podwójnym ZOOPLUS 89,99 zł → brak „Nietypowej operacji” (przyszło tylko przekroczenie koperty Zwierzęta – osobny przełącznik). W powiad-limity zakup u nowego kontrahenta KINO TESTOWE 460 zł → jedno „Nowy kontrahent”. Nie sprawdzano ponownego oznaczenia „to w porządku” (klucz sygnału zapamiętany – nie wraca; unit sensors.test.ts).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
+      "tests/odbior-maszynowy/powiad-limity.spec.ts",
+      "tests/unit/sensors.test.ts",
+      "tests/e2e/sensors.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "RY.10",
+    "zrodlo": "maszyna",
+    "tytul": "Raport wachty w niedzielę od 18:00",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-raport.spec.ts (zegar ustawiany dokładnie – setClockExact): środa 23.12 Raporty → Raport tygodnia: domyślnie 14.12–20.12, „‹ tydzień wcześniej” ×3 → 23.11–29.11; niedziela 27.12 17:58 (zegar aplikacji do 17:59:37) – w zbiorczym „Opłata okresowa wkrótce, Zaległy import z mBanku, Pozycja planowana w Nadchodzących, Potwierdzenie sald” brak raportu; 18:01 jedno „Raport tygodnia | Tydzień w liczbach, kiedy wydajesz najwięcej, koperty na następny tydzień – Raporty.” (chwila 18:01:47); to samo w powiad-terminy (17:58 nic, 18:01 raport); klik → Raporty „Raport tygodnia – 21.12.2026 – 27.12.2026”; Pulpit → Raporty z menu – ten sam tydzień (wybór sprzed 3 tygodni unieważniony); 21:30 – bez powtórki. Teksty według D113/D117 („Raport tygodnia”, „kiedy wydajesz najwięcej” zamiast killzone, bez misji).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-raport.spec.ts",
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "SY.18",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia terminowe",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts + powiad-raport.spec.ts (kopia rok z przypadkami: opłata roczna „Przegląd kominiarski” 320 zł z terminem 7.01.2027, stała „Abonament parkingowy” 40 zł z terminem 19.12 bez płatności, rata pożyczki od rodziców 28.12, boja persony „Wesele Oli” 8.01.2027, import 21.12, zakup Oli 21.11; okno w zasobniku, 10:00): T−14 24.12 „Opłata okresowa wkrótce | Opłata okresowa: Przegląd kominiarski za 14 dni – 320,00 zł, w odkładce 159,96 zł.” (23.12 brak), T−3 4.01 „… za 3 dni – 320,00 zł” (3.01 brak); P+3 22.12 „Stała opłata niezapłacona | … Abonament parkingowy 40,00 zł – termin 19.12 minął, brak płatności.”; R+3 31.12 „Rata pożyczki po terminie | Zaległa rata „Pożyczka od rodziców”: 500,00 zł od 28.12.” (30.12 brak); B−14 25.12 i B−3 5.01 „Pozycja planowana w Nadchodzących | Pozycja planowana: Wesele Oli – prezent za 14/3 dni – 800,00 zł (wydatek).” (24.12 i 4.01 brak); I+3 25.12 „Zaległy import z mBanku … 4 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV)”; Z+30 22.12 „Rozliczenie z domownikiem | Ola: do oddania 200,00 zł…”. Kliki: opłata okresowa i stała → Stałe koszty, rata i domownik → Nadchodzące, import → Import. Każde raz (powtórne kroki tego samego dnia i ponowne uruchomienie 26.12 – nic). Tytuły według D113 („Opłata okresowa wkrótce” zamiast „Asteroida na kursie”, „Stała opłata niezapłacona” zamiast „Kontener niezaładowany”, „Pozycja planowana w Nadchodzących” zamiast „Boja na kursie”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-raport.spec.ts",
+      "tests/unit/notify.test.ts",
+      "tests/unit/notify-plan.test.ts",
+      "tests/unit/cargo-status.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "LA.19",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia Ładowni",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts: opłata roczna 14 dni przed (24.12) i 3 dni przed (4.01) – po jednym, kwota 320,00 zł i termin jak na ekranie Stałe koszty (wiersz „Przegląd kominiarski · co rok · 320,00 zł”, Odkładki „termin styczeń 2027”); „Stała opłata niezapłacona” 3 dni po terminie (22.12) – raz, na ekranie „Abonament parkingowy · po terminie · 19.12 · 40,00 zł”; opłata zapłacona 17.12 przed terminem 19.12 („Abonament prasowy”, na ekranie „zapłacone 17.12”) – bez powiadomienia; „Stała opłata wyższa niż zapisana” i „Stała opłata bez płatności” z persony – raz w zbiorczym na starcie, później nie wracają; kliki → Stałe koszty. powiad-wylaczone: przełączniki „Opłata okresowa”, „Stała opłata niezapłacona”, „Stałe koszty: …” wyłączone – brak (kontrola: obecne). Nazwy według D113 (Stałe koszty zamiast Ładowni).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/cargo-status.test.ts",
+      "tests/unit/cargo-watch.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "OP.43",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienie o zwrocie po terminie",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-terminy.spec.ts (kopia rok: oczekiwany zwrot ALLEGRO 320 zł z terminem 22.12 – jutro względem 21.12): 22.12 – brak; kwoty ukryte (hideAmounts) i 23.12 10:00 → jedno „Zwrot nie dotarł | ALLEGRO: ••• zł zwrotu nie dotarło od 1 dnia (termin 22.12, zakup 09.12).” (bez kwoty); klik → Operacje z otwartym zakupem ALLEGRO (sekcja „Zwrot w drodze … Po terminie 1 dzień – zwrot nie dotarł.”); kolejne dni i ponowne uruchomienie 26.12 – bez powtórki. powiad-wylaczone: przełącznik „Zwrot pieniędzy…” wyłączony – brak (kontrola: „Zwrot nie dotarł”).",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-terminy.spec.ts",
+      "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
+      "tests/unit/sensors.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "PM.30",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia energii i kopert",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "powiad-limity.spec.ts (rok, 21.12, szybkie wpisy, okno w zasobniku, dźwięki włączone – oscylatory WebAudio okna zapisywane): Jedzenie 60 zł → „Budżet na dziś na wyczerpaniu | Zostało 14,13 zł z 86,13 zł.” (podgląd wpisu „74,13 zł → 14,13 zł”, Pulpit 14,13 zł; tylko dźwięk wpisu sine 880/1320), klik → Plan miesiąca; Zdrowie (koperta planowa) 75 zł → „Koperta Zdrowie ponad 80% | Zostało 25,49 zł z 150,00 zł.” (podgląd „100,49 → 25,49”), +30 zł → „Koperta Zdrowie przekroczona | Wydane 154,51 zł z 150,00 zł.” z alarmem (square 440/330), klik → Plan miesiąca; Jedzenie +20 zł → „Przydział dnia przekroczony | Ponad przydział o 5,87 zł…” z alarmem (podgląd „14,13 → −5,87”); Rozrywka i hobby (koperta codzienna 450 zł) 460 zł → „Koperta Rozrywka i hobby ponad podział | Wydane 460,00 zł z 450,00 zł – liczy się pula dzienna (na dziś).” bez alarmu (tylko sine wpisu); minutę później – nic; każdy tytuł raz. Wyłączone low/overrun: Zwierzęta 75 zł ponad limit – brak powiadomienia. Teksty według D113 („Budżet na dziś” zamiast „energia dziś”). Prawdziwy dźwięk alarmu – US.19 na liście „Ty”.",
+    "testy": [
+      "tests/odbior-maszynowy/powiad-limity.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "powiad"
+  },
+  {
+    "id": "SY.12",
+    "zrodlo": "maszyna",
+    "tytul": "Start z Windows ukryty w zasobniku",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts: start z argumentem --hidden (jak wpis autostartu), config.json z oknem zmaksymalizowanym i launchAtLogin: okno niewidoczne, podpowiedź ikony „Financial Intel | Na dziś: 93,54 zł”, menu zasobnika kompletne, kopia dzienna backups/daily/2026-12-22.zip powstała bez otwierania okna; klik ikony – okno widoczne z fokusem. Zmaksymalizowania nie da się tu sprawdzić: pod Xvfb bez menedżera okien maximize() wywołane wprost też daje isMaximized() = false (próba w teście); kod odkłada maximize do pierwszego pokazania (pendingMaximize, src/main/index.ts:1645, 151). Jeden wpis i wyłączenie – reguły w tests/unit/n5-ap28-autostart.test.ts (zielone); rejestru tu nie ma.",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/unit/n5-ap28-autostart.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows (wersja zainstalowana): „Uruchamiaj z Windows” włączone, okno zmaksymalizowane, „Zakończ”; uruchom ponownie Windows – tylko ikona; Menedżer zadań → Uruchamianie: jeden wpis „Financial Intel”; klik ikony – okno zmaksymalizowane; wyłącz przełącznik, uruchom ponownie Windows – brak startu i wpisu.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.23",
+    "zrodlo": "maszyna",
+    "tytul": "Zamknięcie Windows z otwartą aplikacją i zmianą",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts (stan rok): edytor operacji „Mokka” (21.12), w polu kwoty wpisane 777,77 bez wyjścia z pola (fokus w polu); zamknięcie systemu odtworzone jak w Electronie: 'query-session-end', 'session-end' na oknie, potem app.quit(). Proces skończył się sam po 5,9 s z kodem 0 (main.log: „zapis wszystkiego: rundy 1, niezapisane 0 2305 ms”, „zamykanie: okno zamknięte”, „koniec pracy”), bez pytania (nic niezapisanego); w folderze operacja ma −77 777 gr, po ponownym uruchomieniu też. Okno nie poszło do zasobnika mimo „Zamykaj do zasobnika” (quitting przy session-end). Pytanie z przyczyną przy niezapisanej zmianie – istniejące E2E unsaved-drafts.spec.ts:37 i tests/unit/system.test.ts (unsavedQuestion).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/e2e/unsaved-drafts.spec.ts",
+      "tests/unit/system.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: w edytorze operacji wpisz kwotę bez wyjścia z pola, Start → Zamknij system; Windows ma się wyłączyć bez długiego „Ta aplikacja uniemożliwia zamknięcie” (laboratorium: ok. 6 s na zapis i wyjście na wolnym dysku); po starcie kwota zapisana.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "SY.24",
+    "zrodlo": "maszyna",
+    "tytul": "Odinstalowanie bez utraty danych",
+    "werdykt": "NIE_PRZECHODZI",
+    "jak_sprawdzono": "Deinstalatora NSIS nie da się uruchomić tutaj – sprawdzona konfiguracja i szablon. Dane: electron-builder.cjs nsis.deleteAppDataOnUninstall: false (userData z config.json zostaje – ponowna instalacja otwiera zapamiętany folder), folder danych i kopie leżą poza folderem instalacji (Dokumenty/OneDrive) – deinstalator ich nie dotyka; skrót menu Start usuwa standardowy deinstalator. Autostart: wpis HKCU\\…\\Run „Financial Intel” zapisuje aplikacja przez app.setLoginItemSettings (src/main/tray.ts applyLoginItem), a deinstalator go nie usuwa – w electron-builder.cjs nie ma własnego skryptu NSIS (brak nsis.include, w resources/ tylko icon.png, brak makra customUnInstall), a szablony node_modules/app-builder-lib/templates/nsis/*.nsh nie mają żadnego DeleteRegValue dla klucza Run. Po odinstalowaniu z włączonym startem z Windows zostaje martwy wpis autostartu (warunek „Nie przechodzi, gdy” punktu). Wniosek z kodu, nie zaobserwowany na Windows – do potwierdzenia jednym odinstalowaniem.",
+    "testy": [],
+    "zostaje_dla_uzytkownika": "Na Windows: włącz „Uruchamiaj z Windows”, zanotuj sumy kontrolne folderu danych i kopii, odinstaluj (Ustawienia → Aplikacje); sprawdź Menedżer zadań → Uruchamianie (czy został „Financial Intel”) i regedit HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run; folder danych i kopie bez zmian; zainstaluj ponownie i uruchom – zapamiętany folder, dane pełne.",
+    "minuty_uzytkownika": 15,
+    "blad": {
+      "kroki": "Zainstaluj Financial-Intel-Setup.exe, włącz Ustawienia → Zasobnik i start → „Uruchamiaj z Windows”, odinstaluj aplikację z Ustawień Windows, otwórz Menedżer zadań → Uruchamianie / regedit HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run.",
+      "oczekiwane": "Wpis autostartu „Financial Intel” usunięty razem z aplikacją.",
+      "faktyczne": "(z kodu) Wpis zostaje – wskazuje na nieistniejący Financial Intel.exe; deinstalator electron-builder nie czyści klucza Run, a projekt nie dodaje makra customUnInstall.",
+      "plik_linia": "electron-builder.cjs:34"
+    },
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "KR.33",
+    "zrodlo": "ty",
+    "tytul": "Kreator na prawdziwym pliku z mBanku",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-pliki.spec.ts (test KR.33): nowy pusty folder, FI_WIZARD_AUTO=1, zegar 14.12.2026 19:00, kreator przejęty do końca z syntetyczną historią rachunku persony (rok-historia.csv, 942 operacje 01.10.2025–13.12.2026, saldo końcowe 70 522,33 zł). Krok 1: salda mBank 70522,33 / Portfel 2450 / Gotówka 180, domownik Anna. Krok 2 → „Importuj plik z mBanku” → podgląd „historia rachunku · 942 operacje · 01.10.2025 – 13.12.2026”, „Przyjmij pewne”, import: „Nowe: 942 … nowe reguły: 31”, „Skategoryzuj pozostałe (81)”, „Wróć do kreatora”. Krok 3: „Średnie koszty netto z 6 pełnych mies.: 6 739,25 zł → propozycja 6 800,00 zł”, „pierwsza pensja na resztę miesiąca to 2 427,60 zł”, cel bufora 20 400,00 zł, cel funduszu 41 314,92 zł (6 885,82 × 6). Krok 4: 8 propozycji stałych kosztów z historii – WSPÓLNOTA MIESZKANIOWA TESTOWA 1 1 450 zł/mies., ROBERT TESTOWY 500 (rata dla rodziców), CITYFIT 129, TAURON „co 2 miesiące · zmienna” 209, NETIA 60, P4 50, URZĄD MIASTA TESTOWO „w miesiącach: mar, maj, wrz, lis” 150, NETFLIX 49 (wszystkie stałe opłaty persony rozpoznane); koperty ze średnich 3 mies.: Jedzenie 1 670, Dom 1 710 (po zaznaczeniu Wspólnoty 150 – czynsz przechodzi do stałych kosztów), Auto 770, Zwierzęta 190, Zdrowie 70, Rozrywka 390, Subskrypcje 160, Osobiste 410; „Bez kategorii średnio 1 088,14 zł miesięcznie”. Krok 5: folder ICTTJ „czytany”, 2 cele z prognozy. Krok 6: „Środki na początek dnia startu: 73 152,33 zł”, bufor 20 400 do celu. Krok 7 → „Uruchom budżet”: komunikaty „Połączono ze stałą opłatą: 2 płatności od 01.11.2026.”, „Budżet uruchomiony – działa od dziś.”; Pulpit „Na dziś zostało 33,41 zł”. Zapisane: 6 stałych opłat, plan 2026-12 z pensją 6 800 zł, 2 cele ICTTJ. Czas skryptu: krok 1 – 40 s, import – 118 s, cały kreator – 147 s (człowiek: ok. 10–15 min). Folder ICTTJ po kreatorze bez zmian (sha256 + mtime). Błędów okna brak.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-pliki.spec.ts",
+      "tests/e2e/wizard-z12.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows, w NOWYM pustym folderze testowym (nie Twój budżet): pobierz z mBanku pełną historię rachunku CSV, przejdź kreator jak przy pierwszym uruchomieniu (Kreator startu z palety Ctrl+K w nowym folderze). Oceń: czy propozycja pensji (krok 3), lista stałych opłat (krok 4 – czy wszystkie Twoje abonamenty i rachunki są, czy nie ma fałszywych) i koperty pasują do Twoich wydatków; zapisz, w którym kroku się zawahałeś i ile operacji zostało „bez kategorii”. Folder po teście usuń.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/KR.33-krok4-propozycje.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "IM.56",
+    "zrodlo": "ty",
+    "tytul": "Prawdziwy plik z mBanku (lista operacji i historia rachunku)",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-pliki.spec.ts (test IM.56 i DO.24) na kopii stanu „rok” (stanu „start” nie ma w laboratorium; historia „rok” kończy się 13.12, pliki obejmują 14–20.12). Pliki syntetyczne w formacie mBanku (Windows-1250, CRLF): rok-nowe-lista.csv – 18 operacji (2 „transakcja nierozliczona”), rok-nowe-historia.csv – 16 operacji, saldo po ostatniej 73 490,28 zł (odczyt niezależny w skrypcie). Lista operacji otwarta w Imporcie (bez importu): „lista operacji · 18 operacji · 14.12.2026 – 20.12.2026”, podgląd nowe 14 + połączone z wpisami ręcznymi 4 = 18. Historia rachunku: „historia rachunku · 16 operacji · 14.12.2026 – 20.12.2026”, nowe 12 + połączone 4 = 16; po imporcie „Nowe: 12 · połączone z wpisami: 4 … nowe reguły: 5”, w folderze 16 operacji z banku 14–20.12 i potwierdzenie salda mBank 20.12.2026 = 73 490,28 zł („Saldo z pliku banku (historia rachunku)”) – zgodne z plikiem. Polskie litery w nazwach (Ż, Ę, Ą, ś, ć, ł…) poprawne; połączenia z wpisami ręcznymi zachowują kategorię i godzinę (np. „Mokka 14.12.2026 21:00 · Jedzenie · kawa i przekąski ⟷ bank”). Nazwy sklepów w jednej grupie (ZABKA Z1234, BIEDRONKA 1234, ORLEN STACJA 4123 – po jednej grupie). Okres, liczba i saldo zgodne z plikami.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-pliki.spec.ts",
+      "tests/e2e/import-csv.spec.ts",
+      "tests/e2e/import-formats.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows w kopii laboratorium (nie we własnym folderze): pobierz z mBanku „lista operacji” i „historia rachunku” z ostatnich 2 tygodni, wczytaj oba w Imporcie (bez importu do swojego folderu). Porównaj z aplikacją banku: liczbę operacji i okres w nagłówku pliku, saldo z historii rachunku z saldem w aplikacji mBanku, polskie litery w nazwach; policz, ile tematów zostało do decyzji i ile podpowiedzi mBanku było nietrafnych.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "DO.24",
+    "zrodlo": "ty",
+    "tytul": "Prawdziwa wypłata i prawdziwy folder ICTTJ",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-pliki.spec.ts (test IM.56 i DO.24), kopia „rok” z folderem ICTTJ persony (15 plików), FI_ICTJ_DIR. Sumy kontrolne (sha256 + mtime) wszystkich plików folderu ICTTJ przed startem i po zakończeniu. Przed importem Pulpit pokazuje wypłatę ICTTJ 18.12.2026 „Wypłata z ICTTJ · Bieżące – czeka na import – +3 200,00 zł”. Po imporcie historii rachunku (wpływ XTB S.A. 3 200,00 zł 19.12) wiersz zmienia się na „19.12.2026 Wypłata z ICTTJ · Bieżące – do podziału”; okno podziału: „Źródło: Wypłata z ICTTJ · wpis z 18.12.2026 Bieżące +3 200,00 zł”, „Konto: mBank – wpływ 19.12.2026 (XTB S.A.)”, „Skutek: bufor 19 500,00 zł → 19 500,00 zł, fundusz bez zmian, cele +3 200,00 zł”; „Podziel” → „Podzielono 3 200,00 zł. Cofnij”, rekord dockings z ictjEntryId …011 i transactionId wpływu. Wypłata 12.12 (Cele, 1 500 zł) bez pary w mBanku → „Portfel XTB?”. Folder ICTTJ po całym przebiegu (import, podział, „Otwórz ICTTJ”): dodanych 0, usuniętych 0, zmienionych 0 (także w przebiegu kreatora KR.33). „Otwórz ICTTJ” w laboratorium kończy się komunikatem „Nie znaleziono ICT Trade Journal na tym komputerze – wskaż jego plik .exe…” – brak zainstalowanego ICTTJ na Linuksie (laboratorium), nie błąd.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-pliki.spec.ts",
+      "tests/e2e/ictj.spec.ts",
+      "tests/e2e/dock-pool.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows przy najbliższej prawdziwej wypłacie z XTB: przed nią zrób w Eksploratorze listę plików folderu ICTTJ `payouts\\` z kolumną „Data modyfikacji” (zrzut ekranu); wpisz wypłatę w ICTTJ przy otwartym FI (powiadomienie i wiersz „czeka na import”); po imporcie mBanku zadokuj (albo po 3 dniach roboczych na Portfel XTB) i sprawdź podział; kliknij „Otwórz ICTTJ” w menu bocznym – ICTTJ ma się uruchomić. Po tygodniu porównaj listę plików i daty z zrzutem – nic poza Twoimi wpisami w ICTTJ nie może przybyć ani zmienić daty.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/DO.24-okno-podzialu.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "DA.6",
+    "zrodlo": "ty",
+    "tytul": "Folder „tylko online” w OneDrive",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Pliki „tylko online” OneDrive istnieją tylko na Windows. Sprawdzone testy: tests/fs/open-progress.test.ts (licznik plików x z N, najwolniejszy plik, przerwanie bez zmian w folderze), tests/fs/folder-speed.test.ts, tests/fs/n2-review-presence.test.ts – 21 testów zielonych; podpowiedź „Zawsze zachowuj na tym urządzeniu” i pula wątków (threadpool.ts, UV_THREADPOOL_SIZE 32) – w kodzie, nie do wywołania bez OneDrive.",
+    "testy": [
+      "tests/fs/open-progress.test.ts",
+      "tests/fs/folder-speed.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Jak w docs/audyt/ty.md pkt 4: na drugim komputerze syntetyczny folder rok w OneDrive z „Zwolnij miejsce”; otwórz w FI; licznik rośnie bez minutowych przestojów, podpowiedź „Zawsze zachowuj na tym urządzeniu”; Pulpit jak na pierwszym komputerze.",
+    "minuty_uzytkownika": 20,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "DA.37",
+    "zrodlo": "ty",
+    "tytul": "Dwa prawdziwe komputery z OneDrive",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-dwa.spec.ts – symulacja jednego folderu i dwóch komputerów po kolei (różne FI_MACHINE_NAME i userData, nigdy dwa zapisujące naraz – D2): KOMPUTER-A dodaje 11,17 i jest „w zasobniku” (jego plik obecności z sygnałem sprzed minuty), KOMPUTER-B 14:00: brak banera „w użyciu na”, Synchronizacja „KOMPUTER-A – w zasobniku, sygnał 13:59, ostatni ruch w oknie 13:39”, wpis A widoczny w Operacjach; B dodaje 22,29; A wraca 18:00 – wpis B widoczny, brak banera; updatedBy KOMPUTER-A / KOMPUTER-B; nowe pliki tylko 2 operacje i backups/daily/2026-12-22.zip – zero kopii -KOMPUTER- i -zewnetrzna-. Istniejące E2E presence.spec.ts (baner tylko dla komputera w użyciu) – zielony. Podwójne powiadomienia przy dwóch działających naraz – nie da się (jedno Electron naraz; reguła w notifier.ts: inny komputer w użyciu → ten nie powiadamia).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-dwa.spec.ts",
+      "tests/e2e/presence.spec.ts",
+      "tests/fs/n2-review-presence.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Jak w docs/audyt/ty.md pkt 5 (dwa prawdziwe komputery z OneDrive, dwa dni): zmiany w obie strony, brak banera przy drugim w zasobniku, brak kopii konfliktu, powiadomienia tylko przy komputerze, przy którym siedzisz, kopia dzienna. Czynnie ok. 30 min rozłożone na 2 dni.",
+    "minuty_uzytkownika": 30,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "IN.12",
+    "zrodlo": "ty",
+    "tytul": "Drugi monitor",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-okna.spec.ts: config.json z oknem zapisanym na nieobecnym monitorze {x 3000, y 200, 1600×1200} przy ekranie 1280×1024 – okno otwiera się na ekranie {0,0,1279×1023}, nie większe niż ekran (windowBounds, src/shared/bounds.ts; test jednostkowy tests/unit/system.test.ts:24 zielony). Odłączony panel „Podsumowanie dnia” w osobnym oknie, główne okno w zasobniku, zegar 22.12 21:00 → 23.12 07:30: panel sam przeszedł na „Podsumowanie dnia – 23 grudnia”, „Na dziś zostało 103,93 zł” = Pulpit rano 103,93 zł (wieczorem 93,54 zł).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-okna.spec.ts",
+      "tests/unit/system.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Z prawdziwym drugim monitorem: panel odłączony na drugim monitorze przez noc (aplikacja w zasobniku) – rano nowy dzień; okno główne przeniesione na drugi monitor, „Zakończ”, odłącz monitor, uruchom – okno na ekranie.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/IN.12-panel-odlaczony-rano.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "US.19",
+    "zrodlo": "ty",
+    "tytul": "Dźwięki – odsłuch",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-dzwieki.spec.ts (WebAudio okna nagrywane): po D113 w Ustawieniach → Powiadomienia i dźwięki zdarzenia: Wpis operacji, Podział wpływu z XTB, Alert, Miesiąc zamknięty na plus („Awans” ukryty – B3/T733). „▶” przy 30 %: każdy gra z głośnością główną 0,105 (= 0,3 × 0,35) i różnymi nutami: sine 880/1320; triangle 523/659/784; square 440/330; sine 392/523/659. 100 %: 0,35. Szybki wpis – dźwięk wpisu; „Wpis operacji” wyłączony – szybki wpis bez dźwięku (0); wszystkie dźwięki wyłączone – bez dźwięku (0); „▶” przy wyłączonych gra jako podgląd. Alarm gra przy nowym powiadomieniu z alarmem (notifier.ts:148).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-dzwieki.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Słuchem na Windows (jak docs/audyt/ty.md pkt 7): „▶” przy każdym zdarzeniu na 30 % i 100 % – słychać, różnią się, 30 % ciche, 100 % nie drażni, bez trzasków; DO OCENY: czy pasują do aplikacji.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "MO.17",
+    "zrodlo": "ty",
+    "tytul": "„Odsłuchaj” – odprawa polskim głosem",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "sys-prywatnosc.spec.ts z podstawionym polskim głosem (speechSynthesis.speak przechwycone): zwykły dzień: „Podsumowanie dnia, 22 grudnia. Na dziś: 93 złote 54 grosze. Ocena dnia: spokojny. Najważniejsze: Koperta Dom ponad limit o 154 złote 14 groszy. Na Pulpicie jeszcze 11 spraw.” (lang pl-PL, głos polski); ukryte kwoty: „… Na dziś: kwota ukryta. … Najważniejsze: Koperta Dom ponad limit o kwota ukryta. …” – bez żadnej kwoty; przekroczenie (wydatek 500,00, Pulpit −406,46 zł): „Na dziś przekroczone o 406 złotych 46 groszy. Ocena dnia: trudny. …” – nie „0 złotych”. Teksty według D113/D117 („Odprawa” → „Podsumowanie dnia”, „Daily Bias” → „Ocena dnia”, „Bez alarmów” → „Bez ostrzeżeń”). Uwaga do oceny: „ponad limit o kwota ukryta” – niegramatycznie (lepiej „o kwotę ukrytą”).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts",
+      "tests/unit/briefing-n4-hierarchy.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows z polskim głosem: „Odsłuchaj” na Pulpicie – zwykły dzień, z Ctrl+$ i w dniu przekroczonym; DO OCENY zrozumiałość i tempo.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": "Przy ukrytych kwotach głos mówi „ponad limit o kwota ukryta” (spokenText zamienia „••• zł” na „kwota ukryta” bez odmiany). Czy zmienić na „o kwotę ukrytą” / „o ukrytą kwotę”? Rekomendacja: tak – drobna poprawka tekstu wypowiedzi.",
+    "grupa": "sys"
+  },
+  {
+    "id": "RY.4",
+    "zrodlo": "ty",
+    "tytul": "Odsłuch odprawy polskim głosem",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "Jak MO.17 (ten sam przebieg sys-prywatnosc.spec.ts): data, „Na dziś: 93 złote 54 grosze” / „Na dziś przekroczone o 406 złotych 46 groszy” (nie „0 złotych”), „Ocena dnia: …”, najważniejsza pozycja i liczba spraw; przy ukrytych kwotach „kwota ukryta”, bez kwot; nic nie czyta samo (tylko po kliknięciu – speak wywołane dokładnie raz na klik). Odłączony panel podsumowania nie był sprawdzany z głosem (w laboratorium bez głosu przycisku nie ma).",
+    "testy": [
+      "tests/odbior-maszynowy/sys-prywatnosc.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Razem z MO.17: także „Odsłuchaj” w odłączonym panelu „Podsumowanie dnia”; tempo i wymowa.",
+    "minuty_uzytkownika": 2,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "sys"
+  },
+  {
+    "id": "DW.20",
+    "zrodlo": "ty",
+    "tytul": "Ekran awansu – animacja, raz na komputer",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "D113 (1.25.0) usunął ekrany awansu, stopnie i dźwięki gry; T733: fanfara awansu zniknęła z grą, jej przełącznik zostaje tylko w config.json (src/renderer/features/settings/MachineTabs.tsx:546–547 filtruje 'promotion' z listy dźwięków). W src/renderer nie ma wywołania playSound('promotion') ani tekstu „Awans”.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "raporty-analizy.spec.ts: stan „rok”, zegar 21.12.2026 10:00, zamrożenie dnia po 20 s od otwarcia (FI_FREEZE_AFTER_OPEN_MS=20000, cisza 5 s), wszystkie dźwięki włączone (także „promotion”). Przez 325 s pracy (w tym zamrożenie) podsłuch OscillatorNode.start: 0 oscylatorów – żadnego dźwięku, brak fanfary 1046,5 Hz; MutationObserver na stronie: 0 dodanych tekstów „Awans / Do dzieła / Dowództwo / Stopień od”; okien dialogowych 0; Pulpit po zamrożeniu bez ekranu awansu (zrzut w WORK). Wynik: ekran awansu się nie pojawia, dźwięku awansu nie ma.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "RE.6",
+    "zrodlo": "ty",
+    "tytul": "CSV – znaki specjalne i formuły",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-eksport.spec.ts: kopia „rok” + operacje 10.12.2026 na Portfelu XTB: kontrahent „=SUMA(A1)” z tytułem „=1+1” i notatką „a;b \"cytat\"⏎nowa linia; koniec”, „+48 600 100 200”, „-rabat”, „@firma”, „Zażółć gęślą jaźń” z tytułem „ĄĆĘŁŃÓŚŹŻ ąćęłńóśźż”, „Tab⇥w środku” z tytułem „⇥na początku”, paragon Carrefour z częściami (opis „kabel; HDMI \"złoty\"”). Raporty → Eksport, okres 01.10.2025–21.12.2026, „Operacje CSV” (nazwa proponowana financial-intel_operacje_2025-10-01_2026-12-21.csv). Bajty: BOM UTF-8 (EF BB BF), separator „;”, wiersze CRLF, 14 kolumn, 1020 wierszy, każdy wiersz ma 14 pól (0 rozjechanych). Surowo: `2026-12-10;09:15;Portfel XTB;Wydatek;-12,34;Jedzenie · zakupy spożywcze;'=SUMA(A1);'=1+1;;;\"a;b \"\"cytat\"\"⏎nowa linia; koniec\";;;` – pole z ; \" i nową linią w cudzysłowie, cudzysłów podwojony, apostrof przed =, także `'+48 600 100 200`, `'-rabat`, `'@firma`, `'⇥na początku`; „Zażółć gęślą jaźń” i „ĄĆĘŁŃÓŚŹŻ ąćęłńóśźż” bez zniekształceń; „kabel; HDMI \"\"złoty\"\"” w cudzysłowie. Kodowanie UTF-8 z BOM (nie Windows-1250). W XLSX te same teksty są komórkami tekstowymi (inlineStr) bez apostrofu i bez formuł (0 elementów <f>) – Excel ich nie liczy.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-eksport.spec.ts",
+      "tests/unit/export.test.ts",
+      "tests/unit/g4-csv-quote-fixes.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Raporty → Eksport → „Operacje CSV” z budżetu, w którym dodasz (w kopii laboratorium) operację z kontrahentem =SUMA(A1), +48 600 100 200, -rabat, @firma i notatką ze średnikiem, cudzysłowem i nową linią (Shift+Enter); otwórz CSV dwuklikiem w Excelu. Sprawdź: Excel pokazuje tekst, niczego nie liczy, wiersz z notatką nie rozjeżdża się na kolumny, polskie litery poprawne; zanotuj, czy widać apostrof przed tekstem.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "RE.9",
+    "zrodlo": "ty",
+    "tytul": "Excel w Excelu (XLSX i oba CSV)",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-eksport.spec.ts, ten sam eksport (01.10.2025–21.12.2026). CSV operacji / części / miesięcy: BOM UTF-8, separator ;, bez linii „sep=”, 0 wierszy o złej liczbie kolumn; daty ISO „2025-10-01”, kwoty „-38,42” (przecinek, bez spacji tysięcy) – suma „Kwota (zł)” w CSV operacji 52 097,27 zł = suma kwot 1020 rekordów okresu w folderze (52 097,27; brak operacji przyszłych); CSV części 1097 wierszy, suma części 52 097,27; CSV miesięcy 15 wierszy (miesiąc „2025-10”). XLSX (unzip): arkusze Operacje / Części / Miesiące, pierwszy wiersz zamrożony (pane ySplit=1), szerokości kolumn ustawione (np. Operacje: Data 11, Godzina 8, Konto 16, Kwota 12, Kategoria 28, Kontrahent 30, Tytuł 36, Notatka 30); daty jako liczby seryjne z formatem yyyy-mm-dd (45931 = 01.10.2025), miesiąc z formatem yyyy-mm, godzina hh:mm; kwoty jako liczby (numFmt 4 „#,##0.00”) – w kolumnie „Kwota (zł)” 1020 liczb, 0 tekstów, suma 52 097,27 (= CSV); stopa oszczędności 0.0. Pliki XML poprawne (rozpakowanie i parsowanie bez błędów).",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-eksport.spec.ts",
+      "tests/unit/export.test.ts",
+      "tests/unit/g4-csv-quote-fixes.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Raporty → Eksport (okres od początku budżetu) → zapisz Excel, Operacje CSV i Miesiące CSV; otwórz każdy dwuklikiem w Excelu. Sprawdź: brak ostrzeżenia i „naprawy” pliku, CSV nie w jednej kolumnie (separator listy w Windows ; ), zsumuj kolumnę „Kwota (zł)” (Autosuma) i porównaj z sumą z paska Operacji za ten sam okres, posortuj po dacie, oceń szerokość kolumn i polskie litery.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "RE.10",
+    "zrodlo": "ty",
+    "tytul": "PDF podsumowania miesiąca i przeglądu rocznego",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-eksport.spec.ts: Raporty → Podsumowanie miesiąca (listopad 2026) → „PDF” i Przegląd roczny 2026 → „PDF”; nazwy proponowane „debriefing_2026-11.pdf” i „przeglad_2026.pdf” (nazwa pliku zostaje jak w 1.15.4, tytuł według D113: „Podsumowanie miesiąca – listopad 2026”). pdfinfo: A4, 3 i 2 strony, producent Skia/PDF; pdffonts: tylko osadzone Inter (Regular/SemiBold/Bold, unicode) – bez czcionek z sieci; brak „http” w tekście. pdftotext: tytuł, podtytuł „Financial Intel · 21.12.2026”, sekcje Wynik wobec planu, Skąd i dokąd (oba widoki), Plan a wykonanie kopert (różnice ze znakiem: „+277,65 zł”, „−472,52 zł”), Plan czy impuls; przegląd: Rok w liczbach (koszty netto 78 120,25 zł, przychody 113 500,00 zł, bilans +35 379,75 zł · stopa 31,2 %), Miesiące, Bufor i fundusz, Kategorie, Cele, PIT-38. Wszystkie kwoty z ekranu w PDF: podsumowanie 72 z 72, przegląd – wszystkie (0 brakujących). Polskie litery poprawne, 0 znaków zastępczych. Strony jako PNG (pdftoppm 60 dpi) obejrzane: tabele całe, nie ucięte na granicy strony. USTERKA: wykres „Skąd i dokąd” w PDF ucina nazwy węzłów, choć na A4 jest miejsce – „M… · 10 500,00 zł” (Miesiąc), „B… · 6 628,37 zł” (Budżet), „Poza przychodem i… · 1 787,01 zł”, „Domownicy (ich częś… · 827,01 zł”, „Do bufora i funduszu awa…”, „Wydane (z budżetu i po…”, „Ponad budżet – z bu…”; PDF rysuje Sankey w stałym układzie 700×240 (src/renderer/features/reports/MonthSankey.tsx:40, layoutOf(flows, 700, 240)), więc skraca jak ekran 1024 px. Kwoty są całe, liczby zgodne.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-eksport.spec.ts",
+      "tests/e2e/r2-sankey.spec.ts",
+      "tests/e2e/intel.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Raporty → Podsumowanie miesiąca → PDF i Przegląd roczny → PDF; otwórz oba i wydrukuj (albo podgląd wydruku). Oceń czytelność, marginesy, tabele i to, czy ucięte nazwy na wykresie „Skąd i dokąd” (M…, B…) przeszkadzają.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/RE.10-pdf-sankey-uciete-nazwy.png"
+    ],
+    "pytanie_na_pozniej": "Nazwy węzłów Sankeya w PDF są ucinane do „M…”, „B…” mimo miejsca na A4 (układ 700 px). Warianty: (a) PDF rysuje Sankey szerzej (np. jak okno 1280 px – wtedy nazwy się mieszczą) albo w dwóch wierszach podpisu; (b) krótsze stałe nazwy środkowych węzłów („Miesiąc”, „Budżet”) nigdy nieucinane; (c) zostaje jak jest. Rekomendacja: (a) – druk nie ma ograniczenia ekranu, a „M…” nic nie mówi.",
+    "grupa": "raporty"
+  },
+  {
+    "id": "WY.4",
+    "zrodlo": "ty",
+    "tytul": "Spadek od szczytu (dawniej drawdown) – liczby i czytelność",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-analizy.spec.ts: Analizy → Struktura, „Krzywa majątku”. Seria tygodniowa odczytana z dymka wykresu (najechanie co 2 px): 65 tygodni = data-points 65, od 05.10.2025 (20 499,62 zł) do 21.12.2026 (72 696,61 zł). Wyrocznia w skrypcie: spadek = bieżąca wartość − najwyższa wartość do tej daty (od pierwszego punktu, bez szczytów z przyszłości): największy −6 250,10 zł, dołek 11.01.2026, szczyt przed nim 14.12.2025 (39 135,11 zł); 22 tygodnie nowego szczytu (spadek wraca do 0). Ekran: „Największy spadek od szczytu −6 250,10 zł”, podpis na wykresie „−6 250,10 zł od szczytu 11.01.2026” – zgodne. Spadek nigdy dodatni. Nazwy według D117 („spadek od szczytu”, „nowy szczyt”), wykres w stylu D119 (zrzut).",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts",
+      "tests/unit/intel.test.ts",
+      "tests/unit/wealth-geometry.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Obejrzyj zrzut docs/odbior-maszynowy/img/WY.28-krzywa-majatku.png (albo Analizy → Struktura): czy bez instrukcji rozumiesz czerwonawe pole „spadek od szczytu” i punkty „nowy szczyt”.",
+    "minuty_uzytkownika": 2,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/WY.28-krzywa-majatku.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "WY.9",
+    "zrodlo": "ty",
+    "tytul": "Kiedy wydajesz najwięcej (dawniej Killzones) – dzień × godzina",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-analizy.spec.ts: do kopii „rok” dodane 18.12.2026 (piątek) zakup w całości za Marka 18:30, 500 zł (refundable) i zwrot towaru 19:10 +120 zł. Analizy → Wydatki, okres 6 mies. (01.07–21.12.2026), panel „Kiedy wydajesz najwięcej”. Wyrocznia z rekordów folderu (moja część wydatków z godziną: bez części domowników i pieniędzy celów; zwroty i wpływy pominięte): 46 pól; ekran 46 pól, rozbieżności 0 (każde pole: liczba zakupów i kwota z aria-label/dymka = wyrocznia). Licznik ekranu „Zakupy z godziną: 60, bez godziny: 286” = wyrocznia. Import z mBanku nie ma godziny (0 operacji z banku z 00:00; wpisy ręczne połączone z bankiem zachowują godzinę). Zakup za Marka i zwrot nie tworzą pola pt 18 / pt 19. Najmocniejsze pole: ekran „najwięcej: sob 14–15”, wyrocznia 6:14 – 2 zak., 241,52 zł; kolejne: sob 11 234,80, pon 9 230,87, pt 15 226,13. Uwaga: opis stanu mówił o skupieniu w pt 18–19 – w obecnej personie (kotwica 21.12.2026) tak nie jest; ekran i wyrocznia są zgodne. Tekst pustego stanu w kodzie: „Brak zakupów z godziną w tym okresie – godzinę mają wpisy z szybkiego wpisu i Operacji (import z mBanku jej nie ma).” (src/renderer/features/intel/SpendingTab.tsx:83).",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts",
+      "tests/unit/intel.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Obejrzyj docs/odbior-maszynowy/img/WY.28-kiedy-wydajesz-najwiecej.png: czy najciemniejsze pole i podpis „najwięcej: sob 14–15” same mówią, kiedy wydajesz najwięcej, i czy legenda „mniej – więcej” wystarcza.",
+    "minuty_uzytkownika": 2,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/WY.28-kiedy-wydajesz-najwiecej.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "WY.25",
+    "zrodlo": "ty",
+    "tytul": "Pojęcia analiz zrozumiałe na ekranie (dawniej terminy ICT)",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "Po D117 terminy ICT zastąpiono zwykłymi nazwami, a F1 ma jeden słownik. raporty-analizy.spec.ts: F1 → „Słowniczek pojęć” – 36 pojęć, każde ze zdaniem po „–” (0 bez zdania), 0 odsyłaczy do specyfikacji/decyzji (wzorzec spec|D123|T123|AP-|UX-), 0 terminów ICT. Odpowiedniki dawnych terminów są w słowniku: Ocena dnia (Daily Bias), Nowy szczyt / Zmiana kierunku (BOS/CHoCH), Plan a wykonanie (FVG), Kiedy wydajesz najwięcej (Killzone), Stałe koszty (Order Block), Zakup impulsowy (Judas Swing), Zwrot towaru (Turtle Soup), Tempo wydatków (Premium/Discount, Equilibrium), Następny cel do zasilenia (DOL); Silver Bullet i Liquidity sweep usunięte (D117). „Spadek od szczytu” (drawdown) nie ma wpisu w słowniku F1 – objaśnia go dymek panelu Krzywa majątku („Czerwonawe pole – spadek od najwyższego dotąd poziomu…”). Teksty i dymki (title/aria-label) wszystkich zakładek Analiz i 9 ekranów: 0 odsyłaczy do specyfikacji/decyzji. Grep src/renderer, src/mobile, src/shared po terminach ICT (poza komentarzami): jedna resztka widoczna dla użytkownika – dymek przycisku na Pulpicie „Cała historia, struktura i drawdown – Analizy (Ctrl+9)” (src/renderer/features/bridge/BridgePage.tsx:290); poza tym tylko identyfikatory kodu (Killzone…, drawdown) i nieużywane w oknie etykiety src/shared/calc/game.ts:57–59, 71 („Judas Swing…”, „Turtle Soup…”, „Liquidity sweep…”, misja „Killzone” – rekordy gry bez ekranu po D113).",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Przeczytaj słowniczek F1 (zrzut docs/odbior-maszynowy/img/WY.25-slowniczek-F1.png) i oceń, czy każde pojęcie ma zrozumiałe zdanie „co to znaczy dla moich pieniędzy”.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/WY.25-slowniczek-F1.png"
+    ],
+    "pytanie_na_pozniej": "Resztki po D117: dymek na Pulpicie mówi „drawdown” (BridgePage.tsx:290), a słownik F1 nie ma pojęcia „Spadek od szczytu”. Rekomendacja: dymek „Cała historia, struktura i spadek od szczytu – Analizy (Ctrl+9)” i wpis w słowniku „Spadek od szczytu – o ile majątek jest poniżej najwyższego dotąd poziomu”; to zmiana tekstu, do potwierdzenia.",
+    "grupa": "raporty"
+  },
+  {
+    "id": "WY.28",
+    "zrodlo": "ty",
+    "tytul": "Wykresy Analiz – czytelność",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "raporty-analizy.spec.ts, okno 1280×900, tryb jasny: zrzuty paneli Krzywa majątku, Kiedy wydajesz najwięcej, Prognoza wieloletnia, Prognoza na 12 miesięcy i stron zakładek. Obejrzane: jeden zielony akcent (D119 „Jedna zieleń”), czerwonawy tylko dla spadku od szczytu i kwot ujemnych, bez cieni i gradientów (rozpiętość scenariuszy w prognozie to płaskie jasne pole), legendy pod wykresami, osie z „tys.”, podpis największego spadku na wykresie. Drobiazg: w Prognozie wieloletniej przerywana linia zakupu „zakup: Nowy laptop −6 000,00 zł” przecina etykiety osi „150 tys.” i „100 tys.” (zachodzą na siebie przy lewej krawędzi). Wykresy kursu nie ma na stanie jako osobnego panelu (intel-course – zrzut zastąpiony stroną zakładki).",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Obejrzyj zrzuty WY.28-krzywa-majatku.png, WY.28-kiedy-wydajesz-najwiecej.png, WY.28-prognoza-wieloletnia.png (docs/odbior-maszynowy/img/) albo Analizy w aplikacji: czy wykresy są czytelne bez instrukcji i nie mylą.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/WY.28-krzywa-majatku.png",
+      "docs/odbior-maszynowy/img/WY.28-kiedy-wydajesz-najwiecej.png",
+      "docs/odbior-maszynowy/img/WY.28-prognoza-wieloletnia.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "IN.25",
+    "zrodlo": "ty",
+    "tytul": "Wygląd i ton – ocena (dawniej wobec ICTTJ)",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "D116 zastąpił „wygląd jak ICTTJ” własnym wyglądem 6a (zielony akcent, bez cieni i gradientów), D114 – tryb jasny i ciemny. Porównanie z ICTTJ nie ma już sensu.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts",
+      "tests/e2e/w1-theme.spec.ts",
+      "tests/e2e/w2-shell.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Ocena gustu i czytelności wieczorem (tryb ciemny, Ustawienia → Wygląd i prywatność → Wyższy kontrast) – kilka minut przy zwykłej pracy.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": "raporty-analizy.spec.ts: zrzuty 1280×900 w trybie Jasny i Ciemny (Ustawienia → Wygląd i prywatność) – Pulpit, Operacje (z edytorem), Import, Plan miesiąca, Stałe koszty, Cele, Nadchodzące, Analizy, Raporty, Ustawienia, paleta Ctrl+K, okno szybkiego wpisu (24 zrzuty, obejrzane parami). Spójne: menu boczne, panele z nagłówkiem, jeden zielony akcent, czerwony/pomarańczowy tylko dla kwot ponad plan i ostrzeżeń, bez cieni i gradientów, tryb ciemny czytelny (jasne napisy, przygaszone etykiety nadal czytelne). Usterki: (1) Operacje – znacznik w kolumnie oznaczeń przy zakupie za domownika („domownik · do oddania”) łamie się na dwie linie w niskiej plakietce i jest ucięty u góry i u dołu (tekst nieczytelny) – oba tryby, 1280 px; Badge bez zakazu łamania w wąskiej kolumnie, src/renderer/features/operations/OperationsPage.tsx:398–403. (2) Stałe koszty – w wąskim panelu „Stałe opłaty” ucięte „co 2 miesiąc…”, „Podatek od nieruch…”, „w miesiąca…”, choć obok jest miejsce (drobne). (3) Kolumny listy Operacji przy otwartym edytorze w 1280 px ciasne: Kategoria 53 px („Jedz…”), Konto 37 px („Por…”), Tagi 20 px („T…”) – patrz OKNO-1024. Tryb szybkiego wpisu i paleta bez usterek.",
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/IN.25-operacje-znacznik-domownika-uciety.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "raporty"
+  },
+  {
+    "id": "OKNO-1024",
+    "zrodlo": "postep",
+    "tytul": "Układ okna 1024 px – lista Operacji obok edytora, Sankey",
+    "werdykt": "NIE_DO_SPRAWDZENIA",
+    "jak_sprawdzono": "raporty-analizy.spec.ts, stan „rok”, tryb ciemny, BrowserWindow.setContentSize – window.innerWidth/innerHeight potwierdzone 1280×900 i 1024×768 (DPR 1). Operacje z otwartym edytorem (pierwsza operacja): 1280×900 – lista 590 px szerokości (y 429, wysokość 402 px, ok. 9 wierszy), edytor 399 px; kolumny: Data 76, Godzina 44, Kontrahent 66, Kategoria 53, Konto 37, Notatka 49, Tagi 20, Kwota 100 px – nazwy ucięte („Jedz…”, „Por…”, „Zwrot b…”). 1024×768 – lista 358 px (y 658, wysokość 105 px: filtry łamią się w 5 rzędów, widać 2 wiersze), edytor 391 px; kolumny Kategoria, Konto, Notatka, Tagi mają 0 px (znikają), Kontrahent 40 px („Mo…”), a kolumna kwoty jest ucięta z prawej: „−12,0” zamiast „−12,00”, „−133,0” zamiast „−133,06”, nagłówek „Kwota, z”. Podsumowanie miesiąca – Sankey (listopad 2026): 1280 px – szerokość 950 px, wszystkie nazwy całe („Przychody z pracy”, „Miesiąc”, „Domownicy (ich część zakupów)”, „Poza przychodem i kosztami”, „Do bufora i funduszu awaryjnego”); 1024 px – 694 px, ucięte: „Przychody z pr…”, „M…” (Miesiąc), „Domownicy (ich c…”, „Poza przychodem i…”, „Poza przychodem i kosz…”, „Do bufora i funduszu…”; kwoty całe.",
+    "testy": [
+      "tests/odbior-maszynowy/raporty-analizy.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "decyzja: czy przy oknie 1024 px (ekran laptopa / CI) zmienić układ Operacji z edytorem i podpisy Sankeya – zrzuty docs/odbior-maszynowy/img/1024-operacje-edytor.png, 1024-sankey.png i dla porównania 1280-operacje-edytor.png, 1280-sankey.png.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/1024-operacje-edytor.png",
+      "docs/odbior-maszynowy/img/1024-sankey.png",
+      "docs/odbior-maszynowy/img/1280-operacje-edytor.png",
+      "docs/odbior-maszynowy/img/1280-sankey.png"
+    ],
+    "pytanie_na_pozniej": "Okno 1024 px: lista Operacji obok edytora ma 358 px i 2 widoczne wiersze, cztery kolumny znikają, a kwota jest ucięta („−133,0”). Warianty: (a) poniżej ok. 1200 px edytor jako wysuwany panel nad listą (lista zostaje pełnej szerokości); (b) lista w wąskim układzie: tylko Data, Kontrahent, Kwota, z kwotą nigdy nieuciętą, filtry zwinięte do jednego przycisku; (c) zostaje jak jest. Sankey: (a) środkowe węzły z krótkimi stałymi nazwami i podpisy w dwóch wierszach; (b) zostaje skracanie „…” (T777). Rekomendacja: Operacje (a) albo co najmniej (b) – ucięta kwota to ryzyko pomyłki; Sankey (a) – „M…” nic nie mówi.",
+    "grupa": "raporty"
+  },
+  {
+    "id": "TEL-1",
+    "zrodlo": "postep",
+    "tytul": "iPhone: rozpoznawanie zrzutu ekranu przez capacitor:// (D118 (7)) i pamięć przy dużym zrzucie",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "Chromium 390×844 na zbudowanym out/mobile (tryb e2e) z atrapą OneDrive. Istniejące E2E tests/e2e-mobile/zrzut.spec.ts (2 testy) zielone: zrzut XTB → 6 kart, 2 anulowane niebrane, „Dodaj 4 operacje” zapisane raz mimo dwóch dotknięć, drugi raz „Już w budżecie”, „Cofnij” usuwa paczkę. Nowy tests/odbior-maszynowy/tel-zrzut.spec.ts (TEL-1): zrzut 1266×2844 px (wielkość zrzutu iPhone'a Pro Max, 820 KB) rozpoznany w 1,6–2,2 s, „XTB · 12 operacji, 4 anulowane” (lista powtórzona dwa razy – 12 wierszy), sterta JS strony 9–10 → 12–13 MB (pamięć WebAssembly workera Tesseracta poza tym pomiarem); obraz 1266×9000 – komunikat „Obraz jest za duży (1266 × 9000 px) – najwyżej 8000 px na bok.”, plik 26 MB – „Obraz jest za duży (26 MB) – najwyżej 25 MB.”, oba z „×”; potem zwykły zrzut dalej rozpoznany (6 wierszy) – worker żyje. Pliki workera i słów ładowane z `ocr/` obok index.html (recognize.ts ocrUrl przez document.baseURI) – w Chromium z http://, na iPhonie z capacitor:// tego tu nie widać. Uwaga: pole wyboru wiersza jest systemowo niebieskie (brak accent-color w całym src), nie zielone 6a.",
+    "testy": [
+      "tests/e2e-mobile/zrzut.spec.ts",
+      "tests/odbior-maszynowy/tel-zrzut.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na iPhonie (aplikacja z AltStore, wersja ≥ 1.26.0): 1) zrób zrzut ekranu listy operacji w aplikacji XTB (5–8 pozycji); 2) FI → Więcej → „Dodaj ze zrzutu ekranu” → „Wybierz zrzut ekranu” → wybierz ten zrzut; oczekiwane: pasek postępu, po ≤ 15 s lista kart z datami, nazwami i kwotami zgodnymi z XTB, anulowane niezaznaczone; brak komunikatu „Nie udało się uruchomić rozpoznawania tekstu” (to by znaczyło, że pliki ocr/ nie wczytały się przez capacitor://); 3) „Odrzuć”, potem wybierz zrzut przewijany/długi (Safari → zrzut → „Cała strona” zapisany do Zdjęć, jeśli dostępny) albo 3 zrzuty pod rząd – aplikacja nie może się zamknąć ani przeładować (pamięć); 4) wybierz ponownie pierwszy zrzut i dodaj – „Dodano N operacji z konta Portfel XTB.”, potem „Cofnij”. Razem ok. 10 min.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/TEL-1-duzy-zrzut-chromium.png"
+    ],
+    "pytanie_na_pozniej": "Pola wyboru (checkbox) są w całej aplikacji systemowo niebieskie – w wyglądzie 6a (D116, zielony akcent) to obce. Rekomendacja: jedna reguła `accent-color: var(--accent)` dla input[type=checkbox|radio] (komputer i telefon) – decyzja wyglądu, klasa (c).",
+    "grupa": "tel"
+  },
+  {
+    "id": "TEL-2",
+    "zrodlo": "postep",
+    "tytul": "iPhone: zdjęcia HEIC w imporcie ze zrzutu",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "T808: HEIC bez konwersji – dekoduje przeglądarka (createImageBitmap); iOS przy accept=\"image/*\" zwykle oddaje JPEG. Istniejący zrzut.spec.ts sprawdza fałszywe bajty .HEIC. Nowy tel-zrzut.spec.ts (TEL-2) z PRAWDZIWYM plikiem HEIC (tests/odbior-maszynowy/tel-fixtures/xtb-ciemny.heic – syntetyczna fikstura XTB zakodowana pillow-heif, 422×474, 37 KB, `identify` potwierdza HEIC): pole ma accept=\"image/*\"; Chromium nie dekoduje HEIC → komunikat dosłownie „IMG_2002.HEIC: Nie udało się odczytać obrazu – wybierz zrzut ekranu w formacie PNG albo JPG. Zdjęcie w formacie HEIC – zrób zrzut ekranu (iPhone zapisuje go jako PNG) albo wybierz zdjęcie w JPG.” z „×”; po zamknięciu zwykły PNG rozpoznany (6 wierszy). Czy WebKit na iOS dekoduje HEIC sam (i czy rozpoznanie wtedy działa), tu nie do sprawdzenia – brak WebKit w kontenerze.",
+    "testy": [
+      "tests/e2e-mobile/zrzut.spec.ts",
+      "tests/odbior-maszynowy/tel-zrzut.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na iPhonie: zrób aparatem zdjęcie ekranu komputera z listą operacji (Ustawienia → Aparat → Formaty = „Wysoka wydajność”, czyli HEIC); FI → Więcej → „Dodaj ze zrzutu ekranu” → wybierz to zdjęcie. Oczekiwane: albo lista kart (iOS oddał JPEG / WebKit odczytał HEIC), albo komunikat o HEIC jak wyżej z „×” – nigdy biały ekran, zawieszony pasek postępu ani zamknięcie aplikacji. Zapisz, który wariant wystąpił. Ok. 5 min.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/TEL-2-heic-komunikat-chromium.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TEL-3",
+    "zrodlo": "postep",
+    "tytul": "iPhone: wyszukiwanie journal.json ICTTJ na OneDrive (Graph search, parentReference.path, $select z cTag) – Z-2 i Q14",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "Unit tests/mobile/ictj-find, ictj-phone, ictj-copy, ictj-boundary (+ keyboard/auth/table – razem 9 plików, 122 testy) zielone na atrapie FakeDrive (wyszukiwanie bez miejsc jak OneDrive, opóźniony indeks, nieaktualne trafienia, 403/404/423 pomijane, granica: zero zapisów w folderze ICTTJ). E2E tests/e2e-mobile/phone-dok.spec.ts (2 testy) zielone: folder ICTTJ znaleziony sam, wypłata z podziałem, w folderze ICTTJ nic. Nowy skrypt kontrolny na PRAWDZIWY OneDrive tests/odbior-maszynowy/tel-graph-sprawdz.mjs (tylko odczyt, kod urządzenia, Files.Read; pyta Graph dokładnie tak jak find.ts/copy.ts/graph.ts: search(q='journal.json'), item(parentId) → parentReference.path → miejsce i głębokość ≤ 2, root:/ścieżka, items/{id}:/journal.json, children z $select=id,name,size,cTag,eTag,file,folder, payouts/ i forecasts/, zapasowy przegląd folderów, folder FI). Próba na sucho tests/odbior-maszynowy/tel-graph-sucho.spec.ts z folderem ICTTJ w „Trading/Journal” (D122): 13 OK, 0 BŁĄD – „telefon znalazłby folder ICTTJ wyszukiwaniem (głębokość ≤ 2) – Trading/Journal”, przegląd folderów też go znajduje (Journal pasuje do /ict|trad|journal|dziennik/). Atrapa jest „zbyt grzeczna” (RD T4373) – prawdziwe zachowanie Graph zostaje dla użytkownika.",
+    "testy": [
+      "tests/mobile/ictj-find.test.ts",
+      "tests/mobile/ictj-phone.test.ts",
+      "tests/mobile/ictj-copy.test.ts",
+      "tests/mobile/ictj-boundary.test.ts",
+      "tests/e2e-mobile/phone-dok.spec.ts",
+      "tests/odbior-maszynowy/tel-graph-sprawdz.mjs",
+      "tests/odbior-maszynowy/tel-graph-sucho.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Z-2 (Windows, ok. 10 min): 1) Entra → rejestracja aplikacji FI → Uwierzytelnianie → „Zezwalaj na przepływy klienta publicznego” = Tak; 2) w repo: `node tests/odbior-maszynowy/tel-graph-sprawdz.mjs <client-id> FinancialIntel` (Node z .tools na PATH), zaloguj się kodem z ekranu w przeglądarce kontem OneDrive; 3) oczekiwane „Wynik: N OK, 0 BŁĄD” i miejsce „Trading/Journal”; wydruk (bez kodu logowania) wklej do docs/iphone.md albo przekaż sesji; 4) wyłącz z powrotem przepływy klienta publicznego. Q14 (iPhone, ok. 5 min): FI → Pulpit/Telefon – panel dokowania pokazuje folder „Trading/Journal” znaleziony sam (bez wpisywania); jeśli w ICTTJ jest wypłata – dokowanie pokazuje ją z podziałem. Razem ok. 15 min.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TEL-4",
+    "zrodlo": "postep",
+    "tytul": "iPhone: tabele YearPlan (Plan roku) i Payoff (Plan spłaty pożyczek)",
+    "werdykt": "NIE_PRZECHODZI",
+    "jak_sprawdzono": "Istniejące E2E phone-yearplan.spec.ts („»” obok pola, kopiowanie z „Cofnij”) i phone-payoff.spec.ts (nadpłata, oprocentowanie na OneDrive, tabele w szerokości ekranu) zielone; unit table-edges.test.ts zielony. Nowy tests/odbior-maszynowy/tel-tabele.spec.ts – 390×844, skala 1, jasny i ciemny, 2 pożyczki, nadpłata 300 zł: reguła tabel działa – każda tabela overflow-x:auto, przewija się sama (scrollWidth > clientWidth), data-more=\"right\", po przewinięciu do końca \"left\", pierwsza kolumna sticky, prawa krawędź 357 px, strona 390 px (bez przewijania strony w bok), main bez nadmiaru. Obejrzane zrzuty: BŁĄD – w Planie roku każda kwota ≥ 1 000 zł jest ucięta w polu: „4 000,0” zamiast „4 000,00” (pomiar: 12 pól year-cell-input, scrollWidth 71 > clientWidth 62, oba tryby, dwa przebiegi); w Planie spłaty pole oprocentowania „24,0” zamiast „24,00” (46 > 36). Przyczyna w kodzie: telefon wymusza 16 px w polach (phone.css – iOS powiększa mniejsze), a kolumna ma min-w-[72px] (YearPlan) / w-[58px] (Payoff) liczone pod 13 px. Reszta czytelna; nagłówki porównania w Planie spłaty łamią się na 2–3 linie („Nadpłata najpierw: Kredyt na laptop”) – do oceny.",
+    "testy": [
+      "tests/e2e-mobile/phone-yearplan.spec.ts",
+      "tests/e2e-mobile/phone-payoff.spec.ts",
+      "tests/mobile/table-edges.test.ts",
+      "tests/odbior-maszynowy/tel-tabele.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Po poprawce – na iPhonie (WebKit, ok. 5 min): Plan → „Rok” → następny rok: kwoty pensji i kopert w polach widoczne w całości, tabela przesuwa się palcem w bok z przyciemnioną krawędzią, pierwsza kolumna stoi; Więcej → Nadchodzące → „Plan spłaty pożyczek”: wpisz nadpłatę, przesuń tabelę pożyczek do kolumny „% rocznie” – oprocentowanie widoczne w całości; strona nigdy nie przesuwa się w bok.",
+    "minuty_uzytkownika": 5,
+    "blad": {
+      "kroki": "Telefon (out/mobile, 390×844, Chromium), budżet z pensją 4 000 zł w planie miesiąca: Plan → „Rok” → następny rok; albo Więcej → Nadchodzące → Plan spłaty pożyczek z pożyczką 24 %, przewiń tabelę pożyczek w prawo. `npx playwright test -c tests/odbior-maszynowy/tel-playwright.config.ts tel-tabele.spec.ts` (log „pola z uciętą kwotą”).",
+      "oczekiwane": "Kwota w polu widoczna w całości („4 000,00”, „24,00”) – phone.css: „amounts never break”.",
+      "faktyczne": "„4 000,0” i „24,0” – tekst pola szerszy od pola (71 > 62 px, 46 > 36 px); dotyczy każdej kwoty ≥ 1 000 zł w Planie roku.",
+      "plik_linia": "src/renderer/features/month/YearPlan.tsx:117 (min-w-[72px] przy 16 px z src/mobile/phone.css:152-153); src/renderer/features/radar/Payoff.tsx:196 (w-[58px])"
+    },
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/TEL-4-plan-roku-uciete-kwoty.png",
+      "docs/odbior-maszynowy/img/TEL-4-plan-splaty-uciete-oprocentowanie.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TEL-5",
+    "zrodlo": "postep",
+    "tytul": "iPhone: klawiatura (Capacitor Keyboard) i pęk kluczy (Keychain, logowanie MSAL/Graph)",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "E2E phone-klawiatura.spec.ts (3 testy, zielone): szybki wpis kończy się na górnej krawędzi klawiatury (visualViewport krótszy o 336 px jako zastępstwo), kwota i „Zapisz” widoczne, po zejściu klawiatury arkusz do dołu; Plan miesiąca – pole z kursorem przewinięte nad klawiaturę; „Rozmiar tekstu” 130 % zostaje po starcie. Unit keyboard-inset.test.ts (zdarzenia wtyczki Keyboard), platform-native.test.ts, phone-auth-storage.test.ts (26 przypadków: token w pęku, nie w Preferences; przeniesienie logowania sprzed 1.22.0; pęk po usuniętej instalacji → wylogowany; odmowy zapisu/usunięcia pęku; przerwane wylogowanie nigdy nie przywraca starszego tokenu), auth.test.ts – zielone. Prawdziwej wtyczki Keyboard, Keychain iOS i logowania PKCE financialintel://auth przez Microsoft tu nie ma.",
+    "testy": [
+      "tests/e2e-mobile/phone-klawiatura.spec.ts",
+      "tests/mobile/keyboard-inset.test.ts",
+      "tests/mobile/platform-native.test.ts",
+      "tests/mobile/phone-auth-storage.test.ts",
+      "tests/mobile/auth.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na iPhonie (ok. 10 min): 1) „+” (szybki wpis) – stuknij kwotę: arkusz podnosi się nad klawiaturę, kwota i „Zapisz” widoczne; schowaj klawiaturę – arkusz wraca na dół; 2) Plan → koperta na dole listy – pole z kursorem nie chowa się pod klawiaturą; 3) zamknij aplikację z przełącznika i otwórz – nadal zalogowana, bez ponownego logowania Microsoft; 4) Ustawienia → Wyloguj → zamknij i otwórz – wylogowana; zaloguj ponownie (strona Microsoft, powrót do aplikacji) – folder FI podłącza się; 5) usuń aplikację, zainstaluj z AltStore ponownie – startuje wylogowana (pęk nie przywraca starego logowania).",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-19",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "OneDrive na dwóch prawdziwych komputerach – konflikt i scalanie trójstronne na żywo",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "vitest: tests/unit/merge.test.ts (scalanie trzech wersji: zmiany w różnych polach łączą się bez pytania, to samo pole – konflikt z wyborem per pole, listy po id, bez wersji bazowej, pola techniczne), tests/fs/n5-ap27-conflict-fresh.test.ts („Scal…” / „Zachowaj tę wersję” przy kopii zmienionej w trakcie – odmowa, nic nie ginie), tests/fs/g2-discard-copy.test.ts (kopia z telefonu, „Usuń kopię” do Kosza z historią), tests/fs/datastore.test.ts – zielone (w jednym przebiegu 10 plików, 131 testów). Wzór laboratorium Windows tests/audyt/da-d-konflikty.spec.ts (DA.26–DA.31) obejmuje kopie konfliktu podrzucane ręcznie. Prawdziwego klienta OneDrive (nazwa kopii „-LAPTOP”, czas synchronizacji) tu nie ma.",
+    "testy": [
+      "tests/unit/merge.test.ts",
+      "tests/fs/n5-ap27-conflict-fresh.test.ts",
+      "tests/fs/g2-discard-copy.test.ts",
+      "tests/fs/datastore.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Dwa komputery z FI na tym samym folderze OneDrive: na B wyłącz Wi-Fi; na A zmień kwotę operacji X, na B zmień notatkę tej samej operacji (i na obu tę samą kopertę na różne kwoty); włącz Wi-Fi na B, poczekaj na synchronizację OneDrive (1–3 min). Oczekiwane: Synchronizacja pokazuje kopię konfliktu; „Scal…” łączy kwotę i notatkę bez pytania, o kopertę pyta; po scaleniu kopia znika, historia ma obie wersje. Ok. 20 min.",
+    "minuty_uzytkownika": 20,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-20",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "Prawdziwy CSV z mBanku – kodowanie Windows-1250 i rozpoznanie",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "vitest tests/unit/mbank.test.ts zielony – „kodowanie: UTF-8 z BOM, UTF-8 bez BOM, Windows-1250 (starsze eksporty)” („Żabka Łódź” z bajtów 0xAF/0xA3/0xF3/0x9F), rozpoznanie listy operacji i historii rachunku na syntetycznych plikach; E2E importu (tests/e2e/import*.spec.ts) należą do grup z Electronem – tu nie uruchamiane. Prawdziwy plik z banku (nagłówki, układ kolumn bieżącej wersji mBanku) tylko u użytkownika (dane osobiste – nie do repo).",
+    "testy": [
+      "tests/unit/mbank.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: pobierz z mBanku „Lista operacji” i „Historia rachunku” (CSV) za ostatni miesiąc i za inny okres; Import → wskaż plik. Sprawdź: rodzaj pliku rozpoznany sam, polskie litery w 5 nazwach kontrahentów poprawne, 3 losowe daty i kwoty zgodne z bankiem, ponowny import – „nic nowego”. Ok. 10 min.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-21",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "Prawdziwy folder ICTTJ i prawdziwa wypłata – pule, zwrot do masy",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "vitest tests/fs/ictj.test.ts (wypłaty i zwroty w groszach, zepsuty plik = ostrzeżenie, podpowiedź folderu z config.json ICTTJ, obserwacja nowej wypłaty bez restartu, nieznana pula, B71–B73), tests/fs/ictj-boundary.test.ts (zero zapisów w ICTTJ), tests/unit/dock.test.ts, n5-ap26-dock.test.ts, ictj-game-goals.test.ts, surplus-split.test.ts – zielone (59 + część ze 131 testów). Telefon: phone-dok.spec.ts zielony. Prawdziwy folder ICTTJ użytkownika (Trading/Journal, D122) i prawdziwa wypłata – tylko u niego.",
+    "testy": [
+      "tests/fs/ictj.test.ts",
+      "tests/fs/ictj-boundary.test.ts",
+      "tests/unit/dock.test.ts",
+      "tests/unit/n5-ap26-dock.test.ts",
+      "tests/unit/ictj-game-goals.test.ts",
+      "tests/unit/surplus-split.test.ts",
+      "tests/e2e-mobile/phone-dok.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows przy najbliższej prawdziwej wypłacie z XTB: FI bez wskazywania folderu pokazuje ICTTJ (Ustawienia → ICT Trade Journal – ścieżka Trading/Journal); dokowanie pokazuje kwoty pul (zwykła, Cele, Podatek) jak w ICTTJ; zwrot do masy (jeśli był) zauważony; w folderze ICTTJ nic nie zmienione (data modyfikacji plików). Ok. 10 min przy wypłacie (zdarzenie raz na kilka tygodni).",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-22",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "Dźwięki – każde zdarzenie i głośność",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "D113 usunął dźwięki gry (awans – SOUND_LABEL „Awans (wyłączony)”, src/shared/machine.ts:15); zostały: Wpis operacji, Podział wpływu z XTB, Alert, Miesiąc zamknięty na plus (WebAudio, src/renderer/lib/sounds.ts). Brak testów jednostkowych/E2E na dźwięki (grep playSound w tests – nic); prawdziwy dźwięk tylko na komputerze.",
+    "testy": [],
+    "zostaje_dla_uzytkownika": "Na Windows z głośnikami: zapisz operację (krótki dźwięk), wywołaj alert (koperta przekroczona), podział wpływu z XTB, zamknięcie miesiąca na plus; Ustawienia → wyłącz dźwięk jednego zdarzenia – cisza; suwak głośności; Windows wyciszony – cisza; w ciszy nocnej (23–5) nic nie gra; nie ma dźwięku awansu. Ok. 10 min.",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-23",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "Odsłuch odprawy polskim głosem (MO.17 / RY.4)",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Kod nadal ma odczyt głosem z wykrywaniem polskiego głosu systemu (speechSynthesis, src/renderer/features/bridge/BridgePage.tsx:231-263, T7); w Xvfb nie ma głosów systemu ani dźwięku – nic istotnego do sprawdzenia tutaj, testów brak.",
+    "testy": [],
+    "zostaje_dla_uzytkownika": "Na Windows: Pulpit → odczyt podsumowania głosem; jeśli brak polskiego głosu, aplikacja to mówi – zainstaluj (Ustawienia Windows → Czas i język → Mowa → Dodaj głosy → polski), uruchom ponownie FI i odsłuchaj; zapisz nazwę głosu. Ok. 10 min (z instalacją głosu).",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-24",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "Otwarcie eksportu w Excelu na komputerze użytkownika (RE.9)",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "vitest tests/unit/export.test.ts i export-ap29.test.ts zielone: CSV dla polskiego Excela – „;” między komórkami, BOM (src/shared/export/budget.ts:29), kwoty „-12,50”, ochrona przed formułami („'=HYPERLINK…”), cudzysłowy przy średniku, nagłówki po polsku. Excela w kontenerze nie ma.",
+    "testy": [
+      "tests/unit/export.test.ts",
+      "tests/unit/export-ap29.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Na Windows: Raporty → eksport operacji (CSV) → otwórz dwuklikiem w Excelu: kolumny rozdzielone (nie jedna kolumna), polskie litery dobre, kwoty jako liczby (suma działa). Jeśli wszystko w jednej kolumnie – zapisz „Separator listy” (Panel sterowania → Region → Ustawienia dodatkowe) i wersję Excela. Ok. 5 min.",
+    "minuty_uzytkownika": 5,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-25",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "Wygląd i ton – zrzuty „DO OCENY” z C:\\FI-audyt\\zrzuty",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "Zrzuty z audytu 1.15.4 pokazują wygląd sprzed D113 (bez metafor gry – ekrany Dowództwo, awansu, „Wywiad”, „debriefing” usunięte lub przemianowane), D116 (wygląd 6a) i D117 (bez języka ICT) z 1.25.0 – są nieaktualne.",
+    "testy": [],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Nowe zrzuty ekranów w wyglądzie 6a robi grupa `raporty` odbioru maszynowego; z telefonu w tej grupie obejrzane: „Dodaj ze zrzutu ekranu” (lista, komunikat HEIC), Plan roku i Plan spłaty w 390×844 jasny/ciemny – czytelne poza uciętymi kwotami (TEL-4) i niebieskimi polami wyboru (pytanie w TEL-1). Ocena gustu (SW.36 – liczba klawiszy szybkiego wpisu) przechodzi na nowe zrzuty grupy `raporty`.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  },
+  {
+    "id": "TY2-26",
+    "zrodlo": "ty-sekcja-2",
+    "tytul": "„Czy aplikacja otwiera się z przyjemnością” – tydzień codziennego użycia",
+    "werdykt": "TYLKO_WINDOWS_LUB_IPHONE",
+    "jak_sprawdzono": "Kryterium sukcesu ze specyfikacji – ocena z używania, maszyna jej nie da.",
+    "testy": [],
+    "zostaje_dla_uzytkownika": "Przez 7 dni codziennie otwórz FI (komputer lub iPhone) na swoim budżecie i zapisz jedno zdanie: co cieszyło, co irytowało, czego nie dało się zrobić szybko. Ok. 2 min dziennie (razem ok. 15 min w tygodniu).",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "tel"
+  }
+]
