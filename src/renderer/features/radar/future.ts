@@ -33,7 +33,7 @@ const zl = (g: number) => `${plnText(g)} zł`
 type Parts = Pick<RecordMaps, 'scheduled' | 'transactions' | 'containers' | 'months'>
 let memo: { fleet: FleetState; parts: Parts; accounts: Settings['accounts']; cargo: readonly CargoStatus[]; days: ReadonlyMap<string, number>; planned: Planned; returns: readonly AwaitedReturn[]; hidden: boolean; out: Future } | null = null
 
-/** The dues a payment written ahead pays (T398): container → due months. */
+/** The dues ahead no longer to pay (`plannedDues` – written ahead, T398, or paid early, RAP-1): container → due months. */
 type Planned = ReadonlyMap<string, ReadonlySet<string>>
 
 function futureOf(fleet: FleetState | null, parts: Parts, accounts: Settings['accounts'] | undefined, cargo: readonly CargoStatus[], days: ReadonlyMap<string, number>, planned: Planned, returns: readonly AwaitedReturn[], hidden: boolean): Future {
@@ -57,7 +57,8 @@ function futureOf(fleet: FleetState | null, parts: Parts, accounts: Settings['ac
     cargo,
     // The fees ahead on the day of their history (T376) – as the briefing and Ładownia have them.
     payDays: days,
-    // A due a payment written ahead pays (T398): that payment's – counted once, on its day, by the balances ahead.
+    // A due a payment written ahead pays (T398): that payment's – counted once, on its day, by the balances ahead; one paid
+    // early already (RAP-1) – never again.
     planned,
     scheduled: buoys,
     // The returns on the way (F34): expected money, never counted in the balances ahead.

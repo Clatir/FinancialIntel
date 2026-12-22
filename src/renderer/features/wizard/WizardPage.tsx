@@ -6,7 +6,7 @@ import { amountIn, assumedCostsOf, startMonthSpentOf } from '@shared/calc/fleet'
 import { byPriority } from '@shared/calc/goals'
 import { sum } from '@shared/calc/operations'
 import { costsByMonth, firstFullMonth, fullMonthsBefore, monthlyShare, payeeKey, proposeEnvelopes, proposeSalary, recurringPayments } from '@shared/calc/plan'
-import { fitEnvelopes, shieldsMinimum, startEffect, startMoney, startPaidDays, startSplit, startTankItems, startTanks, startTargets } from '@shared/calc/start'
+import { fitEnvelopes, shieldsMinimum, startAccountIds, startEffect, startMoney, startPaidDays, startSplit, startTankItems, startTanks, startTargets } from '@shared/calc/start'
 import { countLabel, plural, salariesText } from '@shared/format'
 import { envelopeKind, type Goal, type Orders } from '@shared/schema'
 import { api } from '../../lib/api'
@@ -50,7 +50,8 @@ export function WizardPage() {
   const saveError = useData((s) => s.save.error)
   const transactions = useRecordList('transactions')
   const containers = useRecordList('containers')
-  const accounts = useAccounts().filter((a) => !a.archived)
+  const allAccounts = useAccounts()
+  const accounts = allAccounts.filter((a) => !a.archived)
   const balanceRecords = useRecordList('balances')
   const openings = useMemo(() => new Set(balanceRecords.filter((b) => b.kind === 'opening').map((b) => b.accountId)), [balanceRecords])
   const goalRecords = useRecordList('goals')
@@ -70,12 +71,12 @@ export function WizardPage() {
   const proposals = useMemo(() => recurringPayments(transactions, month, containers, history), [transactions, month, containers, history])
   const chosen = useMemo(() => Object.values(w.cargo), [w.cargo])
   // T45: what this month spent before the start came out of its salary already – a periodic fee's payment is its
-  // tank's, never the salary's (N9): of a container now, or of a proposal chosen (its payments get linked at the start).
+  // tank's, never the salary's (N9): of a container now (the operation's link or its line's, in the fee's life – E1-2),
+  // or of a proposal chosen (its payments get linked at the start).
   const spentThisMonth = useMemo(() => {
-    const periodic = new Set(containers.filter((c) => c.cycleMonths > 1).map((c) => c.id))
     const chosenKeys = new Set(chosen.filter((p) => p.cycleMonths > 1).map((p) => p.key))
     // The engine's rule (B126): the start is today; the chosen proposals' payments get linked to their containers.
-    return startMonthSpentOf(transactions, today, (t) => (!!t.containerId && periodic.has(t.containerId)) || chosenKeys.has(payeeKey(t)))
+    return startMonthSpentOf(transactions, today, containers, (t) => chosenKeys.has(payeeKey(t)))
   }, [transactions, month, today, containers, chosen])
   // The payments of each periodic fee before the start, as the engine and Ładownia will count them (AP-5, T345, T393 –
   // one rule, `paymentsIndex`): a container's linked payments, a chosen proposal's of its payee from the 1st of the month
@@ -106,14 +107,9 @@ export function WizardPage() {
   // An account with its opening balance and the field left empty (B8): what the engine will take at the start – the
   // opening and the operations up to yesterday.
   const fromOpening = (id: string) => balanceAt(id, addDays(today, -1), transactions, balanceRecords)
-  // The money at the start of today (R-4, T51): a balance typed „now” less today's operations – what the engine splits.
-  const total = startMoney(
-    accounts.map((a) => a.id),
-    w.balances,
-    today,
-    transactions,
-    balanceRecords
-  )
+  // The money at the start of today (R-4, T51): a balance typed „now” less today's operations – what the engine splits;
+  // the accounts „Uruchom budżet” writes the openings of (an archived one too, an empty cash field 0 zł – WAR-2).
+  const total = startMoney(startAccountIds(allAccounts, w.balances), w.balances, today, transactions, balanceRecords)
   const proposedSplit = startSplit(total, targets, goals)
   const hull = Math.min(Math.max(0, w.hull ?? proposedSplit.hull), Math.max(0, total))
   const goalsSplit = Object.fromEntries(goals.map((g) => [g.id, Math.max(0, w.goals?.[g.id] ?? proposedSplit.goals[g.id] ?? 0)]))

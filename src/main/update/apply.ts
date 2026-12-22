@@ -19,9 +19,12 @@ import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-/** Single-quoted PowerShell literal (no expansion; a quote is escaped by doubling it). */
+/**
+ * Single-quoted PowerShell literal (no expansion; a quote is escaped by doubling it). PowerShell reads the typographic
+ * U+2018–U+201B as that quote too – a path with „’” would end the literal early.
+ */
 export function psLiteral(text: string): string {
-  return `'${text.replace(/'/g, "''")}'`
+  return `'${text.replace(/['\u2018-\u201B]/g, '$&$&')}'`
 }
 
 /** -EncodedCommand payload: base64 of UTF-16LE, immune to command-line quoting and code pages. */

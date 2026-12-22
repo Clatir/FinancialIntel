@@ -38,6 +38,9 @@ paths:
   obie różnie albo baza nieznana – `theirs`. **Pułapka:** kolejność nigdy nie jest konfliktem do wyboru – „Scal…” bez bazy
   bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
+  Wersja z historii też (`putVersion` / `putSettings` – `inThisFormat`: nowsza odmawia, starsza migrowana; FOL-4).
+- Nadpisanie bez wersji w historii (B112, FOL-1): „Zachowaj kopię” / „Scal” przy czytelnym oryginale, przywrócenie wersji
+  i nadpisanie drugiego pliku tego id (`keepDuplicate`) odmawiają (`notKeptText`), nic nie zapisane; zwykły zapis – nie.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
   budżet już działa – `running`, nic nie zapisane, a start z drugiego komputera zamyka kreator ze słowem; `fi.json` z
@@ -138,9 +141,12 @@ paths:
 - Widoki magazynu przyrostowe (`FileMap`) – testy porównują je z pełną przebudową (`FI_VERIFY_VIEWS`).
 - Folder ICTTJ nigdy nie jest folderem danych ani folderem kopii FI – także folder w nim i folder z `fi.json` obok
   dziennika ICTTJ (T627): `ictjJournalOver` (`main/ictj/boundary.ts` – sam folder i foldery nad nim; rodzic, którego nie
-  da się sprawdzić, nie jest ICTTJ – B120) w `openFolder` (też podfolder `FinancialIntel`), `repairSettings` i folderze
-  kopii; komunikat `ictjFolderText` ze ścieżką dziennika. Dziennik po treści, nie po nazwie (T628 – `ictj.md`);
-  `inspect` daje 'ictj' tylko bez `fi.json` (dane FI obok dziennika to dla odczytu 'data' – odmawia otwieranie).
+  da się sprawdzić, nie jest ICTTJ – B120; sam folder, którego dziennika nie da się sprawdzić (EBUSY, UNKNOWN) – nic nie
+  zapisane, odmowa jako 'unavailable' z `dir` i `remembered` (`ictjRefusal`: ekran folderu ponawia sam, także folder z
+  `fi.json`), w folderze nieczytelnym – jego własna odmowa) w `openFolder` (też podfolder `FinancialIntel` –
+  `ictjJournalAt`), `repairSettings` i folderze kopii; komunikat `ictjRefusalText` ze ścieżką dziennika. Dziennik po treści,
+  nie po nazwie (T628 – `ictj.md`); `inspect` daje 'ictj' tylko bez `fi.json` (dane FI obok dziennika to dla odczytu
+  'data' – odmawia otwieranie), dziennik nie do sprawdzenia – 'unavailable'.
 - Nowa kolekcja: układ w `paths.ts` (`COLLECTIONS` / `LAYOUTS`), `records.ts`, wpis w migracjach, etykiety w
   Synchronizacji, historii i odzyskaniu z kopii.
 - Pola addytywne bez podbijania `SCHEMA_VERSION`; zmiana nieaddytywna: `SCHEMA_VERSION` + krok w `migrations/` + test.

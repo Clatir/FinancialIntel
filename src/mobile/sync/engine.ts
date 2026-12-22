@@ -626,16 +626,28 @@ export class SyncEngine {
     for (const id of folderDeletes) this.folders.delete(id)
     this.paths = new Map()
 
-    const moves: Array<[string, string]> = []
+    // The files of a folder renamed or moved (`folderMoves` – with the folder's path before, `by`) and the files moved themselves
+    // (`fileMoves`) – apart (TSY-1).
+    const folderMoves: Array<{ from: string; to: string; by: string }> = []
+    const fileMoves: Array<[string, string]> = []
     for (const [id, old] of before) {
       if (!old || deletedFolders.includes(id)) continue
       const now = this.folderPath(id)
       if (now == null || now === old) continue
-      for (const rel of this.byId.values()) if (rel.startsWith(`${old}/`)) moves.push([rel, `${now}${rel.slice(old.length)}`])
+      for (const rel of this.byId.values()) if (rel.startsWith(`${old}/`)) folderMoves.push({ from: rel, to: `${now}${rel.slice(old.length)}`, by: old })
     }
 
+    // Under a folder removed (`removals` – with the deepest removed folder's path before, `under`), and the items removed there
+    // themselves – in the delta or missing from the whole list (`gone`), all by the paths from before the moves.
     const removals = new Set<string>()
-    for (const prefix of removedPrefixes) for (const rel of this.byId.values()) if (rel.startsWith(`${prefix}/`)) removals.add(rel)
+    const under = new Map<string, string>()
+    const gone = new Set<string>()
+    for (const prefix of removedPrefixes)
+      for (const rel of this.byId.values())
+        if (rel.startsWith(`${prefix}/`)) {
+          removals.add(rel)
+          if (prefix.length > (under.get(rel)?.length ?? -1)) under.set(rel, prefix)
+        }
     const downloads: Array<{ item: DriveItem; rel: string }> = []
     const metaOnly: Array<{ rel: string; meta: RemoteMeta }> = []
     const seen = new Set<string>()
@@ -646,7 +658,7 @@ export class SyncEngine {
       if (it.deleted) {
         removedIds.add(it.id)
         const rel = this.byId.get(it.id)
-        if (rel) removals.add(rel)
+        if (rel) gone.add(rel)
         continue
       }
       if (!it.file) continue
@@ -654,7 +666,7 @@ export class SyncEngine {
       if (rel == null) continue
       seen.add(it.id)
       const prev = this.byId.get(it.id)
-      if (prev && prev !== rel) moves.push([prev, rel])
+      if (prev && prev !== rel) fileMoves.push([prev, rel])
       if (!mirrored(rel)) continue
       const e = this.d.vfs.get(absOf(rel))
       if (e?.meta && e.meta.id === it.id && sameVersion(e.meta, it)) {
@@ -667,7 +679,7 @@ export class SyncEngine {
     if (full)
       for (const e of this.d.vfs.entriesUnder(MIRROR)) {
         const rel = relOf(e.path)
-        if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) removals.add(rel)
+        if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) gone.add(rel)
       }
 
     // The files OneDrive refused to give before: asked for again (the delta brings them only when they change).
@@ -694,6 +706,23 @@ export class SyncEngine {
       downloads.push({ item: it, rel })
       incoming.add(rel)
     }
+    // The moves in one go, by their source (TSY-1): of a file's folders the deepest one moved says where it goes (its path now
+    // holds the renamed ones above it); a file's own move in this delta goes over its folders' (a file moved out of a renamed
+    // folder – never a twin left under the folder's new name).
+    const folderTo = new Map<string, { to: string; by: string }>()
+    for (const m of folderMoves) if (m.by.length > (folderTo.get(m.from)?.by.length ?? -1)) folderTo.set(m.from, m)
+    const moveTo = new Map<string, string>([...[...folderTo].map(([from, m]): [string, string] => [from, m.to]), ...fileMoves])
+    // A removal goes where the moves leave the file (a file removed in a renamed folder, or under a removed folder whose parent
+    // was renamed, never stays under the new name) – but a file that left the removed folder lives on: moved by itself, or
+    // carried out by a folder from inside the removed one (A/B moved to C/B and A removed – the file stays in C/B).
+    for (const [from] of fileMoves) removals.delete(from)
+    for (const rel of [...removals]) {
+      const m = folderTo.get(rel)
+      if (!m) continue
+      removals.delete(rel)
+      if (m.by.length <= (under.get(rel)?.length ?? -1)) removals.add(m.to)
+    }
+    for (const rel of gone) removals.add(folderTo.get(rel)?.to ?? rel)
     // A file replaced on OneDrive by a new item of the name: the old one stays until the new one's content is here (a record
     // never gone in between; a new one OneDrive refuses to give leaves the old one meanwhile).
     const replaced = new Set([...removals].filter((rel) => incoming.has(rel)))
@@ -701,7 +730,7 @@ export class SyncEngine {
 
     const changed: string[] = []
     const copies: string[] = []
-    const moved = moves.filter(([a, b]) => a !== b)
+    const moved = [...moveTo].filter(([a, b]) => a !== b)
     if (moved.length || metaOnly.length)
       await this.write(
         moved.flatMap(([a, b]) => [a, b]),

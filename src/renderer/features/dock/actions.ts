@@ -64,8 +64,25 @@ export function dockingOf(d: Delivery, tx: Transaction, split: SplitDraft | null
   })
 }
 
+/**
+ * Why a delivery is never split (DOK-3 – the window opened from a notification of before): one before the budget's start or
+ * its account's opening balance, with its operation or without, and a skipped entry without one dated where Portfel XTB
+ * counts nothing – its money is in that balance; null – it may be.
+ */
+export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted'>): string | null {
+  const why = d.state === 'before-start' ? (d.opening ? 'opening' : 'start') : d.state === 'skipped' && !d.transaction ? d.walletUncounted : undefined
+  if (!why) return null
+  return why === 'opening' ? 'Ten wpis jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.' : 'Ten wpis jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'
+}
+
 export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
   if (!canWrite()) return false
+  // Before the start or its account's opening balance (DOK-3): never a split of money in that balance.
+  const refused = splitRefusal(d)
+  if (refused) {
+    toast(refused, 'error', 6000)
+    return false
+  }
   // A docked delivery whose operation is not here (not synced yet, deleted): never a second operation for it.
   if (!d.transaction && d.state === 'docked') {
     toast('Operacji tego podziału nie ma w folderze (może jeszcze się synchronizuje) – podział zostaje bez zmian.', 'error', 6000)

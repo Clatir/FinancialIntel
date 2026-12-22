@@ -3,7 +3,8 @@
  * - only a purchase (an expense, money out) marked „czekam na zwrot” awaits; money coming in never does (T289);
  * - money back of the same brand – an income or an expense of a positive amount (goods returned) – of the awaited amount
  *   ±10%, on the purchase's day or later, closes it; one money back – one purchase (T289);
- * - a purchase without its money takes any such money nobody took (the earliest purchase first – T289);
+ * - a purchase without its money takes any such money nobody took (the earliest purchase first – T289); one closed by
+ *   hand awaits nothing – the open ones pair as if it were not there, it takes only money no open purchase takes (E2-6);
  * - closed by hand → „closed”, past its day → „late”, else „waiting”; days in whole numbers;
  * - the order of the records never matters (silnik.md), whole grosze only.
  */
@@ -61,6 +62,15 @@ function build(specs: readonly Spec[]): Transaction[] {
 
 const listArb = fc.array(specArb, { minLength: 1, maxLength: 16 }).map(build)
 const todayArb = fc.nat(50).map(dayOf)
+/**
+ * Ties of W-H2 beside closed purchases (przegląd R1 of E2-6): one brand, awaited amounts whose ±10% overlap the money
+ * backs' – 95 zł and 105 zł are as close to 100 zł, 90 zł takes only the first, 110 zł only the second.
+ */
+const tieSpecArb: fc.Arbitrary<Spec> = fc.oneof(
+  fc.record({ k: fc.constant('purchase' as const), brand: fc.constant(0), amount: fc.constantFrom(9_000, 10_000, 11_000), awaited: fc.constant(null), day: fc.nat(10), until: fc.nat(20), closed: fc.boolean() }),
+  fc.record({ k: fc.constant('back' as const), brand: fc.constant(0), amount: fc.constantFrom(9_500, 10_500), day: fc.nat(15), income: fc.boolean() })
+)
+const tieListArb = fc.array(tieSpecArb, { minLength: 5, maxLength: 9 }).map(build)
 
 /** A money back fits a purchase (T289): the same brand, money in of an income or an expense, ±10%, its day or later. */
 const fits = (b: Transaction, t: Transaction): boolean =>
@@ -113,6 +123,28 @@ describe('zwroty w drodze – własności (F34, T289)', () => {
         const out = awaitedReturns(txs, today)
         const used = new Set(out.flatMap((r) => (r.refund ? [r.refund.id] : [])))
         for (const r of out) if (!r.refund) for (const b of txs) if (fits(b, r.tx)) expect(used.has(b.id), `${r.tx.id}: ${b.id} wolny`).toBe(true)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('zamknięty ręcznie nie zabiera pieniędzy otwartemu: przy otwartym zakupie bez zwrotu żaden zamknięty nie ma wpływu, który do niego pasuje (E2-6)', async () => {
+    await fc.assert(
+      fc.property(fc.oneof(listArb, tieListArb), todayArb, (txs, today) => {
+        const out = awaitedReturns(txs, today)
+        const heldByClosed = out.flatMap((r) => (r.refund && r.tx.awaitReturn!.closedAt ? [r.refund] : []))
+        for (const r of out) if (!r.refund && !r.tx.awaitReturn!.closedAt) for (const b of heldByClosed) expect(fits(b, r.tx), `${r.tx.id}: ${b.id} u zamkniętego`).toBe(false)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('otwarte zakupy parują się tak, jakby zamkniętych nie było – te same wpływy, stany i dni (E2-6, przegląd R1)', async () => {
+    await fc.assert(
+      fc.property(fc.oneof(listArb, tieListArb), todayArb, (txs, today) => {
+        const closedPurchase = (t: Transaction) => !!t.awaitReturn?.closedAt && t.kind === 'expense' && t.amount < 0
+        const open = awaitedReturns(txs, today).filter((r) => !closedPurchase(r.tx))
+        expect(pairsOf(open)).toEqual(pairsOf(awaitedReturns(txs.filter((t) => !closedPurchase(t)), today)))
       }),
       { numRuns: RUNS }
     )

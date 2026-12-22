@@ -43,21 +43,26 @@ const fits = (b: Transaction, t: Transaction, key: string, aliases?: BrandAliase
  * Every purchase awaiting a return, with its state: each money back pairs with one purchase only – the earliest
  * awaiting first, the closest amount. Of two as close (one above it, one below, or one amount) the one no purchase
  * awaiting later would take, then the earlier day, then the lower id – never the list's order, and no purchase left „late”
- * while money that fits it waits (W-H2, T892). Only a purchase (money out) awaits: never money coming in – it would be
- * its own return.
+ * while money that fits it waits (W-H2, T892). A purchase closed by hand („Zamknij” – its money came another way, or it
+ * will not) awaits nothing (E2-6 – it took the refund of a later purchase of the same brand, which turned „late”): the
+ * open purchases pair as if no closed one were there, then the closed ones – the same way – take only the money left.
+ * Only a purchase (money out) awaits: never money coming in – it would be its own return. The list in the purchases'
+ * order (day, id).
  */
 export function awaitedReturns(transactions: readonly Transaction[], today: string, aliases?: BrandAliases): AwaitedReturn[] {
-  const awaiting = transactions.filter((t) => t.awaitReturn && t.kind === 'expense' && t.amount < 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-  if (!awaiting.length) return []
-  const keys = awaiting.map((t) => brandKeyOf(t, aliases))
+  const byDay = transactions.filter((t) => t.awaitReturn && t.kind === 'expense' && t.amount < 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  if (!byDay.length) return []
   const back = transactions.filter(isMoneyBack)
   const used = new Set<string>()
-  const out: AwaitedReturn[] = []
-  for (const [i, t] of awaiting.entries()) {
-    const r = t.awaitReturn!
-    const key = keys[i]!
-    let refund: Transaction | null = null
-    if (key) {
+  const refunds = new Map<string, Transaction>()
+  /** One pass: its purchases by day, each the closest money left – of two as close, the one no later purchase of this pass would take. */
+  const pair = (awaiting: readonly Transaction[]) => {
+    const keys = awaiting.map((t) => brandKeyOf(t, aliases))
+    for (const [i, t] of awaiting.entries()) {
+      const r = t.awaitReturn!
+      const key = keys[i]!
+      if (!key) continue
+      let refund: Transaction | null = null
       const off = (b: Transaction) => Math.abs(b.amount - r.amount)
       const wanted = (b: Transaction) => awaiting.some((u, j) => j > i && !!keys[j] && fits(b, u, keys[j]!, aliases))
       const before = (b: Transaction, c: Transaction) => {
@@ -70,12 +75,19 @@ export function awaitedReturns(transactions: readonly Transaction[], today: stri
         if (used.has(b.id) || !fits(b, t, key, aliases)) continue
         if (!refund || before(b, refund)) refund = b
       }
+      if (!refund) continue
+      used.add(refund.id)
+      refunds.set(t.id, refund)
     }
-    if (refund) used.add(refund.id)
-    const state: ReturnState = refund ? 'arrived' : r.closedAt ? 'closed' : today > r.until ? 'late' : 'waiting'
-    out.push({ tx: t, amount: r.amount, until: r.until, state, days: state === 'late' ? daysBetween(r.until, today) : state === 'waiting' ? daysBetween(today, r.until) : 0, refund })
   }
-  return out
+  pair(byDay.filter((t) => !t.awaitReturn!.closedAt))
+  pair(byDay.filter((t) => !!t.awaitReturn!.closedAt))
+  return byDay.map((t) => {
+    const r = t.awaitReturn!
+    const refund = refunds.get(t.id) ?? null
+    const state: ReturnState = refund ? 'arrived' : r.closedAt ? 'closed' : today > r.until ? 'late' : 'waiting'
+    return { tx: t, amount: r.amount, until: r.until, state, days: state === 'late' ? daysBetween(r.until, today) : state === 'waiting' ? daysBetween(today, r.until) : 0, refund }
+  })
 }
 
 /** The ones still on the way (waiting or late) – the Radar's and the mark's („czeka na zwrot”). */

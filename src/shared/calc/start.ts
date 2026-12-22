@@ -22,19 +22,40 @@ export function openingFromNow(accountId: string, balanceNow: number, today: str
 }
 
 /**
+ * The accounts of the start (T51, WAR-2): every account of the budget – an archived one too, the engine counts it at the
+ * start – and one typed in step 1 that is gone since (its balance written as typed). One list for step 6's money
+ * (`startMoney`) and the openings „Uruchom budżet” writes (`startOpenings`).
+ */
+export function startAccountIds(accounts: ReadonlyArray<{ id: string }>, typed: Readonly<Record<string, number | null | undefined>>): string[] {
+  return [...new Set([...accounts.map((a) => a.id), ...Object.keys(typed).filter((id) => typed[id] != null)])]
+}
+
+/**
+ * The opening balances „Uruchom budżet” writes (T51, T158): an account's balance typed „now” – that less today's operations
+ * (`openingFromNow`); an empty field of an account without an opening balance – 0 at the start of today („puste = 0 zł”:
+ * the cash, an archived account), so the engine never splits that account's history before the start (the ATM withdrawals
+ * the import writes as transfers to the cash since T422 – WAR-2); an empty field of an account with its opening balance –
+ * none (that one stays, B8). Account id → the opening's amount.
+ */
+export function startOpenings(accountIds: readonly string[], typed: Readonly<Record<string, number | null | undefined>>, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const id of accountIds) {
+    const now = typed[id]
+    if (now != null) out.set(id, openingFromNow(id, now, today, transactions))
+    else if (!openingOf(id, balances)) out.set(id, 0)
+  }
+  return out
+}
+
+/**
  * The money the start splits (R-4, T51): every account's balance at the start of the start's day, as „Uruchom budżet”
- * writes it and the engine splits it – a balance typed „now” less today's operations (`openingFromNow`), an empty field
- * of an account with its opening balance – that opening and the operations up to yesterday, else 0. Never the balance
- * now with today's purchases: the engine takes those from the day's energy after the split.
+ * writes it (`startOpenings` – one rule) and the engine splits it – a balance typed „now” less today's operations, an
+ * empty field of an account with its opening balance – that opening and the operations up to yesterday, else 0. Never
+ * the balance now with today's purchases: the engine takes those from the day's energy after the split.
  */
 export function startMoney(accountIds: readonly string[], typed: Readonly<Record<string, number | null | undefined>>, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): number {
-  return sum(
-    accountIds.map((id) => {
-      const now = typed[id]
-      if (now != null) return openingFromNow(id, now, today, transactions)
-      return openingOf(id, balances) ? balanceAt(id, addDays(today, -1), transactions, balances) : 0
-    })
-  )
+  const written = startOpenings(accountIds, typed, today, transactions, balances)
+  return sum(accountIds.map((id) => written.get(id) ?? balanceAt(id, addDays(today, -1), transactions, balances)))
 }
 
 export interface StartTargets {

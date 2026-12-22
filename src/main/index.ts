@@ -19,7 +19,7 @@ import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, R
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
 import { initLog, log } from './log'
-import { importBackup, listBackups, manualBackup, runBackups, type DataSource } from './datastore/backup'
+import { importBackup, listBackups, manualBackup, runBackups, staleNoticeDay, type DataSource } from './datastore/backup'
 import { unreadableFileOf } from './datastore/zip'
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
 import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
@@ -41,8 +41,8 @@ import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, relea
 import { IctjSource } from './ictj/source'
 import { BankFiles } from './bankFiles'
 import { findIctjExe, suggestIctjDir } from './ictj/locate'
-import { ictjJournalIn, ictjJournalOver } from './ictj/boundary'
-import { ICTJ_JOURNAL, ictjFolderText } from '@shared/ictj'
+import { ictjJournalAt, ictjJournalOver, ictjRefusal, ictjRefusalText } from './ictj/boundary'
+import { ICTJ_JOURNAL } from '@shared/ictj'
 
 // Test hooks: isolated user data and a preselected data folder (no dialogs in E2E runs).
 if (process.env.FI_USER_DATA) app.setPath('userData', process.env.FI_USER_DATA)
@@ -493,8 +493,8 @@ function backupSucceeded(): void {
  * newest backup seen – or, none to be seen (the folder away, a new subfolder), the failures lasting – 3 days at least.
  */
 async function noticeStaleBackups(s: DataStore): Promise<void> {
-  const today = new Date().toISOString().slice(0, 10)
-  if (backupNoticeDay === today) return
+  const today = staleNoticeDay(backupNoticeDay)
+  if (!today) return
   // Within the quiet hours not said, nor counted as said (SY.16, T900): the first check after them (every hour, on waking)
   // says it with the age of then – and nothing, when a backup came meanwhile (the drive plugged in again).
   const quiet = quietHoursNow()
@@ -736,9 +736,12 @@ async function openFolder(dir: string, createIfEmpty: boolean, force = false): P
     let target = dir
     let kind = await untilAborted(DataStore.inspect(target), signal)
     // ICT Trade Journal's folder, a folder in one, or FI's data beside ICTTJ's journal (T627, T628): never opened, never made –
-    // its journal named (a file of another app by that name is seen for what it is).
+    // its journal named (a file of another app by that name is seen for what it is). Its journal not looked at – refused as
+    // unavailable now, tried again by itself (B53, B109); in a folder unread anyway – the folder's own refusal below.
     const ictj = (await untilAborted(ictjJournalOver(dir), signal)) ?? (kind === 'ictj' ? { journal: join(dir, ICTJ_JOURNAL), inside: false } : null)
-    if (ictj) return { ok: false, reason: 'not-data', problem: 'ictj', message: ictjFolderText(ictj.journal, ictj.inside) }
+    const refusal = ictjRefusal(ictj, kind)
+    if (refusal?.problem === 'ictj') return { ok: false, reason: 'not-data', problem: 'ictj', message: refusal.message }
+    if (refusal) return { ok: false, reason: 'not-data', dir: target, problem: 'unavailable', remembered: rememberedDir(target), message: refusal.message }
     // A folder of other files gets a FinancialIntel subfolder – not the proposal itself (already named so) and not a
     // folder of FI data whose fi.json has not arrived yet. Its data there opens; new data – only after the question
     // (AP-25, AF-53: never a subfolder made without a word – the button „Utwórz podfolder FinancialIntel”).
@@ -755,8 +758,9 @@ async function openFolder(dir: string, createIfEmpty: boolean, force = false): P
           message: `W tym folderze są inne pliki – nowe dane Financial Intel nie powstaną obok nich. Można utworzyć w nim podfolder „${DATA_FOLDER_NAME}”.`
         }
       // The subfolder ICTTJ's – also FI's data beside ICTTJ's journal there (T627): refused as the folder chosen would be.
-      const subIctj = (await untilAborted(ictjJournalIn(sub), signal)) ?? (subKind === 'ictj' ? join(sub, ICTJ_JOURNAL) : null)
-      if (subIctj) return { ok: false, reason: 'not-data', dir: sub, problem: 'ictj', message: ictjFolderText(subIctj, false) }
+      const subIctj = (await untilAborted(ictjJournalAt(sub), signal)) ?? (subKind === 'ictj' ? { journal: join(sub, ICTJ_JOURNAL), inside: false } : null)
+      const subRefusal = ictjRefusal(subIctj, subKind)
+      if (subRefusal) return { ok: false, reason: 'not-data', dir: sub, problem: subRefusal.problem, message: subRefusal.message, ...(subRefusal.problem === 'unavailable' ? { remembered: rememberedDir(sub) } : {}) }
       target = sub
       kind = subKind
     }
@@ -1030,8 +1034,9 @@ function registerIpc(): void {
   })
   handle('repairSettings', async (dir: string): Promise<OpenFolderResult> => {
     // Its fi.json is never written in ICT Trade Journal's folder nor in one in it (T627) – refused as opening refuses it.
-    const ictj = await ictjJournalOver(dir)
-    if (ictj) return { ok: false, reason: 'not-data', dir, problem: 'ictj', message: ictjFolderText(ictj.journal, ictj.inside) }
+    // Its journal not looked at: refused as unavailable now – tried again, the repair offered again once it opens (R3).
+    const refusal = ictjRefusal(await ictjJournalOver(dir))
+    if (refusal) return { ok: false, reason: 'not-data', dir, problem: refusal.problem, message: refusal.message, ...(refusal.problem === 'unavailable' ? { remembered: rememberedDir(dir) } : {}) }
     if ((await DataStore.inspect(dir)) !== 'data') return { ok: false, reason: 'error', dir, message: 'W tym folderze nie ma pliku fi.json.' }
     const at = await DataStore.repairSettings(dir, machineName)
     if (!at) return { ok: false, reason: 'error', dir, message: 'W historii zmian nie ma poprawnej wersji ustawień. Rozpakuj ostatnią kopię zapasową (backups/daily w folderze danych) do pustego folderu i otwórz go.' }
@@ -1318,7 +1323,7 @@ function registerIpc(): void {
       dir = res.filePaths[0]
       // Financial Intel never writes in ICT Trade Journal's data folder (B121) – its backups neither (T627, T628: its journal named).
       const ictj = await ictjJournalOver(dir)
-      if (ictj) throw new Error(ictjFolderText(ictj.journal, ictj.inside, 'Wybierz inny folder na kopie.'))
+      if (ictj) throw new Error(ictjRefusalText(ictj, 'Wybierz inny folder na kopie.'))
     }
     const before = s.backupsDir
     const overrideBefore = config.get().backupDirOverride
@@ -1800,11 +1805,13 @@ function createWindow(): void {
     const was = quitting
     quitting = true
     updater?.postponeInstall()
-    // Only a query: another application can cancel the logoff. Without session-end the window closes to the tray again.
-    if (!was)
-      setTimeout(() => {
-        if (!sessionEnding && !win.isDestroyed()) quitting = false
-      }, SESSION_QUERY_MS).unref?.()
+    // Only a query: another application can cancel the logoff. Without session-end the window closes to the tray again
+    // and the update may be installed again.
+    setTimeout(() => {
+      if (sessionEnding) return
+      updater?.resumeInstall()
+      if (!was && !win.isDestroyed()) quitting = false
+    }, SESSION_QUERY_MS).unref?.()
   })
   win.on('session-end', () => {
     sessionEnding = true

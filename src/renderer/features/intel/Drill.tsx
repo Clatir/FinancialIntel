@@ -307,7 +307,7 @@ function MergeNames({ stats }: { stats: readonly BrandStat[] }) {
 // ------------------------------------------------------------------ a month against its averages (F20)
 
 /** A month's money by category beside the average of 3 and 12 months and the year before – the accent only for overruns. */
-export function ComparisonPanel({ month, start, covered }: { month: string; start: string | null; covered: readonly string[] }) {
+export function ComparisonPanel({ month, start, covered, today }: { month: string; start: string | null; covered: readonly string[]; today: string }) {
   const transactions = useRecordList('transactions')
   const categories = useData((s) => s.fi?.settings.categories)
   const cats = useCategories()
@@ -317,7 +317,8 @@ export function ComparisonPanel({ month, start, covered }: { month: string; star
   const [picked, setPicked] = useState<string | null>(null)
   // The month ended last by default: the running one is still being spent.
   const of = picked ?? (months.includes(addMonths(month, -1)) ? addMonths(month, -1) : month)
-  const rows = useMemo(() => (categories ? monthComparison(transactions, categories, of, covered) : []), [transactions, categories, of, covered])
+  // The month in progress up to the budget's day (AP-36), as „Wydatki w czasie” beside it.
+  const rows = useMemo(() => (categories ? monthComparison(transactions, categories, of, covered, today) : []), [transactions, categories, of, covered, today])
   const cell = (value: number, base: number | null, testId: string) => (
     <td className={cx('num px-1 text-right', base == null ? 'text-dim' : 'text-muted')} data-testid={testId}>
       {base == null ? '—' : plnText(base)}

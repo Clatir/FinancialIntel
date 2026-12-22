@@ -501,6 +501,8 @@ function startSync(folder: PhoneFolder): void {
         lastSync = sync.lastSync
         if (!sync.pullFailed) set({ pulledAt: runAt })
         if (c.host.foreground) c.ictj.afterSync()
+        // The folder the window could not open: what this run brought may be the fix (TEL-3) – never during a first copy (T576).
+        c.host.pulled()
       }
     },
     // The storage lost before is tried again; the saves the window sent finish first: their files go up in this run. The folder

@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { DateTime } from 'luxon'
 import type { BackupInfo } from '@shared/api'
+import { WARSAW, warsawNow } from '@shared/calc/dates'
 import { COLLECTIONS, SETTINGS_FILE, isIgnoredPath } from '@shared/paths'
 import { mkdirOne, tempPathFor, withRetry } from './atomic'
 import type { ZipResult } from './zip'
@@ -90,6 +91,15 @@ async function copyBackup(from: string, to: string): Promise<void> {
   }
 }
 
+/** Backups are named by the Warsaw day and time, as the rest of the app counts days – not by the system's zone. */
+const warsawTime = (now: Date): DateTime => DateTime.fromJSDate(now).setZone(WARSAW)
+
+/** The Warsaw day a „backups failing” warning may be said on now; null – said on this day already (once a day). */
+export function staleNoticeDay(lastSaid: string | null, now = new Date()): string | null {
+  const today = warsawNow(now).date
+  return today === lastSaid ? null : today
+}
+
 const weekOf = (day: DateTime): string => `${day.toFormat("kkkk-'W'WW")}.zip`
 
 /**
@@ -100,7 +110,7 @@ const weekOf = (day: DateTime): string => `${day.toFormat("kkkk-'W'WW")}.zip`
  * be removed go to `rotateErrors` (the caller logs them): the backup stands, and the weekly rotation runs all the same.
  */
 export async function runBackups(source: DataSource, backupsDir: string, now = new Date(), rotateErrors: unknown[] = []): Promise<string | null> {
-  const day = DateTime.fromJSDate(now)
+  const day = warsawTime(now)
   const dailyDir = join(backupsDir, 'daily')
   const weeklyDir = join(backupsDir, 'weekly')
   const name = `${day.toISODate()}.zip`
@@ -140,7 +150,7 @@ export async function runBackups(source: DataSource, backupsDir: string, now = n
  */
 async function datedBackup(source: DataSource, backupsDir: string, kind: 'manual' | 'pre-import', keep: number, now: Date, rotateErrors: unknown[]): Promise<string> {
   const dir = join(backupsDir, kind)
-  const file = join(dir, `${DateTime.fromJSDate(now).toFormat('yyyy-LL-dd_HHmmss')}.zip`)
+  const file = join(dir, `${warsawTime(now).toFormat('yyyy-LL-dd_HHmmss')}.zip`)
   await source.zipData(file)
   rotateErrors.push(...(await rotate(dir, kind, keep)))
   return file

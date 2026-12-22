@@ -185,7 +185,7 @@ describe('przegląd N2 3.4: „Spłać” z jednej księgi – nie jednej na ka�
 
 describe('przegląd N2 3.6: dostawy – lista Dokowania i pary silnika z innym dniem nie wypierają się z pamięci', () => {
   it('na zmianę dzień floty i dzień teraz (po północy): dostawy liczone 2 razy, nie przy każdym wywołaniu (przedtem 4)', () => {
-    const records = { transactions: {}, dockings: {} }
+    const records = { transactions: {}, dockings: {}, balances: {} }
     const snap: IctjSnapshot = { ...EMPTY_ICTJ, dir: 'C:\\ICTJ', status: 'ok', entries: [], readAt: AT }
     const [skipped, covered] = [[], {}]
     const ask = (today: string) => deliveriesFor(records, skipped, snap, '2026-10-01', today, covered)

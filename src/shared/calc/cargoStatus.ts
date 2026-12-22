@@ -438,19 +438,27 @@ function paidToday(c: FeeDuesOf, f: FeeToday, today: string): string | null {
 }
 
 /**
- * The dues of each fee a payment written ahead pays (T398) – in the Radar's window, by the state's own rule: the Radar,
- * the briefing and Ładownia's next due leave them out (the balances ahead count the payment, on its day). Only the fees
- * with such payments.
+ * The dues ahead of each fee no longer to pay, by the state's own rule (`feeDuesOf`): the ones a payment written ahead
+ * pays (T398) – in the Radar's window – and a due after this month's its payments up to today paid already (early: in its
+ * window, 14 days before its day – T208, T375; przegląd poprawności RAP-1). The Radar, the briefing and Ładownia's next
+ * due leave them out: the balances ahead count a payment written ahead on its day, once, and one made already never
+ * again. Only the fees with such payments.
  */
 export function plannedDues(o: Pick<CargoInput, 'containers' | 'transactions' | 'today' | 'start'>): Map<string, ReadonlySet<string>> {
   const start = o.start && o.start <= o.today ? o.start : null
+  const month = monthOf(o.today)
+  // A payment before this month is in no window of a due after this month's (a monthly fee's opens 14 days before its
+  // day, a periodic one's on the 1st of the month before its due month).
+  const from = firstDayOf(month)
   const index = paymentsIndex(o.transactions)
   const out = new Map<string, ReadonlySet<string>>()
   for (const c of o.containers) {
     const all = index.byContainer.get(c.id)
-    if (c.archived || c.loanId || !all?.length || all.at(-1)!.date <= o.today) continue
+    if (c.archived || c.loanId || !all?.length || all.at(-1)!.date < from) continue
     const f = feeToday(c, all, o.today, start)
-    if (f.planned.size) out.set(c.id, new Set(f.planned.keys()))
+    const months = new Set(f.planned.keys())
+    for (const d of f.dues.slice(0, -1)) if (d.month > month && d.payments.length) months.add(d.month)
+    if (months.size) out.set(c.id, new Set([...months].sort()))
   }
   return out
 }
@@ -523,7 +531,7 @@ export function cargoDays(o: Pick<CargoInput, 'containers' | 'transactions' | 't
  * The next due of a fee still to pay (AP-10, AF-15 – the briefing, the Radar and Ładownia alike): this month's from its
  * state (late – still this one), else the next one on its payment day (`day` – `cargoDays`), a cycle the engine has paid
  * already skipped (`paidDue`, B55); a due a payment written ahead pays (T398 – `planned`, the status's or `plannedDues`)
- * is not to pay any more.
+ * or one paid early already (`plannedDues`, RAP-1) is not to pay any more.
  */
 export function nextDueOf(
   c: CycleOf & Pick<Container, 'dueDay'>,

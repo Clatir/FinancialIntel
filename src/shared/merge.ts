@@ -662,7 +662,11 @@ const AMOUNT_FIELDS = [
   'settings.import.rules.conditions.max',
   // AP-44 (T488): the forecast's assumptions a year.
   'settings.intel.forecast.*.deliveries',
-  'settings.intel.forecast.*.oneOff'
+  'settings.intel.forecast.*.oneOff',
+  // SCH-1: the month's envelopes kept for the next one, a container's new price let go, an old repayment of an operation.
+  'loot.envelopes.*',
+  'priceIgnored',
+  'repaid'
 ].map((f) => f.split('.'))
 
 /** Does the field at `path` match one of `fields`? Items of lists (`#id`, `[n]`) do not count as keys; `*` – any key. */

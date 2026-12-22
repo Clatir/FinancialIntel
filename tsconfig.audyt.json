@@ -2,8 +2,14 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "lib": ["ES2023", "DOM"],
-    "types": ["node"]
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ],
+    "jsx": "react-jsx"
   },
   "include": [
     "playwright.audyt.config.ts",
@@ -13,6 +19,13 @@
     "tests/audyt/pakiet.spec.ts",
     "tests/audyt/smoke.spec.ts",
     "vitest.wyrocznia.config.mts",
-    "tests/audyt/wyrocznia/regresja.test.ts"
+    "tests/audyt/wyrocznia/regresja.test.ts",
+    "tests/audyt/vitest.config.mts",
+    "tests/audyt/DOM/**/*.ts",
+    "tests/audyt/IMR/**/*.ts",
+    "tests/audyt/IMP/**/*.ts",
+    "tests/audyt/POW/**/*.ts",
+    "tests/audyt/TEL/**/*.ts",
+    "src/renderer/env.d.ts"
   ]
 }

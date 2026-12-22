@@ -9,7 +9,7 @@ import { TX_KIND_LABEL } from '../schema/records'
 import { financersText, incomeShares, memberName } from '../calc/household'
 import { loanParts } from '../calc/loans'
 import { incomeOfPeriod, plainIncomeContext, type IncomeContext } from '../calc/income'
-import { amountOn, categoryIndex, isTwoSided, sum, touchesAccount, upToDay } from '../calc/operations'
+import { amountOn, categoryIndex, isTwoSided, partsOf, sum, touchesAccount, upToDay } from '../calc/operations'
 import { tagsText } from '../calc/tags'
 import { savingsRate } from '../calc/fuel'
 import { debriefing, transactionsOfMonth } from '../calc/plan'
@@ -70,11 +70,11 @@ export function operationRows(
   return operationRowsOf(operationsOfPeriod(transactions, from, to), categories, accounts, members, null, loans)
 }
 
-/** The operations of a period in the export's order: by date, time, entry. */
+/** The operations of a period in the export's order: by date, time, entry, id (one import shares its entry moment). */
 export function operationsOfPeriod(transactions: readonly Transaction[], from: string, to: string): Transaction[] {
   return transactions
     .filter((t) => t.date >= from && t.date <= to)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.createdAt.localeCompare(b.createdAt))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
 }
 
 /**
@@ -242,7 +242,7 @@ export function partRowsOf(
         part: `${n} z ${n}`,
         amount: rest,
         category: label(t.categoryId),
-        financed: t.kind === 'income' && t.memberId && !t.splits.some((s) => s.memberId) ? `od: ${memberName(t.memberId, members)}` : '',
+        financed: restWhose(t, members),
         note: '',
         tags: tagsText({ tags: t.tags, splits: [] })
       })
@@ -250,10 +250,23 @@ export function partRowsOf(
   return out
 }
 
+/**
+ * Whose the part no line covers is – as the engine says: an income's rest is the own share of `incomeShares`, a
+ * purchase's the last part of `partsOf`.
+ */
+function restWhose(t: Transaction, members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>>): string {
+  if (t.kind === 'income') {
+    const own = incomeShares(t).find((x) => x.line === undefined)
+    return own?.memberId ? `od: ${memberName(own.memberId, members)}` : ''
+  }
+  const rest = partsOf(t)[t.splits.length]
+  return rest ? lineWhose(t, rest, members, []) : ''
+}
+
 /** Whose a line is (D80, D81, D83): a purchase's member – a gift marked –, an income part's sender; '' – mine. */
 function lineWhose(
   t: Transaction,
-  s: Transaction['splits'][number],
+  s: Pick<Transaction['splits'][number], 'refundable' | 'memberId' | 'gift' | 'loanId'>,
   members: ReadonlyArray<Pick<HouseholdMember, 'id' | 'name'>>,
   loans: ReadonlyArray<Pick<Loan, 'id' | 'name'>> = []
 ): string {

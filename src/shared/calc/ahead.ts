@@ -53,7 +53,8 @@ export function accountsAhead(o: AheadInput): AccountAhead[] {
     else moves.set(id, [m])
   }
   for (const i of o.items) {
-    if (i.amount == null || !i.accountId || (i.direction !== 'in' && i.direction !== 'out')) continue
+    // The window's days only – as the operations written ahead below (the radar's window is the same one).
+    if (i.amount == null || !i.accountId || (i.direction !== 'in' && i.direction !== 'out') || i.date > o.end) continue
     // A late one is still to come – today.
     add(i.accountId, { date: i.date < o.today ? o.today : i.date, amount: i.direction === 'in' ? i.amount : -i.amount, name: i.name })
   }

@@ -11,7 +11,7 @@ import { debtOf, installmentAmounts, loanBacksOf, loanStates, monthlySchedule } 
 import { OPENING_TX, type OpenPurchase } from '@shared/calc/household'
 import { impliedLoanRate, payoff, payoffDebtsOf, payoffOrder, principalOf, PAYOFF_MAX_MONTHS, type PayoffDebt, type PayoffInput, type PayoffPlan } from '@shared/calc/payoff'
 import { coverFields, matchCovers, matchReturn, names, SET_DAYS, stripDeletedCovers } from '@shared/calc/repayments'
-import { addDays } from '@shared/calc/dates'
+import { addDays, warsawNow } from '@shared/calc/dates'
 import { arbDebts, arbShuffled, BIG, dayIn, loan, notWhole, tx, ulid } from './arb-plan'
 
 const START = '2026-11'
@@ -349,6 +349,9 @@ describe('oprocentowanie z harmonogramu (impliedLoanRate, T509) – własności'
 
 // ---------------------------------------------------------------- loans (D72, E6)
 
+/** Closed from the Warsaw day of its closing on (T293 – as the net worth counts it), open on the days before it. */
+const closedBy = (l: { closedAt: string | null }, day: string): boolean => l.closedAt != null && warsawNow(l.closedAt).date <= day
+
 const arbSchedule = fc.array(fc.tuple(fc.integer({ min: 0, max: 30 }), fc.integer({ min: 1, max: 28 }), fc.integer({ min: 0, max: 5_000_000 })), { minLength: 0, maxLength: 12 })
 
 /** Loans with schedules, and the operations repaying them (some after today, some of an unknown loan). */
@@ -382,12 +385,12 @@ const arbLoans = fc
   })
 
 describe('pożyczki – stan i harmonogram (D72, E6, AF-51) – własności', () => {
-  it('do spłaty = razem − spłacone (nie mniej niż 0, zamknięta – 0); raty niepokryte: kolejne raty harmonogramu, pierwsza może być częścią; wzięta z harmonogramem – ich suma = do spłaty', async () => {
+  it('do spłaty = razem − spłacone (nie mniej niż 0, zamknięta – 0 od dnia zamknięcia: T293, przegląd poprawności WAR-1); raty niepokryte: kolejne raty harmonogramu, pierwsza może być częścią; wzięta z harmonogramem – ich suma = do spłaty', async () => {
     await fc.assert(
       fc.property(arbLoans, ({ loans, transactions, today }) => {
         for (const s of loanStates(loans, transactions, [], today)) {
           expect(notWhole(s)).toBeNull()
-          const closed = s.loan.closedAt != null
+          const closed = closedBy(s.loan, today)
           expect(s.open).toBe(closed ? 0 : Math.max(0, s.total - s.paid))
           const schedule = [...s.loan.schedule].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
           const scheduled = schedule.reduce((a, x) => a + x.amount, 0)
@@ -408,7 +411,7 @@ describe('pożyczki – stan i harmonogram (D72, E6, AF-51) – własności', ()
     )
   })
 
-  it('kolejność operacji i pożyczek nie zmienia stanu żadnej pożyczki; operacja po dziś go nie zmienia', async () => {
+  it('kolejność operacji i pożyczek nie zmienia stanu żadnej pożyczki; operacja po dziś nie zmienia stanu do dziś – jest tylko płatnością wpisaną z wyprzedzeniem (T398 dla pożyczki, przegląd poprawności PLN-1)', async () => {
     await fc.assert(
       fc.property(
         arbLoans.chain((x) => fc.tuple(fc.constant(x), arbShuffled(x.transactions), arbShuffled(x.loans))),
@@ -418,7 +421,11 @@ describe('pożyczki – stan i harmonogram (D72, E6, AF-51) – własności', ()
           const byId = (xs: typeof a) => [...xs].sort((x, y) => x.loan.id.localeCompare(y.loan.id))
           expect(byId(b)).toEqual(byId(a))
           const later = tx(ulid(9999), addDays(today, 1), loans[0]!.direction === 'taken' ? -12345 : 12345, { kind: 'loan', loanId: loans[0]!.id })
-          expect(loanStates(loans, [...transactions, later], [], today)).toEqual(a)
+          const withLater = loanStates(loans, [...transactions, later], [], today)
+          const upToToday = (xs: typeof a) => xs.map(({ ahead: _ahead, ...s }) => s)
+          expect(upToToday(withLater)).toEqual(upToToday(a))
+          const ahead = [...a[0]!.ahead, { date: later.date, amount: 12345 }].sort((x, y) => x.date.localeCompare(y.date) || x.amount - y.amount)
+          expect(withLater[0]!.ahead).toEqual(closedBy(loans[0]!, today) ? [] : ahead)
           expect(debtOf(a)).toBe(a.filter((s) => s.loan.direction === 'taken').reduce((x, s) => x + s.open, 0))
         }
       ),

@@ -13,16 +13,20 @@ import { useIctj } from '../../store/ictj'
 
 export function useDeliveries(): Delivery[] {
   const fleet = useFleet()
-  // The operations and dockings only (W13): a change of anything else counts nothing again.
+  // The operations, dockings and opening balances only (W13, DOK-3): a change of anything else counts nothing again.
   const transactions = useData((s) => s.records.transactions)
   const dockings = useData((s) => s.records.dockings)
+  const balances = useData((s) => s.records.balances)
   const skipped = useData((s) => s.fi?.settings.ictj.skipped ?? NO_SKIPPED)
   const covered = useData((s) => s.fi?.settings.import.coveredTo ?? NO_COVERED)
   const snap = useIctj((s) => s.snap)
   const ready = !!fleet
   const start = fleet?.started ? fleet.start : null
   const today = fleet?.today ?? ''
-  return useMemo(() => (ready ? deliveriesFor({ transactions, dockings }, skipped, snap, start, today, covered) : []), [ready, transactions, dockings, skipped, snap, start, today, covered])
+  return useMemo(
+    () => (ready ? deliveriesFor({ transactions, dockings, balances }, skipped, snap, start, today, covered) : []),
+    [ready, transactions, dockings, balances, skipped, snap, start, today, covered]
+  )
 }
 
 /** The same list outside React (the notifications). */

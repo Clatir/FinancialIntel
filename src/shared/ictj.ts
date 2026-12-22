@@ -210,6 +210,24 @@ export function ictjFolderText(journal: string, inside: boolean, next = 'Wybierz
 /** The warning of a read that failed after a good one (B73): the good one stays, with it. */
 export const ICTJ_LAST_READ_FAILED = 'Ostatni odczyt folderu ICTTJ nieudany – FI pokazuje poprzedni:'
 
+/**
+ * How much newer a good read of the same content must be to go to the windows anyway (ICT-1): the docking's list tells a
+ * docking of an entry deleted in ICTTJ only by the time of a read `ENTRY_GONE_GRACE_MS` after the window first saw the
+ * docking (`DeliveriesInput.entriesReadAt` = the snapshot's `readAt`) – a window's read is never older than this and a read
+ * interval, yet the screens do not count again at every read of an unchanged folder (the computer reads every 30 s).
+ */
+export const ICTJ_READ_SHOWN_MS = 2 * 60_000
+
+/**
+ * A snapshot of what a window has already (the same content) to go to it all the same (ICT-1): a good read of the same
+ * folder at least `ICTJ_READ_SHOWN_MS` newer than the window's – the computer's source and the phone's host alike. A
+ * snapshot kept after a failed read keeps its own time: never newer.
+ */
+export function ictjNewerRead(shown: Pick<IctjSnapshot, 'dir' | 'status' | 'readAt'>, next: Pick<IctjSnapshot, 'dir' | 'status' | 'readAt'>): boolean {
+  if (next.status !== 'ok' || shown.status !== 'ok' || next.dir !== shown.dir || !next.readAt || !shown.readAt) return false
+  return Date.parse(next.readAt) - Date.parse(shown.readAt) >= ICTJ_READ_SHOWN_MS
+}
+
 /** One file of `payouts/` as read: its path in the folder, the id of its name, what it held – null: not readable. */
 export interface IctjPayoutRead {
   path: string

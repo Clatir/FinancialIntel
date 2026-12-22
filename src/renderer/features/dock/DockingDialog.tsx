@@ -26,7 +26,7 @@ import { plDate } from '../../lib/format'
 import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { closeDocking, useDeliveries, useDocking } from './state'
 import { dockEffectText } from './effect'
-import { dockDelivery, dockingOf, removeExtraDockings, skipDelivery, undockDelivery, walletOperation, type SplitDraft } from './actions'
+import { dockDelivery, dockingOf, removeExtraDockings, skipDelivery, splitRefusal, undockDelivery, walletOperation, type SplitDraft } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
 import { DOCK_ELSEWHERE } from './DockPanel'
 
@@ -77,6 +77,8 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
   // The phone without ICTTJ's folder read: shown, nothing written (the pools are not known here – D109).
   const elsewhere = useIctj((s) => compact && s.snap.status !== 'ok')
   const readOnly = useFolderLocked() || elsewhere
+  // An entry before the start or its account's opening balance (DOK-3 – opened from a notification of before): shown, never split.
+  const refusal = splitRefusal(d)
   // A double tap writes once (the phone): „Zadokuj”, and each of the footer's other writes by its key.
   const once = useTapGuard()
   const tap = useTapOnce()
@@ -205,13 +207,20 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           <button className="btn" onClick={closeDocking}>
             Anuluj
           </button>
-          <button className="btn btn-accent" disabled={readOnly || over} onClick={dock} data-testid="docking-confirm">
-            {d.state === 'docked' ? 'Zapisz podział' : d.transaction ? 'Podziel' : 'Podziel na Portfelu XTB'}
-          </button>
+          {!refusal && (
+            <button className="btn btn-accent" disabled={readOnly || over} onClick={dock} data-testid="docking-confirm">
+              {d.state === 'docked' ? 'Zapisz podział' : d.transaction ? 'Podziel' : 'Podziel na Portfelu XTB'}
+            </button>
+          )}
         </>
       }
     >
       <div className="flex flex-col gap-3 text-[12px]">
+        {refusal && (
+          <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-before-start">
+            {refusal}
+          </p>
+        )}
         {elsewhere && (
           <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-elsewhere">
             {DOCK_ELSEWHERE} – podzielisz ten wpływ na komputerze albo po wybraniu folderu w Telefon → Folder ICT Trade Journal.
@@ -221,7 +230,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           <span className="label w-[70px] shrink-0">Źródło</span>
           <span className="min-w-0 flex-1 text-fg-strong">
             {/* One day of the money (MO.7): the bank's below – the entry's day said as the entry's. */}
-            {e ? (e.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ') : 'Wpływ z XTB'} · {e && d.transaction && d.transaction.date !== d.date ? `wpis z ${plDate(d.date)}` : plDate(d.date)}
+            {e ? (e.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego w ICTTJ') : d.direction === 'out' ? 'Wypływ do XTB' : 'Wpływ z XTB'} · {e && d.transaction && d.transaction.date !== d.date ? `wpis z ${plDate(d.date)}` : plDate(d.date)}
             {e && (
               <span className="ml-1.5">
                 <Badge tone="accent" title="Pula wpisu w ICTTJ">
@@ -242,33 +251,36 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           </p>
         )}
 
-        <section className="flex items-baseline gap-2" data-testid="docking-account">
-          <span className="label w-[70px] shrink-0">Konto</span>
-          {d.transaction ? (
-            <span className="text-fg-strong">
-              {fleet?.accounts.find((a) => a.id === d.transaction!.accountId)?.name ?? 'konto'} – {d.direction === 'in' ? 'wpływ' : 'wypływ'} {plDate(d.transaction.date)}
-              {d.transaction.counterparty && <span className="text-muted"> ({d.transaction.counterparty})</span>}
-            </span>
-          ) : (
-            <span className="flex flex-col">
-              <span className="text-fg-strong">Portfel XTB – nowa operacja z dnia {plDate(d.date)}</span>
-              <span className="text-[12px] text-muted">
-                {/* The direction's own words (N43): a return goes out to XTB. */}
-                {d.direction === 'out'
-                  ? waiting
-                    ? `Wypływu do XTB w mBanku jeszcze nie ma – ${waitText}. Jeśli pieniądze poszły z Portfela XTB, podziel teraz.`
-                    : `W mBanku nie ma tego wypływu do XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej z Portfela XTB. Potwierdź albo poczekaj na import.`
-                  : waiting
-                    ? d.unseen
-                      ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły przed startem – pomiń wpis.'
-                      : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, podziel teraz.`
-                    : `W mBanku nie ma tej kwoty od XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej Portfel XTB. Potwierdź albo poczekaj na import.`}
+        {/* Never split (DOK-3): no account, split or effect – only the word above. */}
+        {!refusal && (
+          <section className="flex items-baseline gap-2" data-testid="docking-account">
+            <span className="label w-[70px] shrink-0">Konto</span>
+            {d.transaction ? (
+              <span className="text-fg-strong">
+                {fleet?.accounts.find((a) => a.id === d.transaction!.accountId)?.name ?? 'konto'} – {d.direction === 'in' ? 'wpływ' : 'wypływ'} {plDate(d.transaction.date)}
+                {d.transaction.counterparty && <span className="text-muted"> ({d.transaction.counterparty})</span>}
               </span>
-            </span>
-          )}
-        </section>
+            ) : (
+              <span className="flex flex-col">
+                <span className="text-fg-strong">Portfel XTB – nowa operacja z dnia {plDate(d.date)}</span>
+                <span className="text-[12px] text-muted">
+                  {/* The direction's own words (N43): a return goes out to XTB. */}
+                  {d.direction === 'out'
+                    ? waiting
+                      ? `Wypływu do XTB w mBanku jeszcze nie ma – ${waitText}. Jeśli pieniądze poszły z Portfela XTB, podziel teraz.`
+                      : `W mBanku nie ma tego wypływu do XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej z Portfela XTB. Potwierdź albo poczekaj na import.`
+                    : waiting
+                      ? d.unseen
+                        ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu albo saldem otwarcia konta). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły wcześniej – pomiń wpis.'
+                        : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, podziel teraz.`
+                      : `W mBanku nie ma tej kwoty od XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej Portfel XTB. Potwierdź albo poczekaj na import.`}
+                </span>
+              </span>
+            )}
+          </section>
+        )}
 
-        {d.direction === 'in' ? (
+        {refusal ? null : d.direction === 'in' ? (
           <section className="flex flex-col gap-1" data-testid="docking-split">
             <div className="flex items-baseline">
               <span className="label flex-1">Podział</span>
@@ -317,7 +329,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           </section>
         )}
         {/* What the docking does to the layers, in one line – the engine's preview (UX-52). */}
-        {effect && (
+        {effect && !refusal && (
           <p className="border-t border-line pt-1.5 text-fg-strong" data-testid="docking-effect">
             Skutek: {effect}.
           </p>
@@ -330,7 +342,10 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
             <div className="mt-1.5 flex flex-col gap-2">
               {!e && d.entryGone && (
                 <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-entry-gone">
-                  Wpis tej wypłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą kolejnością) albo dopisz wpis w ICTTJ: FI połączy go sama.
+                  {/* A top-up as well (DOK-2): split again, it goes by the rule of a top-up. */}
+                  {d.direction === 'out'
+                    ? 'Wpis tej dopłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą regułą dopłaty) albo dopisz wpis w ICTTJ: FI połączy go sama.'
+                    : 'Wpis tej wypłaty usunięto w ICTTJ – pula, z którą ją podzielono, już nie obowiązuje. Podziel ponownie (zwykłą kolejnością) albo dopisz wpis w ICTTJ: FI połączy go sama.'}
                 </p>
               )}
               {d.walletTyped && d.transaction && (

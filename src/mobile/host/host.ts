@@ -17,11 +17,12 @@ import type {
   Snapshot,
   TrayPrefs
 } from '@shared/api'
-import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
+import { EMPTY_ICTJ, ictjNewerRead, type IctjSnapshot } from '@shared/ictj'
 import { DEFAULT_MACHINE_PREFS, machinePrefsFrom, patchMachinePrefs, zoomByKey, type MachinePrefs, type ZoomKey } from '@shared/machine'
 import { DEFAULT_UPDATE_PREFS, NO_UPDATE_TOKEN, type UpdateState } from '@shared/update'
 import type { Collection } from '@shared/paths'
-import { ConflictCopyError, DataStore, RemovedOutsideError } from '../../main/datastore/store'
+import { ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError } from '../../main/datastore/store'
+import { plainError } from '@shared/plainError'
 import { IN_USE_MS, readOtherMachines, writePresence } from '../../main/datastore/presence'
 import { MIRROR } from '../sync/engine'
 import { xlsxParts, type XlsxSheet } from '@shared/export/xlsx'
@@ -118,12 +119,38 @@ const PREFS_KEY = 'fi.phone.prefs'
 /** In use on the phone: the app in front and touched within 10 minutes (D86). */
 const HEARTBEAT_MS = 60_000
 
-/** What a window needs to know changed of an ICTTJ snapshot (the time of the reading does not count – as the computers'). */
+/** What a window needs to know changed of an ICTTJ snapshot (the time of the reading counts only newer enough – as the computers', ICT-1). */
 const ictjSignature = (s: IctjSnapshot) => JSON.stringify([s.dir, s.status, s.message, s.entries, s.forecasts, s.warnings, s.unread ?? null, s.complete ?? null])
 
 /** The phone's ICTTJ folder as the window may change it (`ictjSetDir` – `ictj/phoneIctj.ts`). */
 export interface IctjControl {
   setDir(dir: string | null): Promise<IctjSnapshot>
+}
+
+/** An open the folder's closing overtook (another folder, signed out). */
+const CLOSED_TEXT = 'Folder danych został zamknięty w trakcie wczytywania.'
+
+/** A failed open of the mirror waits for the next file from OneDrive (TEL-3): the window tries again then. */
+const OPEN_AGAIN = 'Telefon wczyta folder sam, gdy poprawiony plik przyjdzie z OneDrive.'
+
+/**
+ * The mirror the phone cannot open (TEL-3), said as the computers' open says it (`openFolder` in main: a fi.json not
+ * readable now, broken, of a newer version) – an answer the window shows, never a rejection that leaves it at „Wczytywanie
+ * folderu…”. The repair from the history is a computer's (`repairSettings` – a computer only).
+ */
+export function openFailure(e: unknown): Extract<OpenFolderResult, { ok: false }> {
+  if (e instanceof SettingsFileError) {
+    if (e.kind === 'unreadable') return { ok: false, reason: 'not-data', problem: 'settings-unreadable', message: `Plik fi.json jest teraz niedostępny na telefonie. ${OPEN_AGAIN}` }
+    if (e.kind === 'broken')
+      return {
+        ok: false,
+        reason: 'not-data',
+        problem: 'settings-broken',
+        message: `Plik fi.json jest uszkodzony (${e.message.replace(/^Nie można wczytać fi\.json: /, '')}). Napraw go na komputerze – ostatnią dobrą wersję ustawień można tam wziąć z historii zmian. ${OPEN_AGAIN}`
+      }
+    return { ok: false, reason: 'error', message: e.message }
+  }
+  return { ok: false, reason: 'error', message: `Nie udało się wczytać folderu danych (${plainError(e instanceof Error ? e.message : String(e))}).` }
 }
 
 export class PhoneHost {
@@ -147,8 +174,20 @@ export class PhoneHost {
   /** Signed out (H-4, T681 – review R2 of G5): the window's notifier shows nothing more before the reload. */
   private silenced = false
   private readonly now: () => number
+  /** The data store being opened (TEL-2): the sync's changes wait for it, a second open too. */
+  private opening: Promise<DataStore | null> | null = null
+  /** The last open failed (TEL-3): a change the sync brings (a fi.json fixed on a computer) asks the window to try again. */
+  private openFailed = false
+  /** Files came from OneDrive since that failure (TEL-3): `pulled` asks the window then. */
+  private filesSinceFailure = false
+  /** Closes so far: an open begun before one keeps nothing. */
+  private closes = 0
+  /** The sync's writes going straight into the mirror (no data store): an open waits for them. */
+  private readonly bare = new Set<Promise<void>>()
 
   readonly changes = new Emitter<[ChangeSet]>()
+  /** The folder may open now (TEL-3, the window's `onConfigReady`): a run brought files after a failed open (`pulled`). */
+  readonly folderAgain = new Emitter<[]>()
   readonly prefsChanged = new Emitter<[MachinePrefs]>()
   readonly inUse = new Emitter<[boolean]>()
   readonly taps = new Emitter<[string]>()
@@ -164,6 +203,8 @@ export class PhoneHost {
   readonly ictjChanged = new Emitter<[IctjSnapshot]>()
   private ictjSnap: IctjSnapshot = EMPTY_ICTJ
   private ictjSig = ictjSignature(EMPTY_ICTJ)
+  /** The snapshot the window has (the last one given – ICT-1). */
+  private ictjShown: IctjSnapshot = EMPTY_ICTJ
   /** The phone's ICTTJ folder (set at the start – `phone.ts`); none – no folder can be chosen from a window. */
   ictjControl: IctjControl | null = null
 
@@ -229,17 +270,44 @@ export class PhoneHost {
 
   /** The data store opened over the mirror (once; again after `close`). */
   async open(): Promise<Snapshot> {
+    const closes = this.closes
+    // An open on its way (TEL-2): one data store – this one waits for it, and for the next one after a failed one; the sync's
+    // files going straight into the mirror (no store yet) are in before it lists the folder.
+    for (;;) {
+      while (!this.store && this.opening) await this.opening
+      if (this.store || !this.bare.size) break
+      await Promise.allSettled([...this.bare])
+    }
+    // Closed meanwhile (another folder, signed out): nothing opened over the folder gone.
+    if (this.closes !== closes) throw new Error(CLOSED_TEXT)
     if (!this.store) {
       const store = new DataStore(MIRROR, { machineName: this.machineName, log: (level, message, detail) => console[level === 'info' ? 'log' : level](message, detail ?? '') })
-      const snap = await store.open()
-      this.store = store
-      this.generation++
-      this.unshown = []
-      store.otherMachines = await readOtherMachines(MIRROR, this.machineName).catch(() => [])
-      snap.status = store.status()
-      snap.generation = this.generation
-      this.startHeartbeat()
-      return snap
+      let opened!: (s: DataStore | null) => void
+      const mine = new Promise<DataStore | null>((resolve) => (opened = resolve))
+      this.opening = mine
+      try {
+        const snap = await store.open()
+        store.otherMachines = await readOtherMachines(MIRROR, this.machineName).catch(() => [])
+        // Closed while it read (`close` waits for it): no data store, no heartbeat of the folder gone.
+        if (this.closes !== closes) throw new Error(CLOSED_TEXT)
+        this.store = store
+        this.openFailed = false
+        this.generation++
+        this.unshown = []
+        snap.status = store.status()
+        snap.generation = this.generation
+        this.startHeartbeat()
+        return snap
+      } catch (e) {
+        if (this.closes === closes) {
+          this.openFailed = true
+          this.filesSinceFailure = false
+        }
+        throw e
+      } finally {
+        if (this.opening === mine) this.opening = null
+        opened(this.store === store ? store : null)
+      }
     }
     const snap = await this.store.snapshot()
     this.generation++
@@ -249,18 +317,48 @@ export class PhoneHost {
     return snap
   }
 
-  /** Signed out, another folder: nothing of this one any more. */
+  /** Signed out, another folder: nothing of this one any more – an open on its way ends first and keeps nothing. */
   async close(): Promise<void> {
+    this.closes++
+    // A failed open of this folder asks nothing of the next one (its first copy opens it only once copied – T576).
+    this.openFailed = false
+    this.filesSinceFailure = false
     const s = this.store
     this.store = null
     this.stopHeartbeat()
+    while (this.opening) await this.opening
     if (s) await s.idle()
+  }
+
+  /**
+   * A run of the sync went through (`startSync` – never the first copy, T576): files came since a failed open (TEL-3) – the
+   * window opens the folder again (`onConfigReady`).
+   */
+  pulled(): void {
+    if (!this.openFailed || !this.filesSinceFailure) return
+    this.filesSinceFailure = false
+    this.folderAgain.emit()
   }
 
   /** The sync's changes in the data store's turn (`SyncEngine` `apply`). */
   applyExternal = async (rels: string[], write: () => Promise<void>): Promise<void> => {
+    // The store being opened (TEL-2): its listing and reads may be past these files – the change waits for it and goes
+    // through its queue (T306), never into the mirror behind its back.
+    while (!this.store && this.opening) await this.opening
     const s = this.store
-    if (!s) return write()
+    if (!s) {
+      // No data store: into the mirror – an open waits for it (`bare`).
+      const done = write()
+      this.bare.add(done)
+      try {
+        await done
+      } finally {
+        this.bare.delete(done)
+      }
+      // The folder could not be opened (TEL-3): what came now may be the fix – the window tries again after the run (`pulled`).
+      if (this.openFailed) this.filesSinceFailure = true
+      return
+    }
     this.send(await s.applyExternal(rels, write))
   }
 
@@ -361,8 +459,11 @@ export class PhoneHost {
   setIctj(snap: IctjSnapshot): void {
     this.ictjSnap = snap
     const sig = ictjSignature(snap)
-    if (sig === this.ictjSig) return
+    // The same content goes again once its read is newer enough (ICT-1 – as the computers' source, `ictjNewerRead`): the
+    // window tells a docking synced since the folder last changed from one of a deleted entry by the time of the read.
+    if (sig === this.ictjSig && !ictjNewerRead(this.ictjShown, snap)) return
     this.ictjSig = sig
+    this.ictjShown = snap
     this.ictjChanged.emit(snap)
   }
 
@@ -466,7 +567,12 @@ export class PhoneHost {
       getConfig: call('getConfig', () => this.config()),
       loadCurrent: call('loadCurrent', async (): Promise<OpenFolderResult | null> => {
         if (!this.store && !(await this.hasFolder())) return null
-        return { ok: true, snapshot: await this.open() }
+        try {
+          return { ok: true, snapshot: await this.open() }
+        } catch (e) {
+          console.warn('open failed', e)
+          return openFailure(e)
+        }
       }),
       repairSettings: pcOnly('repairSettings'),
       defaultDataDir: call('defaultDataDir', () => ({ dir: MIRROR, oneDrive: true, exists: false })),
@@ -606,7 +712,8 @@ export class PhoneHost {
       reportActivity: call('reportActivity', () => this.noteActivity()),
       inUseNow: call('inUseNow', () => this.inUseNow()),
       onInUse: (cb) => this.inUse.on(cb),
-      onConfigReady: () => () => undefined,
+      // The window opens its folder again when it could not (TEL-3): files came from OneDrive since.
+      onConfigReady: (cb) => this.folderAgain.on(cb),
       quickShortcutState: call('quickShortcutState', () => ({ accelerator: '', registered: false, replaced: null })),
       quickOpen: call('quickOpen', () => this.openQuick()),
       onQuickRequest: (cb) => this.quickRequest.on(cb),

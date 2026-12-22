@@ -10,7 +10,7 @@ import { operationName, readableName } from '../import/names'
 import { brandKeyOf } from '../operationsView'
 import { addDays, addMonths, daysBetween } from './dates'
 import { spendingByMonth } from './intel'
-import { categoryIndex, costOf, sum } from './operations'
+import { categoryIndex, costOf, sum, upToDay } from './operations'
 
 /** A purchase of mine at a shop: its own cost (no member's lines, no goal's money), never a fee of the cargo. */
 const purchaseCost = (t: Transaction): number => (t.kind === 'expense' && !t.containerId ? costOf(t) : 0)
@@ -101,11 +101,13 @@ export interface MonthComparison {
 
 /**
  * A month against its averages (F20): each main category's money in `month` beside the average of the 3 and the 12
- * months before it (the months the history covers – `covered`) and the same month a year before.
+ * months before it (the months the history covers – `covered`) and the same month a year before. The month in progress
+ * up to `today` (AP-36, T421 – `upToDay`, as „Wydatki w czasie” beside it): an operation dated later is planned, no
+ * spending yet (przegląd poprawności RAP-2).
  */
-export function monthComparison(transactions: readonly Transaction[], categories: readonly Category[], month: string, covered: readonly string[]): MonthComparison[] {
+export function monthComparison(transactions: readonly Transaction[], categories: readonly Category[], month: string, covered: readonly string[], today: string): MonthComparison[] {
   const months = Array.from({ length: 13 }, (_, i) => addMonths(month, i - 12))
-  const s = spendingByMonth(transactions, categories, months)
+  const s = spendingByMonth(upToDay(transactions, today), categories, months)
   const have = new Set(covered)
   const avg = (values: number[], n: number): number | null => {
     const picked = months.slice(12 - n, 12).map((m, i) => (have.has(m) ? values[12 - n + i]! : null)).filter((v): v is number => v != null)

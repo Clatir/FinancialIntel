@@ -202,7 +202,7 @@ describe('GC (T512–T518): interfejs, telefon, eksport i drobne', () => {
 
   it('T518 (WY.14): monthComparison zwraca pustą tablicę dla miesiąca bez wydatków, a isOver wykrywa wydatek przy średniej 0 zł', () => {
     const prevOnly = [tx('2026-09-10', -zl(200))]
-    expect(monthComparison(prevOnly, s.categories, '2026-10', ['2026-09'])).toEqual([])
+    expect(monthComparison(prevOnly, s.categories, '2026-10', ['2026-09'], '2026-10-31')).toEqual([])
     expect(isOver(zl(50), 0)).toBe(true)
     expect(isOver(0, 0)).toBe(false)
   })

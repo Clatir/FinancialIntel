@@ -61,8 +61,9 @@ export interface RadarInput {
   /** Each container's payment day (`cargoDays`, T376): the dues ahead on it – as the briefing and Ładownia count them. */
   payDays?: ReadonlyMap<string, number>
   /**
-   * The dues a payment written ahead pays (`plannedDues`, T398 – container → due months): none of them is an item – the
-   * balances ahead count that payment on its day, once.
+   * The dues ahead no longer to pay (`plannedDues` – container → due months): a payment written ahead pays them (T398) or
+   * one made already paid them early (T375, RAP-1). None of them is an item – the balances ahead count a payment written
+   * ahead on its day, once, and one made already never again.
    */
   planned?: ReadonlyMap<string, ReadonlySet<string>>
   /** The purchases awaiting a return (F34, `awaitedReturns`). */
@@ -120,7 +121,8 @@ export function radar(o: RadarInput): RadarItem[] {
   }
   // A periodic fee due this month (F1): its cycle on the payment day of its history – once, below.
   const cycleNow = new Map((o.cargo ?? []).filter((s) => s.cycleMonths > 1 && !s.carried).map((s) => [s.containerId, s]))
-  // A due a payment written ahead pays (T398): that payment's – on the accounts' forecast on its day, never here again.
+  // A due a payment written ahead pays (T398): that payment's – on the accounts' forecast on its day, never here again;
+  // one paid early already (next month's rent paid at this month's end – T375) is no payment ahead at all.
   const planned = (id: string, month: string) => !!o.planned?.get(id)?.has(month)
   // The asteroids: every payment of a periodic fee in the window, during the container's life – on its payment day.
   for (const fee of o.containers) {
@@ -168,8 +170,14 @@ export function radar(o: RadarInput): RadarItem[] {
   for (const s of o.loans) {
     if (s.loan.closedAt) continue
     const taken = s.loan.direction === 'taken'
+    // Its payments written ahead in the window cover the installments in their order, as its payments do (T398's rule,
+    // for a loan – PLN-1): what one covers is that operation's – the balances ahead count it on its day, once.
+    let cover = s.ahead.reduce((a, p) => (p.date <= end ? a + p.amount : a), 0)
     for (const inst of s.left) {
       if (inst.date > end) break
+      const covered = Math.min(cover, inst.amount)
+      cover -= covered
+      if (covered === inst.amount) continue
       // „Zaległa” as the loans and the briefing say it (N59, D72): from 3 days after the due; before – days past it.
       const days = daysBetween(inst.date, o.today)
       const note = days >= OVERDUE_DAYS ? (taken ? 'zaległa rata' : 'spóźniona spłata') : days > 0 ? `po terminie ${days} ${days === 1 ? 'dzień' : 'dni'}` : s.loan.counterparty
@@ -178,7 +186,7 @@ export function radar(o: RadarInput): RadarItem[] {
         date: inst.date,
         kind: taken ? 'installment' : 'repayment',
         name: `${taken ? 'Rata' : 'Spłata'}: ${s.loan.name}`,
-        amount: inst.amount,
+        amount: inst.amount - covered,
         direction: taken ? 'out' : 'in',
         note,
         ref: s.loan.id,
@@ -241,38 +249,61 @@ export function radar(o: RadarInput): RadarItem[] {
     if (i.kind === 'fixed' || i.kind === 'asteroid') i.accountId = containerAccount.get(i.ref) ?? null
     else if (i.kind === 'installment' || i.kind === 'repayment') i.accountId = loanAccount.get(i.ref) ?? null
   }
-  const sorted = out.sort((a, b) => a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind] || a.key.localeCompare(b.key))
-  if (o.layers) shieldsLine(sorted, o.layers)
+  const sorted = out.sort(byOrder)
+  if (o.layers) {
+    // A loan given's money written ahead is no item, yet it moves the shields on its day, as the engine will: a repayment
+    // comes back to them (T70 – its installment is that operation's, PLN-1; przegląd R1 grupy 2), the money lent leaves
+    // them (przegląd R2 grupy 2).
+    const ahead: RadarItem[] = []
+    for (const s of o.loans) {
+      if (s.loan.closedAt || s.loan.direction !== 'given') continue
+      const at = (direction: 'in' | 'out') => (p: { date: string; amount: number }, n: number) => {
+        if (p.date <= end) ahead.push({ key: `ahead:${s.loan.id}:${direction}:${n}`, date: p.date, kind: 'repayment', name: `Pożyczka: ${s.loan.name}`, amount: p.amount, direction, note: '' })
+      }
+      s.ahead.forEach(at('in'))
+      s.lentAhead.forEach(at('out'))
+    }
+    shieldsLine(sorted, o.layers, ahead)
+  }
   return sorted
 }
+
+/** The radar's order: by day, then by kind (the salary first), then by key – one order for the list and the shields. */
+const byOrder = (a: RadarItem, b: RadarItem): number => a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind] || a.key.localeCompare(b.key)
 
 /**
  * The shields after each event that moves them (F27), from today's: the salary on the 1st (from the shields, the hull
  * when they lack – D14), a planned expense out of them, a planned income docked (D13: the shields first), a repayment
- * back to them (as the engine counts a loan given). The payments of the cargo and the tanks come from the salary – the
- * shields do not see them; income nobody can date is not counted (a line from today's money alone).
+ * back to them (as the engine counts a loan given) – a loan given's money written ahead too (`ahead`: no items, on their
+ * day – a repayment back, the money lent out of them as the engine's `drawShields`). The payments of the cargo and the
+ * tanks come from the salary – the shields do not see them; income nobody can date is not counted (a line from today's
+ * money alone).
  */
-function shieldsLine(items: RadarItem[], layers: NonNullable<RadarInput['layers']>): void {
+function shieldsLine(items: RadarItem[], layers: NonNullable<RadarInput['layers']>, ahead: readonly RadarItem[]): void {
   let shields = layers.shields
   let hull = layers.hull
   const goals = layers.goals.map((g) => ({ ...g }))
-  for (const i of items) {
+  /** Money out of the shields, what they lack from the hull, then below zero (the engine's `drawShields`). */
+  const draw = (v: number) => {
+    const fromShields = Math.min(v, Math.max(0, shields))
+    const fromHull = Math.min(v - fromShields, Math.max(0, hull))
+    hull -= fromHull
+    shields -= v - fromHull
+  }
+  for (const i of ahead.length ? [...items, ...ahead].sort(byOrder) : items) {
     if (i.amount == null) continue
     if (i.kind === 'salary') {
       const fromShields = Math.min(i.amount, Math.max(0, shields))
       hull -= Math.min(i.amount - fromShields, Math.max(0, hull))
       shields -= fromShields
-    } else if (i.kind === 'plan' && i.direction === 'out') {
-      const fromShields = Math.min(i.amount, Math.max(0, shields))
-      const fromHull = Math.min(i.amount - fromShields, Math.max(0, hull))
-      hull -= fromHull
-      shields -= i.amount - fromHull
-    } else if (i.kind === 'plan' && i.direction === 'in') {
+    } else if (i.kind === 'plan' && i.direction === 'out') draw(i.amount)
+    else if (i.kind === 'plan' && i.direction === 'in') {
       const split = dockAmount(i.amount, { shields, hull, goals }, layers.targets)
       shields += split.shields
       hull += split.hull
       for (const g of goals) g.amount += split.goals[g.id] ?? 0
-    } else if (i.kind === 'repayment') shields += i.amount
+    } else if (i.kind === 'repayment' && i.direction === 'out') draw(i.amount)
+    else if (i.kind === 'repayment') shields += i.amount
     else continue
     i.shieldsAfter = shields
   }

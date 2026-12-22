@@ -136,6 +136,14 @@ export function coverMoves(own: Pick<MonthPlan, 'envelopeCovers'> | null | undef
   return out
 }
 
+/**
+ * An envelope's limit in its month (F28): the plan's limit with what the month adds to it (the loot kept in it, the covers
+ * moved to it – less the ones from it), never below zero – a cover larger than a limit lowered since leaves 0; null – no
+ * limit and nothing added. One rule for the engine, the debriefing and the month's plan („Podstawowy przydział” –
+ * przegląd poprawności PLN-2).
+ */
+export const envelopeLimit = (base: number | null | undefined, extra: number): number | null => (base == null && !extra ? null : Math.max(0, (base ?? 0) + extra))
+
 /** The salary on the 1st (D11, D14): from the shields, what is missing from the hull. */
 export function paySalary(salary: number, shields: number, hull: number): SalaryPayment {
   const fromShields = Math.min(salary, Math.max(0, shields))
@@ -252,17 +260,32 @@ export function envelopeOverrun(e: { limit: number; spent: number }, seriousPct:
   return { over: true, serious: e.limit > 0 && e.spent > Math.floor((e.limit * (100 + seriousPct)) / 100) }
 }
 
+/** What tells whether a container's tank pays in a month: its cycle and its life (`activeIn`). */
+type FeeLife = Pick<Container, 'id' | 'cycleMonths' | 'archived' | 'from' | 'until'> & { archivedAt?: string | null }
+
 /**
  * What the budget's first month spent before its start (T45, B126): its salary is paid less this – that money is gone
  * from the opening balances already. The net costs of the month's days before the start (a refund nets a purchase),
- * never below 0 – a refund is no salary; `periodic` – a periodic fee's payment is its tank's, not the salary's (N9).
- * The engine and the start wizard count it so.
+ * never below 0 – a refund is no salary. A periodic fee's payment is its tank's, not the salary's (N9): a part linked to a
+ * fee whose tank pays in that month is not counted – as the run reads the parts (`runTx`: `cycleMonths` > 1 and
+ * `activeIn`; the operation's link or its own line of a receipt – N-PC-13, E1-2); a payment linked to a fee before its
+ * life (history linked to a fee added later – B56) is an ordinary expense. `skip` – whole operations the start links to a
+ * periodic fee (the wizard's chosen proposals). The engine and the start wizard count it so.
  */
-export function startMonthSpentOf(transactions: readonly Transaction[], start: string, periodic: (t: Transaction) => boolean): number {
+export function startMonthSpentOf(transactions: readonly Transaction[], start: string, containers: readonly FeeLife[], skip?: (t: Transaction) => boolean): number {
   const month = monthOf(start)
+  const fees = new Set(containers.filter((c) => c.cycleMonths > 1 && activeIn(c, month)).map((c) => c.id))
   let spent = 0
-  for (const t of transactions) if (t.date < start && monthOf(t.date) === month && !periodic(t)) spent += costOf(t)
+  for (const t of transactions) if (t.date < start && monthOf(t.date) === month && !skip?.(t)) spent += costBesideFees(t, fees)
   return Math.max(0, spent)
+}
+
+/** `costOf` without the parts linked to one of `fees` – the operation's link or its line's (E1-2). */
+function costBesideFees(t: Transaction, fees: ReadonlySet<string>): number {
+  if (t.kind !== 'expense' || t.goalId) return 0
+  let mine = 0
+  for (const p of partsOf(t)) if (!p.refundable && !p.goalId && !(p.containerId && fees.has(p.containerId))) mine += p.amount
+  return -mine || 0
 }
 
 /** Today's energy (spec, „Dzienny przydział”): unspent energy carries to the next days, an overspent day lowers them. */
@@ -1178,9 +1201,7 @@ export function computeFleet(input: FleetInput): FleetState {
     return back
   }
 
-  // The budget's first month started before the budget did: what it spent until the start came out of that month's
-  // salary already (T45), the start pays only the rest.
-  // A periodic fee is its tank's, never the salary's.
+  // The periodic fees (a cycle longer than a month): the ones with a tank – the start's money set in it.
   const periodicIds = new Set(containers.filter((c) => c.cycleMonths > 1).map((c) => c.id))
   /** What each tank wanted at this month's turn (T29, C20) – the energy gave it, or less (`FleetState.tanks[].want`). */
   const wantedNow = new Map<string, number>()
@@ -1212,7 +1233,9 @@ export function computeFleet(input: FleetInput): FleetState {
     paidMemo.set(c.id, { n, day, paid })
     return paid
   }
-  const startMonthSpent = start ? startMonthSpentOf(txs, start, (t) => !!t.containerId && periodicIds.has(t.containerId)) : 0
+  // The budget's first month started before the budget did: what it spent until the start came out of that month's
+  // salary already (T45), the start pays only the rest. A periodic fee in its life is its tank's, never the salary's.
+  const startMonthSpent = start ? startMonthSpentOf(txs, start, containers) : 0
   const payMonth = (m: string, date: string) => {
     // A periodic fee's life over (its `until`, its archiving): what its tank still holds goes back to the shields (B56).
     for (const c of containers) {
@@ -1319,14 +1342,15 @@ export function computeFleet(input: FleetInput): FleetState {
               const tank = tanks.get(periodic.id) ?? 0
               const fromTank = Math.min(-p.amount, Math.max(0, tank))
               tanks.set(periodic.id, tank - fromTank)
-              if (fromTank) moves.tanks = { ...moves.tanks, [periodic.id]: -fromTank }
+              // Summed: two lines of one fee in one bill (E1-5 – the log kept the last line's only).
+              if (fromTank) moves.tanks = { ...moves.tanks, [periodic.id]: (moves.tanks?.[periodic.id] ?? 0) - fromTank }
               if (-p.amount > fromTank) {
                 spendEnergy(-p.amount - fromTank, t, moves)
                 alarms.push({ kind: 'sinking-short', level: 'yellow', date: t.date, amount: -p.amount - fromTank, txId: t.id, ref: periodic.id })
               }
             } else {
               tanks.set(periodic.id, (tanks.get(periodic.id) ?? 0) + p.amount)
-              moves.tanks = { ...moves.tanks, [periodic.id]: p.amount }
+              moves.tanks = { ...moves.tanks, [periodic.id]: (moves.tanks?.[periodic.id] ?? 0) + p.amount }
             }
           } else if (p.amount < 0) spendEnergy(-p.amount, t, moves)
           else refundEnergy(p.amount, t, moves)
@@ -1745,11 +1769,16 @@ export function computeFleet(input: FleetInput): FleetState {
   const incomeNow = incomeStats(incomeMonths, monthsBefore(covered, month, 12))
   const income = { average: incomeNow.windows[6].total, months: incomeNow.windows[6].months }
   // A loan taken is in the shields, but it is not the ship's money: the range counts the shields less the debt (D72).
-  const loanList = loanStates(input.loans ?? [], txs, containers, today)
-  const debt = debtOf(loanList)
+  // All the operations: the state counts up to today, the ones written ahead are its `ahead` – the Radar's (PLN-1).
+  const loanList = loanStates(input.loans ?? [], input.transactions, containers, today)
+  // A loan counts from its record's day or its first own operation, the earlier (`LoanState.counts` – D72; przegląd R1, R2
+  // grupy 2): one of a later day without money yet is no debt nor receivable – as the range of a month's end
+  // (`cushionTrend`) and the net worth count it; one whose money came before the record's day is, from that day.
+  const loansThen = loanList.filter((l) => l.counts)
+  const debt = debtOf(loansThen)
   const range = started ? rangeMonths(shields, hull, costs.average, debt) : null
   // The loans given still open: by their records (closed = none); operations of a loan without its record as counted.
-  const given = Object.fromEntries(loanList.filter((l) => l.loan.direction === 'given' && l.open > 0).map((l) => [l.loan.id, l.open]))
+  const given = Object.fromEntries(loansThen.filter((l) => l.loan.direction === 'given' && l.open > 0).map((l) => [l.loan.id, l.open]))
   for (const [key, open] of loanOpen) if (open > 0 && !loansById.has(key)) given[key] = open
   // The minimum never above the shields' target (B84): the dockings fill the shields only up to the target – a higher
   // minimum would be a lasting alarm, a Bearish bias and the game's violations.
@@ -1810,11 +1839,7 @@ export function computeFleet(input: FleetInput): FleetState {
     const cut = input.coversBefore ? Date.parse(input.coversBefore) : Infinity
     const moved = coverMoves(own, nowMs, cut)
     /** A main category's limit (null – none) with the loot kept and the covers moved (one rule – today and the days past). */
-    const limitOf = (id: string, keptIn: number, movedIn: number): number | null => {
-      const base = plan.envelopes[id]
-      const extra = keptIn + movedIn
-      return base == null && !extra ? null : Math.max(0, (base ?? 0) + extra)
-    }
+    const limitOf = (id: string, keptIn: number, movedIn: number): number | null => envelopeLimit(plan.envelopes[id], keptIn + movedIn)
     for (const main of cats.mains) {
       const kind = envelopeKind(main)
       if (!kind) continue

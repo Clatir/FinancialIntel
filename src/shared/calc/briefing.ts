@@ -145,7 +145,10 @@ export interface BriefingInput {
   cargo?: readonly CargoStatus[]
   /** Each container's payment day (`cargoDays`, T376): the asteroids ahead on it – as the Radar and Ładownia count them. */
   payDays?: ReadonlyMap<string, number>
-  /** The dues a payment written ahead pays (`plannedDues`, T398): no asteroid of them – as on the Radar. */
+  /**
+   * The dues ahead no longer to pay (`plannedDues` – written ahead, T398, or paid early, RAP-1): no asteroid of them – as
+   * on the Radar.
+   */
   planned?: ReadonlyMap<string, ReadonlySet<string>>
   /** The planned operations' days (F16, `scheduledWindow`): each one's reminders, a late one. */
   scheduled?: readonly ScheduledDay[]
@@ -221,7 +224,10 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
           : against
             ? `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia – wbrew regule firewall (bufor albo fundusz awaryjny niepełne).`
             : `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia.`
-      : `Wpływ z XTB ${zl(d.amount)} (${day}) do podziału${d.missingEntry ? ' – dopisz wypłatę w ICTTJ' : ''}.`
+      : d.direction === 'out'
+        ? // A top-up whose entry was deleted in ICTTJ (DOK-2): its pool no longer holds – to split again.
+          `Wypływ do XTB ${zl(d.amount)} (${day}) do podziału – wpis dopłaty usunięto w ICTTJ.`
+        : `Wpływ z XTB ${zl(d.amount)} (${day}) do podziału${d.missingEntry ? ' – dopisz wypłatę w ICTTJ' : ''}.`
     return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text, since: d.date }
   }
   const what = e?.kind === 'return' ? 'Dopłata do konta maklerskiego' : 'Wypłata'
@@ -232,7 +238,7 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
       kind: 'dock',
       key: `dock:${d.key}`,
       text: d.unseen
-        ? `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.`
+        ? `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu albo saldem otwarcia konta.`
         : `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) ${d.fileTo ? `czeka na nowszy plik z mBanku (ostatni kończy się ${dm(d.fileTo)})` : 'czeka na import z mBanku'}.`
     }
   if (d.state === 'docked' && d.mismatch) return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text: `${what} w ICTTJ z ${dm(d.date)} ma inną kwotę niż operacja w banku – sprawdź wpis w ICTTJ.` }

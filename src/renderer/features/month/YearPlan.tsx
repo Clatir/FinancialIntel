@@ -1,4 +1,5 @@
 import { useContext, useMemo } from 'react'
+import { envelopeLimit } from '@shared/calc/fleet'
 import { envelopeExtraOf } from '@shared/calc/plan'
 import { yearPlan, type YearCell, type YearRow } from '@shared/calc/yearPlan'
 import { listOf, useData } from '../../store/data'
@@ -104,7 +105,7 @@ export function YearPlanPanel({ year, today, readOnly, onYear, onMonth }: { year
 }
 
 function Cell({ row, cell, name, readOnly }: { row: YearRow; cell: YearCell; name: string; readOnly: boolean }) {
-  const title = `${monthLabel(cell.month)}${cell.extra ? ` · limit w miesiącu ${zl(Math.max(0, (cell.limit ?? 0) + cell.extra))} (w tym ${cell.extra > 0 ? '+' : '−'}${zl(Math.abs(cell.extra))} zapasu i pokryć)` : ''} · rok wcześniej: ${cell.yearAgo == null ? '— (przed historią)' : zl(cell.yearAgo)}`
+  const title = `${monthLabel(cell.month)}${cell.extra ? ` · limit w miesiącu ${zl(envelopeLimit(cell.limit, cell.extra) ?? 0)} (w tym ${cell.extra > 0 ? '+' : '−'}${zl(Math.abs(cell.extra))} zapasu i pokryć)` : ''} · rok wcześniej: ${cell.yearAgo == null ? '— (przed historią)' : zl(cell.yearAgo)}`
   // The phone (U-2, T621): „»” is a visible button of its own beside the field – a finger's size, never over the field (the
   // column's width is the field's minimum (`--field-min`, `phone.css`) + the button 44: the phone's table is a scroll of its own, auto layout).
   const compact = useContext(CompactContext)

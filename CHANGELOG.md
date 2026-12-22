@@ -1,5 +1,19 @@
 # Financial Intel – zmiany
 
+## 1.27.1
+
+Poprawki po przeglądzie poprawności całego kodu:
+
+- **Nadchodzące i salda naprzód:** stała opłata zapłacona z góry (np. czynsz kilka dni przed terminem) nie wisi już jako „do zapłaty” i nie daje fałszywego „Na koncie … zabraknie”. Rata pożyczki wpisana z wyprzedzeniem nie jest odejmowana dwa razy – w Nadchodzących nie ma już osobnego wiersza raty, którą pokrywa wpisana operacja.
+- **Zasięg i pożyczki:** pożyczka zamknięta później liczy się w minionych miesiącach jako dług, który wtedy był; zasięg po resztce miesiąca uwzględnia zapłaconą ratę; pożyczka z datą w przyszłości liczy się od dnia wpisu albo od dnia, w którym przyszły jej pieniądze.
+- **Plan miesiąca:** „Podstawowy przydział” liczy limit koperty tak samo jak budżet (nigdy poniżej zera). Porównanie miesiąca i „Plan czy impuls” nie liczą w bieżącym miesiącu operacji wpisanych z góry.
+- **Start budżetu:** puste saldo Gotówki w kreatorze to naprawdę 0 zł na start – budżet nie wlicza już dawnych wypłat z bankomatu do pieniędzy startu (dotyczy nowych startów). Pierwsza pensja: opłata okresowa podpięta na linii paragonu liczy się jak podpięta do całej operacji.
+- **Podział wpływu z ICTTJ:** wpis nie zabiera pary późniejszemu (koniec fałszywego „Portfel XTB?”); dopłata do XTB z wpisem usuniętym w ICTTJ zostaje na liście do ponownego podziału; wpis sprzed salda otwarcia konta ma dopisek „w saldzie otwarcia konta” i nie da się go podzielić; nieaktualna kopia danych ICTTJ nie pokazuje świeżych podziałów jako „wpis usunięty”; chwilowy kłopot z plikiem `journal.json` (np. podmiana przez OneDrive) nie kasuje danych ICTTJ. Po „Pomiń wpis” i „przywróć” ekrany od razu pokazują nowy stan budżetu.
+- **Ochrona danych:** „Zachowaj kopię”, „Scal” i przywrócenie wersji odmawiają, gdy wersji nie dało się odłożyć do historii (nic nie ginie bez śladu); wersji zapisanej nowszą aplikacją nie da się przywrócić starszą. Folder, w którym nie da się sprawdzić pliku `journal.json`, jest traktowany jak folder ICTTJ – Financial Intel nic w nim nie zapisze. Reguła importu z bardzo długą nazwą z banku nie znika przy zapisie ustawień. Wybór „ich wersja” albo „Usuń też tutaj” w trakcie zapisu trafia na dysk.
+- **Zwroty i tagi:** zakup zamknięty ręcznie nie zabiera zwrotu późniejszemu zakupowi tej samej marki; nazwa tagu nie zależy od kolejności plików.
+- **iPhone:** nieczytelny albo nowszy plik ustawień pokazuje komunikat (zamiast wiecznego „Wczytywanie folderu…”), a telefon wczytuje folder sam, gdy poprawiony plik przyjdzie z OneDrive; zmiany z OneDrive w trakcie otwierania nie omijają ekranu; zmiana nazwy folderu na OneDrive nie zostawia na telefonie usuniętych operacji. To zmiany ekranów i synchronizacji – część natywna aplikacji (Capacitor) bez zmian; jak każda wersja telefonu: AltStore → My Apps → Update.
+- **Drobne:** aktualizacja nie blokuje się do końca dnia po przerwanym zamykaniu Windows; aktualizacja działa też, gdy ścieżka zawiera apostrof typograficzny; kopie zapasowe i ostrzeżenie „raz dziennie” liczone w czasie polskim; data importu w tytule operacji po północy; „Cofnij” archiwizacji celu nie nadpisuje późniejszych zmian; eksport ma stałą kolejność wierszy, a linia reszty w „Częściach” tego samego właściciela co w budżecie.
+
 ## 1.27.0
 
 Poprawki po odbiorze:

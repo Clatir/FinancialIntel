@@ -3,7 +3,8 @@
  * XTB inflows still to be docked. Pure, from the records and the ICTTJ snapshot:
  * - an ICTTJ withdrawal pairs with an inflow from XTB of the same amount (in grosze) dated from 3 days before its date
  *   to 3 working days after it (Polish holidays are no working days – F42); a return pairs with an outflow to XTB the
- *   same way; each entry and each operation at most once;
+ *   same way; each entry and each operation at most once – the nearest, yet never an entry left without its pair that
+ *   another assignment would give it (DOK-1);
  * - an entry without such a pair takes an operation of nearly its amount (≤ max(5 zł, 1%)) a few days further on as its
  *   possible pair (B22): never Portfel XTB then – the window offers it, the bank's amount counts;
  * - an entry without a pair after 3 working days – the bank's file of the account the money comes to reaching past them
@@ -16,14 +17,17 @@
  *   is in the opening balances (and so is its pair); an entry from before the start with its pair after it docks; an
  *   entry of the budget's first days whose window begins before the start waits for the import (AF-47, T435) – Portfel
  *   XTB only when the bank's history reaches back to the window's first day (a pair before the start would be in it);
+ *   money before its account's opening balance is in that balance as well (T106 – DOK-3);
  * - an entry docks at most once (`dockings/*` with its id – T15); a docking whose operation is gone (B15) docks nothing,
- *   one whose entry was deleted in ICTTJ (read whole – B21) leaves its operation free to pair again; two dockings of one
- *   entry (two computers – B17) are shown, the extra one to remove.
+ *   one whose entry was deleted in ICTTJ (read whole, `ENTRY_GONE_GRACE_MS` after this device first saw the docking – B21,
+ *   ICT-1) leaves its operation free to pair again – an inflow and a top-up alike (DOK-2); two dockings of one entry (two
+ *   computers – B17) are shown, the extra one to remove.
  */
 import type { IctjEntry } from '../ictj'
 import { plDate } from '../format'
-import { XTB_WALLET_ACCOUNT_ID } from '../schema/budget'
-import type { Docking, Transaction } from '../schema/records'
+import { MBANK_ACCOUNT_ID, XTB_WALLET_ACCOUNT_ID } from '../schema/budget'
+import type { Balance, Docking, Transaction } from '../schema/records'
+import { openingsOf } from './balances'
 import { addDays, isWorkingDay } from './dates'
 import { computeFleet, dockingsByTx, type FleetInput, type FleetState, type Moves, type PendingPair } from './fleet'
 
@@ -33,6 +37,13 @@ export const PAIR_WORKING_DAYS = 3
 export const PAIR_DAYS_BEFORE = 3
 /** Days after the window a possible pair of another amount may come (B22: a transfer after the holidays). */
 export const NEAR_EXTRA_DAYS = 4
+/**
+ * How long after this device first saw a docking the payouts must be read without its entry for the entry to be taken for
+ * deleted in ICTTJ (ICT-1): the entry's file was on OneDrive before the docking (one docks only an entry seen), yet OneDrive
+ * may bring it here after the docking's – a laptop woken after hours, a phone's copy of before. Ten minutes: a few reads
+ * (the computer's every 30 s, sent to the windows every 2 min; the phone's every 2 min).
+ */
+export const ENTRY_GONE_GRACE_MS = 10 * 60_000
 
 /** `n` working days (Monday–Friday, no public holidays – F42) after `date`. */
 export function addWorkingDays(date: string, n: number): string {
@@ -49,7 +60,7 @@ export const nearAmount = (bank: number, entry: number): boolean => bank !== ent
 
 /**
  * - 'pending' – to dock now (an entry with its operation, an entry without a pair past the window – Portfel XTB, an XTB
- *   inflow without a docking, one docked with an entry deleted in ICTTJ);
+ *   inflow without a docking, an inflow or a top-up docked with an entry deleted in ICTTJ);
  * - 'waiting' – an entry waiting for the import from mBank (the window has not passed; Portfel XTB can be chosen anyway);
  * - 'docked', 'before-start' (left out), 'skipped' (the user said it is not the budget's).
  */
@@ -70,7 +81,10 @@ export interface Delivery {
   docking: Docking | null
   /** No pair in the bank past the window: the money went to (came from) Portfel XTB – to confirm. */
   wallet: boolean
-  /** An XTB inflow without an entry in ICTTJ (the reminder, D56) – only when ICTTJ is read on this computer. */
+  /**
+   * An XTB inflow without an entry in ICTTJ (the reminder, D56) – or a top-up whose entry was deleted there (DOK-2); only
+   * when ICTTJ is read on this computer.
+   */
   missingEntry: boolean
   /** The entry and its operation disagree: an amount changed in ICTTJ afterwards, or a possible pair of another amount. */
   mismatch: boolean
@@ -98,6 +112,16 @@ export interface Delivery {
   unseen?: true
   /** Docked with an entry ICTTJ does not show now (switched off, not read – DO sp. 13, T437): `entry` is the docking's. */
   fromDocking?: true
+  /**
+   * 'before-start' after the budget's start: the money came before its account's opening balance – it is in that balance
+   * (T106, DOK-3), the list says so rather than „sprzed startu”.
+   */
+  opening?: true
+  /**
+   * 'skipped' without a pair, dated where Portfel XTB counts nothing (DOK-3): before the budget's start ('start') or before
+   * that account's opening balance ('opening') – its money is in the opening balance, never split on Portfel XTB.
+   */
+  walletUncounted?: 'start' | 'opening'
 }
 
 /**
@@ -141,6 +165,22 @@ export interface DeliveriesInput {
   /** Payouts of ICTTJ not read (a file still syncing, a broken one): never taken for deleted. */
   unreadEntries?: readonly string[]
   /**
+   * When the payouts were read (the snapshot's `readAt` – kept after a failed read, the phone's copy from its storage): a
+   * docking is of an entry deleted in ICTTJ only for a read `ENTRY_GONE_GRACE_MS` after this device first saw it (B21,
+   * ICT-1). Absent – any.
+   */
+  entriesReadAt?: string | null
+  /**
+   * When this device first saw each docking with its entry (ms – the window's memory, `store/deliveries.ts`; after a start
+   * the moment its records were first counted). Absent – the docking's `updatedAt`.
+   */
+  dockingSeenAt?: (d: Docking) => number
+  /**
+   * The day each account's opening balance counts from (`openingsOf` – the engine's, in force today): an operation before
+   * it is in that balance (B19, T106), never to dock (DOK-3). Absent – none.
+   */
+  openings?: ReadonlyMap<string, string>
+  /**
    * The last day the bank's files cover on the account the XTB money comes to (B18: the file's period, not the moment
    * of the import); null = never imported – the time alone decides.
    */
@@ -150,7 +190,15 @@ export interface DeliveriesInput {
    * window begins before the start goes to Portfel XTB only when it reaches the window's first day. Absent – unknown.
    */
   bankFrom?: string | null
+  /**
+   * Those accounts – the ones the XTB money comes to, whose files `coveredTo` and `bankFrom` are of (B18, AF-47): a window
+   * beginning before the opening balance of one of them may hide its pair in that balance (DOK-3). Absent – mBank.
+   */
+  pairAccounts?: readonly string[]
 }
+
+/** `DeliveriesInput.openings` of the balances: each account's opening in force today – as the engine counts (DOK-3). */
+export const openingDaysOf = (balances: readonly Balance[], today: string): Map<string, string> => new Map([...openingsOf(balances, today)].map(([id, b]) => [id, b.date]))
 
 const STATE_ORDER: Record<DeliveryState, number> = { pending: 0, waiting: 1, docked: 2, skipped: 3, 'before-start': 4 }
 
@@ -176,11 +224,37 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   const txById = new Map<string, Transaction>()
   const typed = (t: Transaction) => isWalletTyped(t) && !dockingByTx.has(t.id)
   for (const t of o.transactions) if (t.kind === 'trading' || dockingByTx.has(t.id) || typed(t)) txById.set(t.id, t)
-  const counted = (date: string) => o.start != null && date >= o.start
-  // An entry deleted in ICTTJ (its payouts listed whole; a file still syncing or unreadable deletes nothing – B21).
+  // The budget's money (B19): from its start – on an account from its opening balance too (T106: the money of an account
+  // that joined later is in that balance, the engine never runs an operation before it – DOK-3).
+  const counted = (date: string, accountId?: string) => o.start != null && date >= o.start && (accountId == null || date >= (o.openings?.get(accountId) ?? date))
+  // The accounts a pair in the bank comes to (B18): the window's first day is seen only from all their opening balances.
+  const moneyAccounts = o.pairAccounts?.length ? o.pairAccounts : [MBANK_ACCOUNT_ID]
+  // The operations of an entry's exact pair: its amount, from 3 days before it to 3 working days after (D72).
+  const exactFits = (e: IctjEntry) => {
+    const sign = e.kind === 'withdrawal' ? 1 : -1
+    const from = addDays(e.date, -PAIR_DAYS_BEFORE)
+    const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
+    return (t: Transaction) => t.amount === sign * e.amount && t.date >= from && t.date <= until
+  }
+  // An entry deleted in ICTTJ (its payouts listed whole; a file still syncing or unreadable deletes nothing – B21), read
+  // without it the grace after this device first saw its docking: the entry's file, older than the docking, may come from
+  // OneDrive after it – a read before that is no deletion (ICT-1). The grace is only for that: a docking whose operation is
+  // the exact pair of an entry ICTTJ shows and no docking holds (deleted and written again) gives it up at once – never
+  // „Portfel XTB?” for that entry with its money in the bank (DOK-1).
   const entryIds = new Set(o.entries.map((e) => e.id))
   const unread = new Set(o.unreadEntries ?? [])
-  const gone = (d: Docking) => !!d.ictjEntryId && !!o.entriesComplete && o.ictjOn && !entryIds.has(d.ictjEntryId) && !unread.has(d.ictjEntryId)
+  const readAt = o.entriesReadAt ? Date.parse(o.entriesReadAt) : null
+  const seenAt = o.dockingSeenAt ?? ((d: Docking) => Date.parse(d.updatedAt))
+  const readLater = (d: Docking) => readAt == null || readAt - seenAt(d) >= ENTRY_GONE_GRACE_MS
+  let undockedFits: Array<(t: Transaction) => boolean> | null = null
+  const pairOfUndocked = (d: Docking): boolean => {
+    const t = txById.get(d.transactionId)
+    if (!t) return false
+    undockedFits ??= o.entries.filter((e) => !dockedByEntry.has(e.id)).map(exactFits)
+    return undockedFits.some((fits) => fits(t))
+  }
+  const gone = (d: Docking) =>
+    !!d.ictjEntryId && !!o.entriesComplete && o.ictjOn && !entryIds.has(d.ictjEntryId) && !unread.has(d.ictjEntryId) && (readLater(d) || pairOfUndocked(d))
   // An entry is docked by the dockings that count for their operations (the engine's) – an operation still there (B15).
   const dockedByEntry = new Map<string, Docking[]>()
   const orphansByEntry = new Map<string, Docking[]>()
@@ -226,8 +300,9 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     // What the pair is – one of nearly the amount (B22), an inflow typed on Portfel XTB (B69) – before the start too
     // (W-H3, T893): the list says the amounts differ wherever it shows the pair.
     const flags = { mismatch: near, near, walletTyped: pair.kind !== 'trading' }
-    // The money came before the budget's start: in the opening balances – and the pair with it (B19).
-    if (!counted(pair.date)) return { ...base(e), state: 'before-start', transaction: pair, docking: null, ...flags }
+    // The money came before the budget's start: in the opening balances – and the pair with it (B19); after it, but before
+    // its account's opening balance – in that one (T106, DOK-3).
+    if (!counted(pair.date, pair.accountId)) return { ...base(e), state: 'before-start', transaction: pair, docking: null, ...flags, ...(counted(pair.date) ? { opening: true as const } : {}) }
     return { ...base(e), state: 'pending', transaction: pair, docking: dockingByTx.get(pair.id) ?? null, ...flags }
   }
 
@@ -236,17 +311,14 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   const placed = new Map<string, Delivery>()
   // The bank's operation first; an inflow typed on Portfel XTB only when the bank has none (B69).
   const typedLast = (t: Transaction) => (t.kind === 'trading' ? 0 : 1)
+  const exactBetter = (e: IctjEntry) => (a: Transaction, b: Transaction) =>
+    typedLast(a) < typedLast(b) || (typedLast(a) === typedLast(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
   const exact = (e: IctjEntry, only?: (t: Transaction) => boolean) => {
-    const sign = e.kind === 'withdrawal' ? 1 : -1
-    const from = addDays(e.date, -PAIR_DAYS_BEFORE)
-    const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
-    return closest(
-      e,
-      (t) => t.amount === sign * e.amount && t.date >= from && t.date <= until && (!only || only(t)),
-      (a, b) => typedLast(a) < typedLast(b) || (typedLast(a) === typedLast(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
-    )
+    const fits = exactFits(e)
+    return closest(e, (t) => fits(t) && (!only || only(t)), exactBetter(e))
   }
   const skippedEntries: IctjEntry[] = []
+  const toPair: IctjEntry[] = []
   for (const e of entries) {
     // Two computers docked it (B17): the operation of the bank counts before one made up on Portfel XTB, then the older.
     const made = (d: Docking) => (txById.get(d.transactionId)?.bank ? 0 : 1)
@@ -270,7 +342,48 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       skippedEntries.push(e)
       continue
     }
-    const pair = exact(e)
+    toPair.push(e)
+  }
+  // The exact pairs (D72, T63 – each entry and each operation at most once): an entry takes the nearest free operation of
+  // its window (T897); one whose window has none free takes one an earlier entry holds, when that entry can take another
+  // of its own (an augmenting path, DOK-1) – never „Portfel XTB?” for an entry whose operation is in the bank, nor that
+  // operation „without an entry”, as long as some pairing gives each its own. Entries by date, then id: no list order.
+  const candidates = new Map<string, Transaction[]>()
+  const candidatesOf = (e: IctjEntry): Transaction[] => {
+    let list = candidates.get(e.id)
+    if (!list) {
+      const fits = exactFits(e)
+      const better = exactBetter(e)
+      list = [...free].map((id) => txById.get(id)!).filter(fits)
+      list.sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0))
+      candidates.set(e.id, list)
+    }
+    return list
+  }
+  const holder = new Map<string, IctjEntry>()
+  const pairOf = new Map<string, Transaction>()
+  const hold = (e: IctjEntry, t: Transaction): true => {
+    holder.set(t.id, e)
+    pairOf.set(e.id, t)
+    return true
+  }
+  const take = (e: IctjEntry, seen: Set<string>): boolean => {
+    const list = candidatesOf(e)
+    const open = list.find((t) => !holder.has(t.id) && !seen.has(t.id))
+    if (open) {
+      seen.add(open.id)
+      return hold(e, open)
+    }
+    for (const t of list) {
+      if (seen.has(t.id)) continue
+      seen.add(t.id)
+      if (take(holder.get(t.id)!, seen)) return hold(e, t)
+    }
+    return false
+  }
+  for (const e of toPair) take(e, new Set())
+  for (const e of toPair) {
+    const pair = pairOf.get(e.id)
     if (pair) placed.set(e.id, paired(e, pair, false))
     else unpaired.push(e)
   }
@@ -294,12 +407,20 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       placed.set(e.id, { ...base(e), state: 'before-start', transaction: null, docking: null })
       continue
     }
+    // Portfel XTB's opening balance later than the entry (T106, DOK-3): money that went there is in that balance – an
+    // operation of the entry's day would count nowhere, so none is offered, waiting for the bank or not (a pair the bank
+    // brings still pairs the entry above).
+    if (!counted(e.date, XTB_WALLET_ACCOUNT_ID)) {
+      placed.set(e.id, { ...base(e), state: 'before-start', transaction: null, docking: null, opening: true })
+      continue
+    }
     // Past the window, and the bank's file reaches past it too: the money is not on mBank – Portfel XTB. A file not
-    // reaching it: still waiting for it (a wallet docking now could count the inflow twice). An entry of the first days
-    // with its window from before the start (AF-47): Portfel XTB only with the bank's history from the window's first
-    // day – a pair before the start (in the opening balances) would be there; else it waits (the window still offers it).
+    // reaching it: still waiting for it (a wallet docking now could count the inflow twice). A window beginning before the
+    // start (AF-47) or before the opening balance of an account the XTB money comes to (DOK-3): Portfel XTB only with the
+    // bank's history from the window's first day – a pair before them (in the opening balances) would be there; else it
+    // waits (the window still offers it).
     const fileReaches = o.coveredTo == null || o.coveredTo > until
-    const seenFrom = counted(from) || (o.bankFrom != null && o.bankFrom <= from)
+    const seenFrom = moneyAccounts.every((id) => counted(from, id)) || (o.bankFrom != null && o.bankFrom <= from)
     const passed = o.today > until && fileReaches
     const late = passed && seenFrom
     const stale = o.today > until && !fileReaches && o.coveredTo ? { fileTo: o.coveredTo } : passed && !seenFrom ? { unseen: true as const } : {}
@@ -310,7 +431,9 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   for (const e of skippedEntries) {
     const pair = exact(e, (t) => t.kind === 'trading')
     if (pair) free.delete(pair.id)
-    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null })
+    // Without its operation, dated where Portfel XTB counts nothing (DOK-3): never split there, skipped or brought back.
+    const walletUncounted = pair || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
+    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null, ...(walletUncounted ? { walletUncounted } : {}) })
   }
   for (const e of entries) out.push(placed.get(e.id)!)
   // Docked with an entry ICTTJ does not show now (DO sp. 13, T437) – switched off, not read, a file still syncing: the
@@ -334,20 +457,22 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   }
 
   // XTB inflows without an entry: to dock the usual way (a top-up without an entry is the firewall's matter only); one
-  // docked with an entry deleted in ICTTJ – to dock again (B21).
+  // docked with an entry deleted in ICTTJ – to dock again (B21), a top-up as well (DOK-2): the engine counts its docking's
+  // pool until it docks again, so it never leaves the list.
   for (const id of free) {
     const t = txById.get(id)!
     // An inflow typed on Portfel XTB without its entry is an ordinary income (B69): nothing to dock.
-    if (t.kind !== 'trading' || t.amount <= 0 || !counted(t.date)) continue
+    if (t.kind !== 'trading' || t.amount === 0 || !counted(t.date, t.accountId)) continue
     const d = dockingByTx.get(t.id) ?? null
     const entryGone = !!d && gone(d)
+    if (t.amount < 0 && !entryGone) continue
     out.push({
       ...nothing(),
       key: `tx:${t.id}`,
       state: d && !entryGone ? 'docked' : 'pending',
-      direction: 'in',
+      direction: t.amount > 0 ? 'in' : 'out',
       date: t.date,
-      amount: t.amount,
+      amount: Math.abs(t.amount),
       entry: null,
       transaction: t,
       docking: d,
@@ -360,9 +485,10 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
 
 /**
  * The operations before the budget's start paired with a payout of the pool „Podatek” (N38): in the opening balances,
- * never docked – their money is no income (D81), as a docked one's is not. Operation id → its amount (grosze).
+ * never docked – their money is no income (D81), as a docked one's is not. Before their account's opening balance too
+ * (`openings` – DOK-3: such a pair is no pair to dock any more). Operation id → its amount (grosze).
  */
-export function preStartTaxOf(o: Pick<DeliveriesInput, 'entries' | 'transactions' | 'dockings' | 'start' | 'skipped'>): Map<string, number> {
+export function preStartTaxOf(o: Pick<DeliveriesInput, 'entries' | 'transactions' | 'dockings' | 'start' | 'skipped' | 'openings'>): Map<string, number> {
   const out = new Map<string, number>()
   if (!o.start || !o.entries.some((e) => e.pool === 'tax')) return out
   for (const d of deliveries({ ...o, today: o.start, ictjOn: true, coveredTo: null }))

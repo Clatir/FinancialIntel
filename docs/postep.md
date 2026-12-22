@@ -7,10 +7,11 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 ## Teraz
 
-- **Wersja:** gotowa **1.27.0** na gałęzi `claude/paczka-autonomia-fi` (praca autonomiczna 21–22.12.2026) – PR, scalenie
-  i wydanie robi orkiestrator po przejrzeniu gałęzi. Ostatnia wydana: **1.26.0** (PR #92, 12.12.2026).
-- **Następne numery:** D132, T912 (T903 wolne – DO.20 bez przyczyny; T898, T899, T887–T889, T854–T869 wolne).
-- **Dalej:** brak zaplanowanej grupy; po wydaniu 1.27.0 – „Do przejrzenia” i pytania niżej (jedna seria).
+- **Wersja:** gotowa **1.27.1** na gałęzi `claude/naprawy-przegladu-fi` (naprawy po przeglądzie poprawności, 22.12.2026)
+  – PR, scalenie i wydanie robi orkiestrator. 1.27.0 scalona PR #99. Przegląd: `docs/przeglad-poprawnosci/raport.md`.
+- **Następne numery:** D138, T952 (wolne: T926, T927, T938, T945–T947, T903, T898, T899, T887–T889, T854–T869).
+- **Dalej:** grupy 4 (domownicy) i 5 (import i kopie) z raportu przeglądu – po odpowiedziach na DOM-1, DOM-3, IMR-1, IMR-2
+  (testy w `tests/audyt/`); „Do przejrzenia” i pytania niżej (jedna seria).
 - **Czeka na użytkownika:**
   - Odbiór: punkty „zostaje dla Ciebie” po odbiorze maszynowym (`docs/audyt/maszyna.md` i `ty.md`, sekcja 0; raport
     `docs/odbior-maszynowy/raport.md`, „Zostaje dla Ciebie” A–E, ok. 7 h) i nowe punkty po 1.27.0 (`ty.md`, sekcja 3).
@@ -41,10 +42,34 @@ alternatywa · jak cofnąć:
    jeden wiersz (kategoria ściśnięta) · `OperationEditor` / `QuickApp` (`compact`).
 9. **D131** F1: hasło „Spadek od szczytu”; dymek „Analizy →” bez „drawdown” · zwykłe słowa (D117 do końca) · bez hasła ·
    wpis w `GLOSSARY`.
+10. **D132** iPhone, folder się nie otwiera: komunikat jak na komputerze, przycisk synchronizacji otwiera „Telefon”, ponowne
+    wczytanie po udanej synchronizacji · jak komputer · tylko komunikat do restartu · `Shell.tsx`, `onConfigReady`.
+11. **D133** Radar: rata/spłata pożyczki wpisana z góry bez osobnego wiersza (częściowo pokryta – reszta) · jak opłaty (T398)
+    · wiersz „zaplanowana dd.mm” bez konta · pętla pożyczek w `radar()`.
+12. **D134** Pożyczka liczy się od dnia wpisu albo pierwszych pieniędzy (co wcześniej); z datą w przyszłości bez pieniędzy
+    nie obniża zasięgu do swojego dnia · wszędzie tak samo · od dnia wpisu zawsze · `loanCounts` w `loans.ts`.
+13. **D135** Podział wpływu: „w saldzie otwarcia konta”, „przed startem budżetu albo saldem otwarcia konta”, okno bez
+    „Podziel” dla takiego wpisu · prawdziwy tekst · dawne „sprzed startu” · `DockPanel.tsx`, `splitRefusal`.
+14. **D136** „Wypływ do XTB” i „Wpis tej dopłaty usunięto w ICTTJ – podziel ponownie” · słowa dopłaty · słowa wpływu ·
+    teksty w `DockPanel.tsx`, `DockingDialog.tsx`, `briefing.ts`.
+15. **D137** ICTTJ: odmowa folderu z nieczytelnym `journal.json`; „wpis usunięty” po 10 min; „nie folder ICTTJ” po 30–60 s ·
+    ochrona folderu ICTTJ i dobrej migawki · szybciej, z ryzykiem fałszywych stanów · `ENTRY_GONE_GRACE_MS`, `POLL_MS`.
+    **Jawna odpowiedź** (`.claude/profil-projektu.md` – dokowanie na niepełnych danych).
 
 Zostawione: 17.12.2026 – Q13 i D109 IP15 (D122); 22.12.2026 – D109 IP21, IP24 i D112 Q1–Q12 bez odpowiedzi (T910).
 
 ## Pytania (klasa c) – jedna seria przed następną grupą; brak odpowiedzi = rekomendacja
+Naprawy 1.27.1 (`docs/przeglad-poprawnosci/naprawy.md`):
+- **N1 POW-1 – przypomnienie wieczorne ustawione po północy** (albo przesunięte przez ciszę nocną na godzinę po północy)
+  przychodzi dziś o tej godzinie na początku dnia, którego dotyczy. **Rekomendacja:** godzina 00:00–04:59 to wieczór
+  poprzedniego dnia – przypomnienie przychodzi po północy i rozlicza dzień, który się skończył (R10; wzór: cisza nocna od
+  00:00 → 23:59, N104). Alternatywa: pole przyjmuje tylko godziny 05:00–23:59.
+- **N2 WAR-2 w działających budżetach:** budżet uruchomiony przed 1.27.1, w którym Gotówka nie ma salda otwarcia, a ma
+  operacje sprzed startu (wypłaty z bankomatu), dalej liczy je do pieniędzy startu (bufor zawyżony). **Rekomendacja:**
+  jednorazowa propozycja z przyciskiem „Saldo Gotówki na start: 0 zł”, z podglądem skutku i „Cofnij”, tylko gdy dotyczy
+  (R7, R11) – najpierw sprawdzić, czy folder użytkownika w ogóle tego dotyczy.
+Przegląd poprawności – **jawna odpowiedź**: DOM-1, DOM-3, IMR-1, IMR-2 (`docs/przeglad-poprawnosci/raport.md`, „Strefa
+„zawsze pytaj””) – blokują grupy 4 i 5.
 Silnik pieniędzy (`docs/silnik-poprawki-raport.md`, rozdz. 5) – **jawna odpowiedź**:
 1. **P1 domownicy, „przypisuj od”:** wpłata wskazująca zakup bierze go w całości z siebie, czekające pieniądze osoby czekają
    dalej – przy kolejnej wpłacie jej reszta staje się moim przychodem, a osoba ma oddać więcej (przykład: 250 zł za 300 zł →
@@ -76,49 +101,35 @@ Odbiór maszynowy (`docs/odbior-maszynowy/raport.md`, „Pytania na później”
 16. Niebieskie pola wyboru – **rekomendacja:** jedna reguła `accent-color` (zielony akcent 6a) – wygląd.
 17. Zbiorcze powiadomienie wypłat ICTTJ prowadzi na Pulpit – **rekomendacja:** zostawić.
 
-## Paczka 1.27.0 – praca autonomiczna (21–22.12.2026) – kontrakt i wpis
+## Naprawy po przeglądzie poprawności (22.12.2026, 1.27.1) – kontrakt i wpis
 
-Gałąź `claude/paczka-autonomia-fi` (sesja pomocnicza orkiestratora; bez PR, scalania i wydania). Baza: `main` @ 8945140
-(zależności – PR #98) + scalone `claude/dryf-fi`, `claude/silnik-fi` (z `claude/wlasnosci-niestabilne-fi`),
-`claude/odbior-maszynowy-fi` @ ffa47cc. Pula: T900–T919, D od D127 (tylko „do przejrzenia” wg profilu).
+Gałąź `claude/naprawy-przegladu-fi` (sesja pomocnicza orkiestratora, polecenie użytkownika „Napraw FI teraz”; bez PR,
+scalania i wydania). Baza: `claude/przeglad-poprawnosci-fi` @ 952f8cd. Pula T912–T951, D132–D137. Raport napraw (id → test
+→ T → runda przeglądu, nienaprawione z powodem): `docs/przeglad-poprawnosci/naprawy.md`.
 
 | Krok | Zakres | Wykonawca · przegląd | T |
 | --- | --- | --- | --- |
-| P-1 | SY.16 – powiadomienia procesu głównego (`systemNotify` w `src/main/index.ts`: „Kopie zapasowe nie powstają”, „Aktualizacja czeka”) w ciszy nocnej (`settings.orders.quietHours` z `fi.json`, domyślnie 23:00–05:00) czekają do jej końca (najwyżej jedno na `tag`, po wybudzeniu też); kanał `notify` z okna bez zmian (okno ciszę szanuje); telefon – sprawdzić, czy coś planuje powiadomienie poza `notifyPlan`. Treść > 500 znaków ucinana na słowie z „…”. SY.24 – `customUnInstall` NSIS (wzór RD `resources/installer.nsh`): tylko gdy nie aktualizacja (`${ifNot} ${isUpdated}`), usuwa `HKCU\…\Run` i `…\StartupApproved\Run` „Financial Intel”, gdy wpis wskazuje ten `$INSTDIR`; `nsis.include`. DO.20 – spróbować odtworzyć (trzy pliki `payouts/` naraz), poprawka tylko z przyczyną | opus · xhigh | T900–T903 |
-| P-2 | TEL-4 – pola liczb na telefonie (16 px) mieszczą wartość: Plan roku (`YearPlan.tsx:117`), Plan spłaty (`Payoff.tsx:196`) i każde inne pole liczby z szerokością w px na ekranach telefonu (komputer bez zmian); znacznik „domownik · do oddania” w jednej linii (`OperationsPage.tsx:398`, `Badge`); PDF podsumowania – nazwy węzłów Sankeya całe (`sankeyPdfSvg`, ekran bez zmian); „drawdown” → „spadek od szczytu” (`BridgePage.tsx:290`) i hasło w słowniku F1 (`GLOSSARY`); głos przy ukrytych kwotach „o ukrytą kwotę” (`spokenText`) | sonnet · high | T904–T908 |
-| P-3 | „Raty celów 0 zł” w personie `rok` – zbadać (silnik bez zmian, zmiana znaczenia tylko pytaniem); test strażnik | sesja główna | T909 |
-| P-4 | Dokumenty: rejestry T i D, odbiór (`docs/audyt/`), CHANGELOG, wersja | sesja główna | – |
+| g1 | Grupa 1 – FOL-1, FOL-4, SCH-2, STO-2, TEL-2, TEL-3 + SCH-1, TSY-1 (synchronizacja, D103) | opus xhigh · xhigh | T912–T919 |
+| g2 | Grupa 2 – RAP-1, PLN-1, PLN-2, KRE-1, WAR-1 + KRE-2, RAP-2, RAP-3 | opus max · max | T920–T925 |
+| g3 | Grupa 3 – WAR-2, DOK-1, DOK-2, DOK-3, ICT-1, ICT-2, STO-1 (+ granica z przeglądu) | opus max · max | T928–T935 |
+| g6 | Grupa 6 – AKT-1, AKT-2 (M-2), POW-1, POW-2, KOP-1, EKR-1, EKR-2, EKS-1, EKS-2 | sonnet high · high | T936–T944 |
+| g7 | Silnik drobne – ZWR-3, ZWR-1 (E2-6), E1-2, E1-5 (z grupy 6 – silnik pieniędzy, D103) | opus max · max | T948–T951 |
 
-Gotowe, gdy: każda poprawka ma test, który bez niej pada; `npm run typecheck`, `npm test`, build, E2E komputera i telefonu,
-`check-context` zielone; `/code-review` według D103 (max na diffie silnika z `claude/silnik-fi`, xhigh scalenie
-i synchronizacja, high reszta).
-
-### Wpis paczki 1.27.0
-- **Zakres:** scalone gałęzie zależności (PR #98, T843–T849), testów własności i niestabilnych testów (T850–T853), dryfu
-  z ICTTJ / RD (T870–T886, D123–D126), poprawek silnika (T890–T897, D127) i odbioru maszynowego (laboratorium, `wyniki.json`);
-  `package-lock.json` z `main` + fast-check 5.0.1. Poprawki odbioru: SY.16 (T900), treść „…” (T901), SY.24 (T902), TEL-4
-  (T904), znacznik (T905), Sankey w PDF (T906), „spadek od szczytu” (T907), głos (T908), linie podziału na telefonie po
-  przeglądzie (T911). Raty celów 0 zł w personie – dane, nie reguła (T909, test strażnik). DO.20 – przyczyny nie
-  znaleziono (proces główny wykluczony 15 przebiegami; hipoteza: drugi komputer „w użyciu” w kopii persony – D86 – do
-  sprawdzenia `fi.notify.sent` w laboratorium; T903 wolne). Wyrocznia: remis salda otwarcia po id (T890). Opis pakietu bez
-  metafory. Odbiór: punkty PRZECHODZI / ZASTĄPIONE odhaczone, „zostaje dla Ciebie”, nowe punkty (`docs/audyt/ty.md` sekcja 3).
-- **iPhone:** 1.27.0 zmienia część natywną (Capacitor 8.5.2 → 8.7.1, `capacitor-swift-pm` w `Package.swift`) – i tak każda
-  wersja telefonu to nowa `.ipa` (ekrany są w `.ipa`): AltStore → My Apps → Update (CHANGELOG to mówi).
-- **Testy (Linux, Node 22.24, po R3):** typecheck, `npm test` 343 pliki / 3638 zielonych (3 pominięte), build, E2E komputera
-  190/190, E2E telefonu 66 + 11 pominiętych, `check-code`, `check-context` – zielone. Baza po scaleniu (przed poprawkami):
-  338 plików, E2E 189/189 i 63 + 11. Instalator NSIS (SY.24) i WebKit sprawdzi dopiero CI (Windows, `ios`).
-- **Przegląd:** R1 high (P-1, 0ad12cf..71fe1d1): 0 uwag · R1 xhigh (P-2, 0ad12cf..7a070e7): 1 uwaga – important 1;
-  poprawiona 1 · R2 xhigh (poprawki R1): 2 uwagi – important 2; poprawione 2 · R3 xhigh (poprawki R2): 0 uwag. Gałęzie
-  scalone miały własne przeglądy (silnik R1 max 4 uwagi, R2 max 6 nit; dryf R1–R3); scalenie – konflikty tylko
-  `package.json`, `package-lock.json`, `tsconfig.node.json`, pokryte pełnym zestawem testów; diff paczki nie zmienia silnika.
-- **Czas:** ok. 2 h sesji głównej (wykonawcy P-1 ok. 27 min, P-2 ok. 53 min, równolegle).
-- **Uwagi na później:** szybki wpis – dotknięcie „Podziel…” przy otwartym polu kwoty chybia (zatwierdzenie przesuwa arkusz);
-  pierwsza wypłata w folderze ICTTJ bez `payouts/` czeka do 30 s (obserwacja korzenia); plik wypłaty bez poprawnego ULID
-  pomijany po cichu; „raz dziennie” ostrzeżenia o kopiach liczone w UTC; PDF Sankey przy ok. 20 kategoriach blisko wysokości
-  A4; silnik – `transfers.ts` remis par po dniach, kolejność `FleetState.accounts`; dryf – kopia tygodniowa może przerwać
-  `runBackups`, kopia przed migracją pakuje `desktop.ini`, `ictj/locate.ts` bez `stripBom`, test autostartu Windows CI pisze
-  prawdziwy `%APPDATA%`, stały tag AltStore (decyzja); zależności – `@vitejs/plugin-react` 6, `@types/node` 24+,
-  `safeStorage` `*Async` przed Electronem 46, pobieranie słownika pisowni (`redirector.gvt1.com`, R22).
+### Wpis 1.27.1
+- **Zakres:** 34 znaleziska naprawione (lista w `naprawy.md`); nienaprawione: POW-1 i WAR-2 dla działających budżetów
+  (pytania niżej), grupy 4–5 (DOM-*, IMR-*, IMP-*, TEL-1 – czekają na odpowiedzi). Testy z `tests/audyt/` przeniesione
+  do `tests/unit|fs|mobile` jako zwykłe `it`; `tsconfig.audyt.json` – tylko obszary z testami.
+- **iPhone:** zmiany w kodzie web telefonu (host, synchronizacja, ekran folderu), część natywna (Capacitor) bez zmian.
+- **Testy (Linux, Node 22.24):** typecheck, `npm test` 381 plików / 3762 zielonych (3 pominięte), build, E2E komputera
+  190/190 (`system.spec.ts:195` czerwony tylko przy wersji podbitej w trakcie biegu – po przebudowie 6/6), E2E telefonu 66
+  + 11 pominiętych, `typecheck:audyt`, `check-context` – zielone. Audyt: 12 plików w `tests/audyt/[A-Z]*` (grupy 4–5, POW-1).
+- **Przegląd:** g6 R1 high: 1 – important 1 (cofnięte do pytania) · g1 R1 xhigh: 4 important; R2: 1 important; R3: 0 ·
+  g2 R1 max: important 2, nit 2; R2: important 2, pre_existing 2, nit 2; R3: important 1, pre_existing 5 · g3 R1 max:
+  important 1, pre_existing 3; R2: important 1, pre_existing 3, nit 1; R3: important 2, pre_existing 2, nit 4 · g7 R1 max:
+  important 1, pre_existing 1, nit 1; R2: pre_existing 1, nit 1. Poprawki po R3 (g2, g3) bez 4. rundy – z testami.
+- **Czas:** ok. 3 h (wykonawcy równolegle: g6 5 min, g1 18 + 6 + 2 min, g7 18 + 8 min, g2 30 + 9 + 9 + 2 min, g3 45 + 15
+  + 26 + 10 min).
+- **Uwagi na później:** `docs/przeglad-poprawnosci/naprawy.md`, sekcja „Uwagi na później”.
 
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
@@ -152,4 +163,6 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | **1.22.0** | Odporność telefonu (D110, T570–T576) + klawiatura, rozmiar tekstu, pęk kluczy (T577–T579) | Opus 5.5 | xhigh | 2 h | 1.22.0 | – | ✅ PR #79 |
 | **1.23.0** | iD + iE ekrany: Ładownia, Mapa gwiezdna (T580–T584), Dowództwo, Wywiad, Ustawienia, bez kreatora (T590–T595) | Sonnet 5.5 | high | 1,5 h | 1.23.0 | – | ✅ PR #80 |
 | **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ✅ PR #81 |
-| **1.27.0** | Paczka autonomiczna: zależności, testy własności, dryf, silnik, odbiór maszynowy + poprawki (T843–T911) | Opus 5.5 + wykonawcy Opus / Sonnet | high / xhigh | 2 h | 1.27.0 | – | ✅ gałąź `claude/paczka-autonomia-fi` (PR – orkiestrator) |
+| **1.27.0** | Paczka autonomiczna: zależności, testy własności, dryf, silnik, odbiór maszynowy + poprawki (T843–T911) | Opus 5.5 + wykonawcy Opus / Sonnet | high / xhigh | 2 h | 1.27.0 | – | ✅ PR #99 |
+| **1.27.1** | Naprawy po przeglądzie poprawności – grupy 1, 2, 3, 6 (T912–T951, D132–D137) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | high / max | 3 h | 1.27.1 | – | ✅ gałąź `claude/naprawy-przegladu-fi` (PR – orkiestrator) |
+| **1.27.2** | Grupy 4–5 przeglądu: domownicy, import i kopie | Opus 5.5 + wykonawcy Opus max / xhigh | max / xhigh | 2 h | 1.27.2 | odpowiedzi DOM-1, DOM-3, IMR-1, IMR-2 | czeka |
