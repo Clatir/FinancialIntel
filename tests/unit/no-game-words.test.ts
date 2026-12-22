@@ -58,6 +58,8 @@ const word = (name: string, body: string): Word => ({ name, re: new RegExp(`(?<!
 const stem = (name: string, body: string): Word => ({ name, re: new RegExp(`(?<!${L})(?:${body})`, 'iu') })
 
 const BANNED: Word[] = [
+  // Left after D117 (T907): the drop from the wealth's peak is „spadek od szczytu”.
+  word('drawdown', 'drawdown(?:u|y|ów|em)?'),
   // The game's metaphors (D113).
   word('Mostek', 'most(?:ek|ku|ka|kiem|kowi)'),
   word('Osłony', 'osłon(?:a|y|ę|ą|om|ach|ami|ie)?'),
