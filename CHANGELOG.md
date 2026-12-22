@@ -6,8 +6,8 @@ Poprawki po odbiorze:
 
 - **Cisza nocna także dla ostrzeżeń aplikacji:** „Kopie zapasowe nie powstają” i „Aktualizacja czeka” nie przychodzą w ciszy nocnej (domyślnie 23:00–5:00) – czekają do jej końca.
 - **Odinstalowanie** usuwa wpis „Uruchamiaj z systemem” (wcześniej zostawał martwy wpis w Menedżerze zadań → Uruchamianie). Aktualizacja go nie rusza, dane zostają.
-- **iPhone – Plan roku i Plan spłaty:** kwoty i oprocentowanie w polach są całe (było ucięte „4 000,0”, „24,0”).
-- **Operacje:** znacznik „domownik · do oddania” w jednej linii.
+- **iPhone – pola całe:** kwoty w Planie roku, oprocentowanie w Planie spłaty, daty i miesiące w formularzach (było ucięte „4 000,0”, „24,0”); linia podziału zakupu (edytor i szybki wpis) w dwóch wierszach – kwota i kategoria, pod nimi kto płaci.
+- **Operacje:** znacznik „domownik · do oddania” w jednej linii (gdy brak miejsca – „…”, całość w podpowiedzi).
 - **PDF podsumowania miesiąca:** pełne nazwy w wykresie „Skąd i dokąd”.
 - **Zwykłe słowa do końca:** „spadek od szczytu” zamiast „drawdown” w podpowiedzi na Pulpicie i nowe hasło w słowniku (F1).
 - **Odsłuch przy ukrytych kwotach:** „ponad limit o ukrytą kwotę”.

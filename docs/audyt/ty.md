@@ -135,7 +135,8 @@ Do sprawdzenia przy okazji sesji z sekcji „Zostaje dla Ciebie” (Windows, iPh
 2. **SY.24** – odinstalowanie przy włączonym „Uruchamiaj z systemem”: Menedżer zadań → Uruchamianie bez „Financial
    Intel”, folder danych bajt w bajt. Aktualizacja instalatorem (1.27.0 → następna) zostawia wpis włączony.
 3. **TEL-4** – iPhone: Plan → „Rok” → następny rok – kwoty ≥ 1 000 zł całe („4 000,00”); Więcej → Nadchodzące → Plan
-   spłaty, pożyczka 24 % – „24,00”; przy rozmiarze tekstu 130 % też.
+   spłaty, pożyczka 24 % – „24,00”; przy rozmiarze tekstu 130 % też. Podziel operację (edytor) i szybki wpis na kategorie:
+   kwota i nazwa kategorii całe w pierwszym wierszu, kto płaci (i tagi, „×”) pod spodem.
 4. **IN.25** – Operacje w oknie 1280 px i 1024 px: znacznik „domownik · do oddania” w jednej linii, nieucięty w pionie.
 5. **RE.10** – PDF podsumowania miesiąca: w „Skąd i dokąd” nazwy węzłów całe (bez „M…”, „B…”).
 6. **WY.25** – F1: hasło „Spadek od szczytu”; dymek „Analizy →” na Pulpicie bez słowa „drawdown”.

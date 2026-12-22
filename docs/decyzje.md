@@ -611,7 +611,8 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   Zbiorcze „Zaakceptuj nowsze” na takim konflikcie kończy się tym zdaniem.
 - **D124** (21.12.2026, wg profilu R5 (FI D117, RD D561) i FI-1 – do przejrzenia) Teksty źródła AltStore bez metafor gry:
   podtytuł „Osobisty budżet – na telefonie”, opis „Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele,
-  Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.”
+  Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.” Tak samo
+  opis pakietu (`package.json`): „Osobisty budżet – Financial Intel” (22.12.2026).
 - **D125** (21.12.2026, wg profilu R8 (RD D946, ICTTJ KC28 / 41900ac) i R9 (RD D243, FI D77) – do przejrzenia) Pliki
   chwilowo nieczytelne (OneDrive jeszcze pobiera) nie są „Plikami z błędami”: osobny łagodny baner „Pliki czekają na
   pobranie z OneDrive: N.” z przyciskiem „Pokaż” do Synchronizacji; licznik „Synchronizacja” i Powiadomienia liczą tylko
@@ -625,3 +626,15 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   kwoty” sprzed startu (T893) ma na zwiniętej liście „Pominięte i sprzed startu” (Podział wpływu, komputer i telefon)
   ten sam znacznik „inna kwota” co wiersz do podziału, a w podpowiedzi kwotę i dzień operacji banku. Bez działania
   „to nie ta para” (pytanie P3).
+- **D128** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R20 (FI D106 (4)–(8), RD D898) – do przejrzenia) PDF
+  podsumowania miesiąca: w wykresie „Skąd i dokąd” nazwa węzła nad kwotą, łamana na tyle wierszy, ile trzeba (wcześniej
+  „nazwa · kwota” w jednym wierszu ucięte „…”); wykres rośnie w dół, szerokość strony bez zmian. Ekran bez zmian.
+- **D129** (22.12.2026, wg profilu R4 (FI D84 C7, RD D1042) i R20 (FI D106 (4)–(8), RD D524) – do przejrzenia) Znacznik
+  nigdy nie łamie linii (Operacje: „domownik · do oddania”): przy braku miejsca „…”, pełny tekst w podpowiedzi. Dwa
+  znaczniki-zdania w panelu duplikatów łamią się jak dotąd. Szerokość kolumny „Oznaczenia” bez zmian (pytanie).
+- **D130** (22.12.2026, wg profilu R25 (FI D112 Q7–Q9, RD D898) i R4 (wzór `DeliveryRow` 1.24.0, T689) – do przejrzenia)
+  iPhone: linia podziału (edytor operacji, szybki wpis) w dwóch wierszach – kwota i kategoria, pod nimi kto płaci, tagi
+  i „×”; kwota i kategoria nigdy nie ucięte. Komputer bez zmian.
+- **D131** (22.12.2026, wg profilu R5 (FI D117, RD D561) i R15 (FI D113, RD D664) – do przejrzenia) Słownik F1: hasło
+  „Spadek od szczytu” – „O ile majątek na kontach jest poniżej swojego najwyższego dotąd poziomu; w Analizach także
+  największy taki spadek na krzywej majątku.”; dymek „Analizy →” na Pulpicie mówi „spadek od szczytu”.

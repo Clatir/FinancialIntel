@@ -776,3 +776,16 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `tests/unit/goal-rates-turn.test.ts` (mutacja „sprawdzenie po pensji” wykryta). Wyrocznia: remis salda otwarcia po id (T890).
 - **T910** (22.12.2026, profil D121 rozdz. 7) Bez odpowiedzi do startu paczki 1.27.0 zostawione: D109 IP21, IP24 i D112
   Q1–Q12 (lista „Do przejrzenia” z 17.12.2026, sprzed D121 – jedna T zamiast zmiany wpisów).
+- **T904** (odbiór TEL-4) Pola kwot, liczb, dat, miesięcy i godzin mają `data-field` (komponenty pól), a `phone.css` daje
+  im na telefonie najmniejszą szerokość w `em` najdłuższej zwykłej wartości (16 px; `ch` za wąskie przy cyfrach
+  tabelarycznych); węższe wcięcie – `--field-min`. Test `expectFieldsWhole` (`tests/e2e-mobile/field-fit.ts`) – wartość
+  i wzór mieszczą się, pole nie zachodzi na sąsiada.
+- **T905** `Badge` nigdy nie łamie linii: brak miejsca – „…”, pełny tekst w `title`; znacznik-zdanie – `wrap`.
+- **T906** PDF podsumowania: Sankey rysuje `sankeyPaperSvg` (`shared/sankeyLayout.ts`) – nazwa nad kwotą, łamana na tyle
+  wierszy, ile trzeba, węzły rozsunięte o najwyższą etykietę; szerokość strony bez zmian. Ekran – `sankeySvg` jak dotąd.
+- **T907** „drawdown” w strażniku słów UI (`no-game-words.test.ts`); hasło „Spadek od szczytu” w `GLOSSARY`.
+- **T908** `spokenText`: ukryta kwota w przypadku słowa przed nią – po „o / na / za” (i strzałce czytanej „na”) „ukrytą
+  kwotę”, po „z / od / do / bez / brakuje / zabraknie” – „ukrytej kwoty”, inaczej „kwota ukryta”.
+- **T911** (przegląd R1–R2 paczki) Telefon: linie podziału (edytor operacji, szybki wpis) – kolumna kwoty na szerokość pola
+  (`--amount-track` w `phone.css`), kategoria obok, kto płaci / tagi / „×” w wierszu pod spodem, tagi części bez wcięcia
+  komputera; komputer bez zmian (stała kolumna 96 / 92 px). Test na 288 px (375 pt przy 130 %).
