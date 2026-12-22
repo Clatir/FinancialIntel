@@ -50,11 +50,13 @@ paths:
   operację wcześniejszego, który ma inną w swoim oknie (ścieżka powiększająca – DOK-1; nigdy fałszywe „Portfel XTB?”).
   Wpis usunięty tylko przy odczycie (`entriesReadAt` = `readAt`) `ENTRY_GONE_GRACE_MS` (10 min) po tym, jak okno pierwszy
   raz zobaczyło dokowanie (`dockingSeenAt` – pamięć `store/deliveries.ts`, po starcie chwila wczytania): plik wpisu bywa
-  z OneDrive po pliku dokowania (ICT-1); dopłata z usuniętym wpisem też zostaje
+  z OneDrive po pliku dokowania (ICT-1); łaska nie chroni dokowania, którego operacja jest dokładną parą wpisu z migawki
+  bez dokowania (usunięty i wpisany ponownie – od razu, nigdy „Portfel XTB?”); dopłata z usuniętym wpisem też zostaje
   (`tx:` „out”, DOK-2). „Policzone” jak w silniku: od startu i od salda otwarcia konta (`openings` z `openingDaysOf` –
   także `preStartTaxOf`; sprzed salda – 'before-start' z `opening`, „w saldzie otwarcia konta” – DOK-3): wpis bez pary
-  sprzed salda Portfela XTB – nigdy podział na Portfelu (też czekający i okno z dawnego powiadomienia – `splitRefusal`
-  w `dockDelivery`); pierwszy dzień okna widziany od sald kont, na
+  sprzed salda Portfela XTB – nigdy podział na Portfelu (też czekający); okno z dawnego powiadomienia nie dzieli żadnego
+  'before-start' (też pary) ani pominiętego bez pary sprzed startu / salda Portfela (`walletUncounted`) – `splitRefusal`
+  w `dockDelivery` i oknie (bez konta, podziału i skutku); pierwszy dzień okna widziany od sald kont, na
   które przychodzą pieniądze z XTB (`pairAccounts` z `coveredOf`), inaczej tylko z historią banku (`unseen`).
 - Cele ICTTJ: `syncIctjGoals` – rekordy z id ICTTJ; pula Cele najpierw do celów ICTTJ.
 - **Telefon (1.24.0, IP15, D109 – T600–T605, T609):** folder ICTTJ na OneDrive tylko pobierany (`src/mobile/ictj/`):

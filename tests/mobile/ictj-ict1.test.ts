@@ -252,4 +252,23 @@ describe('ICT-1 (przeglądy R1–R2): okno dostaje czas nowszego odczytu także 
     now('2026-10-20T12:10:11.000Z')
     expect(deliveryOfTx(at(plus(came, ENTRY_GONE_GRACE_MS)), docked)).toMatchObject({ key: `tx:${TX}`, state: 'pending', entryGone: true })
   })
+
+  it('ICT-1 (przegląd R3): wpis W usunięty i wpisany ponownie jako Y (ta sama kwota i dzień) w okresie łaski – operacja dokowania W jest parą Y, nigdy „Podziel na Portfelu XTB” (pieniądze liczone dwa razy)', () => {
+    // W docked on another device at 10:00, seen here at 10:00:30; W deleted in ICTTJ and written again as Y.
+    const Y = '01KPAY00000000000000000008'
+    const entryY: IctjEntry = { ...entryW, id: Y, pool: 'current' }
+    const docked: Docking = { ...docking, createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z' }
+    now('2026-10-20T10:00:30.000Z')
+    // A week on (Y's window over, mBank's file reaching past it) – a read a minute after the docking came: within the grace.
+    const list = deliveriesOfLists([tx], [docked], [], at('2026-10-20T10:01:30.000Z', [entryA, entryY]), '2026-09-01', '2026-10-27', { [MBANK_ACCOUNT_ID]: '2026-10-26' })
+    // Before: W's docking kept its operation (the grace), Y without a pair – „Portfel XTB?”, the 1 000 zł counted twice.
+    expect(list.find((d) => d.key === `ictj:${Y}`)).toMatchObject({ state: 'pending', wallet: false, transaction: { id: TX }, docking: { id: DK } })
+    // Only A (5 zł, no operation in the bank at all) goes to Portfel XTB.
+    expect(list.filter((d) => d.wallet).map((d) => d.key)).toEqual([`ictj:${A}`])
+    // No such entry (the late file of before): the grace keeps the docking, as above.
+    expect(deliveriesOfLists([tx], [docked], [], at('2026-10-20T10:01:30.000Z'), '2026-09-01', '2026-10-27', { [MBANK_ACCOUNT_ID]: '2026-10-26' }).find((d) => d.transaction?.id === TX)).toMatchObject({
+      state: 'docked',
+      entryGone: false
+    })
+  })
 })

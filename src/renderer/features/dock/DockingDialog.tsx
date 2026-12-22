@@ -251,33 +251,36 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           </p>
         )}
 
-        <section className="flex items-baseline gap-2" data-testid="docking-account">
-          <span className="label w-[70px] shrink-0">Konto</span>
-          {d.transaction ? (
-            <span className="text-fg-strong">
-              {fleet?.accounts.find((a) => a.id === d.transaction!.accountId)?.name ?? 'konto'} – {d.direction === 'in' ? 'wpływ' : 'wypływ'} {plDate(d.transaction.date)}
-              {d.transaction.counterparty && <span className="text-muted"> ({d.transaction.counterparty})</span>}
-            </span>
-          ) : (
-            <span className="flex flex-col">
-              <span className="text-fg-strong">Portfel XTB – nowa operacja z dnia {plDate(d.date)}</span>
-              <span className="text-[12px] text-muted">
-                {/* The direction's own words (N43): a return goes out to XTB. */}
-                {d.direction === 'out'
-                  ? waiting
-                    ? `Wypływu do XTB w mBanku jeszcze nie ma – ${waitText}. Jeśli pieniądze poszły z Portfela XTB, podziel teraz.`
-                    : `W mBanku nie ma tego wypływu do XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej z Portfela XTB. Potwierdź albo poczekaj na import.`
-                  : waiting
-                    ? d.unseen
-                      ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu albo saldem otwarcia konta). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły wcześniej – pomiń wpis.'
-                      : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, podziel teraz.`
-                    : `W mBanku nie ma tej kwoty od XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej Portfel XTB. Potwierdź albo poczekaj na import.`}
+        {/* Never split (DOK-3): no account, split or effect – only the word above. */}
+        {!refusal && (
+          <section className="flex items-baseline gap-2" data-testid="docking-account">
+            <span className="label w-[70px] shrink-0">Konto</span>
+            {d.transaction ? (
+              <span className="text-fg-strong">
+                {fleet?.accounts.find((a) => a.id === d.transaction!.accountId)?.name ?? 'konto'} – {d.direction === 'in' ? 'wpływ' : 'wypływ'} {plDate(d.transaction.date)}
+                {d.transaction.counterparty && <span className="text-muted"> ({d.transaction.counterparty})</span>}
               </span>
-            </span>
-          )}
-        </section>
+            ) : (
+              <span className="flex flex-col">
+                <span className="text-fg-strong">Portfel XTB – nowa operacja z dnia {plDate(d.date)}</span>
+                <span className="text-[12px] text-muted">
+                  {/* The direction's own words (N43): a return goes out to XTB. */}
+                  {d.direction === 'out'
+                    ? waiting
+                      ? `Wypływu do XTB w mBanku jeszcze nie ma – ${waitText}. Jeśli pieniądze poszły z Portfela XTB, podziel teraz.`
+                      : `W mBanku nie ma tego wypływu do XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej z Portfela XTB. Potwierdź albo poczekaj na import.`
+                    : waiting
+                      ? d.unseen
+                        ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu albo saldem otwarcia konta). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły wcześniej – pomiń wpis.'
+                        : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, podziel teraz.`
+                      : `W mBanku nie ma tej kwoty od XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej Portfel XTB. Potwierdź albo poczekaj na import.`}
+                </span>
+              </span>
+            )}
+          </section>
+        )}
 
-        {d.direction === 'in' ? (
+        {refusal ? null : d.direction === 'in' ? (
           <section className="flex flex-col gap-1" data-testid="docking-split">
             <div className="flex items-baseline">
               <span className="label flex-1">Podział</span>
@@ -326,7 +329,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           </section>
         )}
         {/* What the docking does to the layers, in one line – the engine's preview (UX-52). */}
-        {effect && (
+        {effect && !refusal && (
           <p className="border-t border-line pt-1.5 text-fg-strong" data-testid="docking-effect">
             Skutek: {effect}.
           </p>
