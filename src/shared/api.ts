@@ -168,8 +168,8 @@ export interface MachineConfig {
    * backups stay listed (and can be recovered) instead of „Brak kopii.”.
    */
   backupDirsBefore?: Array<{ dataDir: string; dir: string }>
-  /** The newest backup last seen in a folder of backups (D149): its age is said while the folder is unavailable. */
-  lastBackup?: { dir: string; mtimeMs: number }
+  /** The newest backup last seen in each folder of backups (D149): its age is said while the folder is unavailable. */
+  lastBackups?: Array<{ dir: string; mtimeMs: number }>
   window: { x?: number; y?: number; width: number; height: number; maximized: boolean } | null
   updates: {
     prefs: UpdatePrefs

@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory, closeDetails } from './forms'
+import { pickCategory } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -110,7 +110,6 @@ test('Domownicy (D80): osoba w ustawieniach, wydatek „finansuje”, wpłata z 
     expect((await members(dir)).find((m) => m.id === TATA)?.inflow).toBe('income')
 
     // Rossmann was mine: ticked and set as Tata's – his money pays it.
-    await closeDetails(page)
     await page.locator('[data-testid="operation-row"]', { hasText: 'Rossmann' }).getByTestId('operation-tick').check()
     await page.getByTestId('operations-bulk-financer').selectOption({ label: 'kupione dla: Tata (odda)' })
     await page.getByTestId('operations-bulk-finance').click()

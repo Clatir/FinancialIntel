@@ -54,11 +54,6 @@ function loadTray(raw: unknown): MachineConfig['tray'] {
   }
 }
 
-function loadLastBackup(raw: unknown): MachineConfig['lastBackup'] {
-  const b = (raw && typeof raw === 'object' ? raw : {}) as Partial<NonNullable<MachineConfig['lastBackup']>>
-  return typeof b.dir === 'string' && b.dir.length > 0 && b.dir.length < 1000 && typeof b.mtimeMs === 'number' && Number.isFinite(b.mtimeMs) ? { dir: b.dir, mtimeMs: b.mtimeMs } : undefined
-}
-
 /** The folders of backups used before (AP-28, T434): a few, newest first, each with its data folder. */
 export const BACKUP_DIRS_KEPT = 8
 export type BackupDirBefore = { dataDir: string; dir: string }
@@ -105,6 +100,24 @@ function loadUpdates(raw: unknown): MachineConfig['updates'] {
     token: typeof u.token === 'string' && u.token ? u.token : null,
     tokenEncrypted: u.tokenEncrypted === true
   }
+}
+
+/** The last backup seen of each folder of backups (D149): a few, the latest written first. */
+export type LastBackup = { dir: string; mtimeMs: number }
+function loadLastBackups(raw: unknown): LastBackup[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const ok = (b: Partial<LastBackup> | null) => !!b && typeof b.dir === 'string' && b.dir.length > 0 && b.dir.length < 1000 && typeof b.mtimeMs === 'number' && Number.isFinite(b.mtimeMs)
+  return (raw as Array<Partial<LastBackup> | null>).filter(ok).slice(0, BACKUP_DIRS_KEPT) as LastBackup[]
+}
+
+/**
+ * `list` with a backup of `mtimeMs` seen in `dir`; null = nothing to write: one as new or newer is there already (several
+ * lists are read at once – an older one finishing later never takes the newer time back).
+ */
+export function lastBackupsAfter(list: readonly LastBackup[], dir: string, mtimeMs: number, same: (a: string, b: string) => boolean): LastBackup[] | null {
+  const seen = list.find((b) => same(b.dir, dir))
+  if (seen && seen.mtimeMs >= mtimeMs) return null
+  return [{ dir, mtimeMs }, ...list.filter((b) => !same(b.dir, dir))].slice(0, BACKUP_DIRS_KEPT)
 }
 
 /**
@@ -239,7 +252,7 @@ export class ConfigStore {
       ictj: loadIctj(raw.ictj),
       importDir: typeof raw.importDir === 'string' && raw.importDir.length > 0 && raw.importDir.length < 1000 ? raw.importDir : null,
       backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore),
-      lastBackup: loadLastBackup(raw.lastBackup)
+      lastBackups: loadLastBackups(raw.lastBackups)
     }
   }
 

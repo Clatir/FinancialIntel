@@ -35,7 +35,8 @@ paths:
   (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca
   – tylko pasek, `header-month-*`), lista nadal wirtualna (wiersz 45 px, `ROW`), kolumny w kolejności 6a (kategoria przed kontem),
   brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). Okno < 1200 px
-  (D149): edytor leży nad listą pełnej szerokości (`operations-details`, „×” `operation-close`, Esc z fokusem w nim albo na
+  (D149): edytor leży nad listą pełnej szerokości – tylko nad jej obszarem (`operations-area`), klasy `max-[1200px]:` (v4:
+  `< 1200`, nigdy 1199) (`operations-details`, „×” `operation-close`, Esc z fokusem w nim albo na
   liście) – E2E (Windows CI 1024 px) klika wiersz w dacie (`ROW_DATE`) i zamyka go przed tym, co pod nim (`closeDetails`,
   `tests/e2e/forms.ts`). Sankey: środkowy węzeł bez miejsca – krótka nazwa i kwota pod nią (`screenLabel`). **Plan miesiąca** –
   miesiąc w pasku przez `useHeaderMonth` (telefon, bez paska, zostaje przy własnym przełączniku `month-prev` / `month-next`),

@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ConfigStore, publicConfig } from '../../src/main/config'
+import { ConfigStore, lastBackupsAfter, publicConfig } from '../../src/main/config'
 
 const dirs: string[] = []
 async function configDir(): Promise<string> {
@@ -136,13 +136,29 @@ describe('config.json tego komputera', () => {
 })
 
 describe('ostatnia znana kopia (D149)', () => {
+  const same = (a: string, b: string) => a === b
+  const A = 'D:/Kopie/Budzet'
+  const B = 'D:/Kopie/Probny'
+
+  it('osobno dla każdego folderu kopii – drugi folder danych nie zastępuje pierwszego', () => {
+    const one = lastBackupsAfter([], A, 1000, same)!
+    expect(lastBackupsAfter(one, B, 500, same)).toEqual([{ dir: B, mtimeMs: 500 }, { dir: A, mtimeMs: 1000 }])
+  })
+
+  it('starsza lista skończona później nie cofa czasu – zapis tylko nowszej kopii', () => {
+    const list = [{ dir: A, mtimeMs: 1000 }]
+    expect(lastBackupsAfter(list, A, 900, same)).toBeNull()
+    expect(lastBackupsAfter(list, A, 1000, same)).toBeNull()
+    expect(lastBackupsAfter(list, A, 1100, same)).toEqual([{ dir: A, mtimeMs: 1100 }])
+  })
+
   it('zapisana w config.json i czytana po ponownym starcie; uszkodzona – pominięta', async () => {
     const dir = await configDir()
     const config = new ConfigStore(dir)
     await config.load()
-    await config.update({ lastBackup: { dir: 'D:/Kopie/Budzet', mtimeMs: 1_790_000_000_000 } })
-    expect((await new ConfigStore(dir).load()).lastBackup).toEqual({ dir: 'D:/Kopie/Budzet', mtimeMs: 1_790_000_000_000 })
-    await fs.writeFile(config.file, JSON.stringify({ lastBackup: { dir: '', mtimeMs: 'wczoraj' } }))
-    expect((await new ConfigStore(dir).load()).lastBackup).toBeUndefined()
+    await config.update({ lastBackups: [{ dir: A, mtimeMs: 1_790_000_000_000 }] })
+    expect((await new ConfigStore(dir).load()).lastBackups).toEqual([{ dir: A, mtimeMs: 1_790_000_000_000 }])
+    await fs.writeFile(config.file, JSON.stringify({ lastBackups: [{ dir: '', mtimeMs: 1 }, null, { dir: A, mtimeMs: 'wczoraj' }] }))
+    expect((await new ConfigStore(dir).load()).lastBackups).toEqual([])
   })
 })
