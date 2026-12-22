@@ -80,8 +80,9 @@ export const coversOtherwise = (keep: Transaction, copy: Transaction): boolean =
 /**
  * The members whose purchases an operation's money pays back, as the ledger reads it (`settleHousehold`, D91), and how:
  * an income's shares of members – their plan (`planOf`): a repayment (`debt`), or an explicit income or advance naming
- * purchases anyway (`named` – AP-4, review 2 of N2: it pays them back too), never a part repaying a loan (D100); a product
- * return's lines of a member's purchase (a repayment).
+ * purchases anyway (`named` – AP-4, review 2 of N2: it pays them back too; without the ledger every purchase named may be
+ * its own – D138), never a part repaying a loan (D100); a product return's lines of a member's purchase (a repayment –
+ * also in a receipt of a negative sum, DOM-5).
  */
 function repayersOf(t: Transaction): ReadonlyMap<string, 'debt' | 'named'> {
   const out = new Map<string, 'debt' | 'named'>()
@@ -92,7 +93,7 @@ function repayersOf(t: Transaction): ReadonlyMap<string, 'debt' | 'named'> {
       const plan = planOf(t, { ...s, memberId: s.memberId }, shares).repays
       if (plan !== 'none' && out.get(s.memberId) !== 'debt') out.set(s.memberId, plan)
     }
-  } else if (t.kind === 'expense' && t.amount > 0) for (const p of partsOf(t)) if (p.refundable && !p.gift && p.amount > 0) out.set(financerOf(p), 'debt')
+  } else if (t.kind === 'expense') for (const p of partsOf(t)) if (p.refundable && !p.gift && p.amount > 0) out.set(financerOf(p), 'debt')
   return out
 }
 /** The members whose purchases its money pays back as a repayment (not an explicit kind naming them). */

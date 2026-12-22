@@ -22,7 +22,7 @@ import { envelopeKind, type EnvelopeKind, type MemberOpening } from '../schema/b
 import type { Balance, Container, Docking, Goal, IctjPool, Loan, MonthPlan, Transaction, TxKind } from '../schema/records'
 import { addDays, addMonths, dayOfMonth, daysInMonth, firstDayOf, monthOf, monthRange, monthsBetween, warsawEndOf, warsawNow, warsawStamp, warsawStartOf } from './dates'
 import { openingsOf } from './balances'
-import { balanceOf, heldOf, ledgerOrder, settleHousehold, settlesHousehold, type HouseholdLedger, type MemberBalance, type MemberFlow } from './household'
+import { balanceOf, heldOf, settleHousehold, settlesHousehold, type HouseholdLedger, type MemberBalance, type MemberFlow } from './household'
 import { incomeByMonth, incomeStats, taxOfDockings, type IncomeContext, type IncomeStats } from './income'
 import { goalAt, goalDecided, goalTakes } from './goals'
 import { debtOf, loanBacksOf, loanStates, type LoanState } from './loans'
@@ -539,10 +539,13 @@ export function householdOf(input: Pick<FleetInput, 'settings' | 'balances' | 't
 
 /**
  * The household's ledger just before an operation (N40, D91): the operations before it in the ledger's order, up to its
- * day – what its money finds open (the editor, the purchases a repayment pays back).
+ * day – what its money finds open (the editor, the purchases a repayment pays back) – as the engine counts it then: the
+ * later purchases known, so an earlier payment naming one holds its money for it (D94 – DOM-2: without them it repaid the
+ * old purchases and the editor, the import and „Spłać” saw another debt than the engine).
  */
 export function householdBefore(input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, t: Transaction, today: string): HouseholdLedger {
-  return householdOf({ ...input, transactions: input.transactions.filter((x) => x.id !== t.id && ledgerOrder(x, t) < 0) }, today, t.date)
+  const balances = input.balances ?? []
+  return settleHousehold(input.transactions, { ...ledgerOptions(input.settings, budgetStartOf(input.settings, balances, today), openingsOf(balances, today), t.date), before: t })
 }
 
 /**
@@ -555,8 +558,10 @@ const lateOf = (input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'
  * The members' opening balances for another settlements' start (B3, D81): each one's balance on the day before it as
  * the ledger counts it now – a later start takes in the operations between the two, an earlier one gives them back and
  * keeps what was typed beyond them (a debt from before the budget); from the budget's start nothing before it counts
- * (1.3.0). The operations outside the old balances (`lateOf`) stay outside the earlier ones too (E2-1, T624 – with
- * `openingIdsOf`). null = the same start (nothing to change).
+ * (1.3.0). The debt and the advance apart (D139, DOM-3): a member may have both (an explicit advance skips the debt – D99
+ * S4, T354; an advance held for a later purchase – D94) – moving the start settles nothing, never one from the other. The
+ * operations outside the old balances (`lateOf`) stay outside the earlier ones too (E2-1, T624 – with `openingIdsOf`).
+ * null = the same start (nothing to change).
  */
 export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, today: string, since: string | null): Map<string, MemberOpening> | null {
   const { settings } = input
@@ -564,16 +569,14 @@ export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' |
   const from = settleFromOf(settings, budgetStart)
   const next = settleFromOf({ household: { ...settings.household, since } }, budgetStart)
   if (!from || !next || from === next) return null
-  const net = (b: { owed: number; deposit: number }) => b.deposit - b.owed
-  const value = new Map<string, number>()
-  // The oldest purchase a debt comes from (N41), when the balance on the new day is the ledger's own.
-  const oldest = new Map<string, string | null>()
+  const out = new Map<string, MemberOpening>()
+  // The debt dated by the oldest purchase it comes from (N41), when the balance on the new day is the ledger's own.
+  const opening = (owed: number, deposit: number, oldest: string | null): MemberOpening => ({ owed, deposit, since: owed > 0 ? oldest : null })
   if (next > from) {
     const then = householdOf(input, today, addDays(next, -1))
     for (const m of settings.household.members) {
       const b = balanceOf(then, m.id)
-      value.set(m.id, net(b))
-      oldest.set(m.id, b.since)
+      out.set(m.id, opening(b.owed, b.deposit, b.since))
     }
   } else {
     // The balances as 1.3.0 counted them (from the budget's start, no openings) – the old opening's typed part on top.
@@ -589,11 +592,18 @@ export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' |
     const atNext = householdOf(plain, today, addDays(next, -1))
     const atFrom = householdOf(plain, today, addDays(from, -1))
     for (const m of settings.household.members) {
-      value.set(m.id, net(balanceOf(atNext, m.id)) + net(m.opening) - net(balanceOf(atFrom, m.id)))
-      oldest.set(m.id, balanceOf(atNext, m.id).since)
+      const a = balanceOf(atNext, m.id)
+      const b = balanceOf(atFrom, m.id)
+      // Each part with the old opening's typed part of it on top (D139); a part below zero – the old opening netted (before
+      // D139) or typed lower than the operations – is taken from the other one: the net balance as ever.
+      let owed = a.owed + m.opening.owed - b.owed
+      let deposit = a.deposit + m.opening.deposit - b.deposit
+      if (owed < 0) [deposit, owed] = [deposit - owed, 0]
+      if (deposit < 0) [owed, deposit] = [owed - deposit, 0]
+      out.set(m.id, opening(owed, deposit, a.since))
     }
   }
-  return new Map([...value].map(([id, v]) => [id, v >= 0 ? { owed: 0, deposit: v, since: null } : { owed: -v, deposit: 0, since: oldest.get(id) ?? null }]))
+  return out
 }
 
 /**

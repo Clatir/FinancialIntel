@@ -519,8 +519,10 @@ export function OperationEditor({ id }: { id: string }) {
                 </button>
               )
             })()}
-            {/* D91: a household member's purchase – paid back how much and by what; their product return – which purchase. */}
-            {outgoing ? <PurchaseRepaid t={t} /> : <RepaymentPicker t={t} patch={patch} />}
+            {/* D91: a household member's purchase – paid back how much and by what; their product return – which purchase (also
+                a line of a receipt of a negative sum – DOM-5: the picker shows nothing without such a line). */}
+            {outgoing && <PurchaseRepaid t={t} />}
+            <RepaymentPicker t={t} patch={patch} />
             {/* The sensors (F31, F34): an unknown signal about it, the money of a purchase expected back. */}
             <AnomalyNote t={t} />
             {outgoing && <AwaitReturnBox t={t} readOnly={readOnly} />}

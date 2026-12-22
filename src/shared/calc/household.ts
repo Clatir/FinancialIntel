@@ -57,9 +57,12 @@ export interface MemberFlow {
   income: number
   /** Money out of a purchase they gave (D83): what their advance did not cover, paid by the shields – nobody owes it; < 0 = a returned gift back to the shields. */
   gift: number
-  /** Money in (D91): the purchases it paid back (of `repaid`). */
+  /**
+   * Money in (D91): the purchases it paid back (of `repaid`) – also the ones a later operation naming them assigned its
+   * money waiting to (D144) – and the later purchases it holds its advance for (D94).
+   */
   paidFor: Repayment[]
-  /** …and what of `repaid` waits to be assigned to a purchase (when it was settled). */
+  /** …and what of `repaid` still waits to be assigned to a purchase (a later operation naming one assigns it – D144). */
   unassigned: number
 }
 
@@ -273,7 +276,7 @@ export interface HouseholdLedger {
 }
 
 /** The engine's order of operations: date, time (none first), creation, id. */
-export const ledgerOrder = (a: Transaction, b: Transaction): number =>
+export const ledgerOrder = (a: Pick<Transaction, 'date' | 'time' | 'createdAt' | 'id'>, b: Pick<Transaction, 'date' | 'time' | 'createdAt' | 'id'>): number =>
   a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time ?? '').localeCompare(b.time ?? '') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 
 /** The member whose money an income is: its `memberId`, else (an income of before 1.3.0 with `repaid`) the first one. */
@@ -348,21 +351,71 @@ export function inflowPlanOf(share: Pick<IncomeShare, 'advance' | 'inflowKind'>,
 
 /**
  * Does an operation name a purchase a member's part may pay back – any purchase, or this member's opening balance (of the
- * members named – `coversOpeningMembers` – when there are some)? The ledger's (`planOf`) and the editor's note of an
- * explicit kind naming purchases (`MemberIncome`, przegląd N2 2.10 / 3.5).
+ * members named – `coversOpeningMembers` – when there are some)? The record alone (przegląd N2 2.10 / 3.5) – whose naming
+ * it is, as the ledger reads it: `explicitNamesOf`.
  */
 export const namesFor = (t: Pick<Transaction, 'covers' | 'coversOpening' | 'coversOpeningMembers'>, memberId: string): boolean =>
   t.covers.length > 0 || (t.coversOpeningMembers?.length ? t.coversOpeningMembers.includes(memberId) : !!t.coversOpening)
 
+/** A part of an income repaying its member's debt (D80 b) – not an explicit income or advance (D99 S4), not a loan's (D100). */
+const repaysDebt = (s: Pick<IncomeShare, 'memberId' | 'loanId' | 'inflowKind'>): boolean => !!s.memberId && !s.loanId && s.inflowKind !== 'income' && s.inflowKind !== 'advance'
+
 /**
- * A member's part's plan as the ledger reads it (`inflowPlanOf`): the purchases the operation names are an explicit kind's
- * (`named`) only when the member has no part of it repaying their debt – else they are that part's and the explicit one
- * skips the debt (review 2 of N2: „Spłać” of a part of an advance – its „spłata” and the advance – named later, the
- * advance would repay beyond it). `shares` – the operation's (`incomeShares`). The ledger and the copies (`copies.ts`).
+ * The members a purchase is financed by – its parts they owe or pay from their advance (refundable, not a gift – D80, D83):
+ * whose a purchase named in a transfer carrying the money of several is (D138 – `explicitNamesOf`).
  */
-export function planOf(t: Pick<Transaction, 'covers' | 'coversOpening' | 'coversOpeningMembers'>, share: IncomeShare & { memberId: string }, shares: readonly IncomeShare[]): InflowPlan {
-  const repaysToo = shares.some((s) => s.memberId === share.memberId && !s.loanId && s.inflowKind !== 'income' && s.inflowKind !== 'advance')
-  return inflowPlanOf(share, namesFor(t, share.memberId) && !repaysToo)
+export function financersOf(t: Transaction): string[] {
+  if (t.kind !== 'expense') return []
+  const out: string[] = []
+  for (const p of partsOf(t)) {
+    if (!p.refundable || p.gift || p.amount >= 0) continue
+    const id = financerOf(p)
+    if (!out.includes(id)) out.push(id)
+  }
+  return out
+}
+
+/**
+ * What an operation names for a member's explicit income or advance (AP-4 `named` – an older version's record, T350):
+ * nothing when the member repays in it too (its „spłata” names them – review 2 of N2: „Spłać” of a part of an advance, a
+ * purchase named later – the advance would repay beyond it); else only that member's own naming (D138 – naming one
+ * person's opening balance or purchase concerns that person only): their opening balance listed (`coversOpeningMembers`)
+ * or marked without a list while nobody repays in the operation (a mark without a list names the repaying members'
+ * opening balances – the one `coverFields` wrote it for), and the purchases they finance that no member repaying in it
+ * finances (`financers` – the ledger's; none given – the copies, without a ledger: every purchase named may be theirs).
+ */
+export function explicitNamesOf(
+  t: Pick<Transaction, 'covers' | 'coversOpening' | 'coversOpeningMembers'>,
+  memberId: string,
+  shares: readonly IncomeShare[],
+  financers?: (purchaseId: string) => readonly string[] | undefined
+): { covers: string[]; opening: boolean } {
+  const repaying = new Set(shares.flatMap((s) => (repaysDebt(s) ? [s.memberId!] : [])))
+  if (repaying.has(memberId)) return { covers: [], opening: false }
+  const opening = t.coversOpeningMembers?.length ? t.coversOpeningMembers.includes(memberId) : !!t.coversOpening && repaying.size === 0
+  const covers = financers
+    ? t.covers.filter((id) => {
+        const who = financers(id)
+        return !!who?.includes(memberId) && !who.some((m) => repaying.has(m))
+      })
+    : [...t.covers]
+  return { covers, opening }
+}
+
+/**
+ * A member's part's plan as the ledger reads it (`inflowPlanOf`): an explicit kind repays only what the operation names
+ * as its own (`explicitNamesOf` – D138, review 2 of N2), else it skips the debt. `shares` – the operation's
+ * (`incomeShares`); `financers` – the purchases' (`financersOf`). The ledger, the copies (`copies.ts`) and the editor's
+ * note of an explicit kind naming purchases (`MemberIncome`).
+ */
+export function planOf(
+  t: Pick<Transaction, 'covers' | 'coversOpening' | 'coversOpeningMembers'>,
+  share: IncomeShare & { memberId: string },
+  shares: readonly IncomeShare[],
+  financers?: (purchaseId: string) => readonly string[] | undefined
+): InflowPlan {
+  const own = explicitNamesOf(t, share.memberId, shares, financers)
+  return inflowPlanOf(share, own.opening || own.covers.length > 0)
 }
 
 /**
@@ -480,10 +533,12 @@ const flowOf = (memberId: string): MemberFlow => ({ memberId, fromDeposit: 0, le
  * Pay back up to `v` of what is owed – the money's part is the same as before 1.12.0 (at most what they owe), except
  * what it reserves for future purchases named in `covers` (1.15.1: held as their advance until the purchase). Which
  * purchases: `explicit` (D91) – only the covered ones, in the order they were named (the opening balance's debt first:
- * one named later – „Przypisz zwrot…” – takes what is left, never from the ones named before), with all of `v` (money
- * waiting to be assigned from before pays what it lacks), the rest of the repaid waits to be assigned; else the
- * covered ones first, then the oldest. `named` (AP-4 – `InflowPlan.repays`): the covered ones only, with all of `v`, on
- * any day – it repays what they took (at most what is owed) and nothing waits to be assigned.
+ * one named later – „Przypisz zwrot…” – takes what is left, never from the ones named before): the member's money
+ * waiting to be assigned from before pays them first, the oldest first, `v` what it lacks (D144), the rest of the repaid
+ * waits to be assigned; else the covered ones first, then the oldest. `named` (AP-4 – `InflowPlan.repays`): the covered
+ * ones only, with all of `v`, on any day – it repays what they took, at most what is owed (beyond it their money waiting
+ * pays them), and nothing waits to be assigned. The money waiting assigned is its operation's: that operation's flow pays
+ * the purchase back (`creditOf` – „do przypisania” goes there too).
  */
 function repay(
   st: State,
@@ -493,42 +548,78 @@ function repay(
   f: MemberFlow,
   purchase: (txId: string) => PurchaseState | undefined,
   takeFuture: (txId: string, max: number) => { amount: number; date: string } | null,
-  named = false
+  named = false,
+  creditOf: (txId: string) => MemberFlow | undefined = () => undefined
 ): { paid: number; reserved: number } {
   const all = explicit || named
+  // D144 (P1 – a repayment of the explicit way): the money waiting first. Never `named` – an explicit kind repays with its
+  // own money, else its money would be my income (or advance) while they still owe.
+  const waitingFirst = explicit && !named
   let rest = all ? v : Math.min(v, st.owed)
+  // What `v` repaid of the purchases named (`assigned`) and what of `v` they took (`spent` – `named`: also the part beyond
+  // what they owe, paid by their money waiting).
   let assigned = 0
+  let spent = 0
   let reserved = 0
-  const addPaidFor = (txId: string, date: string, amount: number) => {
-    const prev = f.paidFor.find((x) => x.txId === txId)
+  let waiting = waitingFirst ? st.credit.reduce((a, c) => a + c.amount, 0) : 0
+  const addPaidFor = (to: MemberFlow, txId: string, date: string, amount: number) => {
+    const prev = to.paidFor.find((x) => x.txId === txId)
     if (prev) prev.amount += amount
-    else f.paidFor.push({ txId, date, amount })
+    else to.paidFor.push({ txId, date, amount })
+  }
+  const paidBy = (item: OpenPurchase, by: Pick<Repayment, 'txId' | 'date'>, amount: number) => {
+    const p = purchase(item.txId)
+    if (!p) return
+    p.paid += amount
+    const prev = p.by.find((b) => b.txId === by.txId)
+    if (prev) prev.amount += amount
+    else p.by.push({ txId: by.txId, date: by.date, amount })
+  }
+  /** Up to `max` of their money waiting assigned to a purchase, the oldest first – what they owe stays: it repaid that. */
+  const fromWaiting = (item: OpenPurchase, max: number): number => {
+    let left = max
+    for (const c of st.credit) {
+      if (left <= 0) break
+      const x = Math.min(c.amount, left)
+      if (x <= 0) continue
+      c.amount -= x
+      left -= x
+      const owner = c.txId === t.id ? f : creditOf(c.txId)
+      if (owner) {
+        addPaidFor(owner, item.txId, item.date, x)
+        owner.unassigned -= x
+      }
+      paidBy(item, c, x)
+    }
+    item.amount -= max - left
+    return max - left
   }
   const take = (item: OpenPurchase) => {
+    if (waitingFirst) waiting -= fromWaiting(item, Math.min(waiting, item.amount))
     const x = Math.min(rest, item.amount)
     if (x <= 0) return
-    item.amount -= x
+    // `named`: of its own never more than what they owe – the rest of what it takes their money waiting pays.
+    const own = named ? Math.min(x, Math.max(0, st.owed - assigned)) : x
+    item.amount -= own
     rest -= x
-    assigned += x
-    addPaidFor(item.txId, item.date, x)
-    const p = purchase(item.txId)
-    if (p) {
-      p.paid += x
-      const prev = p.by.find((b) => b.txId === t.id)
-      if (prev) prev.amount += x
-      else p.by.push({ txId: t.id, date: t.date, amount: x })
+    spent += x
+    assigned += own
+    if (own > 0) {
+      addPaidFor(f, item.txId, item.date, own)
+      paidBy(item, { txId: t.id, date: t.date }, own)
     }
+    if (x > own) fromWaiting(item, x - own)
   }
   // What of `v` a future purchase named may still hold (1.15.1, D94): `v` less what it reserved and less its own part of
-  // the purchases it paid – what the explicit way assigns beyond what they owe is their earlier money waiting to be
-  // assigned, never this payment's (W-H1, T894: the grosz left of the payment is the future purchase's, not my income).
+  // the purchases it paid – never more than what they owe: their money waiting pays the rest of them (W-H1, T894, D144:
+  // the grosz left of the payment is the future purchase's, not my income).
   const futureBudget = () => v - reserved - Math.min(assigned, st.owed)
   const coversMemberOpening = t.coversOpeningMembers?.length ? t.coversOpeningMembers.includes(f.memberId) : !!t.coversOpening
-  if (coversMemberOpening) for (const item of st.queue) if (rest > 0 && isOpeningItem(item.txId)) take(item)
+  if (coversMemberOpening) for (const item of st.queue) if ((rest > 0 || waiting > 0) && isOpeningItem(item.txId)) take(item)
   for (const id of t.covers) {
     const item = st.queue.find((i) => i.txId === id)
     if (item) {
-      if (rest > 0) take(item)
+      if (rest > 0 || waiting > 0) take(item)
       continue
     }
     const budget = futureBudget()
@@ -536,32 +627,25 @@ function repay(
     const fut = takeFuture(id, budget)
     if (fut) {
       reserved += fut.amount
-      // Explicit: their earlier money paid a part of the assigned (above), so `v` may be spent already – nothing more then.
-      rest = all ? Math.max(0, v - assigned - reserved) : Math.max(0, Math.min(v - reserved, st.owed) - assigned)
-      addPaidFor(id, fut.date, fut.amount)
+      // Explicit: what is left of `v` after the purchases it took and the ones it holds money for.
+      rest = all ? Math.max(0, v - spent - reserved) : Math.max(0, Math.min(v - reserved, st.owed) - assigned)
+      addPaidFor(f, id, fut.date, fut.amount)
     }
   }
-  // Named only: what the named purchases took (their earlier money waiting to be assigned paid the rest of it – below).
+  // Named only: what the named purchases took of its own (at most what they owe – above).
   const paid = named ? Math.min(assigned, st.owed) : Math.min(v - reserved, st.owed)
   if (!all) {
     rest = Math.max(0, paid - assigned)
     for (const item of st.queue) if (rest > 0) take(item)
   }
   st.queue = st.queue.filter((i) => i.amount > 0)
+  st.credit = st.credit.filter((c) => c.amount > 0)
   st.owed -= paid
+  // Never less than it assigned: the explicit way's money waiting goes first – of `v` at most what they owe is assigned.
   if (assigned < paid) {
     // Repaid beyond the purchases it names: waits to be assigned (what they owe is lower all the same).
     st.credit.push({ txId: t.id, date: t.date, amount: paid - assigned })
     f.unassigned += paid - assigned
-  } else if (assigned > paid) {
-    // It paid purchases their earlier money (waiting to be assigned) had repaid already: that money is assigned now.
-    let over = assigned - paid
-    for (const c of st.credit) {
-      const x = Math.min(over, c.amount)
-      c.amount -= x
-      over -= x
-    }
-    st.credit = st.credit.filter((c) => c.amount > 0)
   }
   return { paid, reserved }
 }
@@ -592,6 +676,12 @@ export interface LedgerOptions {
    * before it the oldest too. null = from the start; none (not set yet) = the oldest everywhere, as before 1.12.0.
    */
   assignFrom?: string | null
+  /**
+   * Only the operations before this one in the ledger's order (`fleet.ts` `householdBefore` – N40), the later ones still
+   * known: an earlier payment naming a later purchase holds its money for it as the engine does then (D94, DOM-2). One
+   * per operation – never kept in the memo.
+   */
+  before?: Pick<Transaction, 'id' | 'date' | 'time' | 'createdAt'>
 }
 
 /** A list of ids as a set and a number for the memo's key, once per list (the settings keep it while unchanged). */
@@ -605,7 +695,7 @@ function coveredOf(ids: readonly string[]): { set: ReadonlySet<string>; n: numbe
 
 /** The household's balances from the operations (`LedgerOptions`). */
 export function settleHousehold(transactions: readonly Transaction[], opts: LedgerOptions = {}): HouseholdLedger {
-  const { until, from, openings, assignFrom } = opts
+  const { until, from, openings, assignFrom, before } = opts
   const clearAt = opts.reset && from && opts.reset < from ? opts.reset : null
   const opened = from ? (opts.members ?? []).filter((m) => m.opening && (m.opening.owed > 0 || m.opening.deposit > 0)) : []
   const covered = from && clearAt && opts.covered ? coveredOf(opts.covered) : null
@@ -618,7 +708,7 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
     openings ? [...openings].map(([id, date]) => `${id}:${date}`).sort().join(',') : '',
     opened.map((m) => `${m.id}:${m.opening!.owed}:${m.opening!.deposit}:${m.opening!.since ?? ''}`).join(',')
   ].join('|')
-  const cached = memo.get(transactions)?.get(key)
+  const cached = before ? undefined : memo.get(transactions)?.get(key)
   if (cached) return cached
   const states = new Map<string, State>()
   const stateOf = (id: string) => states.get(id) ?? states.set(id, { owed: 0, deposit: 0, earmarked: 0, queue: [], credit: [], repaid: 0 }).get(id)!
@@ -660,7 +750,9 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
   const budgetFrom = clearAt ?? from
   const insideOpening = (t: Transaction) => budgetFrom != null && t.date >= budgetFrom && t.date < (openings?.get(t.accountId) ?? '')
   const allTxs = transactions.filter((t) => settlesHousehold(t) && !insideOpening(t)).sort(ledgerOrder)
-  const txs = until == null ? allTxs : allTxs.filter((t) => t.date <= until)
+  const upTo = until == null ? allTxs : allTxs.filter((t) => t.date <= until)
+  // Just before an operation (DOM-2): the ones after it are not counted – but known below (their purchases, D94).
+  const txs = before ? upTo.filter((t) => t.id !== before.id && ledgerOrder(t, before) < 0) : upTo
   // Dated between the budget's start and the settlements', not taken in by the openings (B14): counted right after them.
   const isLate = (t: Transaction) => covered != null && t.date >= clearAt! && t.date < from! && !covered.set.has(t.id)
   const late = txs.filter(isLate)
@@ -671,6 +763,8 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
   const txEpoch = new Map<string, number>()
   const txRank = new Map<string, number>()
   const reservedBy = new Map<string, Repayment[]>()
+  // Each purchase's members (`financersOf`): whose naming a purchase named in a transfer of several is (D138).
+  const financers = new Map<string, string[]>()
   for (const [idx, t] of allTxs.entries()) {
     const ep = clearAt != null && t.date < clearAt ? 0 : from != null && t.date < from && !isLate(t) ? 1 : 2
     txEpoch.set(t.id, ep)
@@ -678,11 +772,15 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
     if (t.kind === 'expense')
       for (const p of partsOf(t))
         if (p.refundable && !p.gift && p.amount < 0) {
-          const k = `${t.id}:${financerOf(p)}`
+          const memberId = financerOf(p)
+          const k = `${t.id}:${memberId}`
           futureLeft.set(k, (futureLeft.get(k) ?? 0) - p.amount)
           futureDate.set(t.id, t.date)
+          const who = financers.get(t.id) ?? financers.set(t.id, []).get(t.id)!
+          if (!who.includes(memberId)) who.push(memberId)
         }
   }
+  const financersOfTx = (txId: string): readonly string[] | undefined => financers.get(txId)
   const reserveFuture = (t: Transaction, memberId: string, purchaseId: string, max: number): { amount: number; date: string } | null => {
     if (txEpoch.get(purchaseId) !== txEpoch.get(t.id) || (txRank.get(purchaseId) ?? -Infinity) <= txRank.get(t.id)!) return null
     const k = `${purchaseId}:${memberId}`
@@ -769,7 +867,9 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
             explicitOn(t.date),
             f,
             (x) => purchases.get(x)?.find((y) => y.memberId === id),
-            (txId, max) => reserveFuture(t, id, txId, max)
+            (txId, max) => reserveFuture(t, id, txId, max),
+            false,
+            (txId) => byTx.get(txId)?.find((x) => x.memberId === id)
           )
           st.deposit += p.amount - back
           st.earmarked += reserved
@@ -787,7 +887,11 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
         const memberId = share.memberId
         const st = stateOf(memberId)
         const f = flow(memberId)
-        const plan = planOf(t, { ...share, memberId }, shares)
+        const plan = planOf(t, { ...share, memberId }, shares, financersOfTx)
+        // An explicit kind naming purchases repays only its own naming (D138): another member's opening balance or purchase
+        // named in the same transfer is theirs.
+        const own = plan.repays === 'named' ? explicitNamesOf(t, memberId, shares, financersOfTx) : null
+        const names = own ? { id: t.id, date: t.date, covers: own.covers, coversOpening: own.opening || undefined, coversOpeningMembers: own.opening ? [memberId] : undefined } : t
         const owedBefore = st.owed
         // Before 1.3.0 an income said how much of it repays (`repaid`); the rest was income.
         const { paid: back, reserved } =
@@ -796,12 +900,13 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
             : repay(
                 st,
                 share.limit ?? share.amount,
-                t,
+                names,
                 explicitOn(t.date),
                 f,
                 (x) => purchases.get(x)?.find((y) => y.memberId === memberId),
                 (txId, max) => reserveFuture(t, memberId, txId, max),
-                plan.repays === 'named'
+                plan.repays === 'named',
+                (txId) => byTx.get(txId)?.find((x) => x.memberId === memberId)
               )
         // An explicit advance for the future that paid back nothing while they owed (AP-4): the inbox asks.
         if (share.inflowKind === 'advance' && owedBefore > 0 && back === 0 && reserved === 0) {
@@ -878,6 +983,7 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
     purchases,
     skipped
   }
+  if (before) return out
   const forList = memo.get(transactions) ?? new Map<string, HouseholdLedger>()
   forList.set(key, out)
   memo.set(transactions, forList)

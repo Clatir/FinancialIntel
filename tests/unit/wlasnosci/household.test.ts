@@ -190,11 +190,12 @@ const moneyOfMembers = (t: Transaction): string[] =>
 
 /**
  * Does an operation name (`covers`) a purchase that comes after it in the engine's order (1.15.1) while its member's
- * earlier money of the explicit way (D91, from „przypisuj od”) may wait to be assigned? The old way gave that money to
- * the oldest purchase, the explicit way keeps it waiting – so the named purchase's open part, what is left of the payment
- * for the purchase to come and, with one more payment before that purchase, my income and what they owe may differ: the two
- * ways' rules (D91 d), not a slip of the code – which should hold is the user's to say (W-H1b, P1 in
- * docs/silnik-poprawki-raport.md); until then left out of the equality below.
+ * earlier money of the explicit way (D91, from „przypisuj od”) may wait to be assigned? The old way gives that money to
+ * the oldest purchase at once, the explicit way keeps it waiting until a payment names purchases – then it pays the named
+ * ones first, the payment the rest (D144 – P1 answered, variant B). The oldest purchase is not always the named one, so
+ * what is left of the payment for the purchase to come and, with one more payment before that purchase, my income and what
+ * they owe may still differ (either way): the two ways' rules (D91 d), not a slip of the code – left out of the equality
+ * below.
  */
 function namesLaterWhileWaiting(txs: readonly Transaction[], assignFrom: string | null): boolean {
   const order = [...txs].sort(ledgerOrder)
@@ -367,7 +368,8 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     await fc.assert(
       fc.property(opsArb(), fc.constantFrom<string | null>(null, dayOf(10), dayOf(25)), (txs, assignFrom) => {
         // A payment naming a purchase that comes after it (the 1.15.1 reservation) – W-H1 fixed (T894); only while the
-        // member's earlier money waits to be assigned the two ways may differ (W-H1b – P1, the user's to decide).
+        // member's earlier money waits to be assigned the two ways may differ (W-H1b – D144: it pays the named purchases
+        // first, the old way the oldest).
         fc.pre(!namesLaterWhileWaiting(txs, assignFrom))
         // D91's rule is the repaying money's (`repays: 'debt'`). An explicit kind naming purchases (AP-4 `named`, a record
         // contradictory in itself) repays the named purchase's open part – open or not by the day's own assignment of the
@@ -409,6 +411,34 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     )
   })
 
+  it('czekające pieniądze (D91 a, D144): „do przypisania” przy osobie = suma jej operacji; spłacone = wskazane zakupy + do przypisania', async () => {
+    await fc.assert(
+      fc.property(fc.oneof(opsArb(), reservingArb, waitingThenNamingArb), fc.constantFrom<string | null | undefined>(undefined, null, dayOf(10), dayOf(25)), (txs, assignFrom) => {
+        const l = settleHousehold(txs, { assignFrom })
+        const waiting = new Map<string, number>()
+        for (const fs of l.byTx.values())
+          for (const f of fs) {
+            expect(f.unassigned).toBeGreaterThanOrEqual(0)
+            waiting.set(f.memberId, (waiting.get(f.memberId) ?? 0) + f.unassigned)
+            // What it repaid is assigned to purchases – also by a later operation naming them (D144) – or waits; what it
+            // names beyond that it holds from its advance for a later purchase (D94).
+            const named = f.paidFor.reduce((a, r) => a + r.amount, 0)
+            expect(named + f.unassigned, `${f.memberId}`).toBeGreaterThanOrEqual(f.repaid)
+            expect(named + f.unassigned, `${f.memberId}`).toBeLessThanOrEqual(f.repaid + f.advance)
+          }
+        for (const m of l.members) expect(waiting.get(m.memberId) ?? 0, m.memberId).toBe(m.unassigned.reduce((a, u) => a + u.amount, 0))
+        // Each purchase is paid back by the operations its `by` names (beside them its money held from the advance – D94).
+        for (const list of l.purchases.values())
+          for (const p of list) {
+            const by = p.by.reduce((a, b) => a + b.amount, 0)
+            expect(by, p.txId).toBeGreaterThanOrEqual(p.paid)
+            expect(by - p.paid, p.txId).toBeLessThanOrEqual(p.fromDeposit)
+          }
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
   // W-H1 (fixed – T894): with „przypisuj od” set (D91 explicit), a member's money waiting to be assigned (here 1 gr) made a
   // later payment naming an open purchase and a purchase still to come spend its whole amount on the open one – the
   // earlier money is assigned there too – so the future purchase got no reservation (1.15.1, D94) and the grosz left over
@@ -427,12 +457,11 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     expect(moneyOf(explicit)).toEqual(moneyOf(plain))
   })
 
-  // W-H1b (the explicit way as it is – P1 in docs/silnik-poprawki-raport.md, the user's to decide; change these numbers
-  // only with that answer): the old way gave the earlier money waiting to be assigned to the oldest purchase, the explicit
-  // way keeps it waiting – a later payment naming that purchase and one still to come pays the first one whole and holds
-  // less for the second. Right after it the member's balance (the advance less what they owe) is the same, only split
-  // differently; a payment before the purchase to come then finds less owed – its rest is my income and they owe more.
-  it('W-H1b: zwrot do przypisania z dawnym zakupem – wpłata dzieli się inaczej niż bez „przypisuj od” (stan obecny, pytanie P1)', () => {
+  // W-H1b (P1 answered – D144, variant B): with „przypisuj od” a payment naming purchases first assigns to them the
+  // member's money waiting to be assigned, and pays the rest itself – so it holds as much for the purchase still to come as
+  // the old way (which gave the waiting money to the oldest purchase – here the named one). Before D144 it paid the named
+  // purchase whole itself and held less for the one to come.
+  it('W-H1b: zwrot do przypisania z dawnym zakupem – wpłata wskazująca go najpierw przypisuje czekające pieniądze, resztę dopłaca sama (D144)', () => {
     const a = txOf(911, { date: dayOf(0), amount: -300, refundable: true, memberId: MAMA })
     const b = txOf(912, { date: dayOf(0), amount: -300, refundable: true, memberId: MAMA })
     const earlier = txOf(913, { date: dayOf(2), kind: 'income', amount: 100, memberId: MAMA })
@@ -441,17 +470,21 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     const txs = [a, b, earlier, pay, later]
     const before = (assignFrom: string | null | undefined) => settleHousehold(txs, { assignFrom, until: dayOf(3) }).members[0]
     const flow = (assignFrom: string | null | undefined) => settleHousehold(txs, { assignFrom }).byTx.get(pay.id)![0]!
-    // Before the purchase to come: 500 gr of the member's money net either way (advance − owed), split differently.
+    // Before the purchase to come: the same either way – the waiting 100 gr pays A first (nothing waits any more).
     expect(before(undefined)).toMatchObject({ owed: 300, deposit: 800 })
-    expect(before(null)).toMatchObject({ owed: 200, deposit: 700, unassigned: [{ txId: earlier.id, amount: 100 }] })
+    expect(before(null)).toMatchObject({ owed: 300, deposit: 800, unassigned: [] })
     expect(flow(undefined)).toMatchObject({ repaid: 200, advance: 800, income: 0 })
-    expect(flow(null)).toMatchObject({ repaid: 300, advance: 700, income: 0 })
+    expect(flow(null)).toMatchObject({ repaid: 200, advance: 800, income: 0, paidFor: [{ txId: a.id, amount: 200 }, { txId: later.id, amount: 800 }] })
+    // A paid by both: the waiting money first (its flow says so – „do przypisania” goes), the payment the rest.
+    const explicit = settleHousehold(txs, { assignFrom: null })
+    expect(explicit.purchases.get(a.id)![0]).toMatchObject({ paid: 300, by: [{ txId: earlier.id, amount: 100 }, { txId: pay.id, amount: 200 }] })
+    expect(explicit.byTx.get(earlier.id)![0]).toMatchObject({ repaid: 100, paidFor: [{ txId: a.id, amount: 100 }], unassigned: 0 })
     // After it: the same balance.
-    expect(settleHousehold(txs, { assignFrom: null }).members[0]).toMatchObject({ owed: 500, deposit: 0 })
+    expect(explicit.members[0]).toMatchObject({ owed: 500, deposit: 0 })
     expect(settleHousehold(txs).members[0]).toMatchObject({ owed: 500, deposit: 0 })
   })
 
-  it('W-H1b z kolejną wpłatą przed przyszłym zakupem: z „przypisuj od” część pieniędzy osoby staje się moim przychodem, a ma oddać więcej (stan obecny, pytanie P1)', () => {
+  it('W-H1b z kolejną wpłatą przed przyszłym zakupem: z „przypisuj od” czekające pieniądze płacą wskazany zakup, wpłata trzyma resztę dla przyszłego – ma oddać 50 zł, przychód 0 (D144)', () => {
     // Mama: purchases A and B of 100 zł (day 0); 50 zł naming nothing (day 1); 100 zł naming A and F (day 2); 100 zł naming
     // nothing (day 3); F of 100 zł (day 4) – 250 zł paid for 300 zł bought.
     const a = txOf(921, { date: dayOf(0), amount: -10_000, refundable: true, memberId: MAMA })
@@ -467,10 +500,15 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     expect(old.byTx.get(pay.id)![0]).toMatchObject({ repaid: 5_000, advance: 5_000, income: 0 })
     expect(old.byTx.get(next.id)![0]).toMatchObject({ repaid: 10_000, income: 0 })
     expect(old.members[0]).toMatchObject({ owed: 5_000, deposit: 0 })
-    // The explicit way now: nothing held for F, the next payment repays 50 zł and 50 zł is my income – she owes 100 zł.
-    expect(explicit.byTx.get(pay.id)![0]).toMatchObject({ repaid: 10_000, advance: 0, income: 0 })
-    expect(explicit.byTx.get(next.id)![0]).toMatchObject({ repaid: 5_000, income: 5_000 })
-    expect(explicit.members[0]).toMatchObject({ owed: 10_000, deposit: 0 })
+    // The explicit way (D144): the waiting 50 zł pays A first, the payment the other 50 zł of it and holds 50 zł for F; the
+    // next payment repays 100 zł (waiting to be assigned) – she owes 50 zł, none of it is my income. Before D144: nothing
+    // held for F, 50 zł of the next payment my income, she owed 100 zł.
+    expect(explicit.byTx.get(pay.id)![0]).toMatchObject({ repaid: 5_000, advance: 5_000, income: 0 })
+    expect(explicit.byTx.get(next.id)![0]).toMatchObject({ repaid: 10_000, income: 0, unassigned: 10_000 })
+    expect(explicit.members[0]).toMatchObject({ owed: 5_000, deposit: 0, unassigned: [{ txId: next.id, amount: 10_000 }] })
+    expect(explicit.purchases.get(a.id)![0]).toMatchObject({ paid: 10_000, by: [{ txId: waiting.id, amount: 5_000 }, { txId: pay.id, amount: 5_000 }] })
+    expect(explicit.byTx.get(waiting.id)![0]).toMatchObject({ paidFor: [{ txId: a.id, amount: 5_000 }], unassigned: 0 })
+    expect(explicit.purchases.get(f.id)![0]).toMatchObject({ lent: 5_000, fromDeposit: 5_000, by: [{ txId: pay.id, amount: 5_000 }] })
   })
 
   it('saldo na start osoby (D81): ma oddać i zaliczka zaczynają się od niego, dalej rosną i maleją tylko przepływami', async () => {

@@ -3,7 +3,7 @@
  * is – the rest beyond their debt as income or their advance, the purchases it pays back – and what the ledger made of
  * it.
  */
-import { balanceOf, balanceText, incomeShares, memberName, namesFor, payerOf } from '@shared/calc/household'
+import { balanceOf, balanceText, financersOf, incomeShares, memberName, payerOf, planOf } from '@shared/calc/household'
 import { assignsOn, keptCovers, moreSureCovers } from '@shared/calc/repayments'
 import { newId } from '@shared/ids'
 import { HOUSE_MEMBER_ID, inflowOf, type HouseholdMember, type Split, type Transaction } from '@shared/schema'
@@ -136,9 +136,17 @@ export function MemberIncome({ t, patch }: { t: Transaction; patch: (p: Partial<
   const assignFrom = useData((s) => s.fi?.settings.household.assignFrom)
   const parts = t.splits
   const partsSum = parts.reduce((a, x) => a + x.amount, 0)
-  // An explicit kind naming purchases (AP-4: an older version's record) pays them back – `inflowPlanOf`, as the ledger
-  // reads it (`namesFor`, przegląd N2 2.10).
-  const namedBefore = !!payer && namesFor(t, payer)
+  // An explicit kind naming purchases (AP-4: an older version's record) pays them back – as the ledger reads it (`planOf`,
+  // przegląd N2 2.10): only its own naming, never another member's opening balance or purchase named here (D138).
+  const shares = incomeShares(t)
+  const own = payer ? shares.find((s) => s.memberId === payer && s.line === undefined) : undefined
+  const namedBefore =
+    !!payer &&
+    !!own &&
+    planOf(t, { ...own, memberId: payer }, shares, (id) => {
+      const r = records[id]?.record
+      return r ? financersOf(r) : undefined
+    }).repays === 'named'
   const rest = t.amount - partsSum
   // Who passes money through the sender (D81): a hint, one click each – never applied by itself.
   const through = payer ? members.filter((m) => !m.archived && m.via === payer && !parts.some((x) => x.memberId === m.id)) : []
