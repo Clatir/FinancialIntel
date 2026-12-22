@@ -98,7 +98,7 @@ paths:
   odczyt tylko po udanym przebiegu synchronizacji aplikacji z przodu (`afterSync`; nie w przebiegu przed zejściem w tło),
   jeden naraz; odczyt i szukanie wyboru już zmienionego albo po `stop()` nie pytają dalej (`live` → `IctjStopped`) i nic
   nie zapisują ani nie publikują (`generation`); własny `Sleeper` klienta ICTTJ – `stop()` przerywa `Retry-After`.
-  Migawka do okna: `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt` – ten sam odczyt nie budzi ekranów).
+  Migawka do okna: `PhoneHost.setIctj` → `ictjState` / `onIctj` (sygnatura bez `readAt`; nowszy o 2 min – tak, ICT-1).
 - Zapisy w tle (IP24 – `PhoneBackground`): cele scenariusza (`useIctjGoalSync`; gra nic nie zamraża od 1.25.0 – T729)
   tym samym kodem co komputer w użyciu (D86, T199), tylko gdy `phoneWritesReady` (`background.ts`): przebieg synchronizacji rozpoczęty po powrocie do przodu skończony
   bez nieudanych pobrań (`SyncStatus.pullFailed` = 0 – inaczej `pulledAt` bez zmian), synchronizacja działa, a budżet

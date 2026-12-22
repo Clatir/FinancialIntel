@@ -306,7 +306,13 @@ describe('dokowanie wypłat z ICTTJ – własności (D55, D56, D72, T15, B17–B
       fc.property(worldArb, (w) => {
         for (const d of deliveries(inputOf(w))) {
           if (d.state === 'pending' && d.transaction) expect(opened(w, d.transaction.accountId, d.transaction.date), d.key).toBe(true)
-          if (d.wallet) expect(opened(w, XTB_WALLET_ACCOUNT_ID, d.entry!.date), d.key).toBe(true)
+          if (d.wallet) {
+            expect(opened(w, XTB_WALLET_ACCOUNT_ID, d.entry!.date), d.key).toBe(true)
+            // The window's first day seen: from mBank's opening balance (a pair before it is in that balance), or the bank's
+            // history from it (AF-47, DOK-3).
+            const { from } = windowOf(d.entry!)
+            expect((from >= START && opened(w, MBANK_ACCOUNT_ID, from)) || (w.bankFrom != null && w.bankFrom <= from), d.key).toBe(true)
+          }
           // „W saldzie otwarcia konta” – only after the budget's start, never to split.
           if (d.opening) expect([d.state, deliveryDay(d) >= START]).toEqual(['before-start', true])
         }

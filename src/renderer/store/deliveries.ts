@@ -27,9 +27,10 @@ let memos: Memo[] = []
 /**
  * The last day the bank's files cover on the accounts the XTB money comes to (B18): the accounts with trading operations
  * (else mBank), the least covered one – its period's end as imported, or its latest row from the bank (a folder of
- * before 1.5.0). null = none imported: the time alone decides. With the first day of their rows from the bank (AF-47).
+ * before 1.5.0). null = none imported: the time alone decides. With the first day of their rows from the bank (AF-47) and
+ * the accounts themselves (their opening balances – DOK-3).
  */
-function coveredOf(transactions: readonly Transaction[], covered: Readonly<Record<string, string>>): { coveredTo: string | null; bankFrom: string | null } {
+function coveredOf(transactions: readonly Transaction[], covered: Readonly<Record<string, string>>): { coveredTo: string | null; bankFrom: string | null; pairAccounts: string[] } {
   const last = new Map<string, string>()
   const first = new Map<string, string>()
   const trading = new Set<string>()
@@ -43,7 +44,7 @@ function coveredOf(transactions: readonly Transaction[], covered: Readonly<Recor
   const ends = ids.map((id) => [covered[id] ?? '', last.get(id) ?? ''].sort().at(-1)!).filter(Boolean)
   // The bank's history from (AF-47, T435): the account whose rows begin latest – none without rows of the bank.
   const starts = ids.map((id) => first.get(id) ?? null)
-  return { coveredTo: ends.length ? ends.sort()[0]! : null, bankFrom: starts.some((x) => x == null) ? null : starts.sort().at(-1)! }
+  return { coveredTo: ends.length ? ends.sort()[0]! : null, bankFrom: starts.some((x) => x == null) ? null : starts.sort().at(-1)!, pairAccounts: ids }
 }
 
 /**

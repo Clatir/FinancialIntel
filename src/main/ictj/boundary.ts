@@ -20,14 +20,25 @@ export interface IctjFound {
  * (too big, locked, still coming from the cloud) is ICTTJ's.
  */
 export async function ictjJournalIn(dir: string): Promise<string | null> {
+  const found = await ictjJournalState(dir)
+  return typeof found === 'string' ? found : null
+}
+
+/**
+ * ICTTJ's journal in this folder as looked at now (the reader of ICTTJ's folder – ICT-2): its path; null – none (no
+ * `journal.json`, one of another app); `{ failed }` – its stat failed otherwise than „no such file” (EBUSY, UNKNOWN – OneDrive
+ * busy with it): not looked at, never „none”. One stat – the rule of `ictjJournalIn` on what it saw.
+ */
+export async function ictjJournalState(dir: string): Promise<string | null | { failed: string }> {
   const file = join(dir, ICTJ_JOURNAL)
   let size: number
   try {
     const st = await fs.stat(file)
     if (!st.isFile()) return null
     size = st.size
-  } catch {
-    return null
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code
+    return code === 'ENOENT' || code === 'ENOTDIR' ? null : { failed: code ?? String((e as Error).message) }
   }
   const ictj = await isIctjFolder(
     async () => (size > ICTJ_MAX_FILE_BYTES ? null : await fs.readFile(file, 'utf8').catch(() => null)),

@@ -67,7 +67,7 @@ describe('AF-47 (T435): wpis z pierwszych 3 dni budżetu czeka na import, nie �
     const unseen = list({ ...late, bankFrom: '2026-11-01' })[0]!
     expect(unseen).toMatchObject({ state: 'waiting', wallet: false, unseen: true })
     expect(list(late)[0]).toMatchObject({ state: 'waiting', wallet: false, unseen: true })
-    expect(deliveryItem(unseen, '2026-11-12', money)?.text).toBe('Wypłata z ICTTJ 5000,00 zł (02.11) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.')
+    expect(deliveryItem(unseen, '2026-11-12', money)?.text).toBe('Wypłata z ICTTJ 5000,00 zł (02.11) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu albo saldem otwarcia konta.')
     // Within the window: no such word yet.
     const within = list({ ...late, today: '2026-11-04' })[0]!
     expect([within.state, within.unseen]).toEqual(['waiting', undefined])

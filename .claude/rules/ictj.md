@@ -36,7 +36,10 @@ paths:
 - Czytnik (`reader.ts`, `source.ts` – obserwacja i odczyt co 30 s): tylko ENOENT = pusto (`ListingError`); nieudany
   odczyt zostawia ostatnią dobrą migawkę (`LAST_READ_FAILED`); dwa pliki jednego wpisu – ostrzeżenie (`oneEntryPerId`).
   „Nie folder ICTTJ” tylko bez `journal.json` (ENOENT) albo z dziennikiem innej aplikacji – chwilowy błąd stat folderu
-  (`inspect` 'unavailable') albo dziennika (EBUSY, UNKNOWN – `journalNow`) to nieudany odczyt (ICT-2).
+  (`inspect` 'unavailable') albo dziennika (EBUSY, UNKNOWN – `ictjJournalState`, jeden stat) to nieudany odczyt, a pierwszy
+  „nie folder ICTTJ” zaraz po dobrym odczycie też (OneDrive podmienia plik – `notIctjOnce`; drugi z rzędu mówi to, ICT-2).
+  Ta sama treść idzie do okien znowu, gdy odczyt jest nowszy o `ICTJ_READ_SHOWN_MS` (2 min – `ictjNewerRead`, komputer
+  i telefon): `readAt` okna to czas odczytu, nie tylko ostatniej zmiany (ICT-1).
 - Dostawy (`calc/dock.ts` `deliveries`): stany pending / waiting / docked / skipped / before-start, okno −3 dni … +3 dni
   robocze; operacja Portfela i dokowanie z id wpisu (`derivedId`); usunięty wpis albo zmieniona pula oznaczane, nie
   gubione (`entryGone`, `poolChanged`). „Sprzed startu” tylko wpis z datą przed startem (T435 – okno sprzed startu: Portfel
@@ -47,7 +50,9 @@ paths:
   Wpis usunięty tylko dla dokowania zapisanego przed odczytem migawki (`entriesReadAt` = `readAt`: kopia telefonu przy
   starcie, ostatnia dobra po błędzie, odczyt telefonu sprzed 2 min – ICT-1); dopłata z usuniętym wpisem też zostaje
   (`tx:` „out”, DOK-2). „Policzone” jak w silniku: od startu i od salda otwarcia konta (`openings` z `openingDaysOf` –
-  także `preStartTaxOf`; sprzed salda – 'before-start' z `opening`, „w saldzie otwarcia konta” – DOK-3).
+  także `preStartTaxOf`; sprzed salda – 'before-start' z `opening`, „w saldzie otwarcia konta” – DOK-3): wpis bez pary
+  sprzed salda Portfela XTB – nigdy podział na Portfelu (też czekający); pierwszy dzień okna widziany od sald kont, na
+  które przychodzą pieniądze z XTB (`pairAccounts` z `coveredOf`), inaczej tylko z historią banku (`unseen`).
 - Cele ICTTJ: `syncIctjGoals` – rekordy z id ICTTJ; pula Cele najpierw do celów ICTTJ.
 - **Telefon (1.24.0, IP15, D109 – T600–T605, T609):** folder ICTTJ na OneDrive tylko pobierany (`src/mobile/ictj/`):
   osobny `GraphClient` nad `getOnly` (zapytanie inne niż GET odrzucone przed siecią), kopia w stanie synchronizacji
