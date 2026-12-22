@@ -9,7 +9,7 @@ import { useVfs } from '../../src/mobile/node/fs'
 import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
-import { MIRROR, SyncEngine, deletionKept, mirrored } from '../../src/mobile/sync/engine'
+import { MIRROR, MIRROR_RULES, MIRROR_RULES_KEY, SyncEngine, absOf, deletionKept, mirrored } from '../../src/mobile/sync/engine'
 import { createDefaultSettings } from '@shared/defaults'
 import { deletedBankRows, type DeletedVersion } from '@shared/import/deleted'
 import { newId } from '@shared/ids'
@@ -107,5 +107,49 @@ describe('TEL-1: lustro telefonu bierze z historii tylko usunięcia rekordów', 
     expect(mirrored(`.history/transactions/${id}/.a_delete_b.json.tmp-12`)).toBe(false)
     expect(mirrored(`.history/transactions/${id}/x/20261215T101010123Z_delete_ab12.json`)).toBe(false)
     expect(mirrored(`.history/transactions/${id}/20261215T101010123Z_delete_ab12.txt`)).toBe(false)
+  })
+})
+
+describe('TEL-1 (przegląd R1): telefon skonfigurowany przed poszerzeniem lustra', () => {
+  it('pierwsza synchronizacja po aktualizacji listuje folder w całości – usunięcie sprzed niej trafia na telefon', async () => {
+    // OneDrive: the folder and a computer's deletion of long ago in its history.
+    const enc = new TextEncoder()
+    const drive = new FakeDrive()
+    const gone = bankTx()
+    const historyRel = `.history/transactions/${gone.id}/20261210T101010123Z_delete_ab12.json`
+    drive.put(`${FOLDER}/fi.json`, enc.encode(serializeRecord('fi', createDefaultSettings(CREATED))))
+    drive.put(`${FOLDER}/${historyRel}`, enc.encode(JSON.stringify({ savedAt: CREATED, savedBy: 'DOM-PC', reason: 'delete', record: gone }, null, 2)))
+
+    const vfs = new Vfs(new MemoryPersistence(), { synced: (p) => p.startsWith(`${MIRROR}/`) })
+    await vfs.load()
+    useVfs(vfs)
+    const state = new MemorySyncPersistence()
+    const graph = new GraphClient({ http: drive.http, token: async () => drive.token, renew: async () => false, base: drive.base, sleep: async () => undefined })
+    const engine = () => new SyncEngine({ vfs, graph, state, rootId: drive.find(FOLDER)!.id })
+    const first = engine()
+    await first.init()
+    await first.pull()
+    expect(vfs.get(absOf(historyRel))?.data).toBeDefined()
+
+    // The phone as a version before the wider rules left it: the deletion never brought (the delta link past it), no mark of
+    // the rules – a fresh whole list too (no daily one is due).
+    await vfs.applyRemote(absOf(historyRel), null, null)
+    await state.set(MIRROR_RULES_KEY, undefined)
+    const link = await state.get<string>('deltaLink')
+    expect(link).toBeTruthy()
+
+    // After the update: the first sync lists the folder whole – the deletion comes.
+    const after = engine()
+    await after.init()
+    expect(await state.get('deltaLink')).toBeUndefined()
+    await after.pull()
+    expect(vfs.get(absOf(historyRel))?.data).toBeDefined()
+    expect(await state.get(MIRROR_RULES_KEY)).toBe(MIRROR_RULES)
+
+    // Once: the next start keeps the delta link.
+    const kept = await state.get<string>('deltaLink')
+    expect(kept).toBeTruthy()
+    await engine().init()
+    expect(await state.get('deltaLink')).toBe(kept)
   })
 })

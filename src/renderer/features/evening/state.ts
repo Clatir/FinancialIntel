@@ -4,7 +4,7 @@
  */
 import { addDays, warsawNow } from '@shared/calc/dates'
 import { costOn } from '@shared/calc/game'
-import { eveningAt, eveningDay, eveningState, type EveningState } from '@shared/notify'
+import { eveningAt, eveningDay, eveningState, lateEvening, type EveningState } from '@shared/notify'
 import { listOf, updateSettings, useData } from '../../store/data'
 import { useMachine } from '../../store/machine'
 import { toast } from '../../store/ui'
@@ -22,9 +22,14 @@ const KEEP_DAYS = 400
  */
 export function eveningDayNow(now: Date = new Date()): string {
   const { date, time } = warsawNow(now)
+  return eveningDay(date, time, eveningHour())
+}
+
+/** This computer's evening reminder as it comes (`eveningAt` – its hour, the folder's quiet hours). */
+function eveningHour(): string {
   const quiet = useData.getState().fi?.settings.orders.quietHours
   const eveningTime = useMachine.getState().prefs.notify.eveningTime
-  return eveningDay(date, time, quiet ? eveningAt(eveningTime, quiet) : eveningTime)
+  return quiet ? eveningAt(eveningTime, quiet) : eveningTime
 }
 
 /** The reminder put off on this computer for the evening of `today` (null = not put off, or another day's). */
@@ -37,12 +42,16 @@ export function eveningSnooze(today: string): EveningState['snooze'] {
   }
 }
 
-/** Put the reminder off for 30 minutes (at most until the day's end); returns the time it comes again. */
+/**
+ * Put the reminder off for 30 minutes (at most until the day's end – with the evening after midnight, D142, past midnight
+ * to its real time, not before the reminder's hour: that evening is still to come); returns the time it comes again.
+ */
 export function snoozeEvening(): string {
   const now = new Date(Date.now() + SNOOZE_MINUTES * 60_000)
   const { date: today } = warsawNow()
   const later = warsawNow(now)
-  const until = later.date === today ? later.time : '23:59'
+  const at = eveningHour()
+  const until = later.date === today ? later.time : lateEvening(at) ? (later.time < at ? at : later.time) : '23:59'
   // Kept under the day of the evening (D142: after midnight the day before's).
   const day = eveningDayNow()
   const n = (eveningSnooze(day)?.n ?? 0) + 1

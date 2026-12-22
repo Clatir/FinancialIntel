@@ -598,6 +598,11 @@ export interface QuickData {
   lastTag?: string | null
   /** The currency of the latest operation with an amount in one (AP-48): „+ w walucie” starts with it. */
   lastCurrency?: string
+  /**
+   * The day a fresh draft of this opening is for, without an hour (D142 – the evening report's „Dopisz” after midnight: the
+   * day that ended, as the „wczoraj” button of the window gives it); none – today and now.
+   */
+  draftDay?: string | null
 }
 
 /** What a template or „Powtórz ostatni” fills in the quick entry (F7). */

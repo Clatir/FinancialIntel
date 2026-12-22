@@ -179,6 +179,14 @@ const RETRY_KEY = 'retryDownloads'
 /** When the folder was last listed whole (ISO, the phone's clock – T573). */
 const FULL_KEY = 'lastFull'
 
+/** The version of the mirror's rules (`mirrored`) the state was pulled with (none – 1, before 1.28.0). */
+export const MIRROR_RULES_KEY = 'mirrorRules'
+/**
+ * The mirror's rules now: 2 – the records' deletions of `.history/` too (TEL-1). Wider rules than the state's: the next pull
+ * lists the folder whole once (`widenMirror`) – the delta link passed the files the narrower rules left out.
+ */
+export const MIRROR_RULES = 2
+
 /**
  * The longest time between two listings of the whole folder (T573): the delta of OneDrive Personal says nothing of a file
  * moved out of the folder – the whole list does (what it lacks is gone there).
@@ -320,6 +328,7 @@ export class SyncEngine {
     this.settingsLost = this.settingsWaiting() && Number.isFinite(since) && since <= now && now - since >= SETTINGS_GONE_MS
     this.settingsRefused = null
     await this.normalizeIds()
+    await this.widenMirror()
     this.folders.clear()
     for (const f of await this.d.state.loadFolders()) this.folders.set(f.id, f)
     this.byId.clear()
@@ -368,6 +377,21 @@ export class SyncEngine {
         RETRY_KEY,
         retry.map((r) => ({ ...r, id: idOf(r.id) }))
       )
+  }
+
+  /**
+   * The state pulled with narrower rules of the mirror (`MIRROR_RULES_KEY` – TEL-1: a phone set up before the records'
+   * deletions of `.history/` came): the delta link and the time of the whole list go, so the next pull lists the folder whole
+   * and brings what the delta passed before (a computer's deletions of long ago); then the rules are written – a pull failing
+   * meanwhile has no link either, the next one lists it whole again.
+   */
+  private async widenMirror(): Promise<void> {
+    const kept = (await this.d.state.get<number>(MIRROR_RULES_KEY)) ?? 1
+    if (kept >= MIRROR_RULES) return
+    await this.d.state.set('deltaLink', undefined)
+    await this.d.state.set(FULL_KEY, undefined)
+    this.fullAt = null
+    await this.d.state.set(MIRROR_RULES_KEY, MIRROR_RULES)
   }
 
   /** The changes made here still to go up – the data files' (`pendingIn`). */

@@ -3,8 +3,9 @@
  * folder's quiet hours) the evening's answers up to 05:00 are about the day that ended – „Dziś bez wydatków”, the snooze,
  * „Wznów” and the report the notifier and the phone's plan read (`eveningNow`); from 05:00 – today's, as before.
  */
+import * as React from 'react'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import type { Snapshot } from '@shared/api'
+import type { QuickData, Snapshot } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { COLLECTIONS } from '@shared/paths'
@@ -17,17 +18,33 @@ const api = {
   deleteRecord: vi.fn(async () => undefined),
   deleteRecords: vi.fn(async () => []),
   historyKeep: vi.fn(async () => undefined),
-  setTrayStatus: vi.fn(async () => undefined)
+  setTrayStatus: vi.fn(async () => undefined),
+  // The quick entry (`store/quickHost.ts`).
+  quickOpen: vi.fn(async () => undefined),
+  quickData: vi.fn(async (_d: QuickData | null) => undefined),
+  quickUpdate: vi.fn(async (_d: QuickData | null) => undefined),
+  quickResult: vi.fn(async () => undefined),
+  onQuickRequest: vi.fn((_cb: () => void) => () => undefined),
+  onQuickVisible: vi.fn((_cb: (on: boolean) => void) => () => undefined),
+  onQuickAdd: vi.fn((_cb: (raw: unknown) => void) => () => undefined),
+  onQuickData: vi.fn(() => () => undefined),
+  onQuickResult: vi.fn(() => () => undefined),
+  onQuickUpdate: vi.fn(() => () => undefined),
+  onMachinePrefs: vi.fn(() => () => undefined)
 }
 const storage = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
 vi.stubGlobal('window', Object.assign(new EventTarget(), { fi: api }))
+// The tsx files of the app use the automatic JSX runtime; Vitest's own transform wants `React` in scope.
+;(globalThis as { React?: unknown }).React = React
 vi.useFakeTimers({ toFake: ['Date'] })
 afterAll(() => vi.useRealTimers())
 
 const data = await import('../../src/renderer/store/data')
 const { useMachine } = await import('../../src/renderer/store/machine')
 const evening = await import('../../src/renderer/features/evening/state')
+const quick = await import('../../src/renderer/store/quickHost')
+const { blank } = await import('../../src/renderer/features/quick/QuickApp')
 
 const AT = '2026-01-01T00:00:00.000Z'
 
@@ -80,5 +97,44 @@ describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który s
     vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))
     open('21:00')
     expect(evening.eveningDayNow()).toBe('2026-10-14')
+  })
+
+  it('„Dopisz” po północy: szybki wpis na dzień, który się skończył, bez godziny – raz (przegląd R1)', () => {
+    vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))
+    open('00:30')
+    quick.initQuickHost()
+    const request = api.onQuickRequest.mock.calls.at(-1)![0]
+    quick.quickOpenOn('2026-10-13')
+    expect(api.quickOpen).toHaveBeenCalled()
+    request()
+    const sent = api.quickData.mock.calls.at(-1)![0]
+    expect(sent?.draftDay).toBe('2026-10-13')
+    // The window's fresh draft: that day, without an hour (as its „wczoraj”) – the evening's report counts it.
+    expect(blank(sent)).toMatchObject({ date: '2026-10-13', time: null })
+    // The next opening (the shortcut, „Nowa operacja”): today and now again.
+    request()
+    const again = api.quickData.mock.calls.at(-1)![0]
+    expect(again?.draftDay).toBeUndefined()
+    expect(blank(again)).toMatchObject({ date: '2026-10-14', time: '00:40' })
+  })
+
+  it('odłożenie przed północą przy przypomnieniu po północy nie chowa go do rana (przegląd R1)', () => {
+    // 14.10.2026, 23:45 Warsaw: the evening of 14.10 comes at 00:30 of 15.10.
+    vi.setSystemTime(new Date('2026-10-14T21:45:00.000Z'))
+    open('00:30')
+    // 30 minutes – 00:15 – before the reminder's hour: it comes at its hour, never „odłożone do 23:59” till morning.
+    expect(evening.snoozeEvening()).toBe('00:30')
+    vi.setSystemTime(new Date('2026-10-14T22:31:00.000Z'))
+    expect(evening.eveningDayNow()).toBe('2026-10-14')
+    expect(evening.eveningNow()?.snooze).toEqual({ until: '00:30', n: 1 })
+
+    // At 00:40 – the real time after midnight.
+    vi.setSystemTime(new Date('2026-10-14T22:40:00.000Z'))
+    expect(evening.snoozeEvening()).toBe('01:10')
+
+    // A reminder of the evening before midnight: put off to the day's end at most, as before.
+    vi.setSystemTime(new Date('2026-10-14T21:45:00.000Z'))
+    open('21:00')
+    expect(evening.snoozeEvening()).toBe('23:59')
   })
 })
