@@ -1,8 +1,8 @@
 {
   "name": "financial-intel",
   "productName": "Financial Intel",
-  "version": "1.26.0",
-  "description": "Osobisty budżet kapitana okrętu – Financial Intel",
+  "version": "1.27.0",
+  "description": "Osobisty budżet – Financial Intel",
   "private": true,
   "author": "Financial Intel",
   "license": "UNLICENSED",

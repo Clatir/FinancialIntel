@@ -1,5 +1,40 @@
 # Financial Intel – zmiany
 
+## 1.27.0
+
+Poprawki po odbiorze:
+
+- **Cisza nocna także dla ostrzeżeń aplikacji:** „Kopie zapasowe nie powstają” i „Aktualizacja czeka” nie przychodzą w ciszy nocnej (domyślnie 23:00–5:00) – czekają do jej końca.
+- **Odinstalowanie** usuwa wpis „Uruchamiaj z systemem” (wcześniej zostawał martwy wpis w Menedżerze zadań → Uruchamianie). Aktualizacja go nie rusza, dane zostają.
+- **iPhone – Plan roku i Plan spłaty:** kwoty i oprocentowanie w polach są całe (było ucięte „4 000,0”, „24,0”).
+- **Operacje:** znacznik „domownik · do oddania” w jednej linii.
+- **PDF podsumowania miesiąca:** pełne nazwy w wykresie „Skąd i dokąd”.
+- **Zwykłe słowa do końca:** „spadek od szczytu” zamiast „drawdown” w podpowiedzi na Pulpicie i nowe hasło w słowniku (F1).
+- **Odsłuch przy ukrytych kwotach:** „ponad limit o ukrytą kwotę”.
+- Długie powiadomienie kończy się „…” na całym słowie zamiast urywać się w pół słowa.
+
+Synchronizacja, kopie i ustawienia (poprawki przeniesione z ICTTJ i Regulated Day):
+
+- **Pliki, które OneDrive jeszcze pobiera,** nie są „Plikami z błędami” – szary baner „Pliki czekają na pobranie z OneDrive: N.” znika sam.
+- **Kopie zapasowe:** plik jeszcze niepobrany z OneDrive – druga próba, a błąd podaje nazwę pliku; stary plik kopii otwarty w podglądzie nie psuje nowej kopii.
+- **„Uruchamiaj z systemem”** pokazuje prawdziwy stan także dla programu w folderze ze spacją w nazwie.
+- **Ustawienia komputera** zapisane w Notatniku (z BOM) albo po przerwanym zapisie wczytują się – nic nie przepada.
+- **Konflikty kopii:** kopia zapisana nowszą wersją aplikacji nie trafia do Kosza przez „Zachowaj tę wersję” (przycisk nieaktywny z podpowiedzią); zmiana kolejności reguł importu na dwóch komputerach jest widoczna w Synchronizacji i Historii zamiast „ta sama treść”.
+- Pole liczby: Enter mówi to samo co wyjście z pola; menu „Układ” przewija się w niskim oknie; odłączone okno po błędzie pokazuje „Ten widok napotkał błąd”.
+- **iPhone:** błędy OneDrive po polsku (np. brak miejsca na OneDrive, brak dostępu do folderu).
+
+Dokładniejsze rozliczenia:
+
+- **Domownicy z „przypisuj od”:** wpłata wskazująca zakup i przyszły zakup zostawia dla przyszłego zakupu to, czego nie spłaca – osoba nie ma oddać więcej, a nic z tej wpłaty nie staje się Twoim przychodem.
+- **Zwroty w drodze:** z dwóch wpływów równie bliskich kwocie wybór jest stały, niezależnie od kolejności importu – żaden zakup nie jest „spóźniony”, gdy pasujący zwrot jest już w banku.
+- **Podział wpływu:** para „prawie tej kwoty” sprzed startu ma na liście „Pominięte i sprzed startu” znacznik „inna kwota” z kwotą i dniem operacji banku.
+- Ta sama kolejność na każdym komputerze i po „Cofnij”: dwa salda otwarcia z jednego dnia, alarmy korekty salda, konta dołączające tego samego dnia, pary podziału wpływu z jednego importu.
+
+Pod spodem:
+
+- Nowsze Electron (45), Vite, TypeScript i Capacitor (8.7.1).
+- **iPhone:** ta wersja zmienia też część natywną aplikacji – zaktualizuj ją w AltStore (My Apps → Update). Logowanie i kopia folderu w telefonie zostają.
+
 ## 1.26.0
 
 Operacje ze zrzutu ekranu:

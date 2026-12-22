@@ -3,6 +3,16 @@
 Rzeczy, których ani laboratorium (Claude), ani maszyna wirtualna nie sprawdzą: prawdziwe pliki, prawdziwe komputery,
 dźwięk, Excel i Twoja ocena. Punkty i ich pełny opis: `docs/audyt/punkty/*.md` (numer punktu → Grep po numerze).
 
+## 0. Stan po odbiorze maszynowym (22.12.2026)
+
+Raport: `docs/odbior-maszynowy/raport.md` (sekcja „Zostaje dla Ciebie” – kolejność A–E), kroki każdego punktu: pole
+`zostaje_dla_uzytkownika` w `docs/odbior-maszynowy/wyniki.json`. **✅** = sprawdzone maszynowo (ZASTĄPIONE: DW.20, IN.25, TY2-25).
+Pozostałe punkty tej listy maszyna sprawdziła częściowo (logika, liczby, pliki) – zostaje prawdziwy sprzęt i ocena:
+
+**Zostaje dla Ciebie (25):** KR.33 (częściowo, ok. 15 min), IM.56 (częściowo, ok. 15 min), DO.24 (częściowo, ok. 15 min), DA.6 (tylko Windows / iPhone, ok. 20 min), DA.37 (częściowo, ok. 30 min), IN.12 (częściowo, ok. 5 min), US.19 (częściowo, ok. 5 min), MO.17 (częściowo, ok. 5 min), RY.4 (częściowo, ok. 2 min), RY.21 (częściowo), RE.6 (częściowo, ok. 5 min), RE.9 (częściowo, ok. 10 min), RE.10 (częściowo, ok. 5 min), WY.4 (częściowo, ok. 2 min), WY.9 (częściowo, ok. 2 min), WY.25 (częściowo, ok. 5 min), WY.28 (częściowo, ok. 5 min), IN.25 (zostaje ocena, ok. 5 min), TY2-19 (częściowo, ok. 20 min), TY2-20 (częściowo, ok. 10 min), TY2-21 (częściowo, ok. 10 min), TY2-22 (tylko Windows / iPhone, ok. 10 min), TY2-23 (tylko Windows / iPhone, ok. 10 min), TY2-24 (częściowo, ok. 5 min), TY2-26 (tylko Windows / iPhone, ok. 15 min).
+
+Nowe punkty po poprawkach 1.27.0 – sekcja 3 na końcu.
+
 ## Ile to zajmie
 - **Czas czynny: ok. 5–6 h**, najlepiej w 3 sesjach: (A) komputer + Excel + dźwięk ok. 2 h, (B) prawdziwe pliki z banku
   i ICTTJ ok. 1,5 h, (C) wygląd i ton ok. 1 h; do tego dwa oczekiwania (DA.37 – 2 dni, DO.24 – tydzień), które
@@ -48,7 +58,7 @@ wszystko działa. Wpisów nie poprawiaj – lepsza jedna linia z godziną niż o
 8. **MO.17** i **RY.4** (jedno podejście) – „Odsłuchaj” w Odprawie na Mostku: zwykły dzień, dzień z przekroczoną energią
    (stan `brzegi`), kwoty ukryte (Ctrl+$). Patrz: polski głos czyta datę, energię, Daily Bias, pozycje; przy ukrytych
    kwotach „kwota ukryta”; wymowa i tempo zrozumiałe; nic nie startuje samo.
-9. **DW.20** – ekran awansu (stan `rok-awans`): dźwięk awansu, animacja bez efekciarstwa; Enter zamyka, po restarcie nie
+9. **DW.20** ✅ – ekran awansu (stan `rok-awans`): dźwięk awansu, animacja bez efekciarstwa; Enter zamyka, po restarcie nie
    wraca. Patrz też zrzuty `DW.20-*.png`.
 10. **RY.21** i **RY.22** – „Miesiąc zamknięty na plus”: dźwięk dokładnie raz na komputer, drugie otwarcie bez dźwięku
     (RY.22 – po przełomie miesiąca, maszyna zmienia zegar, Ty słuchasz).
@@ -73,7 +83,7 @@ wszystko działa. Wpisów nie poprawiaj – lepsza jedna linia z godziną niż o
     Turtle Soup,
     Liquidity sweep, Premium / Discount, Equilibrium, DOL): czy każdy ma zrozumiałe zdanie „co to dla moich pieniędzy”.
 17. **WY.28** – wykresy Wywiadu (zrzuty `WY.28-*.png`): czytelne bez instrukcji, jeden akcent, bez gradientów.
-18. **IN.25** – wygląd wobec ICTTJ i ton: porównaj Mostek, Operacje, Ustawienia, paletę i panele z ICTTJ obok (zrzuty
+18. **IN.25** ✅ – wygląd wobec ICTTJ i ton: porównaj Mostek, Operacje, Ustawienia, paletę i panele z ICTTJ obok (zrzuty
     `IN.16-*.png`, `IN.17-*.png`), także wieczorem. Patrz: ta sama rodzina (menu boczne to jedyna różnica – D44).
 
 Pozostałe punkty z „Ty” w nawiasach (**RE.6**, **WY.4**, **WY.9**, **WY.25**, **RY.21**) wykonuje Claude (bajty, teksty,
@@ -94,7 +104,7 @@ liczby) – tu zostaje tylko część „Ty”, jak wyżej.
     Windows → Czas i język → Mowa) i sprawdź jeszcze raz; zapisz, jaki głos był użyty.
 24. **Otwarcie eksportu w Excelu na swoim komputerze** (wersja Excela, język, separator listy) – RE.9. Jeśli CSV ląduje
     w jednej kolumnie, zapisz ustawienie „Separator listy” (Panel sterowania → Region → Ustawienia dodatkowe).
-25. **Wygląd i ton – zrzuty „DO OCENY”** (pliki w `C:\FI-audyt\zrzuty\`; pełny wykaz uzupełni synteza AU-11, tu stan
+25. ✅ (zastąpione – D113 / D116: wygląd 6a obejrzany na 24 zrzutach, odbiór maszynowy) **Wygląd i ton – zrzuty „DO OCENY”** (pliki w `C:\FI-audyt\zrzuty\`; pełny wykaz uzupełni synteza AU-11, tu stan
     na teraz):
     - Raporty i eksport: `RE.1-ctrl0.png`, `RE.1-paleta.png`, `RE.2-raporty-odprawa.png`, `RE.2-bez-alarmow.png`,
       `RE.3-panel.png`, `RE.10-debriefing-2026-10-1.png`, `RE.10-przeglad-2026-1.png`, `RE.10-przeglad-2026-2.png`,
