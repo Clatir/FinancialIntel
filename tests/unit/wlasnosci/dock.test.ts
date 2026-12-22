@@ -82,7 +82,9 @@ const worldArb: fc.Arbitrary<World> = fc
     coveredTo: fc.option(fc.integer({ min: -5, max: 50 }), { nil: null }),
     bankFrom: fc.option(fc.integer({ min: -30, max: 5 }), { nil: null }),
     ictjOn: fc.constantFrom(true, true, true, false),
-    complete: fc.boolean()
+    complete: fc.boolean(),
+    // The bank's operations of one import share their moment (`createdAt` – the import's `now`): ties broken by id (T897).
+    oneImport: fc.boolean()
   })
   .map((w) => {
     const entries: IctjEntry[] = w.entries.map((e, i) => ({ id: ulidOf('01KEN', i + 1), kind: e.withdrawal ? 'withdrawal' : 'return', date: dayOf(e.day), amount: e.amount, pool: e.pool, note: '', updatedAt: null }))
@@ -99,7 +101,7 @@ const worldArb: fc.Arbitrary<World> = fc
       const bank = { format: 'mbank' as const, key: `row-${n}`, description: '', counterparty: 'XTB S.A.', operation: '', category: '', pending: false, importedAt: AT }
       switch (s.k) {
         case 'bank':
-          return txOf(n, { date, kind: 'trading', amount: s.out ? -amount : amount, counterparty: 'XTB S.A.', bank })
+          return txOf(n, { date, kind: 'trading', amount: s.out ? -amount : amount, counterparty: 'XTB S.A.', bank, ...(w.oneImport ? { createdAt: AT, updatedAt: AT } : {}) })
         case 'wallet':
           return txOf(n, { date, kind: 'trading', amount: s.out ? -amount : amount, counterparty: 'XTB', accountId: XTB_WALLET_ACCOUNT_ID })
         case 'typed':

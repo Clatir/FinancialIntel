@@ -152,7 +152,7 @@ describe('zwroty w drodze – własności (F34, T289)', () => {
     await fc.assert(
       fc.property(listArb.chain((txs) => fc.tuple(fc.constant(txs), shuffled(txs))), todayArb, ([txs, perm], today) => {
         // Two money backs equally close to a purchase's amount – one above it, one below, or of one amount and day – too
-        // (W-H2, T892: the earlier day, then the lower id).
+        // (W-H2, T892: the closest amount, then the one no purchase awaiting later fits, then the earlier day, the lower id).
         expect(pairsOf(awaitedReturns(perm, today))).toEqual(pairsOf(awaitedReturns(txs, today)))
       }),
       { numRuns: RUNS }

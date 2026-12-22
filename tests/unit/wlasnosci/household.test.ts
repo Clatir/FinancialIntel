@@ -191,8 +191,10 @@ const moneyOfMembers = (t: Transaction): string[] =>
 /**
  * Does an operation name (`covers`) a purchase that comes after it in the engine's order (1.15.1) while its member's
  * earlier money of the explicit way (D91, from „przypisuj od”) may wait to be assigned? The old way gave that money to
- * the oldest purchase, the explicit way keeps it waiting – so the named purchase's open part, and what is left of the
- * payment for the purchase to come, may differ by design (D91 d – W-H1b, a question in docs/silnik-poprawki-raport.md).
+ * the oldest purchase, the explicit way keeps it waiting – so the named purchase's open part, what is left of the payment
+ * for the purchase to come and, with one more payment before that purchase, my income and what they owe may differ: the two
+ * ways' rules (D91 d), not a slip of the code – which should hold is the user's to say (W-H1b, P1 in
+ * docs/silnik-poprawki-raport.md); until then left out of the equality below.
  */
 function namesLaterWhileWaiting(txs: readonly Transaction[], assignFrom: string | null): boolean {
   const order = [...txs].sort(ledgerOrder)
@@ -365,7 +367,7 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     await fc.assert(
       fc.property(opsArb(), fc.constantFrom<string | null>(null, dayOf(10), dayOf(25)), (txs, assignFrom) => {
         // A payment naming a purchase that comes after it (the 1.15.1 reservation) – W-H1 fixed (T894); only while the
-        // member's earlier money waits to be assigned the purchases' state decides (D91 d, W-H1b – by design).
+        // member's earlier money waits to be assigned the two ways may differ (W-H1b – P1, the user's to decide).
         fc.pre(!namesLaterWhileWaiting(txs, assignFrom))
         // D91's rule is the repaying money's (`repays: 'debt'`). An explicit kind naming purchases (AP-4 `named`, a record
         // contradictory in itself) repays the named purchase's open part – open or not by the day's own assignment of the
@@ -425,11 +427,12 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     expect(moneyOf(explicit)).toEqual(moneyOf(plain))
   })
 
-  // W-H1b (by design – D91 d; a question in docs/silnik-poprawki-raport.md): the old way gave the earlier money waiting to
-  // be assigned to the oldest purchase, the explicit way keeps it waiting – a later payment naming that purchase and one
-  // still to come pays the first one whole and holds less for the second. The member's balance (owed less the advance)
-  // after it is the same, my income too; only its split between „ma oddać” and the advance differs until the purchase.
-  it('W-H1b: zwrot do przypisania z dawnym zakupem – wpłata dzieli się inaczej, saldo osoby i przychód te same', () => {
+  // W-H1b (the explicit way as it is – P1 in docs/silnik-poprawki-raport.md, the user's to decide; change these numbers
+  // only with that answer): the old way gave the earlier money waiting to be assigned to the oldest purchase, the explicit
+  // way keeps it waiting – a later payment naming that purchase and one still to come pays the first one whole and holds
+  // less for the second. Right after it the member's balance (the advance less what they owe) is the same, only split
+  // differently; a payment before the purchase to come then finds less owed – its rest is my income and they owe more.
+  it('W-H1b: zwrot do przypisania z dawnym zakupem – wpłata dzieli się inaczej niż bez „przypisuj od” (stan obecny, pytanie P1)', () => {
     const a = txOf(911, { date: dayOf(0), amount: -300, refundable: true, memberId: MAMA })
     const b = txOf(912, { date: dayOf(0), amount: -300, refundable: true, memberId: MAMA })
     const earlier = txOf(913, { date: dayOf(2), kind: 'income', amount: 100, memberId: MAMA })
@@ -446,6 +449,28 @@ describe('rozliczenia z domownikami – własności (D80, D81, D83, D91)', () =>
     // After it: the same balance.
     expect(settleHousehold(txs, { assignFrom: null }).members[0]).toMatchObject({ owed: 500, deposit: 0 })
     expect(settleHousehold(txs).members[0]).toMatchObject({ owed: 500, deposit: 0 })
+  })
+
+  it('W-H1b z kolejną wpłatą przed przyszłym zakupem: z „przypisuj od” część pieniędzy osoby staje się moim przychodem, a ma oddać więcej (stan obecny, pytanie P1)', () => {
+    // Mama: purchases A and B of 100 zł (day 0); 50 zł naming nothing (day 1); 100 zł naming A and F (day 2); 100 zł naming
+    // nothing (day 3); F of 100 zł (day 4) – 250 zł paid for 300 zł bought.
+    const a = txOf(921, { date: dayOf(0), amount: -10_000, refundable: true, memberId: MAMA })
+    const b = txOf(922, { date: dayOf(0), amount: -10_000, refundable: true, memberId: MAMA })
+    const waiting = txOf(923, { date: dayOf(1), kind: 'income', amount: 5_000, memberId: MAMA })
+    const f = txOf(926, { date: dayOf(4), amount: -10_000, refundable: true, memberId: MAMA })
+    const pay = txOf(924, { date: dayOf(2), kind: 'income', amount: 10_000, memberId: MAMA, covers: [a.id, f.id] })
+    const next = txOf(925, { date: dayOf(3), kind: 'income', amount: 10_000, memberId: MAMA })
+    const txs = [a, b, waiting, pay, next, f]
+    const old = settleHousehold(txs)
+    const explicit = settleHousehold(txs, { assignFrom: null })
+    // The old way: 50 zł held for F, the next payment repays 100 zł – she owes 50 zł, none of it is my income.
+    expect(old.byTx.get(pay.id)![0]).toMatchObject({ repaid: 5_000, advance: 5_000, income: 0 })
+    expect(old.byTx.get(next.id)![0]).toMatchObject({ repaid: 10_000, income: 0 })
+    expect(old.members[0]).toMatchObject({ owed: 5_000, deposit: 0 })
+    // The explicit way now: nothing held for F, the next payment repays 50 zł and 50 zł is my income – she owes 100 zł.
+    expect(explicit.byTx.get(pay.id)![0]).toMatchObject({ repaid: 10_000, advance: 0, income: 0 })
+    expect(explicit.byTx.get(next.id)![0]).toMatchObject({ repaid: 5_000, income: 5_000 })
+    expect(explicit.members[0]).toMatchObject({ owed: 10_000, deposit: 0 })
   })
 
   it('saldo na start osoby (D81): ma oddać i zaliczka zaczynają się od niego, dalej rosną i maleją tylko przepływami', async () => {

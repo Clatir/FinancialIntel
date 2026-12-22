@@ -210,6 +210,9 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     orphans: orphansByEntry.get(e.id) ?? []
   })
   const dist = (t: Transaction, e: IctjEntry) => Math.abs(Date.parse(t.date) - Date.parse(e.date))
+  // Of two as near the entry the older operation – of one moment (one import's rows share it) the lower id, never the
+  // order of the list (W-H4, T897: another computer, „Cofnij” – the same entry takes the same operation).
+  const earlier = (a: Transaction, b: Transaction) => a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id)
   const closest = (e: IctjEntry, fits: (t: Transaction) => boolean, better: (a: Transaction, b: Transaction) => boolean): Transaction | null => {
     let pair: Transaction | null = null
     for (const id of free) {
@@ -240,7 +243,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     return closest(
       e,
       (t) => t.amount === sign * e.amount && t.date >= from && t.date <= until && (!only || only(t)),
-      (a, b) => typedLast(a) < typedLast(b) || (typedLast(a) === typedLast(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && a.createdAt < b.createdAt)))
+      (a, b) => typedLast(a) < typedLast(b) || (typedLast(a) === typedLast(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
     )
   }
   const skippedEntries: IctjEntry[] = []
@@ -280,7 +283,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     const near = closest(
       e,
       (t) => t.kind === 'trading' && Math.sign(t.amount) === sign && nearAmount(Math.abs(t.amount), e.amount) && t.date >= from && t.date <= addDays(until, NEAR_EXTRA_DAYS),
-      (a, b) => diff(a) < diff(b) || (diff(a) === diff(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && a.createdAt < b.createdAt)))
+      (a, b) => diff(a) < diff(b) || (diff(a) === diff(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
     )
     if (near) {
       placed.set(e.id, paired(e, near, true))

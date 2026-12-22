@@ -1,5 +1,5 @@
 /**
- * The engine's fixes after the property tests (W-F1–W-F3, W-H1–W-H3; T890–T895), each on an example of the spec – every
+ * The engine's fixes after the property tests (W-F1–W-F3, W-H1–W-H4; T890–T897), each on an example of the spec – every
  * test fails without its fix. The property tests themselves: `tests/unit/wlasnosci/`.
  */
 import { describe, expect, it } from 'vitest'
@@ -115,27 +115,48 @@ describe('W-H1 (T894): wpłata wskazująca zakup i przyszły zakup przy zwrocie 
 })
 
 describe('W-H2 (T892): zwrot w drodze – wpływy równie bliskie kwocie', () => {
-  it('Allegro: zakupy 100 zł i 112 zł czekają na zwrot, wpływy 95 zł i 105 zł tego samego dnia: ten sam wynik w każdej kolejności (niższe id pierwsze)', () => {
-    // T289: the earliest purchase first, the closest amount (±10 %); 95 and 105 zł are as close to 100 zł – the earlier day,
-    // then the lower id; 112 zł takes the 105 zł left (95 zł is not within 10 % of it).
-    const first = tx('2026-10-01', -zl(100), { counterparty: 'Allegro', awaitReturn: { amount: zl(100), until: '2026-10-15', closedAt: null } })
-    const second = tx('2026-10-02', -zl(112), { counterparty: 'Allegro', awaitReturn: { amount: zl(112), until: '2026-10-16', closedAt: null } })
-    const below = tx('2026-10-06', zl(95), { kind: 'income', counterparty: 'Allegro' })
-    const above = tx('2026-10-06', zl(105), { kind: 'income', counterparty: 'Allegro' })
-    const pairs = (list: Transaction[]) => awaitedReturns(list, '2026-10-20').map((r) => [r.tx.id, r.refund?.id ?? null, r.state])
-    const expected = [
-      [first.id, below.id, 'arrived'],
-      [second.id, above.id, 'arrived']
-    ]
-    expect(pairs([first, second, below, above])).toEqual(expected)
-    expect(pairs([first, second, above, below])).toEqual(expected)
-    expect(pairs([above, below, second, first])).toEqual(expected)
+  // T289: the earliest purchase first, the closest amount (±10 %); 95 and 105 zł are as close to 100 zł – the one no later
+  // purchase awaits goes to it, so 112 zł takes the 105 zł (95 zł is not within 10 % of it) – whichever came in first.
+  const first = tx('2026-10-01', -zl(100), { counterparty: 'Allegro', awaitReturn: { amount: zl(100), until: '2026-10-15', closedAt: null } })
+  const second = tx('2026-10-02', -zl(112), { counterparty: 'Allegro', awaitReturn: { amount: zl(112), until: '2026-10-16', closedAt: null } })
+  const pairs = (list: Transaction[]) => awaitedReturns(list, '2026-10-20').map((r) => [r.tx.id, r.refund?.id ?? null, r.state])
+
+  const refund = (amount: number) => tx('2026-10-06', zl(amount), { kind: 'income', counterparty: 'Allegro' })
+  for (const lowerId of [95, 105] as const)
+    it(`Allegro: zakupy 100 zł i 112 zł czekają na zwrot, wpływy 95 zł i 105 zł tego samego dnia (niższe id: ${lowerId} zł): oba przyszły, w każdej kolejności listy`, () => {
+      // Made in this order – the first one gets the lower id.
+      const made = lowerId === 95 ? [refund(95), refund(105)] : [refund(105), refund(95)]
+      const below = made.find((t) => t.amount === zl(95))!
+      const above = made.find((t) => t.amount === zl(105))!
+      const expected = [
+        [first.id, below.id, 'arrived'],
+        [second.id, above.id, 'arrived']
+      ]
+      expect(pairs([first, second, below, above])).toEqual(expected)
+      expect(pairs([first, second, above, below])).toEqual(expected)
+      expect(pairs([above, below, second, first])).toEqual(expected)
+    })
+
+  it('dwa wpływy równie bliskie, żaden nie pasuje do późniejszego zakupu: wcześniejszy dzień – w każdej kolejności', () => {
+    const one = tx('2026-10-06', zl(95), { kind: 'income', counterparty: 'Allegro' })
+    const other = tx('2026-10-05', zl(105), { kind: 'income', counterparty: 'Allegro' })
+    expect(pairs([first, one, other])).toEqual([[first.id, other.id, 'arrived']])
+    expect(pairs([first, other, one])).toEqual([[first.id, other.id, 'arrived']])
   })
+
+  for (const lowerId of [95, 105] as const)
+    it(`dwa wpływy równie bliskie z jednego dnia, żaden nie pasuje do późniejszego zakupu (niższe id: ${lowerId} zł): bierze ten z niższym id – w każdej kolejności`, () => {
+      const made = lowerId === 95 ? [refund(95), refund(105)] : [refund(105), refund(95)]
+      const lower = made[0]!
+      expect(pairs([first, made[0]!, made[1]!])).toEqual([[first.id, lower.id, 'arrived']])
+      expect(pairs([first, made[1]!, made[0]!])).toEqual([[first.id, lower.id, 'arrived']])
+    })
 })
 
+const entry = (date: string, amount: number, over: Partial<IctjEntry> = {}): IctjEntry => ({ id: nextId(), kind: 'withdrawal', date, amount, pool: 'current', note: '', updatedAt: null, ...over })
+const input = (over: Partial<DeliveriesInput>): DeliveriesInput => ({ entries: [], transactions: [], dockings: [], start: START, today: '2026-10-20', skipped: [], ictjOn: true, coveredTo: null, ...over })
+
 describe('W-H3 (T893): para „prawie tej kwoty” sprzed startu (B22, B19)', () => {
-  const entry = (date: string, amount: number, over: Partial<IctjEntry> = {}): IctjEntry => ({ id: nextId(), kind: 'withdrawal', date, amount, pool: 'current', note: '', updatedAt: null, ...over })
-  const input = (over: Partial<DeliveriesInput>): DeliveriesInput => ({ entries: [], transactions: [], dockings: [], start: START, today: '2026-10-20', skipped: [], ictjOn: true, coveredTo: null, ...over })
 
   it('wpis z dnia startu 1 188,12 zł, w mBanku 1 200,00 zł dzień wcześniej: sprzed startu (w saldach otwarcia), oznaczony jako inna kwota', () => {
     const e = entry(START, 118_812)
@@ -158,6 +179,34 @@ describe('W-H3 (T893): para „prawie tej kwoty” sprzed startu (B22, B19)', ()
     const e = entry(START, 118_812, { pool: 'tax' })
     const t = tx('2026-09-30', zl(1200), { kind: 'trading', counterparty: 'XTB S.A.' })
     expect(preStartTaxOf({ entries: [e], transactions: [t], dockings: [], start: START, skipped: [] })).toEqual(new Map([[t.id, zl(1200)]]))
+  })
+})
+
+describe('W-H4 (T897): dokowanie – operacje z jednego importu (ta sama chwila)', () => {
+  it('dwa wpisy z jednego dnia i kwoty (pule Cele i Bieżące), dwie operacje z jednego importu (ta sama chwila): pary nie zależą od kolejności listy', () => {
+    const goals = entry('2026-10-09', zl(500), { pool: 'goals' })
+    const current = entry('2026-10-09', zl(500), { pool: 'current' })
+    const moment = '2026-10-10T08:00:00.000Z'
+    const t1 = tx('2026-10-09', zl(500), { kind: 'trading', counterparty: 'XTB S.A.', createdAt: moment, updatedAt: moment })
+    const t2 = tx('2026-10-09', zl(500), { kind: 'trading', counterparty: 'XTB S.A.', createdAt: moment, updatedAt: moment })
+    const pairsOf = (transactions: Transaction[]) => deliveries(input({ entries: [goals, current], transactions })).map((d) => [d.entry?.id, d.transaction?.id])
+    // The older entry (lower id – both of one day) takes the lower id of the import's rows.
+    const expected = [
+      [goals.id, t1.id],
+      [current.id, t2.id]
+    ]
+    expect(pairsOf([t1, t2])).toEqual(expected)
+    expect(pairsOf([t2, t1])).toEqual(expected)
+  })
+
+  it('para „prawie tej kwoty” (B22): wpis 500 zł, dwie operacje 504 zł z jednego importu – możliwa para to ta z niższym id, w każdej kolejności', () => {
+    const e = entry('2026-10-09', zl(500))
+    const moment = '2026-10-10T08:00:00.000Z'
+    const n1 = tx('2026-10-09', zl(504), { kind: 'trading', counterparty: 'XTB S.A.', createdAt: moment, updatedAt: moment })
+    const n2 = tx('2026-10-09', zl(504), { kind: 'trading', counterparty: 'XTB S.A.', createdAt: moment, updatedAt: moment })
+    const pairOf = (transactions: Transaction[]) => deliveries(input({ entries: [e], transactions })).find((d) => d.entry?.id === e.id)
+    expect(pairOf([n1, n2])).toMatchObject({ near: true, transaction: { id: n1.id } })
+    expect(pairOf([n2, n1])).toMatchObject({ near: true, transaction: { id: n1.id } })
   })
 })
 
