@@ -36,7 +36,7 @@ import { TrashRefusedError } from './trash'
 import { isDataFile } from './backup'
 import type { BackupData } from './restore'
 import { diskSource, writeZipFile, zipFolder, type ZipResult, type ZipSource } from './zip'
-import { ictjJournalIn } from '../ictj/boundary'
+import { ictjJournalState } from '../ictj/boundary'
 
 interface FileState {
   relPath: string
@@ -570,8 +570,12 @@ export class DataStore {
     }
     if (await pathExists(join(root, SETTINGS_FILE))) return 'data'
     // ICT Trade Journal's folder by its journal – another app's `journal.json` makes none (T628). FI's data beside ICTTJ's journal
-    // stays 'data' here (the phone's copy is told by it); opening refuses such a folder (`ictjJournalOver` – T627).
-    if (await ictjJournalIn(root)) return 'ictj'
+    // stays 'data' here (the phone's copy is told by it); opening refuses such a folder (`ictjJournalOver` – T627). Its journal's
+    // stat failing otherwise than „no such file” (EBUSY, UNKNOWN): a folder there but unread – never one to write in, the setup
+    // screen tries it again (B53, B109).
+    const journal = await ictjJournalState(root)
+    if (typeof journal === 'string') return 'ictj'
+    if (journal) return 'unavailable'
     let names: string[]
     try {
       names = await fs.readdir(root)

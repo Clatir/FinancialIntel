@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ICTJ_MAX_FILE_BYTES, foreignJournal, ictjFolderText, isIctjFolder } from '@shared/ictj'
 import { createDefaultSettings } from '@shared/defaults'
 import { DataStore } from '../../src/main/datastore/store'
-import { ictjJournalIn, ictjJournalOver } from '../../src/main/ictj/boundary'
+import { ictjJournalAt, ictjJournalIn, ictjJournalOver, ictjRefusalText } from '../../src/main/ictj/boundary'
 import { tempDir } from './helpers'
 
 /** ICTTJ's journal as ICTTJ 1.20.0 writes it (the fields FI knows it by). */
@@ -24,6 +24,13 @@ async function write(root: string, rel: string, text: string): Promise<void> {
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+/** fs.stat of one path fails with this code (OneDrive or a network drive busy with the file); any other path – the real stat. */
+function statFails(path: string, code: string): void {
+  const real = fs.stat.bind(fs)
+  vi.spyOn(fs, 'stat').mockImplementation(((p: Parameters<typeof fs.stat>[0], ...rest: unknown[]) =>
+    String(p) === path ? Promise.reject(Object.assign(new Error(`${code}: stat`), { code })) : (real as (...a: unknown[]) => Promise<unknown>)(p, ...rest)) as typeof fs.stat)
+}
 
 describe('T628 (M-4): folder ICTTJ rozpoznany po treści dziennika, nie po samej nazwie pliku', () => {
   it('obcy journal.json w folderze – to nie folder ICTTJ (folder z innymi plikami); dziennik ICTTJ – folder ICTTJ', async () => {
@@ -132,5 +139,45 @@ describe('T627 (M-3 a): komputer sprawdza też sam folder – dane FI obok dzien
     expect(ictjFolderText(journal, true, 'Wybierz inny folder na kopie.')).toBe(
       `Ten folder leży w folderze danych ICT Trade Journal (${journal}) – Financial Intel nigdy w nim nie zapisuje. Wybierz inny folder na kopie.`
     )
+  })
+})
+
+describe('granica (przegląd R2): dziennik samego folderu nie do sprawdzenia to odmowa, rodzic nie do sprawdzenia – nie ICTTJ (B120)', () => {
+  it('stat journal.json samego folderu pada (EBUSY) – odmowa ze słowem, nigdy „brak dziennika”; inspect – folder niedostępny, nigdy „inne pliki” (podfolder FinancialIntel w ICTTJ)', async () => {
+    const ictj = join(tempDir(), 'ICT Trade Journal')
+    await write(ictj, 'journal.json', JOURNAL)
+    await fs.mkdir(join(ictj, 'payouts'))
+    statFails(join(ictj, 'journal.json'), 'EBUSY')
+    const found = { journal: join(ictj, 'journal.json'), inside: false, unread: 'EBUSY' }
+    // Opening, „Utwórz podfolder FinancialIntel”, the repair of fi.json and the folder of backups – all refuse it.
+    expect(await ictjJournalOver(ictj)).toEqual(found)
+    expect(await ictjJournalAt(ictj)).toEqual(found)
+    expect(await DataStore.inspect(ictj)).toBe('unavailable')
+    expect(ictjRefusalText(found)).toBe(
+      `Nie udało się sprawdzić pliku ${join(ictj, 'journal.json')} (EBUSY) – to może być folder danych ICT Trade Journal, a w nim Financial Intel nigdy nie zapisuje. Spróbuj ponownie za chwilę albo wybierz inny folder.`
+    )
+    // The same with a cloud's error.
+    vi.restoreAllMocks()
+    statFails(join(ictj, 'journal.json'), 'UNKNOWN')
+    expect(await ictjJournalOver(ictj)).toEqual({ ...found, unread: 'UNKNOWN' })
+    // Looked at again: ICTTJ's, named.
+    vi.restoreAllMocks()
+    expect(await ictjJournalOver(ictj)).toEqual({ journal: join(ictj, 'journal.json'), inside: false })
+    expect(ictjRefusalText({ journal: join(ictj, 'journal.json'), inside: false })).toBe(ictjFolderText(join(ictj, 'journal.json'), false))
+  })
+
+  it('stat journal.json folderu nad nim pada (UNKNOWN, EACCES – udział sieciowy) – nie ICTTJ (B120); folder bez dziennika (ENOENT) – nic', async () => {
+    const parent = tempDir()
+    await write(parent, 'journal.json', JOURNAL)
+    statFails(join(parent, 'journal.json'), 'UNKNOWN')
+    expect(await ictjJournalOver(join(parent, 'FinancialIntel'))).toBeNull()
+    vi.restoreAllMocks()
+    statFails(join(parent, 'journal.json'), 'EACCES')
+    expect(await ictjJournalOver(join(parent, 'Budżet', 'FinancialIntel'))).toBeNull()
+    vi.restoreAllMocks()
+    // Looked at: the folder in ICTTJ's – refused, named.
+    expect(await ictjJournalOver(join(parent, 'FinancialIntel'))).toEqual({ journal: join(parent, 'journal.json'), inside: true })
+    expect(await ictjJournalAt(join(parent, 'Pusty'))).toBeNull()
+    expect(await ictjJournalIn(join(parent, 'Pusty'))).toBeNull()
   })
 })

@@ -47,8 +47,8 @@ export async function readIctjFolder(dir: string, now = new Date()): Promise<Ict
   const kind = await DataStore.inspect(dir).catch(() => 'unavailable' as const)
   if (kind === 'missing') return { ...base, status: 'missing', message: 'Folder ICTTJ jest niedostępny – OneDrive mógł się jeszcze nie uruchomić albo dysk jest odłączony.' }
   if (kind !== 'ictj') {
-    // Its journal looked at once more (`inspect` takes a journal whose stat failed for none): there now and ICTTJ's – read
-    // on; its stat failing otherwise than ENOENT – a failed read, never „not ICTTJ's” (ICT-2).
+    // Its journal looked at once more (`inspect` says 'unavailable' for a journal whose stat failed): there now and ICTTJ's –
+    // read on; its stat failing otherwise than ENOENT – a failed read, never „not ICTTJ's” (ICT-2).
     const journal = kind === 'data' ? null : await ictjJournalState(dir)
     if (typeof journal !== 'string') {
       if (journal) return { ...base, status: 'error', message: `Nie udało się odczytać folderu ICTTJ – journal.json: ${journal.failed}.` }

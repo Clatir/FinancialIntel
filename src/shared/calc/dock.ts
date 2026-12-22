@@ -19,9 +19,9 @@
  *   XTB only when the bank's history reaches back to the window's first day (a pair before the start would be in it);
  *   money before its account's opening balance is in that balance as well (T106 – DOK-3);
  * - an entry docks at most once (`dockings/*` with its id – T15); a docking whose operation is gone (B15) docks nothing,
- *   one whose entry was deleted in ICTTJ (read whole, the docking older than the read – B21, ICT-1) leaves its operation
- *   free to pair again – an inflow and a top-up alike (DOK-2); two dockings of one entry (two computers – B17) are shown,
- *   the extra one to remove.
+ *   one whose entry was deleted in ICTTJ (read whole, `ENTRY_GONE_GRACE_MS` after this device first saw the docking – B21,
+ *   ICT-1) leaves its operation free to pair again – an inflow and a top-up alike (DOK-2); two dockings of one entry (two
+ *   computers – B17) are shown, the extra one to remove.
  */
 import type { IctjEntry } from '../ictj'
 import { plDate } from '../format'
@@ -37,6 +37,13 @@ export const PAIR_WORKING_DAYS = 3
 export const PAIR_DAYS_BEFORE = 3
 /** Days after the window a possible pair of another amount may come (B22: a transfer after the holidays). */
 export const NEAR_EXTRA_DAYS = 4
+/**
+ * How long after this device first saw a docking the payouts must be read without its entry for the entry to be taken for
+ * deleted in ICTTJ (ICT-1): the entry's file was on OneDrive before the docking (one docks only an entry seen), yet OneDrive
+ * may bring it here after the docking's – a laptop woken after hours, a phone's copy of before. Ten minutes: a few reads
+ * (the computer's every 30 s, sent to the windows every 2 min; the phone's every 2 min).
+ */
+export const ENTRY_GONE_GRACE_MS = 10 * 60_000
 
 /** `n` working days (Monday–Friday, no public holidays – F42) after `date`. */
 export function addWorkingDays(date: string, n: number): string {
@@ -154,9 +161,15 @@ export interface DeliveriesInput {
   unreadEntries?: readonly string[]
   /**
    * When the payouts were read (the snapshot's `readAt` – kept after a failed read, the phone's copy from its storage): a
-   * docking written since may be of an entry newer than the read, never taken for deleted (B21, ICT-1). Absent – any.
+   * docking is of an entry deleted in ICTTJ only for a read `ENTRY_GONE_GRACE_MS` after this device first saw it (B21,
+   * ICT-1). Absent – any.
    */
   entriesReadAt?: string | null
+  /**
+   * When this device first saw each docking with its entry (ms – the window's memory, `store/deliveries.ts`; after a start
+   * the moment its records were first counted). Absent – the docking's `updatedAt`.
+   */
+  dockingSeenAt?: (d: Docking) => number
   /**
    * The day each account's opening balance counts from (`openingsOf` – the engine's, in force today): an operation before
    * it is in that balance (B19, T106), never to dock (DOK-3). Absent – none.
@@ -211,13 +224,15 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   const counted = (date: string, accountId?: string) => o.start != null && date >= o.start && (accountId == null || date >= (o.openings?.get(accountId) ?? date))
   // The accounts a pair in the bank comes to (B18): the window's first day is seen only from all their opening balances.
   const moneyAccounts = o.pairAccounts?.length ? o.pairAccounts : [MBANK_ACCOUNT_ID]
-  // An entry deleted in ICTTJ (its payouts listed whole; a file still syncing or unreadable deletes nothing – B21), its
-  // docking written before the payouts were read (one written since may be of an entry the read has not seen – ICT-1).
+  // An entry deleted in ICTTJ (its payouts listed whole; a file still syncing or unreadable deletes nothing – B21), read
+  // without it the grace after this device first saw its docking: the entry's file, older than the docking, may come from
+  // OneDrive after it – a read before that is no deletion (ICT-1).
   const entryIds = new Set(o.entries.map((e) => e.id))
   const unread = new Set(o.unreadEntries ?? [])
   const readAt = o.entriesReadAt ? Date.parse(o.entriesReadAt) : null
-  const readBefore = (d: Docking) => readAt == null || Date.parse(d.updatedAt) < readAt
-  const gone = (d: Docking) => !!d.ictjEntryId && !!o.entriesComplete && o.ictjOn && !entryIds.has(d.ictjEntryId) && !unread.has(d.ictjEntryId) && readBefore(d)
+  const seenAt = o.dockingSeenAt ?? ((d: Docking) => Date.parse(d.updatedAt))
+  const readLater = (d: Docking) => readAt == null || readAt - seenAt(d) >= ENTRY_GONE_GRACE_MS
+  const gone = (d: Docking) => !!d.ictjEntryId && !!o.entriesComplete && o.ictjOn && !entryIds.has(d.ictjEntryId) && !unread.has(d.ictjEntryId) && readLater(d)
   // An entry is docked by the dockings that count for their operations (the engine's) – an operation still there (B15).
   const dockedByEntry = new Map<string, Docking[]>()
   const orphansByEntry = new Map<string, Docking[]>()

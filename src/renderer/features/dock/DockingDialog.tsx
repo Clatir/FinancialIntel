@@ -26,7 +26,7 @@ import { plDate } from '../../lib/format'
 import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { closeDocking, useDeliveries, useDocking } from './state'
 import { dockEffectText } from './effect'
-import { dockDelivery, dockingOf, removeExtraDockings, skipDelivery, undockDelivery, walletOperation, type SplitDraft } from './actions'
+import { dockDelivery, dockingOf, removeExtraDockings, skipDelivery, splitRefusal, undockDelivery, walletOperation, type SplitDraft } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
 import { DOCK_ELSEWHERE } from './DockPanel'
 
@@ -77,6 +77,8 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
   // The phone without ICTTJ's folder read: shown, nothing written (the pools are not known here – D109).
   const elsewhere = useIctj((s) => compact && s.snap.status !== 'ok')
   const readOnly = useFolderLocked() || elsewhere
+  // An entry before the start or its account's opening balance (DOK-3 – opened from a notification of before): shown, never split.
+  const refusal = splitRefusal(d)
   // A double tap writes once (the phone): „Zadokuj”, and each of the footer's other writes by its key.
   const once = useTapGuard()
   const tap = useTapOnce()
@@ -205,13 +207,20 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
           <button className="btn" onClick={closeDocking}>
             Anuluj
           </button>
-          <button className="btn btn-accent" disabled={readOnly || over} onClick={dock} data-testid="docking-confirm">
-            {d.state === 'docked' ? 'Zapisz podział' : d.transaction ? 'Podziel' : 'Podziel na Portfelu XTB'}
-          </button>
+          {!refusal && (
+            <button className="btn btn-accent" disabled={readOnly || over} onClick={dock} data-testid="docking-confirm">
+              {d.state === 'docked' ? 'Zapisz podział' : d.transaction ? 'Podziel' : 'Podziel na Portfelu XTB'}
+            </button>
+          )}
         </>
       }
     >
       <div className="flex flex-col gap-3 text-[12px]">
+        {refusal && (
+          <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-before-start">
+            {refusal}
+          </p>
+        )}
         {elsewhere && (
           <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-elsewhere">
             {DOCK_ELSEWHERE} – podzielisz ten wpływ na komputerze albo po wybraniu folderu w Telefon → Folder ICT Trade Journal.

@@ -2,26 +2,49 @@
  * ICT Trade Journal's data folder on this computer (T627, T628 – the review of 1.24.0, M-3 (a) and M-4): a folder holding ICTTJ's
  * journal, and every folder in it – Financial Intel never writes there (CLAUDE.md, „ICTTJ – wzorce i granica”): no data folder, no
  * folder of backups. The journal told from another app's `journal.json` by the rule the phone has too (`isIctjFolder`); a folder of
- * FI's data holding ICTTJ's journal as well is ICTTJ's. Only reading.
+ * FI's data holding ICTTJ's journal as well is ICTTJ's. The folder itself not looked into (its journal's stat failing otherwise than
+ * „no such file”) is refused too – FI never writes where it could not look; a folder above it not looked into is no ICTTJ's (B120).
+ * Only reading.
  */
 import { promises as fs } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { ICTJ_JOURNAL, ICTJ_MAX_FILE_BYTES, isIctjFolder } from '@shared/ictj'
+import { ICTJ_JOURNAL, ICTJ_MAX_FILE_BYTES, ictjFolderText, isIctjFolder } from '@shared/ictj'
 
-/** ICTTJ's journal found: its path, and whether it is in a folder above the one asked about. */
+/**
+ * ICTTJ's journal found: its path, and whether it is in a folder above the one asked about; `unread` – the folder's own
+ * `journal.json` not looked at (its stat failed – EBUSY, UNKNOWN: OneDrive busy with it): ICTTJ's until it is.
+ */
 export interface IctjFound {
   journal: string
   inside: boolean
+  unread?: string
 }
 
 /**
- * ICTTJ's journal in this folder – its path; null – none: no `journal.json`, one of another app, or the folder not looked into
- * (a network share one may pass through but not list – B120: no ICTTJ's folder, never an error). A journal there but not read
- * (too big, locked, still coming from the cloud) is ICTTJ's.
+ * ICTTJ's journal in a folder above the one asked about – its path; null – none: no `journal.json`, one of another app, or the
+ * folder not looked into (a network share one may pass through but not list – B120: no ICTTJ's folder, never an error). A journal
+ * there but not read (too big, locked, still coming from the cloud) is ICTTJ's.
  */
 export async function ictjJournalIn(dir: string): Promise<string | null> {
   const found = await ictjJournalState(dir)
   return typeof found === 'string' ? found : null
+}
+
+/**
+ * ICTTJ's journal in the very folder FI would write in (a data folder, its subfolder, a folder of backups): found; its stat failed
+ * otherwise than „no such file” – `unread`, refused all the same (never B120's „none” – the folder itself is where FI would write);
+ * null – none.
+ */
+export async function ictjJournalAt(dir: string): Promise<IctjFound | null> {
+  const found = await ictjJournalState(dir)
+  if (found == null) return null
+  return typeof found === 'string' ? { journal: found, inside: false } : { journal: join(dir, ICTJ_JOURNAL), inside: false, unread: found.failed }
+}
+
+/** The refusal of a folder ICTTJ's journal was found for: the journal named (`ictjFolderText`), or – not looked at – said so. */
+export function ictjRefusalText(found: IctjFound, next?: string): string {
+  if (!found.unread) return ictjFolderText(found.journal, found.inside, next)
+  return `Nie udało się sprawdzić pliku ${found.journal} (${found.unread}) – to może być folder danych ICT Trade Journal, a w nim Financial Intel nigdy nie zapisuje. Spróbuj ponownie za chwilę albo wybierz inny folder.`
 }
 
 /**
@@ -47,11 +70,16 @@ export async function ictjJournalState(dir: string): Promise<string | null | { f
   return ictj ? file : null
 }
 
-/** ICTTJ's journal in the folder or in one above it up to the drive (T627 – the folder itself too); null – none. */
+/**
+ * ICTTJ's journal in the folder (`ictjJournalAt` – not looked into: refused) or in one above it up to the drive (`ictjJournalIn` –
+ * not looked into: none, B120); null – none (T627).
+ */
 export async function ictjJournalOver(dir: string): Promise<IctjFound | null> {
-  for (let d = dir, prev = ''; d !== prev; prev = d, d = dirname(d)) {
+  const own = await ictjJournalAt(dir)
+  if (own) return own
+  for (let d = dirname(dir), prev = dir; d !== prev; prev = d, d = dirname(d)) {
     const journal = await ictjJournalIn(d)
-    if (journal) return { journal, inside: d !== dir }
+    if (journal) return { journal, inside: true }
   }
   return null
 }
