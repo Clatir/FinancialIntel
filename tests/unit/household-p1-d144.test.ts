@@ -2,11 +2,13 @@
 // purchases first assigns to them the member's money waiting to be assigned, the oldest first, and pays the rest itself –
 // so what it does not need stays the member's (held for a later purchase it names – D94 – or waiting to be assigned), never
 // my income while they still owe. Before: it paid the named purchases whole itself, the waiting money kept waiting. Only
-// a payment – or a product return (review R2) – holding money for a later purchase it names (where it changes the money –
-// review R1): one naming bought purchases only („Przypisz zwrot…”, a return of its purchase) pays them itself, as before.
+// a payment – or a product return (review R2) – holding money for a later purchase it names after a bought one (where it
+// changes the money – reviews R1, R3): one naming bought purchases only („Przypisz zwrot…”, a return of its purchase), or
+// the later one before them („Przypisz zwrot…” adds a purchase at the end), pays them itself, as before.
 import { describe, expect, it } from 'vitest'
 import { computeFleet, type FleetInput } from '../../src/shared/calc/fleet'
-import { balanceOf, purchaseOf, settleHousehold } from '../../src/shared/calc/household'
+import { balanceOf, OPENING_TX, purchaseOf, settleHousehold } from '../../src/shared/calc/household'
+import { withNamed } from '../../src/shared/calc/repayments'
 import { createDefaultSettings } from '../../src/shared/defaults'
 import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type Settings, type Transaction } from '../../src/shared/schema'
 
@@ -107,6 +109,58 @@ describe('P1 (D144, wariant B): wpłata wskazująca zakup najpierw przypisuje cz
     for (const t of [w1, back, u]) expect(l.byTx.get(t.id)?.[0]?.income, t.id).toBe(0)
     // The old way (no „przypisuj od”) – the same money.
     expect(balanceOf(settleHousehold([p, q, w1, back, u, f]), MAMA)).toMatchObject({ owed: zl(20), deposit: 0 })
+  })
+
+  it('„Przypisz zwrot…” dopisuje kupiony zakup za późniejszym ([F, P]): wpłata płaci go sama, jak w komunikacie – pieniądze te same (przegląd R3)', () => {
+    // Mama: P 50 zł (01.10), Q 100 zł (02.10); 30 zł naming nothing (03.10); R 100 zł naming the later F 40 zł (04.10, F
+    // 06.10). „Przypisz zwrot…” at P picked R: P named after F.
+    const p = bought('2026-10-01', 50)
+    const q = bought('2026-10-02', 100)
+    const w1 = paid('2026-10-03', 30)
+    const f = bought('2026-10-06', 40)
+    const r = paid('2026-10-04', 100, { covers: [f.id] })
+    const assigned = { ...r, ...withNamed(r, p.id, true) }
+    expect(assigned.covers).toEqual([f.id, p.id])
+    const l = settleHousehold([p, q, w1, assigned, f], { assignFrom: null })
+    // F's money held first (named first) – what paying P takes changes nothing for it: R pays P, the waiting 30 zł waits.
+    expect(purchaseOf(l, p.id)).toMatchObject({ paid: zl(50), by: [{ txId: r.id, amount: zl(50) }] })
+    expect(purchaseOf(l, f.id)).toMatchObject({ lent: 0, fromDeposit: zl(40), by: [{ txId: r.id, amount: zl(40) }] })
+    expect(l.byTx.get(r.id)?.[0]).toMatchObject({ repaid: zl(60), advance: zl(40), income: 0, unassigned: zl(10) })
+    expect(balanceOf(l, MAMA)).toMatchObject({ owed: zl(60), deposit: 0, unassigned: [{ txId: w1.id, amount: zl(30) }, { txId: r.id, amount: zl(10) }] })
+    // Named the other way round (P before F) the money is the same – there paying P first would take money from F, so the
+    // waiting money pays P first (D144).
+    const other = settleHousehold([p, q, w1, { ...r, covers: [p.id, f.id] }, f], { assignFrom: null })
+    expect(purchaseOf(other, p.id)).toMatchObject({ paid: zl(50), by: [{ txId: w1.id, amount: zl(30) }, { txId: r.id, amount: zl(20) }] })
+    expect(l.byTx.get(r.id)?.[0]?.repaid).toBe(other.byTx.get(r.id)?.[0]?.repaid)
+    expect(balanceOf(other, MAMA)).toMatchObject({ owed: zl(60), deposit: 0 })
+  })
+
+  it('wpłata wskazująca saldo na start i późniejszy zakup: czekające najpierw płacą saldo – ma oddać 0 zł, przychód 0 (przegląd R3)', () => {
+    // Mama owes 50 zł at the settlements' start (01.10); Q 100 zł (02.10); 30 zł naming nothing (03.10); 60 zł naming her
+    // opening balance and the later F 40 zł (04.10, F 06.10); 100 zł naming nothing (05.10).
+    const q = bought('2026-10-02', 100)
+    const w1 = paid('2026-10-03', 30)
+    const f = bought('2026-10-06', 40)
+    const r = paid('2026-10-04', 60, { coversOpening: true, covers: [f.id] })
+    const u = paid('2026-10-05', 100)
+    const l = settleHousehold([q, w1, r, u, f], { from: '2026-10-01', members: [{ id: MAMA, opening: { owed: zl(50), deposit: 0 } }], assignFrom: null })
+    // The opening balance's debt is paid first – paid by R it would leave 10 zł for F (30 zł of u my income, she owing 30 zł).
+    expect(purchaseOf(l, `${OPENING_TX}${MAMA}`)).toMatchObject({ paid: zl(50), by: [{ txId: w1.id, amount: zl(30) }, { txId: r.id, amount: zl(20) }] })
+    expect(purchaseOf(l, f.id)).toMatchObject({ lent: 0, fromDeposit: zl(40), by: [{ txId: r.id, amount: zl(40) }] })
+    expect(l.byTx.get(u.id)?.[0]?.income).toBe(0)
+    expect(balanceOf(l, MAMA)).toMatchObject({ owed: 0, deposit: 0 })
+  })
+
+  it('zwrot towaru wskazujący późniejszy zakup przed kupionym ([F, P]): kupiony płaci sam, czekające czekają dalej (przegląd R3)', () => {
+    const p = bought('2026-10-01', 50)
+    const q = bought('2026-10-02', 100)
+    const w1 = paid('2026-10-03', 30)
+    const f = bought('2026-10-06', 40)
+    const back = tx('2026-10-04', zl(60), { categoryId: GROCERIES, refundable: true, memberId: MAMA, counterparty: 'Sklep', covers: [f.id, p.id] })
+    const l = settleHousehold([p, q, w1, back, f], { assignFrom: null })
+    expect(purchaseOf(l, p.id)).toMatchObject({ paid: zl(20), by: [{ txId: back.id, amount: zl(20) }] })
+    expect(purchaseOf(l, f.id)).toMatchObject({ lent: 0, fromDeposit: zl(40), by: [{ txId: back.id, amount: zl(40) }] })
+    expect(balanceOf(l, MAMA)).toMatchObject({ owed: zl(100), deposit: 0, unassigned: [{ txId: w1.id, amount: zl(30) }] })
   })
 
   it('wpłata wskazująca tylko kupione zakupy, gdy czekające pieniądze już je spłaciły: płacą je one (ich operacja), wpłata zostaje zaliczką', () => {

@@ -535,7 +535,7 @@ interface RepayWay {
   explicit: boolean
   /** `InflowPlan.repays` 'named' (AP-4): an explicit kind repaying the covered ones only, on any day. */
   named: boolean
-  /** D144: the member's money waiting to be assigned pays the covered ones first. */
+  /** D144: the member's money waiting to be assigned pays the covered ones first (when – `waitingFirstFor`). */
   waitingFirst: boolean
   purchase: (txId: string) => PurchaseState | undefined
   takeFuture: (txId: string, max: number) => { amount: number; date: string } | null
@@ -786,6 +786,20 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
   // A later purchase a member's money may still hold money for (D94 – `reserveFuture` without reserving).
   const canHold = (t: Transaction, memberId: string, purchaseId: string): boolean =>
     txEpoch.get(purchaseId) === txEpoch.get(t.id) && (txRank.get(purchaseId) ?? -Infinity) > txRank.get(t.id)! && (futureLeft.get(`${purchaseId}:${memberId}`) ?? 0) > 0
+  // D144 (P1, reviews R1–R3): does their money waiting pay the purchases a repayment names first (`repay`, „przypisuj od”)?
+  // Only when it names a later purchase it may hold money for after an open bought one (or after their opening balance's
+  // debt – paid first): paying that one first would take money from the later one. Naming bought ones only, or the later
+  // one before them („Przypisz zwrot…” adds a purchase at the end), the money is the same – it pays them itself (who pays
+  // is the user's choice).
+  const waitingFirstFor = (t: Transaction, memberId: string, st: State): boolean => {
+    const opening = t.coversOpeningMembers?.length ? t.coversOpeningMembers.includes(memberId) : !!t.coversOpening
+    let bought = opening && st.queue.some((i) => isOpeningItem(i.txId))
+    for (const id of t.covers) {
+      if (st.queue.some((i) => i.txId === id)) bought = true
+      else if (bought && canHold(t, memberId, id)) return true
+    }
+    return false
+  }
   const reserveFuture = (t: Transaction, memberId: string, purchaseId: string, max: number): { amount: number; date: string } | null => {
     if (txEpoch.get(purchaseId) !== txEpoch.get(t.id) || (txRank.get(purchaseId) ?? -Infinity) <= txRank.get(t.id)!) return null
     const k = `${purchaseId}:${memberId}`
@@ -865,13 +879,14 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
           f.gift -= p.amount
         } else {
           // A product return of a purchase they financed: their money – the purchase it names (D91). As a repayment (D144,
-          // review R2): their money waiting pays the purchases it names first only when it holds money for a later one too
-          // (else its money would be my income while they owe – W-H1b); naming bought ones only, it pays them itself.
+          // reviews R2–R3): naming a later purchase it may hold money for after a bought one, their money waiting pays the
+          // bought ones first – else a later payment of theirs would become my income though they have something to pay back
+          // (W-H1b); otherwise it pays them itself (`waitingFirstFor`).
           const explicit = explicitOn(t.date)
           const { paid: back, reserved } = repay(st, p.amount, t, f, {
             explicit,
             named: false,
-            waitingFirst: explicit && t.covers.some((x) => !st.queue.some((i) => i.txId === x) && canHold(t, id, x)),
+            waitingFirst: explicit && waitingFirstFor(t, id, st),
             purchase: (x) => purchases.get(x)?.find((y) => y.memberId === id),
             takeFuture: (txId, max) => reserveFuture(t, id, txId, max),
             creditOf: (txId) => byTx.get(txId)?.find((x) => x.memberId === id)
@@ -899,10 +914,10 @@ export function settleHousehold(transactions: readonly Transaction[], opts: Ledg
         const names = own ? { id: t.id, date: t.date, covers: own.covers, coversOpening: own.opening || undefined, coversOpeningMembers: own.opening ? [memberId] : undefined } : t
         const owedBefore = st.owed
         const explicit = explicitOn(t.date)
-        // D144 (P1): a repayment of the explicit way naming a later purchase it may still hold money for – their money waiting
-        // pays the purchases it names first, so more of it is held for that one. Else (one naming bought purchases only – as
-        // „Przypisz zwrot…” writes it) it pays them itself, as before.
-        const waitingFirst = explicit && plan.repays === 'debt' && t.covers.some((id) => !st.queue.some((i) => i.txId === id) && canHold(t, memberId, id))
+        // D144 (P1, reviews R1–R3): a repayment of the explicit way naming a later purchase it may hold money for after a
+        // bought one – their money waiting pays the bought ones first, so more of it is held for the later one. Else (bought
+        // ones only, or the later one before them – as „Przypisz zwrot…” writes it) it pays them itself, as before.
+        const waitingFirst = explicit && plan.repays === 'debt' && waitingFirstFor(t, memberId, st)
         // Before 1.3.0 an income said how much of it repays (`repaid`); the rest was income.
         const { paid: back, reserved } =
           plan.repays === 'none'
