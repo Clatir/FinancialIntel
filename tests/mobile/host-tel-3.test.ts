@@ -51,13 +51,39 @@ it('TEL-3: uszkodzony fi.json – powód z drogą naprawy; poprawiony plik z One
   expect(res).toMatchObject({ ok: false, reason: 'not-data', problem: 'settings-broken' })
   expect(res && !res.ok ? res.message : '').toMatch(/fi\.json jest uszkodzony.*na komputerze/)
 
-  // A computer repairs it; the sync lays the good file in the mirror – the window is asked to open the folder again.
+  // A computer repairs it; the sync lays the good file in the mirror – the window is asked to open the folder again once the
+  // run that brought it went through (`pulled`), not in the middle of it.
   await host.applyExternal(['fi.json'], () => vfs.writeFile(`${MIRROR}/fi.json`, enc.encode(serializeRecord('fi', createDefaultSettings(CREATED)))))
+  expect(again).toBe(0)
+  host.pulled()
+  expect(again).toBe(1)
+  // A run with nothing new asks nothing more.
+  host.pulled()
   expect(again).toBe(1)
   const next = await host.api.loadCurrent()
   expect(next).toMatchObject({ ok: true })
   // Open now: the sync's changes go to the data store, the window is not asked again.
   await host.applyExternal(['fi.json'], async () => undefined)
+  host.pulled()
   expect(again).toBe(1)
   await host.close()
+})
+
+it('TEL-3: po zamknięciu folderu (inny folder) nieudane otwarcie poprzedniego niczego nie budzi – pierwsza kopia nowego otwiera się sama', async () => {
+  const vfs = new Vfs(new MemoryPersistence())
+  await vfs.load()
+  useVfs(vfs)
+  await vfs.mkdir(MIRROR, { recursive: true })
+  await vfs.writeFile(`${MIRROR}/fi.json`, enc.encode('{ "schemaVersion": 1, "settings": '))
+  const host = new PhoneHost({ version: '1.26.0', kv: memoryKv(), notifications: notifications(), openUrl: async () => undefined })
+  let again = 0
+  host.api.onConfigReady(() => void again++)
+  expect(await host.api.loadCurrent()).toMatchObject({ ok: false })
+  // „Inny folder”: the store closed, the mirror cleared; the new folder's first copy lays its files through the same door.
+  await host.close()
+  await vfs.reset()
+  await vfs.mkdir(MIRROR, { recursive: true })
+  await host.applyExternal(['fi.json'], () => vfs.writeFile(`${MIRROR}/fi.json`, enc.encode(serializeRecord('fi', createDefaultSettings(CREATED)))))
+  host.pulled()
+  expect(again).toBe(0)
 })

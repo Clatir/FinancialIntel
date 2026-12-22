@@ -127,6 +127,9 @@ export interface IctjControl {
   setDir(dir: string | null): Promise<IctjSnapshot>
 }
 
+/** An open the folder's closing overtook (another folder, signed out). */
+const CLOSED_TEXT = 'Folder danych został zamknięty w trakcie wczytywania.'
+
 /** A failed open of the mirror waits for the next file from OneDrive (TEL-3): the window tries again then. */
 const OPEN_AGAIN = 'Telefon wczyta folder sam, gdy poprawiony plik przyjdzie z OneDrive.'
 
@@ -175,9 +178,15 @@ export class PhoneHost {
   private opening: Promise<DataStore | null> | null = null
   /** The last open failed (TEL-3): a change the sync brings (a fi.json fixed on a computer) asks the window to try again. */
   private openFailed = false
+  /** Files came from OneDrive since that failure (TEL-3): `pulled` asks the window then. */
+  private filesSinceFailure = false
+  /** Closes so far: an open begun before one keeps nothing. */
+  private closes = 0
+  /** The sync's writes going straight into the mirror (no data store): an open waits for them. */
+  private readonly bare = new Set<Promise<void>>()
 
   readonly changes = new Emitter<[ChangeSet]>()
-  /** The folder may open now (TEL-3, the window's `onConfigReady`): files came from OneDrive after a failed open. */
+  /** The folder may open now (TEL-3, the window's `onConfigReady`): a run brought files after a failed open (`pulled`). */
   readonly folderAgain = new Emitter<[]>()
   readonly prefsChanged = new Emitter<[MachinePrefs]>()
   readonly inUse = new Emitter<[boolean]>()
@@ -259,28 +268,42 @@ export class PhoneHost {
 
   /** The data store opened over the mirror (once; again after `close`). */
   async open(): Promise<Snapshot> {
-    // An open on its way (TEL-2): one data store – this one waits for it.
-    if (this.opening) await this.opening
+    const closes = this.closes
+    // An open on its way (TEL-2): one data store – this one waits for it, and for the next one after a failed one; the sync's
+    // files going straight into the mirror (no store yet) are in before it lists the folder.
+    for (;;) {
+      while (!this.store && this.opening) await this.opening
+      if (this.store || !this.bare.size) break
+      await Promise.allSettled([...this.bare])
+    }
+    // Closed meanwhile (another folder, signed out): nothing opened over the folder gone.
+    if (this.closes !== closes) throw new Error(CLOSED_TEXT)
     if (!this.store) {
       const store = new DataStore(MIRROR, { machineName: this.machineName, log: (level, message, detail) => console[level === 'info' ? 'log' : level](message, detail ?? '') })
       let opened!: (s: DataStore | null) => void
-      this.opening = new Promise((resolve) => (opened = resolve))
+      const mine = new Promise<DataStore | null>((resolve) => (opened = resolve))
+      this.opening = mine
       try {
         const snap = await store.open()
+        store.otherMachines = await readOtherMachines(MIRROR, this.machineName).catch(() => [])
+        // Closed while it read (`close` waits for it): no data store, no heartbeat of the folder gone.
+        if (this.closes !== closes) throw new Error(CLOSED_TEXT)
         this.store = store
         this.openFailed = false
         this.generation++
         this.unshown = []
-        store.otherMachines = await readOtherMachines(MIRROR, this.machineName).catch(() => [])
         snap.status = store.status()
         snap.generation = this.generation
         this.startHeartbeat()
         return snap
       } catch (e) {
-        this.openFailed = true
+        if (this.closes === closes) {
+          this.openFailed = true
+          this.filesSinceFailure = false
+        }
         throw e
       } finally {
-        this.opening = null
+        if (this.opening === mine) this.opening = null
         opened(this.store === store ? store : null)
       }
     }
@@ -292,23 +315,46 @@ export class PhoneHost {
     return snap
   }
 
-  /** Signed out, another folder: nothing of this one any more. */
+  /** Signed out, another folder: nothing of this one any more – an open on its way ends first and keeps nothing. */
   async close(): Promise<void> {
+    this.closes++
+    // A failed open of this folder asks nothing of the next one (its first copy opens it only once copied – T576).
+    this.openFailed = false
+    this.filesSinceFailure = false
     const s = this.store
     this.store = null
     this.stopHeartbeat()
+    while (this.opening) await this.opening
     if (s) await s.idle()
+  }
+
+  /**
+   * A run of the sync went through (`startSync` – never the first copy, T576): files came since a failed open (TEL-3) – the
+   * window opens the folder again (`onConfigReady`).
+   */
+  pulled(): void {
+    if (!this.openFailed || !this.filesSinceFailure) return
+    this.filesSinceFailure = false
+    this.folderAgain.emit()
   }
 
   /** The sync's changes in the data store's turn (`SyncEngine` `apply`). */
   applyExternal = async (rels: string[], write: () => Promise<void>): Promise<void> => {
     // The store being opened (TEL-2): its listing and reads may be past these files – the change waits for it and goes
     // through its queue (T306), never into the mirror behind its back.
-    const s = this.store ?? (this.opening ? await this.opening : null)
+    while (!this.store && this.opening) await this.opening
+    const s = this.store
     if (!s) {
-      await write()
-      // The folder could not be opened (TEL-3): what came now may be the fix – the window tries again.
-      if (this.openFailed) this.folderAgain.emit()
+      // No data store: into the mirror – an open waits for it (`bare`).
+      const done = write()
+      this.bare.add(done)
+      try {
+        await done
+      } finally {
+        this.bare.delete(done)
+      }
+      // The folder could not be opened (TEL-3): what came now may be the fix – the window tries again after the run (`pulled`).
+      if (this.openFailed) this.filesSinceFailure = true
       return
     }
     this.send(await s.applyExternal(rels, write))
