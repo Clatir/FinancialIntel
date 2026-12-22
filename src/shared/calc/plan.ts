@@ -8,7 +8,7 @@ import { envelopeKind, type Category, type EnvelopeKind } from '../schema/budget
 import type { Container, Goal, MonthPlan, Transaction } from '../schema/records'
 import { counterpartyKey } from '../import/classify'
 import { addMonths, dayOfMonth, daysBetween, daysInMonth, firstDayOf, monthOf, monthRange, monthsBetween } from './dates'
-import { activeIn, amountIn, containersInOrder, coverMoves, cyclePosition, goalInstallment, monthlyWeight, overLoadLine, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
+import { activeIn, amountIn, containersInOrder, coverMoves, cyclePosition, envelopeLimit, goalInstallment, monthlyWeight, overLoadLine, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
 import { byPriority } from './goals'
 import { coveredMonths, firstFullOf, historyStart, monthsBefore } from './history'
 import { financedBy } from './household'
@@ -500,8 +500,10 @@ export function salarySplit(
   const rateItems = more.rates?.items ?? []
   const rates = { items: rateItems, total: sum(rateItems.map((r) => r.amount)), planned: more.rates?.planned ?? false }
   const allocated = cargo.total + tanks.total + rates.total + envelopes.planned.total + envelopes.daily.total
-  // The daily pool as the engine's: its limits, what the month moved to them and the loot of the month before.
-  const dailyBase = Math.floor((envelopes.daily.total + envelopes.daily.extra + lootExtra) / daysInMonth(month))
+  // The daily pool as the engine's: its limits with what the month moved to them – each never below zero (`envelopeLimit`,
+  // przegląd poprawności PLN-2) – and the loot of the month before.
+  const dailyPool = sum(envelopes.daily.items.map((i) => envelopeLimit(i.limit, i.extra) ?? 0))
+  const dailyBase = Math.floor((dailyPool + lootExtra) / daysInMonth(month))
   return { salary: plan.salary, cargo, tanks, rates, envelopes, lootExtra, dailyBase, allocated, unallocated: plan.salary - allocated }
 }
 
@@ -771,9 +773,8 @@ export function debriefing(
   let dailySpent = uncategorized
   for (const main of cats.mains) {
     const kind = envelopeKind(main)
-    const base = plan?.envelopes[main.id]
     const extra = extras.get(main.id) ?? 0
-    const limit = base == null && !extra ? null : Math.max(0, (base ?? 0) + extra)
+    const limit = envelopeLimit(plan?.envelopes[main.id], extra)
     const s = spent.get(main.id) ?? 0
     if (kind === 'daily') dailySpent += s
     if (kind && limit != null) envelopes.push({ categoryId: main.id, kind, limit, extra, spent: s, gap: limit - s })

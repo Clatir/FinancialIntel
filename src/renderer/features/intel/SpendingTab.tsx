@@ -146,7 +146,7 @@ export function SpendingTab({ fleet, settings, period }: { fleet: FleetState; se
             <span className="text-[12px] text-dim">Różnica między planem a wykonaniem: na plus zostało w kopercie, na minus jest przekroczenie.</span>
           </div>
         </Panel>
-        <ComparisonPanel month={month} start={fleet.start} covered={fleet.historyMonths} />
+        <ComparisonPanel month={month} start={fleet.start} covered={fleet.historyMonths} today={today} />
         <ExpeditionsPanel />
         <InflationPanel fleet={fleet} />
       </div>

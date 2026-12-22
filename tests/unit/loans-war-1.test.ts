@@ -1,10 +1,10 @@
-// bug WAR-1: zasięg minionych miesięcy (bufor i fundusz – 12 miesięcy) pomija dług pożyczki wziętej, gdy ją zamknięto dopiero później
+// WAR-1 (przegląd poprawności 22.12.2026, T293, T388) – było: zasięg minionych miesięcy (bufor i fundusz – 12 miesięcy) pomija dług pożyczki wziętej, gdy ją zamknięto dopiero później
 import { expect, it } from 'vitest'
-import { cushionMonths, cushionTrend } from '../../../src/shared/calc/cushion'
-import { averageCosts, computeFleet, rangeMonths, type FleetInput } from '../../../src/shared/calc/fleet'
-import { costsByMonth } from '../../../src/shared/calc/plan'
-import { createDefaultSettings } from '../../../src/shared/defaults'
-import { balanceSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Loan, type Settings, type Transaction } from '../../../src/shared/schema'
+import { cushionMonths, cushionTrend } from '@shared/calc/cushion'
+import { averageCosts, computeFleet, rangeMonths, type FleetInput } from '@shared/calc/fleet'
+import { costsByMonth } from '@shared/calc/plan'
+import { createDefaultSettings } from '@shared/defaults'
+import { balanceSchema, defaultCategoryId, loanSchema, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Loan, type Settings, type Transaction } from '@shared/schema'
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -44,7 +44,7 @@ const pointOf = (loan: Loan, month: string) => {
   return { p, average: averageCosts(f.historyMonths, costsByMonth(transactions), settings.layers.assumedCosts, month).average }
 }
 
-it.fails('WAR-1: zasięg 31.05.2026 liczy 8 000 zł długu także po zamknięciu pożyczki 10.09.2026 (jak Mostek tego dnia i majątek netto – T293)', () => {
+it('WAR-1: zasięg 31.05.2026 liczy 8 000 zł długu także po zamknięciu pożyczki 10.09.2026 (jak Mostek tego dnia i majątek netto – T293)', () => {
   const open = pointOf(loanOf(null), '2026-05')
   const closed = pointOf(loanOf('2026-09-10T10:00:00.000Z'), '2026-05')
   // The same layers either way (the loan was fully repaid on 10.09 – the engine now is the same).

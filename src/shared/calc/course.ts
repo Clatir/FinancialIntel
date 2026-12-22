@@ -494,7 +494,9 @@ export function course(input: CourseInput, kind: CourseKind): Course {
   // What the rest lacks (AF-32, as a month's): the shields end it at zero – the next month starts from what is.
   const restShort = Math.max(0, -shields)
   shields += restShort
-  const rangeRest = rangeMonths(shields, hull, costs, input.debt)
+  // The rest paid this month's installments and the late ones (`loanFlows`): they left the debt too – as the engine's
+  // after the payment and the months' `debtAt` (przegląd poprawności KRE-1), never counted twice.
+  const rangeRest = rangeMonths(shields, hull, costs, debtAt(input.month))
   const months: CourseMonth[] = []
   for (let i = 1; i <= horizon; i++) {
     const month = addMonths(input.month, i)

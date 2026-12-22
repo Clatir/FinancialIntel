@@ -81,7 +81,7 @@ describe('R-17: dziennik zakupów z kwotą własną', () => {
     const memberImpulse = tx('2026-10-06', -zl(250), { categoryId: FOOD, refundable: true, memberId: ANNA, impulse: 'impulse' })
     const memberUnmarked = tx('2026-10-07', -zl(400), { categoryId: FOOD, refundable: true, memberId: ANNA })
     const mine = tx('2026-10-08', -zl(220), { categoryId: FOOD, impulse: 'impulse' })
-    const [m] = logAccuracy([plan, memberImpulse, memberUnmarked, mine], orders, ['2026-10'])
+    const [m] = logAccuracy([plan, memberImpulse, memberUnmarked, mine], orders, ['2026-10'], '2026-10-31')
     expect(m).toEqual({ month: '2026-10', plan: { count: 1, amount: zl(760.98) }, impulse: { count: 1, amount: zl(220) }, unmarked: 0 })
   })
 })

@@ -12,7 +12,7 @@
  */
 import type { HouseholdMember } from '../schema/budget'
 import type { Container, Loan, Transaction } from '../schema/records'
-import { addMonths, daysBetween, daysInMonth } from './dates'
+import { addMonths, daysBetween, daysInMonth, warsawNow } from './dates'
 import { incomeShares, memberName, memberOf, nameIn } from './household'
 import { containerPaymentsOf, splitEvenly, sum } from './operations'
 
@@ -27,7 +27,7 @@ export interface LoanState {
   total: number
   /** Given: repaid by the borrower; taken: the installments paid. */
   paid: number
-  /** total − paid (0 once closed). */
+  /** total − paid (0 once closed – from the Warsaw day of `closedAt`, as the net worth counts it: T293). */
   open: number
   /**
    * The installments not covered by the payments 3 days after their date: the earliest (`date`, `days` late), the
@@ -40,6 +40,13 @@ export interface LoanState {
   left: Array<{ date: string; amount: number }>
   /** A given loan's repayments, oldest first, each with who sent it (D100, T356); a taken loan – none. */
   payments: LoanPayment[]
+  /**
+   * Its payments written ahead (dated after today – a taken loan's installments, a given one's repayments), by day: they
+   * pay only from their day (T398's rule, for a loan) – `paid`, `open` and `left` count up to today, as the engine. The
+   * Radar covers `left` with the ones of its window (przegląd poprawności PLN-1): the balances ahead count each such
+   * operation on its day, once. Closed – none.
+   */
+  ahead: Array<{ date: string; amount: number }>
 }
 
 /** One repayment of a loan given (D100): its operation – whole, or a part of an inflow – and who sent it. */
@@ -59,6 +66,8 @@ interface Flows {
   out: number
   in: number
   payments: LoanPayment[]
+  /** The payments dated after the day (`LoanState.ahead`). */
+  ahead: Array<{ date: string; amount: number }>
 }
 
 const NO_PARTS: ReadonlyArray<{ loanId: string; amount: number }> = []
@@ -85,10 +94,16 @@ export const loanIdsOf = (t: Pick<Transaction, 'kind' | 'amount' | 'memberId' | 
  */
 function flowsByLoan(loans: readonly Loan[], transactions: readonly Transaction[], containers: readonly Container[], today: string): Map<string, Flows> {
   const flows = new Map<string, Flows>()
-  for (const l of loans) flows.set(l.id, { out: 0, in: 0, payments: [] })
+  for (const l of loans) flows.set(l.id, { out: 0, in: 0, payments: [], ahead: [] })
   const given = new Set(loans.filter((l) => l.direction === 'given').map((l) => l.id))
-  forEachLoanOperation(loans, transactions, containers, today, (id, t, amount) => {
+  eachLoanOperation(loans, transactions, containers, (id, t, amount) => {
     const f = flows.get(id)!
+    if (t.date > today) {
+      // Written ahead: a payment from its day only (T398's rule, for a loan) – apart, for the Radar (PLN-1).
+      const pays = given.has(id) ? amount : -amount
+      if (pays > 0) f.ahead.push({ date: t.date, amount: pays })
+      return
+    }
     if (amount < 0) f.out += -amount
     else if (amount > 0) {
       f.in += amount
@@ -111,13 +126,19 @@ export function forEachLoanOperation(
   today: string,
   each: (loanId: string, t: Transaction, amount: number) => void
 ): void {
+  eachLoanOperation(loans, transactions, containers, (id, t, amount) => {
+    if (t.date <= today) each(id, t, amount)
+  })
+}
+
+/** The same reading of the loans' operations whatever their day – the ones written ahead too (`LoanState.ahead`). */
+function eachLoanOperation(loans: readonly Loan[], transactions: readonly Transaction[], containers: readonly Container[], each: (loanId: string, t: Transaction, amount: number) => void): void {
   const known = new Set(loans.map((l) => l.id))
   const given = new Set(loans.filter((l) => l.direction === 'given').map((l) => l.id))
   const loanOfContainer = new Map<string, string>()
   for (const c of containers) if (c.loanId != null && known.has(c.loanId)) loanOfContainer.set(c.id, c.loanId)
   const ofLoan = (containerId: string | null | undefined): boolean => containerId != null && loanOfContainer.has(containerId)
   for (const t of transactions) {
-    if (t.date > today) continue
     if (t.kind === 'loan') {
       if (t.loanId != null && known.has(t.loanId)) each(t.loanId, t, t.amount)
     } else if (t.kind === 'expense' && (ofLoan(t.containerId) || t.splits.some((s) => ofLoan(s.containerId)))) {
@@ -180,7 +201,9 @@ function stateOf(loan: Loan, flows: Flows, today: string): LoanState {
   const schedule = [...loan.schedule].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
   const total = loan.direction === 'taken' && schedule.length ? sum(schedule.map((s) => s.amount)) : loan.amount
   const paid = loan.direction === 'given' ? flows.in : flows.out
-  const closed = loan.closedAt != null
+  // Closed from the day it was closed (T293, as the net worth): on a day before it – the range of a month's end (T388),
+  // the engine at a past day – it was open, its debt as that day's (przegląd poprawności WAR-1, KRE-2).
+  const closed = loan.closedAt != null && warsawNow(loan.closedAt).date <= today
   const open = closed ? 0 : Math.max(0, total - paid)
   // The payments cover the installments in their order.
   let cover = closed ? Infinity : paid
@@ -193,7 +216,8 @@ function stateOf(loan: Loan, flows: Flows, today: string): LoanState {
   const due = left.filter((s) => daysBetween(s.date, today) >= OVERDUE_DAYS)
   const overdue = due.length ? { date: due[0]!.date, last: due.at(-1)!.date, amount: sum(due.map((s) => s.amount)), days: daysBetween(due[0]!.date, today) } : null
   const payments = [...flows.payments].sort((a, b) => a.date.localeCompare(b.date) || a.txId.localeCompare(b.txId))
-  return { loan, total, paid, open, overdue, next: left[0] ?? null, left, payments }
+  const ahead = closed ? [] : [...flows.ahead].sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount)
+  return { loan, total, paid, open, overdue, next: left[0] ?? null, left, payments, ahead }
 }
 
 /** A payer of a loan given (D100, T356): their name, what they paid together, whether they are the borrower. */

@@ -1,10 +1,10 @@
-// bug RAP-1: Radar pokazuje czynsz na 01.01 jako do zapłaty, choć zapłaciła go już płatność z 20.12 (14 dni przed terminem) – salda naprzód odejmują go drugi raz
+// RAP-1 (przegląd poprawności 22.12.2026, T375) – było: Radar pokazuje czynsz na 01.01 jako do zapłaty, choć zapłaciła go już płatność z 20.12 (14 dni przed terminem) – salda naprzód odejmują go drugi raz
 import { expect, it } from 'vitest'
-import { accountsAhead } from '../../../src/shared/calc/ahead'
-import { cargoDays, cargoStatuses, plannedDues } from '../../../src/shared/calc/cargoStatus'
-import { radar } from '../../../src/shared/calc/radar'
-import { MBANK_ACCOUNT_ID } from '../../../src/shared/schema/budget'
-import { containerSchema, transactionSchema, SCHEMA_VERSION, type Container, type Transaction } from '../../../src/shared/schema'
+import { accountsAhead } from '@shared/calc/ahead'
+import { cargoDays, cargoStatuses, nextDueOf, plannedDues } from '@shared/calc/cargoStatus'
+import { radar } from '@shared/calc/radar'
+import { MBANK_ACCOUNT_ID } from '@shared/schema/budget'
+import { containerSchema, transactionSchema, SCHEMA_VERSION, type Container, type Transaction } from '@shared/schema'
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-08-01T00:00:00.000Z'
@@ -22,7 +22,7 @@ const pay = (date: string): Transaction => transactionSchema.parse({ ...base(), 
 const transactions = [pay('2026-09-01'), pay('2026-10-01'), pay('2026-11-01'), pay('2026-12-01'), pay('2026-12-20')]
 const containers = [rent]
 
-it.fails('RAP-1: termin 01.01 zapłacony płatnością z 20.12 nie jest pozycją Radaru ani drugim odjęciem w saldach naprzód', () => {
+it('RAP-1: termin 01.01 zapłacony płatnością z 20.12 nie jest pozycją Radaru ani drugim odjęciem w saldach naprzód', () => {
   // The fees' own rule: on 01.01 January's due is paid by the 20.12 transfer.
   const onDue = cargoStatuses({ containers, transactions, today: '2027-01-01', coveredTo: {}, start: START })
   const jan = onDue.find((s) => s.containerId === rent.id && s.due === '2027-01-01')!
@@ -55,4 +55,15 @@ it.fails('RAP-1: termin 01.01 zapłacony płatnością z 20.12 nie jest pozycją
     end: '2027-01-15'
   })
   expect(ahead[0]!.short).toBeNull()
+})
+
+it('RAP-1: Ładownia – najbliższy termin do zapłaty po zapłaconym z góry styczniu to luty (ten sam zbiór co Radar)', () => {
+  const planned = plannedDues({ containers, transactions, today: TODAY, start: START })
+  expect([...(planned.get(rent.id) ?? [])]).toEqual(['2027-01'])
+  const status = cargoStatuses({ containers, transactions, today: TODAY, coveredTo: {}, start: START }).find((s) => s.containerId === rent.id && !s.carried)
+  expect(status?.state).toBe('paid')
+  expect(nextDueOf(rent, TODAY, { day: 1, status, planned: planned.get(rent.id) })).toBe('2027-02-01')
+  // Before the 20.12 transfer was made (today 19.12) January's due is still to pay.
+  const before = transactions.filter((t) => t.date <= '2026-12-19')
+  expect(plannedDues({ containers, transactions: before, today: '2026-12-19', start: START }).get(rent.id)).toBeUndefined()
 })

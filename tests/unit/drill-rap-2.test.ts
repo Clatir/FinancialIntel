@@ -1,4 +1,4 @@
-// bug RAP-2: „Porównanie – miesiąc” liczy w miesiącu w toku wydatek z datą po dziś (inaczej niż „Wydatki w czasie” obok) – fałszywe ▲ ponad średnią
+// RAP-2 (przegląd poprawności 22.12.2026, AP-36, T421) – było: „Porównanie – miesiąc” liczy w miesiącu w toku wydatek z datą po dziś (inaczej niż „Wydatki w czasie” obok) – fałszywe ▲ ponad średnią
 import * as React from 'react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -21,13 +21,13 @@ vi.mock('zustand', async (importOriginal) => {
   return { ...z, create }
 })
 
-const { createDefaultSettings } = await import('../../../src/shared/defaults')
-const { spendingByMonth } = await import('../../../src/shared/calc/intel')
-const { upToDay } = await import('../../../src/shared/calc/operations')
-const { SCHEMA_VERSION, transactionSchema, defaultCategoryId, MBANK_ACCOUNT_ID } = await import('../../../src/shared/schema')
-const { COLLECTIONS } = await import('../../../src/shared/paths')
-const data = await import('../../../src/renderer/store/data')
-const { ComparisonPanel } = await import('../../../src/renderer/features/intel/Drill')
+const { createDefaultSettings } = await import('../../src/shared/defaults')
+const { spendingByMonth } = await import('../../src/shared/calc/intel')
+const { upToDay } = await import('../../src/shared/calc/operations')
+const { SCHEMA_VERSION, transactionSchema, defaultCategoryId, MBANK_ACCOUNT_ID } = await import('../../src/shared/schema')
+const { COLLECTIONS } = await import('../../src/shared/paths')
+const data = await import('../../src/renderer/store/data')
+const { ComparisonPanel } = await import('../../src/renderer/features/intel/Drill')
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-08-01T00:00:00.000Z'
@@ -53,14 +53,14 @@ beforeAll(() => {
 })
 afterAll(() => vi.useRealTimers())
 
-it.fails('RAP-2: miesiąc w toku w porównaniu liczony do dziś – jak „Wydatki w czasie”, bez fałszywego ▲', () => {
+it('RAP-2: miesiąc w toku w porównaniu liczony do dziś – jak „Wydatki w czasie”, bez fałszywego ▲', () => {
   // „Wydatki w czasie” beside it (SpendingTab): December's Dom up to today – 900 zł.
   const months = ['2026-09', '2026-10', '2026-11', MONTH]
   const table = spendingByMonth(upToDay(transactions, TODAY), data.useData.getState().fi!.settings.categories, months)
   expect(table.rows.find((r) => r.id === HOME)!.values[3]).toBe(zl(900))
 
   // The budget started this month: the panel opens on the month in progress (the only one in its list).
-  const html = renderToStaticMarkup(createElement(ComparisonPanel, { month: MONTH, start: '2026-12-01', covered, today: TODAY } as never))
+  const html = renderToStaticMarkup(createElement(ComparisonPanel, { month: MONTH, start: '2026-12-01', covered, today: TODAY }))
   expect(html).toContain('Porównanie – grudzień 2026')
   const row = html.match(new RegExp(`<tr[^>]*data-testid="intel-comparison-row"[^>]*data-id="${HOME}"[^>]*>`))?.[0]
   expect(row).toBeDefined()
