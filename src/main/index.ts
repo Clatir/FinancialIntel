@@ -37,6 +37,7 @@ import { isZoomKey, patchMachinePrefs, zoomByKey, type MachinePrefs } from '@sha
 import { THEME_TOKENS } from '@shared/theme'
 import { windowBounds } from '@shared/bounds'
 import { inClockWindow, warsawNow } from '@shared/calc/dates'
+import { BACKUP_STALE_DAYS, backupDays, backupStale, newestBackupMs } from '@shared/backupAge'
 import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, releaseNotices, type QuietHours, type SystemNotice } from '@shared/systemNotice'
 import { IctjSource } from './ictj/source'
 import { BankFiles } from './bankFiles'
@@ -448,7 +449,22 @@ let backupFailure: { at: string; message: string; dir: string; file?: string } |
 /** Since when the daily backups of the folder fail without a break (a success, or another folder, clears it). */
 let backupFailingSince: number | null = null
 let backupNoticeDay: string | null = null
-const BACKUP_STALE_DAYS = 3
+
+/** The newest backup seen of a folder of backups kept on this computer (D149): its age is said while it cannot be listed. */
+async function rememberBackup(dir: string, files?: readonly BackupInfo[]): Promise<void> {
+  const newest = newestBackupMs(files ?? (await listBackups(dir).catch(() => [])))
+  const seen = config.get().lastBackup
+  if (newest == null || (seen && sameDir(seen.dir, dir) && seen.mtimeMs === newest)) return
+  await config.update({ lastBackup: { dir, mtimeMs: newest } }).catch((e) => log('warn', 'wiek ostatniej kopii – zapis nie udał się', e))
+}
+
+/** The last backup seen of `dir` when it cannot be listed now (a drive unplugged, not a folder); else null. */
+async function unavailableBackupMs(dir: string): Promise<number | null> {
+  const seen = config.get().lastBackup
+  if (!seen || !sameDir(seen.dir, dir)) return null
+  const there = await fs.stat(dir).then((st) => st.isDirectory(), () => false)
+  return there ? null : seen.mtimeMs
+}
 
 // adapted from ICTTJ src/main/index.ts @ 8a67834 (backup rotate failed)
 /** Old ZIPs a backup could not remove (held by OneDrive, an antivirus): the backup stands, they go at the next rotation. */
@@ -465,6 +481,7 @@ function dailyBackup(): void {
     .then(
       (file) => {
         if (s === store) backupSucceeded()
+        void rememberBackup(s.backupsDir)
         if (file) log('info', `backup ${file}`)
         logRotateErrors(rotateErrors)
       },
@@ -499,11 +516,12 @@ async function noticeStaleBackups(s: DataStore): Promise<void> {
   // says it with the age of then – and nothing, when a backup came meanwhile (the drive plugged in again).
   const quiet = quietHoursNow()
   if (inClockWindow(warsawNow().time, quiet.from, quiet.to)) return
-  const files = (await listBackups(s.backupsDir).catch(() => [])).filter((f) => f.kind !== 'pre-migration')
-  const newest = files.length ? Math.max(...files.map((f) => f.mtimeMs)) : null
-  const days = newest == null ? null : Math.floor((Date.now() - newest) / 86_400_000)
+  const files = await listBackups(s.backupsDir).catch(() => [])
+  // The folder away: the last backup seen of it (D149), not only the days of the failures.
+  const newest = newestBackupMs(files, await unavailableBackupMs(s.backupsDir))
+  const days = newest == null ? null : backupDays(newest)
   const failingDays = backupFailingSince == null ? 0 : (Date.now() - backupFailingSince) / 86_400_000
-  if (days != null ? days < BACKUP_STALE_DAYS : failingDays < BACKUP_STALE_DAYS) return
+  if (days != null ? !backupStale(days) : failingDays < BACKUP_STALE_DAYS) return
   backupNoticeDay = today
   // The cause the last failure had: a data file not read (OneDrive) is no folder of backups away.
   const cause = backupFailure?.file ? `nie można odczytać pliku ${backupFailure.file} (OneDrive jeszcze go nie pobrał?)` : 'folder kopii jest niedostępny'
@@ -1230,13 +1248,16 @@ function registerIpc(): void {
       const files = await listBackups(dir)
       if (files.length) earlier.push({ dir, files })
     }
-    return { dir: s.backupsDir, files: await listBackups(s.backupsDir), failure: backupFailure?.dir === s.backupsDir ? backupFailure : null, earlier }
+    const files = await listBackups(s.backupsDir)
+    void rememberBackup(s.backupsDir, files)
+    return { dir: s.backupsDir, files, failure: backupFailure?.dir === s.backupsDir ? backupFailure : null, earlier, lastKnownMs: await unavailableBackupMs(s.backupsDir) }
   })
   handle('backupNow', async () => {
     const s = requireStore()
     const rotateErrors: unknown[] = []
     const file = await manualBackup(checkedData(s), s.backupsDir, undefined, rotateErrors)
     logRotateErrors(rotateErrors)
+    void rememberBackup(s.backupsDir)
     // A backup made in the folder of the failed ones: the warning goes (B123).
     if (s === store && backupFailure?.dir === s.backupsDir) backupSucceeded()
     return file
@@ -1246,6 +1267,7 @@ function registerIpc(): void {
     const rotateErrors: unknown[] = []
     const file = await importBackup(s, s.backupsDir, undefined, rotateErrors)
     logRotateErrors(rotateErrors)
+    void rememberBackup(s.backupsDir)
     return file
   })
   handle('backupPreview', async (path: string) => {

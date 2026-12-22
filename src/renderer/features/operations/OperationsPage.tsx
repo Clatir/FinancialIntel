@@ -45,6 +45,11 @@ import { openDocking, useDeliveries } from '../dock/state'
 
 /** The details pane can be hidden like a panel: the list takes its width. */
 const DETAILS_KEY = 'operations:Szczegóły'
+/**
+ * Below 1200 px the details lie over the list as a sliding panel, the list keeps the page's width (the amount never cut);
+ * the classes below say the same width.
+ */
+const NARROW_QUERY = '(max-width: 1199px)'
 const ROW = 45
 
 /** The key of Shift+F10 – spelled out so that the UI-text scanner does not take it for a feature code. */
@@ -714,6 +719,10 @@ export function OperationsPage() {
           if (tickedIn(order, useOperationsUi.getState().ticked).length) {
             e.preventDefault()
             clearTicked()
+          } else if (window.matchMedia(NARROW_QUERY).matches && el?.closest('[data-panel="operations:Szczegóły"], [data-testid="operations-list"]') && !usePanels.getState()[DETAILS_KEY]?.hidden) {
+            // The panel over the list closes as other things over the screen do – with the focus in it or on the list.
+            e.preventDefault()
+            selectOperation(null)
           }
           return
         }
@@ -756,7 +765,7 @@ export function OperationsPage() {
   const showAll = () => setFilter({ marks: filter.marks.filter((m) => m !== 'uncategorized') })
 
   return (
-    <div className="flex h-full min-h-0" data-testid="page-operations">
+    <div className="relative flex h-full min-h-0" data-testid="page-operations">
       <div className="flex min-w-0 flex-1 flex-col">
         <EveningReport />
         {/* A short window (1024 × 690, filters in three rows, the bar of the ticked): the column scrolls itself, the list
@@ -940,12 +949,13 @@ export function OperationsPage() {
       {detailsHidden || !hasSelected ? (
         <aside hidden data-panel={DETAILS_KEY} data-hidden={detailsHidden ? '1' : undefined} />
       ) : (
-        <>
+        // From 1200 px beside the list (`contents`), below it over the list, from the right (D149).
+        <div className="min-[1200px]:contents max-[1199px]:absolute max-[1199px]:inset-y-0 max-[1199px]:right-0 max-[1199px]:z-30 max-[1199px]:flex max-[1199px]:max-w-[calc(100%-48px)] max-[1199px]:animate-fade-in" data-testid="operations-details">
           <PaneEdge pane={details} side="right" />
-          <aside className="flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line bg-panel" style={{ width: details.width }} data-panel={DETAILS_KEY}>
-            <OperationEditor key={selectedId} id={selectedId} />
+          <aside className="flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line bg-panel max-[1199px]:min-w-0 max-[1199px]:shrink max-[1199px]:border-line-strong" style={{ width: details.width }} data-panel={DETAILS_KEY}>
+            <OperationEditor key={selectedId} id={selectedId} onClose={() => selectOperation(null)} />
           </aside>
-        </>
+        </div>
       )}
     </div>
   )

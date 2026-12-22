@@ -282,7 +282,8 @@ pomagają w budżecie; ustawia się je w Ustawieniach → „Rezerwy i limity”
 - Przekroczona koperta.
 - Bufor poniżej minimum (z decyzji użytkownika, nie przez wypłatę pensji).
 - Dopłata do XTB przy niepełnym buforze lub funduszu.
-- Zakup w nocy (potwierdzony w ciszy nocnej).
+
+Zakup w nocy (potwierdzony w ciszy nocnej) to nie powiadomienie, tylko znacznik „noc” przy operacji i zdanie w edytorze.
 
 ## Ekrany
 

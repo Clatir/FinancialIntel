@@ -10,7 +10,7 @@ paths:
   `w1-theme.test.ts`). Klasy bez zmian nazw (`bg-panel`, `text-muted`, `text-up`…) plus `tint`, `side`, `selected`,
   `on-accent` (tekst na `bg-accent`). Tryb (D114): `data-theme` na `html` z `prefs.theme` komputera („Systemowy” według
   systemu) – `installLook` przed pierwszym `render()`; proces główny ustawia `nativeTheme.themeSource` i tło okien.
-  Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`); wykresy
+  Telefon zawsze według systemu. Pola wyboru, suwaki – jedna reguła `accent-color` w `styles/index.css` (D149). Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`); wykresy
   to własne SVG (`components/chart/`: skale, osie, `useChartSize`; D119) – szerokość z `ResizeObserver`, napisy w px (12, telefon 11), nigdy
   `viewBox` skalujący tekst; hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście. Bez wyjątków (po W2): Prognoza
   wieloletnia (punkty miesięczne z `Forecast.monthsNet`, zakupy celów z `Forecast.purchases`), „Kiedy wydajesz” (rampa kwantylowa,
@@ -37,7 +37,10 @@ paths:
   **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia
   (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca
   – tylko pasek, `header-month-*`), lista nadal wirtualna (wiersz 45 px, `ROW`), kolumny w kolejności 6a (kategoria przed kontem),
-  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). **Plan miesiąca** –
+  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). Okno < 1200 px
+  (D149): edytor leży nad listą pełnej szerokości (`operations-details`, „×” `operation-close`, Esc z fokusem w nim albo na
+  liście) – E2E (Windows CI 1024 px) klika wiersz w dacie (`ROW_DATE`) i zamyka go przed tym, co pod nim (`closeDetails`,
+  `tests/e2e/forms.ts`). Sankey: środkowy węzeł bez miejsca – krótka nazwa i kwota pod nią (`screenLabel`). **Plan miesiąca** –
   miesiąc w pasku przez `useHeaderMonth` (telefon, bez paska, zostaje przy własnym przełączniku `month-prev` / `month-next`),
   podpowiedź `month-cover-hint` otwiera to samo okno „Pokryj…” co koperta. Kontrolki 32 px (bez `h-[22px]` / `h-[24px]` / `h-[26px]`),
   teksty 12 / 13 / 14 px, bez wersalików; ostrzeżenia w `warn`, przekroczenia w `down`.

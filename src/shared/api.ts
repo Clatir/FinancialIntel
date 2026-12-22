@@ -168,6 +168,8 @@ export interface MachineConfig {
    * backups stay listed (and can be recovered) instead of „Brak kopii.”.
    */
   backupDirsBefore?: Array<{ dataDir: string; dir: string }>
+  /** The newest backup last seen in a folder of backups (D149): its age is said while the folder is unavailable. */
+  lastBackup?: { dir: string; mtimeMs: number }
   window: { x?: number; y?: number; width: number; height: number; maximized: boolean } | null
   updates: {
     prefs: UpdatePrefs
@@ -420,7 +422,8 @@ export interface FiApi {
    * could not be read failed it (OneDrive had not brought it), not the folder of backups.
    */
   /** `earlier`: backups in the folders of backups used before for this data folder (AP-28). */
-  listBackups(): Promise<{ dir: string; files: BackupInfo[]; failure: { at: string; message: string; dir: string; file?: string } | null; earlier?: Array<{ dir: string; files: BackupInfo[] }> }>
+  /** `lastKnownMs` – the newest backup last seen of a folder of backups that cannot be listed now (D149). */
+  listBackups(): Promise<{ dir: string; files: BackupInfo[]; failure: { at: string; message: string; dir: string; file?: string } | null; earlier?: Array<{ dir: string; files: BackupInfo[] }>; lastKnownMs?: number | null }>
   backupNow(): Promise<string>
   /** The backup before an import from the bank (backups/pre-import); returns its path. */
   importBackup(): Promise<string>

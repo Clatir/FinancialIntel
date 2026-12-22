@@ -134,3 +134,15 @@ describe('config.json tego komputera', () => {
     expect(back.window).toEqual({ width: 1200, height: 800, maximized: false })
   })
 })
+
+describe('ostatnia znana kopia (D149)', () => {
+  it('zapisana w config.json i czytana po ponownym starcie; uszkodzona – pominięta', async () => {
+    const dir = await configDir()
+    const config = new ConfigStore(dir)
+    await config.load()
+    await config.update({ lastBackup: { dir: 'D:/Kopie/Budzet', mtimeMs: 1_790_000_000_000 } })
+    expect((await new ConfigStore(dir).load()).lastBackup).toEqual({ dir: 'D:/Kopie/Budzet', mtimeMs: 1_790_000_000_000 })
+    await fs.writeFile(config.file, JSON.stringify({ lastBackup: { dir: '', mtimeMs: 'wczoraj' } }))
+    expect((await new ConfigStore(dir).load()).lastBackup).toBeUndefined()
+  })
+})

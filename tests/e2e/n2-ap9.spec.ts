@@ -10,6 +10,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
+import { ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const WALLET = '01KDEFACC00000000000000002'
@@ -228,7 +229,7 @@ test('R1-2: zadokowana operacja w edytorze – inne rodzaje wyłączone z powode
     await expect(kinds.getByRole('radio', { name: 'XTB' })).toBeEnabled()
     await expect(page.getByTestId('operation-kind-other')).toBeDisabled()
     // Not docked: every kind as before.
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Wypłata wolna' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Wypłata wolna' }).click({ position: ROW_DATE })
     await expect(page.getByTestId('operation-kind-docked')).toHaveCount(0)
     await expect(kinds.getByRole('radio', { name: 'Przelew własny' })).toBeEnabled()
     await expect(page.getByTestId('operation-kind-other')).toBeEnabled()

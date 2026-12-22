@@ -23,12 +23,13 @@ import { Columns } from '../../components/layout'
 import { IconChevronRight } from '../../components/icons'
 import { CompactContext, Empty, Panel, cx, usePanelFill } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
+import { usePolishVoice } from '../../lib/voice'
 import { KEYS } from '../../components/shortcuts'
 import { useAccounts, useCategories } from '../operations/pickers'
 import { openOperation, openRefundables, selectOperation, showFilter } from '../operations/state'
 import { EnvelopeBars, monthElapsed, showEnvelope } from '../month/EnvelopeBars'
 import { IncomePanel } from '../month/IncomePanel'
-import { topUpHull } from '../month/actions'
+import { topUpHull, usePlans } from '../month/actions'
 import { startWizard } from '../wizard/state'
 import { DockPanel } from '../dock/DockPanel'
 import { CashStartOffer } from './CashStartOffer'
@@ -46,7 +47,7 @@ import { glossaryOf } from '@shared/glossary'
 import { HOUSE_MEMBER_ID } from '@shared/schema'
 import { useInboxCount } from '../../store/inboxCount'
 import { EveningReport } from '../evening/EveningReport'
-import { monthBarOf, tomorrowAllowance } from './monthBar'
+import { monthBarOf, nextMonthAllowance, tomorrowAllowance } from './monthBar'
 import { openSettlements, settlementsShown } from '../radar/settlements'
 
 const zl = (grosze: number) => `${plnText(grosze)} zł`
@@ -229,36 +230,6 @@ function HostedPanel({ panelKey, spec }: { panelKey: string; spec: DetachSpec | 
   return null
 }
 
-/** Is there a Polish voice of the system (T7)? null = the voices are not listed yet (Chromium lists them a moment later). */
-function polishVoiceNow(): boolean | null {
-  const synth = window.speechSynthesis
-  if (!synth) return false
-  const voices = synth.getVoices()
-  return voices.length ? voices.some((v) => v.lang.toLowerCase().startsWith('pl')) : null
-}
-
-/** The Polish voice of the system, followed as the system lists its voices; none after 2 s = none at all. */
-function usePolishVoice(): boolean | null {
-  const [has, setHas] = useState<boolean | null>(polishVoiceNow)
-  useEffect(() => {
-    const synth = window.speechSynthesis
-    if (!synth) return
-    const update = () => {
-      const now = polishVoiceNow()
-      if (now != null) setHas(now)
-    }
-    synth.addEventListener('voiceschanged', update)
-    update()
-    // A system without any voice may never send the event.
-    const timer = setTimeout(() => setHas((h) => h ?? false), 2000)
-    return () => {
-      synth.removeEventListener('voiceschanged', update)
-      clearTimeout(timer)
-    }
-  }, [])
-  return has
-}
-
 /** The briefing read aloud with a Polish voice of the system (D49), when the system has one. */
 function speak(text: string): boolean {
   const synth = window.speechSynthesis
@@ -353,29 +324,37 @@ const BIAS_TEXT: Record<DailyBias, string> = { bullish: 'dobry', neutral: 'spoko
 const BIAS_HINT = 'Ocena dnia: dobry – budżet na dziś co najmniej podstawowy i koperty w planie; trudny – budżet na dziś poniżej połowy podstawowego albo bufor poniżej minimum; w innym razie spokojny.'
 
 /** A figure of the strip: its name over its value. */
-function StripStat({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
+function StripStat({ label, value, note, testId }: { label: string; value: ReactNode; note?: string; testId?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-figure="">
       <span className="text-[13px] text-muted">{label}</span>
       <span className="num text-[16px] font-semibold text-fg-strong" data-testid={testId}>
         {value}
       </span>
+      {note && <span className="text-[13px] text-muted">{note}</span>}
     </div>
   )
 }
 
 /**
  * „Na dziś zostało” (6a): today's energy as the hero figure on the tint strip with the day's allowance, what is spent
- * today and the allowance from tomorrow – the engine's numbers (`daily`, `tomorrowAllowance`). Only a started budget;
+ * today and the allowance from tomorrow – the engine's numbers (`daily`, `tomorrowAllowance`; on the month's last day the
+ * new month's basic one, `nextMonthAllowance`). Only a started budget;
  * „skąd ta liczba?” opens the lines of the figure inside the strip.
  */
 function DayStrip({ fleet }: { fleet: BridgeFleet }) {
   const [why, setWhy] = useState(false)
   // The phone (6a): the hero figure over the three others in one row.
   const compact = useContext(CompactContext)
+  const plans = usePlans()
+  const containers = useRecordList('containers')
+  const categories = useData((s) => s.fi?.settings.categories)
   if (!fleet.started) return null
   const d = fleet.daily
   const tomorrow = tomorrowAllowance(fleet)
+  // The month's last day (D149): tomorrow is a new month – its „Podstawowy przydział”.
+  const newMonth = categories ? nextMonthAllowance(fleet, plans, containers, categories) : null
+  const next = newMonth ?? tomorrow
   return (
     <section aria-label="Na dziś" className={cx('flex flex-col gap-3 rounded-lg bg-tint', compact ? 'p-4' : 'px-6 py-5')} data-testid="bridge-day">
       <div className={cx('grid items-end', compact ? 'grid-cols-3 gap-x-3 gap-y-3' : 'grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] gap-x-6 gap-y-3 max-[900px]:grid-cols-2')}>
@@ -400,7 +379,7 @@ function DayStrip({ fleet }: { fleet: BridgeFleet }) {
         </div>
         <StripStat label="Przydział dnia" value={d ? zl(d.allowance) : '—'} />
         <StripStat label="Wydano dziś" value={d ? zl(d.spentToday) : '—'} testId="bridge-month-today" />
-        <StripStat label="Od jutra dziennie" value={tomorrow != null ? zl(tomorrow) : '—'} />
+        <StripStat label="Od jutra dziennie" value={next != null ? zl(next) : '—'} note={newMonth != null ? 'nowy miesiąc' : undefined} testId="bridge-tomorrow" />
       </div>
       {d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
     </section>
