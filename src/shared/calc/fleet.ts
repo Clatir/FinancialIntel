@@ -1771,9 +1771,10 @@ export function computeFleet(input: FleetInput): FleetState {
   // A loan taken is in the shields, but it is not the ship's money: the range counts the shields less the debt (D72).
   // All the operations: the state counts up to today, the ones written ahead are its `ahead` – the Radar's (PLN-1).
   const loanList = loanStates(input.loans ?? [], input.transactions, containers, today)
-  // A loan of a later day is no debt nor receivable yet – its record names its day (D72): as the range of a month's end
-  // (`cushionTrend`) and the net worth count it, the engine on a day before it too (przegląd R1 grupy 2).
-  const loansThen = loanList.filter((l) => l.loan.date <= today)
+  // A loan counts from its record's day or its first own operation, the earlier (`LoanState.counts` – D72; przegląd R1, R2
+  // grupy 2): one of a later day without money yet is no debt nor receivable – as the range of a month's end
+  // (`cushionTrend`) and the net worth count it; one whose money came before the record's day is, from that day.
+  const loansThen = loanList.filter((l) => l.counts)
   const debt = debtOf(loansThen)
   const range = started ? rangeMonths(shields, hull, costs.average, debt) : null
   // The loans given still open: by their records (closed = none); operations of a loan without its record as counted.

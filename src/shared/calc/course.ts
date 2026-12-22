@@ -288,13 +288,14 @@ export function restEnergy(input: Pick<CourseInput, 'month' | 'energy' | 'loanFl
 /**
  * The loans' money by month (T486, R2 review 2): a given loan's installments not covered yet come back (`back`), a taken
  * loan's leave – paid by its cargo container in the hold (`cargo`; the container not archived) or by the loan's
- * operation (`out`); a late one in this month. A closed loan – none.
+ * operation (`out`); a late one in this month. A closed loan – none; one that does not count yet (`LoanState.counts`: of a
+ * later day, no money yet – as the engine's debt, przegląd R2 grupy 2) – none either.
  */
 export function loanFlowsOf(fleet: Pick<FleetState, 'loans' | 'today' | 'month'>, containers: readonly Container[] = []): Map<string, LoanFlow> {
   const held = new Set(containers.filter((c) => c.loanId != null && !c.archived).map((c) => c.loanId!))
   const out = new Map<string, LoanFlow>()
   for (const l of fleet.loans) {
-    if (l.loan.closedAt) continue
+    if (l.loan.closedAt || !l.counts) continue
     const key: keyof LoanFlow = l.loan.direction === 'given' ? 'back' : held.has(l.loan.id) ? 'cargo' : 'out'
     for (const i of l.left) {
       const month = i.date < fleet.today ? fleet.month : monthOf(i.date)
@@ -377,9 +378,9 @@ export function courseInputOf(
     addBuoy(extras, month, amount + fromEnvelope)
   }
   // The debt falls by the taken loans' installments in their own months (the range – D72): the loans of its debt
-  // (`fleet.debt` – none of a later day, przegląd R1 grupy 2), never one's installments off another's debt.
+  // (`fleet.debt` – the ones that count, `LoanState.counts`), never one's installments off another's debt.
   const installments: Array<{ month: string; amount: number }> = []
-  for (const l of fleet.loans) if (l.loan.direction !== 'given' && !l.loan.closedAt && l.loan.date <= fleet.today) for (const i of l.left) installments.push({ month: monthOf(i.date), amount: i.amount })
+  for (const l of fleet.loans) if (l.loan.direction !== 'given' && !l.loan.closedAt && l.counts) for (const i of l.left) installments.push({ month: monthOf(i.date), amount: i.amount })
   // The part of the average costs the taken loans' containers' payments are (a loan closed since too: its installments
   // are in the average, none ahead). The history's average: their payments in the months it reads. The assumed costs
   // stand for that average (R2 review 2): they hold the installment of each such container in the hold this month.

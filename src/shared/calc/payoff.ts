@@ -116,10 +116,13 @@ export function rateOf(loan: Pick<Loan, 'rate'>): number | null {
 /** Basis points of a yearly percent (7,25 % → 725); not known – 0. */
 const bpOf = (rate: number | null): number => (rate == null ? 0 : Math.round(rate * 100))
 
-/** The taken loans still open (`LoanState`) as the plan's input: the oldest first, then by id (the records' order is the reading's). */
+/**
+ * The taken loans still open (`LoanState`) as the plan's input: the oldest first, then by id (the records' order is the
+ * reading's). Only the ones that count (`LoanState.counts`): „Dług” of the plan is the engine's (R10, przegląd R2 grupy 2).
+ */
 export function payoffDebtsOf(states: readonly LoanState[]): PayoffDebt[] {
   return states
-    .filter((s) => s.loan.direction === 'taken' && s.loan.closedAt == null && s.open > 0)
+    .filter((s) => s.loan.direction === 'taken' && s.loan.closedAt == null && s.open > 0 && s.counts)
     .map((s) => ({ id: s.loan.id, name: s.loan.name, open: s.open, installments: s.left, rate: rateOf(s.loan), date: s.loan.date }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 }
