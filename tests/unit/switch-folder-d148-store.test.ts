@@ -57,10 +57,11 @@ const transaction = (id = ID): Transaction =>
   })
 const saved = (t: Transaction): RecordEntry<Transaction> => ({ record: t, relPath: `transactions/2026/2026-03-16_${t.id}.json`, readOnly: false })
 
-function snapshotOf(dataDir: string, txs: Transaction[]): Snapshot {
+function snapshotOf(dataDir: string, txs: Transaction[], shipName?: string): Snapshot {
   const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Snapshot['records']
   records.transactions = txs.map(saved)
-  return { fi: createDefaultSettings('2026-01-01T00:00:00.000Z'), records, problems: [], conflicts: [], status: status({ dataDir }), loadMs: 0 }
+  const fi = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  return { fi: shipName ? { ...fi, settings: { ...fi.settings, shipName } } : fi, records, problems: [], conflicts: [], status: status({ dataDir }), loadMs: 0 }
 }
 const change = (over: Partial<ChangeSet>) => store.applyChange({ upserts: [], removals: [], fi: null, problems: [], conflicts: [], status: status(), origin: 'external', ...over })
 const d = () => store.useData.getState()
@@ -180,6 +181,84 @@ describe('D148: inny folder, gdy bieżący zniknął z niezapisanymi zmianami', 
     await until(() => store.hasUnsaved() === false)
     await expect(switching).resolves.toMatchObject({ reason: 'cancelled' })
     expect(asked()).toBeNull()
+  })
+
+  it('przegląd R1: zapis wysłany do starego folderu, gdy pytanie czekało, odpowiada dopiero po otwarciu innego – rekord i ustawienia nowego folderu zostają', async () => {
+    await editedThenGone()
+    // The settings changed too, their write failing.
+    api.saveSettings.mockRejectedValue(new Error(FOLDER_UNAVAILABLE_MESSAGE))
+    store.updateSettings((f) => ({ ...f, settings: { ...f.settings, shipName: 'Stary folder' } }))
+    await vi.advanceTimersByTimeAsync(450)
+    const open = vi.fn(() => new Promise<OpenFolderResult>((r) => (releaseOpen = r)))
+    const switching = store.switchFolder(open)
+    await until(() => asked() != null)
+    // Retries started while the question waits hang on a network share – past main's drain of the old folder.
+    const answers: Array<{ ok: () => void; fail: () => void }> = []
+    api.saveRecord.mockImplementation(
+      (_c: string, r: Transaction) => new Promise((ok, fail) => answers.push({ ok: () => ok(saved(r)), fail: () => fail(new Error('EIO: udział sieciowy')) }))
+    )
+    api.saveSettings.mockImplementation((f: unknown) => new Promise((ok, fail) => answers.push({ ok: () => ok(f), fail: () => fail(new Error('EIO: udział sieciowy')) })))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(answers).toHaveLength(3)
+    ask.answerDiscard(true)
+    await until(() => open.mock.calls.length === 1)
+    releaseOpen({ ok: true, snapshot: snapshotOf('/inny', [{ ...transaction(ID), note: 'nowy folder' }], 'Nowy folder') })
+    await expect(switching).resolves.toMatchObject({ ok: true })
+    // The old folder's answers come now: none is this folder's.
+    for (const a of answers.splice(0)) a.ok()
+    await until(() => true)
+    expect(d().records.transactions[ID]?.record.note).toBe('nowy folder')
+    expect(d().fi?.settings.shipName).toBe('Nowy folder')
+    expect(store.hasUnsaved()).toBe(false)
+    // A failure of one of them neither: no error said, no retry of the previous folder's change here.
+    const before = api.saveRecord.mock.calls.length
+    store.updateRecord('transactions', ID, (r) => ({ ...r, note: 'w nowym folderze' }))
+    await vi.advanceTimersByTimeAsync(450)
+    expect(answers).toHaveLength(1)
+    const late = vi.fn()
+    api.saveRecord.mockImplementation(async (_c: string, r: Transaction) => (late(), saved(r)))
+    // The other folder's own write answers – it goes on as ever.
+    answers.splice(0)[0]!.ok()
+    await until(() => !store.hasUnsaved())
+    expect(d().records.transactions[ID]?.record.note).toBe('w nowym folderze')
+    expect(d().save.pending).toBe(0)
+    expect(d().save.error).toBeNull()
+    expect(api.saveRecord.mock.calls.length).toBe(before + 1)
+    await vi.advanceTimersByTimeAsync(130_000)
+    expect(late).not.toHaveBeenCalled()
+  })
+
+  it('przegląd R1: odpowiedź-błąd starego zapisu po otwarciu innego folderu – bez błędu i bez ponowień w nowym', async () => {
+    await editedThenGone()
+    const open = vi.fn(() => new Promise<OpenFolderResult>((r) => (releaseOpen = r)))
+    const switching = store.switchFolder(open)
+    await until(() => asked() != null)
+    const answers: Array<() => void> = []
+    api.saveRecord.mockImplementation(() => new Promise((_ok, fail) => answers.push(() => fail(new Error('EIO: udział sieciowy')))))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(answers).toHaveLength(2)
+    ask.answerDiscard(true)
+    await until(() => open.mock.calls.length === 1)
+    releaseOpen({ ok: true, snapshot: snapshotOf('/inny', [transaction(ID)]) })
+    await switching
+    // The other folder's change of the same record, its write on its way when the old answers come.
+    let mine: () => void = () => undefined
+    api.saveRecord.mockImplementation((_c: string, r: Transaction) => new Promise((ok) => (mine = () => ok(saved(r)))))
+    store.updateRecord('transactions', ID, (r) => ({ ...r, note: 'w nowym folderze' }))
+    await vi.advanceTimersByTimeAsync(450)
+    expect(d().save.pending).toBe(1)
+    for (const a of answers.splice(0)) a()
+    await until(() => true)
+    // Its write still counted, no error of the old folder said, nothing retried.
+    expect(d().save.pending).toBe(1)
+    expect(d().save.error).toBeNull()
+    const calls = api.saveRecord.mock.calls.length
+    mine()
+    await until(() => !store.hasUnsaved())
+    expect(d().save.pending).toBe(0)
+    await vi.advanceTimersByTimeAsync(130_000)
+    expect(api.saveRecord).toHaveBeenCalledTimes(calls)
+    expect(d().save.error).toBeNull()
   })
 
   it('folder jest (wrócił przed chwilą): bez pytania – zapis jeszcze raz, potem odmowa jak dotąd albo otwarcie', async () => {

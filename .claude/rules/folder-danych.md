@@ -113,7 +113,10 @@ paths:
   (`store/discardAsk.ts`, `DiscardUnsavedDialog`, N bez zmian nowszej wersji), „Anuluj” = `cancelled` bez słowa; zgoda –
   `pauseSaves` (`savesPaused`: `runSave` / `runSaveMany` nic nie wysyłają) do nowej migawki (`applySnapshot` zdejmuje),
   otwarcie anulowane / nieudane / z błędem – `unpauseSaves` (zapis od razu, `resumeSaves`). Folder jest – drugi zapis, potem
-  odmowa; decyzje z drugiego komputera i „Zmień mimo to” – zawsze odmowa, bez sprawdzania.
+  odmowa; decyzje z drugiego komputera i „Zmień mimo to” – zawsze odmowa, bez sprawdzania. **Pułapka (przegląd R1):** zapis
+  w locie poprzedniego folderu odpowiada po nowej migawce – `snapshotGen` (`applySnapshot` liczy w górę, czyści `inFlight`,
+  `sending`, `decidedMidSave`); odpowiedź spod wcześniejszej migawki `runSave` / `runSaveMany` porzucają (bez `applySaved`,
+  `adoptSaved`, błędu, ponowienia i licznika `pending`).
 - Ustawienia komputera w `userData/config.json` (`config.ts`, nie w folderze danych); jedna droga zmian – `changePrefs`
   w main, rozsyłana do wszystkich okien. Zmiana działa przed zapisem (także wpis autostartu – `changeTray`), nieudany
   zapis ponawia się sam, a okno pokazuje stan z pamięci main; pola ważne dopiero po zapisie (`ONLY_ONCE_SAVED` – folder

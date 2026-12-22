@@ -106,6 +106,12 @@ const failed = new Map<string, string>()
  */
 let savesPaused = false
 /**
+ * Which snapshot the window shows (D148, przegląd R1): counted up by every `applySnapshot`. A write's answer sent under an
+ * earlier one is the previous folder's – dropped, never taken into this one's records or settings: a write hanging on a
+ * network share past main's drain of the old folder answers after the other folder opened, with a record of the same id.
+ */
+let snapshotGen = 0
+/**
  * Keys this version cannot write (B67): a newer version of the app wrote the record's file. No retry loop – the change
  * stays in memory with its message; another edit or „ponów” tries once more.
  */
@@ -288,8 +294,13 @@ function newestRemote(snapshot: Snapshot): DataState['lastRemote'] {
 }
 
 export function applySnapshot(snapshot: Snapshot): void {
-  // Another folder shown (D148): the changes given up with the one before went with it – its writes held no longer.
+  // Another folder shown (D148): the changes given up with the one before went with it – its writes held no longer, and
+  // the answers of its writes still on their way are not this folder's (`snapshotGen`): nothing waits for them here.
   savesPaused = false
+  snapshotGen++
+  inFlight.clear()
+  sending.clear()
+  decidedMidSave.clear()
   for (const t of timers.values()) clearTimeout(t)
   timers.clear()
   dirty.clear()
@@ -757,9 +768,16 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
   if (!sent.length) return
   bumpPending(1)
   let savedAt: string | null = null
+  // Another folder shown before the answer (D148): the previous folder's answer – nothing of it is taken.
+  const gen = snapshotGen
+  let stale = false
   for (const x of sent) sending.add(x.key)
   try {
     const results = await api.saveRecords(c, sent.map((x) => x.record))
+    if (gen !== snapshotGen) {
+      stale = true
+      return
+    }
     for (const x of sent) sending.delete(x.key)
     const byId = new Map(results.map((r) => [r.id, r]))
     const saved: Saved[] = []
@@ -783,6 +801,10 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
     const keys = new Set(saved.map((x) => x.key))
     if (useRemote.getState().pending.some((p) => keys.has(p.key))) useRemote.setState((r) => ({ pending: r.pending.map((p) => (keys.has(p.key) ? { ...p, savedAfter: true } : p)) }))
   } catch (e) {
+    if (gen !== snapshotGen) {
+      stale = true
+      return
+    }
     // The whole call failed (the folder gone) or its answer could not be taken: what is still unsaved is retried on its own.
     const message = errorMessage(e)
     for (const x of sent) {
@@ -791,7 +813,8 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
       if (dirty.has(x.key)) saveFailed(c, x.id, x.key, message, isNewerFileError(e))
     }
   } finally {
-    bumpPending(-1, savedAt ? { lastSavedAt: savedAt, error: saveError() } : { error: saveError() })
+    // The other folder's count of writes started at 0 (`applySnapshot`): this one is not in it.
+    if (!stale) bumpPending(-1, savedAt ? { lastSavedAt: savedAt, error: saveError() } : { error: saveError() })
   }
 }
 
@@ -810,10 +833,13 @@ async function runSave(key: string): Promise<void> {
   }
   bumpPending(1)
   sending.add(key)
+  // Another folder shown before the answer (D148): the previous folder's answer – nothing of it is taken.
+  const gen = snapshotGen
   try {
     if (target.collection === 'fi') {
       const fi = get().fi as SettingsFile
       const saved = await api.saveSettings(fi)
+      if (gen !== snapshotGen) return
       sending.delete(key)
       if ((versions.get(key) ?? 0) === version) {
         dirty.delete(key)
@@ -826,6 +852,7 @@ async function runSave(key: string): Promise<void> {
       const c = target.collection
       const current = mapOf(get(), c)[target.id] as RecordEntry<RecordTypes[Collection]>
       const entry = await api.saveRecord(c, current.record)
+      if (gen !== snapshotGen) return
       sending.delete(key)
       applySaved(c, [{ id: target.id, key, version, entry }])
     }
@@ -837,6 +864,7 @@ async function runSave(key: string): Promise<void> {
     if (pendingFor(key)) useRemote.setState((r) => ({ pending: r.pending.map((p) => (p.key === key ? { ...p, savedAfter: true } : p)) }))
     followDecision(target.collection, target.id, key, true)
   } catch (e) {
+    if (gen !== snapshotGen) return
     sending.delete(key)
     followDecision(target.collection, target.id, key, false)
     saveFailed(target.collection, target.id, key, errorMessage(e), isNewerFileError(e))
