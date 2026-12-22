@@ -242,6 +242,18 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('wizard')
   })
 
+  it('budżet bez znacznika uruchomiony w dniu wydania 1.27.1 (22.12.2026) albo później – jego kreator zapisał saldo Gotówki: bez propozycji; dzień wcześniej – jest', () => {
+    expect(cash.CASH_WIZARD_SINCE).toBe('2026-12-22')
+    const at = (start: string) => {
+      open({ transactions: [atm('2026-08-03', zl(500))], start })
+      const s = data.useData.getState()
+      return cash.cashStartOfferOf(s.fi, data.listOf(s.records.transactions), data.listOf(s.records.balances), '2026-12-23')
+    }
+    // The start's opening of the cash (written by the wizard of 1.27.1) still on its way: never a second one with a later stamp.
+    expect(at('2026-12-22')).toBeNull()
+    expect(at('2026-12-21')).toMatchObject({ start: '2026-12-21', gaps: [{ accountId: CASH_ACCOUNT_ID, before: zl(500) }] })
+  })
+
   it('start dziś – bez propozycji (rekordy startu z innego urządzenia mogą być w drodze); od następnego dnia – tak', () => {
     open({ transactions: [atm('2026-08-03', zl(500))], start: '2026-10-20' })
     const s = data.useData.getState()
@@ -271,12 +283,13 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     expect(cash.takeCashStart(offer)).toBe(true)
   })
 
-  it('dwa urządzenia „Ustaw 0 zł” zanim OneDrive przyniósł drugie – jedno saldo otwarcia (ten sam plik), nigdy drugie', () => {
+  it('dwa urządzenia „Ustaw 0 zł” zanim OneDrive przyniósł drugie – jedno saldo otwarcia (ten sam rekord), nigdy drugie', () => {
     open({ transactions: [atm('2026-08-03', zl(500))] })
     const offer = offerNow()!
     expect(cash.takeCashStart(offer)).toBe(true)
     const mine = cashOpening()!
-    // The phone's own „Ustaw 0 zł” a minute later, brought by OneDrive: its opening has the same id – the same file.
+    // The phone's own „Ustaw 0 zł” a minute later, brought by OneDrive: its opening has the same id – the same record (its
+    // other stamps at most a sync copy of the same content).
     const theirs = { ...cash.cashStartOpenings(offer, '2026-10-20T10:01:00.000Z')[0]!, updatedBy: 'iPhone' }
     expect(theirs.id).toBe(mine.id)
     data.useData.setState((s) => ({ records: { ...s.records, balances: { ...s.records.balances, [theirs.id]: { record: theirs, relPath: 'x.json', readOnly: false } } } }))

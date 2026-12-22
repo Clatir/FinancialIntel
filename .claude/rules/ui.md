@@ -33,8 +33,9 @@ paths:
   kolumna „Do zrobienia (N)” (panel o nazwie `Podsumowanie dnia`), Stan budżetu, Konta; tytułu i „Nowa operacja” ekran nie rysuje.
   Nad panelami (też telefon) jednorazowa propozycja „Saldo Gotówki na start: 0 zł” (D143, `bridge/cashStart.ts`): tylko gdy
   dotyczy (`cashStartGaps`), `settings.budget.cashStart` puste (kreator od 1.28.0 zapisuje `wizard` razem ze startem), start
-  sprzed dziś, nie przy `startLeft` ani bez `writesInBackground`, na telefonie z kopią z teraz (`copyIsNow`) – inaczej drugie
-  saldo Gotówki (saldo z `derivedId` konta i startu); podgląd skutku (`cashStartEffect`), „Ustaw 0 zł” albo „×” =
+  sprzed dziś i sprzed wydania 1.27.1 (`CASH_WIZARD_SINCE`, T928), nie przy `startLeft` ani bez `writesInBackground`, na
+  telefonie z kopią z teraz (`copyIsNow`) – inaczej drugie saldo Gotówki; saldo z `derivedId` konta i startu (dwa urządzenia –
+  jeden rekord, ewentualnie kopia synchronizacji z tą samą treścią); podgląd skutku (`cashStartEffect`), „Ustaw 0 zł” albo „×” =
   „Zostaw bez zmian”, oba z „Cofnij”; odpowiedź w `settings.budget.cashStart` (fi.json – nie wraca na żadnym urządzeniu).
   **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia
   (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca

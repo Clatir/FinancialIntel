@@ -14,6 +14,7 @@ import { payoff, principalOf, PAYOFF_MAX_BALANCE, PAYOFF_MAX_MONTHS, type Payoff
 import { ratesOf, ratesShortOf, ratesShortText } from '@shared/calc/plan'
 import { cashStartGaps } from '@shared/calc/start'
 import { mergeDuplicate, takeUserData } from '@shared/import/copies'
+import { fieldLabel, formatValue } from '@shared/merge'
 import { createDefaultSettings } from '@shared/defaults'
 import { formatPln } from '@shared/format'
 import type { IctjEntry } from '@shared/ictj'
@@ -231,6 +232,16 @@ describe('P4 (D147): „Raty celów: 0,00 zł” mówi, która warstwa i ile mia
 })
 
 // ------------------------------------------------------------------ D143 (WAR-2 in a running budget)
+
+describe('D143: pole w Synchronizacji i Historii – co ustawiło saldo Gotówki na start', () => {
+  it('nazwa pola mówi o saldzie, nie o propozycji – także przy wartości kreatora; wartości po polsku', () => {
+    const path = ['settings', 'budget', 'cashStart']
+    expect(fieldLabel(path)).toBe('Start budżetu – saldo Gotówki na start')
+    expect(formatValue('wizard', 80, { path })).toBe('ustawione przez kreator startu')
+    expect(formatValue('set', 80, { path })).toBe('ustawione 0 zł')
+    expect(formatValue('kept', 80, { path })).toBe('zostawione bez zmian')
+  })
+})
 
 describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z podglądem skutku', () => {
   const TODAY = '2026-10-20'
