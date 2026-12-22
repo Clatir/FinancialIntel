@@ -621,3 +621,7 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   ponownie za chwilę.”); powiadomienie o niepowstających kopiach i Ustawienia → Kopie mówią wtedy o pliku, nie o folderze
   kopii; błędy OneDrive na telefonie po polsku według statusu (507, 403, 423…), angielski tekst Microsoft Graph tylko
   w konsoli.
+- **D127** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6)) i R10 (FI D84 C7, RD D695) – do przejrzenia) Para „prawie tej
+  kwoty” sprzed startu (T893) ma na zwiniętej liście „Pominięte i sprzed startu” (Podział wpływu, komputer i telefon)
+  ten sam znacznik „inna kwota” co wiersz do podziału, a w podpowiedzi kwotę i dzień operacji banku. Bez działania
+  „to nie ta para” (pytanie P3).
