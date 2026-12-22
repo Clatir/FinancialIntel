@@ -16,7 +16,7 @@ import { Badge, Empty, Panel, cx } from '../../components/ui'
 import { CompactContext } from '../../components/compact'
 import { plDate } from '../../lib/format'
 import { useTapOnce } from '../../lib/useTapGuard'
-import { skipEntry, undockDelivery } from './actions'
+import { notThePair, skipEntry, undockDelivery } from './actions'
 import { openDocking, useDeliveries } from './state'
 
 const zl = (g: number) => `${plnText(g)} zł`
@@ -36,6 +36,7 @@ export const DOCK_ELSEWHERE = 'Podział wpływu na komputerze – telefon nie cz
 export function DockPanel() {
   const compact = useContext(CompactContext)
   const tap = useTapOnce()
+  const readOnly = useFolderLocked()
   const list = useDeliveries()
   const snap = useIctj((s) => s.snap)
   const open = list.filter((d) => d.state === 'pending' || d.state === 'waiting')
@@ -83,6 +84,19 @@ export function DockPanel() {
                   </Badge>
                 )}
                 <span className="num">{zl(d.amount)}</span>
+                {/* „To nie ta para” (D146): the operation of nearly the amount before the start is not this payout's money –
+                    the payout looks further (another operation, the bank's import, Portfel XTB); nothing in ICTTJ changes. */}
+                {d.near && d.entry && d.transaction && (
+                  <button
+                    className="font-semibold text-accent hover:underline disabled:opacity-50"
+                    disabled={readOnly}
+                    onClick={() => tap(`not-pair:${d.key}`, () => notThePair(d))}
+                    title="Ta operacja w banku to nie pieniądze tego wpisu – FI nie połączy ich znowu, a wpis poszuka dalej (inna operacja, import z banku albo Portfel XTB)"
+                    data-testid="docking-rest-not-pair"
+                  >
+                    to nie ta para
+                  </button>
+                )}
                 {d.state === 'skipped' && d.entry && (
                   <button className="font-semibold text-accent hover:underline" onClick={() => tap(`unskip:${d.entry!.id}`, () => skipEntry(d.entry!.id, false))}>
                     przywróć

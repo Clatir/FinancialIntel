@@ -3,7 +3,7 @@
  * pair in the bank, its operation on Portfel XTB. Undone with „Cofnij”; taken back later with „Wycofaj dokowanie”
  * (AP-9 – `undockDelivery`).
  */
-import { asPayout, dockedText, type Delivery } from '@shared/calc/dock'
+import { asPayout, dockedText, notPairOf, type Delivery } from '@shared/calc/dock'
 import { countsByPool } from '@shared/calc/fleet'
 import { topUpConfirmation } from '@shared/calc/inbox'
 import { dockingIdOf, undockingOf, walletOperationId } from '@shared/calc/undock'
@@ -12,6 +12,7 @@ import { newId } from '@shared/ids'
 import { dockingSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast } from '../../store/ui'
+import { asLeft, leftNow, undoable } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { plDate } from '../../lib/format'
@@ -194,6 +195,36 @@ export function confirmTopUp(txId: string): boolean {
   toast(`Potwierdzono dopłatę do XTB ${plnText(Math.abs(t.amount))} zł – wbrew firewallowi; alert zostaje.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => deleteOrSay('dockings', docking.id)
+  })
+  return true
+}
+
+/**
+ * „To nie ta para” (D146, B22): the bank's operation of nearly the amount paired with an ICTTJ payout is not its pair – one
+ * to split and one before the budget's start alike (the payout's money came elsewhere, e.g. on Portfel XTB after the
+ * start). The entry's id goes into the operation's `notPairOf` – never anything into ICTTJ's folder: the payout looks for
+ * its money further (another operation, the bank's import, Portfel XTB), the operation is an inflow from XTB of its own.
+ * „Cofnij” takes it back while the operation is as it left it. false = nothing written.
+ */
+export function notThePair(d: Pick<Delivery, 'entry' | 'transaction' | 'near'>): boolean {
+  const e = d.entry
+  const t = d.transaction
+  if (!e || !t || !d.near || !canWrite()) return false
+  const current = useData.getState().records.transactions[t.id]?.record
+  if (!current || notPairOf(current, e)) return false
+  if (!updateRecord('transactions', t.id, (r) => ({ ...r, notPairOf: [...(r.notPairOf ?? []), e.id].slice(-50) }))) return false
+  const left = leftNow('transactions', t.id)
+  const what = e.kind === 'withdrawal' ? 'wypłata' : 'dopłata'
+  toast(`To nie ta para: ${what} z ICTTJ ${plnText(e.amount)} zł z ${plDate(e.date)} i operacja w banku ${plnText(Math.abs(t.amount))} zł z ${plDate(t.date)} – FI nie połączy ich znowu.`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => {
+      for (const id of undoable([t.id], (x) => asLeft('transactions', x, left), 'operacje'))
+        updateRecord('transactions', id, (r) => {
+          const rest = (r.notPairOf ?? []).filter((x) => x !== e.id)
+          const { notPairOf: _gone, ...without } = r
+          return rest.length ? { ...r, notPairOf: rest } : without
+        })
+    }
   })
   return true
 }

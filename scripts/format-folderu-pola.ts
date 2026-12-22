@@ -134,6 +134,7 @@ export const FIELD_WORDS: Record<string, string> = {
   'fi:settings.budget.initial.hull': 'Kadłub na starcie.',
   'fi:settings.budget.initial.goals': 'Cele na starcie: identyfikator celu → kwota.',
   'fi:settings.budget.initial.tanks': 'Zbiorniki opłat okresowych na starcie: identyfikator kontenera → kwota.',
+  'fi:settings.budget.cashStart': 'Odpowiedź na jednorazową propozycję „Saldo Gotówki na start: 0 zł” (budżet uruchomiony bez salda otwarcia Gotówki): `set` – ustawione, `kept` – zostawione bez zmian; brak – bez odpowiedzi.',
   'fi:settings.import': 'Import z banku.',
   'fi:settings.import.ownNames': 'Moje nazwy, jak pisze je bank – przelewy do i od nich to przelewy własne.',
   'fi:settings.import.rules': 'Reguły importu: operacja tego kontrahenta staje się…',
@@ -285,6 +286,7 @@ export const FIELD_WORDS: Record<string, string> = {
   'transactions:foreign': 'Kwota w walucie, w której zapłacono (wyjazd) – tylko informacja; budżet liczy złote z `amount`.',
   'transactions:foreign.amount': 'W setnych częściach jednostki waluty (jak grosze: 45,00 EUR = 4500), zawsze dodatnia – kierunek daje `amount`.',
   'transactions:foreign.currency': 'Kod waluty ISO 4217 – trzy wielkie litery, np. `EUR`.',
+  'transactions:notPairOf': 'Wpisy ICTTJ (identyfikatory), o których powiedziano, że ta operacja to nie ich para – FI nie łączy ich już po prawie tej samej kwocie.',
 
   // ------------------------------------------------------------------ containers
   'containers:name': 'Nazwa.',

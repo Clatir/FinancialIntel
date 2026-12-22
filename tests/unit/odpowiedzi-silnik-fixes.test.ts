@@ -1,0 +1,268 @@
+/**
+ * The engine's answers of 22.12.2026 (paczka 1.28.0, krok w2 – D143, D145, D146, D147), each on an example – every test
+ * fails without its change: the payoff plan stops as never over 100 mld zł left, in exact grosze (P2); „to nie ta para” of
+ * a pair of nearly the amount, before the start too (P3); the goals' installments skipped for the layers say which layer
+ * and what it had (P4); the budgets started without the cash's opening – what „Saldo Gotówki na start: 0 zł” would set
+ * and change (WAR-2 in a running budget). The store's side (the actions, „Cofnij”): `odpowiedzi-silnik-store.test.ts`.
+ */
+import { describe, expect, it } from 'vitest'
+import { addMonths } from '@shared/calc/dates'
+import { deliveries, type DeliveriesInput } from '@shared/calc/dock'
+import { cashStartEffect } from '@shared/calc/effect'
+import { computeFleet, layersSum, type FleetInput, type FleetState } from '@shared/calc/fleet'
+import { payoff, principalOf, PAYOFF_MAX_BALANCE, PAYOFF_MAX_MONTHS, type PayoffDebt } from '@shared/calc/payoff'
+import { ratesOf, ratesShortOf, ratesShortText } from '@shared/calc/plan'
+import { cashStartGaps } from '@shared/calc/start'
+import { createDefaultSettings } from '@shared/defaults'
+import { formatPln } from '@shared/format'
+import type { IctjEntry } from '@shared/ictj'
+import {
+  balanceSchema,
+  CASH_ACCOUNT_ID,
+  goalSchema,
+  MBANK_ACCOUNT_ID,
+  monthPlanSchema,
+  SCHEMA_VERSION,
+  transactionSchema,
+  type Account,
+  type Balance,
+  type Settings,
+  type Transaction
+} from '@shared/schema'
+
+const zl = (v: number) => Math.round(v * 100)
+const money = (g: number) => `${formatPln(g)} zł`
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9W20000000000000000${String(++seq).padStart(4, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, ...over })
+const balance = (date: string, accountId: string, amount: number): Balance => balanceSchema.parse({ ...base(), date, accountId, kind: 'opening', amount })
+
+/** Every number of a value – a whole number of grosze a number holds exactly (D145). */
+const exact = (v: unknown): boolean =>
+  typeof v === 'number' ? Number.isSafeInteger(v) : Array.isArray(v) ? v.every(exact) : v && typeof v === 'object' ? Object.values(v).every(exact) : true
+
+// ------------------------------------------------------------------ P2
+
+describe('P2 (D145): plan spłaty – „nigdy” ponad 100 mld zł, dokładne grosze', () => {
+  const MONTH = '2026-12'
+  // A schedule of 600 months keeps the plan going; 6,5 mln zł at 100 % a year without a schedule grows ~8,3 % a month.
+  const long: PayoffDebt = { id: 'L1', name: 'Raty', open: zl(600), installments: Array.from({ length: 600 }, (_, k) => ({ date: `${addMonths(MONTH, k)}-10`, amount: 100 })), rate: null, date: '2024-01-10' }
+  const growing: PayoffDebt = { id: 'L2', name: 'Bez harmonogramu', open: zl(6_500_000), installments: [], rate: 100, date: '2024-02-10' }
+
+  it('dług przekracza 100 mld zł: plan kończy się na „nigdy” (koniec i ta pożyczka – null), miesiące do przekroczenia zostają, wszystkie liczby dokładne', () => {
+    const p = payoff({ debts: [long, growing], month: MONTH, extra: 0, once: 0 })
+    for (const plan of [p.none, p.avalanche, p.snowball]) {
+      expect(plan.end).toBeNull()
+      expect(plan.debts.find((d) => d.id === 'L2')!.paidOff).toBeNull()
+      // 6,5 mln zł × (1 + 1/12)^121 > 100 mld zł: the 121st month starts above it – not counted (on before: 600 months).
+      expect(plan.months).toHaveLength(121)
+      expect(plan.months.at(-1)!.balance).toBeGreaterThan(PAYOFF_MAX_BALANCE)
+      expect(plan.months.slice(0, -1).every((m) => m.balance <= PAYOFF_MAX_BALANCE)).toBe(true)
+      expect(exact(plan)).toBe(true)
+    }
+  })
+
+  it('kapitał ponad 100 mld zł już na początku: żadnego miesiąca, „nigdy”', () => {
+    const huge: PayoffDebt = { ...growing, open: PAYOFF_MAX_BALANCE + 1, rate: 5 }
+    const p = payoff({ debts: [huge], month: MONTH, extra: zl(1_000_000), once: 0 })
+    for (const plan of [p.none, p.avalanche, p.snowball]) {
+      expect(plan.months).toEqual([])
+      expect(plan.end).toBeNull()
+      expect(plan.debts[0]!.paidOff).toBeNull()
+    }
+  })
+
+  it('odsetki miesiąca od salda tuż pod 100 mld zł – co do grosza (saldo × punkty bazowe nie wychodzi poza dokładne liczby)', () => {
+    // 92 538 608 610,63 zł at 92,38 %: exactly 7 123 930 552,87 zł (BigInt) – the product in a double rounded it up a grosz.
+    const big: PayoffDebt = { id: 'B', name: 'Duża', open: 9_253_860_861_063, installments: [], rate: 92.38, date: '2024-01-10' }
+    const [m] = payoff({ debts: [big], month: MONTH, extra: 0, once: 0 }).none.months
+    const want = (BigInt(big.open) * 9238n * 2n + 120_000n) / 240_000n
+    expect(BigInt(m!.lines[0]!.interest)).toBe(want)
+    expect(m!.lines[0]!.interest).toBe(712_393_055_287)
+  })
+
+  it('kapitał harmonogramu (wartość obecna rat) przy ratach ponad 750 mln zł – co do grosza', () => {
+    const d: PayoffDebt = { id: 'K', name: 'Kredyt', open: 4_748_022_317_886, installments: [{ date: `${MONTH}-15`, amount: 4_748_022_317_886 }], rate: 87.12, date: '2024-01-10' }
+    const D = 120_000n + 8712n
+    const want = (BigInt(d.open) * 120_000n * 2n + D) / (2n * D)
+    expect(BigInt(principalOf(d, MONTH))).toBe(want)
+    expect(principalOf(d, MONTH)).toBe(4_426_647_695_213)
+  })
+
+  it('zwykły plan bez zmian: najwyżej 600 miesięcy, spłata w miesiącu ostatniej raty', () => {
+    const p = payoff({ debts: [long], month: MONTH, extra: 0, once: 0 })
+    expect(p.none.months.length).toBeLessThanOrEqual(PAYOFF_MAX_MONTHS)
+    expect(p.none.end).toBe(addMonths(MONTH, 599))
+  })
+})
+
+// ------------------------------------------------------------------ P3
+
+const START = '2026-10-01'
+const entry = (date: string, amount: number, over: Partial<IctjEntry> = {}): IctjEntry => ({ id: nextId(), kind: 'withdrawal', date, amount, pool: 'current', note: '', updatedAt: null, ...over })
+// The bank's file reaches 19.10 and its history 01.09 – an entry past its window without a pair goes to Portfel XTB.
+const input = (over: Partial<DeliveriesInput>): DeliveriesInput => ({ entries: [], transactions: [], dockings: [], start: START, today: '2026-10-20', skipped: [], ictjOn: true, coveredTo: '2026-10-19', bankFrom: '2026-09-01', ...over })
+const xtb = (date: string, amount: number, over: Partial<Transaction> = {}) => tx(date, amount, { kind: 'trading', counterparty: 'XTB S.A.', ...over })
+
+describe('P3 (D146): „to nie ta para” dla pary „prawie tej kwoty” – także sprzed startu', () => {
+  it('para sprzed startu (wpis z dnia startu 1 188,12 zł, w banku 1 200,00 zł dzień wcześniej) – po „to nie ta para” wpis szuka dalej: Portfel XTB', () => {
+    const e = entry(START, 118_812)
+    const t = xtb('2026-09-30', zl(1200))
+    expect(deliveries(input({ entries: [e], transactions: [t] }))[0]).toMatchObject({ state: 'before-start', near: true, transaction: { id: t.id } })
+    const out = deliveries(input({ entries: [e], transactions: [{ ...t, notPairOf: [e.id] }] }))
+    // The operation before the start stays in the opening balances (no row of its own); the payout – to split on Portfel XTB.
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ key: `ictj:${e.id}`, state: 'pending', wallet: true, transaction: null, near: false })
+  })
+
+  it('para do podziału po starcie – po „to nie ta para” wpis bez pary (Portfel XTB), a operacja to wpływ z XTB bez wpisu', () => {
+    const e = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200))
+    expect(deliveries(input({ entries: [e], transactions: [t] }))[0]).toMatchObject({ state: 'pending', near: true, transaction: { id: t.id } })
+    const out = deliveries(input({ entries: [e], transactions: [{ ...t, notPairOf: [e.id] }] }))
+    expect(out.find((d) => d.entry?.id === e.id)).toMatchObject({ state: 'pending', wallet: true, transaction: null })
+    expect(out.find((d) => d.key === `tx:${t.id}`)).toMatchObject({ state: 'pending', entry: null, missingEntry: true })
+  })
+
+  it('odrzucona para – wpis bierze następną operację „prawie tej kwoty”', () => {
+    const e = entry('2026-10-09', zl(1200))
+    const nearer = xtb('2026-10-12', zl(1195))
+    const further = xtb('2026-10-13', zl(1190))
+    expect(deliveries(input({ entries: [e], transactions: [nearer, further] })).find((d) => d.entry)?.transaction?.id).toBe(nearer.id)
+    const out = deliveries(input({ entries: [e], transactions: [{ ...nearer, notPairOf: [e.id] }, further] }))
+    expect(out.find((d) => d.entry)).toMatchObject({ near: true, transaction: { id: further.id } })
+  })
+
+  it('para tej samej kwoty nie jest odrzucana – ta sama kwota w oknie to para (kwota poprawiona w ICTTJ łączy je znowu)', () => {
+    const e = entry('2026-10-09', zl(1200))
+    const t = xtb('2026-10-12', zl(1200), { notPairOf: ['inny-wpis', 'x'] })
+    expect(deliveries(input({ entries: [e], transactions: [{ ...t, notPairOf: [e.id] }] }))[0]).toMatchObject({ state: 'pending', near: false, transaction: { id: t.id } })
+  })
+
+  it('„to nie ta para” jednego wpisu nie odrzuca operacji dla innego wpisu', () => {
+    const e = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200), { notPairOf: ['01K9W2INNYWPIS000000000001'] })
+    expect(deliveries(input({ entries: [e], transactions: [t] }))[0]).toMatchObject({ near: true, transaction: { id: t.id } })
+  })
+})
+
+// ------------------------------------------------------------------ P4
+
+const SEPT = '2026-09-01'
+function settingsWith(shields: number, hull: number, over: Partial<Settings['budget']> = {}): Settings {
+  const s = createDefaultSettings(AT).settings
+  // Targets: shields 3 × 3 000 = 9 000 zł, hull 6 × 2 000 = 12 000 zł.
+  return { ...s, budget: { ...s.budget, start: SEPT, initial: { shields, hull, goals: {} }, ...over }, layers: { ...s.layers, assumedCosts: zl(2000) } }
+}
+const plan = (month: string, salary: number) => monthPlanSchema.parse({ ...base(), month, salary, envelopes: {} })
+const goal = (rated = true) => goalSchema.parse({ ...base(), name: 'Wakacje', target: zl(6000), priority: 1, deadline: '2027-02', ...(rated ? { rates: [{ from: '2026-09', until: null }] } : {}) })
+function fleet(input: Partial<FleetInput> & { now: string; settings: Settings }): FleetState {
+  const state = computeFleet({ transactions: [], ...input })
+  expect(layersSum(state)).toBe(state.total)
+  return state
+}
+
+describe('P4 (D147): „Raty celów: 0,00 zł” mówi, która warstwa i ile miała na początku miesiąca', () => {
+  it('fundusz awaryjny o grosz poniżej celu – w logu silnika warstwa, kwota i cel; komunikat planu je podaje', () => {
+    const s = fleet({ settings: settingsWith(zl(9000), zl(12000) - 1), balances: [balance(SEPT, MBANK_ACCOUNT_ID, zl(21000) - 1)], months: [plan('2026-09', zl(3000))], goals: [goal()], now: '2026-09-15T12:00:00+02:00' })
+    expect(ratesOf(s.log, '2026-09').size).toBe(0)
+    expect(s.log.find((e) => e.kind === 'salary')?.short).toEqual({ hull: { amount: zl(12000) - 1, target: zl(12000) } })
+    const short = ratesShortOf(s.log, '2026-09')
+    expect(short).toEqual({ short: { hull: { amount: zl(12000) - 1, target: zl(12000) } }, date: SEPT })
+    expect(ratesShortText(short!, money)).toBe(`Raty celów: ${money(0)} – na początku miesiąca nie był pełny fundusz awaryjny: ${money(zl(12000) - 1)} z ${money(zl(12000))}.`)
+  })
+
+  it('bufor i fundusz poniżej celu – obie warstwy; bufor sprzed pensji (pensja z bufora tego dnia go nie zmienia)', () => {
+    const s = fleet({ settings: settingsWith(zl(8000), zl(1000)), balances: [balance(SEPT, MBANK_ACCOUNT_ID, zl(9000))], months: [plan('2026-09', zl(3000))], goals: [goal()], now: '2026-09-15T12:00:00+02:00' })
+    const short = ratesShortOf(s.log, '2026-09')!
+    expect(short.short).toEqual({ shields: { amount: zl(8000), target: zl(9000) }, hull: { amount: zl(1000), target: zl(12000) } })
+    expect(ratesShortText(short, money)).toBe(
+      `Raty celów: ${money(0)} – na początku miesiąca nie były pełne bufor płynności: ${money(zl(8000))} z ${money(zl(9000))} i fundusz awaryjny: ${money(zl(1000))} z ${money(zl(12000))}.`
+    )
+  })
+
+  it('warstwy pełne – raty wzięte, bez komunikatu; cel bez rat z pensji – raty 0 zł nie z powodu warstw, bez komunikatu', () => {
+    const full = fleet({ settings: settingsWith(zl(9000), zl(12000)), balances: [balance(SEPT, MBANK_ACCOUNT_ID, zl(21000))], months: [plan('2026-09', zl(3000))], goals: [goal()], now: '2026-09-15T12:00:00+02:00' })
+    expect(ratesOf(full.log, '2026-09').size).toBe(1)
+    expect(ratesShortOf(full.log, '2026-09')).toBeNull()
+    const unrated = fleet({ settings: settingsWith(zl(9000), zl(1000)), balances: [balance(SEPT, MBANK_ACCOUNT_ID, zl(10000))], months: [plan('2026-09', zl(3000))], goals: [goal(false)], now: '2026-09-15T12:00:00+02:00' })
+    expect(ratesShortOf(unrated.log, '2026-09')).toBeNull()
+  })
+
+  it('bez pensji – raty nie z powodu warstw, bez komunikatu', () => {
+    const s = fleet({ settings: settingsWith(zl(9000), zl(1000)), balances: [balance(SEPT, MBANK_ACCOUNT_ID, zl(10000))], months: [plan('2026-09', 0)], goals: [goal()], now: '2026-09-15T12:00:00+02:00' })
+    expect(ratesShortOf(s.log, '2026-09')).toBeNull()
+  })
+
+  it('kolejny miesiąc – stan z 1. dnia; start w połowie miesiąca – „w dniu startu budżetu”; cel funduszu nieznany – powiedziane', () => {
+    const later = fleet({ settings: settingsWith(zl(9000), zl(1000)), balances: [balance(SEPT, MBANK_ACCOUNT_ID, zl(10000))], months: [plan('2026-09', zl(3000))], goals: [goal()], now: '2026-10-05T12:00:00+02:00' })
+    expect(ratesShortOf(later.log, '2026-10')?.date).toBe('2026-10-01')
+    const mid = fleet({
+      settings: { ...settingsWith(zl(9000), zl(1000)), budget: { start: '2026-09-15', initial: { shields: zl(9000), hull: zl(1000), goals: {} } } },
+      balances: [balance('2026-09-15', MBANK_ACCOUNT_ID, zl(10000))],
+      months: [plan('2026-09', zl(3000))],
+      goals: [goal()],
+      now: '2026-09-20T12:00:00+02:00'
+    })
+    const short = ratesShortOf(mid.log, '2026-09')!
+    expect(short.date).toBe('2026-09-15')
+    expect(ratesShortText(short, money)).toContain('w dniu startu budżetu (15.09.2026) nie był pełny fundusz awaryjny')
+    expect(ratesShortText({ short: { hull: { amount: zl(500), target: null } }, date: '2026-10-01' }, money)).toBe(
+      `Raty celów: ${money(0)} – na początku miesiąca nie był pełny fundusz awaryjny: ${money(zl(500))} – cel jeszcze nieznany (za krótka historia kosztów).`
+    )
+  })
+})
+
+// ------------------------------------------------------------------ D143 (WAR-2 in a running budget)
+
+describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z podglądem skutku', () => {
+  const TODAY = '2026-10-20'
+  const CASH_START = '2026-10-15'
+  // The mBank history imported before the start: two ATM withdrawals as transfers to „Gotówka” (T422), both sides.
+  const atm = (date: string, amount: number, to = CASH_ACCOUNT_ID): Transaction =>
+    tx(date, -amount, { kind: 'transfer', categoryId: null, counterAccountId: to, bothSides: true, counterparty: 'WYPŁATA W BANKOMACIE' })
+  const history = [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))]
+  const accounts = createDefaultSettings(AT).settings.accounts
+  const mbank = balance(CASH_START, MBANK_ACCOUNT_ID, zl(10000))
+
+  it('budżet uruchomiony bez salda Gotówki, z jej historią sprzed startu – propozycja: 900,00 zł z 2 operacji', () => {
+    expect(cashStartGaps(accounts, CASH_START, TODAY, history, [mbank])).toEqual([{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: zl(900), count: 2 }])
+  })
+
+  it('nie dotyczy: Gotówka z saldem otwarcia, bez historii sprzed startu (albo razem 0 zł), bez startu, start po dziś', () => {
+    expect(cashStartGaps(accounts, CASH_START, TODAY, history, [mbank, balance(CASH_START, CASH_ACCOUNT_ID, 0)])).toEqual([])
+    expect(cashStartGaps(accounts, CASH_START, TODAY, [atm('2026-10-16', zl(500))], [mbank])).toEqual([])
+    // The start's own day is not before the start (the engine's start counts it after the split).
+    expect(cashStartGaps(accounts, CASH_START, TODAY, [atm(CASH_START, zl(500))], [mbank])).toEqual([])
+    const spent = tx('2026-09-10', -zl(900), { accountId: CASH_ACCOUNT_ID, kind: 'expense' })
+    expect(cashStartGaps(accounts, CASH_START, TODAY, [...history, spent], [mbank])).toEqual([])
+    expect(cashStartGaps(accounts, null, TODAY, history, [mbank])).toEqual([])
+    expect(cashStartGaps(accounts, '2026-10-21', TODAY, history, [mbank])).toEqual([])
+  })
+
+  it('konto gotówkowe zarchiwizowane też (silnik liczy każde konto); konto innego rodzaju bez salda – nie', () => {
+    const OTHER = '01K9W2ACC00000000000000009'
+    const list: Account[] = accounts.map((a) => (a.id === CASH_ACCOUNT_ID ? { ...a, archived: true } : a))
+    const withOther: Account[] = [...list, { id: OTHER, name: 'Stare konto', kind: 'bank', importFormat: null, archived: true }]
+    const out = cashStartGaps(withOther, CASH_START, TODAY, [...history, atm('2026-09-08', zl(300), OTHER)], [mbank])
+    expect(out.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+  })
+
+  it('podgląd skutku: pieniądze startu 10 900 → 10 000 zł, Gotówka 900 → 0 zł, bufor płynności o 900 zł mniej – jak silnik po zapisie salda 0 zł', () => {
+    const s0 = createDefaultSettings(AT).settings
+    const settings: Settings = { ...s0, budget: { start: CASH_START, initial: { shields: 0, hull: 0, goals: {} } } }
+    const months = [monthPlanSchema.parse({ ...base(), month: '2026-10', salary: zl(4000), envelopes: {} })]
+    const run = (balances: Balance[]) => computeFleet({ settings, transactions: history, balances, months, now: '2026-10-20T12:00:00+02:00' })
+    const before = run([mbank])
+    const after = run([mbank, balance(CASH_START, CASH_ACCOUNT_ID, 0)])
+    const lines = cashStartEffect(before, after, [CASH_ACCOUNT_ID])
+    const at = (label: string) => lines.find((l) => l.label === label)
+    expect(at('Pieniądze startu')).toEqual({ label: 'Pieniądze startu', before: zl(10900), after: zl(10000) })
+    expect(at('Gotówka – saldo teraz')).toEqual({ label: 'Gotówka – saldo teraz', before: zl(900), after: 0 })
+    expect(at('Bufor płynności')!.before! - at('Bufor płynności')!.after!).toBe(zl(900))
+    // Nothing else of the cash's: an account without a change is not a line.
+    expect(lines.some((l) => l.label.startsWith('mBank'))).toBe(false)
+  })
+})

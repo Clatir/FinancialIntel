@@ -1,0 +1,200 @@
+// The window's side of the engine's answers of 22.12.2026 (paczka 1.28.0, krok w2): „to nie ta para” (D146) writes the
+// payout's id on the bank's operation – never anything in ICTTJ's folder – and the docking's list and the engine count
+// without the pair at once; „Saldo Gotówki na start: 0 zł” (D143) writes the cash's opening of 0 zł at the start's day and
+// the answer in fi.json, „Zostaw bez zmian” only the answer – each with „Cofnij”, the proposal never back once answered.
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import type { Snapshot } from '@shared/api'
+import { createDefaultSettings } from '@shared/defaults'
+import { EMPTY_ICTJ, type IctjEntry, type IctjSnapshot } from '@shared/ictj'
+import { COLLECTIONS } from '@shared/paths'
+import { balanceSchema, CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Transaction } from '@shared/schema'
+
+const api = {
+  saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
+  saveRecords: vi.fn(async () => []),
+  saveSettings: vi.fn(async (f: unknown) => f),
+  deleteRecord: vi.fn(async () => undefined),
+  deleteRecords: vi.fn(async () => []),
+  historyKeep: vi.fn(async () => undefined)
+}
+vi.stubGlobal('window', { fi: api })
+// The engine's day: 20 October 2026, noon in Warsaw.
+vi.useFakeTimers({ toFake: ['Date'] })
+vi.setSystemTime(new Date('2026-10-20T10:00:00.000Z'))
+afterAll(() => vi.useRealTimers())
+const data = await import('../../src/renderer/store/data')
+const fleet = await import('../../src/renderer/store/fleet')
+const { useIctj } = await import('../../src/renderer/store/ictj')
+const { useUi } = await import('../../src/renderer/store/ui')
+const { deliveriesFor } = await import('../../src/renderer/store/deliveries')
+const { notThePair } = await import('../../src/renderer/features/dock/actions')
+const cash = await import('../../src/renderer/features/bridge/cashStart')
+
+const zl = (v: number) => Math.round(v * 100)
+const AT = '2026-01-01T00:00:00.000Z'
+let seq = 0
+const nextId = () => `01K9W2S00000000000000000${String(++seq).padStart(2, '0')}`
+const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
+const START = '2026-10-01'
+
+type Records = Snapshot['records']
+function open(o: { transactions?: Transaction[]; cashOpening?: boolean } = {}): void {
+  const fi = createDefaultSettings(AT)
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Records
+  const at = <T extends { id: string }>(dir: string, record: T) => ({ record, relPath: `${dir}/${record.id}.json`, readOnly: false })
+  records.balances = [at('balances', balanceSchema.parse({ ...base(), date: START, accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(10000) }))]
+  if (o.cashOpening) records.balances.push(at('balances', balanceSchema.parse({ ...base(), date: START, accountId: CASH_ACCOUNT_ID, kind: 'opening', amount: 0 })))
+  records.months = [at('months', monthPlanSchema.parse({ ...base(), month: '2026-10', salary: zl(4000), envelopes: {} }))]
+  records.transactions = (o.transactions ?? []).map((t) => at('transactions', t))
+  data.applySnapshot({
+    fi: { ...fi, settings: { ...fi.settings, budget: { ...fi.settings.budget, start: START, initial: { shields: 0, hull: 0, goals: {} } } } },
+    records,
+    problems: [],
+    conflicts: [],
+    status: { dataDir: '/dane-w2', available: true, readOnly: false, readOnlyReason: null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null },
+    loadMs: 0
+  })
+  useUi.setState({ toasts: [] })
+}
+const lastToast = () => useUi.getState().toasts.at(-1)
+const undo = () => lastToast()!.action!.run()
+const txNow = (id: string) => data.useData.getState().records.transactions[id]?.record
+
+// ------------------------------------------------------------------ P3
+
+const entry = (date: string, amount: number): IctjEntry => ({ id: nextId(), kind: 'withdrawal', date, amount, pool: 'goals', note: '', updatedAt: null })
+const snapshot = (entries: IctjEntry[]): IctjSnapshot => ({ ...EMPTY_ICTJ, dir: 'C:\\ICTJ', status: 'ok', entries, readAt: '2026-10-20T09:59:00.000Z' })
+const xtb = (date: string, amount: number) => transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount, kind: 'trading', counterparty: 'XTB S.A.' })
+
+describe('P3 (D146): „to nie ta para” w oknie – zapis w operacji, „Cofnij”', () => {
+  it('para „prawie tej kwoty” do podziału: wpis ICTTJ na operacji banku, lista i silnik bez pary od razu; „Cofnij” ją przywraca', () => {
+    const e = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200))
+    open({ transactions: [t] })
+    useIctj.setState({ snap: snapshot([e]) })
+    const list = () => {
+      const s = data.useData.getState()
+      return deliveriesFor(s.records, s.fi!.settings.ictj.skipped, useIctj.getState().snap, START, '2026-10-20', s.fi!.settings.import.coveredTo)
+    }
+    const d = list().find((x) => x.entry?.id === e.id)!
+    expect(d).toMatchObject({ near: true, transaction: { id: t.id } })
+    // The engine counts the pair by the entry's pool (Cele) until a docking – precondition.
+    expect(fleet.fleetNow()!.toDock.count).toBe(1)
+
+    expect(notThePair(d)).toBe(true)
+    expect(txNow(t.id)!.notPairOf).toEqual([e.id])
+    expect(lastToast()).toMatchObject({ kind: 'success', action: { label: 'Cofnij' } })
+    expect(lastToast()!.text).toContain('To nie ta para')
+    expect(list().find((x) => x.entry?.id === e.id)!.transaction).toBeNull()
+    expect(list().find((x) => x.key === `tx:${t.id}`)).toMatchObject({ entry: null, missingEntry: true })
+    expect(fleet.fleetNow()!.toDock.count).toBe(0)
+    // Said again: nothing more written.
+    expect(notThePair(d)).toBe(false)
+
+    undo()
+    expect(txNow(t.id)).not.toHaveProperty('notPairOf')
+    expect(list().find((x) => x.entry?.id === e.id)!.transaction?.id).toBe(t.id)
+    expect(fleet.fleetNow()!.toDock.count).toBe(1)
+  })
+
+  it('tylko para „prawie tej kwoty”: para tej samej kwoty – nic nie zapisane', () => {
+    const e = entry('2026-10-09', zl(1200))
+    const t = xtb('2026-10-12', zl(1200))
+    open({ transactions: [t] })
+    expect(notThePair({ entry: e, transaction: t, near: false })).toBe(false)
+    expect(txNow(t.id)).not.toHaveProperty('notPairOf')
+  })
+
+  it('„Cofnij” po zmianie operacji w międzyczasie – zmiana zostaje, ze słowem', () => {
+    const e = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200))
+    open({ transactions: [t] })
+    expect(notThePair({ entry: e, transaction: t, near: true })).toBe(true)
+    data.updateRecord('transactions', t.id, (r) => ({ ...r, note: 'sprawdzone' }))
+    undo()
+    expect(txNow(t.id)).toMatchObject({ note: 'sprawdzone', notPairOf: [e.id] })
+  })
+})
+
+// ------------------------------------------------------------------ D143
+
+const atm = (date: string, amount: number): Transaction =>
+  transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount: -amount, kind: 'transfer', categoryId: null, counterAccountId: CASH_ACCOUNT_ID, bothSides: true, counterparty: 'WYPŁATA W BANKOMACIE' })
+const offerNow = () => {
+  const s = data.useData.getState()
+  return cash.cashStartOfferOf(s.fi, data.listOf(s.records.transactions), data.listOf(s.records.balances), '2026-10-20')
+}
+const startMoney = () => fleet.fleetNow()!.log.find((e) => e.kind === 'start')!.amount
+const cashOpening = () => data.listOf(data.useData.getState().records.balances).find((b) => b.accountId === CASH_ACCOUNT_ID && b.kind === 'opening')
+
+describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podglądem i „Cofnij”', () => {
+  it('propozycja tylko, gdy dotyczy: z historią Gotówki sprzed startu – tak; z saldem Gotówki – nie', () => {
+    open({ transactions: [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))] })
+    const offer = offerNow()!
+    expect(offer).toEqual({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: zl(900), count: 2 }] })
+    expect(cash.cashStartLabel(offer.gaps)).toBe('Saldo Gotówki na start: 0 zł')
+    expect(cash.cashStartText(offer)).toBe('Gotówka nie ma salda na start – do pieniędzy startu (01.10.2026) liczy się jej historia sprzed startu: +900,00 zł.')
+    open({ transactions: [atm('2026-08-03', zl(500))], cashOpening: true })
+    expect(offerNow()).toBeNull()
+  })
+
+  it('podgląd skutku przed zapisem: pieniądze startu i saldo Gotówki – liczby, które da zapis', () => {
+    open({ transactions: [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))] })
+    const lines = cash.cashStartPreview(offerNow()!)!
+    expect(lines.find((l) => l.label === 'Pieniądze startu')).toEqual({ label: 'Pieniądze startu', before: zl(10900), after: zl(10000) })
+    expect(lines.find((l) => l.label === 'Gotówka – saldo teraz')).toEqual({ label: 'Gotówka – saldo teraz', before: zl(900), after: 0 })
+    // Nothing written by the preview.
+    expect(cashOpening()).toBeUndefined()
+    expect(startMoney()).toBe(zl(10900))
+  })
+
+  it('„Ustaw 0 zł”: saldo otwarcia Gotówki 0 zł na dzień startu i odpowiedź w fi.json – silnik liczy start bez historii Gotówki; „Cofnij” przywraca propozycję', () => {
+    open({ transactions: [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))] })
+    expect(startMoney()).toBe(zl(10900))
+    expect(cash.takeCashStart(offerNow()!)).toBe(true)
+    expect(cashOpening()).toMatchObject({ date: START, amount: 0, kind: 'opening' })
+    expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('set')
+    expect(startMoney()).toBe(zl(10000))
+    expect(offerNow()).toBeNull()
+    expect(lastToast()!.text).toContain('Saldo Gotówki na start: 0 zł – ustawione')
+
+    undo()
+    expect(cashOpening()).toBeUndefined()
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+    expect(startMoney()).toBe(zl(10900))
+    expect(offerNow()).not.toBeNull()
+  })
+
+  it('„Zostaw bez zmian” (i „×”): tylko odpowiedź – liczby bez zmian, propozycja nie wraca; „Cofnij” ją przywraca', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    expect(cash.keepCashStart()).toBe(true)
+    expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('kept')
+    expect(cashOpening()).toBeUndefined()
+    expect(startMoney()).toBe(zl(10500))
+    expect(offerNow()).toBeNull()
+    // Answered once – never asked again (another answer refused too).
+    expect(cash.keepCashStart()).toBe(false)
+    undo()
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+    expect(offerNow()).not.toBeNull()
+  })
+
+  it('propozycja sprzed chwili, a saldo Gotówki ustawione w międzyczasie (inny komputer, Ustawienia) – nic nie zapisane', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    const offer = offerNow()!
+    data.addRecord('balances', balanceSchema.parse({ ...base(), date: START, accountId: CASH_ACCOUNT_ID, kind: 'opening', amount: zl(80) }))
+    expect(cash.takeCashStart(offer)).toBe(false)
+    expect(data.listOf(data.useData.getState().records.balances).filter((b) => b.accountId === CASH_ACCOUNT_ID).map((b) => b.amount)).toEqual([zl(80)])
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+  })
+
+  it('„Cofnij” po zmianie salda Gotówki w Ustawieniach – saldo i odpowiedź zostają', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    expect(cash.takeCashStart(offerNow()!)).toBe(true)
+    const id = cashOpening()!.id
+    data.updateRecord('balances', id, (b) => ({ ...b, amount: zl(150) }))
+    undo()
+    expect(cashOpening()).toMatchObject({ id, amount: zl(150) })
+    expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('set')
+  })
+})

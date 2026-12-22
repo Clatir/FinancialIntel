@@ -374,6 +374,7 @@ const LABELS: Record<string, string> = {
   remind: 'Przypomnienie (dni przed)',
   done: 'Wykonane',
   notMatched: 'Operacje „to nie to”',
+  notPairOf: 'Wpisy ICTTJ „to nie ta para”',
   ictj: 'Cel z ICTTJ',
   'settings.layers.shieldSalaries': 'Warstwy budżetu – bufor płynności (pensje)',
   'settings.layers.hullMonths': 'Warstwy budżetu – fundusz awaryjny (miesiące)',
@@ -385,6 +386,7 @@ const LABELS: Record<string, string> = {
   'settings.orders.firewall': 'Limity i ostrzeżenia – firewall',
   'settings.budget.start': 'Start budżetu – dzień',
   'settings.budget.initial': 'Start budżetu – podział',
+  'settings.budget.cashStart': 'Start budżetu – propozycja „Saldo Gotówki na start: 0 zł”',
   'settings.game': 'Gra',
   'settings.game.start': 'Gra – start',
   'settings.game.promoteDays': 'Gra – dni do awansu',
@@ -632,7 +634,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   impulse: { plan: 'plan', impulse: 'impuls' },
   direction: { in: 'wpływ', out: 'wydatek', given: 'pożyczona komuś', taken: 'pożyczona od kogoś' },
   envelope: { daily: 'codzienna', planned: 'planowana' },
-  pool: lowerAll(ICTJ_POOL_LABEL)
+  pool: lowerAll(ICTJ_POOL_LABEL),
+  'settings.budget.cashStart': { set: 'ustawione 0 zł', kept: 'zostawione bez zmian' }
 }
 
 function valueLabel(path: Path | undefined, v: string): string | undefined {

@@ -31,6 +31,7 @@ import { IncomePanel } from '../month/IncomePanel'
 import { topUpHull } from '../month/actions'
 import { startWizard } from '../wizard/state'
 import { DockPanel } from '../dock/DockPanel'
+import { CashStartOffer } from './CashStartOffer'
 import { openDocking, useDeliveries } from '../dock/state'
 import { useCargoDays, useCargoPlanned, useCargoStatuses, useCargoWatch } from '../cargo/status'
 import { openSensor } from '../sensors/open'
@@ -502,6 +503,8 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
   if (single)
     return (
       <div className="flex min-w-0 flex-col" data-testid="bridge-panels">
+        {/* A one-time proposal of the budget's start (D143): over the panels, on the phone too. */}
+        <CashStartOffer />
         {fleet.started && <div className="px-4 pb-4">{strip}</div>}
         {monthBar}
         {envelopesPanel}
@@ -517,6 +520,7 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
     )
   return (
     <div className="flex min-w-0 flex-col gap-6 px-0">
+      <CashStartOffer />
       {fleet.started && <div className="px-8">{strip}</div>}
       <Columns id="bridge" tracks={['minmax(0,2fr)', 'minmax(0,1fr)']} className="grid items-start">
         <div className="flex min-w-0 flex-col">
