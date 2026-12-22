@@ -7,7 +7,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 ## Teraz
 
-- **Wersja:** w toku **1.28.0** („Odpowiedzi 22.12”) na gałęzi `claude/paczka-odpowiedzi-fi` (sesja pomocnicza
+- **Wersja:** gotowa **1.28.0** („Odpowiedzi 22.12”) na gałęzi `claude/paczka-odpowiedzi-fi` (sesja pomocnicza
   orkiestratora; PR, scalenie i wydanie – orkiestrator). 1.27.1 scalona PR #100.
 - **Następne numery:** D151, T985 (pula paczki T952–T984; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
@@ -70,6 +70,32 @@ decyzje klasy (b)/(c).
 Miejsca styku: w3 (`notify.ts`) i w5 (Ustawienia → Powiadomienia); w4 i w5 (`src/main/index.ts` – ostrzeżenie o kopiach);
 w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
 
+### Wpis 1.28.0
+- **Zakres:** wszystko z D138–D149 zrobione: DOM-1…5 i P1 (w1), P2, P3, P4, D143 (w2), IMR-1…3, IMP-1, IMP-2, TEL-1,
+  POW-1 (w3), synchronizacja D148 (w4), odbiór maszynowy D149 (w5). Testy z `tests/audyt/[A-Z]*` przeniesione jako zwykłe
+  `it` (audyt bez obszarów). Decyzje według profilu D151–D160 („Do przejrzenia”; D151, D154 – jawna odpowiedź), T952–T984.
+  `.claude/rules/silnik.md` przy limicie – rozliczenia z domownikami wydzielone do `silnik-domownicy.md`.
+- **iPhone:** zmiany w kodzie web telefonu (silnik, propozycja salda Gotówki, lustro `.history`, wieczór, wykresy);
+  część natywna (Capacitor) bez zmian.
+- **Testy (Linux, Node 22.24):** typecheck, `npm test` 400 plików / 3909 zielonych (3 pominięte), build, E2E komputera
+  195/197 → 2 czerwone przez D142 (`eveningTime '00:00'`) poprawione (`eveningDueNow`, 4/4 + `system.spec` 10/10 po
+  podbiciu wersji; gałąź nocna 00:00–04:59 sprawdzona tylko testami jednostkowymi), E2E telefonu 68 + 11 pominiętych,
+  `typecheck:audyt`, `test:wyrocznia` (46/46), `check-context` – zielone. Lint – w projekcie brak skryptu.
+- **Przegląd:** w3 R1 xhigh: important 3, poprawione 3; R2: important 2, poprawione 2; R3: 0 · w4 R1 xhigh: important 1,
+  poprawione 1; R2: 0 · w1 R1 max: important 1, nit 3 – poprawione 3, na później 1; R2 max (w1+w2): important 3,
+  pre_existing 1, nit 2 – poprawione 5, do przejrzenia 1 (D151); R3 max w1: important 1, pre_existing 1, nit 1 –
+  poprawione 2, na później 1 · w2 R1 max: important 2, nit 2, poprawione 4; R3 max w2: important 1, nit 2, poprawione 3 ·
+  w5 R1 high: important 4, poprawione 4; R2: important 2, poprawione 2; R3: important 1, poprawione (sesja główna, z testem).
+  Poprawki po R3 bez 4. rundy – z testami.
+- **Czas:** ok. 4,5 h (wykonawcy równolegle; najdłużej w1 i w2 – ok. 55 min + trzy rundy poprawek).
+- **Uwagi na później:** „Spłać” na jawnej zaliczce w przelewie wskazującym saldo innej osoby – pieniądze czekają
+  (dopasowanie po osobie jak `moreSureCovers`); `freeAdvance` w `repayments.ts:356` zawyża dostępne pieniądze operacji
+  z rezerwacją i czekającymi pieniędzmi (pre_existing); wyrocznia `tests/audyt/wyrocznia/lib/silnik.mjs` nie zna D138,
+  D144; TEL-1 – plik usunięcia, którego OneDrive nie oddał, nieznany telefonowi do ponowienia; panel < 1200 px przy
+  1024×768 zasłania też część paska zaznaczonych; strażnik `s === store` w `main` (kopie) bez testu; laboratorium
+  `tests/audyt/dw-10`, `dw-18`, `ry-3`, `ry-5` z dawną godziną wieczoru; commity wykonawcy w5 mają stopkę Sonnet,
+  tytuł jednego commita w4 bez polskich znaków (bez force-push).
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
@@ -104,4 +130,4 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ✅ PR #81 |
 | **1.27.0** | Paczka autonomiczna: zależności, testy własności, dryf, silnik, odbiór maszynowy + poprawki (T843–T911) | Opus 5.5 + wykonawcy Opus / Sonnet | high / xhigh | 2 h | 1.27.0 | – | ✅ PR #99 |
 | **1.27.1** | Naprawy po przeglądzie poprawności – grupy 1, 2, 3, 6 (T912–T951, D132–D137) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | high / max | 3 h | 1.27.1 | – | ✅ gałąź `claude/naprawy-przegladu-fi` (PR – orkiestrator) |
-| **1.28.0** | Odpowiedzi 22.12: grupy 4–5 przeglądu, silnik drobne, synchronizacja, odbiór maszynowy (D138–D149, T952–T984) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | max / xhigh / high | 3 h | 1.28.0 | – | w toku |
+| **1.28.0** | Odpowiedzi 22.12: grupy 4–5 przeglądu, silnik drobne, synchronizacja, odbiór maszynowy (D138–D149, T952–T984) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | max / xhigh / high | 3 h | 1.28.0 | – | ✅ gałąź `claude/paczka-odpowiedzi-fi` (PR – orkiestrator) |
