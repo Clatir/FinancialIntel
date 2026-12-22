@@ -43,6 +43,7 @@ vi.stubGlobal('window', { fi: api })
 const data = await import('../../src/renderer/store/data')
 const fleet = await import('../../src/renderer/store/fleet')
 const wizard = await import('../../src/renderer/features/wizard/state')
+const cashStart = await import('../../src/renderer/features/bridge/cashStart')
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -146,5 +147,22 @@ describe('WAR-2: „Uruchom budżet” w oknie zapisuje saldo 0 zł pustej Gotó
     expect(state.started).toBe(true)
     expect(state.total).toBe(shown)
     expect(state.accounts.find((a) => a.id === CASH_ACCOUNT_ID)?.balance).toBe(0)
+  })
+
+  it('D143: start zapisuje w fi.json – tym samym zapisem co dzień startu – że saldo Gotówki ustawił kreator; propozycja „Saldo Gotówki na start: 0 zł” nigdy się nie pokaże, także zanim saldo Gotówki ze startu przyjdzie', async () => {
+    const balances = { [MBANK_ACCOUNT_ID]: zl(10000), [XTB_WALLET_ACCOUNT_ID]: 0 }
+    wizard.patchWizard({ balances, salary: zl(5000), step: 6 })
+    expect(await wizard.finishWizard({ salary: zl(5000), hull: 0, goals: {}, tanks: {}, envelopes: {} })).toBe(true)
+    const written = api.saveSettings.mock.calls.map(([f]) => (f as { settings: Settings }).settings.budget).find((b) => b.start === now)
+    expect(written).toMatchObject({ start: now, cashStart: 'wizard' })
+    const s = data.useData.getState()
+    expect(s.fi!.settings.budget.cashStart).toBe('wizard')
+    // Another device: fi.json with the start came, the start's opening of the cash not yet – a day later, still nothing.
+    const without = data.listOf(s.records.balances).filter((b) => b.accountId !== CASH_ACCOUNT_ID)
+    const txs = data.listOf(s.records.transactions)
+    expect(cashStart.cashStartOfferOf(s.fi, txs, without, addDays(now, 1))).toBeNull()
+    // Without the mark (a start of 1.27.1) the gap would be proposed – the mark is what keeps it away.
+    const { cashStart: _mark, ...budget } = s.fi!.settings.budget
+    expect(cashStart.cashStartOfferOf({ ...s.fi!, settings: { ...s.fi!.settings, budget } }, txs, without, addDays(now, 1))).toMatchObject({ start: now, gaps: [{ accountId: CASH_ACCOUNT_ID, before: zl(900) }] })
   })
 })

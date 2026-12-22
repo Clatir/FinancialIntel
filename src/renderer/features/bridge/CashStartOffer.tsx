@@ -11,7 +11,7 @@ import { cx } from '../../components/ui'
 import { IconWarn } from '../../components/icons'
 import { useEngineParts } from '../../store/fleet'
 import { useTapOnce } from '../../lib/useTapGuard'
-import { cashStartBalance, cashStartPreview, cashStartText, cashStartTheir, cashStartWhose, keepCashStart, previewAmount, takeCashStart, useCashStartOffer, type CashStartOffer as Offer } from './cashStart'
+import { cashStartBalance, cashStartPreview, cashStartText, cashStartTheir, cashStartWithout, keepCashStart, previewAmount, takeCashStart, useCashStartOffer, type CashStartOffer as Offer } from './cashStart'
 import { plDate } from '../../lib/format'
 import { plnText } from '../../components/fields'
 import { countLabel } from '@shared/format'
@@ -79,7 +79,7 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
     >
       <div className="flex flex-col gap-3 text-[13px]">
         <p className="text-fg">
-          Kreator startu bierze puste saldo za 0 zł, ale ten budżet wystartował bez zapisanego salda {cashStartWhose(offer.gaps)} – dlatego do pieniędzy startu ({plDate(offer.start)}) liczy się{' '}
+          Kreator startu bierze puste saldo za 0 zł, ale ten budżet wystartował {cashStartWithout(offer.gaps)} – dlatego do pieniędzy startu ({plDate(offer.start)}) liczy się{' '}
           {cashStartTheir(offer.gaps)} historia sprzed startu: {countLabel(count, 'operacja', 'operacje', 'operacji')}, razem {plnText(before)} zł (np. wypłaty z bankomatu zapisane jako przelew własny).
         </p>
         <section className="flex flex-col gap-1" data-testid="cash-start-preview">

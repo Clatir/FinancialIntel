@@ -635,7 +635,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   direction: { in: 'wpływ', out: 'wydatek', given: 'pożyczona komuś', taken: 'pożyczona od kogoś' },
   envelope: { daily: 'codzienna', planned: 'planowana' },
   pool: lowerAll(ICTJ_POOL_LABEL),
-  'settings.budget.cashStart': { set: 'ustawione 0 zł', kept: 'zostawione bez zmian' }
+  'settings.budget.cashStart': { set: 'ustawione 0 zł', kept: 'zostawione bez zmian', wizard: 'ustawione przez kreator startu' }
 }
 
 function valueLabel(path: Path | undefined, v: string): string | undefined {
