@@ -692,3 +692,71 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T842** (17.12.2026) E2E `phone-6a.spec.ts` „Kiedy wydajesz”: komórka pokazuje operacje od największej, a w fiksturze
   Allegro (180 zł, 16:20, trzy dni wstecz) remisuje z Biedronką w poniedziałek, gdy test idzie w czwartek – test sprawdza,
   że Biedronka jest na liście, nie że jest pierwsza (padał w czwartki; kod aplikacji bez zmian).
+
+### Paczka autonomiczna 21–22.12.2026 (1.27.0): zależności, testy własności, dryf, silnik, odbiór maszynowy
+- **T843** (21.12.2026, zależności – `docs/zaleznosci-raport.md`) Vite 8: minifikacja JS `minify: 'oxc'` (domyślna) w obu
+  buildach zamiast `'esbuild'` (nie jest już zależnością Vite); CSS – domyślny Lightning CSS.
+- **T844** Vite 8 wymaga electron-vite 6; `@vitejs/plugin-react` zostaje 5.2 (6.x – Oxc zamiast Babel – osobna decyzja).
+- **T845** TypeScript 7 przyjęty: `typecheck` bez zmian w kodzie i tsconfig; projekt nie używa API JS TypeScriptu.
+- **T846** `safeStorage` synchroniczne zostaje w Electronie 45 (przestarzałe, działa); przejście na `*Async` – warunek
+  Electronu 46.
+- **T847** Capacitor 8.7.1 (core, cli, ios) i najnowsze wtyczki 8.x, przypięte dokładnie; `Package.swift` przez
+  `npx cap sync ios`.
+- **T848** `@types/node` zostaje 22.x (najniższy Node CI 22.12); wyżej – razem z decyzją o minimalnym Node.
+- **T849** E2E telefonu z własnym `viewport` innym niż urządzenie podaje też `screen` (Playwright ≥ 1.66).
+- **T850** (21.12.2026, niestabilne testy – `docs/wlasnosci-niestabilne-raport.md`) Test na udawanym zegarze czeka tylko na
+  rzeczy na tym zegarze: `crypto.subtle.digest` w `phone.test.ts` podstawiony przez `digestAtOnce` (SHA-256 z `node:crypto`
+  przez `process.getBuiltinModule`); kod aplikacji bez zmian.
+- **T851** `FI_ICTJ_INSTALLED` (ścieżka programu albo `none`): `findIctjExe` nie pyta wtedy `%LOCALAPPDATA%` ani rejestru;
+  `launch()` w E2E daje `none`; pusta wartość = pytanie komputera (laboratorium audytu `''`, DO.25).
+- **T852** E2E bez ponawiania akcji w pętli „aż zadziała”: najpierw stan, w którym akcja ma sens (`settledBox`), potem
+  jedna akcja i oczekiwanie na skutek.
+- **T853** Testy własności: fast-check 5.0.1 (przypięty, devDependency), `tests/unit/wlasnosci/*.test.ts`, `numRuns` ≤ 200
+  (katalog < 10 s), losowe ziarno, zawsze `await fc.assert`; błąd silnika – kontrprzykład jako `it.fails` z
+  `// bug W-<x><n>` i filtr w własności do poprawki.
+- **T870** (21.12.2026, dryf z ICTTJ i RD – `docs/dryf/naprawy.md`) Odczyt z ponawianiem błędów plików w chmurze
+  (`READ_RETRYABLE`: UNKNOWN, EIO, ETIMEDOUT, ECANCELED, EAGAIN i kody blokady); znany plik, którego `stat` pada inaczej niż
+  ENOENT / ENOTDIR, zostaje w pamięci, jak był; skan folderu – kody chmury jedna próba (`folder-danych.md`); decyzja
+  w konflikcie czeka, gdy którejś strony nie da się sprawdzić.
+- **T871** Błąd odczytu przy ZIP z nazwą pliku (`unreadableFile`, `unreadableFileOf`); `zipFolder` próbuje drugi raz po
+  1,5 s; EPERM znaczy „zniknął” tylko przy ENOENT z `lstat`.
+- **T872** Magazyn czyta tylko pliki `.json` z katalogów kolekcji i korzenia (`isStoreFile` – `listDataFiles`, `loadFile`).
+- **T873** „Zachowaj tę wersję” przy oryginale nie wyrzuca do Kosza kopii zapisanej nowszą wersją (`keepOriginalRefusal`,
+  `@shared/conflicts` – okno i main); uszkodzona kopia może iść do Kosza.
+- **T874** Autostart na Windows: `getLoginItemSettings` ze ścieżką w cudzysłowie (`loginReadPath`), `setLoginItemSettings`
+  z gołą; `samePath` bez cudzysłowów; scenariusz Windows CI tylko przy `CI`, sprząta wpis Run.
+- **T875** Rotacja kopii nigdy nie psuje kopii: każdy stary ZIP osobno z `withRetry`, błędy w `rotateErrors`, log w `index.ts`.
+- **T876** BOM zdejmuje jeden helper `stripBom` (`@shared/json`) – config.json, `records.ts`, `ictj.ts`; config.json będący
+  tablicą JSON jest uszkodzony.
+- **T877** Odzysk z `.config.json.tmp-*` przy braku albo uszkodzeniu config.json (najnowszy czytelny, zapisany od razu);
+  sieroty usuwane po odczycie w kolejce zapisów, tylko instancja główna, nigdy przy `loadFailed`.
+- **T878** `ConfigStore.flush()` wykonuje najpierw zaległy zapis z ponowienia; `window-all-closed` po `closeStore` czeka
+  `Promise.race([config.flush(), 3 s])`.
+- **T879** Plik `unreadable` nie jest błędem: baner, licznik „Synchronizacja” i Powiadomienia liczą błędy przez
+  `fileErrorCount`; czekające pliki – osobny baner (D125).
+- **T880** `NumberField`: wyjście z pola i Enter przez jedno `leave()`; flaga `handled` chroni przed drugim komunikatem.
+- **T881** Menu „Układ”: `max-h-[calc(100vh-160px)]` i `shrink-0` dzieci – lista nie zapada się w niskim oknie.
+- **T882** `diffRecords`: te same id w innej kolejności to zmiana całej tablicy (`commonOrder`, RD 5e9f8b2f).
+- **T883** Źródło AltStore: .ipa czytane raz – `size` i `sha256` z tych samych bajtów; opis zapasowy; skrypt samodzielny
+  CLI (test na plikach tymczasowych).
+- **T884** `graphErrorText` z RD (bez `UPLOAD_TIMEOUT`, z `noDownloadUrl`), teksty w trzeciej osobie, przy 403 „folder”;
+  `Retry-After` także jako data HTTP (D126).
+- **T885** `checkCaseClash` w `checkTree`; test na prawdziwym drzewie pomijany na systemie plików bez rozróżniania wielkości liter.
+- **T886** `merge3` ze znaną bazą: kolejność wspólnych id bierze strona, która jako jedyna ją zmieniła (`mineOrders`);
+  obie różnie albo brak bazy – `theirs`, kolejność nigdy nie jest konfliktem; „Wersje mają tę samą treść.” tylko przy
+  pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
+- **T890** (22.12.2026, silnik po testach własności – `docs/silnik-poprawki-raport.md`) Remis salda otwarcia konta (dzień
+  i `updatedAt`) i potwierdzenia salda (dzień i `createdAt`) rozstrzyga wyższe id, nigdy kolejność plików (W-F1); jedna
+  reguła `openingOf` / `openingsOf`, także krzywa majątku (`intel.ts` `balancesAt`).
+- **T891** Alarmy „korekta salda” w porządku operacji silnika (`sortedOps`), nie listy (W-F2, E1-1).
+- **T892** Zwrot w drodze (T289): z wpływów równie bliskich kwocie najpierw ten, którego nie weźmie żaden później czekający
+  zakup, potem wcześniejszy dzień, potem niższe id (W-H2); poza remisem bez zmian.
+- **T893** Dostawa „sprzed startu” z parą niesie flagi pary (`near`, `mismatch`, `walletTyped`; B22, B69), stan zostaje
+  „sprzed startu” (B19); lista „Pominięte i sprzed startu” pokazuje „inna kwota” z kwotą i dniem operacji banku (W-H3).
+- **T894** Rezerwa wpłaty dla wskazanego przyszłego zakupu (D94) w trybie jawnym (D91): budżet = wpłata − zarezerwowane −
+  `min(przypisane, ma oddać)` – ponad dług przypisują pieniądze czekające na przypisanie (W-H1).
+- **T895** Zdarzenia „konto dołącza” jednego dnia w kolejności id konta (klucz `0a <id>` w `computeFleet`, W-F3).
+- **T896** Testy własności planu spłaty: dokładność groszy tylko dla wejść w `Number.MAX_SAFE_INTEGER / 8` (`arbInput`);
+  skrajne wejście (`arbAnyInput`) – liczby skończone, ≤ 600 miesięcy (pytanie P2).
+- **T897** Pary dokowania: przy tej samej odległości starsza operacja, przy tej samej chwili (wiersze jednego importu) –
+  niższe id, w porównaniu par dokładnych i „prawie tej kwoty” (W-H4); generator testu z `oneImport`.

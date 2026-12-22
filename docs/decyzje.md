@@ -604,3 +604,20 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   danych ICTTJ leży na OneDrive, na tym samym koncie co folder FI (`Trading/Journal` – drugi poziom od głównego folderu,
   w zasięgu wyszukiwania telefonu); założenie D109 jest faktem. Sprawdzenie na iPhonie z prawdziwym OneDrive (Z-2, Q14)
   zostaje.
+- **D123** (21.12.2026, wg profilu R1 – wyjątek „ochrona danych” (FI D112 Q3, RD D72) i R4 (FI `copyDiscardable`
+  w `discardCopy`, ICTTJ bb2befa) – do przejrzenia) Przy kopii konfliktu zapisanej nowszą wersją aplikacji „Zachowaj tę
+  wersję” przy oryginale jest nieaktywny z podpowiedzią „Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację,
+  żeby o niej zdecydować.”; tę samą podpowiedź ma nieaktywny przycisk samej kopii, gdy ta wersja jej nie odczyta.
+  Zbiorcze „Zaakceptuj nowsze” na takim konflikcie kończy się tym zdaniem.
+- **D124** (21.12.2026, wg profilu R5 (FI D117, RD D561) i FI-1 – do przejrzenia) Teksty źródła AltStore bez metafor gry:
+  podtytuł „Osobisty budżet – na telefonie”, opis „Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele,
+  Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.”
+- **D125** (21.12.2026, wg profilu R8 (RD D946, ICTTJ KC28 / 41900ac) i R9 (RD D243, FI D77) – do przejrzenia) Pliki
+  chwilowo nieczytelne (OneDrive jeszcze pobiera) nie są „Plikami z błędami”: osobny łagodny baner „Pliki czekają na
+  pobranie z OneDrive: N.” z przyciskiem „Pokaż” do Synchronizacji; licznik „Synchronizacja” i Powiadomienia liczą tylko
+  prawdziwe błędy.
+- **D126** (21.12.2026, wg profilu R10 (RD D695, FI D84 C7) – do przejrzenia) Komunikaty podają prawdziwą przyczynę: błąd
+  kopii / eksportu ZIP z nazwą nieczytelnego pliku („…(OneDrive jeszcze go nie pobrał?) – plik ZIP nie powstał. Spróbuj
+  ponownie za chwilę.”); powiadomienie o niepowstających kopiach i Ustawienia → Kopie mówią wtedy o pliku, nie o folderze
+  kopii; błędy OneDrive na telefonie po polsku według statusu (507, 403, 423…), angielski tekst Microsoft Graph tylko
+  w konsoli.
