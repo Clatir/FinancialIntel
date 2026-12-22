@@ -26,6 +26,12 @@ export interface LaunchItem {
   enabled?: boolean
 }
 
+/**
+ * The name of the entry in Windows' Run key: one per kind of the app, the same in every version (B52). The installer's
+ * uninstall removes the installed app's one (`resources/installer.nsh`, SY.24).
+ */
+export const loginItemName = (portable: boolean): string => (portable ? 'Financial Intel (portable)' : 'Financial Intel')
+
 // adapted from RD src/main/autostart.ts @ cee1937e (readPath)
 /**
  * The exe as `app.getLoginItemSettings({ path })` must be asked for it on Windows: in quotes. Electron reads that `path`

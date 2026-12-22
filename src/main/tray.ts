@@ -7,7 +7,7 @@
  */
 import { Menu, Notification, Tray, app, nativeImage } from 'electron'
 import type { TrayPrefs } from '@shared/api'
-import { loginEntryDisabled, loginEntryOf, loginItemWrites, loginReadPath } from './loginItem'
+import { loginEntryDisabled, loginEntryOf, loginItemName, loginItemWrites, loginReadPath } from './loginItem'
 import icon from '../../resources/icon.png?asset'
 
 /** Argument of the login start: the window stays hidden (in the tray). */
@@ -101,9 +101,6 @@ export class AppTray {
     }).show()
   }
 }
-
-/** The name of the entry in Windows' Run key: one per kind of the app, the same in every version (B52). */
-export const loginItemName = (portable: boolean): string => (portable ? 'Financial Intel (portable)' : 'Financial Intel')
 
 /**
  * This copy's start with the system as the system has it now (`loginEntryOf`; null = not known – not packaged, a test

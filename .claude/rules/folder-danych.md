@@ -115,6 +115,13 @@ paths:
   (`loginReadPath`) – gołą ze spacją Electron ucina i `launchItems` wraca puste; `setLoginItemSettings` dostaje gołą.
 - Odświeżanie: `RefreshQueue` (jedno naraz, zaległe łączone), watcher + `pollMs`; nieczytelny plik → `readError` i
   ponowny odczyt.
+- **Powiadomienia procesu głównego (SY.16, T900–T901):** własne (kopie, „Aktualizacja czeka”) tylko przez `appNotify` –
+  w ciszy nocnej z `fi.json` (`settings.orders.quietHours`, bez folderu 23:00–05:00) czekają, jedno na `tag` (najnowsze),
+  i przychodzą przy pierwszym sprawdzeniu po niej (co minutę, gdy coś czeka, i na `powerMonitor` 'resume'); decyzja czysta
+  `releaseNotices` (`shared/systemNotice.ts`). `systemNotify` wprost tylko kanał `notify` okna (okno samo szanuje ciszę –
+  `dueNotices`) i zaległe po ciszy; „Kopie zapasowe nie powstają” w ciszy nie ustawia `backupNoticeDay` – powie je
+  następne sprawdzenie kopii po niej (z wiekiem z tej chwili; kopia zrobiona w nocy – nic). Tytuł i treść ucinane między
+  słowami z „…” (`clipText`, 120 / 500 znaków). Pilnuje `tests/unit/sy16-system-notice.test.ts`.
 - OneDrive „tylko online”: `threadpool.ts` importowany pierwszy w `index.ts` (`UV_THREADPOOL_SIZE` 32),
   `READ_CONCURRENCY` 24; postęp otwarcia z „Przerwij” (`ReadTracker`).
 - Plik w chmurze (dryf 21.12.2026, ICTTJ K2, T870): skan folderu (`loadFile(rel, true)` w `scanAll`, `rescanAll`,
