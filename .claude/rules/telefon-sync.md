@@ -139,7 +139,7 @@ paths:
   magazynu; otwarcie czeka na zapisy bez magazynu (`bare`); `close()` czeka na otwarcie, które nic nie zostawia (`closes`; TEL-2).
   Nieudane otwarcie: `loadCurrent` → `{ ok: false }` (`openFailure`); pliki po nim budzą okno dopiero po udanym przebiegu
   harmonogramu (`pulled`, nigdy w pierwszej kopii; `close()` zeruje); „Telefon” otwiera się i wtedy (TEL-3). Pull: przeniesienia
-  po źródle (pliku wygrywa z folderem), usunięcie pozycji idzie za przeniesieniem folderu, plik spod usuniętego folderu – nie (TSY-1).
+  po źródle (pliku wygrywa; z folderów najgłębszy), usunięcia idą za nimi, chyba że folder wyniósł plik z usuwanego (TSY-1).
 
 ## Dane między urządzeniami (1.24.2, T637–T641)
 

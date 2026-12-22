@@ -95,3 +95,21 @@ it('TSY-1: plik w folderze przeniesionym z folderu usuniętego w tej samej delci
   expect(local(`transactions/2027/B/${name}`)).not.toBeNull()
   expect(local(`transactions/2026/B/${name}`)).toBeNull()
 })
+
+it('TSY-1: plik z podfolderu usuniętego w tej samej delcie co zmiana nazwy jego przodka znika też z telefonu', async () => {
+  const { drive, engine, t, local } = await setup()
+  const name = `2026-03-16_${t.id}.json`
+  drive.put(`${FOLDER}/transactions/2026/D/${name}`, serializeRecord('transactions', t))
+  drive.remove(`${FOLDER}/${recordRelPath('transactions', t)}`)
+  await engine.pull()
+  expect(local(`transactions/2026/D/${name}`)).not.toBeNull()
+
+  // In one interval: the year's folder renamed, then its subfolder D removed (OneDrive reports only the folder's removal).
+  drive.rename(`${FOLDER}/transactions/2026`, `${FOLDER}/transactions/2026-stare`)
+  drive.remove(`${FOLDER}/transactions/2026-stare/D`)
+  expect(drive.files(FOLDER).filter((p) => p.includes(t.id))).toEqual([])
+
+  await engine.pull()
+  expect(local(`transactions/2026/D/${name}`)).toBeNull()
+  expect(local(`transactions/2026-stare/D/${name}`)).toBeNull()
+})
