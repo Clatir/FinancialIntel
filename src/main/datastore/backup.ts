@@ -60,8 +60,22 @@ async function list(dir: string, kind: BackupInfo['kind']): Promise<Array<{ name
   return out.sort((a, b) => (a.name < b.name ? 1 : -1))
 }
 
-async function rotate(dir: string, kind: BackupInfo['kind'], keep: number): Promise<void> {
-  for (const old of (await list(dir, kind)).slice(keep)) await fs.rm(old.path, { force: true })
+// adapted from ICTTJ src/main/datastore/backup.ts @ d0ce151 (rotate; b4f0356, 8a67834 – a failed rotation is no failed backup)
+/**
+ * Removes the backups beyond `keep`, each on its own and with the retries over a lock (OneDrive syncing an old ZIP, an
+ * antivirus – EBUSY / EPERM): one that cannot go never stops the rest, and never fails the backup just made – it waits
+ * for the next rotation. Returns the errors (the caller logs them); never throws.
+ */
+async function rotate(dir: string, kind: BackupInfo['kind'], keep: number): Promise<unknown[]> {
+  const errors: unknown[] = []
+  for (const old of (await list(dir, kind)).slice(keep)) {
+    try {
+      await withRetry(() => fs.rm(old.path, { force: true }))
+    } catch (e) {
+      errors.push(e)
+    }
+  }
+  return errors
 }
 
 /** A copy of a backup under another name, atomically. */
@@ -82,9 +96,10 @@ const weekOf = (day: DateTime): string => `${day.toFormat("kkkk-'W'WW")}.zip`
  * The daily backup (D31): a ZIP of the data (`isDataFile`) once a day – at the start and, while the app lives in the
  * tray, in the background (F2) –, the last 14 kept; and once an ISO week its copy in `weekly/`, the last 8 (D84 C4).
  * The first time the weekly copies come from the daily ones already there (the newest of each week), so the switch from
- * 30 daily ones loses no week. Returns the new daily file, or null when today's exists already.
+ * 30 daily ones loses no week. Returns the new daily file, or null when today's exists already. Old ZIPs that could not
+ * be removed go to `rotateErrors` (the caller logs them): the backup stands, and the weekly rotation runs all the same.
  */
-export async function runBackups(source: DataSource, backupsDir: string, now = new Date()): Promise<string | null> {
+export async function runBackups(source: DataSource, backupsDir: string, now = new Date(), rotateErrors: unknown[] = []): Promise<string | null> {
   const day = DateTime.fromJSDate(now)
   const dailyDir = join(backupsDir, 'daily')
   const weeklyDir = join(backupsDir, 'weekly')
@@ -114,28 +129,31 @@ export async function runBackups(source: DataSource, backupsDir: string, now = n
     await mkdirOne(weeklyDir)
     await copyBackup(file, join(weeklyDir, weekOf(day)))
   }
-  await rotate(dailyDir, 'daily', DAILY_KEEP)
-  await rotate(weeklyDir, 'weekly', WEEKLY_KEEP)
+  rotateErrors.push(...(await rotate(dailyDir, 'daily', DAILY_KEEP)))
+  rotateErrors.push(...(await rotate(weeklyDir, 'weekly', WEEKLY_KEEP)))
   return made
 }
 
-/** A ZIP of the data named by its time in `backups/<kind>`, the newest `keep` kept. */
-async function datedBackup(source: DataSource, backupsDir: string, kind: 'manual' | 'pre-import', keep: number, now: Date): Promise<string> {
+/**
+ * A ZIP of the data named by its time in `backups/<kind>`, the newest `keep` kept. Once the ZIP is made, old ones that
+ * could not be removed never fail it – their errors go to `rotateErrors` (the caller logs them).
+ */
+async function datedBackup(source: DataSource, backupsDir: string, kind: 'manual' | 'pre-import', keep: number, now: Date, rotateErrors: unknown[]): Promise<string> {
   const dir = join(backupsDir, kind)
   const file = join(dir, `${DateTime.fromJSDate(now).toFormat('yyyy-LL-dd_HHmmss')}.zip`)
   await source.zipData(file)
-  await rotate(dir, kind, keep)
+  rotateErrors.push(...(await rotate(dir, kind, keep)))
   return file
 }
 
 /** Full backup on demand (backups/manual, last 5 kept). */
-export function manualBackup(source: DataSource, backupsDir: string, now = new Date()): Promise<string> {
-  return datedBackup(source, backupsDir, 'manual', MANUAL_KEEP, now)
+export function manualBackup(source: DataSource, backupsDir: string, now = new Date(), rotateErrors: unknown[] = []): Promise<string> {
+  return datedBackup(source, backupsDir, 'manual', MANUAL_KEEP, now, rotateErrors)
 }
 
 /** The data before an import (backups/pre-import, the last 10 kept): the import can always be undone by hand. */
-export function importBackup(source: DataSource, backupsDir: string, now = new Date()): Promise<string> {
-  return datedBackup(source, backupsDir, 'pre-import', IMPORT_KEEP, now)
+export function importBackup(source: DataSource, backupsDir: string, now = new Date(), rotateErrors: unknown[] = []): Promise<string> {
+  return datedBackup(source, backupsDir, 'pre-import', IMPORT_KEEP, now, rotateErrors)
 }
 
 export async function listBackups(backupsDir: string): Promise<BackupInfo[]> {

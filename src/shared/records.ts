@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { migrateRaw, SchemaTooNewError } from './migrations'
 import { jsonErrorText, schemaIssueText } from './plainError'
+import { stripBom } from './json'
 import type { Collection, FileKind } from './paths'
 import { settingsFileSchema, type SettingsFile } from './schema/settings'
 import {
@@ -75,7 +76,7 @@ export function formatZodError(error: z.ZodError): string {
 export function parseRecordText<K extends FileKind>(kind: K, text: string, idHint?: string | null): ParseOutcome<K> {
   let raw: unknown
   try {
-    raw = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
+    raw = JSON.parse(stripBom(text))
   } catch (e) {
     // Polish for the screen (AP-23); the position says where to look in the file.
     return { ok: false, error: `Uszkodzony JSON: ${jsonErrorText(e)}` }

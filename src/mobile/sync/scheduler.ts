@@ -38,7 +38,7 @@
  * The review R2 of G5: a run failing with the sign-in or the folder gone leaves no run planned either.
  */
 import { plural } from '@shared/format'
-import { AuthError, GraphError, Sleeper, isThrottled } from './graph'
+import { AuthError, GraphError, Sleeper, graphErrorText, isThrottled, warnGraphError } from './graph'
 import { NetworkError } from './http'
 import { SignInError } from './auth'
 import { RootGoneError, SettingsGoneError, type FailedFile, type SyncEngine } from './engine'
@@ -375,7 +375,9 @@ export class SyncScheduler {
         const others = failed.filter((f) => f.rel !== e.refused?.rel)
         this.set({ state: 'error', ...done, ...(e.pulled ? { pullFailed: failed.length } : {}), message: [e.message, failedText(others)].filter(Boolean).join(' · ') })
       } else {
-        const msg = e instanceof GraphError ? `OneDrive: ${e.message}` : e instanceof Error ? e.message : String(e)
+        // Graph's error in Polish by its status and code; its own (English) text to the console only (RD 2dd542cf).
+        if (e instanceof GraphError) warnGraphError('synchronizacja', e)
+        const msg = e instanceof GraphError ? graphErrorText(e) : e instanceof Error ? e.message : String(e)
         this.set({ state: 'error', ...done, message: msg })
       }
       if (this.stopped) return

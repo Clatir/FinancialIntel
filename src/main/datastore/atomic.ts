@@ -3,26 +3,41 @@ import { createHash, randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
-const RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY', 'EMFILE'])
+const RETRYABLE: ReadonlySet<string> = new Set(['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY', 'EMFILE'])
+
+// adapted from ICTTJ src/main/datastore/atomic.ts @ ad7c282
+/**
+ * Reads retry on more: on Windows libuv reports the cloud files errors (ERROR_CLOUD_FILE_*: the provider not running,
+ * no network, a download that failed – OneDrive "Files On-Demand") as UNKNOWN; EIO, ETIMEDOUT, ECANCELED and EAGAIN are
+ * a share or a download interrupted for a moment. A separate list: a write (`writeFileAtomic`'s rename) keeps failing fast
+ * on such an error – its caller retries the whole write later.
+ */
+export const READ_RETRYABLE: ReadonlySet<string> = new Set([...RETRYABLE, 'UNKNOWN', 'EIO', 'ETIMEDOUT', 'ECANCELED', 'EAGAIN'])
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
  * Retry an fs operation that may transiently fail on Windows when OneDrive, an antivirus
- * or the indexer briefly locks a file.
+ * or the indexer briefly locks a file. `retryable` – the error codes tried again (a read: `READ_RETRYABLE`).
  */
-export async function withRetry<T>(op: () => Promise<T>, attempts = 8): Promise<T> {
+export async function withRetry<T>(op: () => Promise<T>, attempts = 8, retryable: ReadonlySet<string> = RETRYABLE): Promise<T> {
   let delay = 15
   for (let i = 0; ; i++) {
     try {
       return await op()
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code
-      if (i >= attempts - 1 || !code || !RETRYABLE.has(code)) throw e
+      if (i >= attempts - 1 || !code || !retryable.has(code)) throw e
       await sleep(delay)
       delay = Math.min(delay * 2, 500)
     }
   }
+}
+
+// adapted from ICTTJ src/main/datastore/atomic.ts @ ad7c282
+/** A file's bytes, retried on the errors of a lock and of a cloud file not downloaded yet (`READ_RETRYABLE`). */
+export function readFileRetry(path: string, attempts = 8): Promise<Buffer> {
+  return withRetry(() => fs.readFile(path), attempts, READ_RETRYABLE)
 }
 
 export function sha1(data: string | Uint8Array): string {

@@ -20,7 +20,7 @@ import { create } from 'zustand'
 import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
 import type { KeyValue } from '../host/host'
 import type { SyncPersistence } from '../sync/state'
-import { AuthError, GraphError, idOf, type Sleeper } from '../sync/graph'
+import { AuthError, GraphError, graphErrorText, idOf, warnGraphError, type Sleeper } from '../sync/graph'
 import { NetworkError } from '../sync/http'
 import { IctjCopy, IctjStopped, type IctjDrive, type IctjFolder } from './copy'
 import { findIctjFolders, ictjFolderAt, type IctjFinderDrive } from './find'
@@ -74,8 +74,15 @@ export interface PhoneIctjDeps {
   now?: () => number
 }
 
-const messageOf = (e: unknown): string =>
-  e instanceof NetworkError || e instanceof AuthError ? e.message : e instanceof GraphError ? `OneDrive: ${e.message}` : e instanceof Error ? e.message : String(e)
+/** An error as the user reads it – Graph's in Polish by its status and code, its own (English) text to the console only. */
+function messageOf(e: unknown): string {
+  if (e instanceof NetworkError || e instanceof AuthError) return e.message
+  if (e instanceof GraphError) {
+    warnGraphError('folder ICTTJ', e)
+    return graphErrorText(e)
+  }
+  return e instanceof Error ? e.message : String(e)
+}
 
 function choiceOf(raw: string | null): Choice | null {
   if (!raw) return null

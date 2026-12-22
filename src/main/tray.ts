@@ -7,7 +7,7 @@
  */
 import { Menu, Notification, Tray, app, nativeImage } from 'electron'
 import type { TrayPrefs } from '@shared/api'
-import { loginEntryDisabled, loginEntryOf, loginItemWrites } from './loginItem'
+import { loginEntryDisabled, loginEntryOf, loginItemWrites, loginReadPath } from './loginItem'
 import icon from '../../resources/icon.png?asset'
 
 /** Argument of the login start: the window stays hidden (in the tray). */
@@ -116,7 +116,8 @@ export function loginState(): { loginEntry: boolean | null; loginDisabled: boole
     const path = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
     const windows = process.platform === 'win32'
     const ownProfile = !process.env.FI_USER_DATA
-    const settings = ownProfile ? app.getLoginItemSettings(windows ? { path, args: [HIDDEN_ARG] } : undefined) : null
+    // In quotes on Windows: a bare path with a space is cut by Electron and finds no entry (`loginReadPath`).
+    const settings = ownProfile ? app.getLoginItemSettings(windows ? { path: loginReadPath(path), args: [HIDDEN_ARG] } : undefined) : null
     const items = settings?.launchItems ?? []
     return { loginEntry: loginEntryOf({ ownProfile, windows, path, items, openAtLogin: settings?.openAtLogin }), loginDisabled: loginEntryDisabled({ ownProfile, windows, path, items }) }
   } catch {
@@ -138,7 +139,8 @@ export function applyLoginItem(prefs: TrayPrefs, log: TrayDeps['log'], changed: 
     const args = [HIDDEN_ARG]
     const windows = process.platform === 'win32'
     const ownProfile = !process.env.FI_USER_DATA
-    const items = windows && ownProfile ? (app.getLoginItemSettings({ path, args }).launchItems ?? []) : []
+    // Read with the path in quotes (`loginReadPath`), written with the bare one – Electron quotes it in the entry itself.
+    const items = windows && ownProfile ? (app.getLoginItemSettings({ path: loginReadPath(path), args }).launchItems ?? []) : []
     const writes = loginItemWrites({ want: prefs.launchAtLogin, changed, ownProfile, windows, name: loginItemName(portable), path, args, items })
     if (!ownProfile && changed) log('info', 'uruchamianie z systemem: profil testowy (FI_USER_DATA) – wpis systemu bez zmian')
     for (const w of writes) {

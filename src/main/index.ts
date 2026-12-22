@@ -20,6 +20,7 @@ import { FolderWatcher, RefreshQueue } from './datastore/watch'
 import { IN_USE_MS, PresenceKeeper, readOtherMachines } from './datastore/presence'
 import { initLog, log } from './log'
 import { importBackup, listBackups, manualBackup, runBackups, type DataSource } from './datastore/backup'
+import { unreadableFileOf } from './datastore/zip'
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
 import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
 import { describeProgress, untilAborted } from './datastore/progress'
@@ -434,28 +435,38 @@ function checkedData(s: DataStore): DataSource {
 
 /**
  * The last daily backup that did not come (B123): Ustawienia → Kopie say it; cleared by the next one made. Several days
- * without a backup – one notification a day.
+ * without a backup – one notification a day. `file` – a data file that could not be read failed it (OneDrive had not
+ * brought it), not the folder of backups.
  */
-let backupFailure: { at: string; message: string; dir: string } | null = null
+let backupFailure: { at: string; message: string; dir: string; file?: string } | null = null
 /** Since when the daily backups of the folder fail without a break (a success, or another folder, clears it). */
 let backupFailingSince: number | null = null
 let backupNoticeDay: string | null = null
 const BACKUP_STALE_DAYS = 3
 
+// adapted from ICTTJ src/main/index.ts @ 8a67834 (backup rotate failed)
+/** Old ZIPs a backup could not remove (held by OneDrive, an antivirus): the backup stands, they go at the next rotation. */
+function logRotateErrors(errors: readonly unknown[]): void {
+  for (const e of errors) log('warn', 'backup rotate failed', e)
+}
+
 /** Today's backup if it is not there yet (D31): after an open, every hour and when the computer wakes up. */
 function dailyBackup(): void {
   const s = store
   if (!s || backupRun || opening || windowClosing || s.status().readOnly) return
-  backupRun = runBackups(checkedData(s), s.backupsDir)
+  const rotateErrors: unknown[] = []
+  backupRun = runBackups(checkedData(s), s.backupsDir, undefined, rotateErrors)
     .then(
       (file) => {
         if (s === store) backupSucceeded()
         if (file) log('info', `backup ${file}`)
+        logRotateErrors(rotateErrors)
       },
       async (e) => {
         log('warn', 'backup failed', e)
         if (s !== store) return
-        backupFailure = { at: new Date().toISOString(), message: plainError(e instanceof Error ? e.message : String(e)), dir: s.backupsDir }
+        const file = unreadableFileOf(e)
+        backupFailure = { at: new Date().toISOString(), message: plainError(e instanceof Error ? e.message : String(e)), dir: s.backupsDir, ...(file ? { file } : {}) }
         backupFailingSince ??= Date.now()
         await noticeStaleBackups(s)
       }
@@ -484,7 +495,9 @@ async function noticeStaleBackups(s: DataStore): Promise<void> {
   const failingDays = backupFailingSince == null ? 0 : (Date.now() - backupFailingSince) / 86_400_000
   if (days != null ? days < BACKUP_STALE_DAYS : failingDays < BACKUP_STALE_DAYS) return
   backupNoticeDay = today
-  systemNotify('Kopie zapasowe nie powstają', `${days == null ? `Kopie dzienne nie powstają od ${Math.floor(failingDays)} dni` : `Ostatnia kopia: ${days} dni temu`} – folder kopii jest niedostępny. Ustawienia → Folder i kopie.`, 'backups')
+  // The cause the last failure had: a data file not read (OneDrive) is no folder of backups away.
+  const cause = backupFailure?.file ? `nie można odczytać pliku ${backupFailure.file} (OneDrive jeszcze go nie pobrał?)` : 'folder kopii jest niedostępny'
+  systemNotify('Kopie zapasowe nie powstają', `${days == null ? `Kopie dzienne nie powstają od ${Math.floor(failingDays)} dni` : `Ostatnia kopia: ${days} dni temu`} – ${cause}. Ustawienia → Folder i kopie.`, 'backups')
 }
 
 /** The longest quitting waits for the writes already queued (B43). */
@@ -1201,14 +1214,19 @@ function registerIpc(): void {
   })
   handle('backupNow', async () => {
     const s = requireStore()
-    const file = await manualBackup(checkedData(s), s.backupsDir)
+    const rotateErrors: unknown[] = []
+    const file = await manualBackup(checkedData(s), s.backupsDir, undefined, rotateErrors)
+    logRotateErrors(rotateErrors)
     // A backup made in the folder of the failed ones: the warning goes (B123).
     if (s === store && backupFailure?.dir === s.backupsDir) backupSucceeded()
     return file
   })
   handle('importBackup', async () => {
     const s = writableStore()
-    return importBackup(s, s.backupsDir)
+    const rotateErrors: unknown[] = []
+    const file = await importBackup(s, s.backupsDir, undefined, rotateErrors)
+    logRotateErrors(rotateErrors)
+    return file
   })
   handle('backupPreview', async (path: string) => {
     const s = requireStore()
@@ -1813,8 +1831,11 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null)
   initLog(app.getPath('userData'))
   log('info', `start v${app.getVersion()} on ${machineName}`)
+  // Only the primary instance gets here (the single instance lock above): load() removes the temp files of config.json as
+  // orphans, right only while no other instance on this userData can be writing.
   await config.load()
-  if (config.setAside) log('warn', `config.json uszkodzony – odłożony jako ${config.setAside}, ustawienia domyślne`)
+  if (config.setAside) log('warn', `config.json uszkodzony – odłożony jako ${config.setAside}, ${config.restoredFrom ? `ustawienia z ${config.restoredFrom}` : 'ustawienia domyślne'}`)
+  else if (config.restoredFrom) log('warn', `config.json brak – ustawienia z ${config.restoredFrom} (zapis przerwany wyjściem)`)
   if (config.loadFailed) {
     log('warn', `config.json nieczytelny: ${config.loadFailed} – nic nie jest nadpisywane, ponowna próba co ${CONFIG_RETRY_MS / 1000} s`)
     retryConfig()
@@ -1869,13 +1890,20 @@ app.whenReady().then(async () => {
   )
 })
 
+// adapted from ICTTJ src/main/index.ts @ 08f5ae5 (CONFIG_FLUSH_MS)
+/** Quitting: the last writes of config.json (the window's bounds) may take this long before the app quits anyway. */
+const CONFIG_FLUSH_MS = 3_000
+
 app.on('window-all-closed', () => {
   log('info', 'zamykanie: okno zamknięte')
   tray?.destroy()
   ictj?.stop()
   quitting = true
+  // Then config.json: the bounds saved when the window closed (and a write waiting for its retry) land before the process
+  // ends – a write cut off by the exit lost them and left a `.config.json.tmp-*` behind.
   void closeStore(true)
     .catch(() => undefined)
+    .then(() => Promise.race([config.flush(), new Promise<void>((r) => setTimeout(r, CONFIG_FLUSH_MS).unref?.())]))
     .finally(() => app.quit())
 })
 

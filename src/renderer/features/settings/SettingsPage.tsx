@@ -186,7 +186,7 @@ function backupAge(files: readonly BackupInfo[], now = new Date()): { text: stri
 }
 
 /** The newest backup's age; a warning when it is older than 3 days (F2), and why the last daily one did not come (B123). */
-function BackupAge({ files, failure }: { files: readonly BackupInfo[]; failure: { at: string; message: string } | null }) {
+function BackupAge({ files, failure }: { files: readonly BackupInfo[]; failure: { at: string; message: string; file?: string } | null }) {
   const age = backupAge(files.filter((f) => f.kind !== 'pre-migration'))
   const stale = !!age && age.days > BACKUP_STALE_DAYS
   return (
@@ -199,7 +199,9 @@ function BackupAge({ files, failure }: { files: readonly BackupInfo[]; failure: 
       )}
       {failure && (
         <p className="mb-2 text-[12px] text-warn" data-testid="backup-failure">
-          Kopia dzienna nie powstała ({plDateTime(failure.at, true)}): {failure.message} – sprawdź, czy folder kopii jest dostępny (np. dysk podłączony).
+          Kopia dzienna nie powstała ({plDateTime(failure.at, true)}): {failure.message}
+          {/* A data file not read (OneDrive) – the message names it; the folder of backups is no cause then. */}
+          {!failure.file && ' – sprawdź, czy folder kopii jest dostępny (np. dysk podłączony).'}
         </p>
       )}
     </>

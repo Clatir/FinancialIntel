@@ -32,6 +32,11 @@ paths:
   format (`ConflictSide.readOnly`, `copyDiscardable` – przycisk nieaktywny ze słowem `copyKeptText`). Id żywe pod inną
   ścieżką (zmiana daty) – `ConflictSide.moved`, „przeniesione na komputerze…”, wersja jako `discarded`, wpis zostaje.
   **Pułapka:** karta zależy od tego, czy id kopii żyje – `FileMap.copyIds` ustawia `metaDirty` przy zmianie takiego id.
+- Różnice (`diffRecords`): lista z `id` po pozycjach, ale te same id w innej kolejności to zmiana całej listy (reguły importu
+  z warunkami – decyduje pierwsza pasująca; wzór RD A6-02) – karta konfliktu, Historia, `decideRemote` nie widzą „bez różnic”.
+  `merge3` (T886): kolejność bierze strona, która jako jedyna zmieniła ją względem znanej bazy (`mineOrders`, RD A6-02);
+  obie różnie albo baza nieznana – `theirs`. **Pułapka:** kolejność nigdy nie jest konfliktem do wyboru – „Scal…” bez bazy
+  bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
 - Start budżetu (T446): `writeStart` – rekordy startu zbudowane i sprawdzone schematem przed nim, `fi.json` z
   `budget.start` pierwszy (następny zapis `fi.json`, po 15 s komunikat, czeka dalej; decyzja o `fi.json` czeka – odmowa;
@@ -65,9 +70,13 @@ paths:
 - Usuwanie: plik z wersją w historii usuwany od razu, bez niej – do Kosza; `removeRecord` odmawia przy drugiej kopii id.
   Kosz (`moveToBin`, `datastore/trash.ts`, T706) nigdy nie przechodzi w usunięcie na stałe: plik chwilowo trzymany –
   ponowienia, Kosz odmawia (dysk bez Kosza) – plik zostaje, `TrashRefusedError` mówi to sam (`discardCopy` go nie opakowuje).
-  Konflikt: „Zachowaj oryginał” przy odmowie – nic nie zapisane, wersja kopii zostaje w historii (B44; `drop` przy pełnej
-  historii zgubiłby najstarszą) i komunikat to mówi; „Zachowaj kopię” / „Scal” – Kosz zawsze po zapisie (przed nim
-  nieudany zapis zostawiłby wybraną wersję tylko w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
+  Konflikt: „Zachowaj oryginał” nigdy nie wyrzuca kopii nowszej wersji (`keepOriginalRefusal` – też kopia bez rekordu,
+  'too-new' zostaje przy kopii i daje `ConflictSide.readOnly`; przycisk nieaktywny z tym słowem), uszkodzona – może;
+  kopia nieczytelna teraz to problem, nie kopia; strona, której `stat` pada (nie ENOENT), wstrzymuje decyzję
+  (`freshConflict`, „decyzja wstrzymana”). Przy odmowie Kosza – nic nie zapisane,
+  wersja kopii zostaje w historii (B44; `drop` przy pełnej historii zgubiłby najstarszą) i komunikat to mówi;
+  „Zachowaj kopię” / „Scal” – Kosz zawsze po zapisie (przed nim nieudany zapis zostawiłby wybraną wersję tylko
+  w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
   (`change`, `settingsWritten`) – `conflictDecision` w main wysyła ją do okna (log raz). Ponowna próba bez nowych migawek
   (`newestIs`) i bez ponownego zapisu, gdy oryginał ma już wybraną treść (`sameContentAs`) – tylko Kosz.
 - Kanały historii (okno i telefon) wołają `DataStore.history*` – rodzaj tylko kolekcja albo `fi`, id i powód zwykłe
@@ -86,7 +95,9 @@ paths:
   następnym zapisem / usunięciem wpisu – tylko z tą treścią (czas pliku i odświeżenie bez znaczenia, B111); w
   przywróceniu wersji (`putVersion`) po udanym zapisie to ostrzeżenie w logu, nie błąd.
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
-  dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię.
+  dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię. Rotacja nigdy nie psuje kopii (T875): każdy stary
+  ZIP osobno z `withRetry`, błędy w `rotateErrors` – log „backup rotate failed” w `index.ts` (`backup.ts` jedzie do
+  telefonu przez `store.ts` – bez `main/log`), zablokowany plik czeka na następną rotację.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
   w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`; telefon – po pełnej synchronizacji, `telefon-sync.md`); zmiany z drugiego komputera rozstrzygane paczką –
   okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).
@@ -96,11 +107,27 @@ paths:
   w main, rozsyłana do wszystkich okien. Zmiana działa przed zapisem (także wpis autostartu – `changeTray`), nieudany
   zapis ponawia się sam, a okno pokazuje stan z pamięci main; pola ważne dopiero po zapisie (`ONLY_ONCE_SAVED` – folder
   kopii, ICTTJ, token, aktualizacje) `update` cofa do stanu pliku z `ConfigNotSavedError` – handler stosuje zmianę dopiero
-  po udanym `await config.update` (przegląd N5, T433, T434).
+  po udanym `await config.update` (przegląd N5, T433, T434). Odczyt zdejmuje BOM (`stripBom`, `@shared/json` – T876);
+  brak albo uszkodzony plik → najnowszy cały `.config.json.tmp-*` (`restoredFrom`, zapisany jako config.json; nieudany
+  zapis – `.tmp-` zostaje); po odczycie sieroty `.tmp-` znikają w kolejce zapisów – tylko instancja główna, nigdy przy
+  `loadFailed` (T877). Wyjście: `window-all-closed` po `closeStore` czeka na `config.flush()` (także zaległe ponowienie)
+  najwyżej `CONFIG_FLUSH_MS` (T878). **Pułapka (T874):** `getLoginItemSettings` na Windows tylko ze ścieżką w cudzysłowie
+  (`loginReadPath`) – gołą ze spacją Electron ucina i `launchItems` wraca puste; `setLoginItemSettings` dostaje gołą.
 - Odświeżanie: `RefreshQueue` (jedno naraz, zaległe łączone), watcher + `pollMs`; nieczytelny plik → `readError` i
   ponowny odczyt.
 - OneDrive „tylko online”: `threadpool.ts` importowany pierwszy w `index.ts` (`UV_THREADPOOL_SIZE` 32),
   `READ_CONCURRENCY` 24; postęp otwarcia z „Przerwij” (`ReadTracker`).
+- Plik w chmurze (dryf 21.12.2026, ICTTJ K2, T870): skan folderu (`loadFile(rel, true)` w `scanAll`, `rescanAll`,
+  `rescanPaths` z więcej niż `READ_CONCURRENCY` plikami) ponawia tylko kody blokady, kod chmury (UNKNOWN, EIO,
+  ETIMEDOUT…) – jedna próba (offline tysiące plików „tylko online” nie mnożą czasu otwarcia ani odświeżeń; przeglądy R1,
+  R2); w skanie plik po nieudanym spojrzeniu (`statFailed`, `readFailed`, problem z `readError`) – jedna próba, fi.json
+  zawsze pełne `READ_RETRYABLE` (R3). Każdy inny odczyt (kilka plików z obserwatora, `loadFile` poza skanem – `keepCopy`,
+  `monthCopy`, `setAsideProblem`, `freshConflict`; `readOrRefuse`, ZIP) – pełne `READ_RETRYABLE`, bez skrótów skanu;
+  zapis dalej tylko na kodach blokady. `stat` znanego pliku, który pada inaczej niż ENOENT / ENOTDIR, zostawia plik, jak
+  był – nigdy „usunięty”. Czytane tylko pliki `.json`
+  kolekcji i korzenia (`isStoreFile` – desktop.ini, notatka nigdy nie są czytane ani problemem). ZIP: błąd z nazwą pliku
+  (`unreadableFileOf` – powiadomienie B123 i Ustawienia mówią wtedy o pliku, nie o folderze kopii), `zipFolder` próbuje
+  drugi raz po 1,5 s; EPERM pliku w trakcie usuwania = zniknął tylko, gdy `lstat` mówi ENOENT.
 - Widoki magazynu przyrostowe (`FileMap`) – testy porównują je z pełną przebudową (`FI_VERIFY_VIEWS`).
 - Folder ICTTJ nigdy nie jest folderem danych ani folderem kopii FI – także folder w nim i folder z `fi.json` obok
   dziennika ICTTJ (T627): `ictjJournalOver` (`main/ictj/boundary.ts` – sam folder i foldery nad nim; rodzic, którego nie

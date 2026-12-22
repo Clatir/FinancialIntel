@@ -1,6 +1,7 @@
 // adapted from ICTTJ tests/unit/merge.test.ts @ 84a8339
 import { describe, expect, it } from 'vitest'
-import { chooser, deepEqual, diffRecords, fieldLabel, formatValue, merge3, pathKey, valueAt } from '@shared/merge'
+import { chooser, deepEqual, diffRecords, fieldLabel, formatValue, merge3, pathKey, readableChanges, valueAt } from '@shared/merge'
+import { decideRemote } from '@shared/remoteChanges'
 
 const base = {
   id: 'T',
@@ -149,5 +150,70 @@ describe('nazwy pól w historii i oknach zmian (1.6.5, N92)', () => {
     expect(fieldLabel(['envelopes', CAT])).toBe(`Koperty – ${CAT}`)
     // A known field keeps its own label; the name is not doubled.
     expect(fieldLabel(['note'], names)).toBe(fieldLabel(['note']))
+  })
+})
+
+// adapted from RD tests (A6-02 – src/shared/data/merge.ts @ 5e9f8b2f)
+describe('kolejność listy po id jest zmianą (reguły importu z warunkami – pierwsza pasująca decyduje)', () => {
+  const ruleA = { id: '01K6H3Z0W8Q4M2N5P7R9S1T3VA', mode: 'conditions', label: 'Allegro – prezenty', hits: 3 }
+  const ruleB = { id: '01K6H3Z0W8Q4M2N5P7R9S1T3VB', mode: 'conditions', label: 'Allegro – dom', hits: 7 }
+  const fi = (rules: unknown[], updatedBy = 'PC-A') => ({ schemaVersion: 1, updatedAt: '2026-12-21T10:00:00.000Z', updatedBy, settings: { import: { rules } } })
+
+  it('dwie wersje fi.json różniące się tylko kolejnością reguł: niepusta różnica całej listy', () => {
+    const original = fi([ruleA, ruleB])
+    const copy = fi([ruleB, ruleA], 'PC-B')
+    const changes = diffRecords(original, copy)
+    expect(changes).toEqual([{ path: ['settings', 'import', 'rules'], before: [ruleA, ruleB], after: [ruleB, ruleA] }])
+    // The conflict card's list (SyncPage: `readableChanges(diffRecords(…))`) is not empty – no „Treść identyczna”.
+    const rows = readableChanges(changes)
+    expect(rows).toHaveLength(1)
+    expect(fieldLabel(rows[0]!.path)).toBe('Reguły importu')
+    expect(formatValue(rows[0]!.before, 80, { path: rows[0]!.path })).toBe('2 pozycje')
+  })
+
+  it('dodanie albo usunięcie pozycji bez zmiany kolejności pozostałych – nadal pozycja po pozycji', () => {
+    const ruleC = { id: '01K6H3Z0W8Q4M2N5P7R9S1T3VC', mode: 'exact', label: 'Lidl', hits: 0 }
+    expect(diffRecords(fi([ruleA, ruleB]), fi([ruleA, ruleC, ruleB])).map((c) => c.path.join('.'))).toEqual([`settings.import.rules.#${ruleC.id}`])
+    expect(diffRecords(fi([ruleA, ruleB]), fi([ruleB])).map((c) => c.path.join('.'))).toEqual([`settings.import.rules.#${ruleA.id}`])
+    expect(diffRecords(fi([ruleA, ruleB]), fi([ruleA, { ...ruleB, hits: 8 }])).map((c) => c.path.join('.'))).toEqual([`settings.import.rules.#${ruleB.id}.hits`])
+  })
+
+  // adapted from RD tests (A6-02 – `mineOrders` in src/shared/data/merge.ts @ 5e9f8b2f; T886)
+  it('scalanie ze znaną bazą: kolejność bierze strona, która jako jedyna ją zmieniła – bez konfliktu, zmiana pola drugiej strony też zostaje', () => {
+    const a = { id: 'a', hits: 1 }
+    const b = { id: 'b', hits: 1 }
+    const a2 = { ...a, hits: 2 }
+    // Swapped here, a rule's hits counted there: the swap stays, the hits too.
+    const here = merge3({ r: [a, b] }, { r: [b, a] }, { r: [a2, b] })
+    expect(here).toEqual({ merged: { r: [b, a2] }, conflicts: [] })
+    // The same the other way round: swapped there, counted here.
+    expect(merge3({ r: [a, b] }, { r: [a2, b] }, { r: [b, a] })).toEqual({ merged: { r: [b, a2] }, conflicts: [] })
+    // Swapped here, an item added there: my order, theirs added after it; an item added here while swapped there: their order.
+    const c = { id: 'c', hits: 0 }
+    expect(merge3({ r: [a, b] }, { r: [b, a] }, { r: [a, b, c] }).merged.r).toEqual([b, a, c])
+    expect(merge3({ r: [a, b] }, { r: [a, b, c] }, { r: [b, a] }).merged.r).toEqual([b, a, c])
+  })
+
+  it('scalanie: kolejność zmieniona po obu stronach różnie albo baza nieznana – jak dotąd strona „theirs”, bez konfliktu', () => {
+    const [a, b, c] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    expect(merge3({ r: [a, b, c] }, { r: [b, a, c] }, { r: [a, c, b] })).toEqual({ merged: { r: [a, c, b] }, conflicts: [] })
+    expect(merge3(undefined, { r: [a, b] }, { r: [b, a] })).toEqual({ merged: { r: [b, a] }, conflicts: [] })
+  })
+
+  it('zmiana z drugiego komputera (liczniki reguł) przy przestawionych regułach tutaj: scalona z kolejnością stąd', () => {
+    const base = fi([ruleA, ruleB])
+    const mine = fi([ruleB, ruleA])
+    const theirs = fi([ruleA, { ...ruleB, hits: 8 }], 'PC-B')
+    const d = decideRemote({ mode: 'merge', dirty: true, base, mine, theirs })
+    expect(d).toEqual({ action: 'merge', merged: { ...theirs, settings: { import: { rules: [{ ...ruleB, hits: 8 }, ruleA] } } } })
+  })
+
+  it('zmiana z drugiego komputera, która tylko przestawia reguły, przy zmianach tutaj: scalona, nie pominięta', () => {
+    const base = fi([ruleA, ruleB])
+    const mine = { ...fi([ruleA, ruleB]), settings: { import: { rules: [ruleA, ruleB] }, shipName: 'Dom' } }
+    const theirs = { ...mine, updatedBy: 'PC-B', settings: { ...mine.settings, import: { rules: [ruleB, ruleA] } } }
+    const d = decideRemote({ mode: 'merge', dirty: true, base, mine, theirs })
+    expect(d.action).toBe('merge')
+    expect(d.action === 'merge' && (d.merged as typeof mine).settings).toEqual({ import: { rules: [ruleB, ruleA] }, shipName: 'Dom' })
   })
 })
