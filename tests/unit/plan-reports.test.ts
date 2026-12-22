@@ -209,7 +209,6 @@ describe('liczby, plan, raporty (1.6.1, grupa M)', () => {
   it('wydane w miesiącu startu przed startem: zwrot pomniejsza zakup, opłata okresowa nie, nigdy poniżej zera (B126)', () => {
     const fee = nextId()
     const periodic = new Set([fee])
-    const isPeriodic = (t: Transaction) => !!t.containerId && periodic.has(t.containerId)
     const txs = [
       spend('2026-10-02', 300, sub(1)),
       tx('2026-10-03', zl(100), { categoryId: sub(1) }),
@@ -217,8 +216,10 @@ describe('liczby, plan, raporty (1.6.1, grupa M)', () => {
       spend('2026-10-10', 999, sub(1)),
       spend('2026-09-30', 70, sub(1))
     ]
-    expect(startMonthSpentOf(txs, '2026-10-05', isPeriodic)).toBe(zl(200))
-    expect(startMonthSpentOf([tx('2026-10-03', zl(100), { categoryId: sub(1) })], '2026-10-05', isPeriodic)).toBe(0)
+    expect(startMonthSpentOf(txs, '2026-10-05', periodic)).toBe(zl(200))
+    expect(startMonthSpentOf([tx('2026-10-03', zl(100), { categoryId: sub(1) })], '2026-10-05', periodic)).toBe(0)
+    // Operations the start links to a periodic fee (the wizard's chosen proposals) – aside whole.
+    expect(startMonthSpentOf(txs, '2026-10-05', periodic, (t) => t.date === '2026-10-02')).toBe(0)
   })
 
   it('saldo otwarcia z salda teraz: operacja z datą w przyszłości nie jest w saldzie banku (B127)', () => {

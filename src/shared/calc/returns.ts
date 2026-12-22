@@ -43,39 +43,47 @@ const fits = (b: Transaction, t: Transaction, key: string, aliases?: BrandAliase
  * Every purchase awaiting a return, with its state: each money back pairs with one purchase only – the earliest
  * awaiting first, the closest amount. Of two as close (one above it, one below, or one amount) the one no purchase
  * awaiting later would take, then the earlier day, then the lower id – never the list's order, and no purchase left „late”
- * while money that fits it waits (W-H2, T892). Only a purchase (money out) awaits: never money coming in – it would be
- * its own return.
+ * while money that fits it waits (W-H2, T892). A purchase closed by hand („Zamknij” – its money came another way, or it
+ * will not) awaits nothing: it takes only money no open purchase takes (E2-6 – it took the refund of a later purchase of
+ * the same brand, which turned „late”). Only a purchase (money out) awaits: never money coming in – it would be its own
+ * return. The list in the purchases' order (day, id).
  */
 export function awaitedReturns(transactions: readonly Transaction[], today: string, aliases?: BrandAliases): AwaitedReturn[] {
-  const awaiting = transactions.filter((t) => t.awaitReturn && t.kind === 'expense' && t.amount < 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-  if (!awaiting.length) return []
+  const byDay = transactions.filter((t) => t.awaitReturn && t.kind === 'expense' && t.amount < 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  if (!byDay.length) return []
+  // The pairing's order: the open purchases first, then the closed ones – each by day („later” of the tie below).
+  const awaiting = [...byDay.filter((t) => !t.awaitReturn!.closedAt), ...byDay.filter((t) => !!t.awaitReturn!.closedAt)]
   const keys = awaiting.map((t) => brandKeyOf(t, aliases))
   const back = transactions.filter(isMoneyBack)
   const used = new Set<string>()
-  const out: AwaitedReturn[] = []
+  const refunds = new Map<string, Transaction>()
   for (const [i, t] of awaiting.entries()) {
     const r = t.awaitReturn!
     const key = keys[i]!
+    if (!key) continue
     let refund: Transaction | null = null
-    if (key) {
-      const off = (b: Transaction) => Math.abs(b.amount - r.amount)
-      const wanted = (b: Transaction) => awaiting.some((u, j) => j > i && !!keys[j] && fits(b, u, keys[j]!, aliases))
-      const before = (b: Transaction, c: Transaction) => {
-        if (off(b) !== off(c)) return off(b) < off(c)
-        const wb = wanted(b)
-        if (wb !== wanted(c)) return !wb
-        return b.date < c.date || (b.date === c.date && b.id < c.id)
-      }
-      for (const b of back) {
-        if (used.has(b.id) || !fits(b, t, key, aliases)) continue
-        if (!refund || before(b, refund)) refund = b
-      }
+    const off = (b: Transaction) => Math.abs(b.amount - r.amount)
+    const wanted = (b: Transaction) => awaiting.some((u, j) => j > i && !!keys[j] && fits(b, u, keys[j]!, aliases))
+    const before = (b: Transaction, c: Transaction) => {
+      if (off(b) !== off(c)) return off(b) < off(c)
+      const wb = wanted(b)
+      if (wb !== wanted(c)) return !wb
+      return b.date < c.date || (b.date === c.date && b.id < c.id)
     }
-    if (refund) used.add(refund.id)
-    const state: ReturnState = refund ? 'arrived' : r.closedAt ? 'closed' : today > r.until ? 'late' : 'waiting'
-    out.push({ tx: t, amount: r.amount, until: r.until, state, days: state === 'late' ? daysBetween(r.until, today) : state === 'waiting' ? daysBetween(today, r.until) : 0, refund })
+    for (const b of back) {
+      if (used.has(b.id) || !fits(b, t, key, aliases)) continue
+      if (!refund || before(b, refund)) refund = b
+    }
+    if (!refund) continue
+    used.add(refund.id)
+    refunds.set(t.id, refund)
   }
-  return out
+  return byDay.map((t) => {
+    const r = t.awaitReturn!
+    const refund = refunds.get(t.id) ?? null
+    const state: ReturnState = refund ? 'arrived' : r.closedAt ? 'closed' : today > r.until ? 'late' : 'waiting'
+    return { tx: t, amount: r.amount, until: r.until, state, days: state === 'late' ? daysBetween(r.until, today) : state === 'waiting' ? daysBetween(today, r.until) : 0, refund }
+  })
 }
 
 /** The ones still on the way (waiting or late) – the Radar's and the mark's („czeka na zwrot”). */

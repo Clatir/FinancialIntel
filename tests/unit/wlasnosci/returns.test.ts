@@ -3,7 +3,8 @@
  * - only a purchase (an expense, money out) marked „czekam na zwrot” awaits; money coming in never does (T289);
  * - money back of the same brand – an income or an expense of a positive amount (goods returned) – of the awaited amount
  *   ±10%, on the purchase's day or later, closes it; one money back – one purchase (T289);
- * - a purchase without its money takes any such money nobody took (the earliest purchase first – T289);
+ * - a purchase without its money takes any such money nobody took (the earliest purchase first – T289); one closed by
+ *   hand awaits nothing – it takes only money no open purchase takes (E2-6);
  * - closed by hand → „closed”, past its day → „late”, else „waiting”; days in whole numbers;
  * - the order of the records never matters (silnik.md), whole grosze only.
  */
@@ -113,6 +114,17 @@ describe('zwroty w drodze – własności (F34, T289)', () => {
         const out = awaitedReturns(txs, today)
         const used = new Set(out.flatMap((r) => (r.refund ? [r.refund.id] : [])))
         for (const r of out) if (!r.refund) for (const b of txs) if (fits(b, r.tx)) expect(used.has(b.id), `${r.tx.id}: ${b.id} wolny`).toBe(true)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('zamknięty ręcznie nie zabiera pieniędzy otwartemu: przy otwartym zakupie bez zwrotu żaden zamknięty nie ma wpływu, który do niego pasuje (E2-6)', async () => {
+    await fc.assert(
+      fc.property(listArb, todayArb, (txs, today) => {
+        const out = awaitedReturns(txs, today)
+        const heldByClosed = out.flatMap((r) => (r.refund && r.tx.awaitReturn!.closedAt ? [r.refund] : []))
+        for (const r of out) if (!r.refund && !r.tx.awaitReturn!.closedAt) for (const b of heldByClosed) expect(fits(b, r.tx), `${r.tx.id}: ${b.id} u zamkniętego`).toBe(false)
       }),
       { numRuns: RUNS }
     )

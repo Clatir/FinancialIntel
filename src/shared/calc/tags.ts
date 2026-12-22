@@ -7,7 +7,7 @@
 import { fold } from '../fold'
 import type { Transaction } from '../schema/records'
 import { addDays, monthOf } from './dates'
-import { incomeShares } from './household'
+import { incomeShares, ledgerOrder } from './household'
 import { partsOf, sum, type CategoryIndex } from './operations'
 
 /** The most tags an operation keeps (the schema's limit). */
@@ -112,6 +112,14 @@ export function tagKeysOf(t: Pick<Transaction, 'tags' | 'splits'>): Set<string> 
 }
 
 /**
+ * The operations with a tag (their own or a line's) in the engine's order – date, time, creation, id (`ledgerOrder`):
+ * a tag's spelling is the one of its earliest operation, never the list's order (ZWR-3 – the window's list puts a record
+ * brought back by „Cofnij” or come from OneDrive at its end).
+ */
+const taggedInOrder = (transactions: readonly Transaction[]): Transaction[] =>
+  transactions.filter((t) => !!t.tags?.length || t.splits.some((s) => !!s.tags?.length)).sort(ledgerOrder)
+
+/**
  * The parts of an operation with their tags: a line of a receipt – the operation's tags and its own; the rest of the
  * receipt (no line) – the operation's. Money out < 0, as the parts are signed.
  */
@@ -127,7 +135,7 @@ export function taggedParts(t: Transaction): Array<{ amount: number; categoryId:
 
 export interface TagSummary {
   key: string
-  /** The tag as written first. */
+  /** The tag as written first: on its earliest operation (the engine's order – ZWR-3). */
   label: string
   /** Its money spent (grosze > 0; refunds and money back net it – a trip's deposit returned). */
   spent: number
@@ -161,11 +169,11 @@ function incomeParts(t: Transaction): ReturnType<typeof taggedParts> {
 /**
  * Every tag's money (F17): the expenses and the money back of its parts – a household member's line is not mine (D80),
  * nor their money coming in; a purchase from a goal's money counts (the trip's money is spent so). Own transfers and
- * the trading's money aside.
+ * the trading's money aside. The operations in the engine's order (`taggedInOrder`): the same history, the same cards.
  */
 export function tagSummaries(transactions: readonly Transaction[], cats: CategoryIndex): TagSummary[] {
   const out = new Map<string, TagSummary>()
-  for (const t of transactions) {
+  for (const t of taggedInOrder(transactions)) {
     if (t.kind !== 'expense' && t.kind !== 'income') continue
     if (!tagKeysOf(t).size) continue
     const counted = new Set<string>()
@@ -194,26 +202,32 @@ export function tagSummaries(transactions: readonly Transaction[], cats: Categor
   return [...out.values()].sort((a, b) => b.last.localeCompare(a.last) || b.spent - a.spent || a.label.localeCompare(b.label))
 }
 
-/** The tags written in the history, each once (the first spelling): the editor's and the quick entry's suggestions. */
+/**
+ * The tags written in the history, each once (the first spelling – of its earliest operation, `taggedInOrder`): the
+ * editor's and the quick entry's suggestions.
+ */
 export function knownTags(transactions: readonly Transaction[]): string[] {
   const out = new Map<string, string>()
-  for (const t of transactions) {
+  for (const t of taggedInOrder(transactions)) {
     for (const x of tagsOf(t)) if (!out.has(tagKey(x))) out.set(tagKey(x), tagLabel(x))
     for (const s of t.splits) for (const x of s.tags ?? []) if (!out.has(tagKey(x))) out.set(tagKey(x), tagLabel(x))
   }
   return [...out.values()].sort((a, b) => a.localeCompare(b))
 }
 
-/** The tag used last within `LAST_TAG_DAYS` (the operation's date) – offered in the quick entry; null – none. */
+/**
+ * The tag used last within `LAST_TAG_DAYS` (the operation's date, then its last change, then the higher id – never the
+ * list's order, ZWR-3) – offered in the quick entry; null – none.
+ */
 export function lastTag(transactions: readonly Transaction[], today: string): string | null {
   const from = addDays(today, -LAST_TAG_DAYS)
-  let best: { date: string; at: string; tag: string } | null = null
+  let best: { date: string; at: string; id: string; tag: string } | null = null
   for (const t of transactions) {
     if (t.date < from || t.date > today) continue
     const tags = tagsOf(t)
     if (!tags.length) continue
     const at = t.updatedAt ?? t.createdAt
-    if (!best || t.date > best.date || (t.date === best.date && at > best.at)) best = { date: t.date, at, tag: tags[tags.length - 1]! }
+    if (!best || t.date > best.date || (t.date === best.date && (at > best.at || (at === best.at && t.id > best.id)))) best = { date: t.date, at, id: t.id, tag: tags[tags.length - 1]! }
   }
   return best?.tag ?? null
 }
