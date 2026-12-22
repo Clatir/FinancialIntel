@@ -223,16 +223,16 @@
     "id": "DO.20",
     "zrodlo": "maszyna",
     "tytul": "Powiadomienie „Nowa wypłata w ICTTJ do zadokowania”",
-    "werdykt": "PRZECHODZI",
-    "jak_sprawdzono": "powiad-zdarzenia.spec.ts + powiad-dok.spec.ts (persona rok z kopią folderu ICTTJ przez FI_ICTJ_DIR, okno w zasobniku): jeden plik wpisu w payouts/2026 → po 5–7 s (obserwator folderu, nie minuta) jedno powiadomienie „Nowa wypłata w ICTTJ do podziału | 2 200,00 zł · pula Bieżące · 21.12”; klik z zasobnika → Pulpit z oknem tej dostawy („Podział wpływu z XTB · Wypłata z ICTTJ · 21.12.2026 · +2 200,00 zł”), także przy oknie widocznym (1 100,00 zł – okno tej kwoty); trzy pliki naraz → po 5 s jedno zbiorcze „Powiadomienia (3) | Nowa wypłata w ICTTJ do podziału (3) – Pulpit.”, klik → Pulpit (zbiorcze prowadzi na Pulpit – AP-16; okno pojedynczej dostawy nie otwiera się, lista „Podział wpływu” jest na Pulpicie); po ponownym uruchomieniu z tym samym userData – nic z dawnych; z ictj wyłączonym (Ustawienia komputera) kolejna wypłata – brak powiadomienia; powiad-wylaczone: przełącznik wyłączony – brak. Folder ICTTJ tylko czytany: sumy kontrolne (SHA-256 i czas zmiany) wszystkich plików przed/po bez zmian, poza wypłatami dopisanymi przez test żadnego nowego pliku. Teksty według D113 („do podziału”).",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "powiad-zdarzenia.spec.ts + powiad-dok.spec.ts (persona rok z kopią folderu ICTTJ przez FI_ICTJ_DIR, okno w zasobniku): jeden plik wpisu w payouts/2026 → po 5–7 s (obserwator folderu, nie minuta) jedno powiadomienie „Nowa wypłata w ICTTJ do podziału | 2 200,00 zł · pula Bieżące · 21.12”; klik z zasobnika → Pulpit z oknem tej dostawy („Podział wpływu z XTB · Wypłata z ICTTJ · 21.12.2026 · +2 200,00 zł”), także przy oknie widocznym (1 100,00 zł – okno tej kwoty); trzy pliki naraz → po 5 s jedno zbiorcze „Powiadomienia (3) | Nowa wypłata w ICTTJ do podziału (3) – Pulpit.”, klik → Pulpit (zbiorcze prowadzi na Pulpit – AP-16; okno pojedynczej dostawy nie otwiera się, lista „Podział wpływu” jest na Pulpicie); po ponownym uruchomieniu z tym samym userData – nic z dawnych; z ictj wyłączonym (Ustawienia komputera) kolejna wypłata – brak powiadomienia; powiad-wylaczone: przełącznik wyłączony – brak. Folder ICTTJ tylko czytany: sumy kontrolne (SHA-256 i czas zmiany) wszystkich plików przed/po bez zmian, poza wypłatami dopisanymi przez test żadnego nowego pliku. Teksty według D113 („do podziału”). Powtórka sesji głównej na dokładnym zegarze (22.12): w 1 z 3 przebiegów powiad-zdarzenia trzy pliki wypłat dopisane naraz nie dały żadnego powiadomienia przez 98 s (dwa pozostałe – zbiorcze po ok. 5 s); przyczyny nie ustalono (obserwator folderu ICTTJ pod Linuksem albo prawdziwa luka) – stąd CZĘŚCIOWO.",
     "testy": [
       "tests/odbior-maszynowy/powiad-zdarzenia.spec.ts",
       "tests/odbior-maszynowy/powiad-dok.spec.ts",
       "tests/odbior-maszynowy/powiad-wylaczone.spec.ts",
       "tests/unit/n5-ap26-dock.test.ts"
     ],
-    "zostaje_dla_uzytkownika": null,
-    "minuty_uzytkownika": 0,
+    "zostaje_dla_uzytkownika": "Na Windows (folder ICTTJ na dysku, FI w zasobniku): skopiuj naraz 3 pliki wypłat do payouts/<rok>/ i odczekaj 2 min – ma przyjść jedno zbiorcze powiadomienie; powtórz 2 razy. Ok. 10 min.",
+    "minuty_uzytkownika": 10,
     "blad": null,
     "istota": null,
     "zrzuty": [],
@@ -274,6 +274,69 @@
     "grupa": "sys"
   },
   {
+    "id": "SY.16",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia dzienne i cisza nocna",
+    "werdykt": "NIE_PRZECHODZI",
+    "jak_sprawdzono": "rytm-dzien (persona rok, D1+1 = wt 22.12.2026 – wpisy persony z 21.12 mają createdAt po 21:00, więc tamtego dnia wieczorne jest „zrobione”): okno w zasobniku 20:55 → 21:00:43 „Wieczorne dopisanie: Dziś nic jeszcze nie dopisano – szybki wpis albo „Dziś bez wydatków”, gdy nic nie wydano.”, klik → Operacje z okresem 22.12.2026–22.12.2026. 23:30 trzy wydatki szybkim wpisem (w tym 250 zł → „Na dziś zostało −206,46 zł”, „Przydział dnia przekroczony o 206,46 zł” na Pulpicie) i 75 s czekania: 0 powiadomień; okno w zasobniku 23:52→00:52 (rytm-kopie-godzina): 0 powiadomień. 04:30 otwarcie z zasobnika: brak powiadomienia, ekran zostaje (Operacje); 05:02 (ukryte, 70 s): nic; otwarcie z ikony → „Podsumowanie dnia: Na dziś: 70,60 zł. Ostrzeżenia: 9. Do tego 2 inne powiadomienia: Zaległy import z mBanku, Nietypowa operacja – Pulpit.” i Pulpit; drugie otwarcie – bez drugiego podsumowania, ekran Operacje zostaje; klik podsumowania → Pulpit. ALE proces główny pokazuje powiadomienie w ciszy: rytm-kopie (folder kopii niedostępny 3 dni, wybudzenie 1.01.2027 02:00) → „Kopie zapasowe nie powstają: Kopie dzienne nie powstają od 3 dni – folder kopii jest niedostępny. Ustawienia → Folder i kopie.” o 02:00:01; powtórzone osobnym skryptem rytm-cisza-glowny: wybudzenie 31.12 23:30 → to samo powiadomienie o 23:30:02. Przyczyna potwierdzona w kodzie: noticeStaleBackups → systemNotify bez sprawdzenia settings.orders.quietHours (powiadomienia okna – dueNotices – ciszę sprawdzają). Teksty według D113 („Raport wachty dnia” → „Wieczorne dopisanie”, „Odprawa”/„Energia dziś… Alarmy” → „Podsumowanie dnia: Na dziś… Ostrzeżenia”, Mostek → Pulpit). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts",
+      "tests/odbior-maszynowy/rytm-kopie.spec.ts",
+      "tests/odbior-maszynowy/rytm-cisza-glowny.spec.ts",
+      "tests/odbior-maszynowy/rytm-kopie-godzina.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": {
+      "kroki": "Folder kopii (Ustawienia → Folder i kopie → Zmień folder kopii) na dysku, który znika (pendrive); aplikacja w zasobniku; po ≥ 3 dniach bez kopii komputer budzi się (albo mija godzina) między 23:00 a 05:00.",
+      "oczekiwane": "W ciszy nocnej (23:00–05:00) żadnego powiadomienia; ostrzeżenie o kopiach po 5:00 (albo przy pierwszym otwarciu rano).",
+      "faktyczne": "„Kopie zapasowe nie powstają” od razu o 23:30:02 (i o 02:00:01 przy wybudzeniu o 02:00) – proces główny nie zna ciszy nocnej. Dotyczy też innych systemNotify procesu głównego (np. „Aktualizacja czeka”).",
+      "plik_linia": "src/main/index.ts:487 (noticeStaleBackups → systemNotify, src/main/index.ts:1411 – bez quietHours)"
+    },
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "RY.17",
+    "zrodlo": "maszyna",
+    "tytul": "Wieczorne – powiadomienie Windows i zasobnik",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "rytm-dzien: filtr Operacji zapisany na komputerze (localStorage fi.operations.filter = {\"kinds\":[\"expense\"]}); okno w zasobniku; 21:00:43 powiadomienie „Wieczorne dopisanie” (tekst D113 zamiast „Raport wachty dnia”); klik → Operacje, okres 22.12.2026–22.12.2026, pasek „Wieczorne dopisanie … Dopisz | Dziś bez wydatków | Przypomnij za 30 min”, przycisk „mój filtr” (zapisany filtr o klik), zapisany filtr nietknięty. Menu zasobnika (przy ukrytym oknie): „Wieczorne dopisanie” → okno na Operacjach, filtr nietknięty; „Przypomnij za 30 min” → zapisane fi.evening.snooze {\"until\":\"21:30\",\"n\":1}; „Dziś bez wydatków” → dzień zamknięty (Operacje: „Wieczorne dopisanie zamknięte („Dziś bez wydatków”)”). Odpowiedź powiadomieniem przy ukrytym oknie NIE pojawiła się w laboratorium – pod Xvfb bez menedżera okien document.visibilityState ukrytego okna zostaje „visible” (sprawdzone), a kod (openTag w store/notifier.ts) wysyła powiadomienie tylko przy „hidden”; skutek akcji jest, samej odpowiedzi tu nie widać. Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts",
+      "tests/odbior-maszynowy/rytm-kopie.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Windows: zamknij okno krzyżykiem (zasobnik), PPM na ikonie → „Przypomnij za 30 min” – ma przyjść powiadomienie „Wieczorne dopisanie: Przypomnę za 30 minut.”; potem „Dziś bez wydatków” – powiadomienie „Dziś bez wydatków – zapisane.” (albo ostrzeżenie, gdy dziś są wydatki). Ok. 3 min.",
+    "minuty_uzytkownika": 3,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/RY.17-klik-wieczorne-operacje.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "SW.20",
+    "zrodlo": "maszyna",
+    "tytul": "Cisza nocna na prawdziwym zegarze i skutek w grze",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "rytm-dzien 22.12.2026 23:30, szybki wpis skrótem Ctrl+Alt+B (zarejestrowany): godzina domyślna 23:30 od razu ze znaczkiem „cisza nocna”; Enter bez potwierdzenia – odmowa „Cisza nocna: potwierdź zakup i wpisz krótko, dlaczego teraz.”; (a) Za domownika 60 zł (Anna), (b) 250 zł „plan” z notką, (c) 50 zł z notką – po potwierdzeniu „Zapisano.”. Dowództwa i naruszeń nie ma (D113, T729 – gra nie zamraża dni). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Istota w nowej formie (D113: „zakup w nocy” zostaje jako ostrzeżenie): edytor operacji – (a) „Zakup domownika w ciszy nocnej – to nie Twój wydatek.”, (b) „Wydatek w ciszy nocnej uzasadniony (plan) – wpis wyjaśnia zakup.”, (c) „Potwierdzony zakup w ciszy nocnej – zostaje oznaczony jako zakup w nocy.”; wszystkie trzy z oznaczeniem „noc” na liście Operacji; Pulpit liczy 300 zł jako dzisiejsze (domownika nie). Żadne powiadomienie ani pozycja Pulpitu/Powiadomień o „zakupie w nocy” nie powstaje (tylko znacznik) – mimo że specyfikacja („Ostrzeżenia (zwykłe powiadomienia)”) wymienia „Zakup w nocy”.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": "Specyfikacja (sekcja „Ostrzeżenia”, D113) wymienia „Zakup w nocy (potwierdzony w ciszy nocnej)” jako zwykłe powiadomienie, a aplikacja daje tylko znacznik „noc” i zdanie w edytorze. Rekomendacja: zostawić bez powiadomienia (ostrzeżenie w nocy byłoby i tak wstrzymane do rana, a sam zakup już potwierdzony) i poprawić zdanie specyfikacji na „oznaczenie zakupu w nocy”; ewentualnie pozycja w porannym Podsumowaniu dnia.",
+    "grupa": "rytm"
+  },
+  {
     "id": "SY.11",
     "zrodlo": "maszyna",
     "tytul": "Zasobnik – ukryte kwoty i nowy dzień",
@@ -289,6 +352,114 @@
     "zrzuty": [],
     "pytanie_na_pozniej": null,
     "grupa": "sys"
+  },
+  {
+    "id": "DA.16",
+    "zrodlo": "maszyna",
+    "tytul": "Kopia dzienna w zasobniku i ostrzeżenie po 3 dniach",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "rytm-kopie-godzina: start ukryty w zasobniku 21.12.2026 23:52 (okno ani razu niepokazane), zegar płynie przez północ; backups/daily/2026-12-22.zip po 60 min (godzinny przegląd procesu głównego), przed nim tylko 2026-12-21.zip; w 23:52–00:52 0 powiadomień; dymek po północy „Na dziś: 93,54 zł” (nowy dzień). rytm-kopie (własny folder kopii backupDirOverride): niedziela 27.12 → poniedziałek 28.12 08:00 – daily 2026-12-28.zip i weekly/2026-W53.zip (nowy tydzień ISO) w kilka sekund po wybudzeniu. Folder kopii „odłączony” (zastąpiony plikiem) 28.12 09:00; 31.12 09:30 powiadomienie „Kopie zapasowe nie powstają: Kopie dzienne nie powstają od 3 dni – folder kopii jest niedostępny. Ustawienia → Folder i kopie.”; kolejne próby 31.12 (9:30, 10:45) – bez drugiego; 1.01 – jedno nowe (raz na dzień). Ustawienia → Folder i kopie przy niedostępnym folderze: „Kopia dzienna nie powstała (31.12.2026, 10:47:51): to nie jest folder – sprawdź, czy folder kopii jest dostępny (np. dysk podłączony).” i „Brak kopii.” – tekstu „… starsza niż 3 dni” wtedy nie ma (lista kopii niedostępna). rytm-kopie-wiek: kopie widoczne, daty plików 5 dni wstecz → „Ostatnia kopia: 5 dni temu – starsza niż 3 dni: sprawdź folder kopii albo zrób kopię teraz.” (data-stale=1); 2 dni → „Ostatnia kopia: 2 dni temu” bez ostrzeżenia. Uwagi: powiadomienie przychodzi od 3 dni, ostrzeżenie w Ustawieniach od 4 (days > 3); „raz na dzień” liczony dniem UTC (toISOString – src/main/index.ts:479), więc między 00:00 a 01:00 czasu polskiego to jeszcze „wczoraj”; powiadomienie przychodzi także w ciszy nocnej (błąd w SY.16). Laboratorium: libfaketime nie przesuwa dat plików (mtime prawdziwy), uśpienie przybliżone przez powerMonitor „resume”. Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-kopie-godzina.spec.ts",
+      "tests/odbior-maszynowy/rytm-kopie.spec.ts",
+      "tests/odbior-maszynowy/rytm-kopie-wiek.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Windows z prawdziwym pendrive: Ustawienia → Folder i kopie → Zmień folder kopii na pendrive, „Kopia teraz”, wyjmij pendrive, przesuń zegar o 3 dni (aplikacja w zasobniku), odczekaj do godziny – jedno powiadomienie „Kopie zapasowe nie powstają”, w Ustawieniach komunikat Windows o niedostępnym folderze (inny tekst błędu niż w Linuksie). Ok. 15 min.",
+    "minuty_uzytkownika": 15,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/DA.16-ustawienia-folder-niedostepny.png",
+      "docs/odbior-maszynowy/img/DA.16-ustawienia-starsza-niz-3-dni.png"
+    ],
+    "pytanie_na_pozniej": "Progi ostrzeżeń o kopiach się różnią: powiadomienie od 3 dni („od 3 dni”), Ustawienia od 4 („starsza niż 3 dni” dopiero przy 4 dniach), a przy niedostępnym folderze Ustawienia mówią „Brak kopii.” zamiast wieku ostatniej. Rekomendacja: jeden próg (≥ 3 dni) i przy niedostępnym folderze pokazać wiek ostatniej znanej kopii.",
+    "grupa": "rytm"
+  },
+  {
+    "id": "MO.4",
+    "zrodlo": "maszyna",
+    "tytul": "Energia dziś na przełomie dnia i miesiąca",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-miesiac (persona rok): 31.12.2026 23:00 – Pulpit „Na dziś zostało 935,43 zł | przydział 935,43 zł · podstawowy 80,64 zł” = cała reszta kopert codziennych (2 500,00 − 1 564,57), Plan miesiąca „Dni do końca miesiąca (z dziś) | 1”, bez „—” i błędów w energii („Od jutra dziennie: —” – jutro to nowy miesiąc). Aplikacja przez północ bez restartu: nagłówek sam zmienił się na „piątek, 1 stycznia 2027 · dzień 1 z 31”, „Na dziś 80,64 zł”, dymek zasobnika „Na dziś: 80,64 zł” (odświeżenie co minutę – zegar okna setInterval 60 s, store/fleet.ts). 1.01: energia z nowej pensji (Budżet miesiąca 6 281,16 zł = pensja 6 500 − odkładki 218,84), podstawowy przydział 80,64 = 2 500/31, w Podsumowaniu dnia „Nadwyżka z poprzedniego miesiąca: 1 608,96 zł – podział do 7. dnia, potem trafi do bufora płynności.”; nadwyżka nie wchodzi do przydziału bez decyzji (80,64). Teksty według D113 (energia → „Na dziś”, łupy → nadwyżka, osłony → bufor). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts",
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": "Ostatniego dnia miesiąca Pulpit pokazuje „Od jutra dziennie: —”. Rekomendacja: pokazać podstawowy przydział nowego miesiąca (z planu odziedziczonego), np. „od jutra (nowy miesiąc) 80,64 zł”, albo podpis „nowy miesiąc”.",
+    "grupa": "rytm"
+  },
+  {
+    "id": "DW.5",
+    "zrodlo": "maszyna",
+    "tytul": "Zamrożenie dnia o północy po 24 h",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "D113 + T715/T729: gra wyłączona, okno nie ocenia ani nie zamraża dni, nie pisze game/*.json; ekranu Dowództwo i „ocenione do” nie ma (Ctrl+8 wolne). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Sprawdzone: po trzech nocach z aplikacją otwartą i w zasobniku (22.12–27.12.2026, FI_FREEZE_AFTER_OPEN_MS 3 min) w folderze danych nie powstał folder game/ (persona go nie ma); nic widocznego nie zależy od zamrożenia – ocena dnia na Pulpicie („Ocena dnia: spokojny”) liczona na bieżąco; ostrzeżenie o zakupie w nocy działa jako znacznik „noc” i zdanie edytora (SW.20).",
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "MO.16",
+    "zrodlo": "maszyna",
+    "tytul": "Odprawa poranna przy pierwszym otwarciu dnia",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-dzien: ostatnio Operacje, okno w zasobniku przez noc; 23.12.2026 04:30 otwarcie z zasobnika – ekran Operacje, 0 powiadomień; schowane; 05:02 (70 s ukryte – nic) otwarcie → „Podsumowanie dnia: Na dziś: 70,60 zł. Ostrzeżenia: 9. …” i Pulpit; przejście na Operacje, schowanie, ponowne otwarcie – zostaje Operacje, bez drugiego podsumowania. Wariant okna na ekranie przez noc: 22:00 Operacje i ruch myszy, 24.12 05:10 – 70 s bez ruchu: nic; pierwszy ruch myszy → „Podsumowanie dnia: Na dziś: 79,42 zł. Ostrzeżenia: 9.” i Pulpit; drugi ruch po 40 s – zostaje Operacje. Teksty według D113 (Odprawa → Podsumowanie dnia, Mostek → Pulpit). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "RY.3",
+    "zrodlo": "maszyna",
+    "tytul": "Odprawa rano – prawdziwy poranek",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-dzien: (a) wieczorem w zasobniku, rano otwarcie z zasobnika → jedno „Podsumowanie dnia” i Pulpit; (b) okno na ekranie przez noc, pierwszy ruch myszy po 05:00 → jedno podsumowanie i Pulpit; (c) start ukryty 26.12.2026 04:30 – 80 s bez powiadomień, 05:05 (70 s ukryte – nic), otwarcie z ikony → „Podsumowanie dnia: Na dziś: 105,90 zł. Ostrzeżenia: 9. Do tego 2 inne…” i Pulpit; (d) 27.12 05:20 okno ukryte na Pulpicie, klik wczorajszego powiadomienia „Wieczorne dopisanie” → przyszło podsumowanie dnia 27.12, a okno zostało na Operacjach (ekran klikniętego powiadomienia), nie przeskoczyło na Pulpit. Każde podsumowanie raz. Teksty według D113 („Odprawa poranna” → „Podsumowanie dnia”). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "MO.19",
+    "zrodlo": "maszyna",
+    "tytul": "Silver Bullet",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "D117: Silver Bullet usunięty z interfejsu (lista D117 w briefie). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-dzien.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Sprawdzone 23.12.2026 16:31 (10:31 czasu Nowego Jorku, EST) i 17:06: na stronie (Pulpit, cały tekst body) brak „Silver”, „Bullet”, „NY”, „Nowego Jorku”; lista „Do zrobienia” ta sama w obu chwilach – nic nie zastąpiło ramki ani nie zakryło listy.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
   },
   {
     "id": "SA.9",
@@ -464,6 +635,135 @@
     "grupa": "powiad"
   },
   {
+    "id": "SY.22",
+    "zrodlo": "maszyna",
+    "tytul": "Uśpienie i wybudzenie",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "rytm-kopie – przybliżenie: powerMonitor.emit(\"suspend\") 27.12.2026 22:00, zegar na 28.12 08:00, powerMonitor.emit(\"resume\") (prawdziwego uśpienia Windows tu nie ma). W kilka sekund po wybudzeniu daily/2026-12-28.zip i weekly/2026-W53.zip; dymek po ≤ 75 s „Na dziś: 233,85 zł” (tuż po wybudzeniu jeszcze wczorajsze 187,08 – odświeżenie co minutę); w 75 s żadnych powtórek wczorajszych powiadomień (0); otwarcie z ikony → „Podsumowanie dnia: Na dziś: 233,85 zł…” i Pulpit; Operacje – grudzień. Drugi sen przez koniec miesiąca (31.12 22:00 → 1.01.2027 08:00): Operacje „Styczeń 2027”, Pulpit „piątek, 1 stycznia 2027”, podsumowanie raz. Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-kopie.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Windows: aplikacja w zasobniku, Start → Uśpij wieczorem, wybudź rano (albo przesuń zegar w czasie snu), po 5 min sprawdź backups\\daily (nowa data), dymek ikony (dzisiejsza kwota), brak powtórek wczorajszych powiadomień, przy otwarciu – Podsumowanie dnia. Ok. 10 min (poza czasem snu).",
+    "minuty_uzytkownika": 10,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "RY.11",
+    "zrodlo": "maszyna",
+    "tytul": "Raport wachty w ostatni dzień miesiąca",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-rok: niedziela 31.01.2027 18:05 – Raporty → „Raport tygodnia – 25.01.2027 – 31.01.2027”: „Koszty netto 0,00 zł … nd 31.01 0,00 zł | Kiedy wydajesz najwięcej | Brak zakupów z godziną w tym tygodniu.”; panelu „Koperty na następny tydzień” nie ma (następny tydzień w całości w lutym – koperty od 1. od nowa), nigdzie „na 1 dni”. Powiadomienie „Raport tygodnia” przyszło (w zbiorczym przy starcie). Pulpit tego dnia: „Na dziś 2 500,00 zł” = cała reszta kopert codziennych, „Dni do końca miesiąca (z dziś) | 1”. Tekst według D113 („Raport wachty” → „Raport tygodnia”). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-rok.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "PR.11",
+    "zrodlo": "maszyna",
+    "tytul": "Liczby w czasie – przełom miesiąca",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-miesiac + rytm-kopie (persona rok). 31.12.2026 23:00: Bufor 19 500,00 / 19 500,00, Budżet miesiąca 1 608,96, Fundusz 40 403,94, Cele 6 001,44, Odkładki 1 306,16, Depozyt domowników 4 256,11 – suma 73 076,61 = „Suma kont budżetu: 73 076,61 zł” (mBank 70 222,07 + Portfel XTB 2 787,07 + Gotówka 67,47; „Do podziału −1 000,00” to informacja ICTTJ „już w warstwach”). 1.01.2027: pensja wypłacona („Wypłacono: 6 500,00 zł”, „wypłata z bufora 1. dnia miesiąca”): Bufor 13 000,00, Budżet miesiąca 6 281,16 = 6 500 − odkładki 218,84 − raty celów 0 („Raty celów: 0,00 zł – w dniu 1. miesiąca bufor lub fundusz nie były pełne.”), „Nadwyżka miesiąca 1 608,96 zł – do podziału” = niewydany budżet grudnia (6 281,20 − 4 672,24), Odkładki 1 525,00 – suma 73 076,61 = salda; Plan miesiąca: blok „Miesiąc zamknięty na plus”; Powiadomienia: „Nadwyżka z poprzedniego miesiąca: 1 608,96 zł – podział do 7. dnia…”. 8.01: Bufor 14 608,96 (+1 608,96), nadwyżka i meldunek zniknęły, suma nadal 73 076,61. Raporty → Podsumowanie miesiąca grudnia: „Miesiąc zamknięty na plus | tak”, „Nadwyżka miesiąca (budżet na koniec miesiąca) 1 608,96 zł”. Teksty według D113 (łupy → nadwyżka, osłony → bufor, Mostek → Pulpit, Meldunki → Powiadomienia). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts",
+      "tests/odbior-maszynowy/rytm-kopie.spec.ts",
+      "tests/odbior-maszynowy/rytm-plus.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/RY.22-plan-miesiaca-1-01-2027.png"
+    ],
+    "pytanie_na_pozniej": "W Raportach (Podsumowanie miesiąca grudnia) „Nadwyżka miesiąca” znaczy dwie różne liczby: wiersz „Nadwyżka miesiąca (budżet na koniec miesiąca) 1 608,96 zł”, a w przepływie (Sankey) węzeł „Nadwyżka miesiąca · 3 827,76 zł” (to bilans przychód − koszty). Rekomendacja: w przepływie nazwać węzeł „Bilans miesiąca”. Druga obserwacja (do sprawdzenia przez silnik, nie w zakresie grupy): raty celów 0 zł w każdym miesiącu z komunikatem „bufor lub fundusz nie były pełne” – 1. dnia bufor zawsze traci jedną pensję (wypłata z bufora), więc warunek „pełny 1. dnia” może nie dać się spełnić przy celu bufora = 3 pensje.",
+    "grupa": "rytm"
+  },
+  {
+    "id": "RY.22",
+    "zrodlo": "maszyna",
+    "tytul": "„Miesiąc na plus” na przełomie miesiąca",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "rytm-plus (persona rok, dźwięki włączone, licznik oscylatorów AudioContext): 31.12.2026 20:00 Plan miesiąca – podsumowanie listopada („Budżet miesiąca wyczerpany: 128,37 zł ponad budżet 6 228,29 zł poszło z bufora.”), bloku grudnia nie ma, 0 dźwięków. Zegar 1.01.2027 05:05 → Plan miesiąca: blok „Miesiąc zamknięty na plus | Wydatki 4 672,24 zł nie przekroczyły budżetu miesiąca 6 281,20 zł.”, dźwięk raz (3 oscylatory = akord „plus”); drugie otwarcie – blok, 0 nowych dźwięków; po restarcie – blok, 0 dźwięków. Animacji brak (getComputedStyle animationName pusty – D113 usunął animacje gry). Dźwięk „Miesiąc zamknięty na plus” zostaje w Ustawieniach (T733 ukrył tylko dźwięk awansu). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-plus.spec.ts",
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Windows: odsłuch – przy pierwszym otwarciu Planu miesiąca po końcu miesiąca na plus (zegar na 1. dzień) słychać spokojny akord raz, przy drugim otwarciu cisza. Razem z RY.21: ok. 2 min.",
+    "minuty_uzytkownika": 2,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/RY.22-plan-miesiaca-1-01-2027.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "SY.19",
+    "zrodlo": "maszyna",
+    "tytul": "Powiadomienia tygodniowe, miesięczne i PIT-38",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-rok / rytm-miesiac (persona rok): niedziela 31.01.2027 18:05 – w zbiorczym powiadomieniu „… Potwierdzenie sald, … Raport tygodnia …”; 28.02 (niedziela) 10:00 – „Potwierdzenie sald”, bez „Raport tygodnia” (przed 18:00). 1. dzień miesiąca: „Podsumowanie miesiąca” 1.01, 1.02, 1.03, 1.06 – w zbiorczym razem z porannym podsumowaniem (AP-16, klik → Pulpit z pozycją „Nadwyżka z poprzedniego miesiąca…”), 1.05 osobno: „Podsumowanie miesiąca: Miesiąc zamknięty – wynik wobec planu i podział nadwyżki (Plan miesiąca).” (klik → Plan miesiąca wg openTag „debriefing”). 16.04.2027 i 27.04.2027 10:00 – „PIT-38 w Nadchodzących” (tekst pozycji „PIT-38 za 2026: termin za 14 / 3 dni (30 kwietnia) – kwota w ICTTJ.” – bez kwoty). Każde raz (klucze w fi.notify.sent; po restarcie 9:00 1.01 nic się nie powtórzyło). Brak debriefingu w pierwszym miesiącu budżetu – test jednostkowy tests/unit/notify.test.ts („The budget’s first month has nothing to debrief yet”, przechodzi). Teksty według D113 („Raport wachty” → „Raport tygodnia”, „Debriefing” → „Podsumowanie miesiąca”, „PIT-38 na radarze” → „PIT-38 w Nadchodzących”). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-rok.spec.ts",
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts",
+      "tests/unit/notify.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "PM.14",
+    "zrodlo": "maszyna",
+    "tytul": "Pierwszy i ostatni dzień miesiąca, miesiące 28–31 dni",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-rok / rytm-miesiac (persona rok, od 2027 bez wydatków): ostatni dzień – 31.12.2026: „Dni do końca miesiąca (z dziś) | 1”, przydział 935,43 = reszta kopert codziennych; 31.01, 28.02, 30.04, 31.05.2027: „Dni … | 1”, przydział 2 500,00 = cała pula; 1. dzień – 1.01: 80,64 (2 500/31), wydane 0, dni 31; 1.02: 89,28 (2 500/28 – luty 28 dni), dni 28; 1.03: 80,64, dni 31; 1.05: 80,64; 1.06 (przełom bez restartu z 31.05): 83,33 (2 500/30), dni 30, wydane 0 – bez przekroczeń z poprzedniego miesiąca; nadwyżka poprzedniego miesiąca nie wchodzi do przydziału, dopóki nie ma decyzji („do podziału … do 7. dnia”). Teksty według D113 (energia dziś → „Na dziś zostało”). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-rok.spec.ts",
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "PM.19",
+    "zrodlo": "maszyna",
+    "tytul": "Łupy bez decyzji – do osłon po 7 dniach",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-miesiac: 7.01.2027 23:50 – Pulpit „Nadwyżka miesiąca 1 608,96 zł – do podziału”, Bufor 13 000,00; Powiadomienia (Ctrl+Shift+M) „Nadwyżka miesiąca – Nadwyżka z poprzedniego miesiąca: 1 608,96 zł – podział do 7. dnia, potem trafi do bufora płynności.”; Plan miesiąca – podział możliwy („decyzja do 7 stycznia”). Aplikacja przez północ: 8.01 00:0x – Bufor 14 608,96 (+1 608,96), wiersz nadwyżki i meldunek zniknęły (8 zamiast 9 powiadomień), suma warstw 73 076,61 = salda. 8.01 10:00 Plan miesiąca → grudzień: „Podział nadwyżki | Nadwyżka 1 608,96 zł bez decyzji do 7 stycznia – trafiła do bufora. | Zmień podział nadwyżki”. Część o starszych miesiącach – laboratorium audytu (tests/audyt/pm-1-rok.spec.ts). Teksty według D113 (łupy → nadwyżka, osłony → bufor, Meldunki → Powiadomienia). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
     "id": "PM.30",
     "zrodlo": "maszyna",
     "tytul": "Powiadomienia energii i kopert",
@@ -480,6 +780,58 @@
     "zrzuty": [],
     "pytanie_na_pozniej": null,
     "grupa": "powiad"
+  },
+  {
+    "id": "RY.25",
+    "zrodlo": "maszyna",
+    "tytul": "Przegląd roczny w styczniu",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-miesiac: 1.01.2027 05:01 powiadomienie (w zbiorczym) „… Podsumowanie miesiąca, Przegląd roczny …” (osobny tytuł „Przegląd roczny: Rok 2026 zamknięty – …” – shared/notify.ts), raz – 2.01 10:00 po restarcie bez powtórki. Raporty → Przegląd roczny 2.01.2027: domyślnie 2026 (opcje 2027, 2026, 2025), „Przegląd roczny 2026 | … Koszty netto 77 940,91 zł | … Przychody 113 500,00 zł | … Pieniądze na kontach na końcu (31.12) 73 076,61 zł | … Bilans roku +35 559,09 zł · stopa oszczędności 31,3%”. Przypomnienie jest (AP-24). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-miesiac.spec.ts",
+      "tests/unit/reports-n5.test.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "RA.9",
+    "zrodlo": "maszyna",
+    "tytul": "PIT-38 od 1 lutego, przypomnienia 14 i 3 dni",
+    "werdykt": "PRZECHODZI",
+    "jak_sprawdzono": "rytm-rok: 31.01.2027 18:05 i 23:55 – Nadchodzące, panel „PIT-38 | W Nadchodzących od 1 lutego (termin 30 kwietnia). | Kwotę liczy ICTTJ…”, na osi brak pozycji „termin PIT-38”. 1.02 10:00 – oś „30.04 | termin | PIT-38 | rozliczenie za 2026 – kwota w ICTTJ | —”, panel „Termin: 30 kwietnia 2027 (za 2026)”. 16.04 i 27.04 – powiadomienia „PIT-38 w Nadchodzących” (tekst pozycji bez kwoty: „PIT-38 za 2026: termin za 14 dni / za 3 dni (30 kwietnia) – kwota w ICTTJ.”, src/shared/calc/briefing.ts). 30.04 – panel nadal z terminem; 1.05 – panel „W Nadchodzących od 1 lutego (termin 30 kwietnia).” (pozycja znikła, następny rok). Teksty według D113 (Radar → Nadchodzące). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-rok.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
+  },
+  {
+    "id": "RY.7",
+    "zrodlo": "maszyna",
+    "tytul": "Silver Bullet przy różnej zmianie czasu PL / USA",
+    "werdykt": "ZASTĄPIONE",
+    "jak_sprawdzono": "D117: Silver Bullet usunięty. Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-rok.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": null,
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": "Sprawdzone 15.03.2027 (USA już na czasie letnim, Polska nie) 15:35 (10:35 NY) i 16:05: Pulpit i Raporty bez „Silver”, „Bullet”, „NY”; lista „Do zrobienia” ta sama w obu chwilach – nic nie zastąpiło ramki.",
+    "zrzuty": [],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
   },
   {
     "id": "SY.12",
@@ -723,6 +1075,25 @@
     "zrzuty": [],
     "pytanie_na_pozniej": null,
     "grupa": "raporty"
+  },
+  {
+    "id": "RY.21",
+    "zrodlo": "ty",
+    "tytul": "„Miesiąc zamknięty na plus” (tekst, animacja; dźwięk – użytkownik)",
+    "werdykt": "CZĘŚCIOWO",
+    "jak_sprawdzono": "rytm-plus: wszystkie 15 zamkniętych miesięcy persony (10.2025–12.2026) w Planie miesiąca (‹ w nagłówku), Raporty → Podsumowanie miesiąca (wybór miesiąca) i eksport „Miesiące” CSV (Raporty → Eksport, 01.10.2025–31.12.2026) – ten sam wynik: na plus 2025-10, 2026-02, 2026-06, 2026-07, 2026-10, 2026-12 („tak”), pozostałe „nie”. Na plus: „Miesiąc zamknięty na plus | Wydatki X nie przekroczyły budżetu miesiąca Y.” (np. 12.2026: 4 672,24 / 6 281,20; CSV „Nadwyżka miesiąca 1608,96; Budżet miesiąca 6281,20”); na minusie: „Budżet miesiąca wyczerpany: X ponad budżet Y poszło z bufora.” (np. 11.2026: 128,37 / 6 228,29, Raporty „Wydane z budżetu 6 356,66 zł”, CSV „nie”). Przy minusie brak dźwięku i fanfary; fanfara tylko przy ostatnim zamkniętym miesiącu i raz na komputer; animacji brak (D113). Trzeci przypadek (koszty ≤ pensja, budżet wyczerpany ratami odkładek) w personie nie występuje – każdy miesiąc „nie” ma koszty netto > 6 500 (CSV); reguła wg T178 (wynik budżetu ≥ 0), co widać w tekście „Wydatki … nie przekroczyły budżetu”. Teksty według D113 (energia → budżet miesiąca, osłony → bufor). Zegar: przebiegi z długo działającą aplikacją (rytm-dzien, rytm-kopie, rytm-miesiac, rytm-rok) powtórzone po poprawce lab.ts (zegar jako przesunięcie, 22.12.2026) – godziny dokładne, te same werdykty co na starym lab.ts; krótkie (rytm-plus, rytm-kopie-wiek, rytm-cisza-glowny – zegar przestawiany kilka sekund po starcie) i rytm-kopie-godzina (bez przestawiania zegara) – przesunięcie co najwyżej sekundy, bez wpływu.",
+    "testy": [
+      "tests/odbior-maszynowy/rytm-plus.spec.ts"
+    ],
+    "zostaje_dla_uzytkownika": "Odsłuch dźwięku „Miesiąc zamknięty na plus” – razem z RY.22 (ok. 2 min, policzone tam).",
+    "minuty_uzytkownika": 0,
+    "blad": null,
+    "istota": null,
+    "zrzuty": [
+      "docs/odbior-maszynowy/img/RY.22-plan-miesiaca-1-01-2027.png"
+    ],
+    "pytanie_na_pozniej": null,
+    "grupa": "rytm"
   },
   {
     "id": "RE.6",
