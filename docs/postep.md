@@ -104,9 +104,9 @@ i synchronizacja, high reszta).
   metafory. Odbiór: punkty PRZECHODZI / ZASTĄPIONE odhaczone, „zostaje dla Ciebie”, nowe punkty (`docs/audyt/ty.md` sekcja 3).
 - **iPhone:** 1.27.0 zmienia część natywną (Capacitor 8.5.2 → 8.7.1, `capacitor-swift-pm` w `Package.swift`) – i tak każda
   wersja telefonu to nowa `.ipa` (ekrany są w `.ipa`): AltStore → My Apps → Update (CHANGELOG to mówi).
-- **Testy (Linux, Node 22.24):** typecheck, `npm test` 343 pliki / 3638 zielonych (3 pominięte), build, E2E komputera 190/190,
-  E2E telefonu 65 + 11 pominiętych, `check-context`, `check-code` – zielone przed R1; po poprawkach przeglądu końcowy bieg
-  niżej. Baza po scaleniu (przed poprawkami): 338 plików, E2E 189/189 i 63 + 11.
+- **Testy (Linux, Node 22.24, po R3):** typecheck, `npm test` 343 pliki / 3638 zielonych (3 pominięte), build, E2E komputera
+  190/190, E2E telefonu 66 + 11 pominiętych, `check-code`, `check-context` – zielone. Baza po scaleniu (przed poprawkami):
+  338 plików, E2E 189/189 i 63 + 11. Instalator NSIS (SY.24) i WebKit sprawdzi dopiero CI (Windows, `ios`).
 - **Przegląd:** R1 high (P-1, 0ad12cf..71fe1d1): 0 uwag · R1 xhigh (P-2, 0ad12cf..7a070e7): 1 uwaga – important 1;
   poprawiona 1 · R2 xhigh (poprawki R1): 2 uwagi – important 2; poprawione 2 · R3 xhigh (poprawki R2): 0 uwag. Gałęzie
   scalone miały własne przeglądy (silnik R1 max 4 uwagi, R2 max 6 nit; dryf R1–R3); scalenie – konflikty tylko
