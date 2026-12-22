@@ -57,8 +57,8 @@ test('okno 1024 px: edytor jako panel nad listą pełnej szerokości; od 1200 px
     await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click()
     const editor = page.getByTestId('operation-editor')
     await expect(editor).toBeVisible()
-    // The list keeps the page's width: the panel lies over its right part.
-    expect((await box(page.getByTestId('operations-list'))).width).toBe(full)
+    // The list keeps the page's width (less the column's scrollbar, 8 px): the panel lies over its right part.
+    expect((await box(page.getByTestId('operations-list'))).width).toBeGreaterThanOrEqual(full - 8)
     await amountsWhole(page)
     // Over the list's area only: its top and bottom, its right edge – the figures, the period, the filters and „Kolumny”
     // stay uncovered (a click reaches them: Playwright refuses a covered button).
@@ -86,14 +86,33 @@ test('okno 1024 px: edytor jako panel nad listą pełnej szerokości; od 1200 px
     await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click({ position: ROW_DATE })
     await expect(editor).toBeVisible()
     await expect(page.getByTestId('operation-close')).toBeVisible()
-    // The list keeps the page's width (less the column's padding) – polled while the resized window settles.
-    await expect.poll(async () => (await box(page.getByTestId('page-operations'))).width - (await box(page.getByTestId('operations-list'))).width).toBeLessThanOrEqual(66)
+    // The list keeps the page's width (less the column's padding and scrollbar) – polled while the resized window settles.
+    await expect.poll(async () => (await box(page.getByTestId('page-operations'))).width - (await box(page.getByTestId('operations-list'))).width).toBeLessThanOrEqual(74)
     const shown = await box(page.getByTestId('operations-list'))
     const at = await box(page.locator('[data-panel="operations:Szczegóły"]'))
     expect(at.x).toBeGreaterThan(shown.x)
     expect(at.x).toBeLessThan(shown.x + shown.width)
     expect(at.y).toBeGreaterThanOrEqual(shown.y - 40)
     await page.getByTestId('operation-close').click()
+
+    // A short window (Windows CI: 1024 × 690) with the filters in rows and the bar of the ticked over the list: the
+    // editor keeps a height to work in, its top under the filters; the column scrolls further.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1024, 690))
+    await expect.poll(() => page.evaluate<string>('`${window.innerWidth}x${window.innerHeight}`')).toBe('1024x690')
+    await page.getByTestId('operation-tick').first().check()
+    await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click({ position: ROW_DATE })
+    await expect(editor).toBeVisible()
+    // Polled: after a resize the media queries' styles settle a frame later.
+    await expect.poll(async () => (await box(page.getByTestId('operations-details'))).height).toBeGreaterThanOrEqual(440)
+    const short = await box(page.getByTestId('operations-details'))
+    expect(Math.round(short.y)).toBe(Math.round((await box(page.getByTestId('operations-area'))).y))
+    expect(short.y).toBeGreaterThanOrEqual((await box(page.getByTestId('operations-bulk'))).y + (await box(page.getByTestId('operations-bulk'))).height)
+    for (const id of ['operations-sums', 'operations-period-menu', 'operations-columns']) await page.getByTestId(id).click({ trial: true })
+    // Its lowest field is reached by scrolling.
+    await page.getByTestId('operation-note').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('operation-note')).toBeInViewport()
+    await page.getByTestId('operation-close').click()
+    await page.getByTestId('operation-tick').first().uncheck()
 
     await size(1280)
     await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click()

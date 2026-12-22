@@ -434,7 +434,7 @@ interface ListChange {
   out: unknown[]
 }
 /** The lists held as changes of their elements, with their length kept as `load` keeps it. */
-const HELD_LISTS: Readonly<Record<string, number>> = { recentDirs: 8, backupDirsBefore: BACKUP_DIRS_KEPT }
+const HELD_LISTS: Readonly<Record<string, number>> = { recentDirs: 8, backupDirsBefore: BACKUP_DIRS_KEPT, lastBackups: BACKUP_DIRS_KEPT }
 
 /** The changes of `after` against `before` to hold (`Held`). */
 function heldChanges(before: MachineConfig, after: MachineConfig): Held[] {
@@ -458,9 +458,26 @@ function listChange(before: readonly unknown[], after: readonly unknown[]): List
   }
 }
 
+/** The last backups seen, one for each folder of backups: the newer time wins, `first` before the others (D149). */
+function newestPerDir(first: readonly LastBackup[], rest: readonly LastBackup[]): LastBackup[] {
+  const out: LastBackup[] = []
+  for (const b of [...first, ...rest]) {
+    const at = out.findIndex((x) => x.dir === b.dir)
+    if (at < 0) out.push(b)
+    else if (b.mtimeMs > out[at]!.mtimeMs) out[at] = b
+  }
+  return out
+}
+
 /** A held change put on `config`: a list's elements on the list there, any other value as it is. */
 function applyHeld(config: MachineConfig, [path, value, list]: Held): MachineConfig {
   if (!list) return withValueAt(config, path, value) as MachineConfig
+  // The last backups are matched by their folder, not as whole elements: an older time never replaces the file's newer.
+  if (path[0] === 'lastBackups') {
+    const there = valueAt(config, path)
+    const next = newestPerDir(list.front as LastBackup[], Array.isArray(there) ? (there as LastBackup[]) : [])
+    return withValueAt(config, path, next.slice(0, HELD_LISTS.lastBackups)) as MachineConfig
+  }
   const key = (v: unknown) => JSON.stringify(v)
   const drop = new Set([...list.front, ...list.out].map(key))
   const base = valueAt(config, path)
