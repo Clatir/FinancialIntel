@@ -546,12 +546,12 @@ export function runFleet(input, opt) {
     return s ? Math.min(orders.minShieldSalaries, layers.shieldSalaries) * s : null
   }
 
-  // salda otwarcia (T25, T106): najpóźniejsze do dziś, z jednego dnia ostatnio edytowane
+  // salda otwarcia (T25, T106): najpóźniejsze do dziś, z jednego dnia ostatnio edytowane; remis dnia i chwili – wyższe id (T890)
   const openings = new Map()
   for (const b of input.balances) {
     if (b.kind !== 'opening' || b.date > today) continue
     const prev = openings.get(b.accountId)
-    if (!prev || b.date > prev.date || (b.date === prev.date && b.updatedAt > prev.updatedAt)) openings.set(b.accountId, b)
+    if (!prev || b.date > prev.date || (b.date === prev.date && (b.updatedAt > prev.updatedAt || (b.updatedAt === prev.updatedAt && b.id > prev.id)))) openings.set(b.accountId, b)
   }
   const budgetStart = startOf(input, today)
   if (!budgetStart) return { error: 'brak startu budżetu i sald otwarcia' }
