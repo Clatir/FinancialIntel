@@ -152,7 +152,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.budget.initial.hull` | grosze (liczba całkowita) | domyślnie `0` | Kadłub na starcie. |
 | `settings.budget.initial.goals` | mapa: ULID → grosze (liczba całkowita) | domyślnie pusty obiekt | Cele na starcie: identyfikator celu → kwota. |
 | `settings.budget.initial.tanks` | mapa: ULID → grosze (liczba całkowita) | opcjonalne | Zbiorniki opłat okresowych na starcie: identyfikator kontenera → kwota. |
-| `settings.budget.cashStart` | tekst z listy (nowsza wersja może dodać wartość) | opcjonalne | Odpowiedź na jednorazową propozycję „Saldo Gotówki na start: 0 zł” (budżet uruchomiony bez salda otwarcia Gotówki): `set` – ustawione, `kept` – zostawione bez zmian; brak – bez odpowiedzi. |
+| `settings.budget.cashStart` | tekst z listy (nowsza wersja może dodać wartość) | opcjonalne | Saldo Gotówki na start: `wizard` – ustawione przez kreator startu (zapisywane razem z `start`), `set` – ustawione 0 zł z jednorazowej propozycji „Saldo Gotówki na start: 0 zł” (budżet uruchomiony bez salda otwarcia Gotówki), `kept` – propozycja odrzucona; brak – budżet uruchomiony wcześniej, bez odpowiedzi. Każda wartość – propozycja się nie pokazuje. |
 | `settings.import` | obiekt | domyślnie pusty obiekt | Import z banku. |
 | `settings.import.ownNames` | lista: tekst | domyślnie pusta lista | Moje nazwy, jak pisze je bank – przelewy do i od nich to przelewy własne. |
 | `settings.import.rules` | lista: obiekt | domyślnie pusta lista | Reguły importu: operacja tego kontrahenta staje się… |

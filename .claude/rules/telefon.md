@@ -31,6 +31,8 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
   nigdy zapis – granica z CLAUDE.md obowiązuje także tu; testy, że `push` plików ICTTJ nie obejmuje i że żadne zapytanie
   nie pisze w folderze ICTTJ (`FakeDrive.guard`). RD P-17 / P-18: kod bez `.history` brał
   brak historii za pustą (przywracał celowo usunięte), sprzątanie załączników zostawiało sieroty.
+- Kopia z teraz dla okna (D143): `copyIsNow` (`renderer/store/copyNow.ts`) – komputer zawsze, telefon po przebiegu
+  synchronizacji od powrotu do przodu (`phoneCopyNow` w `background.ts`; śledzi `PhoneBackground` subskrypcją `usePhone`).
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60).
 - Błąd OneDrive na ekranie i w linii synchronizacji (także odczyt folderu ICTTJ) – tylko `graphErrorText` (`sync/graph.ts`, wzór RD:
   polskie zdanie według statusu i kodu; pełny dysk – „Brak miejsca na OneDrive…”); angielski tekst Graph (`GraphError.message`)

@@ -89,3 +89,27 @@ test('Saldo Gotówki na start na telefonie: linia nad panelami Pulpitu, podgląd
   await expect.poll(() => driveRecords('balances').filter((b) => b.accountId === CASH).map((b) => [b.kind, b.date, b.amount])).toEqual([['opening', start, 0]])
   await expect.poll(() => (JSON.parse(srv.drive.read(`${FOLDER}/fi.json`)!) as { settings: { budget: { cashStart?: string } } }).settings.budget.cashStart).toBe('set')
 })
+
+test('telefon bez synchronizacji od otwarcia (kopia sprzed – komputer mógł już ustawić saldo Gotówki): bez propozycji; po przebiegu synchronizacji – jest', async ({ page }) => {
+  await connect(page)
+  const offer = page.getByTestId('bridge-cash-start')
+  await expect(offer).toBeVisible()
+
+  // Opened again without a connection: the Pulpit from the copy on the phone, the proposal not over it.
+  srv.drive.offline = true
+  await page.reload()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
+  await expect(page.getByTestId('phone-sync')).toHaveAttribute('data-state', 'offline', { timeout: 20_000 })
+  await expect(page.getByTestId('bridge-energy')).toBeVisible()
+  await expect(offer).toHaveCount(0)
+
+  // A run goes through: the copy is of now – the proposal is back.
+  srv.drive.offline = false
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId('phone-nav-settings').click()
+  await page.getByTestId('phone-sync-now').click()
+  await expect(page.getByTestId('phone-sync')).toHaveAttribute('data-state', 'idle', { timeout: 20_000 })
+  await page.getByTestId('phone-nav-bridge').click()
+  await expect(offer).toBeVisible()
+  expect(driveRecords('balances').filter((b) => b.accountId === CASH)).toEqual([])
+})
