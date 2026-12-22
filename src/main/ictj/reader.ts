@@ -7,6 +7,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import {
   ICTJ_FORECAST_FILE,
+  ICTJ_JOURNAL,
   ICTJ_MAX_FILE_BYTES,
   ICTJ_PAYOUT_FILE,
   ictjSnapshotOf,
@@ -20,6 +21,7 @@ import {
 } from '@shared/ictj'
 import { plainError } from '@shared/plainError'
 import { DataStore } from '../datastore/store'
+import { ictjJournalIn } from './boundary'
 
 async function readJson(file: string): Promise<unknown> {
   const st = await fs.stat(file)
@@ -37,12 +39,37 @@ const names = (dir: string): Promise<string[]> =>
 /** An error of a folder's listing as the snapshot says it (B73). */
 class ListingError extends Error {}
 
+/**
+ * ICTTJ's journal in a folder `inspect` did not find ICTTJ's (ICT-2): 'ictj' – there now and ICTTJ's (its stat failed a
+ * moment ago: OneDrive replacing the file); 'none' – no `journal.json` (ENOENT) or another app's; else the code of its stat
+ * failing now (EBUSY, UNKNOWN) – a read that failed, never „not ICTTJ's”.
+ */
+async function journalNow(dir: string): Promise<'ictj' | 'none' | { failed: string }> {
+  try {
+    await fs.stat(join(dir, ICTJ_JOURNAL))
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code
+    return code === 'ENOENT' || code === 'ENOTDIR' ? 'none' : { failed: code ?? plainError((e as Error).message) }
+  }
+  return (await ictjJournalIn(dir)) ? 'ictj' : 'none'
+}
+
 export async function readIctjFolder(dir: string, now = new Date()): Promise<IctjSnapshot> {
   const readAt = now.toISOString()
   const base = { dir, entries: [] as IctjEntry[], forecasts: [] as IctjForecast[], warnings: [] as string[], readAt }
-  const kind = await DataStore.inspect(dir).catch(() => 'missing' as const)
+  // Only „no such folder” is missing (B53). A folder there but not read now – its stat or its journal's failing otherwise
+  // (a drive not ready, OneDrive busy with it) – is a read that failed: the last good snapshot stays (ICT-2), never
+  // „not ICTTJ's”, which drops it.
+  const kind = await DataStore.inspect(dir).catch(() => 'unavailable' as const)
   if (kind === 'missing') return { ...base, status: 'missing', message: 'Folder ICTTJ jest niedostępny – OneDrive mógł się jeszcze nie uruchomić albo dysk jest odłączony.' }
-  if (kind !== 'ictj') return { ...base, status: 'not-ictj', message: 'W tym folderze nie ma danych ICT Trade Journal (brak pliku journal.json).' }
+  if (kind !== 'ictj') {
+    const journal = kind === 'data' ? 'none' : await journalNow(dir)
+    if (journal !== 'ictj') {
+      if (journal !== 'none') return { ...base, status: 'error', message: `Nie udało się odczytać folderu ICTTJ – journal.json: ${journal.failed}.` }
+      if (kind === 'unavailable') return { ...base, status: 'error', message: 'Nie udało się odczytać folderu ICTTJ – folder jest, ale chwilowo nieczytelny.' }
+      return { ...base, status: 'not-ictj', message: 'W tym folderze nie ma danych ICT Trade Journal (brak pliku journal.json).' }
+    }
+  }
 
   const payouts: IctjPayoutRead[] = []
   let complete = true

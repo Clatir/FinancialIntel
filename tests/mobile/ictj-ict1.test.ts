@@ -1,11 +1,15 @@
-// bug ICT-1: nieaktualna migawka ICTTJ (kopia telefonu z pamięci, ostatnia dobra po nieudanym odczycie) jest „pełna” –
-// dokowanie wpisu nowszego niż migawka (zrobione na komputerze) pokazuje się jako „wpis usunięty – podziel ponownie”
+// ICT-1 (przegląd poprawności 22.12.2026): an ICTTJ snapshot of before – the phone's copy from its storage at its start,
+// the last good one kept after a failed read (the phone's and the computer's), the phone's read of up to 2 minutes ago
+// while the data folder syncs every 30 s – never takes a docking written since for one of a deleted entry: the entry may
+// be newer than the read (B21: an entry FI has not read is not deleted). Before: „wpis usunięty – podziel ponownie”, and a
+// new split on the phone wrote the docking without its entry and pool. A docking older than a whole read whose entry is
+// not there – deleted, as before (B21, T162).
 import { beforeAll, describe, expect, it } from 'vitest'
-import { SCHEMA_VERSION, MBANK_ACCOUNT_ID, dockingSchema, transactionSchema, type Docking, type Transaction } from '../../../src/shared/schema'
-import type { IctjSnapshot } from '../../../src/shared/ictj'
-import { IctjCopy, type IctjDrive, type IctjFolder } from '../../../src/mobile/ictj/copy'
-import type { DriveItem } from '../../../src/mobile/sync/graph'
-import { NetworkError } from '../../../src/mobile/sync/http'
+import { ICTJ_LAST_READ_FAILED, type IctjSnapshot } from '@shared/ictj'
+import { SCHEMA_VERSION, MBANK_ACCOUNT_ID, dockingSchema, transactionSchema, type Docking, type Transaction } from '@shared/schema'
+import { IctjCopy, type IctjDrive, type IctjFolder } from '../../src/mobile/ictj/copy'
+import type { DriveItem } from '../../src/mobile/sync/graph'
+import { NetworkError } from '../../src/mobile/sync/http'
 
 // Synthetic ids only.
 const A = '01KPAY00000000000000000001' // read by the phone
@@ -94,17 +98,17 @@ const docking: Docking = dockingSchema.parse({
   split: null
 })
 
-let deliveriesOfLists: typeof import('../../../src/renderer/store/deliveries').deliveriesOfLists
+let deliveriesOfLists: typeof import('../../src/renderer/store/deliveries').deliveriesOfLists
 beforeAll(async () => {
   // The renderer's store reads `window.fi` when it loads: an empty one is enough for a pure function.
   ;(globalThis as { window?: unknown }).window = { fi: {} }
-  ;({ deliveriesOfLists } = await import('../../../src/renderer/store/deliveries'))
+  ;({ deliveriesOfLists } = await import('../../src/renderer/store/deliveries'))
 })
 
-const deliveryOfTx = (snap: IctjSnapshot) => deliveriesOfLists([tx], [docking], [], snap, '2026-09-01', '2026-10-20', {}).find((d) => d.transaction?.id === TX)
+const deliveryOfTx = (snap: IctjSnapshot, d: Docking = docking) => deliveriesOfLists([tx], [d], [], snap, '2026-09-01', '2026-10-20', {}).find((x) => x.transaction?.id === TX)
 
-describe('ICT-1', () => {
-  it.fails('ICT-1: ostatnia dobra migawka po nieudanym odczycie (copy.ts:223) nie uznaje wpisu nowszego niż ona za usunięty w ICTTJ', async () => {
+describe('ICT-1: migawka ICTTJ sprzed dokowania nie uznaje jego wpisu za usunięty', () => {
+  it('ICT-1: ostatnia dobra migawka po nieudanym odczycie (copy.ts:223) nie uznaje wpisu nowszego niż ona za usunięty w ICTTJ', async () => {
     const drive = new TinyDrive(files)
     const copy = new IctjCopy({ drive, state: new MemState() })
     const good = await copy.refresh(FOLDER, READ_AT)
@@ -122,7 +126,7 @@ describe('ICT-1', () => {
     expect(d!.state).toBe('docked')
   })
 
-  it.fails('ICT-1: kopia ICTTJ wczytana przy starcie telefonu (phoneIctj.ts:136) nie uznaje wpisu nowszego niż ona za usunięty w ICTTJ', async () => {
+  it('ICT-1: kopia ICTTJ wczytana przy starcie telefonu (phoneIctj.ts:136) nie uznaje wpisu nowszego niż ona za usunięty w ICTTJ', async () => {
     const state = new MemState()
     await new IctjCopy({ drive: new TinyDrive(files), state }).refresh(FOLDER, READ_AT)
     // The phone started again: the copy from its storage is published before any read of the folder.
@@ -132,5 +136,34 @@ describe('ICT-1', () => {
     expect(d).toBeDefined()
     expect(d!.entryGone).toBe(false)
     expect(d!.state).toBe('docked')
+  })
+
+  it('ICT-1: udany odczyt sprzed 1,5 min (telefon czyta ICTTJ co 2 min, dane co 30 s) – dokowanie zrobione po nim stoi, z jego pulą', async () => {
+    const fresh = await new IctjCopy({ drive: new TinyDrive(files), state: new MemState() }).refresh(FOLDER, new Date('2026-10-20T10:00:00.000Z'))
+    expect(fresh.fresh).toBe(true)
+    const d = deliveryOfTx(fresh.snap)
+    // Listed as docked with the entry made of the docking (DO sp. 13): its pool and id stay – a split again keeps them.
+    expect(d).toMatchObject({ key: `ictj:${W}`, state: 'docked', entryGone: false, fromDocking: true, entry: { id: W, pool: 'tax' } })
+  })
+
+  it('ICT-1: komputer – ostatnia dobra migawka po nieudanym odczycie (source.ts) zostaje ze swoim czasem odczytu', () => {
+    const kept: IctjSnapshot = {
+      dir: 'C:\\ICTJ',
+      status: 'ok',
+      message: null,
+      entries: [{ id: A, kind: 'withdrawal', date: '2026-10-16', amount: 500, pool: 'current', note: '', updatedAt: null }],
+      forecasts: [],
+      warnings: [`${ICTJ_LAST_READ_FAILED} Nie udało się odczytać folderu ICTTJ – nie udało się odczytać payouts: EBUSY.`],
+      unread: [],
+      complete: true,
+      readAt: READ_AT.toISOString()
+    }
+    expect(deliveryOfTx(kept)).toMatchObject({ state: 'docked', entryGone: false })
+  })
+
+  it('B21 bez zmian: dokowanie starsze niż pełny odczyt, którego wpisu w nim nie ma – wpis usunięty, do podziału', async () => {
+    const older: Docking = { ...docking, createdAt: '2026-10-19T08:00:00.000Z', updatedAt: '2026-10-19T08:00:00.000Z' }
+    const read = await new IctjCopy({ drive: new TinyDrive(files), state: new MemState() }).refresh(FOLDER, READ_AT)
+    expect(deliveryOfTx(read.snap, older)).toMatchObject({ key: `tx:${TX}`, state: 'pending', entryGone: true })
   })
 })

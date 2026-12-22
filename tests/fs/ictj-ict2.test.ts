@@ -1,12 +1,15 @@
-// bug ICT-2: chwilowy błąd stat korzenia folderu ICTTJ albo journal.json (inny niż ENOENT) kończy się stanem „to nie folder
-// ICTTJ” (brak journal.json), a komputer porzuca ostatnią dobrą migawkę – publikuje pustą
+// ICT-2 (przegląd poprawności 22.12.2026): a moment's failure of the ICTTJ folder's stat or of its journal.json's (other than
+// ENOENT – OneDrive replacing the file, a network drive busy, B53) is a read that failed: the computer keeps the last good
+// snapshot with the warning (B73, as the phone does – T603), never „to nie folder ICTTJ” with an empty one (the engine
+// losing its pairs to dock and the pool „Podatek” before the start until the next read). Only „no such file” says so.
 import { promises as fs } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { IctjSnapshot } from '../../../src/shared/ictj'
-import { IctjSource } from '../../../src/main/ictj/source'
+import { ICTJ_LAST_READ_FAILED, type IctjSnapshot } from '@shared/ictj'
+import { IctjSource } from '../../src/main/ictj/source'
+import { readIctjFolder } from '../../src/main/ictj/reader'
 
 // Synthetic data only.
 const W1 = '01KPAY00000000000000000001'
@@ -39,7 +42,7 @@ afterEach(async () => {
 })
 
 async function ictjFolder(): Promise<string> {
-  const base = await mkdtemp(join(tmpdir(), 'fi-audyt-ict2-'))
+  const base = await mkdtemp(join(tmpdir(), 'fi-ict2-'))
   temps.push(base)
   const root = join(base, 'ICTJ')
   await write(root, 'journal.json', { schemaVersion: 1, settings: {} })
@@ -66,8 +69,8 @@ async function goodSource(root: string): Promise<{ src: IctjSource; seen: IctjSn
   return { src, seen }
 }
 
-describe('ICT-2', () => {
-  it.fails('ICT-2: chwilowy błąd stat journal.json (EBUSY) – ostatnia dobra migawka zostaje z ostrzeżeniem, nie „to nie folder ICTTJ”', async () => {
+describe('ICT-2: chwilowy błąd odczytu folderu ICTTJ nie jest „to nie folder ICTTJ”', () => {
+  it('ICT-2: chwilowy błąd stat journal.json (EBUSY) – ostatnia dobra migawka zostaje z ostrzeżeniem, nie „to nie folder ICTTJ”', async () => {
     const root = await ictjFolder()
     const { src } = await goodSource(root)
     statFails(join(root, 'journal.json'), 'EBUSY')
@@ -75,9 +78,10 @@ describe('ICT-2', () => {
     expect(next.status).not.toBe('not-ictj')
     expect(next.status).toBe('ok')
     expect(next.entries.map((e) => e.id)).toEqual([W1])
+    expect(next.warnings.at(-1)).toBe(`${ICTJ_LAST_READ_FAILED} Nie udało się odczytać folderu ICTTJ – journal.json: EBUSY.`)
   })
 
-  it.fails('ICT-2: chwilowy błąd stat korzenia (UNKNOWN – folder jest, ale nieczytelny, B53) – ostatnia dobra migawka zostaje, nie „to nie folder ICTTJ”', async () => {
+  it('ICT-2: chwilowy błąd stat korzenia (UNKNOWN – folder jest, ale nieczytelny, B53) – ostatnia dobra migawka zostaje, nie „to nie folder ICTTJ”', async () => {
     const root = await ictjFolder()
     const { src } = await goodSource(root)
     statFails(root, 'UNKNOWN')
@@ -85,5 +89,22 @@ describe('ICT-2', () => {
     expect(next.status).not.toBe('not-ictj')
     expect(next.status).toBe('ok')
     expect(next.entries.map((e) => e.id)).toEqual([W1])
+  })
+
+  it('ICT-2: bez wcześniejszej dobrej migawki – błąd odczytu z powodem, nie „brak pliku journal.json”', async () => {
+    const root = await ictjFolder()
+    statFails(join(root, 'journal.json'), 'EBUSY')
+    expect(await readIctjFolder(root)).toMatchObject({ status: 'error', entries: [], message: 'Nie udało się odczytać folderu ICTTJ – journal.json: EBUSY.' })
+  })
+
+  it('ICT-2: folder bez journal.json (ENOENT) i folder innej aplikacji – nadal „to nie folder ICTTJ”', async () => {
+    const root = await ictjFolder()
+    await fs.rm(join(root, 'journal.json'))
+    await fs.rm(join(root, 'payouts'), { recursive: true })
+    await write(root, 'notes.txt', 'x')
+    expect((await readIctjFolder(root)).status).toBe('not-ictj')
+    // Another app's journal (no ICTTJ field, no ICTTJ folder beside it – T628).
+    await write(root, 'journal.json', { entries: [] })
+    expect((await readIctjFolder(root)).status).toBe('not-ictj')
   })
 })

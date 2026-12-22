@@ -35,12 +35,19 @@ paths:
 - Przycisk „Otwórz ICTTJ” w menu bocznym FI; w ICTTJ nic się nie zmienia.
 - Czytnik (`reader.ts`, `source.ts` – obserwacja i odczyt co 30 s): tylko ENOENT = pusto (`ListingError`); nieudany
   odczyt zostawia ostatnią dobrą migawkę (`LAST_READ_FAILED`); dwa pliki jednego wpisu – ostrzeżenie (`oneEntryPerId`).
+  „Nie folder ICTTJ” tylko bez `journal.json` (ENOENT) albo z dziennikiem innej aplikacji – chwilowy błąd stat folderu
+  (`inspect` 'unavailable') albo dziennika (EBUSY, UNKNOWN – `journalNow`) to nieudany odczyt (ICT-2).
 - Dostawy (`calc/dock.ts` `deliveries`): stany pending / waiting / docked / skipped / before-start, okno −3 dni … +3 dni
   robocze; operacja Portfela i dokowanie z id wpisu (`derivedId`); usunięty wpis albo zmieniona pula oznaczane, nie
   gubione (`entryGone`, `poolChanged`). „Sprzed startu” tylko wpis z datą przed startem (T435 – okno sprzed startu: Portfel
   XTB dopiero z historią banku `bankFrom`); zadokowane bez wpisu w migawce – z rekordu dokowania (`fromDocking`, T437);
   dzień dostawy na ekranach – `deliveryDay` (operacja banku); „ostatnia dostawa” tylko zadokowana; „firewall” w tekstach
-  tylko z alarmem silnika (`againstFirewall`, T438).
+  tylko z alarmem silnika (`againstFirewall`, T438). Pary dokładne: najbliższa wolna operacja, a wpis bez wolnej bierze
+  operację wcześniejszego, który ma inną w swoim oknie (ścieżka powiększająca – DOK-1; nigdy fałszywe „Portfel XTB?”).
+  Wpis usunięty tylko dla dokowania zapisanego przed odczytem migawki (`entriesReadAt` = `readAt`: kopia telefonu przy
+  starcie, ostatnia dobra po błędzie, odczyt telefonu sprzed 2 min – ICT-1); dopłata z usuniętym wpisem też zostaje
+  (`tx:` „out”, DOK-2). „Policzone” jak w silniku: od startu i od salda otwarcia konta (`openings` z `openingDaysOf` –
+  także `preStartTaxOf`; sprzed salda – 'before-start' z `opening`, „w saldzie otwarcia konta” – DOK-3).
 - Cele ICTTJ: `syncIctjGoals` – rekordy z id ICTTJ; pula Cele najpierw do celów ICTTJ.
 - **Telefon (1.24.0, IP15, D109 – T600–T605, T609):** folder ICTTJ na OneDrive tylko pobierany (`src/mobile/ictj/`):
   osobny `GraphClient` nad `getOnly` (zapytanie inne niż GET odrzucone przed siecią), kopia w stanie synchronizacji

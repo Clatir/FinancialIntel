@@ -4,9 +4,9 @@
  * pairs not docked yet (`store/fleet.ts` – AP-12, T341) share this memo – one scan of the operations, not two at every
  * edit and every ICTTJ snapshot (przegląd N2). A store module both import: no cycle between them.
  */
-import { deliveries, type Delivery } from '@shared/calc/dock'
+import { deliveries, openingDaysOf, type Delivery } from '@shared/calc/dock'
 import type { IctjSnapshot } from '@shared/ictj'
-import { MBANK_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
+import { MBANK_ACCOUNT_ID, type Balance, type Docking, type Transaction } from '@shared/schema'
 import { listOf, useData } from './data'
 
 type Records = ReturnType<typeof useData.getState>['records']
@@ -14,7 +14,7 @@ type Records = ReturnType<typeof useData.getState>['records']
 export const NO_SKIPPED: readonly string[] = []
 export const NO_COVERED: Readonly<Record<string, string>> = {}
 
-type Memo = { tx: Records['transactions']; dk: Records['dockings']; skipped: readonly string[]; snap: IctjSnapshot; start: string | null; today: string; covered: Readonly<Record<string, string>>; list: Delivery[] }
+type Memo = { tx: Records['transactions']; dk: Records['dockings']; bal: Records['balances']; skipped: readonly string[]; snap: IctjSnapshot; start: string | null; today: string; covered: Readonly<Record<string, string>>; list: Delivery[] }
 
 /**
  * The last lists by what they read, the latest first (przegląd N2 3.6): the docking's list and the engine's pairs may ask
@@ -47,14 +47,15 @@ function coveredOf(transactions: readonly Transaction[], covered: Readonly<Recor
 }
 
 /**
- * The deliveries now – the same list while the operations, the dockings, the entries skipped, the ICTTJ snapshot, the
- * budget's start (null = not started), the day and the bank files' coverage are the same objects.
+ * The deliveries now – the same list while the operations, the dockings, the opening balances (DOK-3), the entries
+ * skipped, the ICTTJ snapshot, the budget's start (null = not started), the day and the bank files' coverage are the same
+ * objects.
  */
-export function deliveriesFor(records: Pick<Records, 'transactions' | 'dockings'>, skipped: readonly string[], snap: IctjSnapshot, start: string | null, today: string, covered: Readonly<Record<string, string>>): Delivery[] {
-  const hit = memos.find((m) => m.tx === records.transactions && m.dk === records.dockings && m.skipped === skipped && m.snap === snap && m.start === start && m.today === today && m.covered === covered)
+export function deliveriesFor(records: Pick<Records, 'transactions' | 'dockings' | 'balances'>, skipped: readonly string[], snap: IctjSnapshot, start: string | null, today: string, covered: Readonly<Record<string, string>>): Delivery[] {
+  const hit = memos.find((m) => m.tx === records.transactions && m.dk === records.dockings && m.bal === records.balances && m.skipped === skipped && m.snap === snap && m.start === start && m.today === today && m.covered === covered)
   if (hit) return hit.list
-  const list = deliveriesOfLists(listOf(records.transactions), listOf(records.dockings), skipped, snap, start, today, covered)
-  memos = [{ tx: records.transactions, dk: records.dockings, skipped, snap, start, today, covered, list }, ...memos].slice(0, MEMOS)
+  const list = deliveriesOfLists(listOf(records.transactions), listOf(records.dockings), skipped, snap, start, today, covered, listOf(records.balances))
+  memos = [{ tx: records.transactions, dk: records.dockings, bal: records.balances, skipped, snap, start, today, covered, list }, ...memos].slice(0, MEMOS)
   return list
 }
 
@@ -69,7 +70,8 @@ export function deliveriesOfLists(
   snap: IctjSnapshot,
   start: string | null,
   today: string,
-  covered: Readonly<Record<string, string>>
+  covered: Readonly<Record<string, string>>,
+  balances: readonly Balance[] = []
 ): Delivery[] {
   return deliveries({
     entries: snap.status === 'ok' ? snap.entries : [],
@@ -82,6 +84,11 @@ export function deliveriesOfLists(
     // A payout of ICTTJ not read (still syncing) is never taken for deleted (B21); a newer format's warning changes nothing.
     entriesComplete: snap.status === 'ok' && snap.complete !== false,
     unreadEntries: snap.unread,
+    // A snapshot of before (the last good one after a failed read, the phone's copy at its start, the phone's read of up to
+    // 2 minutes ago): a docking written since is no deletion (ICT-1).
+    entriesReadAt: snap.readAt,
+    // The money before an account's opening balance is in it (DOK-3): the engine's openings of today.
+    openings: openingDaysOf(balances, today),
     ...coveredOf(transactions, covered)
   })
 }

@@ -71,7 +71,8 @@ export function DockPanel() {
               <div key={d.key} className="flex items-baseline gap-2 py-1" data-testid="docking-rest" data-state={d.state}>
                 <span className="num w-[68px] shrink-0">{plDate(d.date)}</span>
                 <span className="min-w-0 flex-1 truncate">
-                  {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {STATE_LABEL[d.state]}
+                  {/* Before its account's opening balance (DOK-3): in that balance, not before the budget's start. */}
+                  {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {d.opening ? 'w saldzie otwarcia konta' : STATE_LABEL[d.state]}
                   {/* A skipped entry with its inflow in the bank (N45): the money is in the budget, in the usual order. */}
                   {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
                 </span>
@@ -101,7 +102,8 @@ function DeliveryRow({ d }: { d: Delivery }) {
   const compact = useContext(CompactContext)
   const readOnly = useFolderLocked()
   const tap = useTapOnce()
-  const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego') : 'Wpływ z XTB'
+  // Without an entry: an XTB inflow, or a top-up whose entry was deleted in ICTTJ (DOK-2) – the direction's own words (N43).
+  const what = d.entry ? (d.entry.kind === 'withdrawal' ? 'Wypłata z ICTTJ' : 'Dopłata do konta maklerskiego') : d.direction === 'out' ? 'Wypływ do XTB' : 'Wpływ z XTB'
   const detail = d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : d.missingEntry ? 'bez wpisu w ICTTJ' : ''
   // One day of a delivery (MO.7): its money's in the bank, as „ostatnia dostawa” says – the entry's in the hint.
   const date = (
@@ -121,7 +123,11 @@ function DeliveryRow({ d }: { d: Delivery }) {
       {d.near && <Badge tone="warn" title="W banku jest wpływ z XTB o prawie tej samej kwocie – sprawdź i połącz">inna kwota</Badge>}
       {d.mismatch && !d.near && <Badge tone="warn" title="Kwota w ICTTJ różni się od operacji w banku">rozbieżność</Badge>}
       {d.poolChanged && <Badge tone="warn" title="Pula wpisu zmieniła się w ICTTJ po podziale – podziel ponownie">pula zmieniona</Badge>}
-      {d.entryGone && <Badge tone="warn" title="Wpis tej wypłaty usunięto w ICTTJ – podziel ponownie">wpis usunięty</Badge>}
+      {d.entryGone && (
+        <Badge tone="warn" title={`Wpis tej ${d.direction === 'out' ? 'dopłaty' : 'wypłaty'} usunięto w ICTTJ – podziel ponownie`}>
+          wpis usunięty
+        </Badge>
+      )}
       {d.extra.length > 0 && <Badge tone="warn" title="Ten wpis podzielono dwa razy (np. na dwóch komputerach)">podwójnie</Badge>}
     </>
   )

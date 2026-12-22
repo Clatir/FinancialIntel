@@ -221,7 +221,10 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
           : against
             ? `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia – wbrew regule firewall (bufor albo fundusz awaryjny niepełne).`
             : `Dopłata do konta maklerskiego w ICTTJ ${zl(d.amount)} (${day}) do potwierdzenia.`
-      : `Wpływ z XTB ${zl(d.amount)} (${day}) do podziału${d.missingEntry ? ' – dopisz wypłatę w ICTTJ' : ''}.`
+      : d.direction === 'out'
+        ? // A top-up whose entry was deleted in ICTTJ (DOK-2): its pool no longer holds – to split again.
+          `Wypływ do XTB ${zl(d.amount)} (${day}) do podziału – wpis dopłaty usunięto w ICTTJ.`
+        : `Wpływ z XTB ${zl(d.amount)} (${day}) do podziału${d.missingEntry ? ' – dopisz wypłatę w ICTTJ' : ''}.`
     return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text, since: d.date }
   }
   const what = e?.kind === 'return' ? 'Dopłata do konta maklerskiego' : 'Wypłata'
