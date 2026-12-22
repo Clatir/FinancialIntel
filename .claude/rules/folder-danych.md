@@ -36,7 +36,9 @@ paths:
   z warunkami – decyduje pierwsza pasująca; wzór RD A6-02) – karta konfliktu, Historia, `decideRemote` nie widzą „bez różnic”.
   `merge3` (T886): kolejność bierze strona, która jako jedyna zmieniła ją względem znanej bazy (`mineOrders`, RD A6-02);
   obie różnie albo baza nieznana – `theirs`. **Pułapka:** kolejność nigdy nie jest konfliktem do wyboru – „Scal…” bez bazy
-  bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
+  bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`),
+  a panel mówi to zdaniem z „Zachowaj tę wersję” (`mergeOrderNote` – `isOrderChange`, D148). Lista zmian (`ChangeList`: karta,
+  Historia, okno zmian, odzyskanie) przy samej kolejności – „kolejność zmieniona” (`isOrderOnly`), nie „N pozycji → N pozycji”.
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
   Wersja z historii też (`putVersion` / `putSettings` – `inThisFormat`: nowsza odmawia, starsza migrowana; FOL-4).
 - Nadpisanie bez wersji w historii (B112, FOL-1): „Zachowaj kopię” / „Scal” przy czytelnym oryginale, przywrócenie wersji
@@ -106,6 +108,12 @@ paths:
   okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).
 - Zamykanie: `flushSaves` w rundach, zapisy w tle wstrzymane (`holding`); pytanie o niezapisane podaje przyczynę
   (`unsavedQuestion`), main loguje ją przed pytaniem.
+- Inny folder (`switchFolder`, D148 – ICTTJ 1.38.0): niezapisane przez nieudany zapis – folder sprawdzony od razu (`rescan`
+  zwraca `status()`, null – nie wiadomo; wtedy ostatni stan okna); niedostępny – pytanie „N niezapisanych zmian przepadnie”
+  (`store/discardAsk.ts`, `DiscardUnsavedDialog`, N bez zmian nowszej wersji), „Anuluj” = `cancelled` bez słowa; zgoda –
+  `pauseSaves` (`savesPaused`: `runSave` / `runSaveMany` nic nie wysyłają) do nowej migawki (`applySnapshot` zdejmuje),
+  otwarcie anulowane / nieudane / z błędem – `unpauseSaves` (zapis od razu, `resumeSaves`). Folder jest – drugi zapis, potem
+  odmowa; decyzje z drugiego komputera i „Zmień mimo to” – zawsze odmowa, bez sprawdzania.
 - Ustawienia komputera w `userData/config.json` (`config.ts`, nie w folderze danych); jedna droga zmian – `changePrefs`
   w main, rozsyłana do wszystkich okien. Zmiana działa przed zapisem (także wpis autostartu – `changeTray`), nieudany
   zapis ponawia się sam, a okno pokazuje stan z pamięci main; pola ważne dopiero po zapisie (`ONLY_ONCE_SAVED` – folder

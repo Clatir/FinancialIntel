@@ -401,7 +401,11 @@ export interface FiApi {
    */
   trayPrefs(): Promise<TrayPrefs & { loginSupported: boolean; loginEntry?: boolean | null; loginDisabled?: boolean }>
   setTrayPrefs(patch: Partial<Pick<TrayPrefs, 'closeToTray' | 'launchAtLogin' | 'autostartAsked'>>): Promise<TrayPrefs & { loginSupported: boolean; loginEntry?: boolean | null; loginDisabled?: boolean }>
-  rescan(): Promise<void>
+  /**
+   * The folder read again now; its status in the answer (D148 – the change event is a separate message, a caller must not
+   * depend on its order); null – no folder, or another one opened meanwhile (the phone: always null).
+   */
+  rescan(): Promise<FolderStatus | null>
   /** Clear the OS read-only attribute (`chmod 0o666`) on `.json` files in the budget folder; returns the count of unlocked files. */
   unlockReadOnlyFiles(): Promise<number>
   /** ZIP of the whole data folder (without backups). */
