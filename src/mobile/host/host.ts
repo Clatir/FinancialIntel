@@ -17,7 +17,7 @@ import type {
   Snapshot,
   TrayPrefs
 } from '@shared/api'
-import { EMPTY_ICTJ, type IctjSnapshot } from '@shared/ictj'
+import { EMPTY_ICTJ, ictjNewerRead, type IctjSnapshot } from '@shared/ictj'
 import { DEFAULT_MACHINE_PREFS, machinePrefsFrom, patchMachinePrefs, zoomByKey, type MachinePrefs, type ZoomKey } from '@shared/machine'
 import { DEFAULT_UPDATE_PREFS, NO_UPDATE_TOKEN, type UpdateState } from '@shared/update'
 import type { Collection } from '@shared/paths'
@@ -118,7 +118,7 @@ const PREFS_KEY = 'fi.phone.prefs'
 /** In use on the phone: the app in front and touched within 10 minutes (D86). */
 const HEARTBEAT_MS = 60_000
 
-/** What a window needs to know changed of an ICTTJ snapshot (the time of the reading does not count – as the computers'). */
+/** What a window needs to know changed of an ICTTJ snapshot (the time of the reading counts only newer enough – as the computers', ICT-1). */
 const ictjSignature = (s: IctjSnapshot) => JSON.stringify([s.dir, s.status, s.message, s.entries, s.forecasts, s.warnings, s.unread ?? null, s.complete ?? null])
 
 /** The phone's ICTTJ folder as the window may change it (`ictjSetDir` – `ictj/phoneIctj.ts`). */
@@ -164,6 +164,8 @@ export class PhoneHost {
   readonly ictjChanged = new Emitter<[IctjSnapshot]>()
   private ictjSnap: IctjSnapshot = EMPTY_ICTJ
   private ictjSig = ictjSignature(EMPTY_ICTJ)
+  /** The snapshot the window has (the last one given – ICT-1). */
+  private ictjShown: IctjSnapshot = EMPTY_ICTJ
   /** The phone's ICTTJ folder (set at the start – `phone.ts`); none – no folder can be chosen from a window. */
   ictjControl: IctjControl | null = null
 
@@ -361,8 +363,11 @@ export class PhoneHost {
   setIctj(snap: IctjSnapshot): void {
     this.ictjSnap = snap
     const sig = ictjSignature(snap)
-    if (sig === this.ictjSig) return
+    // The same content goes again once its read is newer enough (ICT-1 – as the computers' source, `ictjNewerRead`): the
+    // window tells a docking synced since the folder last changed from one of a deleted entry by the time of the read.
+    if (sig === this.ictjSig && !ictjNewerRead(this.ictjShown, snap)) return
     this.ictjSig = sig
+    this.ictjShown = snap
     this.ictjChanged.emit(snap)
   }
 

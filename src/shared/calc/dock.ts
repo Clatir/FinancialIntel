@@ -25,7 +25,7 @@
  */
 import type { IctjEntry } from '../ictj'
 import { plDate } from '../format'
-import { XTB_WALLET_ACCOUNT_ID } from '../schema/budget'
+import { MBANK_ACCOUNT_ID, XTB_WALLET_ACCOUNT_ID } from '../schema/budget'
 import type { Balance, Docking, Transaction } from '../schema/records'
 import { openingsOf } from './balances'
 import { addDays, isWorkingDay } from './dates'
@@ -172,6 +172,11 @@ export interface DeliveriesInput {
    * window begins before the start goes to Portfel XTB only when it reaches the window's first day. Absent – unknown.
    */
   bankFrom?: string | null
+  /**
+   * Those accounts – the ones the XTB money comes to, whose files `coveredTo` and `bankFrom` are of (B18, AF-47): a window
+   * beginning before the opening balance of one of them may hide its pair in that balance (DOK-3). Absent – mBank.
+   */
+  pairAccounts?: readonly string[]
 }
 
 /** `DeliveriesInput.openings` of the balances: each account's opening in force today – as the engine counts (DOK-3). */
@@ -204,6 +209,8 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   // The budget's money (B19): from its start – on an account from its opening balance too (T106: the money of an account
   // that joined later is in that balance, the engine never runs an operation before it – DOK-3).
   const counted = (date: string, accountId?: string) => o.start != null && date >= o.start && (accountId == null || date >= (o.openings?.get(accountId) ?? date))
+  // The accounts a pair in the bank comes to (B18): the window's first day is seen only from all their opening balances.
+  const moneyAccounts = o.pairAccounts?.length ? o.pairAccounts : [MBANK_ACCOUNT_ID]
   // An entry deleted in ICTTJ (its payouts listed whole; a file still syncing or unreadable deletes nothing – B21), its
   // docking written before the payouts were read (one written since may be of an entry the read has not seen – ICT-1).
   const entryIds = new Set(o.entries.map((e) => e.id))
@@ -370,20 +377,22 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       placed.set(e.id, { ...base(e), state: 'before-start', transaction: null, docking: null })
       continue
     }
-    // Past the window, and the bank's file reaches past it too: the money is not on mBank – Portfel XTB. A file not
-    // reaching it: still waiting for it (a wallet docking now could count the inflow twice). An entry of the first days
-    // with its window from before the start (AF-47): Portfel XTB only with the bank's history from the window's first
-    // day – a pair before the start (in the opening balances) would be there; else it waits (the window still offers it).
-    const fileReaches = o.coveredTo == null || o.coveredTo > until
-    const seenFrom = counted(from) || (o.bankFrom != null && o.bankFrom <= from)
-    const passed = o.today > until && fileReaches
-    const late = passed && seenFrom
-    // Portfel XTB's opening balance later than the entry (T106, DOK-3): the money that went there is in that balance – an
-    // operation of the entry's day would count nowhere, nothing to dock.
-    if (late && !counted(e.date, XTB_WALLET_ACCOUNT_ID)) {
+    // Portfel XTB's opening balance later than the entry (T106, DOK-3): money that went there is in that balance – an
+    // operation of the entry's day would count nowhere, so none is offered, waiting for the bank or not (a pair the bank
+    // brings still pairs the entry above).
+    if (!counted(e.date, XTB_WALLET_ACCOUNT_ID)) {
       placed.set(e.id, { ...base(e), state: 'before-start', transaction: null, docking: null, opening: true })
       continue
     }
+    // Past the window, and the bank's file reaches past it too: the money is not on mBank – Portfel XTB. A file not
+    // reaching it: still waiting for it (a wallet docking now could count the inflow twice). A window beginning before the
+    // start (AF-47) or before the opening balance of an account the XTB money comes to (DOK-3): Portfel XTB only with the
+    // bank's history from the window's first day – a pair before them (in the opening balances) would be there; else it
+    // waits (the window still offers it).
+    const fileReaches = o.coveredTo == null || o.coveredTo > until
+    const seenFrom = moneyAccounts.every((id) => counted(from, id)) || (o.bankFrom != null && o.bankFrom <= from)
+    const passed = o.today > until && fileReaches
+    const late = passed && seenFrom
     const stale = o.today > until && !fileReaches && o.coveredTo ? { fileTo: o.coveredTo } : passed && !seenFrom ? { unseen: true as const } : {}
     placed.set(e.id, { ...base(e), state: late ? 'pending' : 'waiting', transaction: null, docking: null, wallet: late, ...stale })
   }

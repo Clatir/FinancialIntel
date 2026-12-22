@@ -59,6 +59,17 @@ function statFails(path: string, code: string): void {
     String(p) === path ? Promise.reject(busy(code)) : (real as (...a: unknown[]) => Promise<unknown>)(p, ...rest)) as typeof fs.stat)
 }
 
+/** fs.stat of one path, call by call: a code fails it (null – the real stat); the last one goes on for every later call. */
+function statSequence(path: string, codes: ReadonlyArray<string | null>): void {
+  const real = fs.stat.bind(fs)
+  let n = 0
+  vi.spyOn(fs, 'stat').mockImplementation(((p: Parameters<typeof fs.stat>[0], ...rest: unknown[]) => {
+    if (String(p) !== path) return (real as (...a: unknown[]) => Promise<unknown>)(p, ...rest)
+    const code = codes[Math.min(n++, codes.length - 1)]
+    return code ? Promise.reject(busy(code)) : (real as (...a: unknown[]) => Promise<unknown>)(p, ...rest)
+  }) as typeof fs.stat)
+}
+
 async function goodSource(root: string): Promise<{ src: IctjSource; seen: IctjSnapshot[] }> {
   const seen: IctjSnapshot[] = []
   const src = new IctjSource({ onSnapshot: (s) => seen.push(s), log: () => undefined })
@@ -106,5 +117,34 @@ describe('ICT-2: chwilowy błąd odczytu folderu ICTTJ nie jest „to nie folder
     // Another app's journal (no ICTTJ field, no ICTTJ folder beside it – T628).
     await write(root, 'journal.json', { entries: [] })
     expect((await readIctjFolder(root)).status).toBe('not-ictj')
+  })
+
+  it('ICT-2 (przegląd R1): stat dziennika pada, za chwilę się udaje, potem znowu pada – jedno spojrzenie rozstrzyga, odczyt idzie dalej', async () => {
+    const root = await ictjFolder()
+    // `inspect` – EBUSY; the reader's look – the file there; any later stat of it – EBUSY (before: a second stat of the
+    // same check swallowed it as „no journal” – „to nie folder ICTTJ”).
+    statSequence(join(root, 'journal.json'), ['EBUSY', null, 'EBUSY'])
+    const snap = await readIctjFolder(root)
+    expect(snap.status).toBe('ok')
+    expect(snap.entries.map((e) => e.id)).toEqual([W1])
+  })
+
+  it('ICT-2 (przegląd R1): chwilowe ENOENT dziennika (OneDrive go podmienia) zaraz po dobrym odczycie – dobra migawka zostaje; dziennik naprawdę usunięty – „to nie folder ICTTJ” przy drugim odczycie z rzędu', async () => {
+    const root = await ictjFolder()
+    const { src } = await goodSource(root)
+    statFails(join(root, 'journal.json'), 'ENOENT')
+    const replaced = await src.refresh()
+    expect(replaced).toMatchObject({ status: 'ok', entries: [expect.objectContaining({ id: W1 })] })
+    expect(replaced.warnings.at(-1)).toBe(`${ICTJ_LAST_READ_FAILED} W tym folderze nie ma danych ICT Trade Journal (brak pliku journal.json).`)
+    // OneDrive put it back: a good read again, the warning gone.
+    vi.restoreAllMocks()
+    const back = await src.refresh()
+    expect(back).toMatchObject({ status: 'ok', warnings: [] })
+    // Deleted for good (the folder no longer ICTTJ's): the first read keeps the good one, the next says it.
+    await fs.rm(join(root, 'journal.json'))
+    expect((await src.refresh()).status).toBe('ok')
+    expect(await src.refresh()).toMatchObject({ status: 'not-ictj', entries: [] })
+    // Chosen anew while not ICTTJ's: said at once.
+    expect((await src.setDir(root)).status).toBe('not-ictj')
   })
 })

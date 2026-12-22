@@ -260,7 +260,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
                     : `W mBanku nie ma tego wypływu do XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej z Portfela XTB. Potwierdź albo poczekaj na import.`
                   : waiting
                     ? d.unseen
-                      ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły przed startem – pomiń wpis.'
+                      ? 'W mBanku nie ma tego wpływu z XTB, a historia banku zaczyna się po początku okna pary (przed startem budżetu albo saldem otwarcia konta). Jeśli pieniądze poszły na Portfel XTB, podziel teraz; jeśli wpłynęły wcześniej – pomiń wpis.'
                       : `Wpływ z XTB w mBanku jeszcze nie przyszedł – ${waitText}. Jeśli pieniądze poszły na Portfel XTB, podziel teraz.`
                     : `W mBanku nie ma tej kwoty od XTB po ${PAIR_WORKING_DAYS} dniach roboczych – najpewniej Portfel XTB. Potwierdź albo poczekaj na import.`}
               </span>

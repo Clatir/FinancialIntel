@@ -235,7 +235,7 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
       kind: 'dock',
       key: `dock:${d.key}`,
       text: d.unseen
-        ? `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu.`
+        ? `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu albo saldem otwarcia konta.`
         : `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) ${d.fileTo ? `czeka na nowszy plik z mBanku (ostatni kończy się ${dm(d.fileTo)})` : 'czeka na import z mBanku'}.`
     }
   if (d.state === 'docked' && d.mismatch) return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text: `${what} w ICTTJ z ${dm(d.date)} ma inną kwotę niż operacja w banku – sprawdź wpis w ICTTJ.` }

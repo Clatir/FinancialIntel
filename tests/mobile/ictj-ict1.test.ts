@@ -5,8 +5,9 @@
 // new split on the phone wrote the docking without its entry and pool. A docking older than a whole read whose entry is
 // not there – deleted, as before (B21, T162).
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ICTJ_LAST_READ_FAILED, type IctjSnapshot } from '@shared/ictj'
+import { ICTJ_LAST_READ_FAILED, ICTJ_READ_SHOWN_MS, type IctjSnapshot } from '@shared/ictj'
 import { SCHEMA_VERSION, MBANK_ACCOUNT_ID, dockingSchema, transactionSchema, type Docking, type Transaction } from '@shared/schema'
+import { PhoneHost } from '../../src/mobile/host/host'
 import { IctjCopy, type IctjDrive, type IctjFolder } from '../../src/mobile/ictj/copy'
 import type { DriveItem } from '../../src/mobile/sync/graph'
 import { NetworkError } from '../../src/mobile/sync/http'
@@ -165,5 +166,41 @@ describe('ICT-1: migawka ICTTJ sprzed dokowania nie uznaje jego wpisu za usunię
     const older: Docking = { ...docking, createdAt: '2026-10-19T08:00:00.000Z', updatedAt: '2026-10-19T08:00:00.000Z' }
     const read = await new IctjCopy({ drive: new TinyDrive(files), state: new MemState() }).refresh(FOLDER, READ_AT)
     expect(deliveryOfTx(read.snap, older)).toMatchObject({ key: `tx:${TX}`, state: 'pending', entryGone: true })
+  })
+})
+
+describe('ICT-1 (przegląd R1): okno telefonu dostaje czas nowszego odczytu także bez zmiany w ICTTJ', () => {
+  // W deleted in ICTTJ at 09:00; the phone, offline on an older copy, docked W at 10:00 – synced since. The window judges
+  // the docking by the time of the read it has: the last change of ICTTJ (09:00:05) would never judge it.
+  const at = (iso: string): IctjSnapshot => ({
+    dir: 'ICT Trade Journal',
+    status: 'ok',
+    message: null,
+    entries: [{ id: A, kind: 'withdrawal', date: '2026-10-16', amount: 500, pool: 'current', note: '', updatedAt: null }],
+    forecasts: [],
+    warnings: [],
+    unread: [],
+    complete: true,
+    readAt: iso
+  })
+  const kv = () => {
+    const data = new Map<string, string>()
+    return { get: async (k: string) => data.get(k) ?? null, set: async (k: string, v: string) => void data.set(k, v), remove: async (k: string) => void data.delete(k) }
+  }
+  const late: Docking = { ...docking, createdAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:00:00.000Z' }
+
+  it('ICT-1: ten sam odczyt nie budzi okna, nowszy o 2 min – tak; dokowanie zrobione przed nim jest wpisu usuniętego', () => {
+    const host = new PhoneHost({ version: '1.27.0', kv: kv(), notifications: { show: async () => undefined, onTap: () => undefined }, openUrl: async () => undefined })
+    const seen: IctjSnapshot[] = []
+    host.api.onIctj((x) => seen.push(x))
+    host.setIctj(at('2026-10-20T09:00:05.000Z'))
+    // A read a minute later, the same content: the screens are not woken.
+    host.setIctj(at('2026-10-20T09:01:05.000Z'))
+    expect(seen.map((x) => x.readAt)).toEqual(['2026-10-20T09:00:05.000Z'])
+    expect(deliveryOfTx(seen.at(-1)!, late)).toMatchObject({ state: 'docked', entryGone: false })
+    // The reads go on: one at least ICTJ_READ_SHOWN_MS newer goes to the window – the docking of 10:00 is before it.
+    host.setIctj(at(new Date(Date.parse('2026-10-20T10:00:00.000Z') + ICTJ_READ_SHOWN_MS).toISOString()))
+    expect(seen).toHaveLength(2)
+    expect(deliveryOfTx(seen.at(-1)!, late)).toMatchObject({ key: `tx:${TX}`, state: 'pending', entryGone: true })
   })
 })
