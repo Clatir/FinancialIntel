@@ -249,22 +249,36 @@ export function radar(o: RadarInput): RadarItem[] {
     if (i.kind === 'fixed' || i.kind === 'asteroid') i.accountId = containerAccount.get(i.ref) ?? null
     else if (i.kind === 'installment' || i.kind === 'repayment') i.accountId = loanAccount.get(i.ref) ?? null
   }
-  const sorted = out.sort((a, b) => a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind] || a.key.localeCompare(b.key))
-  if (o.layers) shieldsLine(sorted, o.layers)
+  const sorted = out.sort(byOrder)
+  if (o.layers) {
+    // A loan given's repayments written ahead (PLN-1) are no items – their installment is that operation's –, yet their
+    // money comes back to the shields on its day (the engine's, T70): the shields after see it (przegląd R1 grupy 2).
+    const backs: RadarItem[] = []
+    for (const s of o.loans) {
+      if (s.loan.closedAt || s.loan.direction !== 'given') continue
+      for (const [n, p] of s.ahead.entries())
+        if (p.date <= end) backs.push({ key: `ahead:${s.loan.id}:${n}`, date: p.date, kind: 'repayment', name: `Spłata: ${s.loan.name}`, amount: p.amount, direction: 'in', note: '' })
+    }
+    shieldsLine(sorted, o.layers, backs)
+  }
   return sorted
 }
+
+/** The radar's order: by day, then by kind (the salary first), then by key – one order for the list and the shields. */
+const byOrder = (a: RadarItem, b: RadarItem): number => a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind] || a.key.localeCompare(b.key)
 
 /**
  * The shields after each event that moves them (F27), from today's: the salary on the 1st (from the shields, the hull
  * when they lack – D14), a planned expense out of them, a planned income docked (D13: the shields first), a repayment
- * back to them (as the engine counts a loan given). The payments of the cargo and the tanks come from the salary – the
- * shields do not see them; income nobody can date is not counted (a line from today's money alone).
+ * back to them (as the engine counts a loan given) – one written ahead too (`backs`: no item, its own day). The payments of
+ * the cargo and the tanks come from the salary – the shields do not see them; income nobody can date is not counted (a
+ * line from today's money alone).
  */
-function shieldsLine(items: RadarItem[], layers: NonNullable<RadarInput['layers']>): void {
+function shieldsLine(items: RadarItem[], layers: NonNullable<RadarInput['layers']>, backs: readonly RadarItem[]): void {
   let shields = layers.shields
   let hull = layers.hull
   const goals = layers.goals.map((g) => ({ ...g }))
-  for (const i of items) {
+  for (const i of backs.length ? [...items, ...backs].sort(byOrder) : items) {
     if (i.amount == null) continue
     if (i.kind === 'salary') {
       const fromShields = Math.min(i.amount, Math.max(0, shields))

@@ -531,7 +531,7 @@ export function cargoDays(o: Pick<CargoInput, 'containers' | 'transactions' | 't
  * The next due of a fee still to pay (AP-10, AF-15 – the briefing, the Radar and Ładownia alike): this month's from its
  * state (late – still this one), else the next one on its payment day (`day` – `cargoDays`), a cycle the engine has paid
  * already skipped (`paidDue`, B55); a due a payment written ahead pays (T398 – `planned`, the status's or `plannedDues`)
- * is not to pay any more.
+ * or one paid early already (`plannedDues`, RAP-1) is not to pay any more.
  */
 export function nextDueOf(
   c: CycleOf & Pick<Container, 'dueDay'>,
