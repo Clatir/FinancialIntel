@@ -13,8 +13,9 @@ const NO_PLANNED: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 const NO_COVERED: Readonly<Record<string, string>> = {}
 
 /**
- * The fees' state (F1, AP-10): this month's dues, the earlier ones still unpaid, each container's payment day, the dues a
- * payment written ahead pays (T398 – the Radar, the briefing and Ładownia's next due leave them out).
+ * The fees' state (F1, AP-10): this month's dues, the earlier ones still unpaid, each container's payment day, the dues
+ * ahead no longer to pay – a payment written ahead pays them (T398) or one made already paid them early (T375, RAP-1);
+ * the Radar, the briefing and Ładownia's next due leave them out.
  */
 interface CargoState {
   list: CargoStatus[]
@@ -65,7 +66,10 @@ export const useCargoStatuses = (): CargoStatus[] => useCargoState().list
 /** Each container's payment day (T376): the dues ahead on the Radar, in the briefing and in Ładownia. */
 export const useCargoDays = (): ReadonlyMap<string, number> => useCargoState().days
 
-/** The dues a payment written ahead pays (T398): container → due months – the Radar, the briefing, Ładownia's next due. */
+/**
+ * The dues ahead no longer to pay (`plannedDues` – written ahead, T398, or paid early, RAP-1): container → due months –
+ * the Radar, the briefing, Ładownia's next due.
+ */
 export const useCargoPlanned = (): ReadonlyMap<string, ReadonlySet<string>> => useCargoState().planned
 
 /** The same outside React (the notifier). */

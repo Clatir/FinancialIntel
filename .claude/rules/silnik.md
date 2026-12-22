@@ -139,7 +139,8 @@ paths:
   na dług (reszta – odsetki, przychód T70) – tylko `loanBacksOf` (silnik i statystyki, po kolei całej historii, także
   w saldzie otwarcia konta). **Pułapka:** linia ma `memberId: null` – kod, który bierze takie części za „mój przychód”
   (tagi), musi pominąć `loanId`. Stan pożyczki – do dziś: zamknięta od dnia `closedAt` (T293, WAR-1), płatności z datą
-  po dziś w `LoanState.ahead` – Radar pokrywa nimi raty po kolei (salda naprzód liczą operację raz – PLN-1).
+  po dziś w `LoanState.ahead` – Radar pokrywa nimi raty po kolei (salda naprzód liczą operację raz, „osłony po” spłatę
+  w jej dniu – PLN-1). Dług i należności silnika (i raty kursu) – tylko pożyczki z dniem ≤ dziś (D72, jak `cushionTrend`).
 - Plan spłaty pożyczek wziętych (AP-41, T480–T482): `calc/payoff.ts` – propozycja z `LoanState` (`open`, `left`) i pola
   `rate` pożyczki; nic nie zapisuje, silnik `rate` nigdy nie czyta. Raty harmonogramu zawierają odsetki – kapitał to ich
   wartość obecna (`principalOf`), ostatnia rata płaci resztę; bez nadpłaty strategie = harmonogram. **Pułapka (przegląd

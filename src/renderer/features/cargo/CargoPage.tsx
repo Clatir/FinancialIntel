@@ -709,7 +709,8 @@ function ContainerEditor({
   const taken = fleet ? sinkingOf(fleet.log, month).get(c.id) : undefined
   // Its payment day as its state counts it (T208, T376) and its next due still to pay – the Radar's and the briefing's.
   const days = useCargoDays()
-  // A due a payment written ahead pays (T398) is not the next to pay – as on the Radar and in the briefing.
+  // A due a payment written ahead pays (T398) or one paid early already (RAP-1) is not the next to pay – as on the Radar
+  // and in the briefing.
   const planned = useCargoPlanned().get(c.id)
   const due: DueOf = {
     next: nextDueOf(c, fleet?.today ?? warsawNow().date, { day: status?.day ?? days.get(c.id), paidDue: tank?.paidDue, status, planned }),

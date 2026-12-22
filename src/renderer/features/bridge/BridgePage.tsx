@@ -776,7 +776,7 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
   const ictjProblem = useIctj((s) => (s.snap.dir && s.snap.status !== 'ok' ? s.snap.message : null))
   const cargo = useCargoStatuses()
   const days = useCargoDays()
-  // The dues a payment written ahead pays (T398): no asteroid of them – as on the Radar.
+  // The dues ahead no longer to pay (written ahead – T398, paid early – RAP-1): no asteroid of them – as on the Radar.
   const planned = useCargoPlanned()
   // The cargo hold's watch (F9, F23); the new files of mBank in the downloads (F14).
   const watch = useCargoWatch()

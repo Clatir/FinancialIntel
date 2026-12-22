@@ -145,7 +145,10 @@ export interface BriefingInput {
   cargo?: readonly CargoStatus[]
   /** Each container's payment day (`cargoDays`, T376): the asteroids ahead on it – as the Radar and Ładownia count them. */
   payDays?: ReadonlyMap<string, number>
-  /** The dues a payment written ahead pays (`plannedDues`, T398): no asteroid of them – as on the Radar. */
+  /**
+   * The dues ahead no longer to pay (`plannedDues` – written ahead, T398, or paid early, RAP-1): no asteroid of them – as
+   * on the Radar.
+   */
   planned?: ReadonlyMap<string, ReadonlySet<string>>
   /** The planned operations' days (F16, `scheduledWindow`): each one's reminders, a late one. */
   scheduled?: readonly ScheduledDay[]

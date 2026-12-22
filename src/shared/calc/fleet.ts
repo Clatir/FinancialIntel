@@ -1755,10 +1755,13 @@ export function computeFleet(input: FleetInput): FleetState {
   // A loan taken is in the shields, but it is not the ship's money: the range counts the shields less the debt (D72).
   // All the operations: the state counts up to today, the ones written ahead are its `ahead` – the Radar's (PLN-1).
   const loanList = loanStates(input.loans ?? [], input.transactions, containers, today)
-  const debt = debtOf(loanList)
+  // A loan of a later day is no debt nor receivable yet – its record names its day (D72): as the range of a month's end
+  // (`cushionTrend`) and the net worth count it, the engine on a day before it too (przegląd R1 grupy 2).
+  const loansThen = loanList.filter((l) => l.loan.date <= today)
+  const debt = debtOf(loansThen)
   const range = started ? rangeMonths(shields, hull, costs.average, debt) : null
   // The loans given still open: by their records (closed = none); operations of a loan without its record as counted.
-  const given = Object.fromEntries(loanList.filter((l) => l.loan.direction === 'given' && l.open > 0).map((l) => [l.loan.id, l.open]))
+  const given = Object.fromEntries(loansThen.filter((l) => l.loan.direction === 'given' && l.open > 0).map((l) => [l.loan.id, l.open]))
   for (const [key, open] of loanOpen) if (open > 0 && !loansById.has(key)) given[key] = open
   // The minimum never above the shields' target (B84): the dockings fill the shields only up to the target – a higher
   // minimum would be a lasting alarm, a Bearish bias and the game's violations.
