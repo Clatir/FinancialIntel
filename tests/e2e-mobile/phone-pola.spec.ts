@@ -84,6 +84,11 @@ test('Pozostałe ekrany i arkusze: pola mieszczą najdłuższą zwykłą wartoś
   await page.getByTestId('operation-row').first().click()
   await expect(page.getByTestId('operation-date')).toBeVisible()
   await expectFieldsWhole(page, 'edytor operacji')
+  // The split lines (przegląd R1 P-2): the line's amount track is as wide as the field – nothing covers its figures.
+  await page.getByTestId('operation-split-menu').click()
+  await page.getByTestId('operation-split').click()
+  await expect(page.getByTestId('split-line').first()).toBeVisible()
+  await expectFieldsWhole(page, 'edytor operacji – linie podziału')
 
   await page.getByTestId('phone-nav-starmap').click()
   await expectFieldsWhole(page, 'Cele')
@@ -117,4 +122,11 @@ test('Pozostałe ekrany i arkusze: pola mieszczą najdłuższą zwykłą wartoś
   await page.getByTestId('phone-nav-quick').click()
   await expect(page.getByTestId('quick-amount')).toBeVisible()
   await expectFieldsWhole(page, 'szybki wpis')
+  await page.getByTestId('quick-amount').fill('1234,56')
+  // Out of the field first: its commit moves the sheet, and a tap on „Podziel…” in the same moment misses it.
+  await page.getByTestId('quick-counterparty').click()
+  await page.getByTestId('quick-split-menu').click()
+  await page.getByTestId('quick-split').click()
+  await expect(page.getByTestId('quick-lines')).toBeVisible()
+  await expectFieldsWhole(page, 'szybki wpis – linie podziału')
 })

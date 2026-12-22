@@ -158,6 +158,14 @@ html[data-phone] :is(input, select, textarea) {
  * kind, in its own font (`em` – TEL-4; `ch` would be too narrow: it measures the proportional „0”, the figures are tabular). `data-field` is set by the field components; 22px = padding and border of `.input`.
  * A field with less padding says its own room in `--field-min`.
  */
+/*
+ * A grid track that holds an amount field (the split lines – `OperationEditor`, `QuickApp`): the field's minimum below in
+ * px – a phone's field is always 16 px, 5.75 × 16 + 22. A fixed track narrower than the field let it spill under the
+ * next column (the category over its last figures). The computer keeps its own track (`var(--amount-track, 96px)`).
+ */
+html[data-phone] {
+  --amount-track: calc(5.75 * 16px + 22px);
+}
 html[data-phone] input[data-field='amount'] {
   min-width: var(--field-min, calc(5.75em + 22px));
 }

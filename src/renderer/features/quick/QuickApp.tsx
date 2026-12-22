@@ -892,7 +892,7 @@ export function QuickApp() {
           {d.kind !== 'income' && lines.length > 1 && (
             <div className="flex flex-col gap-1 border-l-2 border-line-strong pl-2" data-testid="quick-lines">
               {lines.map((l, i) => (
-                <div key={i} className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-1.5">
+                <div key={i} className="grid grid-cols-[var(--amount-track,92px)_minmax(0,1fr)_auto] items-center gap-1.5">
                   <AmountField value={l.amount} onChange={(v) => setLines(lines.map((x, j) => (j === i ? { ...x, amount: v ?? 0 } : x)))} aria-label={`Część ${i + 1}`} />
                   <CategoryPick data={data} value={l.categoryId} onChange={(categoryId) => setLines(lines.map((x, j) => (j === i ? { ...x, categoryId } : x)))} />
                   <MemberPick

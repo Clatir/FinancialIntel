@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type ReactNode } from 'react'
 import { newId } from '@shared/ids'
 import { asksImpulse, isNight, isTwoSided, nightVerdict, sum } from '@shared/calc/operations'
 import { DEFAULT_SIGN } from '@shared/calc/kinds'
@@ -17,6 +17,7 @@ import { AmountField, DateField, plnText, signedPln, TimeField } from '../../com
 import { Badge, Empty, Field, Segmented, TextArea, TextField, cx } from '../../components/ui'
 import { IconClose, IconPlus } from '../../components/icons'
 import { Modal } from '../../components/Modal'
+import { CompactContext } from '../../components/compact'
 import { plDate, plDateTime } from '../../lib/format'
 import { HistoryButton } from '../history/HistoryDialog'
 import { DeleteButton } from '../history/DeleteButton'
@@ -786,6 +787,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
   )
   // Lines whose tags field is open (F17): one with tags shows it always.
   const [tagLines, setTagLines] = useState<ReadonlySet<string>>(() => new Set())
+  const compact = useContext(CompactContext)
   const rest = useMemo(() => t.amount - sum(t.splits.map((s) => s.amount)), [t])
   const lastAmount = t.splits.at(-1)?.amount ?? 0
   // Lines changed by hand are a receipt of their own: no shared purchase's split is kept for them (D83).
@@ -795,50 +797,58 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
       {t.splits.map((s, i) => {
         const shownContainers = containers.filter((c) => !c.archived || c.id === s.containerId)
         return (
-          <div key={s.id} className="grid grid-cols-[96px_minmax(0,1fr)_auto_auto_auto] items-center gap-1.5" data-testid="split-line">
+          <div
+            key={s.id}
+            // The phone (przegląd R1 P-2): the amount's track as wide as its field (`--amount-track`, `phone.css`), the category
+            // beside it, who pays, tags and removal on a line of their own – five columns left the category a few px.
+            className={cx('grid items-center gap-1.5', compact ? 'grid-cols-[var(--amount-track,114px)_minmax(0,1fr)]' : 'grid-cols-[96px_minmax(0,1fr)_auto_auto_auto]')}
+            data-testid="split-line"
+          >
             <AmountField value={Math.abs(s.amount)} onChange={(v) => setLine(s.id, { amount: sign * (v ?? 0) })} aria-label={`Kwota części ${i + 1}`} data-testid="split-amount" />
             <CategoryField value={s.categoryId} onChange={(categoryId) => setLine(s.id, { categoryId })} data-testid="split-category" />
-            <FinancerSelect refundable={s.refundable} memberId={s.memberId} gift={s.gift} onChange={(p) => setLine(s.id, p)} compact testId="split-financer" />
-            <button
-              type="button"
-              className={cx('btn btn-ghost px-1 text-[12px]', (!!s.tags?.length || tagLines.has(s.id)) && 'text-accent')}
-              title="Tagi tej części – np. jedna rzecz z paragonu na wyprawę"
-              onClick={() => setTagLines((x) => (x.has(s.id) ? new Set([...x].filter((y) => y !== s.id)) : new Set([...x, s.id])))}
-              data-testid="split-tags-open"
-            >
-              #{s.tags?.length ? s.tags.length : ''}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost px-1"
-              title="Usuń część"
-              onClick={() =>
-                update((r) => {
-                  const splits = r.splits.filter((x) => x.id !== s.id)
-                  // One line left: back to a plain operation of that line's category.
-                  if (splits.length > 1) return { ...r, share: null, splits }
-                  const only = splits[0]
-                  return {
-                    ...r,
-                    share: null,
-                    splits: [],
-                    categoryId: only?.categoryId ?? r.categoryId,
-                    refundable: only?.refundable ?? false,
-                    memberId: only?.refundable ? only.memberId : null,
-                    gift: only?.refundable && only.gift ? true : undefined,
-                    containerId: r.kind === 'expense' ? (only?.containerId ?? r.containerId) : null,
-                    goalId: r.kind === 'expense' ? (only?.goalId ?? r.goalId) : null,
-                    // The line's tags stay the operation's (F17), its description too (D89).
-                    ...(only?.tags?.length ? { tags: withTags(r.tags ?? [], only.tags) } : {}),
-                    ...(only?.note.trim() ? { note: r.note.trim() ? `${r.note}\n${only.note.trim()}` : only.note.trim() } : {})
-                  }
-                })
-              }
-            >
-              <IconClose size={12} />
-            </button>
+            <LineTools compact={compact}>
+              <FinancerSelect refundable={s.refundable} memberId={s.memberId} gift={s.gift} onChange={(p) => setLine(s.id, p)} compact testId="split-financer" />
+              <button
+                type="button"
+                className={cx('btn btn-ghost px-1 text-[12px]', (!!s.tags?.length || tagLines.has(s.id)) && 'text-accent')}
+                title="Tagi tej części – np. jedna rzecz z paragonu na wyprawę"
+                onClick={() => setTagLines((x) => (x.has(s.id) ? new Set([...x].filter((y) => y !== s.id)) : new Set([...x, s.id])))}
+                data-testid="split-tags-open"
+              >
+                #{s.tags?.length ? s.tags.length : ''}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost px-1"
+                title="Usuń część"
+                onClick={() =>
+                  update((r) => {
+                    const splits = r.splits.filter((x) => x.id !== s.id)
+                    // One line left: back to a plain operation of that line's category.
+                    if (splits.length > 1) return { ...r, share: null, splits }
+                    const only = splits[0]
+                    return {
+                      ...r,
+                      share: null,
+                      splits: [],
+                      categoryId: only?.categoryId ?? r.categoryId,
+                      refundable: only?.refundable ?? false,
+                      memberId: only?.refundable ? only.memberId : null,
+                      gift: only?.refundable && only.gift ? true : undefined,
+                      containerId: r.kind === 'expense' ? (only?.containerId ?? r.containerId) : null,
+                      goalId: r.kind === 'expense' ? (only?.goalId ?? r.goalId) : null,
+                      // The line's tags stay the operation's (F17), its description too (D89).
+                      ...(only?.tags?.length ? { tags: withTags(r.tags ?? [], only.tags) } : {}),
+                      ...(only?.note.trim() ? { note: r.note.trim() ? `${r.note}\n${only.note.trim()}` : only.note.trim() } : {})
+                    }
+                  })
+                }
+              >
+                <IconClose size={12} />
+              </button>
+            </LineTools>
             {/* D89: what this line of the receipt is – the list shows it when the operation has no note of its own. */}
-            <div className="col-span-full flex flex-wrap items-center gap-1.5 pl-[100px]">
+            <div className={cx('col-span-full flex flex-wrap items-center gap-1.5', !compact && 'pl-[100px]')}>
               <TextField commit className="min-w-[140px] flex-1 text-[13px]" value={s.note} onChange={(note) => setLine(s.id, { note })} placeholder="opis części – co to jest…" maxLength={500} aria-label={`Opis części ${i + 1}`} data-testid="split-note" />
               {t.kind === 'expense' && !s.refundable && (shownContainers.length > 0 || !!s.containerId) && (
                 <select
@@ -998,4 +1008,9 @@ function TransferSides({ t, readOnly, guarded }: { t: Transaction; readOnly: boo
         ))}
     </div>
   )
+}
+
+/** A split line's who pays, tags and removal: the computer's columns of the line's grid; the phone – a line of their own. */
+function LineTools({ compact, children }: { compact: boolean; children: ReactNode }) {
+  return compact ? <div className="col-span-full flex min-w-0 items-center gap-1.5">{children}</div> : <>{children}</>
 }
