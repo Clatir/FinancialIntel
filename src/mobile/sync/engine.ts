@@ -696,12 +696,22 @@ export class SyncEngine {
     }
     // A file replaced on OneDrive by a new item of the name: the old one stays until the new one's content is here (a record
     // never gone in between; a new one OneDrive refuses to give leaves the old one meanwhile).
+    // The moves in one go, by their source (TSY-1): a file's own move in this delta goes over its folder's renaming (a file
+    // moved out of a renamed folder – never a twin left under the folder's new name), and the removals – found by the paths
+    // from before – go where the moves leave the files (a file removed in a renamed folder never stays under its new name).
+    const moveTo = new Map(moves)
+    for (const rel of [...removals]) {
+      const to = moveTo.get(rel)
+      if (to == null || to === rel) continue
+      removals.delete(rel)
+      removals.add(to)
+    }
     const replaced = new Set([...removals].filter((rel) => incoming.has(rel)))
     for (const rel of replaced) removals.delete(rel)
 
     const changed: string[] = []
     const copies: string[] = []
-    const moved = moves.filter(([a, b]) => a !== b)
+    const moved = [...moveTo].filter(([a, b]) => a !== b)
     if (moved.length || metaOnly.length)
       await this.write(
         moved.flatMap(([a, b]) => [a, b]),

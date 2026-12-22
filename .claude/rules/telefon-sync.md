@@ -135,6 +135,10 @@ paths:
 - Start: baza otwarta, ale `Vfs.load` odmówił – lustro w pamięci (`memoryOnly`, pasek), baza nietknięta (nic nie porzucone).
 - `TokenSource.adopt` podbija generację jak `forget` – odnowienie sprzed ponownego logowania nie nadpisuje nowego tokenu ani
   magazynu. „Synchronizuj teraz” – `syncNowText`: „Synchronizacja zakończona.” tylko przy `idle`, inaczej powód stanu.
+- Zmiany synchronizacji w trakcie `PhoneHost.open()` czekają na koniec otwarcia (`opening`) i idą kolejką magazynu (TEL-2).
+  Nieudane otwarcie: `loadCurrent` → `{ ok: false }` (`openFailure`), plik z OneDrive po nim budzi okno (`onConfigReady`,
+  ponowne `loadCurrent`); „Telefon” otwiera się i wtedy (TEL-3). Pull: przeniesienia po źródle (`moveTo` – pliku wygrywa
+  ze zmianą nazwy folderu), usunięcia tam, gdzie przeniesienie zostawia plik (TSY-1).
 
 ## Dane między urządzeniami (1.24.2, T637–T641)
 

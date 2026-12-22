@@ -316,9 +316,11 @@ export const importRuleSchema = z.looseObject({
   /**
    * 'exact': the brand key (`brandOf`, 1.2.1) or the whole name's key (`counterpartyKey`, rules learned before);
    * 'contains': a fragment of either; 'keyword': folded words in the name or the title (`normalizeKeyword`, the last
-   * word may go on – „cukierni” = cukiernia). An older version ignores a mode it does not know.
+   * word may go on – „cukierni” = cukiernia). An older version ignores a mode it does not know. Up to the bank's name
+   * (300, as `counterparty`): a key learned from a long name is never left out of the list on save (SCH-2) – a version
+   * before it (200) does not see such a rule.
    */
-  match: z.string().min(1).max(200),
+  match: z.string().min(1).max(300),
   /**
    * 'amount' (1.5.1, F22): the brand key as 'exact', for an operation up to `maxAmount` – before the brand's 'exact' one
    * („Orlen do 40 zł → kawa”, the rest „paliwo”); an older version ignores it and takes the brand's plain rule.
@@ -343,8 +345,8 @@ export const importRuleSchema = z.looseObject({
   direction: openEnum(['in', 'out'] as const).nullable().default(null),
   /** An optional counterparty constraint for a keyword rule (e.g. transfer from person X with title Y). */
   counterparty: keptField(z.string().max(300)),
-  /** The counterparty as the bank writes it (for the list of rules). */
-  label: z.string().max(200).default(''),
+  /** The counterparty as the bank writes it (for the list of rules) – up to the bank's name, 300 (SCH-2, as `match`). */
+  label: z.string().max(300).default(''),
   kind: openEnum(TX_KINDS).default('expense'),
   categoryId: ulidSchema.nullable().default(null),
   refundable: z.boolean().default(false),

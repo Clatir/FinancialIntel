@@ -1,10 +1,10 @@
-// bug TEL-2: zmiana z synchronizacji w trakcie `PhoneHost.open()` (magazyn jeszcze nieprzypisany) idzie prosto do lustra,
+// TEL-2 (correctness review 22.12.2026): zmiana z synchronizacji w trakcie `PhoneHost.open()` (magazyn jeszcze nieprzypisany) idzie prosto do lustra,
 // z pominięciem kolejki magazynu – plik dodany po listowaniu i plik zmieniony po odczycie zostają poza oknem na stałe.
 import { expect, it } from 'vitest'
-import { PhoneHost, type KeyValue, type Notifications } from '../../../src/mobile/host/host'
-import { useVfs } from '../../../src/mobile/node/fs'
-import { MemoryPersistence, Vfs } from '../../../src/mobile/vfs/vfs'
-import { MIRROR } from '../../../src/mobile/sync/engine'
+import { PhoneHost, type KeyValue, type Notifications } from '../../src/mobile/host/host'
+import { useVfs } from '../../src/mobile/node/fs'
+import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
+import { MIRROR } from '../../src/mobile/sync/engine'
 import { createDefaultSettings } from '@shared/defaults'
 import { newId } from '@shared/ids'
 import { recordRelPath } from '@shared/paths'
@@ -24,7 +24,7 @@ function tx(over: Partial<Transaction> = {}): Transaction {
   return transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: CREATED, updatedAt: CREATED, updatedBy: 'DOM-PC', date: '2026-12-20', accountId: MBANK_ACCOUNT_ID, amount: -4599, note: '', ...over })
 }
 
-it.fails('TEL-2: zmiany pobrane w trakcie otwierania magazynu trafiają do okna (dodany wydatek i nowa kwota)', async () => {
+it('TEL-2: zmiany pobrane w trakcie otwierania magazynu trafiają do okna (dodany wydatek i nowa kwota)', async () => {
   const vfs = new Vfs(new MemoryPersistence(), { synced: (p) => p.startsWith(`${MIRROR}/`) })
   await vfs.load()
   useVfs(vfs)

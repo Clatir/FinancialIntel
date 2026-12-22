@@ -359,7 +359,9 @@ export function Shell() {
   const screen =
     phase === 'boot' ? (
       <div className="p-4 text-[13px] text-muted">Wczytywanie folderu…</div>
-    ) : phase === 'setup' ? (
+    ) : phase === 'setup' && tab !== 'settings' ? (
+      // A folder the phone cannot open (TEL-3): its reason; „Telefon” (the sync's pill) still opens – the sync, the account,
+      // another folder.
       <div className="p-4 text-[13px] text-down" data-testid="phone-setup">
         {message ?? 'Folder danych nie jest gotowy.'}
       </div>

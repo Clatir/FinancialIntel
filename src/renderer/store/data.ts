@@ -85,6 +85,15 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const versions = new Map<string, number>()
 const dirty = new Map<string, { collection: Collection | 'fi'; id: string }>()
 const inFlight = new Map<string, Promise<void>>()
+/** Keys whose write is with the main process now – sent, not answered yet (STO-2: a decision made meanwhile). */
+const sending = new Set<string>()
+/**
+ * Another computer's change decided „theirs” while a write of mine was with the main process (STO-2, the other half of
+ * B48 – the write answers after the decision, so `savedAfter` never comes): once that write is on the disk, the decision
+ * follows it – their deletion made again ('delete'), their version written back ('write'). A write that failed left the
+ * disk as it was – nothing to follow.
+ */
+const decidedMidSave = new Map<string, 'delete' | 'write'>()
 const firstDirtyAt = new Map<string, number>()
 const retryDelay = new Map<string, number>()
 /** Keys whose last save attempt failed, with the error message. */
@@ -143,6 +152,27 @@ function forget(key: string): void {
   newer.delete(key)
   bases.delete(key)
   forgetEdits(key)
+}
+
+/**
+ * A decision „theirs” about `key` (B48, STO-2): its write of mine done after the change came (`savedAfter`) – false, the
+ * caller writes the decision now; one with the main process now – the decision waits for its answer (`followDecision`),
+ * which no longer counts as the latest version ('write'); none – nothing on the disk to undo.
+ */
+function decidedWhileSending(key: string, what: 'delete' | 'write'): void {
+  if (!sending.has(key)) return
+  decidedMidSave.set(key, what)
+  if (what === 'write') versions.set(key, (versions.get(key) ?? 0) + 1)
+}
+
+/** A write answered (STO-2): a decision „theirs” made while it was with the main process follows it to the disk now. */
+function followDecision(collection: Collection | 'fi', id: string, key: string, written: boolean): void {
+  const what = decidedMidSave.get(key)
+  if (!what) return
+  decidedMidSave.delete(key)
+  if (!written) return
+  if (what === 'write') scheduleSave(collection, id, 0)
+  else if (collection !== 'fi') void deleting(() => api.deleteRecord(collection, id)).catch((e) => toast(errorMessage(e), 'error', 8000))
 }
 
 const keyOf = (collection: Collection | 'fi', id: string) => `${collection}:${id}`
@@ -479,8 +509,10 @@ export function resolveRemoteMany(decisions: readonly RemoteDecision[]): void {
         if (dirty.has(key) && local) void api.historyKeep(c, local.record, 'discarded').catch(() => undefined)
         forget(key)
         setEntry(c, item.id, null)
-        // Mine was written after the deletion came (B48): the file is back on the disk – deleted again.
+        // Mine was written after the deletion came (B48): the file is back on the disk – deleted again; mine still on its way
+        // (STO-2) – deleted again once it is written.
         if (item.savedAfter) void api.deleteRecord(c, item.id).catch((e) => toast(errorMessage(e), 'error', 8000))
+        else decidedWhileSending(key, 'delete')
       } else if (local) save(c, item.id)
       continue
     }
@@ -489,8 +521,9 @@ export function resolveRemoteMany(decisions: readonly RemoteDecision[]): void {
       if (dirty.has(key) && local) void api.historyKeep(c, local.record, 'discarded').catch(() => undefined)
       forget(key)
       setEntry(c, item.id, theirs)
-      // Mine was written after theirs came (B48): theirs written back.
+      // Mine was written after theirs came (B48): theirs written back; mine still on its way (STO-2) – once it is written.
       if (item.savedAfter) save(c, item.id)
+      else decidedWhileSending(key, 'write')
       continue
     }
     bases.set(key, theirs.record)
@@ -530,8 +563,9 @@ function resolveSettings(item: PendingRemote, choice: 'merge' | Side, fieldChoic
     if (dirty.has(key)) void api.historyKeep('fi', mine, 'discarded').catch(() => undefined)
     forget(key)
     set({ fi: theirs })
-    // Mine was written after theirs came (B48): theirs written back.
+    // Mine was written after theirs came (B48): theirs written back; mine still on its way (STO-2) – once it is written.
     if (item.savedAfter) scheduleSave('fi', 'fi', 0)
+    else decidedWhileSending(key, 'write')
     return
   }
   const fi = choice === 'mine' ? mine : merge3(item.base, mine, theirs, chooser(fieldChoices)).merged
@@ -712,16 +746,22 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
   if (!sent.length) return
   bumpPending(1)
   let savedAt: string | null = null
+  for (const x of sent) sending.add(x.key)
   try {
     const results = await api.saveRecords(c, sent.map((x) => x.record))
+    for (const x of sent) sending.delete(x.key)
     const byId = new Map(results.map((r) => [r.id, r]))
     const saved: Saved[] = []
     for (const x of sent) {
       const r = byId.get(x.id)
       if (r?.entry) saved.push({ id: x.id, key: x.key, version: x.version, entry: r.entry as RecordEntry<RecordTypes[Collection]> })
-      else saveFailed(c, x.id, x.key, r?.error ?? 'Nie udało się zapisać.', !!r?.newer)
+      else {
+        followDecision(c, x.id, x.key, false)
+        saveFailed(c, x.id, x.key, r?.error ?? 'Nie udało się zapisać.', !!r?.newer)
+      }
     }
     applySaved(c, saved)
+    for (const x of saved) followDecision(c, x.id, x.key, true)
     for (const x of saved) {
       retryDelay.delete(x.key)
       failed.delete(x.key)
@@ -734,7 +774,11 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
   } catch (e) {
     // The whole call failed (the folder gone) or its answer could not be taken: what is still unsaved is retried on its own.
     const message = errorMessage(e)
-    for (const x of sent) if (dirty.has(x.key)) saveFailed(c, x.id, x.key, message, isNewerFileError(e))
+    for (const x of sent) {
+      sending.delete(x.key)
+      followDecision(c, x.id, x.key, false)
+      if (dirty.has(x.key)) saveFailed(c, x.id, x.key, message, isNewerFileError(e))
+    }
   } finally {
     bumpPending(-1, savedAt ? { lastSavedAt: savedAt, error: saveError() } : { error: saveError() })
   }
@@ -752,10 +796,12 @@ async function runSave(key: string): Promise<void> {
     return
   }
   bumpPending(1)
+  sending.add(key)
   try {
     if (target.collection === 'fi') {
       const fi = get().fi as SettingsFile
       const saved = await api.saveSettings(fi)
+      sending.delete(key)
       if ((versions.get(key) ?? 0) === version) {
         dirty.delete(key)
         bases.delete(key)
@@ -767,6 +813,7 @@ async function runSave(key: string): Promise<void> {
       const c = target.collection
       const current = mapOf(get(), c)[target.id] as RecordEntry<RecordTypes[Collection]>
       const entry = await api.saveRecord(c, current.record)
+      sending.delete(key)
       applySaved(c, [{ id: target.id, key, version, entry }])
     }
     retryDelay.delete(key)
@@ -775,7 +822,10 @@ async function runSave(key: string): Promise<void> {
     bumpPending(-1, { lastSavedAt: new Date().toISOString(), error: saveError() })
     // A change from another computer came while this write was on its way (B48): the decision about it must reach the disk.
     if (pendingFor(key)) useRemote.setState((r) => ({ pending: r.pending.map((p) => (p.key === key ? { ...p, savedAfter: true } : p)) }))
+    followDecision(target.collection, target.id, key, true)
   } catch (e) {
+    sending.delete(key)
+    followDecision(target.collection, target.id, key, false)
     saveFailed(target.collection, target.id, key, errorMessage(e), isNewerFileError(e))
     bumpPending(-1, { error: saveError() })
   }
