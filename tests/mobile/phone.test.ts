@@ -187,8 +187,24 @@ async function connect(): Promise<void> {
   await settled()
 }
 
+/**
+ * WebCrypto's digest (the sign-in's PKCE) runs on libuv's thread pool – outside the fake clock and outside the few real turns
+ * `inFakeTime` gives: on a loaded machine it came back after the whole fake budget was spent (CI 13.12.2026, Node 22 and 26 –
+ * the sign-in throttled by OneDrive „not done in 35 s”; locally under CPU load 17 of 25 runs, T850). The same SHA-256, settled
+ * at once: whatever the code under test awaits is on the fake clock.
+ */
+function digestAtOnce(): void {
+  const { createHash } = process.getBuiltinModule('node:crypto')
+  vi.spyOn(globalThis.crypto.subtle, 'digest').mockImplementation(async (algorithm: AlgorithmIdentifier, data: BufferSource) => {
+    const name = (typeof algorithm === 'string' ? algorithm : algorithm.name).replace('-', '').toLowerCase()
+    const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data)
+    return new Uint8Array(createHash(name).update(bytes).digest()).buffer
+  })
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  digestAtOnce()
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(console, 'log').mockImplementation(() => undefined)

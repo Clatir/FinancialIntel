@@ -122,6 +122,24 @@ describe('odczyt folderu ICTTJ (tylko payouts/ i forecasts/, nigdy zapis)', () =
     if (process.platform !== 'win32') expect(await findIctjExe(join(exe, 'nie-ma'))).toEqual({ exe: null, source: null })
   })
 
+  // The E2E of „Otwórz ICTTJ” failed on a computer with ICTTJ installed (the installed one found in %LOCALAPPDATA% / the
+  // registry – „Nie znaleziono” never came, T851): test runs say themselves which one is installed, on every system.
+  it('program: instalacja podana przez test (FI_ICTJ_INSTALLED) – komputer nie jest pytany', async () => {
+    const exe = join(tempDir(), 'ICT Trade Journal.exe')
+    await fs.writeFile(exe, 'x')
+    const local = tempDir('fi-localappdata-')
+    await write(local, 'Programs/ICT Trade Journal/ICT Trade Journal.exe', {})
+    expect(await findIctjExe(null, { FI_ICTJ_INSTALLED: 'none', LOCALAPPDATA: local })).toEqual({ exe: null, source: null })
+    expect(await findIctjExe(null, { FI_ICTJ_INSTALLED: exe })).toEqual({ exe, source: 'installed' })
+    expect(await findIctjExe(null, { FI_ICTJ_INSTALLED: join(exe, 'nie-ma') })).toEqual({ exe: null, source: null })
+    // The chosen program first, as without the variable.
+    const chosen = join(tempDir(), 'ICTTJ-portable.exe')
+    await fs.writeFile(chosen, 'x')
+    expect(await findIctjExe(chosen, { FI_ICTJ_INSTALLED: exe })).toEqual({ exe: chosen, source: 'chosen' })
+    // Empty (the audit lab, which observes the machine): asked as without the variable – off Windows nothing installed.
+    if (process.platform !== 'win32') expect(await findIctjExe(null, { FI_ICTJ_INSTALLED: '', LOCALAPPDATA: local })).toEqual({ exe: null, source: null })
+  })
+
   it('obserwacja: nowa wypłata w ICTTJ trafia do okna bez restartu; zmiana folderu i wyłączenie', async () => {
     const root = await ictjFolder()
     const seen: IctjSnapshot[] = []

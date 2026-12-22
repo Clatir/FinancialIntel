@@ -35,26 +35,40 @@ export const defaultReturn = (t: Pick<Transaction, 'amount' | 'date'>) => ({ amo
 /** Money coming in that may be a return: an income, or an expense of a positive amount (goods returned). */
 const isMoneyBack = (t: Transaction) => t.amount > 0 && (t.kind === 'expense' || t.kind === 'income')
 
+/** A money back fits a purchase awaiting it (T289): its brand, on the purchase's day or later, the awaited amount ±10%. */
+const fits = (b: Transaction, t: Transaction, key: string, aliases?: BrandAliases): boolean =>
+  b.date >= t.date && Math.abs(b.amount - t.awaitReturn!.amount) <= t.awaitReturn!.amount * RETURN_TOLERANCE && brandKeyOf(b, aliases) === key
+
 /**
  * Every purchase awaiting a return, with its state: each money back pairs with one purchase only – the earliest
- * awaiting first, the closest amount. Only a purchase (money out) awaits: never money coming in – it would be its own
- * return.
+ * awaiting first, the closest amount. Of two as close (one above it, one below, or one amount) the one no purchase
+ * awaiting later would take, then the earlier day, then the lower id – never the list's order, and no purchase left „late”
+ * while money that fits it waits (W-H2, T892). Only a purchase (money out) awaits: never money coming in – it would be
+ * its own return.
  */
 export function awaitedReturns(transactions: readonly Transaction[], today: string, aliases?: BrandAliases): AwaitedReturn[] {
   const awaiting = transactions.filter((t) => t.awaitReturn && t.kind === 'expense' && t.amount < 0).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
   if (!awaiting.length) return []
+  const keys = awaiting.map((t) => brandKeyOf(t, aliases))
   const back = transactions.filter(isMoneyBack)
   const used = new Set<string>()
   const out: AwaitedReturn[] = []
-  for (const t of awaiting) {
+  for (const [i, t] of awaiting.entries()) {
     const r = t.awaitReturn!
-    const key = brandKeyOf(t, aliases)
+    const key = keys[i]!
     let refund: Transaction | null = null
     if (key) {
+      const off = (b: Transaction) => Math.abs(b.amount - r.amount)
+      const wanted = (b: Transaction) => awaiting.some((u, j) => j > i && !!keys[j] && fits(b, u, keys[j]!, aliases))
+      const before = (b: Transaction, c: Transaction) => {
+        if (off(b) !== off(c)) return off(b) < off(c)
+        const wb = wanted(b)
+        if (wb !== wanted(c)) return !wb
+        return b.date < c.date || (b.date === c.date && b.id < c.id)
+      }
       for (const b of back) {
-        if (used.has(b.id) || b.date < t.date || brandKeyOf(b, aliases) !== key) continue
-        if (Math.abs(b.amount - r.amount) > r.amount * RETURN_TOLERANCE) continue
-        if (!refund || Math.abs(b.amount - r.amount) < Math.abs(refund.amount - r.amount) || (b.amount === refund.amount && b.date < refund.date)) refund = b
+        if (used.has(b.id) || !fits(b, t, key, aliases)) continue
+        if (!refund || before(b, refund)) refund = b
       }
     }
     if (refund) used.add(refund.id)

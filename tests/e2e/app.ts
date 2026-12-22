@@ -36,6 +36,9 @@ export async function launch(
     FI_UPDATE_CHECK_DELAY_MS: '3600000',
     // The new files of mBank (F14): a folder of this test, never the machine's Pobrane.
     FI_DOWNLOADS_DIR: join(base, 'Pobrane'),
+    // „Otwórz ICTTJ”: no ICTTJ installed, never the one of this computer (%LOCALAPPDATA%, the registry – ictj.spec.ts
+    // failed on a computer with ICTTJ installed); a test of the installed one passes its program.
+    FI_ICTJ_INSTALLED: 'none',
     // The game's first freeze waits after the opening (B33): not in tests that do not test it.
     FI_FREEZE_AFTER_OPEN_MS: '0',
     FI_FREEZE_QUIET_MS: '0',

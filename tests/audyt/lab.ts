@@ -107,6 +107,9 @@ export async function start(name: string, opts: StartOptions = {}): Promise<Run>
     FI_DOWNLOADS_DIR: downloads,
     FI_DEFAULT_DATA_DIR: join(dir, 'OneDrive', 'FinancialIntel'),
     FI_ICTJ_LAUNCH: 'dry',
+    // The lab observes the machine: the installed ICTTJ is looked for in %LOCALAPPDATA% and the registry (DO.25) – an empty
+    // value undoes e2e's `launch()` default `none` (T851).
+    FI_ICTJ_INSTALLED: '',
     // The game's first freeze as in the release (3 min after the opening, 1 min of quiet) – e2e's `launch()` sets 0 for its
     // tests; a point that needs the days frozen at once passes '0' in `opts.env`.
     FI_FREEZE_AFTER_OPEN_MS: String(3 * 60_000),

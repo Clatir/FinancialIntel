@@ -1493,12 +1493,13 @@ export function computeFleet(input: FleetInput): FleetState {
     })
     // Accounts that join the budget later: their opening balance comes into the shields at the start of that day –
     // before the salary of a month starting then (B60: an opening on the 1st pays it, not the shields of the day before).
+    // Of one day by the account's id, never the order of the balances' files (the log – W-F3, T895).
     for (const [id, o] of openings) {
       if (o.date <= start) continue
       events.push({
         date: o.date,
         slot: 0,
-        rest: '0a',
+        rest: `0a ${id}`,
         run: () => {
           const moves: Moves = {}
           addShields(o.amount, moves)
@@ -1863,7 +1864,9 @@ export function computeFleet(input: FleetInput): FleetState {
     if (shields < 0) alarms.push({ kind: 'deficit', level: 'red', date: today, amount: -shields })
     else if (minShields != null && shields < minShields) alarms.push({ kind: 'shields-below-min', level: 'yellow', date: today, amount: minShields - shields })
   }
-  for (const t of txs) if (t.kind === 'correction' && !t.explained && counts(t)) alarms.push({ kind: 'correction', level: 'yellow', date: t.date, amount: t.amount, txId: t.id })
+  // In the engine's order of operations (W-F2, T891), never the list's: „Cofnij” puts a record back at its end (E1-1).
+  for (const t of sortedOps(input.transactions))
+    if (t.date <= today && t.kind === 'correction' && !t.explained && counts(t)) alarms.push({ kind: 'correction', level: 'yellow', date: t.date, amount: t.amount, txId: t.id })
   const cargo = cargoMass(containers, month, salary, settings.orders.cargoLimitPct)
   if (cargo.over) alarms.push({ kind: 'cargo-over', level: 'yellow', date: today, amount: cargo.monthly })
   if (salary != null && income.average != null && salary > income.average) alarms.push({ kind: 'salary-above-income', level: 'yellow', date: today, amount: salary - income.average })
