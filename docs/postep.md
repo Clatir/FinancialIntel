@@ -7,9 +7,10 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 ## Teraz
 
-- **Wersja:** gotowa **1.27.1** na gałęzi `claude/naprawy-przegladu-fi` (naprawy po przeglądzie poprawności, 22.12.2026)
-  – PR, scalenie i wydanie robi orkiestrator. 1.27.0 scalona PR #99. Przegląd: `docs/przeglad-poprawnosci/raport.md`.
-- **Następne numery:** D151, T952 (wolne: T926, T927, T938, T945–T947, T903, T898, T899, T887–T889, T854–T869).
+- **Wersja:** w toku **1.28.0** („Odpowiedzi 22.12”) na gałęzi `claude/paczka-odpowiedzi-fi` (sesja pomocnicza
+  orkiestratora; PR, scalenie i wydanie – orkiestrator). 1.27.1 scalona PR #100.
+- **Następne numery:** D151, T985 (pula paczki T952–T984; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+  T887–T889, T854–T869).
 - **Dalej:** grupy 4 (domownicy) i 5 (import i kopie) z raportu przeglądu – po odpowiedziach na DOM-1, DOM-3, IMR-1, IMR-2
   (testy w `tests/audyt/`); „Do przejrzenia” i pytania niżej (jedna seria).
 - **Czeka na użytkownika:**
@@ -27,6 +28,25 @@ Pusto – D123–D137 przejrzane 22.12.2026: „zostaw wszystkie”, D137 przyj�
 Odpowiedzi 22.12.2026 w kwestionariuszu (wszystkie wg rekomendacji poza P3): D138–D150. **Do zrobienia – paczka 1.28.0
 („Odpowiedzi 22.12”):** grupy 4–5 przeglądu (DOM-1…5, IMR-1…3, IMP-1, IMP-2, TEL-1 – D138–D141), POW-1 (D142), propozycja
 salda Gotówki (D143), P1 (D144), P2 (D145), P3 (D146), P4 (D147), synchronizacja (D148), odbiór maszynowy (D149).
+
+## Paczka 1.28.0 „Odpowiedzi 22.12” – kontrakt (D138–D149)
+
+Gałąź `claude/paczka-odpowiedzi-fi`, baza `claude/odpowiedzi-fi` @ 8e9243f. Wykonawcy równolegle w osobnych drzewach
+(`general-purpose` z modelem i effort z tabeli; agentów globalnych w chmurze brak). Każda poprawka z testem, który na
+starym kodzie pada; testy z `tests/audyt/<obszar>/` przenieś do `tests/unit|fs|mobile` jako zwykłe `it` (plik w audycie
+usuń). Wpisy do rejestrów, CHANGELOG, wersja – sesja główna; wykonawca podaje w raporcie T (z puli) i ewentualne
+decyzje klasy (b)/(c).
+
+| Krok | Zakres | Wykonawca · przegląd | T |
+| --- | --- | --- | --- |
+| w1 | Domownicy: DOM-1 (D138), DOM-2, DOM-3 (D139), DOM-4, DOM-5 (raport rozdz. „Szczegóły”), P1 wariant B (D144; `docs/silnik-poprawki-raport.md` rozdz. 5, test „W-H1b z kolejną wpłatą”) – `calc/repayments.ts`, `calc/household.ts`, `calc/fleet.ts` (`householdBefore`, `rebaseOpenings`) | opus max · max | T952–T957 |
+| w2 | Silnik drobne: P2 (D145, plan spłaty „—” > 100 mld zł), P3 (D146, „to nie ta para” dla pary „prawie tej kwoty” sprzed startu), P4 (D147, komunikat „Raty celów: 0,00 zł” z warstwą i brakiem), D143 (jednorazowa propozycja „Saldo Gotówki na start: 0 zł” z podglądem skutku i „Cofnij”, tylko gdy dotyczy – WAR-2 w działających budżetach) | opus max · max | T958–T963 |
+| w3 | Import i kopie: IMR-1 (D140), IMR-2 (D141), IMR-3, IMP-1, IMP-2, TEL-1 + POW-1 (D142) | opus xhigh · xhigh | T964–T971 |
+| w4 | Synchronizacja (D148, `docs/dryf/naprawy.md` „Pytania na później” 1–4): „Otwórz inny folder…” z „N niezapisanych zmian przepadnie – Otwórz mimo to / Anuluj” (wzór ICTTJ 1.38.0, tylko odczyt przez `gh api`), wyciszony wiersz nieczytelnego pliku (jak baner D125), zdanie w „Scal…”, „kolejność zmieniona” w Historii i karcie | opus xhigh · xhigh | T972–T975 |
+| w5 | Odbiór maszynowy (D149, `docs/odbior-maszynowy/raport.md` „Pytania na później” 1, 4–8, 11): panel wysuwany edytora Operacji < ok. 1200 px, krótkie nazwy węzłów Sankeya, szersza „Oznaczenia”, zdanie specyfikacji „Zakup w nocy”, jeden próg kopii ≥ 3 dni z wiekiem kopii, „Od jutra dziennie” ostatniego dnia z „nowy miesiąc”, „Bilans miesiąca”, linia o polskim głosie, `accent-color` (komputer i telefon) | sonnet high · high | T976–T984 |
+
+Miejsca styku: w3 (`notify.ts`) i w5 (Ustawienia → Powiadomienia); w4 i w5 (`src/main/index.ts` – ostrzeżenie o kopiach);
+w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
 
 ## Naprawy po przeglądzie poprawności (22.12.2026, 1.27.1) – kontrakt i wpis
 
@@ -92,4 +112,4 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | **1.24.0** | Dokowanie z ICTTJ (IP15, D109) i zapisy w tle (IP24) + przegląd całości telefonu (D110) | Opus 5.5 | max / xhigh | 1,5 h | 1.24.0 | – | ✅ PR #81 |
 | **1.27.0** | Paczka autonomiczna: zależności, testy własności, dryf, silnik, odbiór maszynowy + poprawki (T843–T911) | Opus 5.5 + wykonawcy Opus / Sonnet | high / xhigh | 2 h | 1.27.0 | – | ✅ PR #99 |
 | **1.27.1** | Naprawy po przeglądzie poprawności – grupy 1, 2, 3, 6 (T912–T951, D132–D137) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | high / max | 3 h | 1.27.1 | – | ✅ gałąź `claude/naprawy-przegladu-fi` (PR – orkiestrator) |
-| **1.27.2** | Grupy 4–5 przeglądu: domownicy, import i kopie | Opus 5.5 + wykonawcy Opus max / xhigh | max / xhigh | 2 h | 1.27.2 | odpowiedzi DOM-1, DOM-3, IMR-1, IMR-2 | czeka |
+| **1.28.0** | Odpowiedzi 22.12: grupy 4–5 przeglądu, silnik drobne, synchronizacja, odbiór maszynowy (D138–D149, T952–T984) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | max / xhigh / high | 3 h | 1.28.0 | – | w toku |
