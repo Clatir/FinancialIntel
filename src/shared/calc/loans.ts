@@ -47,7 +47,23 @@ export interface LoanState {
    * operation on its day, once. Closed – none.
    */
   ahead: Array<{ date: string; amount: number }>
+  /**
+   * A loan given's money lent written ahead (dated after today), by day: the Radar's line of the shields takes it on its
+   * day, as the engine will (przegląd R2 grupy 2). A taken loan, closed – none.
+   */
+  lentAhead: Array<{ date: string; amount: number }>
+  /** The day of its first own operation up to today (its money, a payment, a part of an inflow); null – none yet. */
+  first: string | null
+  /**
+   * It counts today – a debt, a receivable, installments ahead (D72): from its record's day, or from its first own
+   * operation when that came earlier (money paid out before the record's day – przegląd R2 grupy 2). `loanCounts` for
+   * another day.
+   */
+  counts: boolean
 }
+
+/** A loan counts on `day` (`LoanState.counts` on another day): from its record's day or its first own operation, the earlier. */
+export const loanCounts = (s: Pick<LoanState, 'loan' | 'first'>, day: string): boolean => s.loan.date <= day || (s.first != null && s.first <= day)
 
 /** One repayment of a loan given (D100): its operation – whole, or a part of an inflow – and who sent it. */
 export interface LoanPayment {
@@ -66,8 +82,11 @@ interface Flows {
   out: number
   in: number
   payments: LoanPayment[]
-  /** The payments dated after the day (`LoanState.ahead`). */
+  /** The payments dated after the day (`LoanState.ahead`), a loan given's money lent after it (`LoanState.lentAhead`). */
   ahead: Array<{ date: string; amount: number }>
+  lentAhead: Array<{ date: string; amount: number }>
+  /** Its first operation up to the day (`LoanState.first`). */
+  first: string | null
 }
 
 const NO_PARTS: ReadonlyArray<{ loanId: string; amount: number }> = []
@@ -94,7 +113,7 @@ export const loanIdsOf = (t: Pick<Transaction, 'kind' | 'amount' | 'memberId' | 
  */
 function flowsByLoan(loans: readonly Loan[], transactions: readonly Transaction[], containers: readonly Container[], today: string): Map<string, Flows> {
   const flows = new Map<string, Flows>()
-  for (const l of loans) flows.set(l.id, { out: 0, in: 0, payments: [], ahead: [] })
+  for (const l of loans) flows.set(l.id, { out: 0, in: 0, payments: [], ahead: [], lentAhead: [], first: null })
   const given = new Set(loans.filter((l) => l.direction === 'given').map((l) => l.id))
   eachLoanOperation(loans, transactions, containers, (id, t, amount) => {
     const f = flows.get(id)!
@@ -102,8 +121,10 @@ function flowsByLoan(loans: readonly Loan[], transactions: readonly Transaction[
       // Written ahead: a payment from its day only (T398's rule, for a loan) – apart, for the Radar (PLN-1).
       const pays = given.has(id) ? amount : -amount
       if (pays > 0) f.ahead.push({ date: t.date, amount: pays })
+      else if (pays < 0 && given.has(id)) f.lentAhead.push({ date: t.date, amount: -pays })
       return
     }
+    if (amount && (f.first == null || t.date < f.first)) f.first = t.date
     if (amount < 0) f.out += -amount
     else if (amount > 0) {
       f.in += amount
@@ -216,8 +237,9 @@ function stateOf(loan: Loan, flows: Flows, today: string): LoanState {
   const due = left.filter((s) => daysBetween(s.date, today) >= OVERDUE_DAYS)
   const overdue = due.length ? { date: due[0]!.date, last: due.at(-1)!.date, amount: sum(due.map((s) => s.amount)), days: daysBetween(due[0]!.date, today) } : null
   const payments = [...flows.payments].sort((a, b) => a.date.localeCompare(b.date) || a.txId.localeCompare(b.txId))
-  const ahead = closed ? [] : [...flows.ahead].sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount)
-  return { loan, total, paid, open, overdue, next: left[0] ?? null, left, payments, ahead }
+  const byDay = (list: ReadonlyArray<{ date: string; amount: number }>) => (closed ? [] : [...list].sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount))
+  const first = flows.first
+  return { loan, total, paid, open, overdue, next: left[0] ?? null, left, payments, ahead: byDay(flows.ahead), lentAhead: byDay(flows.lentAhead), first, counts: loanCounts({ loan, first }, today) }
 }
 
 /** A payer of a loan given (D100, T356): their name, what they paid together, whether they are the borrower. */

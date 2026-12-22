@@ -7,8 +7,8 @@
  *   months (none per month – „Wydajność”); a log that does not add up to the engine's state (a move it does not log)
  *   falls back to the engine run at each month's end (`engineAt`);
  * - the range by the engine's rule (`rangeMonths`) with that day's average costs (the engine's own `averageCosts`: the 12
- *   covered months before the month, the assumed costs under 3) and the debt of that day (`loanStates`, loans of that day
- *   and before) – Mostek's on that day.
+ *   covered months before the month, the assumed costs under 3) and the debt of that day (`loanStates` – the loans that
+ *   count that day, `LoanState.counts`) – Mostek's on that day.
  * Pure.
  */
 import type { Container, Loan, Transaction } from '../schema/records'
@@ -125,9 +125,9 @@ export function cushionTrend(o: CushionInput): CushionPoint[] {
     let range: number | null
     if (fromLog) {
       layers = fromLog.get(month)!
-      // A loan of a later day was no debt yet then (its record names its day – D72).
-      const loans = o.loans.filter((l) => l.date <= date)
-      const debt = loans.length ? debtOf(loanStates(loans, o.transactions, o.containers, date)) : 0
+      // A loan of a later day was no debt yet then (its record names its day – D72), unless its money came already – the
+      // engine's rule that day (`LoanState.counts`, przegląd R2 grupy 2).
+      const debt = o.loans.length ? debtOf(loanStates(o.loans, o.transactions, o.containers, date).filter((s) => s.counts)) : 0
       range = rangeMonths(layers.shields, layers.hull, averageCosts(fleet.historyMonths, costs, o.assumedCosts, month).average, debt)
     } else if (o.engineAt) {
       const f = o.engineAt(date)

@@ -7,7 +7,7 @@
 import type { Container, Loan, Transaction } from '../schema/records'
 import { warsawNow } from './dates'
 import type { HouseholdLedger } from './household'
-import { forEachLoanOperation, loanStates } from './loans'
+import { forEachLoanOperation, loanCounts, loanStates } from './loans'
 import { sum } from './operations'
 import type { WealthPoint } from './intel'
 
@@ -40,8 +40,8 @@ function paidUpTo(p: Paid | undefined, date: string): number {
 
 /**
  * What the net worth adds to the accounts' money at the end of each day asked: the loans' open amounts then (a loan
- * counts from its day; a closed one – from the day it was closed – is 0) and the household members' balance then (the
- * balance now less the flows of the operations after the day).
+ * counts from its day – or its first own operation, the earlier; a closed one – from the day it was closed – is 0) and the
+ * household members' balance then (the balance now less the flows of the operations after the day).
  */
 export function netAdjustments(dates: readonly string[], o: NetInput): number[] {
   const states = loanStates(o.loans, o.transactions, o.containers, o.today)
@@ -85,7 +85,8 @@ export function netAdjustments(dates: readonly string[], o: NetInput): number[] 
     let loans = 0
     for (const s of states) {
       const l = s.loan
-      if (l.date > d) continue
+      // From its record's day or its first own operation, the earlier (`loanCounts` – the engine's, przegląd R2 grupy 2).
+      if (!loanCounts(s, d)) continue
       const closed = l.closedAt != null && warsawNow(l.closedAt).date <= d
       const open = closed ? 0 : Math.max(0, s.total - paidUpTo(paidOf.get(l.id), d))
       loans += l.direction === 'given' ? open : -open

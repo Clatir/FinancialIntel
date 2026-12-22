@@ -132,11 +132,12 @@ export function forecastInputOf(
   for (const d of openDays(scheduledDays(r.scheduled, r.transactions, fleet.today, `${addMonths(yearEnd, 1)}-01`, lastDayOf(end))))
     if (d.scheduled.amount != null && !inAverage.has(d.scheduled.id)) add(monthOf(d.date), d.scheduled.amount)
   // The loans given still open and their installments back, by month – the receivable falls by them (the money comes back
-  // by the course's `loanFlows`; a late one this month, as there).
+  // by the course's `loanFlows`; a late one this month, as there). Only the ones that count (`LoanState.counts` – the
+  // engine's receivables, F24; przegląd R2 grupy 2).
   const repayments: Array<{ month: string; amount: number }> = []
   let open = 0
   for (const l of fleet.loans) {
-    if (l.loan.closedAt || l.loan.direction !== 'given') continue
+    if (l.loan.closedAt || l.loan.direction !== 'given' || !l.counts) continue
     open += l.open
     for (const i of l.left) repayments.push({ month: i.date < fleet.today ? fleet.month : monthOf(i.date), amount: i.amount })
   }
