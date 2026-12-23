@@ -75,10 +75,10 @@ export function DockPanel() {
                   {/* Before its account's opening balance (DOK-3): in that balance, not before the budget's start. */}
                   {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {d.opening ? 'w saldzie otwarcia konta' : STATE_LABEL[d.state]}
                   {/* A skipped entry with its inflow in the bank (N45): the money is in the budget, in the usual order. */}
-                  {d.state === 'skipped' && d.transaction && (
-                    <span title={d.pairInOpenings ? 'Wpływ w banku jest w saldach otwarcia – sprzed startu budżetu albo salda otwarcia konta' : 'Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu'}>
+                  {d.state === 'skipped' && (d.transaction || d.pairDocked) && (
+                    <span title={skippedMoneyHint(d)}>
                       {' '}
-                      · wpływ w banku {plDate(d.transaction.date)}
+                      · {d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku {d.transaction ? plDate(d.transaction.date) : 'już podzielony'}
                     </span>
                   )}
                 </span>
@@ -87,7 +87,7 @@ export function DockPanel() {
                 {d.near && d.transaction && (
                   <Badge
                     tone="warn"
-                    title={`Operacja w banku z ${plDate(d.transaction.date)} (${zl(Math.abs(d.transaction.amount))}) ma prawie tę samą kwotę – ${d.state === 'skipped' && !d.pairInOpenings ? 'liczy się zwykłą kolejnością podziału' : 'jest w saldach otwarcia'}; sprawdź wpis w ICTTJ`}
+                    title={`Operacja w banku z ${plDate(d.transaction.date)} (${zl(Math.abs(d.transaction.amount))}) ma prawie tę samą kwotę – ${d.state !== 'skipped' || d.pairInOpenings ? 'jest w saldach otwarcia' : d.pairDocked ? 'jest już podzielona' : 'liczy się zwykłą kolejnością podziału'}; sprawdź wpis w ICTTJ`}
                     data-testid="docking-rest-near"
                   >
                     inna kwota
@@ -120,6 +120,17 @@ export function DockPanel() {
       </div>
     </Panel>
   )
+}
+
+/**
+ * A skipped entry's money in the bank (N45), as the row's hint says it: in the opening balances (B19, DOK-3), split already
+ * by its own docking (DOK-2), or counted in the usual order. The direction's own word (N43).
+ */
+function skippedMoneyHint(d: Delivery): string {
+  const money = d.direction === 'out' ? 'Wypływ' : 'Wpływ'
+  if (d.pairInOpenings) return `${money} w banku jest w saldach otwarcia – sprzed startu budżetu albo salda otwarcia konta`
+  if (d.pairDocked) return `${money} w banku jest już podzielony – liczy się według swojego podziału; po cofnięciu pominięcia podzielisz go z pulą wpisu`
+  return `${money} w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu`
 }
 
 function DeliveryRow({ d }: { d: Delivery }) {

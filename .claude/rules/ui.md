@@ -38,8 +38,9 @@ paths:
   `settings.budget.cashStart` puste (kreator od 1.28.0 zapisuje `wizard` razem ze startem), start
   sprzed dziś i sprzed wydania 1.27.1 (`CASH_WIZARD_SINCE`, T928), nie przy `startLeft` ani bez `writesInBackground`, ani przy
   pliku `balances/` z problemem (saldo może być w nim), na telefonie z kopią z teraz (`copyIsNow`) – inaczej drugie saldo;
-  konto spoza podglądu – „Ustaw 0 zł” i „Zostaw” odmawiają ze słowem (nic nie zapisane); saldo `cashStartOpeningId`, póki
-  nietknięte przegrywa remis dnia z saldem startu w drodze (`laterOpening`, T989; dwa urządzenia –
+  konto spoza podglądu – „Ustaw 0 zł” i „Zostaw” odmawiają ze słowem (nic nie zapisane); powód w oknie – `cashStartWhy`
+  (słowa kreatora tylko dla Gotówki i zarchiwizowanych); saldo `cashStartOpeningId`, póki nietknięte, ustępuje każdemu
+  innemu saldu otwarcia konta (`laterOpening`, T989; dwa urządzenia –
   jeden rekord, ewentualnie kopia synchronizacji z tą samą treścią); podgląd skutku (`cashStartEffect`), „Ustaw 0 zł” albo „×” =
   „Zostaw bez zmian”, oba z „Cofnij”; odpowiedź w `settings.budget.cashStart` (fi.json – nie wraca na żadnym urządzeniu).
   **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia

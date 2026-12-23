@@ -1,9 +1,10 @@
 /**
- * „Saldo Gotówki na start: 0 zł” on the Pulpit (D143 – WAR-2 in a budget started before 1.27.1; the cash or an archived
- * account without its opening – the user's answer of 23.12.2026): one line with „×” over the panels, as the evening's line
- * (the computer and the phone – the same panels), only while it applies and is not answered (`useCashStartOffer`). „Pokaż
- * skutek” opens what it changes – the start's money, each account's balance, the layers – with „Ustaw” and „Zostaw bez
- * zmian”; „×” is „Zostaw bez zmian” (both with „Cofnij”). Writes once per tap on the phone.
+ * „Saldo Gotówki na start: 0 zł” on the Pulpit (D143 – WAR-2 in a budget started before 1.27.1; every account without its
+ * opening – the user's answer of 23.12.2026, D161): one line with „×” over the panels, as the evening's line (the computer
+ * and the phone – the same panels), only while it applies and is not answered (`useCashStartOffer`). „Pokaż skutek” opens
+ * what it changes – why (`cashStartWhy`: the wizard's 0 zł of the cash or an archived account, or an account without an
+ * opening, whose start's opening coming later takes over), the start's money, each account's balance, the layers – with
+ * „Ustaw” and „Zostaw bez zmian”; „×” is „Zostaw bez zmian” (both with „Cofnij”). Writes once per tap on the phone.
  */
 import { useContext, useMemo, useState } from 'react'
 import { CompactContext } from '../../components/compact'
@@ -12,10 +13,7 @@ import { cx } from '../../components/ui'
 import { IconWarn } from '../../components/icons'
 import { useEngineParts } from '../../store/fleet'
 import { useTapOnce } from '../../lib/useTapGuard'
-import { cashStartBalance, cashStartHasCash, cashStartPreview, cashStartText, cashStartTheir, cashStartWithout, keepCashStart, previewAmount, takeCashStart, useCashStartOffer, type CashStartOffer as Offer } from './cashStart'
-import { plDate } from '../../lib/format'
-import { plnText } from '../../components/fields'
-import { countLabel } from '@shared/format'
+import { cashStartBalance, cashStartPreview, cashStartText, cashStartWhy, keepCashStart, previewAmount, takeCashStart, useCashStartOffer, type CashStartOffer as Offer } from './cashStart'
 
 export function CashStartOffer() {
   const offer = useCashStartOffer()
@@ -49,8 +47,6 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
   // What the engine reads: a change of it (an import, an edit) counts the preview again.
   const parts = useEngineParts()
   const lines = useMemo(() => cashStartPreview(offer), [offer, parts])
-  const count = offer.gaps.reduce((a, g) => a + g.count, 0)
-  const before = offer.gaps.reduce((a, g) => a + g.before, 0)
   const decide = (key: string, run: () => boolean) =>
     tap(key, () => {
       if (!run()) return false
@@ -79,10 +75,8 @@ function CashStartDialog({ offer, onClose }: { offer: Offer; onClose: () => void
       }
     >
       <div className="flex flex-col gap-3 text-[13px]">
-        <p className="text-fg">
-          Kreator startu bierze puste saldo za 0 zł, ale ten budżet wystartował {cashStartWithout(offer.gaps)} – dlatego do pieniędzy startu ({plDate(offer.start)}) liczy się{' '}
-          {cashStartTheir(offer.gaps)} historia sprzed startu: {countLabel(count, 'operacja', 'operacje', 'operacji')}, razem {plnText(before)} zł
-          {cashStartHasCash(offer.gaps) ? ' (np. wypłaty z bankomatu zapisane jako przelew własny)' : ''}.
+        <p className="text-fg" data-testid="cash-start-why">
+          {cashStartWhy(offer)}
         </p>
         <section className="flex flex-col gap-1" data-testid="cash-start-preview">
           <span className="label">Po ustawieniu salda na start 0 zł – historia budżetu policzy się od startu od nowa</span>

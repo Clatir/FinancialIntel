@@ -47,7 +47,7 @@ paths:
   Konto bez salda otwarcia w mocy (każdy rodzaj, też zarchiwizowane) liczy do pieniędzy startu całą historię sprzed startu
   (`movedBeforeStart`) – `cashStartGaps` czyta ją tą samą regułą (`accountAmounts`, strona przelewu w swoim dniu); saldo
   z propozycji (`cashStartOpeningId`, D143), póki nietknięte (0 zł, jego dzień – magazyn stempluje `updatedAt` przy każdym
-  zapisie), przegrywa remis dnia w `laterOpening` z każdym innym saldem otwarcia konta (T989).
+  zapisie), przegrywa w `laterOpening` z każdym innym saldem otwarcia konta, jakiegokolwiek dnia (B8; porządek całkowity – T989).
 - Przelew dwustronny (1.7.0): każda strona liczy się na swoim koncie i w swoim dniu – salda i obliczenia kont przez
   `amountOn`, `dateOn`, `touchesAccount` (`calc/operations.ts`), nigdy przez `t.amount` / `t.accountId` wprost.
 - Wspólny zakup (1.5.0): `share` to tylko opis, prawdą są linie `splits` (jedna na osobę; starsza wersja czyta je jak

@@ -68,14 +68,17 @@ export function dockingOf(d: Delivery, tx: Transaction, split: SplitDraft | null
 /**
  * Why a delivery is never split (DOK-3 – the window opened from a notification of before): one before the budget's start or
  * its account's opening balance, with its operation or without, and a skipped entry without one dated where Portfel XTB
- * counts nothing, or with its operation in the opening balances (`pairInOpenings`) – its money is in that balance; null –
- * it may be.
+ * counts nothing, or with its operation in the opening balances (`pairInOpenings`) – its money is in that balance; a skipped
+ * entry whose operation has a docking of its own (`pairDocked`, DOK-2) – split already, never again on Portfel XTB (the money
+ * twice); null – it may be. The direction's own word (N43): a return goes out of the bank.
  */
-export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted' | 'pairInOpenings'>): string | null {
+export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted' | 'pairInOpenings' | 'pairDocked'> & Partial<Pick<Delivery, 'direction'>>): string | null {
+  const money = d.direction === 'out' ? 'Wypływ' : 'Wpływ'
   if (d.state === 'skipped' && d.transaction && d.pairInOpenings)
     return d.pairInOpenings === 'opening'
-      ? 'Wpływ w banku tego wpisu jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.'
-      : 'Wpływ w banku tego wpisu jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'
+      ? `${money} w banku tego wpisu jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.`
+      : `${money} w banku tego wpisu jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.`
+  if (d.state === 'skipped' && d.pairDocked) return `${money} w banku tego wpisu jest już podzielony – przywróć wpis, żeby podzielić go z pulą wpisu.`
   const why = d.state === 'before-start' ? (d.opening ? 'opening' : 'start') : d.state === 'skipped' && !d.transaction ? d.walletUncounted : undefined
   if (!why) return null
   return why === 'opening' ? 'Ten wpis jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.' : 'Ten wpis jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'

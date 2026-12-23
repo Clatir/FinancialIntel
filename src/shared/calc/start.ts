@@ -73,6 +73,8 @@ export interface CashStartGap {
   label: string
   /** The account's kind – the cash's own words („Gotówka”, its ATM withdrawals). */
   kind: Account['kind']
+  /** Archived – with the cash, an account the wizard before 1.27.1 read as 0 zł without writing it (the proposal says so). */
+  archived: boolean
   /** What its operations before the budget's start add to the start's money (grosze, never 0). */
   before: number
   /** How many of its operations (a transfer's side on it – one) come before the start. */
@@ -86,7 +88,7 @@ export interface CashStartGap {
  * ATM withdrawals the import writes as transfers to it (T422), an archived account's history (the wizard did not show it),
  * an account archived on the start's day and brought back, one added after the start. „Uruchom budżet” writes every
  * account's opening since (`startOpenings`, T928). An active account's gap may be its start's opening still on its way
- * (no wizard started without it – `missing`): the proposal's 0 zł loses the day's tie to it once it comes
+ * (no wizard started without it – `missing`): the proposal's 0 zł gives way to it once it comes, whatever its day
  * (`laterOpening`, T989). One whose history before the start adds up to 0 – none (0 zł changes nothing). Empty – nothing to
  * propose: no start set (the wizard to come writes it), a start after today, every account with its opening.
  */
@@ -111,7 +113,7 @@ export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | '
     a.archived && accounts.some((o) => o.id !== a.id && named(o.name) === named(a.name)) ? `${a.name} (zarchiwizowane)` : a.name
   return without.flatMap((a) => {
     const f = found.get(a.id)
-    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, label: labelOf(a), kind: a.kind, before: f.before, count: f.count }] : []
+    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, label: labelOf(a), kind: a.kind, archived: a.archived, before: f.before, count: f.count }] : []
   })
 }
 
