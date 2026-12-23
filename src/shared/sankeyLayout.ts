@@ -6,7 +6,7 @@
  * the same layout.
  */
 import { formatPln } from './format'
-import { nodeValues, type FlowNode, type Flows } from './calc/sankey'
+import { ENERGY_NODE, MONTH_NODE, nodeValues, type FlowNode, type Flows } from './calc/sankey'
 
 export interface SankeyOptions {
   width: number
@@ -219,6 +219,21 @@ export const labelText = (l: SankeyLabel, px: number): string => `${fitLabel(l, 
 export function roomOf(l: SankeyLayout, n: LaidNode): number {
   const last = l.columns.length - 1
   return n.column === 0 ? l.columns[0]! - 10 : n.column === last ? l.width - n.x1 - 10 : l.columns[n.column + 1]! - n.x1 - 10
+}
+
+/** The short, constant names of the middle column's nodes – when its room does not take „name · amount” (the tooltip says the whole name). */
+const SHORT_NAMES: Readonly<Record<string, string>> = { [MONTH_NODE]: 'Miesiąc', [ENERGY_NODE]: 'Budżet' }
+
+/**
+ * A node's label on the screen: the name and the amount on one line, the name cut to the room – but a middle node's
+ * without the room takes its short name with the amount on a line under it (the middle room is the narrowest: cut to „M…”
+ * the name said nothing). The amount is never cut.
+ */
+export function screenLabel(l: SankeyLayout, n: LaidNode, amount: string, size = 11): { name: string; below: boolean } {
+  const room = roomOf(l, n)
+  const middle = n.column > 0 && n.column < l.columns.length - 1
+  if (middle && textWidth(`${n.label} · ${amount}`, size) > room) return { name: fitText(SHORT_NAMES[n.id] ?? n.label, room, size), below: true }
+  return { name: fitLabel({ name: n.label, amount }, room, size), below: false }
 }
 
 /** The room of a group's heading (px): left of the sources' bars, else right of its column's up to the edge. */

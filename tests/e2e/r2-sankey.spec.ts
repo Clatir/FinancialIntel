@@ -64,26 +64,26 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
     await expect(label(`cat:${FOOD}`)).toHaveText('Jedzenie · 600,00 zł')
     await expect(label(`cat:${AUTO}`)).toHaveText('Auto · 400,00 zł')
     await expect(label('cat:none')).toHaveText('Bez kategorii · 50,00 zł')
-    await expect(label('ship')).toHaveText('Nadwyżka miesiąca · 3 950,00 zł')
+    await expect(label('ship')).toHaveText('Bilans miesiąca · 3 950,00 zł')
     await expect(sankey.getByTestId('reports-sankey-heading')).toHaveText(['Koperty codzienne · 650,00 zł', 'Koperty planowe · 400,00 zł'])
     // The tooltip: the amount and its percent of the chart, plus the work node's transaction details.
     await sankey.locator('[data-testid="reports-sankey-node"][data-id="work"]').hover()
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Przychody z pracy')
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Firma · 5 000,00 zł')
     await sankey.locator('[data-testid="reports-sankey-link"][data-from="month"][data-to="ship"]').hover()
-    await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Miesiąc → Nadwyżka miesiąca')
+    await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Miesiąc → Bilans miesiąca')
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('3 950,00 zł · 79,0% wszystkich przepływów na wykresie')
 
     // Ctrl+$: the amounts hidden, the bars as they were.
     const bar = sankey.locator('[data-testid="reports-sankey-node"][data-id="ship"]')
     const height = await bar.getAttribute('height')
     await page.keyboard.press('Control+Shift+Digit4')
-    await expect(label('ship')).toHaveText('Nadwyżka miesiąca · ••• zł')
+    await expect(label('ship')).toHaveText('Bilans miesiąca · ••• zł')
     expect(await bar.getAttribute('height')).toBe(height)
     await sankey.locator('[data-testid="reports-sankey-node"][data-id="work"]').hover()
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Firma · ••• zł')
     await page.keyboard.press('Control+Shift+Digit4')
-    await expect(label('ship')).toHaveText('Nadwyżka miesiąca · 3 950,00 zł')
+    await expect(label('ship')).toHaveText('Bilans miesiąca · 3 950,00 zł')
 
     // The salary through the energy: 3 000 − 1 050 spent = 1 950 zł left (the loot).
     await sankey.getByRole('radio', { name: 'Pensja i budżet miesiąca' }).click()

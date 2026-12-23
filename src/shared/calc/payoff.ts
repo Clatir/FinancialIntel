@@ -10,6 +10,7 @@
  * last installment pays the whole rest – the rounding of the interest in it), then the money over them (T482): the extra
  * of each month, once in the first month the „once”, and the installments of the loans paid off already that their
  * schedules still have (the snowball's roll) – to the loans in the strategy's order, each up to what is left of it.
+ * Over 100 mld zł left together the plan stops as never (D145, `PAYOFF_MAX_BALANCE`) – every number in exact grosze.
  */
 import type { Loan } from '../schema/records'
 import { addMonths, monthOf, monthsBetween } from './dates'
@@ -24,8 +25,25 @@ export type PayoffVariant = 'none' | PayoffStrategy
 /** The longest plan – 50 years: what is not paid off by then counts as never (`paidOff` null). */
 export const PAYOFF_MAX_MONTHS = 600
 
+/**
+ * The most the plan counts as left to pay together – 100 mld zł in grosze (D145, P2): a month starting above it is not
+ * counted, the plan ends there as never („—”, `paidOff` / `end` null) – its months before stay, exact. Past it the sums
+ * and products of a growing debt (millions at about 100 % waiting up to 600 months) would leave the integers a number
+ * holds exactly (`Number.MAX_SAFE_INTEGER`) and the months would show inexact grosze.
+ */
+export const PAYOFF_MAX_BALANCE = 10 ** 13
+
 /** A month's interest = balance × basis points ÷ 120 000 (1 % a year = 100 basis points, ÷ 12 months). */
 const MONTH_BP = 120_000
+
+/**
+ * round(`x` × `times` ÷ `by`), half up, for whole `x` ≥ 0 – exact while `x` itself is (D145): the whole `by`s of `x` apart,
+ * so no product leaves the exact integers (a balance of 100 mld zł × 10 000 basis points would).
+ */
+function mulDivRound(x: number, times: number, by: number): number {
+  const q = Math.floor(x / by)
+  return q * times + Math.round(((x - q * by) * times) / by)
+}
 
 /** A taken loan as the plan reads it. */
 export interface PayoffDebt {
@@ -76,7 +94,10 @@ export interface PayoffMonth {
 
 export interface PayoffResult {
   id: string
-  /** The month of its last payment; null – not paid off within the plan (no schedule and no money over it, interest over it). */
+  /**
+   * The month of its last payment; null – not paid off within the plan (no schedule and no money over it, interest over it;
+   * the plan stopped over 100 mld zł left – D145).
+   */
   paidOff: string | null
   /** Its interest together (0 – no rate). */
   interest: number
@@ -91,7 +112,7 @@ export interface PayoffPlan {
   months: PayoffMonth[]
   /** By loan, in the input's order. */
   debts: PayoffResult[]
-  /** The month the last loan is paid off; null – not all within the plan. */
+  /** The month the last loan is paid off; null – not all within the plan (also one stopped over 100 mld zł – D145). */
   end: string | null
   /** Interest together – of the loans with a rate; a plan never ending (`end` null) – up to its last month, no total. */
   interest: number
@@ -149,7 +170,7 @@ export function principalOf(d: PayoffDebt, start: string): number {
   const dues = duesOf(d, start)
   if (!bp || !dues.size) return d.open
   let b = 0
-  for (let k = Math.max(...dues.keys()); k >= 0; k--) b = Math.round(((b + (dues.get(k) ?? 0)) * MONTH_BP) / (MONTH_BP + bp))
+  for (let k = Math.max(...dues.keys()); k >= 0; k--) b = mulDivRound(b + (dues.get(k) ?? 0), MONTH_BP, MONTH_BP + bp)
   return b
 }
 
@@ -193,9 +214,12 @@ function plan(input: PayoffInput, principal: Readonly<Record<string, number>>, v
   const byId = new Map(runs.map((r) => [r.d.id, r]))
   const lastDue = Math.max(-1, ...runs.map((r) => r.last))
   const months: PayoffMonth[] = []
-  const interestOf = (r: Run) => (r.bp ? Math.round((r.balance * r.bp) / MONTH_BP) : 0)
+  // Asked only of a loan with something left (balance > 0 – `mulDivRound` takes no negative).
+  const interestOf = (r: Run) => (r.bp ? mulDivRound(r.balance, r.bp, MONTH_BP) : 0)
   for (let k = 0; k < PAYOFF_MAX_MONTHS; k++) {
     if (runs.every((r) => r.balance <= 0)) break
+    // Over 100 mld zł left together (D145): never – the month is not counted, the months before it stay.
+    if (sum(runs.map((r) => Math.max(0, r.balance))) > PAYOFF_MAX_BALANCE) break
     const month = addMonths(input.month, k)
     const lines = new Map<string, PayoffLine>()
     // The installments the schedules still have for the loans paid off already: free for the others (the roll).

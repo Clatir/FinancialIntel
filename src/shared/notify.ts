@@ -43,7 +43,7 @@ export const EVENING_FROM = '18:00'
 
 /**
  * When the evening reminder comes (N104): its hour – or, when that falls in the quiet hours (nothing is shown then, and
- * after them it is another day), the minute before they start.
+ * after them it is another day), the minute before they start. After midnight – the day before's (`LATE_EVENING_UNTIL`).
  */
 export function eveningAt(eveningTime: string, quietHours: { from: string; to: string }): string {
   if (!inClockWindow(eveningTime, quietHours.from, quietHours.to)) return eveningTime
@@ -52,16 +52,40 @@ export function eveningAt(eveningTime: string, quietHours: { from: string; to: s
   return `${String(Math.floor(before / 60)).padStart(2, '0')}:${String(before % 60).padStart(2, '0')}`
 }
 
-/** Today's evening report (F13): the operations typed with a time, and whether the evening's writing is done. */
+/**
+ * The evening reminder's hour from midnight up to this one (00:00–04:59) is the evening of the day before (D142, POW-1):
+ * it comes after midnight and is about the day that ended – never the morning or the day of the day just begun.
+ */
+export const LATE_EVENING_UNTIL = '05:00'
+
+/** Is the reminder's hour (`eveningAt`) the evening of the day before (D142)? */
+export const lateEvening = (at: string): boolean => at < LATE_EVENING_UNTIL
+
+/**
+ * The day whose evening it is at `time` (Warsaw 'HH:MM') of `today` – what the evening reminder, its report and „Dziś bez
+ * wydatków” are about (D142): with the reminder after midnight (`lateEvening`), up to `LATE_EVENING_UNTIL` still the
+ * day before; else today.
+ */
+export const eveningDay = (today: string, time: string, at: string): string => (lateEvening(at) && time < LATE_EVENING_UNTIL ? addDays(today, -1) : today)
+
+/** Is the evening reminder due at `time` (from its hour `at` on; after midnight – only up to `LATE_EVENING_UNTIL`, D142)? */
+export const eveningDue = (time: string, at: string): boolean => time >= at && (!lateEvening(at) || time < LATE_EVENING_UNTIL)
+
+/**
+ * A day's evening report (F13 – the day of the evening, `eveningDay`): the operations typed with a time, and whether the
+ * evening's writing is done – an expense of the day written from 18:00, also after midnight up to `LATE_EVENING_UNTIL`
+ * (D142: still that day's evening).
+ */
 export function eveningState(transactions: readonly Transaction[], today: string, noSpend: Readonly<Record<string, string>>, snooze: EveningState['snooze'] = null): EveningState {
   let written = 0
   let late = false
+  const next = addDays(today, 1)
   for (const t of transactions) {
     if (t.date !== today || t.bank) continue
     if (t.time != null) written++
     if (late || t.kind !== 'expense' || t.amount >= 0) continue
     const at = warsawNow(t.createdAt)
-    late = (t.time != null && t.time >= EVENING_FROM) || (at.date === today && at.time >= EVENING_FROM)
+    late = (t.time != null && t.time >= EVENING_FROM) || (at.date === today && at.time >= EVENING_FROM) || (at.date === next && at.time < LATE_EVENING_UNTIL)
   }
   return { written, done: !!noSpend[today] || late, snooze }
 }
@@ -83,7 +107,7 @@ export interface NotifyInput extends Omit<BriefingInput, 'fleet'> {
   opened: boolean
   /** Formats an amount (the hidden amounts mask them in notifications too). */
   money: (grosze: number) => string
-  /** The evening report (F13): none – the plain reminder. */
+  /** The evening report (F13) of the evening's day (`eveningDay` – after midnight the day before, D142): none – the plain reminder. */
   evening?: EveningState
   /** The envelope's alert threshold (N102, T730 – `settings.game.seriousEnvelopePct`); none – the default 20%. */
   seriousPct?: number
@@ -128,14 +152,20 @@ export function dueNotices(o: NotifyInput): Notice[] {
       body: [d ? `Na dziś: ${o.money(d.energy)}.` : 'Bez planu tego miesiąca.', alarms ? `Ostrzeżenia: ${alarms}.` : 'Bez ostrzeżeń.'].join(' ')
     })
   }
-  // The briefing first (AP-16, RY sp. 4): not shown yet today and not due now – the others wait for it (to its hour, at
-  // most noon; to `BRIEFING_HOLD_UNTIL` when it waits for the window's opening).
-  const hold = at ? (at < BRIEFING_HOLD_MAX ? at : BRIEFING_HOLD_MAX) : BRIEFING_HOLD_UNTIL
-  if (p.briefing && !briefingDue && !o.briefingShown && o.time < hold) return []
-  // The evening report (F13): not when the day is done; put off – again from its time, under a new key.
+  // The evening report (F13): not when the day is done; put off – again from its time, under a new key. After midnight
+  // (D142) it is the day before's – up to `LATE_EVENING_UNTIL`, under that day's key.
   const ev = o.evening
-  if (p.evening && o.time >= eveningAt(o.prefs.eveningTime, o.quietHours) && !ev?.done && (!ev?.snooze || o.time >= ev.snooze.until))
-    out.push({ key: `evening:${today}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(ev ? ev.written : null) })
+  const evAt = eveningAt(o.prefs.eveningTime, o.quietHours)
+  const evening: Notice | null =
+    p.evening && eveningDue(o.time, evAt) && !ev?.done && (!ev?.snooze || o.time >= ev.snooze.until)
+      ? { key: `evening:${eveningDay(today, o.time, evAt)}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(ev ? ev.written : null) }
+      : null
+  // The briefing first (AP-16, RY sp. 4): not shown yet today and not due now – the others wait for it (to its hour, at
+  // most noon; to `BRIEFING_HOLD_UNTIL` when it waits for the window's opening). The evening of the day before (D142) is
+  // no notice of today: it never waits for today's briefing.
+  const hold = at ? (at < BRIEFING_HOLD_MAX ? at : BRIEFING_HOLD_MAX) : BRIEFING_HOLD_UNTIL
+  if (p.briefing && !briefingDue && !o.briefingShown && o.time < hold) return evening && lateEvening(evAt) ? [evening] : []
+  if (evening) out.push(evening)
   // An overrun is an overrun (its own switch), never „little left”.
   if (d) {
     if (d.left < 0) {

@@ -5,7 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { importDone, launch, MASS } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory } from './forms'
+import { pickCategory, ROW_DATE } from './forms'
 
 const FIXTURE = resolve('tests', 'fixtures', 'mbank', 'lista_operacji.csv')
 const ACC = '01KDEFACC00000000000000001'
@@ -233,7 +233,7 @@ test('Oficer zna sieć i historię marki w edytorze; audyt reguł: niespójna op
     await page.getByTestId('operations-period-menu').click()
     await page.getByTestId('operations-period-all').click()
     await page.getByTestId('operations-search').fill('bolt')
-    await page.getByTestId('operation-row').first().click()
+    await page.getByTestId('operation-row').first().click({ position: ROW_DATE })
     await pickCategory(page, 'operation-category', 'Auto · parking i opłaty')
     await expect.poll(async () => (await boltCats()).filter((c) => c !== OUTINGS).length).toBe(1)
     await page.keyboard.press('Control+,')

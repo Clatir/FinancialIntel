@@ -98,12 +98,13 @@ export interface RepaymentShare {
 
 /**
  * The parts of an operation that pay back a member's purchases (D91): an income's members' shares – never a part
- * repaying a loan (D100: the loan's, whoever sent it) –, a return's lines.
+ * repaying a loan (D100: the loan's, whoever sent it) –, a return's lines: each line of a member's goods returned, also in
+ * a receipt of a negative sum (my purchase there – the ledger repays with the line all the same, DOM-5).
  */
 export function repaymentShares(t: Transaction): RepaymentShare[] {
   if (t.kind === 'income')
     return incomeShares(t).flatMap((s) => (s.memberId && !s.loanId && !s.limit && s.inflowKind !== 'income' && s.inflowKind !== 'advance' ? [{ memberId: s.memberId, amount: s.amount, isReturn: false }] : []))
-  if (t.kind !== 'expense' || t.amount <= 0) return []
+  if (t.kind !== 'expense') return []
   return partsOf(t).flatMap((p) => (p.refundable && !p.gift && p.amount > 0 ? [{ memberId: financerOf(p), amount: p.amount, isReturn: true }] : []))
 }
 
@@ -115,6 +116,16 @@ export function repaymentSharesByMember(t: Transaction): RepaymentShare[] {
     out.set(s.memberId, prev ? { ...prev, amount: prev.amount + s.amount } : { ...s })
   }
   return [...out.values()]
+}
+
+/**
+ * The members whose money an operation carries – an income's parts of members, an explicit income or advance too (D138:
+ * naming one member's opening balance names no other's), a product return's lines. More than one – the opening balance is
+ * named per member (`coversOpeningMembers`, N-PC-12).
+ */
+function moneyMembersOf(t: Transaction): string[] {
+  const ids = t.kind === 'income' ? incomeShares(t).flatMap((s) => (s.memberId && !s.loanId ? [s.memberId] : [])) : repaymentShares(t).map((s) => s.memberId)
+  return [...new Set(ids)]
 }
 
 /** The fields naming purchases (D91, N-PC-12): the operations' ids, the opening balance's debt apart (per-member in multi-member operations). */
@@ -146,15 +157,19 @@ export function withNamed(
   txId: string,
   on: boolean
 ): Required<Pick<Transaction, 'covers'>> & { coversOpening: true | undefined; coversOpeningMembers?: string[] | undefined } {
-  const shareMembers =
-    t.kind && t.amount != null && t.splits != null
-      ? [...new Set(repaymentShares(t as Transaction).map((s) => s.memberId))]
-      : [...new Set([t.memberId, ...(t.splits?.map((s) => s.memberId) ?? [])].filter((id): id is string => !!id))]
-  const multiMember = shareMembers.length > 1 || !!t.coversOpeningMembers?.length
+  const full = !!t.kind && t.amount != null && t.splits != null
+  // Every member with a part of its money – one of an explicit income or advance too (D138: the opening balance of one of
+  // them is named for that one only, `coversOpeningMembers`)…
+  const members = full ? moneyMembersOf(t as Transaction) : [...new Set([t.memberId, ...(t.splits?.map((s) => s.memberId) ?? [])].filter((id): id is string => !!id))]
+  // …and whose opening balances a mark without a list names, as the ledger reads it (`explicitNamesOf`): the members
+  // repaying in it – none, all of them.
+  const repaying = full ? [...new Set(repaymentShares(t as Transaction).map((s) => s.memberId))] : []
+  const marked = repaying.length ? repaying : members
+  const multiMember = members.length > 1 || !!t.coversOpeningMembers?.length
   if (isOpeningItem(txId)) {
     const memberId = txId.slice(OPENING_TX.length)
     if (multiMember && memberId) {
-      const current = t.coversOpeningMembers?.length ? t.coversOpeningMembers : t.coversOpening ? shareMembers : []
+      const current = t.coversOpeningMembers?.length ? t.coversOpeningMembers : t.coversOpening ? marked : []
       const next = on ? (current.includes(memberId) ? current : [...current, memberId]) : current.filter((id) => id !== memberId)
       return {
         covers: t.covers,
@@ -182,12 +197,14 @@ export interface Proposal {
 
 /**
  * The purchases an operation surely pays back (D91), from the ledger just before it (`before` – `fleet.ts`
- * `householdBefore`): each member's part separately (a transfer through another member carries several).
+ * `householdBefore`): each member's part separately (a transfer through another member carries several), a member's
+ * lines together – as the editor matches them (`moreSureCovers`, T329; DOM-4: line by line the import named another
+ * purchase than the editor).
  */
 export function proposeCovers(t: Transaction, before: HouseholdLedger, purchaseOf: (txId: string) => Pick<Transaction, 'counterparty'> | undefined): Proposal {
   const covers: string[] = []
   const unsure: string[] = []
-  for (const share of repaymentShares(t)) {
+  for (const share of repaymentSharesByMember(t)) {
     const open = balanceOf(before, share.memberId).open
     const m = share.isReturn ? matchReturn(open, share.amount, t.counterparty, purchaseOf) : matchCovers(open, share.amount, t.date)
     if (m.sure) covers.push(...m.sure.filter((id) => !covers.includes(id)))
@@ -213,8 +230,8 @@ export function linkRepayments(input: Pick<FleetInput, 'settings' | 'balances' |
     const before = householdBefore({ ...input, transactions }, t, today)
     const { covers } = proposeCovers(t, before, (id) => byId.get(id))
     if (!covers.length) continue
-    const multi = new Set(repaymentShares(t).map((s) => s.memberId)).size > 1
-    const fields = coverFields(covers, multi)
+    // The opening balance per member when the money is of several – an explicit income or advance beside it too (D138).
+    const fields = coverFields(covers, moneyMembersOf(t).length > 1)
     out.set(t.id, fields)
     // The next ones see this one's purchases paid back.
     transactions = transactions.map((x) => (x.id === t.id ? { ...x, ...fields } : x))
@@ -279,7 +296,9 @@ export function choicesForRepayment(before: HouseholdLedger, ledger: HouseholdLe
   const extra: OpenPurchase[] = []
   for (const list of ledger.purchases.values())
     for (const p of list) {
-      if (p.memberId !== memberId || openBefore.some((o) => o.txId === p.txId)) continue
+      // Never the operation itself (a receipt of a member's purchase line and their return line – review R1 of DOM-5),
+      // unless it names itself already (shown to be taken off).
+      if (p.memberId !== memberId || (p.txId === t.id && !names(t, t.id)) || openBefore.some((o) => o.txId === p.txId)) continue
       const openNow = Math.max(0, p.lent - p.paid)
       const byThis = p.by.filter((b) => b.txId === t.id).reduce((a, b) => a + b.amount, 0)
       if (names(t, p.txId)) {
@@ -324,7 +343,8 @@ export function waitingForPurchase(
   if (openNow > 0)
     for (const u of unassigned) {
       const pay = txOf(u.txId)
-      if (pay && !names(pay, purchase.id) && u.amount > 0) out.set(u.txId, { txId: u.txId, date: u.date, amount: u.amount })
+      // Never the purchase's own operation (its return line waiting – review R1 of DOM-5).
+      if (pay && u.txId !== purchase.id && !names(pay, purchase.id) && u.amount > 0) out.set(u.txId, { txId: u.txId, date: u.date, amount: u.amount })
     }
   for (const [txId, flows] of ledger.byTx) {
     const f = flows.find((x) => x.memberId === p.memberId)

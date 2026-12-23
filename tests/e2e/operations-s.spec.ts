@@ -6,6 +6,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
+import { closeDetails, ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const WALLET = '01KDEFACC00000000000000002'
@@ -153,11 +154,12 @@ test('filtry zaawansowane, kolejność, widok zapisany w fi.json, eksport widocz
   const files = mkdtempSync(join(tmpdir(), 'fi-ops-s2-out-'))
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    // The window's least width (as on CI's Windows): the list's header beside the details stays clickable.
+    // The window's least width (as on CI's Windows): the details lie over the list (D149) – closed, its header is clickable.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 740))
     await page.keyboard.press('Control+2')
     await expect(page.getByTestId('operation-row')).toHaveCount(3)
     await page.getByTestId('operation-row').first().click()
+    await closeDetails(page)
     // The biggest amounts first.
     await page.getByTestId('operations-sort-amount').click()
     await expect(page.getByTestId('operation-row').first()).toContainText('Duże Zakupy')
@@ -225,7 +227,7 @@ test('filtry zaawansowane, kolejność, widok zapisany w fi.json, eksport widocz
     // A change saved while the log is open (the save stamps the record in place): in the log once the folder has it.
     await page.evaluate('window.__FI_SAVE_DELAY__ = 1500')
     await page.keyboard.press('Control+2')
-    await page.getByTestId('operation-row').filter({ hasText: 'Duże Zakupy' }).click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Duże Zakupy' }).click({ position: ROW_DATE })
     await page.getByTestId('operation-counterparty').fill('Duże Zakupy Bis')
     await page.getByTestId('operation-counterparty').press('Tab')
     await page.keyboard.press('Control+Shift+Y')

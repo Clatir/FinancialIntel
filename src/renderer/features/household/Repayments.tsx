@@ -142,15 +142,16 @@ function PurchaseLine({ p, ledger, t }: { p: PurchaseState; ledger: HouseholdLed
  * then the oldest).
  */
 export function RepaymentPicker({ t, patch, before: given }: { t: Transaction; patch: (p: Partial<Transaction>) => void; before?: HouseholdLedger | null }) {
+  // Its parts of a member's money – a product return also in a receipt of a negative sum (DOM-5); none – nothing shown.
+  const shares = repaymentShares(t)
   const ledger = useHousehold()
-  // The income's editor has it already (one ledger less at every change).
-  const own = useLedgerBefore(t, given === undefined)
+  // The income's editor has it already (one ledger less at every change); an operation without such a part – none.
+  const own = useLedgerBefore(t, given === undefined && shares.length > 0)
   const before = given === undefined ? own : given
   const members = useMembers()
   const assignFrom = useData((s) => s.fi?.settings.household.assignFrom)
   const transactions = useData((s) => s.records.transactions)
   const label = usePurchaseLabel()
-  const shares = repaymentShares(t)
   if (!shares.length || !before) return null
   const explicit = assignsOn(assignFrom, t.date)
   const flows = ledger?.byTx.get(t.id) ?? []

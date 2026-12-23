@@ -43,6 +43,7 @@ vi.stubGlobal('window', { fi: api })
 const data = await import('../../src/renderer/store/data')
 const fleet = await import('../../src/renderer/store/fleet')
 const wizard = await import('../../src/renderer/features/wizard/state')
+const cashStart = await import('../../src/renderer/features/bridge/cashStart')
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -146,5 +147,26 @@ describe('WAR-2: „Uruchom budżet” w oknie zapisuje saldo 0 zł pustej Gotó
     expect(state.started).toBe(true)
     expect(state.total).toBe(shown)
     expect(state.accounts.find((a) => a.id === CASH_ACCOUNT_ID)?.balance).toBe(0)
+  })
+
+  it('D143: start zapisuje w fi.json – tym samym zapisem co dzień startu – że saldo Gotówki ustawił kreator; propozycja „Saldo Gotówki na start: 0 zł” nigdy się nie pokaże, także zanim saldo Gotówki ze startu przyjdzie', async () => {
+    const balances = { [MBANK_ACCOUNT_ID]: zl(10000), [XTB_WALLET_ACCOUNT_ID]: 0 }
+    wizard.patchWizard({ balances, salary: zl(5000), step: 6 })
+    expect(await wizard.finishWizard({ salary: zl(5000), hull: 0, goals: {}, tanks: {}, envelopes: {} })).toBe(true)
+    const written = api.saveSettings.mock.calls.map(([f]) => (f as { settings: Settings }).settings.budget).find((b) => b.start === now)
+    expect(written).toMatchObject({ start: now, cashStart: 'wizard' })
+    const s = data.useData.getState()
+    expect(s.fi!.settings.budget.cashStart).toBe('wizard')
+    // Another device: fi.json with the start came, the start's opening of the cash not yet – a day later, still nothing.
+    const without = data.listOf(s.records.balances).filter((b) => b.accountId !== CASH_ACCOUNT_ID)
+    const txs = data.listOf(s.records.transactions)
+    expect(cashStart.cashStartOfferOf(s.fi, txs, without, addDays(now, 1))).toBeNull()
+    // The mark keeps it away by itself – also for a start moved before 1.27.1 came out (an ATM withdrawal before it); without
+    // the mark that one is proposed.
+    const early = { ...s.fi!, settings: { ...s.fi!.settings, budget: { ...s.fi!.settings.budget, start: addDays(cashStart.CASH_WIZARD_SINCE, -1) } } }
+    const before = [...txs, atm(addDays(cashStart.CASH_WIZARD_SINCE, -10), zl(100))]
+    expect(cashStart.cashStartOfferOf(early, before, without, addDays(now, 1))).toBeNull()
+    const { cashStart: _mark, ...budget } = early.settings.budget
+    expect(cashStart.cashStartOfferOf({ ...early, settings: { ...early.settings, budget } }, before, without, addDays(now, 1))).toMatchObject({ gaps: [{ accountId: CASH_ACCOUNT_ID }] })
   })
 })

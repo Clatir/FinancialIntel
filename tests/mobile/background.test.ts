@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSettings } from '@shared/defaults'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, XTB_WALLET_ACCOUNT_ID, dockingSchema, goalSchema, transactionSchema } from '@shared/schema'
-import { ictjUsed, phoneWritesReady } from '../../src/mobile/background'
+import { ictjUsed, phoneCopyNow, phoneWritesReady } from '../../src/mobile/background'
 
 const AT = '2026-10-01T00:00:00.000Z'
 const ID = '01KTXN00000000000000000001'
@@ -43,6 +43,16 @@ describe('T607: kiedy telefon pisze w tle', () => {
 
   it('budżet bez ICTTJ (żadnej operacji XTB, dokowania z wpisem, celu ani scenariusza): folder ICTTJ niepotrzebny', () => {
     expect(ready({ ictjUsed: false, ictjStatus: 'off', ictjOkAt: null })).toBe(true)
+  })
+})
+
+describe('D143: kopia folderu na telefonie z teraz (propozycja „Saldo Gotówki na start: 0 zł”)', () => {
+  it('przebieg synchronizacji od powrotu do przodu, synchronizacja działa – tak; folder ICTTJ bez znaczenia', () => {
+    expect(phoneCopyNow({ frontAt: FRONT, pulledAt: FRONT + 10, syncState: 'idle' })).toBe(true)
+    expect(phoneCopyNow({ frontAt: FRONT, pulledAt: FRONT, syncState: 'syncing' })).toBe(true)
+    expect(phoneCopyNow({ frontAt: FRONT, pulledAt: null, syncState: 'idle' })).toBe(false)
+    expect(phoneCopyNow({ frontAt: FRONT, pulledAt: FRONT - 1, syncState: 'idle' })).toBe(false)
+    for (const syncState of ['offline', 'auth', 'error'] as const) expect(phoneCopyNow({ frontAt: FRONT, pulledAt: FRONT + 10, syncState })).toBe(false)
   })
 })
 

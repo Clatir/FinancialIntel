@@ -646,7 +646,8 @@ export class PhoneHost {
       quitApp: pcOnly('quitApp'),
       trayPrefs: call('trayPrefs', () => this.tray()),
       setTrayPrefs: call('setTrayPrefs', () => this.tray()),
-      rescan: call('rescan', () => undefined),
+      // The phone keeps no status to answer with (D148 – only the computer's folder switch asks): „unknown”.
+      rescan: call('rescan', () => null),
       unlockReadOnlyFiles: call('unlockReadOnlyFiles', () => 0),
       exportZip: pcOnly('exportZip'),
       // A list's export (T311): the file given to iOS's sharing. Nothing saved where the user chose a place (the computer's

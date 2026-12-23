@@ -3,7 +3,7 @@
  * pair in the bank, its operation on Portfel XTB. Undone with „Cofnij”; taken back later with „Wycofaj dokowanie”
  * (AP-9 – `undockDelivery`).
  */
-import { asPayout, dockedText, type Delivery } from '@shared/calc/dock'
+import { asPayout, dockedText, notPairOf, type Delivery } from '@shared/calc/dock'
 import { countsByPool } from '@shared/calc/fleet'
 import { topUpConfirmation } from '@shared/calc/inbox'
 import { dockingIdOf, undockingOf, walletOperationId } from '@shared/calc/undock'
@@ -12,6 +12,7 @@ import { newId } from '@shared/ids'
 import { dockingSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast } from '../../store/ui'
+import { asLeft, leftNow, undoable } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { plDate } from '../../lib/format'
@@ -67,9 +68,17 @@ export function dockingOf(d: Delivery, tx: Transaction, split: SplitDraft | null
 /**
  * Why a delivery is never split (DOK-3 – the window opened from a notification of before): one before the budget's start or
  * its account's opening balance, with its operation or without, and a skipped entry without one dated where Portfel XTB
- * counts nothing – its money is in that balance; null – it may be.
+ * counts nothing, or with its operation in the opening balances (`pairInOpenings`) – its money is in that balance; a skipped
+ * entry whose operation has a docking of its own (`pairDocked`, DOK-2) – split already, never again on Portfel XTB (the money
+ * twice); null – it may be. The direction's own word (N43): a return goes out of the bank.
  */
-export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted'>): string | null {
+export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted' | 'pairInOpenings' | 'pairDocked'> & Partial<Pick<Delivery, 'direction'>>): string | null {
+  const money = d.direction === 'out' ? 'Wypływ' : 'Wpływ'
+  if (d.state === 'skipped' && d.transaction && d.pairInOpenings)
+    return d.pairInOpenings === 'opening'
+      ? `${money} w banku tego wpisu jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.`
+      : `${money} w banku tego wpisu jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.`
+  if (d.state === 'skipped' && d.pairDocked) return `${money} w banku tego wpisu jest już podzielony – przywróć wpis, żeby podzielić go z pulą wpisu.`
   const why = d.state === 'before-start' ? (d.opening ? 'opening' : 'start') : d.state === 'skipped' && !d.transaction ? d.walletUncounted : undefined
   if (!why) return null
   return why === 'opening' ? 'Ten wpis jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.' : 'Ten wpis jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'
@@ -198,6 +207,36 @@ export function confirmTopUp(txId: string): boolean {
   return true
 }
 
+/**
+ * „To nie ta para” (D146, B22): the bank's operation of nearly the amount paired with an ICTTJ payout is not its pair – one
+ * to split and one before the budget's start alike (the payout's money came elsewhere, e.g. on Portfel XTB after the
+ * start). The entry's id goes into the operation's `notPairOf` – never anything into ICTTJ's folder: the payout looks for
+ * its money further (another operation, the bank's import, Portfel XTB), the operation is an inflow from XTB of its own.
+ * „Cofnij” takes it back while the operation is as it left it. false = nothing written.
+ */
+export function notThePair(d: Pick<Delivery, 'entry' | 'transaction' | 'near'>): boolean {
+  const e = d.entry
+  const t = d.transaction
+  if (!e || !t || !d.near || !canWrite()) return false
+  const current = useData.getState().records.transactions[t.id]?.record
+  if (!current || notPairOf(current, e)) return false
+  if (!updateRecord('transactions', t.id, (r) => ({ ...r, notPairOf: [...(r.notPairOf ?? []), e.id].slice(-50) }))) return false
+  const left = leftNow('transactions', t.id)
+  const what = e.kind === 'withdrawal' ? 'wypłata' : 'dopłata'
+  toast(`To nie ta para: ${what} z ICTTJ ${plnText(e.amount)} zł z ${plDate(e.date)} i operacja w banku ${plnText(Math.abs(t.amount))} zł z ${plDate(t.date)} – FI nie połączy ich znowu.`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => {
+      for (const id of undoable([t.id], (x) => asLeft('transactions', x, left), 'operacje'))
+        updateRecord('transactions', id, (r) => {
+          const rest = (r.notPairOf ?? []).filter((x) => x !== e.id)
+          const { notPairOf: _gone, ...without } = r
+          return rest.length ? { ...r, notPairOf: rest } : without
+        })
+    }
+  })
+  return true
+}
+
 /** An ICTTJ entry that is not the budget's money (it went elsewhere): left out of the docking, until brought back. */
 export function skipEntry(id: string, skip: boolean): boolean {
   return updateSettings((f) => {
@@ -207,15 +246,24 @@ export function skipEntry(id: string, skip: boolean): boolean {
 }
 
 /**
+ * What „Pomiń wpis” leaves of the delivery's money (the button's hint and its toast): its operation in the bank counted in the
+ * usual order – or already in the opening balances (one before the budget's start or its account's opening, B19, DOK-3:
+ * never counted again); none – nothing to split. The direction's own word (N43): a return goes out of the bank.
+ */
+export function skipOutcome(d: Pick<Delivery, 'transaction' | 'direction'> & Partial<Pick<Delivery, 'state' | 'pairInOpenings'>>): string {
+  if (!d.transaction) return 'FI nie będzie go dzielić'
+  const money = `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku`
+  return d.state === 'before-start' || d.pairInOpenings ? `${money} jest już w saldach otwarcia` : `${money} zostaje w budżecie zwykłą kolejnością podziału`
+}
+
+/**
  * „Pomiń wpis” in the docking window (UX-9): the delivery's entry left out of the docking, with „Cofnij” bringing it back
  * (`skipEntry(id, false)`) – while it is still skipped (brought back meanwhile: nothing written). false = nothing written.
  */
-export function skipDelivery(d: Pick<Delivery, 'entry' | 'transaction' | 'direction'>): boolean {
+export function skipDelivery(d: Pick<Delivery, 'entry' | 'transaction' | 'direction'> & Partial<Pick<Delivery, 'state' | 'pairInOpenings'>>): boolean {
   const e = d.entry
   if (!e || !canWrite() || !skipEntry(e.id, true)) return false
-  // The direction's own word (N43): a return goes out of the bank.
-  const then = d.transaction ? `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku zostaje w budżecie zwykłą kolejnością podziału` : 'FI nie będzie go dzielić'
-  toast(`Pominięto wpis z ICTTJ: ${plnText(e.amount)} zł z ${plDate(e.date)} – ${then}.`, 'success', 8000, {
+  toast(`Pominięto wpis z ICTTJ: ${plnText(e.amount)} zł z ${plDate(e.date)} – ${skipOutcome(d)}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       if (useData.getState().fi?.settings.ictj.skipped.includes(e.id)) skipEntry(e.id, false)

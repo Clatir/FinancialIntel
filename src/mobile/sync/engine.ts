@@ -27,7 +27,7 @@
  * for `SETTINGS_GONE_MS` – the sync stops with an error (review R2 of G2-4); known at the start too, gone no more once a new one is
  * laid here, the error carrying its pull's result and the new file's refusal (review R3 of G2-4).
  */
-import { SETTINGS_FILE, isIgnoredPath, kindOfDir } from '@shared/paths'
+import { COLLECTIONS, SETTINGS_FILE, isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
 import { FsError, type Vfs, type RemoteMeta, type StoredEntry } from '../vfs/vfs'
 import { GraphError, idOf, isItemError, type DriveItem, type GraphClient } from './graph'
@@ -40,14 +40,28 @@ export const absOf = (rel: string): string => `${MIRROR}/${rel}`
 export const relOf = (abs: string): string | null => (abs.startsWith(`${MIRROR}/`) ? abs.slice(MIRROR.length + 1) : null)
 
 /**
- * The files the phone keeps a copy of: the data folder's records and settings and the computers' presence – not the
- * history of versions (each computer keeps its own reading of it), not the backups, no temp files.
+ * A record's deletion kept in the history (TEL-1): `.history/<collection>/<id>/<time>_delete_|_undo_<rand>.json` – the
+ * versions `historyDeleted` reads (the last one of a record not there). A deletion made on a computer keeps its bank's row
+ * out of an import on the phone too (T39 – „Dodaj ze zrzutu ekranu”, D118 (7)), as the phone's own deletions go up to it.
+ */
+export function deletionKept(rel: string): boolean {
+  const parts = rel.split('/')
+  if (parts.length !== 4 || parts[0] !== '.history' || !(COLLECTIONS as readonly string[]).includes(parts[1]!)) return false
+  const [, , id, name] = parts as [string, string, string, string]
+  return !id.startsWith('.') && !name.startsWith('.') && name.endsWith('.json') && (name.includes('_delete_') || name.includes('_undo_'))
+}
+
+/**
+ * The files the phone keeps a copy of: the data folder's records and settings, the computers' presence and the records'
+ * deletions kept in the history (`deletionKept`) – not the rest of the history of versions (each device keeps its own
+ * reading of it), not the backups, no temp files.
  */
 export function mirrored(rel: string): boolean {
   if (!rel.toLowerCase().endsWith('.json') || rel.includes('.tmp-')) return false
   const parts = rel.split('/')
   const top = parts[0]!
-  if (top === 'backups' || top === '.history') return false
+  if (top === '.history') return deletionKept(rel)
+  if (top === 'backups') return false
   if (top.startsWith('.') && top !== '.presence') return false
   return parts.slice(1).every((p) => !p.startsWith('.'))
 }
@@ -164,6 +178,14 @@ const RETRY_KEY = 'retryDownloads'
 
 /** When the folder was last listed whole (ISO, the phone's clock – T573). */
 const FULL_KEY = 'lastFull'
+
+/** The version of the mirror's rules (`mirrored`) the state was pulled with (none – 1, before 1.28.0). */
+export const MIRROR_RULES_KEY = 'mirrorRules'
+/**
+ * The mirror's rules now: 2 – the records' deletions of `.history/` too (TEL-1). Wider rules than the state's: the next pull
+ * lists the folder whole once (`widenMirror`) – the delta link passed the files the narrower rules left out.
+ */
+export const MIRROR_RULES = 2
 
 /**
  * The longest time between two listings of the whole folder (T573): the delta of OneDrive Personal says nothing of a file
@@ -306,6 +328,7 @@ export class SyncEngine {
     this.settingsLost = this.settingsWaiting() && Number.isFinite(since) && since <= now && now - since >= SETTINGS_GONE_MS
     this.settingsRefused = null
     await this.normalizeIds()
+    await this.widenMirror()
     this.folders.clear()
     for (const f of await this.d.state.loadFolders()) this.folders.set(f.id, f)
     this.byId.clear()
@@ -354,6 +377,21 @@ export class SyncEngine {
         RETRY_KEY,
         retry.map((r) => ({ ...r, id: idOf(r.id) }))
       )
+  }
+
+  /**
+   * The state pulled with narrower rules of the mirror (`MIRROR_RULES_KEY` – TEL-1: a phone set up before the records'
+   * deletions of `.history/` came): the delta link and the time of the whole list go, so the next pull lists the folder whole
+   * and brings what the delta passed before (a computer's deletions of long ago); then the rules are written – a pull failing
+   * meanwhile has no link either, the next one lists it whole again.
+   */
+  private async widenMirror(): Promise<void> {
+    const kept = (await this.d.state.get<number>(MIRROR_RULES_KEY)) ?? 1
+    if (kept >= MIRROR_RULES) return
+    await this.d.state.set('deltaLink', undefined)
+    await this.d.state.set(FULL_KEY, undefined)
+    this.fullAt = null
+    await this.d.state.set(MIRROR_RULES_KEY, MIRROR_RULES)
   }
 
   /** The changes made here still to go up – the data files' (`pendingIn`). */

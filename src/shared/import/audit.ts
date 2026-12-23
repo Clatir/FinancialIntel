@@ -4,6 +4,7 @@
  * of two and more categories (a limit of the amount offered when one splits them cleanly), the rules catching nothing.
  */
 import { HOUSE_MEMBER_ID, type ImportRule, type Loan, type Transaction } from '../schema'
+import type { CategoryIndex } from '../calc/operations'
 import { shareOf, withShare } from '../calc/share'
 import { deepEqual } from '../merge'
 import type { BrandAliases } from './aliases'
@@ -99,11 +100,26 @@ export interface AuditRun {
   allLoans: readonly AuditLoan[]
   /** The rules of an advance for the future the user kept so (AP-4: `advanceRuleKey`). */
   kept: (key: string) => boolean
+  /**
+   * The user's categories: a rule's category archived or gone (N86, IMP-2) – the import gives it no more and asks for a new
+   * one (`classifyRow`), so the audit applies it to nothing either. None – every rule's category applies.
+   */
+  categories: CategoryIndex | null
   hits: RuleAudit['hits']
   differ: RuleAudit['differ']
   otherKind: RuleAudit['otherKind']
   borrower: RuleAudit['borrower']
   brands: Map<string, { label: string; byCategory: Map<string, number[]> }>
+}
+
+/**
+ * A rule's category the import gives no more (N86, T232 – `classifyRow` asks for a new one): archived, or gone from the
+ * categories. Without the categories – none.
+ */
+function archivedCategory(rule: ImportRule, categories: CategoryIndex | null): boolean {
+  if (!categories || !rule.categoryId) return false
+  const c = categories.byId.get(rule.categoryId)
+  return !c || !!c.archived
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -112,12 +128,19 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   else map.set(key, [value])
 }
 
-export const startAudit = (rules: readonly ImportRule[], aliases: BrandAliases, loans: readonly AuditLoan[] = [], kept: (key: string) => boolean = () => false): AuditRun => ({
+export const startAudit = (
+  rules: readonly ImportRule[],
+  aliases: BrandAliases,
+  loans: readonly AuditLoan[] = [],
+  kept: (key: string) => boolean = () => false,
+  categories: CategoryIndex | null = null
+): AuditRun => ({
   rules,
   aliases,
   loans: loans.filter((l) => l.direction === 'given'),
   allLoans: loans,
   kept,
+  categories,
   hits: new Map(),
   differ: new Map(),
   otherKind: new Map(),
@@ -146,7 +169,7 @@ export function feedAudit(run: AuditRun, transactions: readonly Transaction[]): 
       }
       if (!(PER_OPERATION_KINDS as readonly string[]).includes(rule.kind) && !split) {
         if (rule.kind !== t.kind) push(run.otherKind, rule.id, t)
-        else if (rule.kind === 'expense' && direction === 'out') {
+        else if (rule.kind === 'expense' && direction === 'out' && !archivedCategory(rule, run.categories)) {
           const after = withRule(t, rule)
           if (!deepEqual(decisionOf(after), decisionOf(t))) push(run.differ, rule.id, { before: t, after })
         }
@@ -185,9 +208,19 @@ export function finishAudit(run: AuditRun): RuleAudit {
   return { hits: run.hits, differ: run.differ, otherKind: run.otherKind, borrower: run.borrower, mixed, idle, review, closedLoan }
 }
 
-/** The operations from the bank (`bank`) against the rules (`aliases` – the user's merged names, `loans` – the Radar's), at once. */
-export function auditRules(rules: readonly ImportRule[], transactions: readonly Transaction[], aliases: BrandAliases, loans: readonly AuditLoan[] = [], kept?: (key: string) => boolean): RuleAudit {
-  const run = startAudit(rules, aliases, loans, kept)
+/**
+ * The operations from the bank (`bank`) against the rules (`aliases` – the user's merged names, `loans` – the Radar's,
+ * `categories` – the user's: a rule's archived category applies to nothing), at once.
+ */
+export function auditRules(
+  rules: readonly ImportRule[],
+  transactions: readonly Transaction[],
+  aliases: BrandAliases,
+  loans: readonly AuditLoan[] = [],
+  kept?: (key: string) => boolean,
+  categories: CategoryIndex | null = null
+): RuleAudit {
+  const run = startAudit(rules, aliases, loans, kept, categories)
   feedAudit(run, transactions)
   return finishAudit(run)
 }

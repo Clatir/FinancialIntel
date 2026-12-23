@@ -83,15 +83,16 @@ describe('AP-4 (AF-8): zapisana „zaliczka” ze wskazanym zakupem spłaca go �
     }
   })
 
-  it('zakup spłacony już wcześniejszą wpłatą „do przypisania”: wskazany spłaca go teraz ta zaliczka, wcześniejsza nie czeka', () => {
+  it('zakup spłacony już wcześniejszą wpłatą „do przypisania”: wskazany płacą czekające pieniądze (D144) – zaliczka zostaje zaliczką, nic nie czeka', () => {
     const p = bought('2026-10-02', 100, MAREK)
     const repaidBlind = paid('2026-10-03', 100, MAREK)
     const money = ahead('2026-10-05', 100, MAREK, { covers: [p.id] })
     const ledger = settleHousehold([p, repaidBlind, money], EXPLICIT)
     // Before: the tickets open with the first transfer's 100 zł waiting to be assigned.
     expect(balanceOf(ledger, MAREK)).toMatchObject({ owed: 0, deposit: zl(100), open: [], unassigned: [] })
-    expect(purchaseOf(ledger, p.id, MAREK)).toMatchObject({ paid: zl(100), by: [{ txId: money.id, amount: zl(100) }] })
-    expect(ledger.byTx.get(money.id)).toMatchObject([{ repaid: 0, advance: zl(100) }])
+    expect(purchaseOf(ledger, p.id, MAREK)).toMatchObject({ paid: zl(100), by: [{ txId: repaidBlind.id, amount: zl(100) }] })
+    expect(ledger.byTx.get(repaidBlind.id)).toMatchObject([{ repaid: zl(100), paidFor: [{ txId: p.id, amount: zl(100) }], unassigned: 0 }])
+    expect(ledger.byTx.get(money.id)).toMatchObject([{ repaid: 0, advance: zl(100), paidFor: [] }])
   })
 
   it('wskazany późniejszy zakup (D94): zaliczka zarezerwowana na niego – zakup „oddany” tą wpłatą', () => {

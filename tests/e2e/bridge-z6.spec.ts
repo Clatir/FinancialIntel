@@ -8,6 +8,7 @@ import { formatPln } from '../../src/shared/format'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
+import { eveningDueNow } from './evening'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -119,9 +120,10 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.getByTestId('container-late-due')).toHaveCount(3)
 
-    // UX-5: the evening report over the briefing too (its hour from midnight on this computer).
+    // UX-5: the evening report over the briefing too (its hour due now on this computer, at any hour of the run – D142).
     await page.keyboard.press('Control+1')
-    await page.evaluate(() => (globalThis as unknown as { fi: { setMachinePrefs(p: unknown): Promise<unknown> } }).fi.setMachinePrefs({ notify: { eveningTime: '00:00' } }))
+    const { eveningTime } = await eveningDueNow()
+    await page.evaluate((t) => (globalThis as unknown as { fi: { setMachinePrefs(p: unknown): Promise<unknown> } }).fi.setMachinePrefs({ notify: { eveningTime: t } }), eveningTime)
     await expect(page.getByTestId('page-bridge').getByTestId('evening-report')).toBeVisible()
     expect(errors).toEqual([])
   } finally {

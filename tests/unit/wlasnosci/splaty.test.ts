@@ -9,7 +9,7 @@ import { addMonths, daysInMonth, monthOf, monthsBetween } from '@shared/calc/dat
 import { amountIn } from '@shared/calc/fleet'
 import { debtOf, installmentAmounts, loanBacksOf, loanStates, monthlySchedule } from '@shared/calc/loans'
 import { OPENING_TX, type OpenPurchase } from '@shared/calc/household'
-import { impliedLoanRate, payoff, payoffDebtsOf, payoffOrder, principalOf, PAYOFF_MAX_MONTHS, type PayoffDebt, type PayoffInput, type PayoffPlan } from '@shared/calc/payoff'
+import { impliedLoanRate, payoff, payoffDebtsOf, payoffOrder, principalOf, PAYOFF_MAX_BALANCE, PAYOFF_MAX_MONTHS, type PayoffDebt, type PayoffInput, type PayoffPlan } from '@shared/calc/payoff'
 import { coverFields, matchCovers, matchReturn, names, SET_DAYS, stripDeletedCovers } from '@shared/calc/repayments'
 import { addDays, warsawNow } from '@shared/calc/dates'
 import { arbDebts, arbShuffled, BIG, dayIn, loan, notWhole, tx, ulid } from './arb-plan'
@@ -30,12 +30,11 @@ const within = (v: unknown, limit: number): boolean =>
   typeof v === 'number' ? Math.abs(v) <= limit : Array.isArray(v) ? v.every((x) => within(x, limit)) : v && typeof v === 'object' ? Object.values(v).every((x) => within(x, limit)) : true
 
 /**
- * The inputs whose plan counts in exact grosze (T896): a debt growing past `Number.MAX_SAFE_INTEGER` grosze – millions at
- * about 100 % waiting up to 600 months – is no longer exact (its sums depend on the order of the additions); whether the
- * plan should stop there is a question to the user (doubt 3 of docs/wlasnosci-niestabilne-raport.md). An eighth of it:
- * the sums of a few of the plan's numbers stay exact too. Such inputs – only the finite numbers (below).
+ * Every input counts in exact grosze (P2 – D145, T896 before it): a debt growing past 100 mld zł – millions at about 100 %
+ * waiting up to 600 months – ends the plan as never (`PAYOFF_MAX_BALANCE`), so no number of it leaves the exact integers;
+ * the extreme input's own property is below („skrajne wejście”).
  */
-const arbInput = (month = START): fc.Arbitrary<PayoffInput> => arbAnyInput(month).filter((input) => within(payoff(input), Number.MAX_SAFE_INTEGER / 8))
+const arbInput = arbAnyInput
 
 /** The schedule's installments by the plan's month (a late one – in the first, T481), written apart from the module. */
 const duesOf = (d: PayoffDebt, start: string): Map<number, number> => {
@@ -64,12 +63,17 @@ const roundingSlack = (d: PayoffDebt, months: number): number => {
 const plans = (p: ReturnType<typeof payoff>): PayoffPlan[] => [p.none, p.avalanche, p.snowball]
 
 describe('plan spłaty pożyczek (T480–T482) – własności', () => {
-  it('skrajne wejście (wątpliwość 3): liczby planu skończone, bez NaN, najwyżej 600 miesięcy – dokładność ponad bezpieczny zakres do decyzji', async () => {
+  it('skrajne wejście (P2 – D145): liczby planu to dokładne grosze, najwyżej 600 miesięcy; ponad 100 mld zł do spłaty plan kończy się na „nigdy”', async () => {
     await fc.assert(
       fc.property(arbAnyInput(), (input) => {
         const p = payoff(input)
-        expect(within(p, Number.MAX_VALUE)).toBe(true)
-        for (const plan of plans(p)) expect(plan.months.length).toBeLessThanOrEqual(PAYOFF_MAX_MONTHS)
+        expect(within(p, Number.MAX_SAFE_INTEGER)).toBe(true)
+        for (const plan of plans(p)) {
+          expect(plan.months.length).toBeLessThanOrEqual(PAYOFF_MAX_MONTHS)
+          // A month starts only with at most 100 mld zł left: every month but the last ends at or under it.
+          plan.months.slice(0, -1).forEach((m) => expect(m.balance).toBeLessThanOrEqual(PAYOFF_MAX_BALANCE))
+          if ((plan.months.at(-1)?.balance ?? 0) > PAYOFF_MAX_BALANCE) expect(plan.end).toBeNull()
+        }
       }),
       RUNS
     )

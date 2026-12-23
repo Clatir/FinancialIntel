@@ -33,15 +33,16 @@ Uzupełnia skill `profil-decyzji` (wspólny dla RD, FI i ICTTJ; D121).
 ## Dziennik korekt (rozdz. 8 skilla)
 | Data | Obszar | Reguła | Co wybrał użytkownik | Wniosek |
 |---|---|---|---|---|
+| 22.12.2026 | Dokowanie ICTTJ | R6 wyj. (bez dodatków na zapas, „wrócić, gdy się zdarzy”) | P3: naprawić teraz „to nie ta para” dla pary sprzed startu (D146) | Wyjątek: znany błąd poprawności w dokowaniu naprawiać od razu, nawet rzadki – „zostaw na później” nie dla błędów pieniędzy |
 
 ## Liczniki obszarów (ostatnie 10 decyzji klasy b)
 | Obszar | Decyzje (b) | Zmienione | Stan |
 |---|---|---|---|
-| Operacje, import, rozpoznanie | 0 | 0 | (b), zmiana zapisanych – strefa FI |
-| Ekrany i nawigacja komputera | 3 (D127, D129, D131) | 0 | (b), warianty – strefa 4 |
-| Telefon | 2 (D124, D130) | 0 | (b) |
+| Operacje, import, rozpoznanie | 1 (D159) | 0 | (b), zmiana zapisanych – strefa FI |
+| Ekrany i nawigacja komputera | 5 (D127, D129, D131, D158, D160) | 0 | (b), warianty – strefa 4 |
+| Telefon | 3 (D124, D130, D152) | 0 | (b) |
 | Wykresy i analizy | 1 (D128) | 0 | (b) |
-| Synchronizacja i folder danych | 3 (D123, D125, D126) | 0 | (b), trudne do cofnięcia – strefa 10 |
-| Silnik pieniędzy | – | – | pytaj (strefa FI) |
+| Synchronizacja i folder danych | 5 (D123, D125, D126, D156, D157) | 0 | (b), trudne do cofnięcia – strefa 10 |
+| Silnik pieniędzy | – (D151, D153–D155 – rekomendacje pod nieobecność, jawna odpowiedź D151, D154) | – | pytaj (strefa FI) |
 
-Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników. Grupa 1: paczka 1.27.0 (22.12.2026).
+Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników. Grupa 1: paczka 1.27.0 (22.12.2026); grupa 2: 1.27.1; grupa 3: 1.28.0 (podsumowanie liczników – w raporcie 1.28.0).

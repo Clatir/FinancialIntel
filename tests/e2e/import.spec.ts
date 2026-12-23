@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { importDone, launch } from './app'
 import { records } from './files'
-import { pickCategory } from './forms'
+import { pickCategory, ROW_DATE } from './forms'
 
 const FIXTURE = resolve('tests', 'fixtures', 'mbank', 'lista_operacji.csv')
 
@@ -173,7 +173,7 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.getByTestId('operations-period-menu').click()
     await page.getByTestId('operations-period-all').click()
     await page.getByTestId('operations-search').fill('sklep remontowy')
-    await page.getByTestId('operation-row').first().click()
+    await page.getByTestId('operation-row').first().click({ position: ROW_DATE })
     await page.getByTestId('operation-delete').click()
     await page.getByTestId('operation-delete-confirm').click()
     await expect.poll(async () => (await operations(dataDir)).length).toBe(265)

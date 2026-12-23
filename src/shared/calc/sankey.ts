@@ -235,7 +235,7 @@ export function monthFlows(input: MonthFlowsInput): Flows {
     link(MONTH_NODE, 'cargo', b.cargo)
   }
   if (surplus) {
-    node({ id: 'ship', label: running ? 'Ponad koszty (do dziś)' : 'Nadwyżka miesiąca', column: 2, tone: 'up' })
+    node({ id: 'ship', label: running ? 'Ponad koszty (do dziś)' : 'Bilans miesiąca', column: 2, tone: 'up' })
     link(MONTH_NODE, 'ship', surplus)
   }
   // Outside the income and the costs: from its source straight to its end (the layout passes the month by), under their

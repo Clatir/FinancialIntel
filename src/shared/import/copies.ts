@@ -6,6 +6,7 @@
 import { incomeShares, planOf } from '../calc/household'
 import { financerOf, isTwoSided, partsOf } from '../calc/operations'
 import { withBankAmount } from '../calc/share'
+import { withTags } from '../calc/tags'
 import type { Transaction } from '../schema/records'
 
 export type DuplicateKind = 'same-row' | 'manual' | 'bank-format'
@@ -28,19 +29,37 @@ export function userContent(t: Transaction): number {
   )
 }
 
-/** What an operation was decided to be: two different decisions of one operation are a conflict. */
+/**
+ * A member's money as the ledger reads it (`inflowPlanOf`, D141): an explicit independent income or advance for the future
+ * ('income' / 'advance' – its `advance` read no more), else a repayment (none written is one) with the rest as an advance
+ * ('a') or income (''). Two copies saying otherwise decide another way of the member's money.
+ */
+const inflowText = (s: { inflowKind?: 'repay' | 'income' | 'advance'; advance: boolean }): string =>
+  s.inflowKind === 'income' || s.inflowKind === 'advance' ? s.inflowKind : s.advance ? 'a' : ''
+
+/**
+ * What an operation was decided to be: two different decisions of one operation are a conflict – also a member's gift
+ * and the way of a member's money (D141: income, an advance, a repayment and its rest), as the import's choice reads them
+ * (`sameChoice`, `proposalSig`).
+ */
 function decision(t: Transaction): string | null {
   const decided = t.kind !== 'expense' || !!t.categoryId || t.splits.length > 0 || t.refundable || !!t.containerId || !!t.loanId || !!t.goalId
   if (!decided) return null
   const member = (refundable: boolean, memberId: string | null) => (refundable ? (memberId ?? '-') : '')
+  const income = t.kind === 'income'
   return [
     t.kind,
     t.categoryId ?? '',
-    // An income's parts are its members' money (D81): the member and the rest as an advance decide too – a part repaying
-    // a loan (D100) its loan.
-    t.splits.map((s) => `${s.categoryId}:${s.amount}:${member(s.refundable || t.kind === 'income', s.memberId)}:${t.kind === 'income' && s.advance ? 'a' : ''}${t.kind === 'income' && s.loanId ? `:l=${s.loanId}` : ''}`).join(','),
+    // An income's parts are its members' money (D81): the member and the way of their money decide too – a part repaying
+    // a loan (D100) its loan; a member's line of a purchase – their gift (D83).
+    t.splits
+      .map((s) => `${s.categoryId}:${s.amount}:${member(s.refundable || income, s.memberId)}:${income && s.memberId && !s.loanId ? inflowText(s) : ''}${income && s.loanId ? `:l=${s.loanId}` : ''}${s.refundable && s.gift ? ':g' : ''}`)
+      .join(','),
     t.refundable,
-    member(t.refundable || t.kind === 'income', t.memberId),
+    member(t.refundable || income, t.memberId),
+    // The member's own money of an income (the whole of it, or the rest beside its lines – `incomeShares`).
+    income && t.memberId ? inflowText(t) : '',
+    t.refundable && t.gift ? 'g' : '',
     t.counterAccountId ?? '',
     // A transfer in one operation is another decision than one side of it (F10).
     isTwoSided(t) ? 'both' : '',
@@ -80,8 +99,9 @@ export const coversOtherwise = (keep: Transaction, copy: Transaction): boolean =
 /**
  * The members whose purchases an operation's money pays back, as the ledger reads it (`settleHousehold`, D91), and how:
  * an income's shares of members – their plan (`planOf`): a repayment (`debt`), or an explicit income or advance naming
- * purchases anyway (`named` – AP-4, review 2 of N2: it pays them back too), never a part repaying a loan (D100); a product
- * return's lines of a member's purchase (a repayment).
+ * purchases anyway (`named` – AP-4, review 2 of N2: it pays them back too; without the ledger every purchase named may be
+ * its own – D138), never a part repaying a loan (D100); a product return's lines of a member's purchase (a repayment –
+ * also in a receipt of a negative sum, DOM-5).
  */
 function repayersOf(t: Transaction): ReadonlyMap<string, 'debt' | 'named'> {
   const out = new Map<string, 'debt' | 'named'>()
@@ -92,7 +112,7 @@ function repayersOf(t: Transaction): ReadonlyMap<string, 'debt' | 'named'> {
       const plan = planOf(t, { ...s, memberId: s.memberId }, shares).repays
       if (plan !== 'none' && out.get(s.memberId) !== 'debt') out.set(s.memberId, plan)
     }
-  } else if (t.kind === 'expense' && t.amount > 0) for (const p of partsOf(t)) if (p.refundable && !p.gift && p.amount > 0) out.set(financerOf(p), 'debt')
+  } else if (t.kind === 'expense') for (const p of partsOf(t)) if (p.refundable && !p.gift && p.amount > 0) out.set(financerOf(p), 'debt')
   return out
 }
 /** The members whose purchases its money pays back as a repayment (not an explicit kind naming them). */
@@ -151,7 +171,8 @@ export function mergeDuplicate(keep: Transaction, copies: readonly Transaction[]
 /**
  * The kept operation with the user's fields only the copies had (category and the whole decision when it has none,
  * what a member's money pays back when it names nothing and pays back those members – `takesCovers`, notes, log, time,
- * container…); its bank's rows as they are – a copy removed by the import's repair (AF-9).
+ * container…, the ICTTJ payouts said not to be its pair – D146); its bank's rows as they are – a copy removed by the
+ * import's repair (AF-9).
  */
 export function takeUserData(keep: Transaction, copies: readonly Transaction[], now: string): Transaction {
   let out: Transaction = { ...keep }
@@ -168,6 +189,10 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
         refundable: c.refundable,
         memberId: c.memberId,
         advance: c.advance,
+        // The member's gift, the way of their money and a shared purchase's split (D140): the copy's whole decision.
+        gift: c.gift,
+        inflowKind: c.inflowKind,
+        share: c.share,
         covers: c.covers,
         coversOpening: c.coversOpening,
         coversOpeningMembers: c.coversOpeningMembers,
@@ -186,6 +211,8 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
     // their repayment away; when it would, `dropsCovers` says so before).
     else if (mine != null && takesCovers(out, c))
       out = { ...out, covers: c.covers, coversOpening: c.coversOpening, coversOpeningMembers: c.coversOpeningMembers, repaid: c.repaid }
+    // „To nie ta para” said on either (D146): the kept operation is not those ICTTJ payouts' pair either – the latest 50.
+    const notPairOf = [...new Set([...(out.notPairOf ?? []), ...(c.notPairOf ?? [])])].slice(-50)
     out = {
       ...out,
       note: out.note.trim() ? out.note : c.note,
@@ -196,7 +223,12 @@ export function takeUserData(keep: Transaction, copies: readonly Transaction[], 
       goalId: out.goalId ?? c.goalId,
       loanId: out.loanId ?? c.loanId,
       // The amount in a currency typed on the copy (AP-48 – a quick entry abroad, the bank's row kept).
-      ...((out.foreign ?? c.foreign) ? { foreign: out.foreign ?? c.foreign } : {})
+      ...((out.foreign ?? c.foreign) ? { foreign: out.foreign ?? c.foreign } : {}),
+      // The copy's tags beside the kept one's (F17 – a tax relief's tag), each once; a return awaited (F34) the kept one
+      // has none of – of an expense (another kind keeps none – `kinds.ts`).
+      ...(c.tags?.length ? { tags: withTags(out.tags ?? [], c.tags) } : {}),
+      ...(!out.awaitReturn && c.awaitReturn && out.kind === 'expense' ? { awaitReturn: c.awaitReturn } : {}),
+      ...(notPairOf.length ? { notPairOf } : {})
     }
   }
   return { ...out, updatedAt: now }

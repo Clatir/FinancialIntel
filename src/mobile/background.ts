@@ -24,9 +24,18 @@ export interface PhoneWritesInput {
   ictjOkAt: number | null
 }
 
-export function phoneWritesReady(o: PhoneWritesInput): boolean {
+/**
+ * The phone's copy of the folder is of now: a sync's run begun since the app came to the front went through with every file
+ * fetched, and the sync not failing now. Also the window's `copyIsNow` (D143 – no second opening of the start's cash over a
+ * copy still missing a computer's).
+ */
+export function phoneCopyNow(o: Pick<PhoneWritesInput, 'frontAt' | 'pulledAt' | 'syncState'>): boolean {
   if (o.pulledAt == null || o.pulledAt < o.frontAt) return false
-  if (o.syncState !== 'idle' && o.syncState !== 'syncing') return false
+  return o.syncState === 'idle' || o.syncState === 'syncing'
+}
+
+export function phoneWritesReady(o: PhoneWritesInput): boolean {
+  if (!phoneCopyNow(o)) return false
   if (!o.ictjUsed) return true
   return o.ictjStatus === 'ok' && o.ictjOkAt != null && o.ictjOkAt >= o.frontAt
 }

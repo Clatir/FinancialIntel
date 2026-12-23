@@ -41,7 +41,8 @@ describe('GC (T512–T518): interfejs, telefon, eksport i drobne', () => {
     expect(monthPage).toContain('MonthSankey')
     expect(monthPage).toContain('month-plan-sankey')
     expect(monthPage).toContain('split-rates-skipped')
-    expect(monthPage).toContain('w dniu 1. miesiąca bufor lub fundusz nie były pełne')
+    // Which layer and what it had of its target at the turn (D147 – the engine's reason), not one fixed sentence.
+    expect(monthPage).toContain('ratesShortText(ratesShort, zl)')
   })
 
   it('Sankey UX (krok 1): nagłówek wykresu „Skąd i dokąd” oraz panel w Planie miesiąca i Debriefingu przekazują i wyświetlają aktywny miesiąc', () => {

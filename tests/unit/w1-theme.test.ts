@@ -192,3 +192,12 @@ function sources(dirs: readonly string[], match: RegExp): string[] {
   for (const d of dirs) walk(d)
   return out
 }
+
+describe('pola wyboru w akcencie 6a (D149)', () => {
+  it('jedna reguła `accent-color` z tokenu akcentu – także telefon (ten sam arkusz)', () => {
+    expect(css).toMatch(/:root \{[^}]*accent-color: var\(--color-accent\);/)
+    expect(css.match(/accent-color:/g)).toHaveLength(1)
+    expect(read('src/mobile/styles.css')).toContain("@import '../renderer/styles/index.css'")
+    expect(read('src/mobile/phone.css')).not.toContain('accent-color:')
+  })
+})

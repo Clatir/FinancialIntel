@@ -36,7 +36,9 @@ paths:
   z warunkami – decyduje pierwsza pasująca; wzór RD A6-02) – karta konfliktu, Historia, `decideRemote` nie widzą „bez różnic”.
   `merge3` (T886): kolejność bierze strona, która jako jedyna zmieniła ją względem znanej bazy (`mineOrders`, RD A6-02);
   obie różnie albo baza nieznana – `theirs`. **Pułapka:** kolejność nigdy nie jest konfliktem do wyboru – „Scal…” bez bazy
-  bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`).
+  bierze kolejność kopii, więc „Wersje mają tę samą treść.” tylko przy pustej liście różnic karty (`mergeIsClean`, `readableDiff`),
+  a panel mówi to zdaniem z „Zachowaj tę wersję” (`mergeOrderNote` – `isOrderChange`, D148). Lista zmian (`ChangeList`: karta,
+  Historia, okno zmian, odzyskanie) przy samej kolejności – „kolejność zmieniona” (`isOrderOnly`), nie „N pozycji → N pozycji”.
 - Wpis albo plik nowszej wersji → tylko do odczytu (`NewerFileError`, `SettingsFileError` 'too-new'); nigdy nie nadpisuj.
   Wersja z historii też (`putVersion` / `putSettings` – `inThisFormat`: nowsza odmawia, starsza migrowana; FOL-4).
 - Nadpisanie bez wersji w historii (B112, FOL-1): „Zachowaj kopię” / „Scal” przy czytelnym oryginale, przywrócenie wersji
@@ -100,12 +102,23 @@ paths:
 - Kopie ZIP: dzienne (14) i tygodniowe (8), przed importem (10), przed migracją; pełna kontrola folderu przed kopią
   dzienną i ręczną (`checkedData`); nieczytelny rekord przerywa kopię. Rotacja nigdy nie psuje kopii (T875): każdy stary
   ZIP osobno z `withRetry`, błędy w `rotateErrors` – log „backup rotate failed” w `index.ts` (`backup.ts` jedzie do
-  telefonu przez `store.ts` – bez `main/log`), zablokowany plik czeka na następną rotację.
+  telefonu przez `store.ts` – bez `main/log`), zablokowany plik czeka na następną rotację. Stare kopie (D149): jeden próg
+  ≥ 3 dni kalendarzowych w powiadomieniu i Ustawieniach (`shared/backupAge.ts`); folder niedostępny – wiek ostatniej
+  znanej kopii tego folderu kopii (`config.json` `lastBackups`, nigdy starszą w miejsce nowszej), nie „Brak kopii.”.
 - Dwa komputery (nigdy jednocześnie): obecność `.presence/` (`presence.ts`; heartbeat co minutę w użyciu, co 5 min
   w zasobniku); zapisy w tle tylko „w użyciu” (`writesInBackground`; telefon – po pełnej synchronizacji, `telefon-sync.md`); zmiany z drugiego komputera rozstrzygane paczką –
   okno liczy lokalne zmiany przy pokazaniu (`localEditsOf`, także edycja po „Później”; domyślnie wtedy „Scal” – T634).
 - Zamykanie: `flushSaves` w rundach, zapisy w tle wstrzymane (`holding`); pytanie o niezapisane podaje przyczynę
   (`unsavedQuestion`), main loguje ją przed pytaniem.
+- Inny folder (`switchFolder`, D148 – ICTTJ 1.38.0): niezapisane przez nieudany zapis – folder sprawdzony od razu (`rescan`
+  zwraca `status()`, null – nie wiadomo; wtedy ostatni stan okna); niedostępny – pytanie „N niezapisanych zmian przepadnie”
+  (`store/discardAsk.ts`, `DiscardUnsavedDialog`, N bez zmian nowszej wersji), „Anuluj” = `cancelled` bez słowa; zgoda –
+  `pauseSaves` (`savesPaused`: `runSave` / `runSaveMany` nic nie wysyłają) do nowej migawki (`applySnapshot` zdejmuje),
+  otwarcie anulowane / nieudane / z błędem – `unpauseSaves` (zapis od razu, `resumeSaves`). Folder jest – drugi zapis, potem
+  odmowa; decyzje z drugiego komputera i „Zmień mimo to” – zawsze odmowa, bez sprawdzania. **Pułapka (przegląd R1):** zapis
+  w locie poprzedniego folderu odpowiada po nowej migawce – `snapshotGen` (`applySnapshot` liczy w górę, czyści `inFlight`,
+  `sending`, `decidedMidSave`); odpowiedź spod wcześniejszej migawki `runSave` / `runSaveMany` porzucają (bez `applySaved`,
+  `adoptSaved`, błędu, ponowienia i licznika `pending`).
 - Ustawienia komputera w `userData/config.json` (`config.ts`, nie w folderze danych); jedna droga zmian – `changePrefs`
   w main, rozsyłana do wszystkich okien. Zmiana działa przed zapisem (także wpis autostartu – `changeTray`), nieudany
   zapis ponawia się sam, a okno pokazuje stan z pamięci main; pola ważne dopiero po zapisie (`ONLY_ONCE_SAVED` – folder

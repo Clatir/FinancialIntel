@@ -52,6 +52,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { WindowBoundary } from './WindowBoundary'
 import { WINDOW_GUARDS } from './windowGuards'
 import { ShortcutsHelp } from './ShortcutsHelp'
+import { DiscardUnsavedDialog } from './DiscardUnsavedDialog'
 import { initPresence } from '../store/presence'
 
 /**
@@ -442,6 +443,10 @@ function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) 
       {/* „Zmienić operację?” – kept when its editor is left (AP-8). */}
       <WindowBoundary {...WINDOW_GUARDS.guard} resetKey={route.page}>
         <GuardDialog />
+      </WindowBoundary>
+      {/* „Otwórz mimo to?” – another folder while this one is gone with changes no write can save (D148). */}
+      <WindowBoundary {...WINDOW_GUARDS.discard}>
+        <DiscardUnsavedDialog />
       </WindowBoundary>
       <WindowBoundary {...WINDOW_GUARDS.toasts}>
         <Toasts />

@@ -6,6 +6,7 @@
 import { closeDocking } from '../features/dock/state'
 import { api } from '../lib/api'
 import { answerGuard, useGuard } from '../store/guard'
+import { answerDiscard } from '../store/discardAsk'
 import { setRemoteDialog } from '../store/remote'
 import { closeToast, setPalette, useUi } from '../store/ui'
 import type { WindowGuard } from './WindowBoundary'
@@ -41,6 +42,12 @@ export const WINDOW_GUARDS = {
     onGiveUp: () => {
       for (const ask of useGuard.getState().asks) answerGuard(ask.seq, false)
     }
+  },
+  // As „Anuluj” (D148): the folder is not changed, the changes stay in memory.
+  discard: {
+    closed: 'Pytanie o niezapisane zmiany zamknięte',
+    after: 'Folder nie został zmieniony.',
+    onClose: () => answerDiscard(false)
   },
   toasts: {
     closed: 'Komunikaty w rogu zamknięte',

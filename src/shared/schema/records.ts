@@ -227,7 +227,12 @@ export const transactionSchema = z.looseObject({
   /** A balance correction (`kind === 'correction'`) explained by the user (N-PC-1): no longer raises a yellow alarm on the bridge. */
   explained: z.boolean().optional().catch(undefined),
   /** The amount in another currency (AP-48, T492): information only; absent / null = none (an older version keeps it). */
-  foreign: foreignAmountSchema.nullable().optional().catch(undefined)
+  foreign: foreignAmountSchema.nullable().optional().catch(undefined),
+  /**
+   * The ICTTJ payouts this operation is not the pair of (D146, B22 – „to nie ta para”, said of its pair of nearly the
+   * amount, before the budget's start too): their ids; never paired with them by nearly the amount again. Absent = none.
+   */
+  notPairOf: z.array(z.string().max(100)).max(50).optional().catch(undefined)
 })
 export type Transaction = z.infer<typeof transactionSchema>
 
