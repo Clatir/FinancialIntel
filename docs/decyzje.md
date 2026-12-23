@@ -735,3 +735,7 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
 - **D163** (23.12.2026, odpowiedź użytkownika) Zmiana folderu, gdy folder jest, ale nie przyjmuje zapisów – zostaje odmowa.
 - **D164** (23.12.2026, odpowiedź użytkownika) D151 – zostaw (zakres D144 bez rozszerzenia); D154 – przyjęte („to nie ta
   para” także w oknie podziału); D152, D153, D155–D160 – „zostaw wszystkie”.
+- **D165** (23.12.2026, użytkownik po audycie konfiguracji: „Tak, trzy rundy”) Limit rund `/code-review` jak w regule
+  wspólnej (`~/.claude/CLAUDE.md`, statystyka RegulatedDay D551): najwyżej trzy rundy na PR – pierwsza na całym diffie,
+  druga i trzecia tylko na diffie poprawek rundy poprzedniej; czwarta tylko, gdy trzecia znalazła critical albo high.
+  Zmienia D103 część (1) w zakresie liczby rund; poziomy według ryzyka i reszta D103 bez zmian.

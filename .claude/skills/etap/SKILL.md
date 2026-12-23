@@ -42,10 +42,11 @@ modelu, a stan przenosi `docs/postep.md`.
    `npm run typecheck`, `npm test`, `npm run build`, E2E (`xvfb-run -a npx playwright test` na Linuksie, w tle), przy
    zmianach telefonu `npm run test:e2e:mobile`. Każda poprawka z testem, który bez niej pada; serie mutacji (> 5 prób)
    w subagencie.
-2. `/code-review` według D103: poziom według ryzyka – xhigh dla silnika pieniędzy, folderu danych, migracji,
+2. `/code-review` według D103 i D165: poziom według ryzyka – xhigh dla silnika pieniędzy, folderu danych, migracji,
    synchronizacji, telefonu (sync) i granicy ICTTJ; high dla reszty kodu; medium dla samych dokumentów i konfiguracji.
-   **Najwyżej dwie rundy:** pierwsza na całym diffie, druga tylko na diffie poprawek z pierwszej; trzecia tylko, gdy
-   druga znalazła critical albo high – znowu tylko na nowych poprawkach. Poprawiane: critical i high zawsze (z testem);
+   **Najwyżej trzy rundy:** pierwsza na całym diffie, druga i trzecia tylko na diffie poprawek rundy poprzedniej;
+   czwarta tylko, gdy trzecia znalazła critical albo high – znowu tylko na nowych poprawkach. Poprawiane: critical
+   i high zawsze (z testem);
    medium – gdy da się napisać test, który bez poprawki pada (w dokumentach: oczywisty błąd); reszta (low, nit, medium
    bez testu) → „Uwagi na później” we wpisie w `docs/postep.md`. Z przeglądu nie wchodzi zmiana zachowania widocznego dla
    użytkownika bez pytania.
@@ -126,7 +127,7 @@ modelu, a stan przenosi `docs/postep.md`.
   właściwego pliku archiwum), w `docs/postep.md` zostaje stan i kolejka.
 
 ## Przeglądy
-- Diff etapu → `/code-review` według D103 (wyżej, „Po etapie” pkt 2); poprawki po przeglądzie → druga runda tylko na nich.
+- Diff etapu → `/code-review` według D103 i D165 (wyżej, „Po etapie” pkt 2); poprawki po przeglądzie → kolejna runda tylko na nich.
 - Przegląd wieloagentowy (workflow) tylko na komendę użytkownika i tylko dla nowego obszaru albo pierwszego pełnego
   przeglądu. Gdy poprzedni przegląd obszaru dał już tylko uwagi minor / nit – kolejny to `/code-review` na diffie.
 - **Przegląd całości telefonu przed wydaniem dużej grupy (wzór RD `docs/przeglad-telefonu.md`) – raz po iD–iE:**
