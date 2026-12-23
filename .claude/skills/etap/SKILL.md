@@ -18,11 +18,11 @@ Dobór modelu (relatywnie: Fable 5.1 ≈ 2,5× Opus 5.5 ≈ 5× Sonnet 5.5; Haik
 
 | Zadanie | Model |
 | --- | --- |
-| Kroki, które zmieniają silnik pieniędzy (warstwy, dokowanie, rozliczenia z domownikami, zwroty, plan miesiąca) albo granicę ICTTJ – implementacja i jej przegląd, nigdy cała grupa | Opus 5.5 max (D103) |
-| Migracje danych, synchronizacja, folder danych, telefon, reszta logiki | Opus 5.5 xhigh (D103) |
-| Druga opinia tylko przy znalezisku critical | Fable 5.1 – rzadko (D103) |
-| Ekrany na gotowym silniku, teksty, testy według jasnej specyfikacji – domyślny poziom | Opus 5.5 high albo Sonnet 5.5 (D103) |
-| CHANGELOG, dokumenty, commit, PR, pilnowanie CI | w grupie – sesja główna Opus 5.5 · high (D104); poza grupą Sonnet 5.5 |
+| Kroki, które zmieniają silnik pieniędzy (warstwy, dokowanie, rozliczenia z domownikami, zwroty, plan miesiąca) albo granicę ICTTJ – implementacja i jej przegląd, nigdy cała grupa | Opus max (D103) |
+| Migracje danych, synchronizacja, folder danych, telefon, reszta logiki | Opus xhigh (D103) |
+| Druga opinia tylko przy znalezisku critical | Fable – rzadko (D103) |
+| Ekrany na gotowym silniku, teksty, testy według jasnej specyfikacji – domyślny poziom | Opus high albo Sonnet (D103) |
+| CHANGELOG, dokumenty, commit, PR, pilnowanie CI | w grupie – sesja główna Opus · high (D104); poza grupą Sonnet |
 | Szerokie przeszukiwanie kodu | agent `Explore` z `model: haiku` |
 
 Model zmieniaj tylko na granicy etapu (pauza) razem z `/clear` – pamięć podręczna promptu jest osobna dla każdego
@@ -64,7 +64,7 @@ modelu, a stan przenosi `docs/postep.md`.
    rekomendacja z zapisem jak w klasie b, bez pauzy).
 
 ## Wykonawcy, grupy, jedno CI (D104, wzorzec `Clatir/RegulatedDay` D317, D349, D351, D354, D413)
-- **Sesja główna – Opus 5.5 · high:** kontrakt każdego kroku w sekcji grupy w `docs/postep.md` (typy, sygnatury,
+- **Sesja główna – Opus · high:** kontrakt każdego kroku w sekcji grupy w `docs/postep.md` (typy, sygnatury,
   istniejące funkcje do użycia z `plik:linia`, „gotowe, gdy”, pułapki niżej), przegląd diffu wykonawcy w kodzie, pełne
   testy, `/code-review`, git, dokumenty, CHANGELOG, PR, CI, scalanie i wydanie (zmienia D103 cz. 2 „zamknięcie – Sonnet”).
 - **Test i kod pisze wykonawca** (agenci globalni `~/.claude/agents/wykonawca-*`; specyfika projektu: `.claude/wykonawca.md`) według kolumny „Wykonawca · przegląd” w tabeli prac (D96):
@@ -88,6 +88,8 @@ modelu, a stan przenosi `docs/postep.md`.
   `claude/<wersja>-<opis>` nie uruchamiają CI (bez `[skip ci]`). PR otwierasz na końcu grupy, po wersji i CHANGELOG –
   każdy push do otwartego PR to nowa runda, więc poprawki po CI zbieraj w jeden push. Scalanie według D71.
 - **Pułapki (z TJ, 15.11.2026):**
+  - brak `~/.claude/agents/` (np. sesja w chmurze) – `general-purpose` z `model` i `effort` z listy wyżej i poleceniem
+    „przeczytaj `.claude/wykonawca.md` i postępuj według niego”;
   - agent z nowego pliku w `~/.claude/agents/` widać dopiero w nowej sesji – do tego czasu `general-purpose` z `model`
     i `effort` z pliku wykonawcy i poleceniem „przeczytaj `~/.claude/agents/wykonawca-<x>.md` i `.claude/wykonawca.md`
     i postępuj według nich”;
@@ -133,5 +135,5 @@ modelu, a stan przenosi `docs/postep.md`.
   z sekcjami „Sporne”, „Obalone”, „Do sprawdzenia na prawdziwej usłudze”, „Pytania” (etykieta [pytanie] – hurtem do
   użytkownika), „Uwagi na później”; naprawy w 2–3 równoległych drzewach z listą miejsc styku. Przed nim krótki przegląd
   synchronizacji i pamięci telefonu (`.claude/rules/telefon-sync.md`, pułapki 1–4).
-- Weryfikacja sceptyczna tylko dla znalezisk critical / high / medium; druga opinia (Fable 5.1) tylko dla critical
+- Weryfikacja sceptyczna tylko dla znalezisk critical / high / medium; druga opinia (Fable) tylko dla critical
   (D103); niskie ocenia wykonawca przy poprawce. Recenzenci na poziomie przeglądu według ryzyka (D103).

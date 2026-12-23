@@ -1,7 +1,7 @@
 # Wykonawca – Financial Intel (specyfika projektu)
 
 Uzupełnia agentów globalnych `~/.claude/agents/wykonawca-{haiku,sonnet,opus}.md` (D104, wzorzec RegulatedDay D349).
-Przy sprzeczności ten plik ma pierwszeństwo. Prowadzi Cię sesja główna na Opus 5.5 · high: kontrakt, przegląd diffu,
+Przy sprzeczności ten plik ma pierwszeństwo. Prowadzi Cię sesja główna na Opus · high: kontrakt, przegląd diffu,
 pełne testy, `/code-review`, git, dokumenty, PR, CI, wydanie.
 
 ## Skąd treść zadania

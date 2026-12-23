@@ -17,7 +17,7 @@ i stos, inny wygląd.
   według ryzyka, najwyżej dwie rundy (druga tylko na poprawkach) – szczegóły w skillu `etap`.
 - **Bez komendy użytkownika nie zaczynaj kolejnego etapu ani grupy** (D67). W grupie etapy idą bez pauzy, jeden PR
   i jedno wydanie na grupę.
-- **Wykonawcy, grupy, jedno CI (D104, wzorzec `Clatir/RegulatedDay`, szczegóły w skillu `etap`):** sesja główna Opus 5.5 ·
+- **Wykonawcy, grupy, jedno CI (D104, wzorzec `Clatir/RegulatedDay`, szczegóły w skillu `etap`):** sesja główna Opus ·
   high prowadzi (kontrakt w `docs/postep.md`, przegląd diffu, testy, `/code-review`, git, dokumenty, PR, CI, wydanie);
   test i kod pisze wykonawca (`~/.claude/agents/` + `.claude/wykonawca.md`) według kolumny „Wykonawca · przegląd”; pytania grupy z góry; CI tylko
   na PR i na `main` – jedna runda na grupę.
@@ -30,7 +30,7 @@ i stos, inny wygląd.
   `.claude/profil-projektu.md`).
 
 ## Wspólne bramki (każdy projekt)
-- **Stop:** zmiany muszą przejść typecheck, lint i testy powiązane; pominięcie raz: `<git-dir>/claude-stop-gate.skip`,
+- **Stop:** zmiany muszą przejść typecheck i testy powiązane; pominięcie raz: `<git-dir>/claude-stop-gate.skip`,
   wyłączenie: `.claude/gate.json`. **SessionStart** pokazuje stan. **Deny:** force-push, zapis w folderach danych OneDrive.
 - **`docs/gotowe.json`:** „gotowe, gdy” etapu (zmieniasz tylko `passes`; skill `etap`). Wykonawcy: `~/.claude/agents/`
   + `.claude/wykonawca.md` (D120, T840).
@@ -106,12 +106,6 @@ node scripts/check-context.mjs   # limity CLAUDE.md, postępu, rejestrów decyzj
 ```
 
 ## Etapy
-- Zakończone: E0–E8 (E9 wypada – D74), 1.2.1–1.12.0, przegląd po 1.4.1, grupy E–V, iPhone iA–iC (1.13.0–1.15.0),
-  1.15.1–1.15.4, audyt 1.15.4 (D97, D99), ciągi N1–R2 (1.15.5–1.17.0, D101) i G0–GD (1.17.1–1.18.1), 1.19.0 (D102),
-  1.19.1, CI i zasady z RegulatedDay (D111), iPhone 1.22.0 (odporność), iD–iE (1.23.0 ekrany, 1.24.0 dokowanie z ICTTJ
-  i zapisy w tle; D108–D110), przegląd całości po 1.24.0 i naprawy G1–G6 (1.24.1–1.24.5, G6 bez wersji; D112). Lista z zakresem:
-  archiwa (sekcje „Etapy”, „Kolejka prac”).
-- Otwarte: odbiór zbiorczy 1.15.5–1.19.1 (maszyna wirtualna,
-  sesje „Ty”) i pytania do użytkownika po przeglądzie 1.24.0 (Z-2, Q14) – stan w `docs/postep.md`.
+- Zakończone: `docs/archiwum/`, `CHANGELOG.md`; otwarte i kolejka: `docs/postep.md`.
 - Odrzucone (D88): F32 flota rezerwowa, F38 paragony i gwarancje, F39 ulgi PIT-37 / PIT-36, F41 skrót iOS zapisujący plik
   (wpisy z telefonu zastąpiła aplikacja – D92), F43 archiwizacja starych lat.
