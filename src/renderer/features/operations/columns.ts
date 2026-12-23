@@ -27,9 +27,9 @@ const WIDTH: Record<OperationColumn, string> = {
   counterparty: 'minmax(40px, 1.6fr)',
   category: 'minmax(0, 1.3fr)',
   account: 'minmax(0, 0.9fr)',
-  note: 'minmax(0, 0.7fr)',
-  tags: 'minmax(0, 0.4fr)',
-  marks: 'minmax(0, 1.4fr)'
+  note: 'minmax(0, 0.6fr)',
+  tags: 'minmax(0, 0.3fr)',
+  marks: 'minmax(0, 1.6fr)'
 }
 
 const COLUMNS_KEY = 'fi.operations.columns'

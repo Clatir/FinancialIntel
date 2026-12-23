@@ -952,3 +952,4 @@ Każda poprawka przywraca zachowanie ze specyfikacji albo decyzji (klasa a, D121
 - **T989** (D161) Nietknięte saldo z propozycji (id `cashStartOpeningId(konto, dzień)`, kwota 0 zł) przegrywa w
   `laterOpening` z każdym innym saldem otwarcia konta niezależnie od dnia – saldo startu albo B8, które przyszło później
   z OneDrive, zawsze wygrywa; saldo z propozycji poprawione w Ustawieniach liczy się jak każde inne.
+- **T990** (D149) Kolumna „Oznaczenia” 1,6 fr kosztem Notatki (0,6) i Tagów (0,3): na Windows (Segoe UI) przy 1,4 fr znacznik „domownik · do oddania” w oknie 1280 px był ucięty o 3 px – E2E `operations-marks` padł tylko w CI na Windows (PR #102).
