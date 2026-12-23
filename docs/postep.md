@@ -9,10 +9,9 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 - **Wersja:** gotowa **1.28.0** („Odpowiedzi 22.12”) na gałęzi `claude/paczka-odpowiedzi-fi` (sesja pomocnicza
   orkiestratora; PR, scalenie i wydanie – orkiestrator). 1.27.1 scalona PR #100.
-- **Następne numery:** D151, T985 (pula paczki T952–T984; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+- **Następne numery:** D165, T989 (pula paczki T952–T988; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
-- **Dalej:** PR, scalenie i wydanie 1.28.0 (orkiestrator); potem „Do przejrzenia” (D151–D160) i nowe pytania niżej
-  (jedna seria).
+- **Dalej:** PR, scalenie i wydanie 1.28.0 (orkiestrator).
 - **Czeka na użytkownika:**
   - Odbiór: punkty „zostaje dla Ciebie” po odbiorze maszynowym (`docs/audyt/maszyna.md` i `ty.md`, sekcja 0; raport
     `docs/odbior-maszynowy/raport.md`, „Zostaje dla Ciebie” A–E, ok. 7 h) i nowe punkty po 1.27.0 (`ty.md`, sekcja 3).
@@ -22,34 +21,10 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
 ## Do przejrzenia (profil decyzji, D121)
-Paczka 1.28.0 (rejestr `docs/decyzje.md`; cofnięcie – jedna zmiana w następnym wydaniu, bez migracji):
-- **D151** (jawna odpowiedź – rozliczenia) zakres D144: czekające pieniądze najpierw tylko przy wskazaniu przyszłego zakupu
-  po kupionym · alternatywa: także wpłata wskazująca same kupione zakupy (wtedy „do przypisania” znika, kwoty te same).
-- **D152** saldo na start w Ustawieniach → Domownicy – dwa pola · alternatywa: jedno pole z przełącznikiem rodzaju.
-- **D153** propozycja salda Gotówki – linia z „×” na Pulpicie · alternatywa: Ustawienia → Konta.
-- **D154** (jawna odpowiedź – granica ICTTJ) „to nie ta para” także w oknie podziału po starcie · alternatywa: tylko lista
-  sprzed startu.
-- **D155** komunikat rat celów tylko z prawdziwą przyczyną · alternatywa: dawny ogólny tekst w pozostałych przypadkach.
-- **D156** okno „Niezapisane zmiany” przy zmianie folderu (teksty, akcent) · alternatywa: inne brzmienie.
-- **D157** zdanie o kolejności w „Scal…” także obok innych różnic; „kolejność zmieniona” tylko przy samej kolejności.
-- **D158** późny wieczór: teksty bez zmian, „Dopisz” na dzień wieczoru bez godziny.
-- **D159** scalenie duplikatu łączy tagi obu kopii · alternatywa: tagi kopii tylko przy braku własnych.
-- **D160** szczegóły odbioru maszynowego (panel < 1200 px: „×”, Esc, ≥ 440 px; „Miesiąc” / „Budżet”; wiek kopii
-  w dniach kalendarzowych; „nowy miesiąc”; wskazówka o głosie; `accent-color` z suwakami i opcjami).
+Pusto – D151–D160 przejrzane 23.12.2026: „zostaw wszystkie” (D164; D151 i D154 jawnie).
 
 ## Pytania (klasa c)
-Odpowiedzi 22.12.2026: D138–D150 – zrobione w 1.28.0. Nowe po 1.28.0 (do kwestionariusza; brak odpowiedzi = rekomendacja):
-1. **Konta inne niż gotówka** bez salda otwarcia z historią sprzed startu (np. zarchiwizowane konto bankowe) – budżet
-   nadal liczy całą ich historię do pieniędzy startu. **Rekomendacja:** ta sama jednorazowa propozycja „saldo na start:
-   0 zł” także dla nich (R4; kreator od 1.27.1 zapisuje im 0 zł – T928).
-2. **„Pomiń wpis” przy parze „prawie tej kwoty”** zostawia operację jako „bez wpisu w ICTTJ” z przypomnieniem, choć
-   podpowiedź mówi „bez przypominania” (pominięty wpis zatrzymuje tylko parę dokładną – N45). **Rekomendacja:**
-   zatrzymywać też parę „prawie tej kwoty” (R10 – tekst prawdziwy).
-3. **Zmiana folderu, gdy folder jest, ale nie przyjmuje zapisów** (brak prawa zapisu) – dziś odmowa. **Rekomendacja:**
-   zostawić odmowę (pytanie D148 tylko przy folderze niedostępnym; R1 wyjątek – ochrona danych).
-4. **Zwrot towaru domownika z jawnym rodzajem / wpłata wskazująca same kupione zakupy przy czekających pieniądzach**
-   (D151) – rozszerzyć D144? **Rekomendacja:** zostawić jak w D151 (kwoty te same, wybór użytkownika w „Przypisz
-   zwrot…” zostaje).
+Pusto – odpowiedzi 23.12.2026 (D161–D164) zrobione w 1.28.0.
 
 ## Paczka 1.28.0 „Odpowiedzi 22.12” – kontrakt (D138–D149)
 
