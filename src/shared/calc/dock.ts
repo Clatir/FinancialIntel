@@ -130,8 +130,11 @@ export interface Delivery {
    * that account's opening balance ('opening') – its money is in the opening balance, never split on Portfel XTB.
    */
   walletUncounted?: 'start' | 'opening'
-  /** 'skipped' with its operation before the budget's start or its account's opening balance (B19, DOK-3): in the opening balances. */
-  pairInOpenings?: true
+  /**
+   * 'skipped' with its operation before the budget's start ('start') or before its account's opening balance ('opening' –
+   * B19, DOK-3): in the opening balances, never split.
+   */
+  pairInOpenings?: 'start' | 'opening'
 }
 
 /**
@@ -260,7 +263,8 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   const pairOfUndocked = (d: Docking): boolean => {
     const t = txById.get(d.transactionId)
     if (!t) return false
-    undockedFits ??= o.entries.filter((e) => !dockedByEntry.has(e.id)).map(exactFits)
+    // A skipped entry holds no money of its own (N45): never a reason to take a docking's entry for deleted before the grace.
+    undockedFits ??= o.entries.filter((e) => !dockedByEntry.has(e.id) && !o.skipped.includes(e.id)).map(exactFits)
     return undockedFits.some((fits) => fits(t))
   }
   const gone = (d: Docking) =>
@@ -471,12 +475,21 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     free.delete(near.id)
     skippedPair.set(e.id, near)
   }
+  // One with a docking that would be a skipped entry's pair keeps its row (its docking counts) – yet without the reminder
+  // to add the payout in ICTTJ: the user said that payout is not the budget's (N45, D162).
+  const skippedDocked = new Set<string>()
+  for (const e of skippedEntries) {
+    if (skippedPair.has(e.id)) continue
+    const docked = (t: Transaction) => !undocked(t) && !skippedDocked.has(t.id)
+    const pair = exact(e, (t) => t.kind === 'trading' && docked(t)) ?? nearOf(e, docked)
+    if (pair) skippedDocked.add(pair.id)
+  }
   for (const e of skippedEntries) {
     const pair = skippedPair.get(e.id) ?? null
     // Of nearly the amount: said as the pair's row says it (the amounts differ – B22, W-H3).
     const near = !!pair && Math.abs(pair.amount) !== e.amount
     // Its operation before the budget's start or its account's opening balance: in the opening balances (B19, DOK-3).
-    const pairInOpenings = !!pair && !counted(pair.date, pair.accountId)
+    const pairInOpenings = !pair || counted(pair.date, pair.accountId) ? null : counted(pair.date) ? ('opening' as const) : ('start' as const)
     // Without its operation, dated where Portfel XTB counts nothing (DOK-3): never split there, skipped or brought back.
     const walletUncounted = pair || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
     placed.set(e.id, {
@@ -485,7 +498,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       transaction: pair,
       docking: null,
       ...(near ? { near, mismatch: near } : {}),
-      ...(pairInOpenings ? { pairInOpenings: true as const } : {}),
+      ...(pairInOpenings ? { pairInOpenings } : {}),
       ...(walletUncounted ? { walletUncounted } : {})
     })
   }
@@ -530,7 +543,8 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       entry: null,
       transaction: t,
       docking: d,
-      missingEntry: o.ictjOn,
+      // The pair of a skipped entry (N45, D162): no reminder to add it in ICTTJ.
+      missingEntry: o.ictjOn && !skippedDocked.has(t.id),
       entryGone
     })
   }

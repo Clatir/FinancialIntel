@@ -68,9 +68,14 @@ export function dockingOf(d: Delivery, tx: Transaction, split: SplitDraft | null
 /**
  * Why a delivery is never split (DOK-3 – the window opened from a notification of before): one before the budget's start or
  * its account's opening balance, with its operation or without, and a skipped entry without one dated where Portfel XTB
- * counts nothing – its money is in that balance; null – it may be.
+ * counts nothing, or with its operation in the opening balances (`pairInOpenings`) – its money is in that balance; null –
+ * it may be.
  */
-export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted'>): string | null {
+export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'opening' | 'walletUncounted' | 'pairInOpenings'>): string | null {
+  if (d.state === 'skipped' && d.transaction && d.pairInOpenings)
+    return d.pairInOpenings === 'opening'
+      ? 'Wpływ w banku tego wpisu jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.'
+      : 'Wpływ w banku tego wpisu jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'
   const why = d.state === 'before-start' ? (d.opening ? 'opening' : 'start') : d.state === 'skipped' && !d.transaction ? d.walletUncounted : undefined
   if (!why) return null
   return why === 'opening' ? 'Ten wpis jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.' : 'Ten wpis jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'
@@ -238,15 +243,24 @@ export function skipEntry(id: string, skip: boolean): boolean {
 }
 
 /**
+ * What „Pomiń wpis” leaves of the delivery's money (the button's hint and its toast): its operation in the bank counted in the
+ * usual order – or already in the opening balances (one before the budget's start or its account's opening, B19, DOK-3:
+ * never counted again); none – nothing to split. The direction's own word (N43): a return goes out of the bank.
+ */
+export function skipOutcome(d: Pick<Delivery, 'transaction' | 'direction'> & Partial<Pick<Delivery, 'state' | 'pairInOpenings'>>): string {
+  if (!d.transaction) return 'FI nie będzie go dzielić'
+  const money = `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku`
+  return d.state === 'before-start' || d.pairInOpenings ? `${money} jest już w saldach otwarcia` : `${money} zostaje w budżecie zwykłą kolejnością podziału`
+}
+
+/**
  * „Pomiń wpis” in the docking window (UX-9): the delivery's entry left out of the docking, with „Cofnij” bringing it back
  * (`skipEntry(id, false)`) – while it is still skipped (brought back meanwhile: nothing written). false = nothing written.
  */
-export function skipDelivery(d: Pick<Delivery, 'entry' | 'transaction' | 'direction'>): boolean {
+export function skipDelivery(d: Pick<Delivery, 'entry' | 'transaction' | 'direction'> & Partial<Pick<Delivery, 'state' | 'pairInOpenings'>>): boolean {
   const e = d.entry
   if (!e || !canWrite() || !skipEntry(e.id, true)) return false
-  // The direction's own word (N43): a return goes out of the bank.
-  const then = d.transaction ? `${d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku zostaje w budżecie zwykłą kolejnością podziału` : 'FI nie będzie go dzielić'
-  toast(`Pominięto wpis z ICTTJ: ${plnText(e.amount)} zł z ${plDate(e.date)} – ${then}.`, 'success', 8000, {
+  toast(`Pominięto wpis z ICTTJ: ${plnText(e.amount)} zł z ${plDate(e.date)} – ${skipOutcome(d)}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       if (useData.getState().fi?.settings.ictj.skipped.includes(e.id)) skipEntry(e.id, false)
