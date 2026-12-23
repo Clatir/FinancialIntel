@@ -14,7 +14,7 @@ i stos, inny wygląd.
 - **Thinking i przeglądy (D103, zmienia D96 cz. 1):** domyślnie high; xhigh dla logiki (migracje, synchronizacja, folder
   danych, telefon); **max tylko** w krokach, które zmieniają silnik pieniędzy (warstwy, dokowanie, rozliczenia z
   domownikami, zwroty, plan miesiąca) albo granicę ICTTJ – implementacja i jej przegląd, nigdy cała grupa. `/code-review`
-  według ryzyka, najwyżej dwie rundy (druga tylko na poprawkach) – szczegóły w skillu `etap`.
+  według ryzyka, najwyżej trzy rundy (D165; druga i trzecia tylko na poprawkach) – szczegóły w skillu `etap`.
 - **Bez komendy użytkownika nie zaczynaj kolejnego etapu ani grupy** (D67). W grupie etapy idą bez pauzy, jeden PR
   i jedno wydanie na grupę.
 - **Wykonawcy, grupy, jedno CI (D104, wzorzec `Clatir/RegulatedDay`, szczegóły w skillu `etap`):** sesja główna Opus ·
