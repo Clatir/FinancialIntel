@@ -739,3 +739,13 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   wspólnej (`~/.claude/CLAUDE.md`, statystyka RegulatedDay D551): najwyżej trzy rundy na PR – pierwsza na całym diffie,
   druga i trzecia tylko na diffie poprawek rundy poprzedniej; czwarta tylko, gdy trzecia znalazła critical albo high.
   Zmienia D103 część (1) w zakresie liczby rund; poziomy według ryzyka i reszta D103 bez zmian.
+- **D166** (24.12.2026, prośba użytkownika) Interaktywny raport z odpowiedziami do wyboru zawsze ma „szybkie rozwiązanie”:
+  użytkownik wybiera kierunek, zamiast rozstrzygać każde pytanie osobno. (1) Krótki wstęp: o co chodzi w raporcie i jakie
+  główne pytanie kryje się za szczegółami. (2) Kilka wyraźnie różnych nurtów wyodrębnionych z możliwych odpowiedzi; przy
+  każdym: co zyskuję, z czego rezygnuję, co się zmieni. (3) Wybór nurtu zaznacza pasujące odpowiedzi w całym raporcie; każdą
+  można potem zmienić, a ręczne odpowiedzi nie znikają bez ostrzeżenia (domyślnie zostają, różnice widać na liście).
+  (4) Przy ręcznym zaznaczaniu raport pokazuje, do którego nurtu użytkownik się zbliża. (5) Zanim wybierze nurt, zaznaczone są
+  odpowiedzi, których się po nim spodziewamy (podstawa: rejestr D, `profil-decyzji`, wcześniejsze odpowiedzi; przy każdej
+  krótki powód), a bez podstaw do zgadywania – puste. Odpowiedź przewidziana, z nurtu i ręczna wyglądają inaczej. Raport
+  działa także na telefonie. Wdrożenie dopiero, gdy użytkownik zatwierdzi wybory. Forma zwykłych pytań (kwestionariusz w
+  czacie, `profil-decyzji` rozdz. 5) bez zmian. Obowiązuje od raportu „Mniej kliknięć” (23.12.2026).

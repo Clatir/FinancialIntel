@@ -28,6 +28,10 @@ i stos, inny wygląd.
 - Po wznowieniu (limit, nowa sesja, streszczenie) najpierw przeczytaj `docs/postep.md` i kontynuuj od zapisanego miejsca.
 - Gdy specyfikacja milczy: technika – T-decyzja; zachowanie widoczne – skill `profil-decyzji` (D121; część FI:
   `.claude/profil-projektu.md`).
+- **Interaktywny raport z odpowiedziami do wyboru** zawsze ma „szybkie rozwiązanie” (D166 – przeczytaj przed budową):
+  wstęp z głównym pytaniem; kilka wyraźnie różnych nurtów (co zyskuję, z czego rezygnuję, co się zmieni); wybór nurtu
+  zaznacza cały raport, a ręczne odpowiedzi nie znikają bez ostrzeżenia; na bieżąco widać najbliższy nurt; na start
+  zaznaczone przewidywane odpowiedzi, bez podstaw – puste. Działa na telefonie; zmiany dopiero po zatwierdzeniu.
 
 ## Wspólne bramki (każdy projekt)
 - **Stop:** zmiany muszą przejść typecheck i testy powiązane; pominięcie raz: `<git-dir>/claude-stop-gate.skip`,

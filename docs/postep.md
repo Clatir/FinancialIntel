@@ -9,7 +9,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 - **Wersja:** gotowa **1.28.0** („Odpowiedzi 22.12”) na gałęzi `claude/paczka-odpowiedzi-fi` (sesja pomocnicza
   orkiestratora; PR, scalenie i wydanie – orkiestrator). 1.27.1 scalona PR #100.
-- **Następne numery:** D166, T991 (pula paczki T952–T989; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+- **Następne numery:** D167, T991 (pula paczki T952–T989; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
 - **Dalej:** PR, scalenie i wydanie 1.28.0 (orkiestrator).
 - **Czeka na użytkownika:**
