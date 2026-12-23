@@ -14,14 +14,17 @@ import { accountAmounts, amountOn, dateOn, touchesAccount } from './operations'
  */
 export const cashStartOpeningId = (accountId: string, date: string): string => derivedId(accountId, `cash-start:${accountId}:${date}`)
 
-/** Written by the proposal and still of its day (a day moved since – an opening like any other). */
-const proposed = (b: Balance): boolean => b.id === cashStartOpeningId(b.accountId, b.date)
+/**
+ * Written by the proposal and untouched since: its 0 zł, still of its day (an amount or a day changed in Ustawienia → Konta –
+ * an opening like any other; the folder stamps `updatedAt` at every save, so the stamps tell nothing).
+ */
+const proposed = (b: Balance): boolean => b.amount === 0 && b.id === cashStartOpeningId(b.accountId, b.date)
 
 /**
  * Is `b` an account's opening balance in force rather than `prev`: the later one, of one day the last edited – of one
  * moment too (two computers, a file edited by hand) the higher id, never the order the folder's files come in (W-F1, T890).
- * Of one day an opening of the proposal „saldo na start: 0 zł” loses to any other (T987): that one is the start's own –
- * typed in the wizard, come later from OneDrive – its later stamp never takes the 0 zł over it.
+ * Of one day an untouched opening of the proposal „saldo na start: 0 zł” loses to any other (T989): that one is the start's
+ * own – typed in the wizard, come later from OneDrive – its later stamp never takes the 0 zł over it.
  */
 const laterOpening = (b: Balance, prev: Balance | null | undefined): boolean => {
   if (!prev || b.date > prev.date) return true

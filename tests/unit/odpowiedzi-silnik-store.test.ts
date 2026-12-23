@@ -27,7 +27,7 @@ const fleet = await import('../../src/renderer/store/fleet')
 const { useIctj } = await import('../../src/renderer/store/ictj')
 const { useUi } = await import('../../src/renderer/store/ui')
 const { deliveriesFor } = await import('../../src/renderer/store/deliveries')
-const { notThePair } = await import('../../src/renderer/features/dock/actions')
+const { notThePair, skipDelivery, skipOutcome, splitRefusal } = await import('../../src/renderer/features/dock/actions')
 const cash = await import('../../src/renderer/features/bridge/cashStart')
 const { setPhoneCopyNow } = await import('../../src/renderer/store/copyNow')
 
@@ -226,9 +226,9 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     open({ transactions: [atm('2026-08-03', zl(500))] })
     const s = data.useData.getState()
     const txs = data.listOf(s.records.transactions)
-    // mBank without an opening at all (its start's opening not here yet): never a gap – no wizard started without it.
+    // mBank without an opening at all: a gap too (every account – D161; its start's opening on its way wins the day's tie).
     const others = data.listOf(s.records.balances).filter((b) => b.accountId !== MBANK_ACCOUNT_ID)
-    expect(cash.cashStartOfferOf(s.fi, txs, others, '2026-10-20')?.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+    expect(cash.cashStartOfferOf(s.fi, txs, others, '2026-10-20')?.gaps.map((g) => g.accountId)).toEqual([MBANK_ACCOUNT_ID, CASH_ACCOUNT_ID])
     const moved = data.listOf(s.records.balances).map((b) => ({ ...b, date: '2026-09-15' }))
     expect(cash.cashStartOfferOf(s.fi, txs, moved, '2026-10-20')).toMatchObject({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID }] })
   })
@@ -362,11 +362,31 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     expect(openings()).toEqual([CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID, OLD_BANK].sort())
   })
 
-  it('aktywne konto bankowe bez salda otwarcia (dodane po starcie albo jego saldo startu jeszcze w drodze) – nigdy w propozycji: kreator nie startował bez jego salda', () => {
+  it('aktywne konto bankowe dodane po starcie z historią sprzed startu – też w propozycji (D161); „Zostaw bez zmian” po dojściu konta spoza podglądu – nic nie zapisane', () => {
     const newBank: Account = { id: '01K9W2ACC00000000000000010', name: 'Nowe konto', kind: 'bank', importFormat: null, archived: false }
-    const toNew = transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(300), kind: 'transfer', categoryId: null, counterAccountId: newBank.id, bothSides: true, counterparty: 'Przelew' })
-    open({ transactions: [atm('2026-08-03', zl(500)), toNew], accounts: [newBank] })
-    expect(offerNow()!.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+    open({ transactions: [atm('2026-08-03', zl(500))], accounts: [newBank] })
+    const offer = offerNow()!
+    expect(offer.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+    data.addRecord('transactions', transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(300), kind: 'transfer', categoryId: null, counterAccountId: newBank.id, bothSides: true, counterparty: 'Przelew' }))
+    expect(offerNow()!.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, newBank.id])
+    expect(cash.keepCashStart(offer)).toBe(false)
+    expect(lastToast()!.text).toBe('Propozycja obejmuje teraz także konto „Nowe konto” – sprawdź skutek i zdecyduj jeszcze raz.')
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+    expect(cash.keepCashStart(offerNow()!)).toBe(true)
+    expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('kept')
+  })
+
+  it('„Pomiń wpis” przy parze w saldach otwarcia: słowa „w saldach otwarcia”, okno jej nie dzieli', () => {
+    const e = entry('2026-10-01', 118_812)
+    const t = xtb('2026-09-30', zl(1200))
+    open({ transactions: [t] })
+    expect(skipOutcome({ transaction: t, direction: 'in', state: 'before-start' })).toBe('wpływ w banku jest już w saldach otwarcia')
+    expect(skipOutcome({ transaction: t, direction: 'in', state: 'pending' })).toBe('wpływ w banku zostaje w budżecie zwykłą kolejnością podziału')
+    expect(skipDelivery({ entry: e, transaction: t, direction: 'in', state: 'before-start' })).toBe(true)
+    expect(lastToast()!.text).toContain('wpływ w banku jest już w saldach otwarcia')
+    expect(splitRefusal({ state: 'skipped', transaction: t, pairInOpenings: 'start' })).toContain('sprzed startu budżetu')
+    expect(splitRefusal({ state: 'skipped', transaction: t, pairInOpenings: 'opening' })).toContain('sprzed salda otwarcia konta')
+    expect(splitRefusal({ state: 'skipped', transaction: t })).toBeNull()
   })
 
   it('dwa konta „Gotówka” (zarchiwizowane i bieżące) – zarchiwizowane nazwane w propozycji i w podglądzie', () => {

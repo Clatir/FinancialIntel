@@ -26,7 +26,7 @@ import { plDate } from '../../lib/format'
 import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { closeDocking, useDeliveries, useDocking } from './state'
 import { dockEffectText } from './effect'
-import { dockDelivery, dockingOf, notThePair, removeExtraDockings, skipDelivery, splitRefusal, undockDelivery, walletOperation, type SplitDraft } from './actions'
+import { dockDelivery, dockingOf, notThePair, removeExtraDockings, skipDelivery, skipOutcome, splitRefusal, undockDelivery, walletOperation, type SplitDraft } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
 import { DOCK_ELSEWHERE } from './DockPanel'
 
@@ -177,7 +177,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
               }
               title={
                 d.transaction
-                  ? 'Wpis bez puli: wpływ w banku zostaje w budżecie zwykłą kolejnością podziału (bez przypominania o wpisie w ICTTJ)'
+                  ? `Wpis bez puli: ${skipOutcome(d)} (bez przypominania o wpisie w ICTTJ)`
                   : 'Te pieniądze nie trafiły do budżetu (np. wypłata na inne konto) – FI nie będzie ich dzielić'
               }
               data-testid="docking-skip"

@@ -1,7 +1,7 @@
 /**
  * „Saldo Gotówki na start: 0 zł” (D143 – WAR-2 in a budget started before 1.27.1): a one-time proposal on the Pulpit, only
- * where it applies (`cashStartGaps`: the cash or an archived account without its opening balance (the user's answer of
- * 23.12.2026) – its history before the start counted in the start's money), with the preview of what it changes
+ * where it applies (`cashStartGaps`: an account without its opening balance – the cash, an archived one, any (the user's
+ * answer of 23.12.2026, D161) – its history before the start counted in the start's money), with the preview of what it changes
  * (`cashStartEffect`) and „Cofnij”. One proposal for all those accounts, one answer (T986). Nothing is counted again by
  * itself (R7, R11 – the history from the start only on the user's word): taken – the openings of 0 zł at the start's day
  * are written ('set'); refused – nothing changes ('kept'). Either answer is the budget's (`settings.budget.cashStart` in
@@ -31,9 +31,8 @@ export interface CashStartOffer {
 
 /**
  * The day 1.27.1 came out (22.12.2026, T928): its wizard writes every account's opening (an empty field – the cash, an
- * archived account – 0 zł), so a budget started that day or later has them – WAR-2 is not there. Without the mark (started
- * before 1.28.0) it is never proposed: a gap there is only a start's opening still on its way from OneDrive, and „Ustaw
- * 0 zł” would write a second one with a later `updatedAt` – the one `laterOpening` takes, over the amount typed in the wizard.
+ * archived account – 0 zł). A budget started that day or later has all of them – WAR-2 is not there, so nothing is
+ * proposed, even without the mark (a start of 1.27.1, before 1.28.0, has none).
  */
 export const CASH_WIZARD_SINCE = '2026-12-22'
 
@@ -170,6 +169,18 @@ function answer(value: CashStartAnswer | undefined): boolean {
 }
 
 /**
+ * The proposal now has an account the shown one did not (come since – an import of an archived account's history): said,
+ * true – the answer waits for the window showing it (`what` – „ustaw” / „zdecyduj” jeszcze raz).
+ */
+function refusedUnseen(o: CashStartOffer, now: CashStartOffer, what: 'ustaw' | 'zdecyduj'): boolean {
+  const seen = new Set(o.gaps.map((g) => g.accountId))
+  const unseen = now.gaps.filter((g) => !seen.has(g.accountId))
+  if (!unseen.length) return false
+  toast(`Propozycja obejmuje teraz także ${several(unseen) ? 'konta' : 'konto'} ${namesOf(unseen)} – sprawdź skutek i ${what} jeszcze raz.`, 'info', 8000)
+  return true
+}
+
+/**
  * „Ustaw” (D143): the openings of 0 zł at the start's day for the accounts and the answer 'set' – the history counted
  * again from the start. „Cofnij” deletes the openings still as written and the answer (an opening changed since stays,
  * said). false = nothing written.
@@ -186,13 +197,7 @@ export function takeCashStart(o: CashStartOffer): boolean {
   // An account the preview did not show (come since – an import of an archived account's history): nothing written, the
   // proposal not answered for it unseen – the window shows it now, taken again („Ustaw” with it in the preview).
   const now = cashStartOfferIn(s, warsawNow().date)
-  if (!now || now.start !== o.start) return false
-  const seen = new Set(o.gaps.map((g) => g.accountId))
-  const unseen = now.gaps.filter((g) => !seen.has(g.accountId))
-  if (unseen.length) {
-    toast(`Propozycja obejmuje teraz także ${several(unseen) ? 'konta' : 'konto'} ${namesOf(unseen)} – sprawdź skutek i ustaw jeszcze raz.`, 'info', 8000)
-    return false
-  }
+  if (!now || now.start !== o.start || refusedUnseen(o, now, 'ustaw')) return false
   const openings = cashStartOpenings(now, new Date().toISOString())
   const written: Balance[] = []
   for (const b of openings) {
@@ -215,12 +220,17 @@ export function takeCashStart(o: CashStartOffer): boolean {
 
 /**
  * „Zostaw bez zmian” and the banner's „×” (D143): the answer 'kept' – the proposal never comes back; an account's opening can
- * still be set in Ustawienia → Konta. „Cofnij” brings the proposal back while the answer is still that one.
+ * still be set in Ustawienia → Konta. „Cofnij” brings the proposal back while the answer is still that one. An account the
+ * shown proposal did not have – nothing written (as „Ustaw”): never refused for it unseen.
  */
 export function keepCashStart(o: CashStartOffer): boolean {
   if (!canWrite()) return false
-  const fi = useData.getState().fi
-  if (!fi || fi.settings.budget.cashStart != null || !answer('kept')) return false
+  const s = useData.getState()
+  const fi = s.fi
+  if (!fi || fi.settings.budget.cashStart != null) return false
+  const now = cashStartOfferOf(fi, listOf(s.records.transactions), listOf(s.records.balances ?? {}), warsawNow().date)
+  if (now && refusedUnseen(o, now, 'zdecyduj')) return false
+  if (!answer('kept')) return false
   toast(`${cashStartBalance(o.gaps)} na start ${several(o.gaps) ? 'zostają puste' : 'zostaje puste'} – ta propozycja nie wróci (saldo otwarcia ustawisz w Ustawieniach → Konta).`, 'info', 8000, {
     label: 'Cofnij',
     run: () => {
