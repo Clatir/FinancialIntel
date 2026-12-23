@@ -130,6 +130,8 @@ export interface Delivery {
    * that account's opening balance ('opening') – its money is in the opening balance, never split on Portfel XTB.
    */
   walletUncounted?: 'start' | 'opening'
+  /** 'skipped' with its operation before the budget's start or its account's opening balance (B19, DOK-3): in the opening balances. */
+  pairInOpenings?: true
 }
 
 /**
@@ -398,7 +400,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   // A possible pair of nearly the amount (B22): of the bank, the nearest amount, then day; never an operation the user said
   // is not this entry's pair (D146 – `notPairOf`, before the start too): the entry looks further, the operation is an XTB
   // inflow of its own.
-  const nearOf = (e: IctjEntry): Transaction | null => {
+  const nearOf = (e: IctjEntry, only?: (t: Transaction) => boolean): Transaction | null => {
     const sign = e.kind === 'withdrawal' ? 1 : -1
     const from = addDays(e.date, -PAIR_DAYS_BEFORE)
     const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
@@ -407,6 +409,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       e,
       (t) =>
         t.kind === 'trading' &&
+        (!only || only(t)) &&
         !notPairOf(t, e) &&
         Math.sign(t.amount) === sign &&
         nearAmount(Math.abs(t.amount), e.amount) &&
@@ -451,17 +454,19 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
   // A skipped entry keeps the bank's operation left for it (N45): never an inflow „without an entry in ICTTJ” to add again –
   // the money counts in the usual order; brought back, the entry docks it with its pool. Only what no other entry took: the
   // exact pairs of all skipped entries first, then one of nearly the amount (B22 – the user's answer of 23.12.2026: „Pomiń
-  // wpis” on such a pair stops its reminder too) – never one said not to be its pair (`notPairOf`).
+  // wpis” on such a pair stops its reminder too) – never one said not to be its pair (`notPairOf`), never one with a
+  // docking (docked without an entry, its entry deleted in ICTTJ – DOK-2: its row stays, the engine counts its docking).
+  const undocked = (t: Transaction) => !dockingByTx.has(t.id)
   const skippedPair = new Map<string, Transaction>()
   for (const e of skippedEntries) {
-    const pair = exact(e, (t) => t.kind === 'trading')
+    const pair = exact(e, (t) => t.kind === 'trading' && undocked(t))
     if (!pair) continue
     free.delete(pair.id)
     skippedPair.set(e.id, pair)
   }
   for (const e of skippedEntries) {
     if (skippedPair.has(e.id)) continue
-    const near = nearOf(e)
+    const near = nearOf(e, undocked)
     if (!near) continue
     free.delete(near.id)
     skippedPair.set(e.id, near)
@@ -470,9 +475,19 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     const pair = skippedPair.get(e.id) ?? null
     // Of nearly the amount: said as the pair's row says it (the amounts differ – B22, W-H3).
     const near = !!pair && Math.abs(pair.amount) !== e.amount
+    // Its operation before the budget's start or its account's opening balance: in the opening balances (B19, DOK-3).
+    const pairInOpenings = !!pair && !counted(pair.date, pair.accountId)
     // Without its operation, dated where Portfel XTB counts nothing (DOK-3): never split there, skipped or brought back.
     const walletUncounted = pair || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
-    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null, ...(near ? { near, mismatch: near } : {}), ...(walletUncounted ? { walletUncounted } : {}) })
+    placed.set(e.id, {
+      ...base(e),
+      state: 'skipped',
+      transaction: pair,
+      docking: null,
+      ...(near ? { near, mismatch: near } : {}),
+      ...(pairInOpenings ? { pairInOpenings: true as const } : {}),
+      ...(walletUncounted ? { walletUncounted } : {})
+    })
   }
   for (const e of entries) out.push(placed.get(e.id)!)
   // Docked with an entry ICTTJ does not show now (DO sp. 13, T437) – switched off, not read, a file still syncing: the

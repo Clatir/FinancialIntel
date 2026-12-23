@@ -12,6 +12,7 @@ import { cashStartEffect } from '@shared/calc/effect'
 import { computeFleet, layersSum, type FleetInput, type FleetState } from '@shared/calc/fleet'
 import { payoff, principalOf, PAYOFF_MAX_BALANCE, PAYOFF_MAX_MONTHS, type PayoffDebt } from '@shared/calc/payoff'
 import { ratesOf, ratesShortOf, ratesShortText } from '@shared/calc/plan'
+import { cashStartOpeningId, openingOf, openingsOf } from '@shared/calc/balances'
 import { cashStartGaps } from '@shared/calc/start'
 import { mergeDuplicate, takeUserData } from '@shared/import/copies'
 import { fieldLabel, formatValue } from '@shared/merge'
@@ -21,6 +22,7 @@ import type { IctjEntry } from '@shared/ictj'
 import {
   balanceSchema,
   CASH_ACCOUNT_ID,
+  dockingSchema,
   goalSchema,
   MBANK_ACCOUNT_ID,
   monthPlanSchema,
@@ -187,6 +189,31 @@ describe('„Pomiń wpis” zatrzymuje też parę „prawie tej kwoty” (N45, B
     expect(deliveries(input({ entries: [exactly], transactions: [xtb('2026-10-12', zl(1200))], skipped: [exactly.id] }))[0]).toMatchObject({ state: 'skipped', near: false, mismatch: false })
   })
 
+  it('pominięty wpis nie bierze operacji z dokowaniem (zadokowanej bez wpisu, z wpisem usuniętym w ICTTJ – DOK-2): jej wiersz zostaje', () => {
+    const e = entry('2026-10-09', zl(1200))
+    const near = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200))
+    const docking = dockingSchema.parse({ ...base(), date: t.date, transactionId: t.id, ictjEntryId: null, pool: null, split: null })
+    for (const skipped of [e, near]) {
+      const out = deliveries(input({ entries: [skipped], transactions: [t], dockings: [docking], skipped: [skipped.id] }))
+      expect(out.find((d) => d.entry?.id === skipped.id)).toMatchObject({ state: 'skipped', transaction: null })
+      expect(out.find((d) => d.key === `tx:${t.id}`)).toMatchObject({ state: 'docked', docking: { id: docking.id } })
+    }
+    // Docked with an entry deleted in ICTTJ (read whole, past the grace): its row to dock again stays too.
+    const gone = dockingSchema.parse({ ...base(), date: t.date, transactionId: t.id, ictjEntryId: '01K9W2USN1ETYWP1S000000001', pool: 'current', split: null })
+    const out = deliveries(input({ entries: [e], transactions: [t], dockings: [gone], skipped: [e.id], entriesComplete: true, entriesReadAt: '2026-10-20T10:00:00.000Z' }))
+    expect(out.find((d) => d.entry?.id === e.id)).toMatchObject({ state: 'skipped', transaction: null })
+    expect(out.find((d) => d.key === `tx:${t.id}`)).toMatchObject({ entryGone: true })
+  })
+
+  it('para pominiętego wpisu sprzed startu – „w saldach otwarcia” (nie zwykła kolejność podziału)', () => {
+    const e = entry(START, 118_812)
+    const t = xtb('2026-09-30', zl(1200))
+    expect(deliveries(input({ entries: [e], transactions: [t], skipped: [e.id] }))[0]).toMatchObject({ state: 'skipped', near: true, transaction: { id: t.id }, pairInOpenings: true })
+    const after = entry('2026-10-09', 118_812)
+    expect(deliveries(input({ entries: [after], transactions: [xtb('2026-10-12', zl(1200))], skipped: [after.id] }))[0]).not.toHaveProperty('pairInOpenings')
+  })
+
   it('pominięte biorą najpierw pary dokładne, potem „prawie tej kwoty”; nigdy operacji innego wpisu', () => {
     // S1 (1 195 zł) and S2 (1 200 zł) skipped, one operation of 1 200 zł: S2's exact pair – S1 none.
     const s1 = entry('2026-10-08', zl(1195))
@@ -294,7 +321,7 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
   const mbank = balance(CASH_START, MBANK_ACCOUNT_ID, zl(10000))
 
   it('budżet uruchomiony bez salda Gotówki, z jej historią sprzed startu – propozycja: 900,00 zł z 2 operacji', () => {
-    expect(cashStartGaps(accounts, CASH_START, TODAY, history, [mbank])).toEqual([{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(900), count: 2 }])
+    expect(cashStartGaps(accounts, CASH_START, TODAY, history, [mbank])).toEqual([{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', label: 'Gotówka', kind: 'cash', before: zl(900), count: 2 }])
   })
 
   it('nie dotyczy: Gotówka z saldem otwarcia, bez historii sprzed startu (albo razem 0 zł), bez startu, start po dziś', () => {
@@ -308,17 +335,46 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
     expect(cashStartGaps(accounts, '2026-10-21', TODAY, history, [mbank])).toEqual([])
   })
 
-  it('każde konto bez salda otwarcia z historią sprzed startu (odpowiedź 23.12.2026) – zarchiwizowane konto bankowe też; konto z saldem albo bez historii – nie', () => {
+  it('Gotówka i zarchiwizowane konto bankowe bez salda otwarcia z historią sprzed startu (odpowiedź 23.12.2026); konto z saldem albo bez historii – nie', () => {
     const OTHER = '01K9W2ACC00000000000000009'
     const list: Account[] = accounts.map((a) => (a.id === CASH_ACCOUNT_ID ? { ...a, archived: true } : a))
     const withOther: Account[] = [...list, { id: OTHER, name: 'Stare konto', kind: 'bank', importFormat: null, archived: true }]
     const out = cashStartGaps(withOther, CASH_START, TODAY, [...history, atm('2026-09-08', zl(300), OTHER)], [mbank])
     // mBank has its opening, Portfel XTB no history: neither of them.
     expect(out).toEqual([
-      { accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(900), count: 2 },
-      { accountId: OTHER, name: 'Stare konto', kind: 'bank', before: zl(300), count: 1 }
+      { accountId: CASH_ACCOUNT_ID, name: 'Gotówka', label: 'Gotówka', kind: 'cash', before: zl(900), count: 2 },
+      { accountId: OTHER, name: 'Stare konto', label: 'Stare konto', kind: 'bank', before: zl(300), count: 1 }
     ])
     expect(cashStartGaps(withOther, CASH_START, TODAY, [atm('2026-09-08', zl(300), OTHER)], [mbank, balance('2026-09-01', OTHER, zl(50))])).toEqual([])
+  })
+
+  it('aktywne konto inne niż gotówka bez salda otwarcia – nigdy (żaden kreator nie startował bez jego salda: luka to saldo startu w drodze albo konto dodane później)', () => {
+    const NEW = '01K9W2ACC00000000000000010'
+    const withNew: Account[] = [...accounts, { id: NEW, name: 'Nowe konto', kind: 'bank', importFormat: null, archived: false }]
+    const history2 = [...history, atm('2026-09-08', zl(300), NEW)]
+    // mBank without its opening (the start's file not here yet) and an active account added later: neither.
+    expect(cashStartGaps(withNew, CASH_START, TODAY, history2, []).map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+    // Archived since: it is the wizard's empty field of an account it did not show.
+    const archived = withNew.map((a) => (a.id === NEW ? { ...a, archived: true } : a))
+    expect(cashStartGaps(archived, CASH_START, TODAY, history2, [mbank]).map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, NEW])
+  })
+
+  it('saldo z propozycji przegrywa remis dnia z każdym innym saldem otwarcia konta (saldo startu z kreatora, które przyszło później) – późniejszy stempel nie wystarcza', () => {
+    const typed = { ...balance(CASH_START, CASH_ACCOUNT_ID, zl(500)), updatedAt: '2026-10-15T10:00:00.000Z' }
+    const proposal = { ...balance(CASH_START, CASH_ACCOUNT_ID, 0), id: cashStartOpeningId(CASH_ACCOUNT_ID, CASH_START), updatedAt: '2026-12-23T09:00:00.000Z' }
+    for (const list of [[typed, proposal], [proposal, typed]]) {
+      expect(openingOf(CASH_ACCOUNT_ID, list)?.amount).toBe(zl(500))
+      expect(openingsOf(list, TODAY).get(CASH_ACCOUNT_ID)?.amount).toBe(zl(500))
+    }
+    // Alone – in force; a later day still wins over an earlier one, the proposal's too.
+    expect(openingOf(CASH_ACCOUNT_ID, [proposal])?.id).toBe(proposal.id)
+    const later = { ...proposal, id: cashStartOpeningId(CASH_ACCOUNT_ID, '2026-10-16'), date: '2026-10-16' }
+    expect(openingOf(CASH_ACCOUNT_ID, [typed, later])?.id).toBe(later.id)
+    // The engine's start: the amount typed, never the 0 zł.
+    const s0 = createDefaultSettings(AT).settings
+    const settings: Settings = { ...s0, budget: { start: CASH_START, initial: { shields: 0, hull: 0, goals: {} } } }
+    const start = computeFleet({ settings, transactions: history, balances: [mbank, proposal, typed], now: '2026-10-20T12:00:00+02:00' }).log.find((e) => e.kind === 'start')!.amount
+    expect(start).toBe(zl(10500))
   })
 
   it('podgląd: zarchiwizowane konto bankowe – pieniądze startu bez jego historii, jego saldo teraz → 0 zł – jak silnik po zapisie salda 0 zł', () => {
@@ -332,7 +388,7 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
     const transactions = [atm('2026-09-08', zl(300), OTHER)]
     const run = (balances: Balance[]) => computeFleet({ settings, transactions, balances, now: '2026-10-20T12:00:00+02:00' })
     const gaps = cashStartGaps(settings.accounts, CASH_START, TODAY, transactions, [mbank])
-    expect(gaps).toEqual([{ accountId: OTHER, name: 'Stare konto', kind: 'bank', before: zl(300), count: 1 }])
+    expect(gaps).toEqual([{ accountId: OTHER, name: 'Stare konto', label: 'Stare konto', kind: 'bank', before: zl(300), count: 1 }])
     const lines = cashStartEffect(run([mbank]), run([mbank, balance(CASH_START, OTHER, 0)]), [OTHER])
     expect(lines.find((l) => l.key === 'start')).toMatchObject({ before: zl(10300), after: zl(10000) })
     expect(lines.find((l) => l.key === `account:${OTHER}`)).toEqual({ key: `account:${OTHER}`, label: 'Stare konto – saldo teraz', before: zl(300), after: 0 })
@@ -366,6 +422,8 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
     const run = (balances: Balance[]) => computeFleet({ settings, transactions, balances, now: '2026-10-20T12:00:00+02:00' })
     const gaps = cashStartGaps(settings.accounts, CASH_START, TODAY, transactions, [mbank])
     expect(gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, OLD_CASH])
+    // The archived namesake – named so wherever the proposal speaks of it.
+    expect(gaps.map((g) => g.label)).toEqual(['Gotówka', 'Gotówka (zarchiwizowane)'])
     const lines = cashStartEffect(run([mbank]), run([mbank, ...gaps.map((g) => balance(CASH_START, g.accountId, 0))]), gaps.map((g) => g.accountId))
     const keys = lines.map((l) => l.key)
     expect(new Set(keys).size).toBe(keys.length)

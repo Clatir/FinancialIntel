@@ -1,9 +1,9 @@
 /**
- * „Saldo Gotówki na start: 0 zł” on the Pulpit (D143 – WAR-2 in a budget started before 1.27.1; every account without its
- * opening – the user's answer of 23.12.2026): one line with „×” over the panels, as the evening's line (the computer and the
- * phone – the same panels), only while it applies and is not answered (`useCashStartOffer`). „Pokaż skutek” opens what it
- * changes – the start's money, each account's balance, the layers – with „Ustaw” and „Zostaw bez zmian”; „×” is „Zostaw bez
- * zmian” (both with „Cofnij”). Writes once per tap on the phone.
+ * „Saldo Gotówki na start: 0 zł” on the Pulpit (D143 – WAR-2 in a budget started before 1.27.1; the cash or an archived
+ * account without its opening – the user's answer of 23.12.2026): one line with „×” over the panels, as the evening's line
+ * (the computer and the phone – the same panels), only while it applies and is not answered (`useCashStartOffer`). „Pokaż
+ * skutek” opens what it changes – the start's money, each account's balance, the layers – with „Ustaw” and „Zostaw bez
+ * zmian”; „×” is „Zostaw bez zmian” (both with „Cofnij”). Writes once per tap on the phone.
  */
 import { useContext, useMemo, useState } from 'react'
 import { CompactContext } from '../../components/compact'
