@@ -53,10 +53,9 @@ w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
   `.claude/rules/silnik.md` przy limicie – rozliczenia z domownikami wydzielone do `silnik-domownicy.md`.
 - **iPhone:** zmiany w kodzie web telefonu (silnik, propozycja salda Gotówki, lustro `.history`, wieczór, wykresy);
   część natywna (Capacitor) bez zmian.
-- **Testy (Linux, Node 22.24):** typecheck, `npm test` 400 plików / 3909 zielonych (3 pominięte), build, E2E komputera
-  195/197 → 2 czerwone przez D142 (`eveningTime '00:00'`) poprawione (`eveningDueNow`, 4/4 + `system.spec` 10/10 po
-  podbiciu wersji; gałąź nocna 00:00–04:59 sprawdzona tylko testami jednostkowymi), E2E telefonu 68 + 11 pominiętych,
-  `typecheck:audyt`, `test:wyrocznia` (46/46), `check-context` – zielone. Lint – w projekcie brak skryptu.
+- **Testy (Linux, Node 22.24, po D161–D162):** typecheck, `npm test` 400 plików / 3928 zielonych (3 pominięte), build,
+  pełne E2E komputera 199/199, pełne E2E telefonu 68 + 11 pominiętych, `typecheck:audyt`, `test:wyrocznia` (46/46),
+  `check-context` – zielone. Gałąź nocna wieczoru (00:00–04:59) sprawdzona tylko testami jednostkowymi. Lint – brak skryptu.
 - **Przegląd:** w3 R1 xhigh: important 3, poprawione 3; R2: important 2, poprawione 2; R3: 0 · w4 R1 xhigh: important 1,
   poprawione 1; R2: 0 · w1 R1 max: important 1, nit 3 – poprawione 3, na później 1; R2 max (w1+w2): important 3,
   pre_existing 1, nit 2 – poprawione 5, do przejrzenia 1 (D151); R3 max w1: important 1, pre_existing 1, nit 1 –
