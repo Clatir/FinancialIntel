@@ -180,3 +180,58 @@ test('Para „prawie tej kwoty” do podziału – „to nie ta para” w oknie 
     await app.close()
   }
 })
+
+// N45 + B22 (the user's answer of 23.12.2026): „Pomiń wpis” on a pair of nearly the amount keeps the operation with the
+// skipped payout – no inflow „bez wpisu w ICTTJ” with its reminder, as the button's hint says; nothing in ICTTJ's folder.
+test('„Pomiń wpis” przy parze „prawie tej kwoty” – operacja zostaje przy pominiętym wpisie, bez „bez wpisu w ICTTJ”', async () => {
+  const { month } = warsawNow()
+  const start = `${addMonths(month, -1)}-01`
+  const day = addDays(start, 5)
+  const tmp = mkdtempSync(join(tmpdir(), 'fi-dock-skip-near-'))
+  const ictj = join(tmp, 'ICTJ')
+  put(ictj, 'journal.json', { schemaVersion: 1, settings: {} })
+  put(ictj, `payouts/${day.slice(0, 4)}/${day}_${W}.json`, {
+    schemaVersion: 1,
+    id: W,
+    createdAt: `${day}T10:00:00.000Z`,
+    updatedAt: `${day}T10:00:00.000Z`,
+    kind: 'withdrawal',
+    date: day,
+    amount: 1188.12,
+    pool: 'current',
+    note: '',
+    categoryId: null,
+    goal: null
+  })
+  const ictjFiles = filesOf(ictj)
+  const dataDir = join(tmp, 'FinancialIntel')
+  seedFolder(dataDir, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start } }),
+    records: {
+      balances: [{ date: start, accountId: MBANK, kind: 'opening', amount: zl(20000) }],
+      transactions: [{ date: addDays(day, 1), accountId: MBANK, kind: 'trading', amount: zl(1200), counterparty: 'XTB S.A.' }]
+    }
+  })
+  const { app, page, errors } = await launch({ dataDir, env: { FI_ICTJ_DIR: ictj, FI_ICTJ_LAUNCH: 'dry' } })
+  try {
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    const panel = page.getByTestId('bridge-docking')
+    const rows = panel.locator('[data-testid="docking-row"]')
+    await expect(rows).toHaveCount(1)
+    await rows.first().click()
+    const dialog = page.getByTestId('docking-dialog')
+    await dialog.getByTestId('docking-skip').click()
+    await expect(dialog).toHaveCount(0)
+    // Nothing left to split: the operation is not an inflow „without an entry in ICTTJ” to add again.
+    await expect(rows).toHaveCount(0)
+    await expect(panel).not.toContainText('bez wpisu w ICTTJ')
+    await panel.getByText(/Pominięte i sprzed startu/).click()
+    const rest = panel.locator('[data-testid="docking-rest"][data-state="skipped"]')
+    await expect(rest).toContainText('wpływ w banku')
+    await expect(rest.getByTestId('docking-rest-near')).toContainText('inna kwota')
+    expect(filesOf(ictj)).toEqual(ictjFiles)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})

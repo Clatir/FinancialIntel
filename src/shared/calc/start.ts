@@ -59,10 +59,15 @@ export function startMoney(accountIds: readonly string[], typed: Readonly<Record
   return sum(accountIds.map((id) => written.get(id) ?? balanceAt(id, addDays(today, -1), transactions, balances)))
 }
 
-/** A cash account whose empty opening the start's money reads as its whole history (WAR-2 in a running budget – D143). */
+/**
+ * An account whose empty opening the start's money reads as its whole history (WAR-2 in a running budget – D143; every
+ * account, not only the cash – the user's answer of 23.12.2026).
+ */
 export interface CashStartGap {
   accountId: string
   name: string
+  /** The account's kind – the cash's own words („Gotówka”, its ATM withdrawals). */
+  kind: Account['kind']
   /** What its operations before the budget's start add to the start's money (grosze, never 0). */
   before: number
   /** How many of its operations (a transfer's side on it – one) come before the start. */
@@ -70,20 +75,20 @@ export interface CashStartGap {
 }
 
 /**
- * WAR-2 in a budget started before 1.27.1 (D143): the cash accounts (kind 'cash', an archived one too – the engine counts
- * every account) without an opening balance in force today, whose operations before the budget's start the engine adds to
- * the start's money (`computeFleet` – an account without an opening counts its whole history), e.g. the ATM withdrawals
- * the import writes as transfers to the cash (T422). The wizard read their empty field as 0 zł (T158), yet „Uruchom
- * budżet” wrote no opening then – it does since (`startOpenings`, T928). One whose history before the start adds up to
- * 0 – none (0 zł changes nothing). Empty – nothing to propose: no start set (the wizard to come writes it), a start after
- * today, every cash account with its opening.
+ * WAR-2 in a budget started before 1.27.1 (D143): the budget's accounts (every kind, an archived one too – the engine
+ * counts every account) without an opening balance in force today, whose operations before the budget's start the engine
+ * adds to the start's money (`computeFleet` – an account without an opening counts its whole history): the cash's ATM
+ * withdrawals the import writes as transfers to it (T422), an archived account's history (the wizard did not show it).
+ * The wizard read such an account as 0 zł (T158), yet „Uruchom budżet” wrote no opening then – it does since, for every
+ * account (`startOpenings`, T928). One whose history before the start adds up to 0 – none (0 zł changes nothing). Empty –
+ * nothing to propose: no start set (the wizard to come writes it), a start after today, every account with its opening.
  */
 export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | 'kind'>[], start: string | null, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): CashStartGap[] {
   if (!start || start > today) return []
   const openings = openingsOf(balances, today)
-  const cash = accounts.filter((a) => a.kind === 'cash' && !openings.has(a.id))
-  if (!cash.length) return []
-  const ids = new Set(cash.map((a) => a.id))
+  const without = accounts.filter((a) => !openings.has(a.id))
+  if (!without.length) return []
+  const ids = new Set(without.map((a) => a.id))
   const found = new Map<string, { before: number; count: number }>()
   for (const t of transactions)
     for (const [id, amount, date] of accountAmounts(t)) {
@@ -94,9 +99,9 @@ export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | '
       f.count++
       found.set(id, f)
     }
-  return cash.flatMap((a) => {
+  return without.flatMap((a) => {
     const f = found.get(a.id)
-    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, before: f.before, count: f.count }] : []
+    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, kind: a.kind, before: f.before, count: f.count }] : []
   })
 }
 

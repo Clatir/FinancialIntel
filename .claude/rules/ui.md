@@ -31,10 +31,13 @@ paths:
 - Ekrany 6a (W3, T752–T757): **Pulpit** – pas „Na dziś zostało” (`DayStrip`, `bg-tint`, liczba 32 px; `bridge-energy`, `bridge-month-today`),
   `MonthBar`, koperty jako kafle (`EnvelopeBars`: reszta z limitu, pasek 4 px bez znaczników, „+X zł ponad tempo” w `warn`),
   kolumna „Do zrobienia (N)” (panel o nazwie `Podsumowanie dnia`), Stan budżetu, Konta; tytułu i „Nowa operacja” ekran nie rysuje.
-  Nad panelami (też telefon) jednorazowa propozycja „Saldo Gotówki na start: 0 zł” (D143, `bridge/cashStart.ts`): tylko gdy
-  dotyczy (`cashStartGaps`), `settings.budget.cashStart` puste (kreator od 1.28.0 zapisuje `wizard` razem ze startem), start
-  sprzed dziś i sprzed wydania 1.27.1 (`CASH_WIZARD_SINCE`, T928), nie przy `startLeft` ani bez `writesInBackground`, na
-  telefonie z kopią z teraz (`copyIsNow`) – inaczej drugie saldo Gotówki; saldo z `derivedId` konta i startu (dwa urządzenia –
+  Nad panelami (też telefon) jednorazowa propozycja „saldo na start: 0 zł” (D143, `bridge/cashStart.ts`) dla każdego konta
+  bez salda otwarcia z historią sprzed startu (`cashStartGaps` – Gotówka, konto zarchiwizowane…; nazwy kont – `cashStartWhose`:
+  „Saldo Gotówki”, „Saldo konta „X””, „Salda kont „A” i „B””), jedna dla wszystkich, jedna odpowiedź: tylko gdy dotyczy,
+  `settings.budget.cashStart` puste (kreator od 1.28.0 zapisuje `wizard` razem ze startem), start
+  sprzed dziś i sprzed wydania 1.27.1 (`CASH_WIZARD_SINCE`, T928), nie przy `startLeft` ani bez `writesInBackground`, ani przy
+  pliku `balances/` z problemem (saldo może być w nim), na telefonie z kopią z teraz (`copyIsNow`) – inaczej drugie saldo;
+  „Ustaw 0 zł” tylko konta z podglądu; saldo z `derivedId` konta i startu (dwa urządzenia –
   jeden rekord, ewentualnie kopia synchronizacji z tą samą treścią); podgląd skutku (`cashStartEffect`), „Ustaw 0 zł” albo „×” =
   „Zostaw bez zmian”, oba z „Cofnij”; odpowiedź w `settings.budget.cashStart` (fi.json – nie wraca na żadnym urządzeniu).
   **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia

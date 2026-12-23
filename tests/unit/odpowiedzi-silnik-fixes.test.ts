@@ -164,6 +164,46 @@ describe('P3 (D146): „to nie ta para” dla pary „prawie tej kwoty” – ta
   })
 })
 
+// ------------------------------------------------------------------ N45 + B22 (odpowiedź 23.12.2026)
+
+describe('„Pomiń wpis” zatrzymuje też parę „prawie tej kwoty” (N45, B22) – operacja bez przypominania o wpisie w ICTTJ', () => {
+  it('pominięty wpis 1 188,12 zł i wpływ 1 200,00 zł – wpis zostaje z operacją, operacja nie jest „bez wpisu w ICTTJ”', () => {
+    const e = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200))
+    const out = deliveries(input({ entries: [e], transactions: [t], skipped: [e.id] }))
+    expect(out.find((d) => d.entry?.id === e.id)).toMatchObject({ state: 'skipped', transaction: { id: t.id }, near: true, mismatch: true })
+    expect(out.find((d) => d.key === `tx:${t.id}`)).toBeUndefined()
+    // Brought back: the same pair of nearly the amount to split.
+    expect(deliveries(input({ entries: [e], transactions: [t] })).find((d) => d.entry?.id === e.id)).toMatchObject({ state: 'pending', near: true, transaction: { id: t.id } })
+  })
+
+  it('„to nie ta para” przy pominiętym wpisie – operacja wraca jako wpływ bez wpisu; para dokładna pominiętego – bez „inna kwota”', () => {
+    const e = entry('2026-10-09', 118_812)
+    const t = xtb('2026-10-12', zl(1200), { notPairOf: [e.id] })
+    const out = deliveries(input({ entries: [e], transactions: [t], skipped: [e.id] }))
+    expect(out.find((d) => d.entry?.id === e.id)).toMatchObject({ state: 'skipped', transaction: null })
+    expect(out.find((d) => d.key === `tx:${t.id}`)).toMatchObject({ missingEntry: true })
+    const exactly = entry('2026-10-09', zl(1200))
+    expect(deliveries(input({ entries: [exactly], transactions: [xtb('2026-10-12', zl(1200))], skipped: [exactly.id] }))[0]).toMatchObject({ state: 'skipped', near: false, mismatch: false })
+  })
+
+  it('pominięte biorą najpierw pary dokładne, potem „prawie tej kwoty”; nigdy operacji innego wpisu', () => {
+    // S1 (1 195 zł) and S2 (1 200 zł) skipped, one operation of 1 200 zł: S2's exact pair – S1 none.
+    const s1 = entry('2026-10-08', zl(1195))
+    const s2 = entry('2026-10-09', zl(1200))
+    const t = xtb('2026-10-12', zl(1200))
+    const out = deliveries(input({ entries: [s1, s2], transactions: [t], skipped: [s1.id, s2.id] }))
+    expect(out.find((d) => d.entry?.id === s2.id)).toMatchObject({ state: 'skipped', transaction: { id: t.id }, near: false })
+    expect(out.find((d) => d.entry?.id === s1.id)).toMatchObject({ state: 'skipped', transaction: null })
+    // A pair of nearly the amount taken by an entry not skipped stays its own.
+    const open = entry('2026-10-09', 118_812)
+    const skipped = entry('2026-10-09', 118_900)
+    const both = deliveries(input({ entries: [open, skipped], transactions: [t], skipped: [skipped.id] }))
+    expect(both.find((d) => d.entry?.id === open.id)).toMatchObject({ state: 'pending', transaction: { id: t.id } })
+    expect(both.find((d) => d.entry?.id === skipped.id)).toMatchObject({ state: 'skipped', transaction: null })
+  })
+})
+
 // ------------------------------------------------------------------ P4
 
 const SEPT = '2026-09-01'
@@ -233,10 +273,10 @@ describe('P4 (D147): „Raty celów: 0,00 zł” mówi, która warstwa i ile mia
 
 // ------------------------------------------------------------------ D143 (WAR-2 in a running budget)
 
-describe('D143: pole w Synchronizacji i Historii – co ustawiło saldo Gotówki na start', () => {
-  it('nazwa pola mówi o saldzie, nie o propozycji – także przy wartości kreatora; wartości po polsku', () => {
+describe('D143: pole w Synchronizacji i Historii – co ustawiło salda kont na start', () => {
+  it('nazwa pola mówi o saldach kont, nie o propozycji – także przy wartości kreatora; wartości po polsku', () => {
     const path = ['settings', 'budget', 'cashStart']
-    expect(fieldLabel(path)).toBe('Start budżetu – saldo Gotówki na start')
+    expect(fieldLabel(path)).toBe('Start budżetu – salda kont na start')
     expect(formatValue('wizard', 80, { path })).toBe('ustawione przez kreator startu')
     expect(formatValue('set', 80, { path })).toBe('ustawione 0 zł')
     expect(formatValue('kept', 80, { path })).toBe('zostawione bez zmian')
@@ -254,7 +294,7 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
   const mbank = balance(CASH_START, MBANK_ACCOUNT_ID, zl(10000))
 
   it('budżet uruchomiony bez salda Gotówki, z jej historią sprzed startu – propozycja: 900,00 zł z 2 operacji', () => {
-    expect(cashStartGaps(accounts, CASH_START, TODAY, history, [mbank])).toEqual([{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: zl(900), count: 2 }])
+    expect(cashStartGaps(accounts, CASH_START, TODAY, history, [mbank])).toEqual([{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(900), count: 2 }])
   })
 
   it('nie dotyczy: Gotówka z saldem otwarcia, bez historii sprzed startu (albo razem 0 zł), bez startu, start po dziś', () => {
@@ -268,12 +308,34 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – tylko gdy dotyczy, z po
     expect(cashStartGaps(accounts, '2026-10-21', TODAY, history, [mbank])).toEqual([])
   })
 
-  it('konto gotówkowe zarchiwizowane też (silnik liczy każde konto); konto innego rodzaju bez salda – nie', () => {
+  it('każde konto bez salda otwarcia z historią sprzed startu (odpowiedź 23.12.2026) – zarchiwizowane konto bankowe też; konto z saldem albo bez historii – nie', () => {
     const OTHER = '01K9W2ACC00000000000000009'
     const list: Account[] = accounts.map((a) => (a.id === CASH_ACCOUNT_ID ? { ...a, archived: true } : a))
     const withOther: Account[] = [...list, { id: OTHER, name: 'Stare konto', kind: 'bank', importFormat: null, archived: true }]
     const out = cashStartGaps(withOther, CASH_START, TODAY, [...history, atm('2026-09-08', zl(300), OTHER)], [mbank])
-    expect(out.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+    // mBank has its opening, Portfel XTB no history: neither of them.
+    expect(out).toEqual([
+      { accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(900), count: 2 },
+      { accountId: OTHER, name: 'Stare konto', kind: 'bank', before: zl(300), count: 1 }
+    ])
+    expect(cashStartGaps(withOther, CASH_START, TODAY, [atm('2026-09-08', zl(300), OTHER)], [mbank, balance('2026-09-01', OTHER, zl(50))])).toEqual([])
+  })
+
+  it('podgląd: zarchiwizowane konto bankowe – pieniądze startu bez jego historii, jego saldo teraz → 0 zł – jak silnik po zapisie salda 0 zł', () => {
+    const OTHER = '01K9W2ACC00000000000000009'
+    const s0 = createDefaultSettings(AT).settings
+    const settings: Settings = {
+      ...s0,
+      accounts: [...s0.accounts, { id: OTHER, name: 'Stare konto', kind: 'bank', importFormat: null, archived: true }],
+      budget: { start: CASH_START, initial: { shields: 0, hull: 0, goals: {} } }
+    }
+    const transactions = [atm('2026-09-08', zl(300), OTHER)]
+    const run = (balances: Balance[]) => computeFleet({ settings, transactions, balances, now: '2026-10-20T12:00:00+02:00' })
+    const gaps = cashStartGaps(settings.accounts, CASH_START, TODAY, transactions, [mbank])
+    expect(gaps).toEqual([{ accountId: OTHER, name: 'Stare konto', kind: 'bank', before: zl(300), count: 1 }])
+    const lines = cashStartEffect(run([mbank]), run([mbank, balance(CASH_START, OTHER, 0)]), [OTHER])
+    expect(lines.find((l) => l.key === 'start')).toMatchObject({ before: zl(10300), after: zl(10000) })
+    expect(lines.find((l) => l.key === `account:${OTHER}`)).toEqual({ key: `account:${OTHER}`, label: 'Stare konto – saldo teraz', before: zl(300), after: 0 })
   })
 
   it('podgląd skutku: pieniądze startu 10 900 → 10 000 zł, Gotówka 900 → 0 zł, bufor płynności o 900 zł mniej – jak silnik po zapisie salda 0 zł', () => {

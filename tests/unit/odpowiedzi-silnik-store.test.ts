@@ -7,7 +7,7 @@ import type { Snapshot } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { EMPTY_ICTJ, type IctjEntry, type IctjSnapshot } from '@shared/ictj'
 import { COLLECTIONS } from '@shared/paths'
-import { balanceSchema, CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Transaction } from '@shared/schema'
+import { balanceSchema, CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Account, type Transaction } from '@shared/schema'
 
 const api = {
   saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
@@ -37,10 +37,14 @@ let seq = 0
 const nextId = () => `01K9W2S00000000000000000${String(++seq).padStart(2, '0')}`
 const base = () => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT })
 const START = '2026-10-01'
+/** An archived bank account the wizard before 1.27.1 did not show – no opening of its own. */
+const OLD_BANK = '01K9W2ACC00000000000000009'
+const oldBank: Account = { id: OLD_BANK, name: 'Stare konto', kind: 'bank', importFormat: null, archived: true }
 
 type Records = Snapshot['records']
-function open(o: { transactions?: Transaction[]; cashOpening?: boolean; start?: string; cashStart?: string } = {}): void {
-  const fi = createDefaultSettings(AT)
+function open(o: { transactions?: Transaction[]; cashOpening?: boolean; start?: string; cashStart?: string; accounts?: Account[] } = {}): void {
+  const defaults = createDefaultSettings(AT)
+  const fi = { ...defaults, settings: { ...defaults.settings, accounts: [...defaults.settings.accounts, ...(o.accounts ?? [])] } }
   const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Records
   const at = <T extends { id: string }>(dir: string, record: T) => ({ record, relPath: `${dir}/${record.id}.json`, readOnly: false })
   records.balances = [at('balances', balanceSchema.parse({ ...base(), date: START, accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(10000) }))]
@@ -134,7 +138,7 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
   it('propozycja tylko, gdy dotyczy: z historią Gotówki sprzed startu – tak; z saldem Gotówki – nie', () => {
     open({ transactions: [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))] })
     const offer = offerNow()!
-    expect(offer).toEqual({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: zl(900), count: 2 }] })
+    expect(offer).toEqual({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(900), count: 2 }] })
     expect(cash.cashStartLabel(offer.gaps)).toBe('Saldo Gotówki na start: 0 zł')
     expect(cash.cashStartText(offer)).toBe('Gotówka nie ma salda na start – do pieniędzy startu (01.10.2026) liczy się jej historia sprzed startu: +900,00 zł.')
     open({ transactions: [atm('2026-08-03', zl(500))], cashOpening: true })
@@ -222,8 +226,9 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     open({ transactions: [atm('2026-08-03', zl(500))] })
     const s = data.useData.getState()
     const txs = data.listOf(s.records.transactions)
+    // mBank without an opening at all: its own history before the start a gap too (every account – 23.12.2026).
     const others = data.listOf(s.records.balances).filter((b) => b.accountId !== MBANK_ACCOUNT_ID)
-    expect(cash.cashStartOfferOf(s.fi, txs, others, '2026-10-20')).toMatchObject({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID }] })
+    expect(cash.cashStartOfferOf(s.fi, txs, others, '2026-10-20')?.gaps.map((g) => g.accountId)).toEqual([MBANK_ACCOUNT_ID, CASH_ACCOUNT_ID])
     const moved = data.listOf(s.records.balances).map((b) => ({ ...b, date: '2026-09-15' }))
     expect(cash.cashStartOfferOf(s.fi, txs, moved, '2026-10-20')).toMatchObject({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID }] })
   })
@@ -234,11 +239,11 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     expect(cashOpening()).toBeUndefined()
     expect(offerNow()).toBeNull()
     expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).toBeNull()
-    expect(cash.takeCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: zl(500), count: 1 }] })).toBe(false)
+    expect(cash.takeCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(500), count: 1 }] })).toBe(false)
     expect(cashOpening()).toBeUndefined()
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('wizard')
     // „×” of a proposal shown before the mark came: the mark stays.
-    expect(cash.keepCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: zl(500), count: 1 }] })).toBe(false)
+    expect(cash.keepCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(500), count: 1 }] })).toBe(false)
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('wizard')
   })
 
@@ -295,22 +300,83 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     data.useData.setState((s) => ({ records: { ...s.records, balances: { ...s.records.balances, [theirs.id]: { record: theirs, relPath: 'x.json', readOnly: false } } } }))
     expect(data.listOf(data.useData.getState().records.balances).filter((b) => b.accountId === CASH_ACCOUNT_ID)).toHaveLength(1)
     // Each account its own id – also two of the fixed accounts, whose ids share their time.
-    const two = cash.cashStartOpenings({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', before: 1, count: 1 }, { accountId: MBANK_ACCOUNT_ID, name: 'Gotówka 2', before: 1, count: 1 }] }, AT)
+    const two = cash.cashStartOpenings({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: 1, count: 1 }, { accountId: MBANK_ACCOUNT_ID, name: 'mBank', kind: 'bank', before: 1, count: 1 }] }, AT)
     expect(new Set(two.map((b) => b.id)).size).toBe(2)
     expect(cash.cashStartOpenings(offer, AT)[0]!.id).toBe(mine.id)
   })
-  it('nazwy w propozycji – faktyczne konto: „Gotówka”, konto o innej nazwie, kilka kont', () => {
-    const gap = (accountId: string, name: string) => ({ accountId, name, before: zl(100), count: 1 })
+  it('każde konto bez salda (odpowiedź 23.12.2026): Gotówka i zarchiwizowane konto bankowe – jedna propozycja, podgląd obu, „Ustaw 0 zł” oba salda, „Cofnij” oba', () => {
+    const toOld = transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(300), kind: 'transfer', categoryId: null, counterAccountId: OLD_BANK, bothSides: true, counterparty: 'Przelew na stare konto' })
+    open({ transactions: [atm('2026-08-03', zl(500)), toOld], accounts: [oldBank] })
+    const offer = offerNow()!
+    expect(offer.gaps.map((g) => [g.accountId, g.kind, g.before])).toEqual([
+      [CASH_ACCOUNT_ID, 'cash', zl(500)],
+      [OLD_BANK, 'bank', zl(300)]
+    ])
+    expect(cash.cashStartLabel(offer.gaps)).toBe('Salda kont „Gotówka” i „Stare konto” na start: 0 zł')
+    const lines = cash.cashStartPreview(offer)!
+    expect(lines.find((l) => l.key === 'start')).toMatchObject({ before: zl(10800), after: zl(10000) })
+    expect(lines.find((l) => l.key === `account:${OLD_BANK}`)).toMatchObject({ label: 'Stare konto – saldo teraz', before: zl(300), after: 0 })
+    expect(cash.takeCashStart(offer)).toBe(true)
+    const openings = () => data.listOf(data.useData.getState().records.balances).filter((b) => b.kind === 'opening' && b.accountId !== MBANK_ACCOUNT_ID)
+    expect(openings().map((b) => [b.accountId, b.date, b.amount]).sort()).toEqual([
+      [CASH_ACCOUNT_ID, START, 0],
+      [OLD_BANK, START, 0]
+    ].sort())
+    expect(startMoney()).toBe(zl(10000))
+    expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('set')
+    undo()
+    expect(openings()).toEqual([])
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+    expect(startMoney()).toBe(zl(10800))
+  })
+
+  it('plik salda w folderze nieczytelny (np. tylko w chmurze) – bez propozycji, „Ustaw 0 zł” odmawia: saldo otwarcia konta może być w nim', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))] })
+    const offer = offerNow()!
+    data.useData.setState({ problems: [{ relPath: 'balances/2026/2026-10-01_01K9W2SXXXXXXXXXXXXXXXXXXX.json', kind: 'corrupt', message: 'nie da się odczytać', unreadable: true }] })
+    expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).toBeNull()
+    expect(cash.takeCashStart(offer)).toBe(false)
+    expect(lastToast()!.text).toContain('plik salda otwarcia w folderze jest teraz nieczytelny')
+    expect(cashOpening()).toBeUndefined()
+    // A file whose name is no record's – read by no device: no opening in it.
+    data.useData.setState({ problems: [{ relPath: 'balances/notatka.json', kind: 'unknown-file', message: 'Nieznany plik JSON' }] })
+    expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).not.toBeNull()
+    data.useData.setState({ problems: [{ relPath: 'transactions/2026/x.json', kind: 'corrupt', message: 'nie da się odczytać' }] })
+    expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).not.toBeNull()
+  })
+
+  it('konto, które doszło po pokazaniu propozycji (np. import historii zarchiwizowanego konta) – „Ustaw 0 zł” go nie ustawia bez podglądu', () => {
+    open({ transactions: [atm('2026-08-03', zl(500))], accounts: [oldBank] })
+    const offer = offerNow()!
+    expect(offer.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+    data.addRecord('transactions', transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(300), kind: 'transfer', categoryId: null, counterAccountId: OLD_BANK, bothSides: true, counterparty: 'Przelew' }))
+    expect(offerNow()!.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, OLD_BANK])
+    expect(cash.takeCashStart(offer)).toBe(true)
+    expect(data.listOf(data.useData.getState().records.balances).filter((b) => b.kind === 'opening').map((b) => b.accountId).sort()).toEqual([CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID].sort())
+    expect(lastToast()!.text).toContain('Saldo Gotówki na start: 0 zł – ustawione')
+  })
+
+  it('nazwy w propozycji – faktyczne konto: „Gotówka”, konto o innej nazwie, konto bankowe, kilka kont po nazwach', () => {
+    const gap = (accountId: string, name: string, kind: Account['kind'] = 'cash') => ({ accountId, name, kind, before: zl(100), count: 1 })
     const own = [gap(CASH_ACCOUNT_ID, 'Portfel')]
-    const two = [gap(CASH_ACCOUNT_ID, 'Gotówka'), gap('01K9W2ACC00000000000000007', 'Gotówka')]
+    const bank = [gap(OLD_BANK, 'Stare konto', 'bank')]
+    const two = [gap(CASH_ACCOUNT_ID, 'Gotówka'), gap(OLD_BANK, 'Stare konto', 'bank')]
+    const three = [...two, gap('01K9W2ACC00000000000000007', 'Skarbonka')]
     expect(cash.cashStartLabel(own)).toBe('Saldo konta „Portfel” na start: 0 zł')
-    expect(cash.cashStartLabel(two)).toBe('Salda kont gotówkowych na start: 0 zł')
+    expect(cash.cashStartLabel(bank)).toBe('Saldo konta „Stare konto” na start: 0 zł')
+    // A bank account named as the cash is no „Gotówka” of the budget.
+    expect(cash.cashStartLabel([gap(OLD_BANK, 'Gotówka', 'bank')])).toBe('Saldo konta „Gotówka” na start: 0 zł')
+    expect(cash.cashStartLabel(two)).toBe('Salda kont „Gotówka” i „Stare konto” na start: 0 zł')
+    expect(cash.cashStartLabel(three)).toBe('Salda kont „Gotówka”, „Stare konto” i „Skarbonka” na start: 0 zł')
     expect(cash.cashStartText({ start: START, gaps: own })).toBe('Konto „Portfel” nie ma salda na start – do pieniędzy startu (01.10.2026) liczy się jego historia sprzed startu: +100,00 zł.')
-    expect(cash.cashStartText({ start: START, gaps: two })).toContain('Konta gotówkowe nie mają salda na start')
-    expect(cash.cashStartText({ start: START, gaps: two })).toContain('liczy się ich historia')
-    expect(cash.cashStartWithout(two)).toBe('bez zapisanych sald kont gotówkowych')
+    expect(cash.cashStartText({ start: START, gaps: bank })).toBe('Konto „Stare konto” nie ma salda na start – do pieniędzy startu (01.10.2026) liczy się jego historia sprzed startu: +100,00 zł.')
+    expect(cash.cashStartText({ start: START, gaps: two })).toBe('Konta „Gotówka” i „Stare konto” nie mają salda na start – do pieniędzy startu (01.10.2026) liczy się ich historia sprzed startu: +200,00 zł.')
+    expect(cash.cashStartWithout(two)).toBe('bez zapisanych sald kont „Gotówka” i „Stare konto”')
     expect(cash.cashStartWithout(own)).toBe('bez zapisanego salda konta „Portfel”')
     expect(cash.cashStartWithout([gap(CASH_ACCOUNT_ID, 'Gotówka')])).toBe('bez zapisanego salda Gotówki')
+    // The ATM withdrawals as the example only with a cash account among them.
+    expect(cash.cashStartHasCash(two)).toBe(true)
+    expect(cash.cashStartHasCash(bank)).toBe(false)
     open({ transactions: [atm('2026-08-03', zl(500))] })
     expect(cash.keepCashStart({ start: START, gaps: own })).toBe(true)
     expect(lastToast()!.text).toContain('Saldo konta „Portfel” na start zostaje puste')
