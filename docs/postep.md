@@ -9,7 +9,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 - **Wersja:** gotowa **1.28.0** („Odpowiedzi 22.12”) na gałęzi `claude/paczka-odpowiedzi-fi` (sesja pomocnicza
   orkiestratora; PR, scalenie i wydanie – orkiestrator). 1.27.1 scalona PR #100.
-- **Następne numery:** D165, T989 (pula paczki T952–T988; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+- **Następne numery:** D165, T990 (pula paczki T952–T989; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
 - **Dalej:** PR, scalenie i wydanie 1.28.0 (orkiestrator).
 - **Czeka na użytkownika:**
@@ -46,7 +46,8 @@ Miejsca styku: w3 (`notify.ts`) i w5 (Ustawienia → Powiadomienia); w4 i w5 (`s
 w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
 
 ### Wpis 1.28.0
-- **Zakres:** wszystko z D138–D149 zrobione: DOM-1…5 i P1 (w1), P2, P3, P4, D143 (w2), IMR-1…3, IMP-1, IMP-2, TEL-1,
+- **Zakres:** wszystko z D138–D149 i odpowiedzi 23.12 (D161 – propozycja salda na start dla każdego konta, D162 –
+  „Pomiń wpis” zatrzymuje parę „prawie tej kwoty”; T985–T989) zrobione: DOM-1…5 i P1 (w1), P2, P3, P4, D143 (w2), IMR-1…3, IMP-1, IMP-2, TEL-1,
   POW-1 (w3), synchronizacja D148 (w4), odbiór maszynowy D149 (w5). Testy z `tests/audyt/[A-Z]*` przeniesione jako zwykłe
   `it` (audyt bez obszarów). Decyzje według profilu D151–D160 („Do przejrzenia”; D151, D154 – jawna odpowiedź), T952–T984.
   `.claude/rules/silnik.md` przy limicie – rozliczenia z domownikami wydzielone do `silnik-domownicy.md`.
@@ -63,7 +64,10 @@ w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
   w5 R1 high: important 4, poprawione 4; R2: important 2, poprawione 2; R3: important 1, poprawione (sesja główna, z testem).
   Poprawki po R3 bez 4. rundy – z testami.
 - **Czas:** ok. 4,5 h (wykonawcy równolegle; najdłużej w1 i w2 – ok. 55 min + trzy rundy poprawek).
-- **Uwagi na później:** „Spłać” na jawnej zaliczce w przelewie wskazującym saldo innej osoby – pieniądze czekają
+- **Przegląd D161–D162 (w2b):** R1 max: important 2, nit 5 – poprawione 5 (2 nit to CHANGELOG i rejestr – sesja główna); R2 max:
+  important 4, pre_existing 3, nit 2 – poprawione 9; R3 max: important 2, pre_existing 2, nit 3 – poprawione 6, na później 1.
+- **Uwagi na później:** zachłanne parowanie pominiętych wpisów z wolnymi operacjami (bez ścieżki powiększającej, jak DOK-1);
+  „Spłać” na jawnej zaliczce w przelewie wskazującym saldo innej osoby – pieniądze czekają
   (dopasowanie po osobie jak `moreSureCovers`); `freeAdvance` w `repayments.ts:356` zawyża dostępne pieniądze operacji
   z rezerwacją i czekającymi pieniędzmi (pre_existing); wyrocznia `tests/audyt/wyrocznia/lib/silnik.mjs` nie zna D138,
   D144; TEL-1 – plik usunięcia, którego OneDrive nie oddał, nieznany telefonowi do ponowienia; panel < 1200 px przy

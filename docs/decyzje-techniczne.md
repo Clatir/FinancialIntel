@@ -937,14 +937,18 @@ Każda poprawka przywraca zachowanie ze specyfikacji albo decyzji (klasa a, D121
 - **T983** (D149) Jedna reguła `accent-color: var(--color-accent)` na `:root` (komputer i telefon).
 - **T984** (D149) E2E w Operacjach klikają wiersz w dacie (`ROW_DATE`) i zamykają panel (`closeDetails`) przed tym, co
   leży pod nim.
-- **T985** (D161) `cashStartGaps` – konta gotówki i zarchiwizowane (aktywnych kont innych niż gotówka kreator sprzed 1.27.1
-  bez salda nie uruchamiał) bez salda otwarcia w mocy, z niezerową sumą operacji sprzed startu (`movedBeforeStart`);
-  teksty po nazwach kont; granica `CASH_WIZARD_SINCE` (22.12.2026) dla wszystkich kont – kreator 1.27.1 zapisywał saldo
-  każdemu kontu.
+- **T985** (D161) `cashStartGaps` – każde konto (każdy rodzaj, także zarchiwizowane) bez salda otwarcia w mocy, z niezerową
+  sumą operacji sprzed startu (`movedBeforeStart`); luka niesie `kind` i `label` („(zarchiwizowane)” przy nazwie innego
+  konta); teksty po nazwach kont; granica `CASH_WIZARD_SINCE` (22.12.2026) – budżety od 1.27.1 mają salda wszystkich kont.
 - **T986** (D161) Jedna propozycja i jedna odpowiedź `settings.budget.cashStart` dla wszystkich kont (zbiorcza zmiana
-  z podglądem każdego konta – R2 / FI-5); konto spoza podglądu nie zamyka propozycji.
+  z podglądem każdego konta – R2 / FI-5); konto spoza podglądu – „Ustaw 0 zł” i „Zostaw bez zmian” odmawiają
+  (`refusedUnseen`), nic nie zapisują.
 - **T987** (D161) Propozycja wstrzymana, gdy plik w `balances/` ma problem (poza `unknown-file`); „Ustaw 0 zł” zapisuje
   tylko konta z podglądu.
-- **T988** (D162) `deliveries`: pominięty wpis (N45) bierze operację po parach – najpierw dokładne wszystkich pominiętych,
-  potem „prawie tej kwoty” (`nearOf`, bez `notPairOf`, bez operacji z dokowaniem); operacja nie jest dostawą `tx:`
-  z `missingEntry`; silnik bez zmian (pominięta para nie jest parą do zadokowania).
+- **T988** (D162) `deliveries`: pominięty wpis (N45) – najpierw pary dokładne wszystkich pominiętych, potem „prawie tej
+  kwoty” (`nearOf`, bez `notPairOf`); operacji z dokowaniem nie bierze, tylko rozpoznaje (wiersz `tx:` z `missingEntry:
+  false`; wiersz pominiętego ma `pairDocked` – `splitRefusal` odmawia podziału na Portfelu XTB); `pairInOpenings` ('start' / 'opening'); `undockedFits` bez pominiętych (łaska
+  ICT-1); silnik bez zmian.
+- **T989** (D161) Nietknięte saldo z propozycji (id `cashStartOpeningId(konto, dzień)`, kwota 0 zł) przegrywa w
+  `laterOpening` z każdym innym saldem otwarcia konta niezależnie od dnia – saldo startu albo B8, które przyszło później
+  z OneDrive, zawsze wygrywa; saldo z propozycji poprawione w Ustawieniach liczy się jak każde inne.
