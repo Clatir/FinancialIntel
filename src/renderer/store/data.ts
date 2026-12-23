@@ -9,6 +9,7 @@ import { changedPaths, decideRemote, decideRemoteRemoval, isoMs, newerChoice, ne
 import { api, errorMessage, isNewerFileError } from '../lib/api'
 import { setRemoteDialog, useRemote, type PendingRemote } from './remote'
 import { clearGuards, guardsWaiting } from './guard'
+import { askDiscardUnsaved } from './discardAsk'
 import { commitActiveField, toast } from './ui'
 
 type EntryMap<C extends Collection> = Record<string, RecordEntry<RecordTypes[C]>>
@@ -98,6 +99,18 @@ const firstDirtyAt = new Map<string, number>()
 const retryDelay = new Map<string, number>()
 /** Keys whose last save attempt failed, with the error message. */
 const failed = new Map<string, string>()
+/**
+ * Writes held while the user leaves a folder gone for good (D148, `switchFolder`): a retry of its changes never reaches
+ * the main process on the way to the other folder. The changes stay in memory – a cancelled or failed open writes them
+ * again (`unpauseSaves`), the other folder's snapshot drops them and ends the hold.
+ */
+let savesPaused = false
+/**
+ * Which snapshot the window shows (D148, przegląd R1): counted up by every `applySnapshot`. A write's answer sent under an
+ * earlier one is the previous folder's – dropped, never taken into this one's records or settings: a write hanging on a
+ * network share past main's drain of the old folder answers after the other folder opened, with a record of the same id.
+ */
+let snapshotGen = 0
 /**
  * Keys this version cannot write (B67): a newer version of the app wrote the record's file. No retry loop – the change
  * stays in memory with its message; another edit or „ponów” tries once more.
@@ -281,6 +294,13 @@ function newestRemote(snapshot: Snapshot): DataState['lastRemote'] {
 }
 
 export function applySnapshot(snapshot: Snapshot): void {
+  // Another folder shown (D148): the changes given up with the one before went with it – its writes held no longer, and
+  // the answers of its writes still on their way are not this folder's (`snapshotGen`): nothing waits for them here.
+  savesPaused = false
+  snapshotGen++
+  inFlight.clear()
+  sending.clear()
+  decidedMidSave.clear()
   for (const t of timers.values()) clearTimeout(t)
   timers.clear()
   dirty.clear()
@@ -726,6 +746,8 @@ function saveBatch(c: Collection, ids: readonly string[]): void {
 }
 
 async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void> {
+  // Leaving a folder gone for good (D148): nothing of it is sent – `unpauseSaves` writes it again if the switch fails.
+  if (savesPaused) return
   const s = get()
   const waiting = new Set(useRemote.getState().pending.map((p) => p.key))
   // Gone from memory meanwhile with its key still unsaved: nothing to write – forgotten, as one save does (`runSave`).
@@ -746,9 +768,16 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
   if (!sent.length) return
   bumpPending(1)
   let savedAt: string | null = null
+  // Another folder shown before the answer (D148): the previous folder's answer – nothing of it is taken.
+  const gen = snapshotGen
+  let stale = false
   for (const x of sent) sending.add(x.key)
   try {
     const results = await api.saveRecords(c, sent.map((x) => x.record))
+    if (gen !== snapshotGen) {
+      stale = true
+      return
+    }
     for (const x of sent) sending.delete(x.key)
     const byId = new Map(results.map((r) => [r.id, r]))
     const saved: Saved[] = []
@@ -772,6 +801,10 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
     const keys = new Set(saved.map((x) => x.key))
     if (useRemote.getState().pending.some((p) => keys.has(p.key))) useRemote.setState((r) => ({ pending: r.pending.map((p) => (keys.has(p.key) ? { ...p, savedAfter: true } : p)) }))
   } catch (e) {
+    if (gen !== snapshotGen) {
+      stale = true
+      return
+    }
     // The whole call failed (the folder gone) or its answer could not be taken: what is still unsaved is retried on its own.
     const message = errorMessage(e)
     for (const x of sent) {
@@ -780,11 +813,14 @@ async function runSaveMany(c: Collection, ids: readonly string[]): Promise<void>
       if (dirty.has(x.key)) saveFailed(c, x.id, x.key, message, isNewerFileError(e))
     }
   } finally {
-    bumpPending(-1, savedAt ? { lastSavedAt: savedAt, error: saveError() } : { error: saveError() })
+    // The other folder's count of writes started at 0 (`applySnapshot`): this one is not in it.
+    if (!stale) bumpPending(-1, savedAt ? { lastSavedAt: savedAt, error: saveError() } : { error: saveError() })
   }
 }
 
 async function runSave(key: string): Promise<void> {
+  // Leaving a folder gone for good (D148): nothing of it is sent – `unpauseSaves` writes it again if the switch fails.
+  if (savesPaused) return
   const target = dirty.get(key)
   if (!target) return
   // Waiting for a decision about a change from another computer: writing now would overwrite it.
@@ -797,10 +833,13 @@ async function runSave(key: string): Promise<void> {
   }
   bumpPending(1)
   sending.add(key)
+  // Another folder shown before the answer (D148): the previous folder's answer – nothing of it is taken.
+  const gen = snapshotGen
   try {
     if (target.collection === 'fi') {
       const fi = get().fi as SettingsFile
       const saved = await api.saveSettings(fi)
+      if (gen !== snapshotGen) return
       sending.delete(key)
       if ((versions.get(key) ?? 0) === version) {
         dirty.delete(key)
@@ -813,6 +852,7 @@ async function runSave(key: string): Promise<void> {
       const c = target.collection
       const current = mapOf(get(), c)[target.id] as RecordEntry<RecordTypes[Collection]>
       const entry = await api.saveRecord(c, current.record)
+      if (gen !== snapshotGen) return
       sending.delete(key)
       applySaved(c, [{ id: target.id, key, version, entry }])
     }
@@ -824,6 +864,7 @@ async function runSave(key: string): Promise<void> {
     if (pendingFor(key)) useRemote.setState((r) => ({ pending: r.pending.map((p) => (p.key === key ? { ...p, savedAfter: true } : p)) }))
     followDecision(target.collection, target.id, key, true)
   } catch (e) {
+    if (gen !== snapshotGen) return
     sending.delete(key)
     followDecision(target.collection, target.id, key, false)
     saveFailed(target.collection, target.id, key, errorMessage(e), isNewerFileError(e))
@@ -894,6 +935,21 @@ function resumeSaves(): void {
   }
   if (settings) void enqueue(FI_KEY)
   for (const [c, ids] of byCollection) saveBatch(c, ids)
+}
+
+// adapted from ICTTJ src/renderer/store/journal.ts @ 29f53ae (pauseSaves, resumeSaves)
+/** Leaving a folder gone for good (D148): its writes held – `savesPaused`. */
+function pauseSaves(): void {
+  savesPaused = true
+  for (const t of timers.values()) clearTimeout(t)
+  timers.clear()
+}
+
+/** The switch did not happen (D148): every change held is written now, as when the folder comes back (`resumeSaves`). */
+function unpauseSaves(): void {
+  if (!savesPaused) return
+  savesPaused = false
+  resumeSaves()
 }
 
 function scheduleSave(collection: Collection | 'fi', id: string, delay = saveDelay()): void {
@@ -1131,7 +1187,8 @@ export function holdFolder(why: string): (() => void) | null {
  * Another folder from Settings (B31): this one's changes are written first, then – while the other one opens – nothing
  * is edited or written: a change never lands in the other folder, nor gets lost when this one closes. A failed or
  * stopped open leaves this folder as it was. `unsaved` = why there is no switch: this folder's changes could not be
- * written, or work bound to it is on its way (an import – T635).
+ * written, or work bound to it is on its way (an import – T635). This folder gone for good with changes no write can
+ * save (D148): asked first – „Anuluj” is a cancelled switch, „Otwórz mimo to” opens the other one, these writes held.
  */
 export async function switchFolder(open: () => Promise<OpenFolderResult>): Promise<OpenFolderResult | { unsaved: string }> {
   // An import being written (I2-1, T635): its records, rules and batch are this folder's – it ends here first; the
@@ -1145,20 +1202,71 @@ export async function switchFolder(open: () => Promise<OpenFolderResult>): Promi
       await flushSaves()
       // Decisions about another computer's changes, or a failed write: no switch, said why (B108). Changes this version
       // can never write (B67) stay behind – they would not reach the disk here either.
-      const hold = unsavedHold('zmiana folderu')
+      let hold = unsavedHold('zmiana folderu')
+      let paused = false
+      if (hold && onlyFailedWrites()) {
+        if (await folderGoneNow()) {
+          // The user decides (D148); „Anuluj” leaves everything as it was before the click, without a word.
+          if (!(await askDiscardUnsaved(lostCount()))) return { ok: false, reason: 'cancelled', message: '' }
+          // The changes given up never reach the other folder through a late retry.
+          pauseSaves()
+          paused = true
+          hold = null
+        } else {
+          // The folder there (back just now): one more try, then the refusal as before.
+          await flushSaves()
+          hold = unsavedHold('zmiana folderu')
+        }
+      }
       if (hold) return { unsaved: hold }
       set({ switching: true })
+      let opened = false
       try {
         const res = await open()
-        if (res.ok) applySnapshot(res.snapshot)
+        if (res.ok) {
+          applySnapshot(res.snapshot)
+          opened = true
+        }
         return res
       } finally {
         set({ switching: false })
+        // Not opened (cancelled, failed, thrown): the changes stay in memory as before the click and are written again.
+        if (paused && !opened) unpauseSaves()
       }
     })
   } finally {
     switchesOn--
   }
+}
+
+/**
+ * Only failed writes hold the switch (D148): no edit waiting for „Zmień mimo to”, no decision about another computer's
+ * changes – those stay refusals (their questions are open).
+ */
+function onlyFailedWrites(): boolean {
+  const r = unsavedReport()
+  return !r.asks && !r.waiting && r.error != null
+}
+
+/**
+ * The folder gone now (D148, ICTTJ 1.38.0): main looks at it at once – it notices a folder gone or back only every few
+ * seconds or by its watcher. A look that fails or knows nothing (no folder, another one opened) – the window's last status.
+ */
+async function folderGoneNow(): Promise<boolean> {
+  try {
+    const status = await api.rescan()
+    if (status) return !status.available
+  } catch {
+    /* the last status the window has */
+  }
+  return get().status?.available === false
+}
+
+/** The changes another folder would drop (D148): every unsaved one but those a newer version wrote – asked about before (B67). */
+function lostCount(): number {
+  let n = 0
+  for (const key of dirty.keys()) if (!newer.has(key)) n++
+  return n
 }
 
 /** A user's action may write: false – with the one message – in a read-only folder (N2); its success is never shown. */

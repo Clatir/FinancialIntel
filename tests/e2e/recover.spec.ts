@@ -6,6 +6,7 @@ import { warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
+import { ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 
@@ -33,10 +34,10 @@ test('odzyskanie z kopii (1.6.0, F3): podgląd różnic, wybrane wpisy jako nowa
 
     // After the backup: one operation changed, one deleted, one added.
     await page.keyboard.press('Control+2')
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Biedronka' }).click({ position: ROW_DATE })
     await page.getByTestId('operation-counterparty').fill('Lidl')
     await page.getByTestId('operation-counterparty').press('Enter')
-    await page.locator('[data-testid="operation-row"]', { hasText: 'Orlen' }).click()
+    await page.locator('[data-testid="operation-row"]', { hasText: 'Orlen' }).click({ position: ROW_DATE })
     await page.getByTestId('operation-delete').click()
     await page.getByTestId('operation-delete-confirm').click()
     await page.keyboard.press('Control+n')

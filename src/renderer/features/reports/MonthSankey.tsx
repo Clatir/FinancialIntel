@@ -8,7 +8,7 @@
  */
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { Flows } from '@shared/calc/sankey'
-import { fitLabel, headingRoomOf, layoutOf, linkRole, nodeRole, roomOf, sankeyPaperSvg, type FlowRole, type LaidNode } from '@shared/sankeyLayout'
+import { fitLabel, headingRoomOf, layoutOf, linkRole, nodeRole, sankeyPaperSvg, screenLabel, type FlowRole, type LaidNode } from '@shared/sankeyLayout'
 import { percentText } from '@shared/format'
 import { monthLabel } from '../../lib/format'
 import { AMOUNT_MASK, amountsHidden, plnText } from '../../components/fields'
@@ -156,15 +156,17 @@ export function MonthSankey({
             })}
             {layout.nodes.map((n) => {
               const amount = zl(nodeAmount(n))
-              // The PDF's cut (R2 review 2, item 5): the same room, the name cut, the amount whole.
-              const name = fitLabel({ name: n.label, amount }, roomOf(layout, n), LABEL_PX)
+              // The PDF's cut (R2 review 2, item 5): the same room, the name cut, the amount whole. A middle node without the
+              // room: its short name, the amount under it (the tooltip says the whole name).
+              const { name, below } = screenLabel(layout, n, amount, LABEL_PX)
+              const x = n.column === 0 ? n.x0 - 6 : n.x1 + 6
               // The name in the text's colour, the amount muted – red on the minus, the accent on the plus (an amount's colour).
               const tone = n.tone === 'up' ? COLORS.up : n.tone === 'down' ? COLORS.down : COLORS.muted
               return (
                 <text
                   key={n.id}
-                  x={n.column === 0 ? n.x0 - 6 : n.x1 + 6}
-                  y={(n.y0 + n.y1) / 2 + 4}
+                  x={x}
+                  y={(n.y0 + n.y1) / 2 + (below ? -3 : 4)}
                   textAnchor={n.column === 0 ? 'end' : 'start'}
                   fontSize={LABEL_PX}
                   fill={COLORS.text}
@@ -176,7 +178,9 @@ export function MonthSankey({
                   data-testid="reports-sankey-label"
                   data-id={n.id}
                 >
-                  <tspan fontWeight={600}>{name}</tspan> · <tspan className="num" fill={tone}>
+                  <tspan fontWeight={600}>{name}</tspan>
+                  {below ? null : ' · '}
+                  <tspan className="num" fill={tone} {...(below ? { x, dy: 15 } : {})}>
                     {amount}
                   </tspan>
                 </text>

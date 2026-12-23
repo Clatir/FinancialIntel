@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { launch } from './app'
 import { records } from './files'
-import { splitOperation } from './forms'
+import { splitOperation, ROW_DATE } from './forms'
 
 /** Every operation file of the folder, parsed. */
 const operations = (dataDir: string) => records(dataDir, 'transactions')
@@ -38,7 +38,7 @@ test('Opis wydatku (1.11.0, D89): notatka na liście, opis części paragonu, wy
 
     // A split receipt: each line its own description; without the operation's note the list shows the lines'.
     // Ctrl+Enter began a new entry (UX-73) – the saved one is opened from the list.
-    await row.click()
+    await row.click({ position: ROW_DATE })
     await expect(page.getByTestId('operation-amount')).toHaveValue(/120/)
     await splitOperation(page, 'categories')
     await expect(page.getByTestId('split-line')).toHaveCount(2)
@@ -73,7 +73,7 @@ test('Opis wydatku (1.11.0, D89): notatka na liście, opis części paragonu, wy
     await page.keyboard.press('Control+n')
     await expect(page.getByTestId('operation-editor-title')).toHaveText('Nowa operacja')
     await expect(page.getByTestId('operation-row-note').filter({ hasText: 'nowa operacja' })).toHaveCount(1)
-    await page.getByTestId('operation-row').filter({ hasText: 'zakupy na tydzień' }).click()
+    await page.getByTestId('operation-row').filter({ hasText: 'zakupy na tydzień' }).click({ position: ROW_DATE })
     await expect(page.getByTestId('operation-row')).toHaveCount(1)
 
     // „Kolumny”: hidden ones leave the header and the rows, the date and the amount stay.
@@ -114,22 +114,24 @@ test('Opis wydatku (1.11.0, D89): notatka na liście, opis części paragonu, wy
     await expect(row.getByTestId('operation-row-note')).toHaveText('zakupy na tydzień · kabel HDMI')
 
     // The receipt back to one line: the line's description stays – the operation's note now.
-    await row.click()
+    await row.click({ position: ROW_DATE })
     await page.getByTitle('Usuń część').nth(1).click()
     await expect(page.getByTestId('split-line')).toHaveCount(0)
     await expect(page.getByTestId('operation-note')).toHaveValue('zakupy na tydzień')
     await expect.poll(async () => (await operations(dataDir)).map((t) => [t.note, (t.splits as unknown[]).length])).toEqual([['zakupy na tydzień', 0]])
     await expect(row.getByTestId('operation-row-note')).toHaveText('zakupy na tydzień')
 
-    // The least window with the details open: every column shown, the header never reaches under the details.
+    // The least window with the details open (D149): they lie over the list, which keeps the page's width – every column's
+    // header within it.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isVisible())?.setSize(1024, 700))
-    await row.click()
+    await row.click({ position: ROW_DATE })
     await expect(page.getByTestId('operation-editor-title')).toBeVisible()
     await expect
       .poll(async () => {
         const amount = await page.getByTestId('operations-sort-amount').boundingBox()
-        const details = await page.locator('[data-panel="operations:Szczegóły"]').boundingBox()
-        return !!amount && !!details && amount.x + amount.width <= details.x + 1
+        const list = await page.getByTestId('operations-list').boundingBox()
+        const view = await page.getByTestId('page-operations').boundingBox()
+        return !!amount && !!list && !!view && amount.x + amount.width <= list.x + list.width + 1 && list.x + list.width > view.x + view.width - 40
       })
       .toBe(true)
     await page.screenshot({ path: join('test-results', 'screens', '11-opis-wydatku.png') })

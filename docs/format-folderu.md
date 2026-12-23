@@ -152,6 +152,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.budget.initial.hull` | grosze (liczba całkowita) | domyślnie `0` | Kadłub na starcie. |
 | `settings.budget.initial.goals` | mapa: ULID → grosze (liczba całkowita) | domyślnie pusty obiekt | Cele na starcie: identyfikator celu → kwota. |
 | `settings.budget.initial.tanks` | mapa: ULID → grosze (liczba całkowita) | opcjonalne | Zbiorniki opłat okresowych na starcie: identyfikator kontenera → kwota. |
+| `settings.budget.cashStart` | tekst z listy (nowsza wersja może dodać wartość) | opcjonalne | Salda kont na start: `wizard` – ustawione przez kreator startu (zapisywane razem z `start`), `set` – ustawione 0 zł z jednorazowej propozycji „saldo na start: 0 zł” (budżet uruchomiony bez sald otwarcia niektórych kont, np. Gotówki albo konta zarchiwizowanego), `kept` – propozycja odrzucona; brak – budżet uruchomiony wcześniej, bez odpowiedzi. Jedna odpowiedź dla wszystkich tych kont; każda wartość – propozycja się nie pokazuje. |
 | `settings.import` | obiekt | domyślnie pusty obiekt | Import z banku. |
 | `settings.import.ownNames` | lista: tekst | domyślnie pusta lista | Moje nazwy, jak pisze je bank – przelewy do i od nich to przelewy własne. |
 | `settings.import.rules` | lista: obiekt | domyślnie pusta lista | Reguły importu: operacja tego kontrahenta staje się… |
@@ -307,6 +308,7 @@ Jedna operacja w pliku; folder roku i data w nazwie to data warszawska operacji.
 | `foreign` | obiekt | opcjonalne, może być `null` | Kwota w walucie, w której zapłacono (wyjazd) – tylko informacja; budżet liczy złote z `amount`. |
 | `foreign.amount` | liczba całkowita | wymagane | W setnych częściach jednostki waluty (jak grosze: 45,00 EUR = 4500), zawsze dodatnia – kierunek daje `amount`. |
 | `foreign.currency` | tekst | wymagane | Kod waluty ISO 4217 – trzy wielkie litery, np. `EUR`. |
+| `notPairOf` | lista: tekst | opcjonalne | Wpisy ICTTJ (identyfikatory), o których powiedziano, że ta operacja to nie ich para – FI nie łączy ich już po prawie tej samej kwocie. |
 
 ### Kontenery Ładowni – `containers/ULID.json`
 

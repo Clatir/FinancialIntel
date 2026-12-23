@@ -22,7 +22,7 @@ import { envelopeKind, type EnvelopeKind, type MemberOpening } from '../schema/b
 import type { Balance, Container, Docking, Goal, IctjPool, Loan, MonthPlan, Transaction, TxKind } from '../schema/records'
 import { addDays, addMonths, dayOfMonth, daysInMonth, firstDayOf, monthOf, monthRange, monthsBetween, warsawEndOf, warsawNow, warsawStamp, warsawStartOf } from './dates'
 import { openingsOf } from './balances'
-import { balanceOf, heldOf, ledgerOrder, settleHousehold, settlesHousehold, type HouseholdLedger, type MemberBalance, type MemberFlow } from './household'
+import { balanceOf, heldOf, settleHousehold, settlesHousehold, type HouseholdLedger, type MemberBalance, type MemberFlow } from './household'
 import { incomeByMonth, incomeStats, taxOfDockings, type IncomeContext, type IncomeStats } from './income'
 import { goalAt, goalDecided, goalTakes } from './goals'
 import { debtOf, loanBacksOf, loanStates, type LoanState } from './loans'
@@ -120,6 +120,17 @@ export function goalInstallment(need: number, month: string, deadline: string): 
 /** A goal takes installments from the salary in `month` (F15): one of its periods holds it. */
 export const ratedIn = (rates: ReadonlyArray<{ from: string; until: string | null }> | undefined, month: string): boolean =>
   (rates ?? []).some((r) => r.from <= month && (r.until == null || month <= r.until))
+
+/**
+ * The layers below their target at a month's turn (D147): the shields and the hull as the goals' installments see them
+ * (full – at least the target, T909), each short one with what it had and its target (null – not known: short).
+ */
+export function layersShort(targets: { shields: number | null; hull: number | null }, shields: number, hull: number): LayersShort {
+  const out: LayersShort = {}
+  if (targets.shields == null || shields < targets.shields) out.shields = { amount: shields, target: targets.shields }
+  if (targets.hull == null || hull < targets.hull) out.hull = { amount: hull, target: targets.hull }
+  return out
+}
 
 /**
  * The month's limits moved between envelopes (F28): each cover of the month's own plan made by `now` (ms) – and, for
@@ -539,10 +550,13 @@ export function householdOf(input: Pick<FleetInput, 'settings' | 'balances' | 't
 
 /**
  * The household's ledger just before an operation (N40, D91): the operations before it in the ledger's order, up to its
- * day – what its money finds open (the editor, the purchases a repayment pays back).
+ * day – what its money finds open (the editor, the purchases a repayment pays back) – as the engine counts it then: the
+ * later purchases known, so an earlier payment naming one holds its money for it (D94 – DOM-2: without them it repaid the
+ * old purchases and the editor, the import and „Spłać” saw another debt than the engine).
  */
 export function householdBefore(input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, t: Transaction, today: string): HouseholdLedger {
-  return householdOf({ ...input, transactions: input.transactions.filter((x) => x.id !== t.id && ledgerOrder(x, t) < 0) }, today, t.date)
+  const balances = input.balances ?? []
+  return settleHousehold(input.transactions, { ...ledgerOptions(input.settings, budgetStartOf(input.settings, balances, today), openingsOf(balances, today), t.date), before: t })
 }
 
 /**
@@ -555,8 +569,10 @@ const lateOf = (input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'
  * The members' opening balances for another settlements' start (B3, D81): each one's balance on the day before it as
  * the ledger counts it now – a later start takes in the operations between the two, an earlier one gives them back and
  * keeps what was typed beyond them (a debt from before the budget); from the budget's start nothing before it counts
- * (1.3.0). The operations outside the old balances (`lateOf`) stay outside the earlier ones too (E2-1, T624 – with
- * `openingIdsOf`). null = the same start (nothing to change).
+ * (1.3.0). The debt and the advance apart (D139, DOM-3): a member may have both (an explicit advance skips the debt – D99
+ * S4, T354; an advance held for a later purchase – D94) – moving the start settles nothing, never one from the other. The
+ * operations outside the old balances (`lateOf`) stay outside the earlier ones too (E2-1, T624 – with `openingIdsOf`).
+ * null = the same start (nothing to change).
  */
 export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' | 'transactions'>, today: string, since: string | null): Map<string, MemberOpening> | null {
   const { settings } = input
@@ -564,16 +580,14 @@ export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' |
   const from = settleFromOf(settings, budgetStart)
   const next = settleFromOf({ household: { ...settings.household, since } }, budgetStart)
   if (!from || !next || from === next) return null
-  const net = (b: { owed: number; deposit: number }) => b.deposit - b.owed
-  const value = new Map<string, number>()
-  // The oldest purchase a debt comes from (N41), when the balance on the new day is the ledger's own.
-  const oldest = new Map<string, string | null>()
+  const out = new Map<string, MemberOpening>()
+  // The debt dated by the oldest purchase it comes from (N41), when the balance on the new day is the ledger's own.
+  const opening = (owed: number, deposit: number, oldest: string | null): MemberOpening => ({ owed, deposit, since: owed > 0 ? oldest : null })
   if (next > from) {
     const then = householdOf(input, today, addDays(next, -1))
     for (const m of settings.household.members) {
       const b = balanceOf(then, m.id)
-      value.set(m.id, net(b))
-      oldest.set(m.id, b.since)
+      out.set(m.id, opening(b.owed, b.deposit, b.since))
     }
   } else {
     // The balances as 1.3.0 counted them (from the budget's start, no openings) – the old opening's typed part on top.
@@ -589,11 +603,18 @@ export function rebaseOpenings(input: Pick<FleetInput, 'settings' | 'balances' |
     const atNext = householdOf(plain, today, addDays(next, -1))
     const atFrom = householdOf(plain, today, addDays(from, -1))
     for (const m of settings.household.members) {
-      value.set(m.id, net(balanceOf(atNext, m.id)) + net(m.opening) - net(balanceOf(atFrom, m.id)))
-      oldest.set(m.id, balanceOf(atNext, m.id).since)
+      const a = balanceOf(atNext, m.id)
+      const b = balanceOf(atFrom, m.id)
+      // Each part with the old opening's typed part of it on top (D139); a part below zero – the old opening netted (before
+      // D139) or typed lower than the operations – is taken from the other one: the net balance as ever.
+      let owed = a.owed + m.opening.owed - b.owed
+      let deposit = a.deposit + m.opening.deposit - b.deposit
+      if (owed < 0) [deposit, owed] = [deposit - owed, 0]
+      if (deposit < 0) [owed, deposit] = [owed - deposit, 0]
+      out.set(m.id, opening(owed, deposit, a.since))
     }
   }
-  return new Map([...value].map(([id, v]) => [id, v >= 0 ? { owed: 0, deposit: v, since: null } : { owed: -v, deposit: 0, since: oldest.get(id) ?? null }]))
+  return out
 }
 
 /**
@@ -722,7 +743,24 @@ export interface FleetEvent {
    * top-up the firewall checks (T374), whatever the hold had.
    */
   tax?: true
+  /**
+   * 'salary' (D147, P4): the month's goals' installments skipped – the shields or the hull below its target at the turn,
+   * before the salary (F15, T909); each layer short with what it had and its target then (null – not known).
+   */
+  short?: LayersShort
   moves: Moves
+}
+
+/** A layer below its target at a month's turn (D147): what it had and the target (null – not known yet). */
+export interface LayerShort {
+  amount: number
+  target: number | null
+}
+
+/** The layers short at a month's turn whose goals' installments were skipped (D147) – only those short. */
+export interface LayersShort {
+  shields?: LayerShort
+  hull?: LayerShort
 }
 
 export interface EnvelopeState {
@@ -1248,7 +1286,11 @@ export function computeFleet(input: FleetInput): FleetState {
     // The shields and the hull full at the turn (before the salary): the goals' installments may come after the tanks.
     const turn = targetsAt(date)
     const full = turn.shields != null && turn.hull != null && shields >= turn.shields && hull >= turn.hull
+    // The layers at the turn, before the salary takes from the shields – said when they skip the installments (D147).
+    const turnShields = shields
+    const turnHull = hull
     const salary = salaryOf(m)
+    let salaryEvent: FleetEvent | null = null
     if (salary != null && salary > 0) {
       const due = start && m === monthOf(start) ? Math.max(0, salary - startMonthSpent) : salary
       const pay = paySalary(due, shields, hull)
@@ -1256,7 +1298,8 @@ export function computeFleet(input: FleetInput): FleetState {
       hull -= pay.fromHull
       energy += pay.paid
       salaryOfMonth.set(m, pay)
-      record({ date, kind: 'salary', amount: pay.paid, moves: { shields: -pay.fromShields, ...(pay.fromHull ? { hull: -pay.fromHull } : {}), energy: pay.paid } })
+      salaryEvent = { date, kind: 'salary', amount: pay.paid, moves: { shields: -pay.fromShields, ...(pay.fromHull ? { hull: -pay.fromHull } : {}), energy: pay.paid } }
+      record(salaryEvent)
       if (pay.alarm === 'yellow') alarms.push({ kind: 'salary-from-hull', level: 'yellow', date, amount: pay.fromHull, ref: m })
       if (pay.alarm === 'red') alarms.push({ kind: 'salary-partial', level: 'red', date, amount: due - pay.paid, ref: m })
     }
@@ -1279,12 +1322,19 @@ export function computeFleet(input: FleetInput): FleetState {
     }
     // The goals' installments from the salary (F15, D87): after the tanks, only with the shields and the hull full at the
     // turn – they come first (D13); each goal of a deadline with its option on this month, by the priority then.
-    if (!paid || !full) return
+    if (!paid) return
     const at = dayStart(date)
     const rated = goalsAll
       .filter((g) => ratedIn(g.rates, m) && goalTakes(g, at))
       .map((g) => ({ g, then: goalAt(g, at) }))
       .sort((a, b) => a.then.priority - b.then.priority || a.g.createdAt.localeCompare(b.g.createdAt) || a.g.id.localeCompare(b.g.id))
+    if (!full) {
+      // Skipped for the layers (D147, P4): which of them and what they had of their targets at the turn, on the month's
+      // salary – only when a goal of the month wanted an installment (the month's plan says why it got none).
+      const wanted = rated.some(({ g, then }) => !!then.deadline && goalInstallment(then.target - (goalAmount.get(g.id) ?? 0), m, then.deadline) > 0)
+      if (salaryEvent && wanted) salaryEvent.short = layersShort(turn, turnShields, turnHull)
+      return
+    }
     for (const { g, then } of rated) {
       if (!then.deadline) continue
       const want = goalInstallment(then.target - (goalAmount.get(g.id) ?? 0), m, then.deadline)

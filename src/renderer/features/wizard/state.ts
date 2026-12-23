@@ -560,6 +560,9 @@ function startSettings(f: SettingsFile, w: WizardState, o: StartInput, today: st
           : f.settings.household,
       budget: {
         start: today,
+        // Every account's opening written by this start (`startOpenings` – an empty field is 0 zł, T928): with the start in one
+        // write of fi.json, so no device proposes „saldo na start: 0 zł” (D143) over the start's records still on their way.
+        cashStart: 'wizard',
         initial: {
           shields: 0,
           hull: o.hull,

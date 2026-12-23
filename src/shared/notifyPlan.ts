@@ -8,7 +8,7 @@ import { DateTime } from 'luxon'
 import { addDays, inClockWindow, WARSAW } from './calc/dates'
 import type { RadarItem } from './calc/radar'
 import type { NotifyPrefs } from './machine'
-import { eveningAt, eveningText, type EveningState } from './notify'
+import { eveningAt, eveningDay, eveningText, lateEvening, type EveningState } from './notify'
 
 export interface PlannedNotice {
   key: string
@@ -31,7 +31,7 @@ export interface PlanInput {
   /** The radar's items (90 days). */
   items: readonly RadarItem[]
   money: (grosze: number) => string
-  /** Today's evening report (done today – no reminder today). */
+  /** The evening report of the evening's day now (`eveningDay` – after midnight the day before, D142): done – no reminder of it. */
   evening: EveningState | null
   /** The budget started (no plan, nothing to brief about). */
   started: boolean
@@ -102,11 +102,17 @@ export function plannedNotices(o: PlanInput): PlannedNotice[] {
   const last = addDays(o.today, o.days - 1)
   // Its hour when one is set (D99 pkt 7, AP-16), else the morning's.
   const briefingAt = morningAt(quiet, p.briefingTime ?? BRIEFING_FROM)
-  for (let d = o.today; d <= last; d = addDays(d, 1)) {
+  for (let d = o.today; d <= last; d = addDays(d, 1))
     // The morning briefing after the quiet hours (the first opening after them shows it in the app too – one key).
     if (p.briefing) add({ key: `briefing:${d}`, date: d, time: briefingAt, tag: 'briefing', title: 'Podsumowanie dnia', body: 'Budżet na dziś, ostrzeżenia i podsumowanie dnia – Pulpit.' })
-    if (p.evening && !(d === o.today && o.evening?.done))
-      add({ key: `evening:${d}`, date: d, time: eveningAt(p.eveningTime, quiet), tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(null) })
+  if (p.evening) {
+    // Each day's evening – after midnight (D142) on the next day, under its own day's key; the day of the evening now done
+    // (`evening`) – none.
+    const at = eveningAt(p.eveningTime, quiet)
+    const late = lateEvening(at)
+    const now = eveningDay(o.today, o.time, at)
+    for (let d = now; (late ? addDays(d, 1) : d) <= last; d = addDays(d, 1))
+      if (!(d === now && o.evening?.done)) add({ key: `evening:${d}`, date: late ? addDays(d, 1) : d, time: at, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(null) })
   }
   const morning = morningAt(quiet, RADAR_FROM)
   for (const it of o.items) {

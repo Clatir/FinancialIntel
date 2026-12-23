@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { seedFolder, zl } from './seed'
-import { pickCategory } from './forms'
+import { pickCategory, ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const GROCERIES = '01KDEFCAT00000000000000101'
@@ -64,7 +64,7 @@ test('klawiatura listy: fokus na wierszu, strzałki, Enter do kwoty, Ctrl+Enter 
     await expect(rows(page)).toHaveCount(4)
     await expect(page.getByTestId('operation-amount')).toBeFocused()
     // An untouched new entry is dropped with the next choice.
-    await rows(page).nth(1).click()
+    await rows(page).nth(1).click({ position: ROW_DATE })
     await expect(rows(page)).toHaveCount(3)
 
     // Delete: the menu's delete (its preview), then „Cofnij”.

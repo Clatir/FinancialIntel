@@ -66,6 +66,8 @@
 @layer base {
   :root {
     color-scheme: light;
+    /* The ticks, radios and sliders in the accent of 6a (D116), not the system's blue – both modes, the phone too. */
+    accent-color: var(--color-accent);
   }
   /* The dark mode (D114): set by the window from this computer's choice and the system's (`store/machine.ts`). */
   :root[data-theme='dark'] {

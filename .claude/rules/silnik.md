@@ -23,6 +23,7 @@ paths:
 # Silnik budżetu i obliczenia (`src/shared/calc`)
 
 ## Niezmienniki
+- Rozliczenia z domownikami (salda na start, wpłaty, zwroty, nadwyżka przelewu): `.claude/rules/silnik-domownicy.md`.
 - Stany warstw nigdy nie są zapisywane – `computeFleet` (`calc/fleet.ts`) liczy je z rekordów deterministycznie.
   Suma warstw = suma sald kont każdego dnia (`layersSum(state) === state.total`) – pilnuje `tests/unit/fleet.test.ts`.
   **Kolejność list wejścia nie zmienia wyniku:** silnik sortuje sam (operacje `sortedOps`, cele, plany, dokowania),
@@ -38,16 +39,15 @@ paths:
   `household.assignFrom` – brak = zachowanie sprzed wersji albo jednorazowe uzupełnienie (`useHouseholdSinceSeed`),
   null = od startu budżetu / zawsze; `openingIds` – brak = wszystkie operacje. Schemat: `nullable().optional()` – nie
   zamieniaj jednego na drugie.
-- Zmiana „Rozliczenia od” (T132, T159, T624–T625): salda na start (`rebaseOpenings`) i ich lista (`openingIdsOf`) razem,
-  jedną regułą operacji spoza sald (`lateOf` = `HouseholdLedger.late`) – data nie późniejsza niż obecna zostawia je poza
-  saldem i poza listą (liczą się zaraz po saldach). **Pułapka (E2-1):** operacja na liście, której saldo nie obejmuje,
-  znika (dług albo zaliczka domownika). „Cofnij” zmiany – całość albo nic: salda tylko z datą i listą, data tylko ze
-  wszystkimi saldami, które ustawiła (saldo poprawione od tego czasu – nic nie wraca, `undoKept`).
 - Start budżetu (T446): najpierw `fi.json` z `budget.start`, salda otwarcia, plan i kontenery startu dopiero po nim (okno
   dostaje start razem z nimi – `writeStart`); na dysku `budget.start` bez sald to stan przejściowy (saldo, którego zapis
   padł; okno zamknięte przed nim – baner „Dokończ”): zapisy w tle czekają, aż rekordy startu są w folderze
   (`writesInBackground`). **Pułapka:** nowy zapis w tle z wyniku silnika – tylko za `writesInBackground`, inaczej zapisze
-  budżet liczony bez sald startu. Salda startu = krok 6 (`startOpenings`; puste bez salda – 0 zł, WAR-2).
+  budżet liczony bez sald startu. Salda startu = krok 6 (`startOpenings`; puste bez salda – 0 zł, WAR-2; dawne – D143, `ui.md`).
+  Konto bez salda otwarcia w mocy (każdy rodzaj, też zarchiwizowane) liczy do pieniędzy startu całą historię sprzed startu
+  (`movedBeforeStart`) – `cashStartGaps` czyta ją tą samą regułą (`accountAmounts`, strona przelewu w swoim dniu); saldo
+  z propozycji (`cashStartOpeningId`, D143), póki nietknięte (0 zł, jego dzień – magazyn stempluje `updatedAt` przy każdym
+  zapisie), przegrywa w `laterOpening` z każdym innym saldem otwarcia konta, jakiegokolwiek dnia (B8; porządek całkowity – T989).
 - Przelew dwustronny (1.7.0): każda strona liczy się na swoim koncie i w swoim dniu – salda i obliczenia kont przez
   `amountOn`, `dateOn`, `touchesAccount` (`calc/operations.ts`), nigdy przez `t.amount` / `t.accountId` wprost.
 - Wspólny zakup (1.5.0): `share` to tylko opis, prawdą są linie `splits` (jedna na osobę; starsza wersja czyta je jak
@@ -69,8 +69,6 @@ paths:
   i kadłuba w silniku ma wpis w logu** (`record`; także dopełnienie kadłuba `hull`, T373) – inaczej trend przechodzi na
   przebieg silnika na każdy miesiąc (wolno).
 - Schematy (zod) są źródłem typów; zmiany addytywne (`openEnum`, `lenientRecord`, `z.looseObject`).
-- Pewne dopasowanie zwrotu (D91 b, T329): każda osoba wpłaty osobno (`repaymentSharesByMember`) – import i szybki wpis
-  `linkRepayments`, edytor przy zmianie części `moreSureCovers` / `keptCovers`; wpłata ≥ cały dług osoby wiąże wszystkie.
 - Przeniesienie środków celu (T340, od 1.15.6 – nie „na koniec dnia” T129): w chwili `at` wśród zdarzeń dnia, przed
   pierwszym, które przyszło do FI później (`cameIn` – dokowanie, inaczej operacja; łupy – `decidedAt`, `Ev.at`); czego
   cel wtedy nie ma – na koniec dnia (`short`). Kolejności operacji w dniu to nie zmienia; wydatek z celu i dostawa po
@@ -104,7 +102,7 @@ paths:
   dnia, łupy od dnia decyzji); kalendarz Radaru (`calc/calendar.ts`) nie liczy energii sam. Limit koperty z zapasem
   i pokryciami – tylko `envelopeLimit` (≥ 0: silnik, debriefing, plan roczny, „Podstawowy przydział” – PLN-2).
 - Kadłub pełny dla firewalla i „wolnego do decyzji” od 99 % celu (`hullCountsFull`, T372) – dokowanie dalej do 100 %,
-  raty celów (T272) przy 100 %. „Dopełnij kadłub z osłon” (T373): wpis `hullTopUps` planu miesiąca, silnik w jego chwili
+  raty celów (T272) przy 100 % (pominięte – `ratesShortOf`, D147). „Dopełnij kadłub z osłon” (T373): wpis `hullTopUps` planu miesiąca, silnik w jego chwili
   (kolejka przeniesień T340), nigdy więcej niż nadwyżka osłon i brak kadłuba.
 - Jeden stan opłaty (T375, T376, T393, T394, od 1.15.7): płatności do terminów tylko przez `feeDuesOf` / `feeDues` /
   `dueWindow` (`calc/cargoStatus.ts` – stan, Radar, odprawa, straż ładowni, silnik, kreator); terminy budżetu od dnia
@@ -119,20 +117,6 @@ paths:
   zaplanowany – jeden zbiór `plannedDues` dla Radaru, odprawy i `nextDueOf` (salda naprzód liczą samą operację, raz),
   `CargoStatus.planned` z tej samej reguły; „Zapłacone (dziś)” liczone z nimi. Nowy konsument terminów naprzód – też z nim.
   W zbiorze też termin po tym miesiącu zapłacony już wcześniej płatnością do dziś (okno 14 dni – RAP-1).
-- Wpłata domownika (AP-4, T350): `incomeShares` (czyje pieniądze) → `planOf` / `inflowPlanOf` (spłata długu / tylko
-  wskazane / bez spłaty; wskazane należą do części „spłata” tej osoby, gdy ją ma) → `repay` (które zakupy). Jawny
-  niezależny przychód i zaliczka na przyszłość omijają dług (D99 S4), ale wskazane zakupy spłacają (naprawa liczona przy
-  odczycie); omijające dług – `ledger.skipped` → meldunek o tym, co nadal jest do oddania przez nie (`SkippedDebt.open`),
-  „Spłać” spłaca tylko to (`repayingAdvancesOf`, T352). Nowy sposób wpłaty dopisz jako część albo plan tutaj, nie obok.
-  **Pułapka:** przy osobie dług i zaliczka naraz (`balanceText`, AF-16) – inaczej depozyt ≠ suma przy osobach.
-  **Pułapka:** zmiana dawnej wpłaty liczy się od jej dnia – nie może zabrać długu późniejszej spłacie ani zaliczki
-  późniejszemu zakupowi (przegląd 2 N2: dług 50 → 150 zł).
-- Nadwyżka przelewu za kilku domowników (D102, T519–T521, od 1.19.0): `surplusView`, `evenShares`, `debtShares`,
-  `fitShares`, `writeSurplus`, `loanPart`, `memberPartLines` (`calc/household.ts`) i `quickShareAs` / `quickSurplusInput` /
-  `quickPartLines` (`calc/quick.ts`) – wspólne dla edytora, szybkiego wpisu i importu. Zawsze najpierw pełna spłata długów
-  wszystkich osób przelewu, reszta groszy u nadawcy (`splitEvenly`). **Pułapka (T519):** osoba z `owed === 0` zachowuje `id`
-  i notatkę swojej linii na linii nadwyżki i z powrotem przy 0 zł. **Pułapka (T520):** `loanPart` przepisuje wyłącznie
-  linie wybranej osoby, nie podnosząc po cichu zaniżonych części innych osób z reszty nadawcy.
 - Spłata pożyczki częścią wpłaty (D100, T355–T356): linia wpływu `Split.loanId` bez domownika – część `incomeShares`
   z `loanId`, poza księgą domowników. Spłaty pożyczki czytaj tylko przez `loanParts` / `forEachLoanOperation` /
   `loanIdsOf` (stan, silnik `repayLoanParts`, wartość netto, statystyki, filtr), nigdy samo `t.loanId`; ile spłaty idzie
@@ -146,7 +130,7 @@ paths:
   `rate` pożyczki; nic nie zapisuje, silnik `rate` nigdy nie czyta. Raty harmonogramu zawierają odsetki – kapitał to ich
   wartość obecna (`principalOf`), ostatnia rata płaci resztę; bez nadpłaty strategie = harmonogram. **Pułapka (przegląd
   R2):** koniec planu („nigdy”) tylko pożyczka po pożyczce – pierwsza otwarta w kolejności, której odsetki nie są mniejsze
-  od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts` – własność na losowych zestawach).
+  od nadpłaty; nigdy suma sald (`payoff-fixes.test.ts`). Ponad 100 mld zł do spłaty – „nigdy” (`PAYOFF_MAX_BALANCE`, D145).
 
 - Miesiąc w toku liczony do dziś (AP-36, T421, T654): debriefing, plan roczny, anomalia kategorii i Sankey miesiąca –
   operacje miesiąca przez `monthToDate` (`calc/plan.ts`), przegląd roczny, bilans paliwa i „Wydatki w czasie” – lista przez `upToDay`

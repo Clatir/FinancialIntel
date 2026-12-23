@@ -1,6 +1,6 @@
 // adapted from ICTTJ src/main/config.ts @ 84a8339
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { MachineConfig, TrayPrefs } from '@shared/api'
 import { DEFAULT_UPDATE_PREFS, type PendingUpdate } from '@shared/update'
 import { DEFAULT_MACHINE_PREFS, altGrConflict, machinePrefsFrom } from '@shared/machine'
@@ -100,6 +100,24 @@ function loadUpdates(raw: unknown): MachineConfig['updates'] {
     token: typeof u.token === 'string' && u.token ? u.token : null,
     tokenEncrypted: u.tokenEncrypted === true
   }
+}
+
+/** The last backup seen of each folder of backups (D149): a few, the latest written first. */
+export type LastBackup = { dir: string; mtimeMs: number }
+function loadLastBackups(raw: unknown): LastBackup[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const ok = (b: Partial<LastBackup> | null) => !!b && typeof b.dir === 'string' && b.dir.length > 0 && b.dir.length < 1000 && typeof b.mtimeMs === 'number' && Number.isFinite(b.mtimeMs)
+  return (raw as Array<Partial<LastBackup> | null>).filter(ok).slice(0, BACKUP_DIRS_KEPT) as LastBackup[]
+}
+
+/**
+ * `list` with a backup of `mtimeMs` seen in `dir`; null = nothing to write: one as new or newer is there already (several
+ * lists are read at once – an older one finishing later never takes the newer time back).
+ */
+export function lastBackupsAfter(list: readonly LastBackup[], dir: string, mtimeMs: number, same: (a: string, b: string) => boolean): LastBackup[] | null {
+  const seen = list.find((b) => same(b.dir, dir))
+  if (seen && seen.mtimeMs >= mtimeMs) return null
+  return [{ dir, mtimeMs }, ...list.filter((b) => !same(b.dir, dir))].slice(0, BACKUP_DIRS_KEPT)
 }
 
 /**
@@ -233,7 +251,8 @@ export class ConfigStore {
       prefs: machinePrefsFrom(raw.prefs),
       ictj: loadIctj(raw.ictj),
       importDir: typeof raw.importDir === 'string' && raw.importDir.length > 0 && raw.importDir.length < 1000 ? raw.importDir : null,
-      backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore)
+      backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore),
+      lastBackups: loadLastBackups(raw.lastBackups)
     }
   }
 
@@ -415,7 +434,7 @@ interface ListChange {
   out: unknown[]
 }
 /** The lists held as changes of their elements, with their length kept as `load` keeps it. */
-const HELD_LISTS: Readonly<Record<string, number>> = { recentDirs: 8, backupDirsBefore: BACKUP_DIRS_KEPT }
+const HELD_LISTS: Readonly<Record<string, number>> = { recentDirs: 8, backupDirsBefore: BACKUP_DIRS_KEPT, lastBackups: BACKUP_DIRS_KEPT }
 
 /** The changes of `after` against `before` to hold (`Held`). */
 function heldChanges(before: MachineConfig, after: MachineConfig): Held[] {
@@ -439,9 +458,32 @@ function listChange(before: readonly unknown[], after: readonly unknown[]): List
   }
 }
 
+/** One folder of backups by two spellings – like `sameDir` in the main process (case and a trailing slash on Windows). */
+export const sameBackupDir = (a: string, b: string): boolean => {
+  const n = (p: string) => resolve(p).replace(/[\\/]+$/, '')
+  return process.platform === 'linux' ? n(a) === n(b) : n(a).toLowerCase() === n(b).toLowerCase()
+}
+
+/** The last backups seen, one for each folder of backups: the newer time wins, `first` before the others (D149). */
+export function newestPerDir(first: readonly LastBackup[], rest: readonly LastBackup[], same: (a: string, b: string) => boolean = sameBackupDir): LastBackup[] {
+  const out: LastBackup[] = []
+  for (const b of [...first, ...rest]) {
+    const at = out.findIndex((x) => same(x.dir, b.dir))
+    if (at < 0) out.push(b)
+    else if (b.mtimeMs > out[at]!.mtimeMs) out[at] = b
+  }
+  return out
+}
+
 /** A held change put on `config`: a list's elements on the list there, any other value as it is. */
 function applyHeld(config: MachineConfig, [path, value, list]: Held): MachineConfig {
   if (!list) return withValueAt(config, path, value) as MachineConfig
+  // The last backups are matched by their folder, not as whole elements: an older time never replaces the file's newer.
+  if (path[0] === 'lastBackups') {
+    const there = valueAt(config, path)
+    const next = newestPerDir(list.front as LastBackup[], Array.isArray(there) ? (there as LastBackup[]) : [])
+    return withValueAt(config, path, next.slice(0, HELD_LISTS.lastBackups)) as MachineConfig
+  }
   const key = (v: unknown) => JSON.stringify(v)
   const drop = new Set([...list.front, ...list.out].map(key))
   const base = valueAt(config, path)

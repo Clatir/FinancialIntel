@@ -222,11 +222,31 @@ export function quickTransaction(d: QuickDraft, now = new Date().toISOString()):
 
 let started = false
 
+/** The day of the next opening's fresh draft (`QuickData.draftDay`, `quickOpenOn`); null – today and now. */
+let nextDay: string | null = null
+
+/**
+ * Open the quick entry with a fresh draft for `day`, without an hour (D142 – the evening report's „Dopisz” after midnight:
+ * the day that ended); null – today and now, as `api.quickOpen`. The next request of the quick window takes it.
+ */
+export function quickOpenOn(day: string | null): void {
+  nextDay = day
+  void api.quickOpen()
+}
+
+/** What the quick window asked for: the data, with the day of an opening for another day (`quickOpenOn`) – once. */
+function requested(): QuickData | null {
+  const data = quickData()
+  const day = nextDay
+  nextDay = null
+  return data && day ? { ...data, draftDay: day } : data
+}
+
 /** Listen to the quick window (once, in the main window). */
 export function initQuickHost(): void {
   if (started) return
   started = true
-  api.onQuickRequest(() => void api.quickData(quickData()))
+  api.onQuickRequest(() => void api.quickData(requested()))
   // The quick window open while the folder changes (B125: another folder, archived categories or accounts, read only,
   // the day's spending): its data follows, its draft stays – at most twice a second, never while it is hidden.
   let visible = false

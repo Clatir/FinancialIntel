@@ -171,3 +171,36 @@ Do sprawdzenia przy okazji sesji z sekcji „Zostaje dla Ciebie” (Windows, iPh
 20. Tryb ciemny ekranów komputera i iPhone'a (inna minifikacja CSS): przełączniki, pola, karty – bez różnic wobec 1.26.0.
 21. iPhone: AltStore → My Apps → Update do 1.27.0 (zmienia się też część natywna – Capacitor 8.7.1); logowanie i kopia
     folderu zostają; uruchomienie na najstarszym iPhonie (iOS 16).
+
+## 4. Nowe punkty po 1.28.0 (22.12.2026)
+Do sprawdzenia przy okazji sesji „Zostaje dla Ciebie”. Werdykt jak wyżej.
+
+1. **Domownicy (D138):** saldo na start Taty 200 zł, Mamy 50 zł; przelew Taty 500 zł z linią Mamy 100 zł „zaliczka na
+   przyszłość”, zaznaczone saldo na start Taty → Mama dalej ma oddać 50 zł, zaliczka 100 zł, pytanie „Spłać / zostaw”.
+2. **„Rozliczenia od” (D139):** zakup Mamy 50 zł, zaliczka Mamy 100 zł; „Rozliczenia od” na następny miesiąc → Ustawienia
+   → Domownicy: „ma oddać 50 zł” i „zaliczka 100 zł” w dwóch polach; zmiana jednego pola nie rusza drugiego.
+3. **P1 (D144), „przypisuj od”:** zakupy A i B po 100 zł; 50 zł bez wskazania; 100 zł na A i przyszły F; 100 zł bez
+   wskazania; F 100 zł → ma oddać 50 zł, w Przychodach nic z tych wpłat.
+4. **Saldo Gotówki (D143):** budżet uruchomiony przed 22.12 z wypłatami z bankomatu sprzed startu i pustym saldem Gotówki →
+   linia na Pulpicie → „Pokaż skutek” → „Ustaw 0 zł” → „Cofnij” → „×”; po ponownym otwarciu linia nie wraca. To samo na
+   iPhonie.
+5. **„To nie ta para” (D146):** wypłata ICTTJ 1 188,12 zł, wpływ z XTB 1 200,00 zł sprzed startu → „Pominięte i sprzed
+   startu” → „to nie ta para” → wpis do podziału; „Cofnij” przywraca parę. Folder ICTTJ bez zmian.
+6. **Raty celów (D147):** fundusz awaryjny poniżej celu na początku miesiąca, cel z terminem → Plan miesiąca: „Raty celów:
+   0,00 zł – na początku miesiąca nie był pełny fundusz awaryjny: … z … zł”.
+7. **Wieczór po północy (D142):** godzina przypomnienia 00:30 → przychodzi 00:30 następnego dnia, raport o dniu
+   poprzednim; „Dopisz” otwiera wpis z tamtą datą bez godziny; po wpisie raport zamknięty.
+8. **Duplikaty (D140, D141):** ten sam wiersz z banku z „prezentem” na jednym komputerze i bez decyzji na drugim → scalenie
+   zostawia prezent; różny rodzaj wpłaty domownika → grupa niezaznaczona, „inna decyzja w kopii”.
+9. **iPhone:** operacja z importu usunięta na komputerze → telefon po synchronizacji → „Dodaj ze zrzutu ekranu” tego
+   samego wiersza nie przywraca operacji.
+10. **Folder zniknął (D148):** folder danych na pendrive, zmiana w aplikacji, pendrive wyjęty → „Otwórz inny folder…” →
+    „1 niezapisana zmiana przepadnie – Otwórz mimo to / Anuluj”; „Anuluj” – zmiana zapisuje się po włożeniu pendrive'a.
+11. **Synchronizacja (D148):** plik nieczytelny – wiersz szary, nie czerwony; zamiana kolejności dwóch reguł importu na
+    dwóch komputerach → karta i Historia „kolejność zmieniona”, w „Scal…” zdanie o kolejności z kopii.
+12. **Okno 1024 px (D149):** Operacje – klik w wiersz → edytor nad listą, sumy, okres i „Kolumny” odkryte, kwoty całe;
+    Raporty – „Skąd i dokąd” z „Miesiąc” / „Budżet”, węzeł „Bilans miesiąca”.
+13. **Kopie (D149):** folder kopii na pendrive, pendrive wyjęty → Ustawienia: wiek ostatniej kopii (nie „Brak kopii.”);
+    ostrzeżenie od 3 dni w powiadomieniu i Ustawieniach.
+14. **Ostatni dzień miesiąca:** Pulpit – „Od jutra dziennie” z kwotą i „nowy miesiąc”. **Ustawienia → Powiadomienia
+    i dźwięki** bez polskiego głosu – wskazówka; pola wyboru zielone (komputer i iPhone).

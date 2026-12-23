@@ -605,57 +605,133 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   w zasięgu wyszukiwania telefonu); założenie D109 jest faktem. Sprawdzenie na iPhonie z prawdziwym OneDrive (Z-2, Q14)
   zostaje.
 - **D123** (21.12.2026, wg profilu R1 – wyjątek „ochrona danych” (FI D112 Q3, RD D72) i R4 (FI `copyDiscardable`
-  w `discardCopy`, ICTTJ bb2befa) – do przejrzenia) Przy kopii konfliktu zapisanej nowszą wersją aplikacji „Zachowaj tę
+  w `discardCopy`, ICTTJ bb2befa) – przejrzane 22.12.2026: zostaw) Przy kopii konfliktu zapisanej nowszą wersją aplikacji „Zachowaj tę
   wersję” przy oryginale jest nieaktywny z podpowiedzią „Kopię zapisała nowsza wersja aplikacji – zaktualizuj aplikację,
   żeby o niej zdecydować.”; tę samą podpowiedź ma nieaktywny przycisk samej kopii, gdy ta wersja jej nie odczyta.
   Zbiorcze „Zaakceptuj nowsze” na takim konflikcie kończy się tym zdaniem.
-- **D124** (21.12.2026, wg profilu R5 (FI D117, RD D561) i FI-1 – do przejrzenia) Teksty źródła AltStore bez metafor gry:
+- **D124** (21.12.2026, wg profilu R5 (FI D117, RD D561) i FI-1 – przejrzane 22.12.2026: zostaw) Teksty źródła AltStore bez metafor gry:
   podtytuł „Osobisty budżet – na telefonie”, opis „Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele,
   Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.” Tak samo
   opis pakietu (`package.json`): „Osobisty budżet – Financial Intel” (22.12.2026).
-- **D125** (21.12.2026, wg profilu R8 (RD D946, ICTTJ KC28 / 41900ac) i R9 (RD D243, FI D77) – do przejrzenia) Pliki
+- **D125** (21.12.2026, wg profilu R8 (RD D946, ICTTJ KC28 / 41900ac) i R9 (RD D243, FI D77) – przejrzane 22.12.2026: zostaw) Pliki
   chwilowo nieczytelne (OneDrive jeszcze pobiera) nie są „Plikami z błędami”: osobny łagodny baner „Pliki czekają na
   pobranie z OneDrive: N.” z przyciskiem „Pokaż” do Synchronizacji; licznik „Synchronizacja” i Powiadomienia liczą tylko
   prawdziwe błędy.
-- **D126** (21.12.2026, wg profilu R10 (RD D695, FI D84 C7) – do przejrzenia) Komunikaty podają prawdziwą przyczynę: błąd
+- **D126** (21.12.2026, wg profilu R10 (RD D695, FI D84 C7) – przejrzane 22.12.2026: zostaw) Komunikaty podają prawdziwą przyczynę: błąd
   kopii / eksportu ZIP z nazwą nieczytelnego pliku („…(OneDrive jeszcze go nie pobrał?) – plik ZIP nie powstał. Spróbuj
   ponownie za chwilę.”); powiadomienie o niepowstających kopiach i Ustawienia → Kopie mówią wtedy o pliku, nie o folderze
   kopii; błędy OneDrive na telefonie po polsku według statusu (507, 403, 423…), angielski tekst Microsoft Graph tylko
   w konsoli.
-- **D127** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6)) i R10 (FI D84 C7, RD D695) – do przejrzenia) Para „prawie tej
+- **D127** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6)) i R10 (FI D84 C7, RD D695) – przejrzane 22.12.2026: zostaw) Para „prawie tej
   kwoty” sprzed startu (T893) ma na zwiniętej liście „Pominięte i sprzed startu” (Podział wpływu, komputer i telefon)
   ten sam znacznik „inna kwota” co wiersz do podziału, a w podpowiedzi kwotę i dzień operacji banku. Bez działania
   „to nie ta para” (pytanie P3).
-- **D128** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R20 (FI D106 (4)–(8), RD D898) – do przejrzenia) PDF
+- **D128** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R20 (FI D106 (4)–(8), RD D898) – przejrzane 22.12.2026: zostaw) PDF
   podsumowania miesiąca: w wykresie „Skąd i dokąd” nazwa węzła nad kwotą, łamana na tyle wierszy, ile trzeba (wcześniej
   „nazwa · kwota” w jednym wierszu ucięte „…”); wykres rośnie w dół, szerokość strony bez zmian. Ekran bez zmian.
-- **D129** (22.12.2026, wg profilu R4 (FI D84 C7, RD D1042) i R20 (FI D106 (4)–(8), RD D524) – do przejrzenia) Znacznik
+- **D129** (22.12.2026, wg profilu R4 (FI D84 C7, RD D1042) i R20 (FI D106 (4)–(8), RD D524) – przejrzane 22.12.2026: zostaw) Znacznik
   nigdy nie łamie linii (Operacje: „domownik · do oddania”): przy braku miejsca „…”, pełny tekst w podpowiedzi. Dwa
   znaczniki-zdania w panelu duplikatów łamią się jak dotąd. Szerokość kolumny „Oznaczenia” bez zmian (pytanie).
-- **D130** (22.12.2026, wg profilu R25 (FI D112 Q7–Q9, RD D898) i R4 (wzór `DeliveryRow` 1.24.0, T689) – do przejrzenia)
+- **D130** (22.12.2026, wg profilu R25 (FI D112 Q7–Q9, RD D898) i R4 (wzór `DeliveryRow` 1.24.0, T689) – przejrzane 22.12.2026: zostaw)
   iPhone: linia podziału (edytor operacji, szybki wpis) w dwóch wierszach – kwota i kategoria, pod nimi kto płaci, tagi
   i „×”; kwota i kategoria nigdy nie ucięte. Komputer bez zmian.
-- **D131** (22.12.2026, wg profilu R5 (FI D117, RD D561) i R15 (FI D113, RD D664) – do przejrzenia) Słownik F1: hasło
+- **D131** (22.12.2026, wg profilu R5 (FI D117, RD D561) i R15 (FI D113, RD D664) – przejrzane 22.12.2026: zostaw) Słownik F1: hasło
   „Spadek od szczytu” – „O ile majątek na kontach jest poniżej swojego najwyższego dotąd poziomu; w Analizach także
   największy taki spadek na krzywej majątku.”; dymek „Analizy →” na Pulpicie mówi „spadek od szczytu”.
-- **D132** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6)) i R25 (FI D112 Q7–Q9, RD D898) – do przejrzenia) iPhone:
+- **D132** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6)) i R25 (FI D112 Q7–Q9, RD D898) – przejrzane 22.12.2026: zostaw) iPhone:
   gdy folder się nie otwiera (nieczytelny, uszkodzony albo nowszy fi.json), komunikat jak na komputerze, przycisk
   synchronizacji u góry otwiera ekran „Telefon”, a telefon sam wczytuje folder ponownie po udanej synchronizacji (T918).
-- **D133** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R17 (T398, T282) – do przejrzenia) Radar: rata albo spłata
+- **D133** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R17 (T398, T282) – przejrzane 22.12.2026: zostaw) Radar: rata albo spłata
   pożyczki wpisana już jako operacja z datą w oknie nie ma osobnego wiersza (częściowo pokryta – wiersz z resztą), jak
   termin opłaty zapłacony z góry (T921).
-- **D134** (22.12.2026, wg profilu R10 (FI D84 C7, RD D688) i R4 (D72, T388) – do przejrzenia) Pożyczka liczy się od dnia
+- **D134** (22.12.2026, wg profilu R10 (FI D84 C7, RD D688) i R4 (D72, T388) – przejrzane 22.12.2026: zostaw) Pożyczka liczy się od dnia
   wpisu albo od pierwszych pieniędzy – co wcześniej; pożyczka z datą w przyszłości bez pieniędzy nie obniża zasięgu ani
   majątku do swojego dnia, w każdym miejscu tak samo (T923).
-- **D135** (22.12.2026, wg profilu R10 (T893, B8) i R15 (FI D113, RD D664) – do przejrzenia) Podział wpływu: wpis sprzed
+- **D135** (22.12.2026, wg profilu R10 (T893, B8) i R15 (FI D113, RD D664) – przejrzane 22.12.2026: zostaw) Podział wpływu: wpis sprzed
   salda otwarcia konta ma dopisek „w saldzie otwarcia konta” (w „Pominięte i sprzed startu”, także wpis bez pary sprzed
   salda Portfela XTB); stan „czeka na import” mówi „przed startem budżetu albo saldem otwarcia konta”; okno podziału
   takiego wpisu pokazuje tylko komunikat, bez „Podziel” (T931).
-- **D136** (22.12.2026, wg profilu R4 (N43, toast „wypływ w banku”) – do przejrzenia) Dopłata do XTB z wpisem usuniętym w
+- **D136** (22.12.2026, wg profilu R4 (N43, toast „wypływ w banku”) – przejrzane 22.12.2026: zostaw) Dopłata do XTB z wpisem usuniętym w
   ICTTJ: wiersz „Wypływ do XTB”, dymek „Wpis tej dopłaty usunięto w ICTTJ – podziel ponownie”, ta sama treść w odprawie
   i meldunkach (T930).
-- **D137** (22.12.2026, wg profilu R1 wyjątek – ochrona danych (FI D112 Q3) i R13 (RD D885) – do przejrzenia) Odczyt
+- **D137** (22.12.2026, wg profilu R1 wyjątek – ochrona danych (FI D112 Q3) i R13 (RD D885) – przejrzane 22.12.2026: zostaw) Odczyt
   ICTTJ: folder, w którym nie da się sprawdzić `journal.json`, jest odmawiany komunikatem „Nie udało się sprawdzić pliku …
   – to może być folder danych ICT Trade Journal…” (zapamiętany folder danych – jako chwilowo niedostępny, z ponowieniem);
   „wpis usunięty” najwcześniej 10 min po pierwszym zobaczeniu dokowania na urządzeniu; „to nie folder ICTTJ” po ok. 30–60 s
   zamiast przy pierwszym nieudanym odczycie (T932, T933, T935).
+
+- **D138** (22.12.2026, odpowiedź użytkownika w kwestionariuszu) Domownicy – DOM-1: wskazanie salda na start albo
+  zakupu przez jedną osobę dotyczy tylko jej; jawna zaliczka innej osoby z tej samej operacji zostaje zaliczką, a jej dług
+  czeka z „Spłać / zostaw” (D99 S4).
+- **D139** (22.12.2026, odpowiedź użytkownika) Domownicy – DOM-3: przesunięcie „Rozliczenia od” zachowuje dług i zaliczkę
+  osoby osobno (oba pola salda na start), bez potrącenia.
+- **D140** (22.12.2026, odpowiedź użytkownika) Import – IMR-1: scalenie duplikatu przenosi z kopii całą decyzję pieniędzy,
+  także „prezent”, rodzaj wpływu domownika (przychód / zaliczka / spłata) i udział.
+- **D141** (22.12.2026, odpowiedź użytkownika) Import – IMR-2: różny prezent, zaliczka albo rodzaj wpływu domownika
+  w kopii to „inna decyzja w kopii” – grupa duplikatów niezaznaczona domyślnie, wybór należy do użytkownika.
+- **D142** (22.12.2026, odpowiedź użytkownika) Przypomnienie wieczorne – N1 / POW-1: godzina 00:00–04:59 to wieczór
+  poprzedniego dnia – przypomnienie przychodzi po północy i rozlicza dzień, który się skończył.
+- **D143** (22.12.2026, odpowiedź użytkownika) Start budżetu – N2 / WAR-2 w działających budżetach: tylko gdy dotyczy,
+  jednorazowa propozycja „Saldo Gotówki na start: 0 zł” z podglądem skutku i „Cofnij” (bez przeliczania samoczynnie).
+- **D144** (22.12.2026, odpowiedź użytkownika) Domownicy – P1 „przypisuj od”: wpłata wskazująca zakup najpierw przypisuje
+  czekające pieniądze osoby, sama dopłaca resztę (wariant B: 250 zł czekające, zakup 300 zł → ma oddać 50 zł, przychód 0).
+- **D145** (22.12.2026, odpowiedź użytkownika) P2: plan spłaty pokazuje „—” („nigdy”), gdy saldo przekroczy 100 mld zł.
+- **D146** (22.12.2026, odpowiedź użytkownika, wbrew rekomendacji „zostaw”) P3: „to nie ta para” działa także dla pary
+  „prawie tej kwoty” sprzed startu budżetu – naprawić teraz.
+- **D147** (22.12.2026, odpowiedź użytkownika) P4: komunikat „Raty celów: 0,00 zł” mówi, która warstwa i ile brakowało na
+  początku miesiąca (np. „fundusz awaryjny: 40 403,94 zł z <cel> zł”).
+- **D148** (22.12.2026, odpowiedź użytkownika) Synchronizacja: „Otwórz inny folder…”, gdy bieżący zniknął na dobre, a są
+  niezapisane zmiany – „N niezapisanych zmian przepadnie – Otwórz mimo to / Anuluj” (jak ICTTJ 1.38.0); wiersz pliku
+  nieczytelnego wyciszony jak baner D125; „Scal…” bez bazy przy samej zmianie kolejności – zdanie, że scalona wersja weźmie
+  kolejność z kopii; Historia i karta przy samej zmianie kolejności – „kolejność zmieniona”.
+- **D149** (22.12.2026, odpowiedź użytkownika) Z odbioru maszynowego: okno < ok. 1200 px – edytor Operacji jako panel
+  wysuwany nad listą pełnej szerokości (kwota nigdy nieucięta), Sankey z krótkimi stałymi nazwami środkowych węzłów;
+  kolumna „Oznaczenia” szersza kosztem Notatki i Tagów (pełny tekst w podpowiedzi); „Zakup w nocy” zostaje – poprawić
+  zdanie specyfikacji; jeden próg ostrzeżenia o kopiach (≥ 3 dni) z wiekiem ostatniej znanej kopii; ostatni dzień miesiąca –
+  „Od jutra dziennie” z przydziałem nowego miesiąca i dopiskiem „nowy miesiąc”; „Nadwyżka miesiąca” – jedna liczba jako węzeł
+  przepływu „Bilans miesiąca”; wskazówka o polskim głosie – jedna linia w Ustawieniach → Powiadomienia i dźwięki; pola
+  wyboru w kolorze akcentu 6a (jedna reguła `accent-color`); zbiorcze powiadomienie wypłat ICTTJ prowadzi dalej na Pulpit.
+- **D150** (22.12.2026, odpowiedź użytkownika) D137 przyjęte jawnie (ochrona folderu ICTTJ i dobrej migawki, łaska 10 min,
+  „nie folder ICTTJ” po 30–60 s); D123–D136 – „zostaw wszystkie”.
+- **D151** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i R11 (FI D84 C1) – przejrzane 23.12.2026: zostaw) Zakres D144: czekające pieniądze osoby płacą najpierw tylko wtedy, gdy wpłata albo zwrot
+  towaru wskazuje zakup przyszły po zakupie kupionym (albo po saldzie na start) – tylko wtedy D144 zmienia kwoty. Wpłata
+  wskazująca same kupione zakupy (także wybór z „Przypisz zwrot…”) i jawny przychód albo zaliczka (AP-4) płacą swoimi
+  pieniędzmi do wysokości długu, jak dotąd; przypisane czekające pieniądze widać przy ich własnej operacji (T957).
+- **D152** (22.12.2026, wg profilu R17 (wzorzec pól kreatora) i R4 (FI D102 (6), T354) – przejrzane 23.12.2026: zostaw) Ustawienia →
+  Domownicy: saldo na start w dwóch polach „ma oddać” i „zaliczka”, oba zawsze aktywne, każde zmienia tylko swoją część
+  (po D139 osoba może mieć oba naraz); komputer i telefon (T955).
+- **D153** (22.12.2026, wg profilu R8 (RD D868, FI AP-28) i R2/FI-5 (D106 (3), AP-17) – przejrzane 23.12.2026: zostaw) Propozycja „Saldo
+  Gotówki na start: 0 zł” (D143): linia z „×” nad panelami Pulpitu (komputer i telefon), „Pokaż skutek” (okno z podglądem
+  pieniędzy startu, salda konta i warstw), „Ustaw 0 zł” i „Zostaw bez zmian” / „×” – oba z „Cofnij”; odpowiedź w folderze
+  danych, wspólna dla urządzeń; tylko budżety uruchomione przed 22.12.2026 (T961–T963).
+- **D154** (22.12.2026, wg profilu R4 (FI D84 C7, D102 (6); RD D1042) – przejrzane 23.12.2026: zostaw) „To nie ta para” (D146) także w oknie podziału przy parze „prawie tej kwoty” po starcie, nie tylko na liście
+  „Pominięte i sprzed startu” (T959).
+- **D155** (22.12.2026, wg profilu R10 (FI D84 C7, RD D695) i D126 – przejrzane 23.12.2026: zostaw) Komunikat rat celów w Planie miesiąca
+  (D147) tylko z prawdziwą przyczyną – gdy raty pominęły niepełne warstwy; bez pensji, przy celu bez rat w miesiącu albo
+  przy pełnych warstwach – bez komunikatu (dawny ogólny tekst był wtedy nieprawdziwy) (T960).
+- **D156** (22.12.2026, wg profilu R13 (RD D885) i R17 (ICTTJ 1.38.0) – przejrzane 23.12.2026: zostaw) Pytanie przy zmianie folderu (D148):
+  tytuł „Niezapisane zmiany”, „N … przepadnie – folder danych jest niedostępny.”, druga linia „„Anuluj” zostawia zmiany
+  w pamięci aplikacji – zapiszą się same, gdy folder wróci.”, przycisk „Otwórz mimo to” w kolorze akcentu; N bez wpisów
+  nowszej wersji; folder, który jest, ale nie przyjmuje zapisów – dalej odmowa (T972).
+- **D157** (22.12.2026, wg profilu R10 (FI D84 C7) i R15 (FI D113) – przejrzane 23.12.2026: zostaw) Zdanie o kolejności w „Scal…” przy
+  każdej innej kolejności wspólnych pozycji (także obok innych różnic); „kolejność zmieniona” tylko przy samej zmianie
+  kolejności – z inną zmianą treści dalej „N pozycji” (T974, T975).
+- **D158** (22.12.2026, wg profilu R8 (RD D946) i R4 (D142) – przejrzane 23.12.2026: zostaw) Późny wieczór (D142): teksty raportu bez
+  zmian („dziś” = dzień, którego wieczór trwa); wydatek tego dnia wpisany 00:00–04:59 zamyka jego wieczór; „Dopisz” po
+  północy otwiera szybki wpis na dzień wieczoru bez godziny (jak „wczoraj” w szybkim wpisie) (T971).
+- **D159** (22.12.2026, wg profilu R13 (RD D885, FI D112 Q1) – przejrzane 23.12.2026: zostaw) Scalenie duplikatu: tagi obu kopii łączone
+  (każdy raz), zamiast brać tagi kopii tylko przy braku własnych (T966).
+- **D160** (22.12.2026, wg profilu R10, R16, R17, R19, R20 (FI D84 C7, D106 (4)–(8), D105; RD D527) – przejrzane 23.12.2026: zostaw) Odbiór
+  maszynowy (D149): panel edytora < 1200 px zamyka „×” i Esc, bez przyciemnienia tła, szerokość jak dotąd z przeciąganiem
+  krawędzi, obszar listy z edytorem ≥ 440 px; krótkie nazwy węzłów Sankeya „Miesiąc” / „Budżet” tylko gdy „nazwa · kwota”
+  się nie mieści; w miesiącu w toku węzeł „Ponad koszty (do dziś)” bez zmian; wiek kopii w dniach kalendarzowych
+  (Warszawa), w Ustawieniach „Ostatnia kopia: N dni temu – sprawdź folder kopii albo zrób kopię teraz.”; „nowy miesiąc”
+  drobnym tekstem pod liczbą; wskazówka o głosie w panelu „Dźwięki” tylko przy braku polskiego głosu (tekst sprzed D106);
+  `accent-color` obejmuje też suwaki i przyciski opcji (T976–T983).
+- **D161** (23.12.2026, odpowiedź użytkownika) Propozycja „saldo na start: 0 zł” (D143) z podglądem i „Cofnij” dla każdego
+  konta bez salda otwarcia z historią sprzed startu, nie tylko Gotówki.
+- **D162** (23.12.2026, odpowiedź użytkownika) „Pomiń wpis” ICTTJ zatrzymuje też parę „prawie tej kwoty” – operacja nie jest
+  już „bez wpisu w ICTTJ” z przypomnieniem.
+- **D163** (23.12.2026, odpowiedź użytkownika) Zmiana folderu, gdy folder jest, ale nie przyjmuje zapisów – zostaje odmowa.
+- **D164** (23.12.2026, odpowiedź użytkownika) D151 – zostaw (zakres D144 bez rozszerzenia); D154 – przyjęte („to nie ta
+  para” także w oknie podziału); D152, D153, D155–D160 – „zostaw wszystkie”.

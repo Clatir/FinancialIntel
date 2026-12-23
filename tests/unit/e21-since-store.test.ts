@@ -261,3 +261,21 @@ describe('E2-1: każda zmiana „Rozliczenia od” z komunikatem i „Cofnij” 
     expect(lastToast().text).toBe('Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.')
   })
 })
+
+describe('DOM-3 (D139): „Rozliczenia od” później – dług i zaliczka osoby osobno, bez potrącenia', () => {
+  it('zakup 50 zł i jawna zaliczka 100 zł: saldo na start ma oba pola, komunikat mówi oba, pieniądze bez zmian', () => {
+    const explicit = transactionSchema.parse({ ...base(), date: '2026-10-10', accountId: MBANK_ACCOUNT_ID, kind: 'income', amount: zl(100), memberId: MAMA, advance: true, inflowKind: 'advance' })
+    open([purchase('2026-10-05', 50), explicit])
+    const before = money()
+    expect(before).toMatchObject({ owed: zl(50), deposit: zl(100) })
+    household.setHouseholdSince('2026-10-15')
+    expect(lastToast()).toMatchObject({ text: 'Saldo na start rozliczeń przeliczone – Mama: ma oddać 50,00 zł · zaliczka 100,00 zł (było 0 zł).', action: { label: 'Cofnij' } })
+    // Before: { owed: 0, deposit: 50 } – the debt paid silently from her advance, the shields 50 zł richer.
+    expect(state().opening).toEqual({ owed: zl(50), deposit: zl(100), since: '2026-10-05' })
+    expect(money()).toEqual(before)
+    // Back to the budget's start: the operations count again – the same balance.
+    household.setHouseholdSince(null)
+    expect(state().opening).toEqual({ owed: 0, deposit: 0, since: null })
+    expect(money()).toEqual(before)
+  })
+})

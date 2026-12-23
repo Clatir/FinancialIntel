@@ -3,12 +3,13 @@
  * targets of the layers from the salary and the costs, and the proposed split of the money at the start (the docking
  * order – D70).
  */
+import type { Account } from '../schema/budget'
 import type { Balance, Container, Transaction } from '../schema/records'
-import { balanceAt, openingOf } from './balances'
+import { balanceAt, openingOf, openingsOf } from './balances'
 import { paymentsIndex, type FeeDuesOf, type Linked } from './cargoStatus'
 import { addDays, monthOf } from './dates'
 import { activeIn, cyclePosition, dockAmount, paidBeforeStart, paySalary, sinkingSchedule, tankWant, type SalaryPayment } from './fleet'
-import { amountOn, dateOn, sum } from './operations'
+import { accountAmounts, amountOn, dateOn, sum } from './operations'
 import { ENVELOPE_STEP, linkFromOf, unlinkedPayments, type RecurringPayment } from './plan'
 
 /**
@@ -56,6 +57,64 @@ export function startOpenings(accountIds: readonly string[], typed: Readonly<Rec
 export function startMoney(accountIds: readonly string[], typed: Readonly<Record<string, number | null | undefined>>, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): number {
   const written = startOpenings(accountIds, typed, today, transactions, balances)
   return sum(accountIds.map((id) => written.get(id) ?? balanceAt(id, addDays(today, -1), transactions, balances)))
+}
+
+/**
+ * An account whose empty opening the start's money reads as its whole history (WAR-2 in a running budget – D143; every
+ * account, not only the cash – the user's answer of 23.12.2026, D161).
+ */
+export interface CashStartGap {
+  accountId: string
+  name: string
+  /**
+   * The name the proposal says: the account's own; an archived one whose name another account of the budget has too –
+   * „Gotówka (zarchiwizowane)”.
+   */
+  label: string
+  /** The account's kind – the cash's own words („Gotówka”, its ATM withdrawals). */
+  kind: Account['kind']
+  /** Archived – with the cash, an account the wizard before 1.27.1 read as 0 zł without writing it (the proposal says so). */
+  archived: boolean
+  /** What its operations before the budget's start add to the start's money (grosze, never 0). */
+  before: number
+  /** How many of its operations (a transfer's side on it – one) come before the start. */
+  count: number
+}
+
+/**
+ * WAR-2 in a budget started before 1.27.1 (D143, D161): every account of the budget (any kind, an archived one too – the
+ * engine counts every account) without an opening balance in force today, whose operations before the budget's start the
+ * engine adds to the start's money (`computeFleet` – an account without an opening counts its whole history): the cash's
+ * ATM withdrawals the import writes as transfers to it (T422), an archived account's history (the wizard did not show it),
+ * an account archived on the start's day and brought back, one added after the start. „Uruchom budżet” writes every
+ * account's opening since (`startOpenings`, T928). An active account's gap may be its start's opening still on its way
+ * (no wizard started without it – `missing`): the proposal's 0 zł gives way to it once it comes, whatever its day
+ * (`laterOpening`, T989). One whose history before the start adds up to 0 – none (0 zł changes nothing). Empty – nothing to
+ * propose: no start set (the wizard to come writes it), a start after today, every account with its opening.
+ */
+export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | 'kind' | 'archived'>[], start: string | null, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): CashStartGap[] {
+  if (!start || start > today) return []
+  const openings = openingsOf(balances, today)
+  const without = accounts.filter((a) => !openings.has(a.id))
+  if (!without.length) return []
+  const ids = new Set(without.map((a) => a.id))
+  const found = new Map<string, { before: number; count: number }>()
+  for (const t of transactions)
+    for (const [id, amount, date] of accountAmounts(t)) {
+      // As the engine's start (`movedBeforeStart`): each side on its own account and day, before the start's day.
+      if (!ids.has(id) || date >= start) continue
+      const f = found.get(id) ?? { before: 0, count: 0 }
+      f.before += amount
+      f.count++
+      found.set(id, f)
+    }
+  const named = (n: string) => n.trim().toLowerCase()
+  const labelOf = (a: Pick<Account, 'id' | 'name' | 'archived'>) =>
+    a.archived && accounts.some((o) => o.id !== a.id && named(o.name) === named(a.name)) ? `${a.name} (zarchiwizowane)` : a.name
+  return without.flatMap((a) => {
+    const f = found.get(a.id)
+    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, label: labelOf(a), kind: a.kind, archived: a.archived, before: f.before, count: f.count }] : []
+  })
 }
 
 export interface StartTargets {

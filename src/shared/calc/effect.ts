@@ -112,6 +112,25 @@ export function layersEffect(before: FleetState, after: FleetState): LayersLine[
   return lines.filter((l) => l.before !== l.after)
 }
 
+/** A line of `cashStartEffect`; `key` – unique (the start's money, an account by its id – two may share a name – a layer). */
+export interface CashStartLine extends LayersLine {
+  key: string
+}
+
+/**
+ * What the openings of 0 zł at the budget's start do (D143 – the preview of „saldo na start: 0 zł”): the start's money (the
+ * engine's start), each of those accounts' balance now and the layers' lines (`layersEffect`) – the history counted again
+ * from the start without those accounts' operations before it. Only the lines that change.
+ */
+export function cashStartEffect(before: FleetState, after: FleetState, accountIds: readonly string[]): CashStartLine[] {
+  const startOf = (f: FleetState) => f.log.find((e) => e.kind === 'start')?.amount ?? null
+  const balanceOf = (f: FleetState, id: string) => f.accounts.find((a) => a.id === id)?.balance ?? 0
+  const lines: CashStartLine[] = [{ key: 'start', label: 'Pieniądze startu', before: startOf(before), after: startOf(after) }]
+  for (const id of accountIds)
+    lines.push({ key: `account:${id}`, label: `${before.accounts.find((a) => a.id === id)?.name ?? 'Konto'} – saldo teraz`, before: balanceOf(before, id), after: balanceOf(after, id) })
+  return [...lines.filter((l) => l.before !== l.after), ...layersEffect(before, after).map((l) => ({ ...l, key: `layer:${l.label}` }))]
+}
+
 /** A month gone by whose result the change moves (AP-38, AF-24). */
 export interface MonthEffect {
   month: string

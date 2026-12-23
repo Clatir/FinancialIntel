@@ -108,6 +108,28 @@ function commonOrder(arr: ReadonlyArray<{ id: string }>, other: ReadonlyMap<stri
   return [...new Set(arr.map((x) => x.id))].filter((id) => other.has(id))
 }
 
+/**
+ * A list's change (`diffRecords` – the whole list) in which the items both versions have stand in another order (D148):
+ * items added, removed or changed beside it or not – a merge without a base takes the copy's order (`merge3`).
+ */
+export function isOrderChange(c: Pick<FieldChange, 'before' | 'after'>): boolean {
+  const { before: a, after: b } = c
+  if (!isIdArray(a) || !isIdArray(b)) return false
+  return !deepEqual(commonOrder(a, byIds(b)), commonOrder(b, byIds(a)))
+}
+
+/** A list's change that is its order alone (D148): the same items, each as it was, in another order – „kolejność zmieniona”. */
+export function isOrderOnly(c: Pick<FieldChange, 'before' | 'after'>): boolean {
+  const { before: a, after: b } = c
+  if (!isIdArray(a) || !isIdArray(b) || a.length !== b.length || !isOrderChange(c)) return false
+  const mb = byIds(b)
+  // An id twice is no order alone (its second item would be compared with the first).
+  return byIds(a).size === a.length && mb.size === b.length && a.every((x) => deepEqual(x, mb.get(x.id)))
+}
+
+/** What the lists of changes say for a list whose order alone changed (D148), instead of „N pozycji → N pozycji”. */
+export const ORDER_CHANGED_TEXT = 'kolejność zmieniona'
+
 interface MergeResult<T> {
   merged: T
   conflicts: MergeConflict[]
@@ -352,6 +374,7 @@ const LABELS: Record<string, string> = {
   remind: 'Przypomnienie (dni przed)',
   done: 'Wykonane',
   notMatched: 'Operacje „to nie to”',
+  notPairOf: 'Wpisy ICTTJ „to nie ta para”',
   ictj: 'Cel z ICTTJ',
   'settings.layers.shieldSalaries': 'Warstwy budżetu – bufor płynności (pensje)',
   'settings.layers.hullMonths': 'Warstwy budżetu – fundusz awaryjny (miesiące)',
@@ -363,6 +386,7 @@ const LABELS: Record<string, string> = {
   'settings.orders.firewall': 'Limity i ostrzeżenia – firewall',
   'settings.budget.start': 'Start budżetu – dzień',
   'settings.budget.initial': 'Start budżetu – podział',
+  'settings.budget.cashStart': 'Start budżetu – salda kont na start',
   'settings.game': 'Gra',
   'settings.game.start': 'Gra – start',
   'settings.game.promoteDays': 'Gra – dni do awansu',
@@ -610,7 +634,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   impulse: { plan: 'plan', impulse: 'impuls' },
   direction: { in: 'wpływ', out: 'wydatek', given: 'pożyczona komuś', taken: 'pożyczona od kogoś' },
   envelope: { daily: 'codzienna', planned: 'planowana' },
-  pool: lowerAll(ICTJ_POOL_LABEL)
+  pool: lowerAll(ICTJ_POOL_LABEL),
+  'settings.budget.cashStart': { set: 'ustawione 0 zł', kept: 'zostawione bez zmian', wizard: 'ustawione przez kreator startu' }
 }
 
 function valueLabel(path: Path | undefined, v: string): string | undefined {

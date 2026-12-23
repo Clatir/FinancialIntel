@@ -59,7 +59,9 @@ paths:
   `accountUnsure` „do sprawdzenia” (T667).
   **Pułapka:** `conflicting` nie porównuje `covers` – usuwana kopia oddaje spłacane zakupy przez `takeUserData` (ta sama
   decyzja albo pieniądze tych samych domowników – `takesCovers`), a kopia, której zakupów operacja tutaj nie przejmie,
-  nie jest zaznaczona (`coversOtherwise`, `dropsCovers`; T321, T333).
+  nie jest zaznaczona (`coversOtherwise`, `dropsCovers`; T321, T333). Decyzja (`decision`) to też prezent (operacji
+  i linii) i sposób pieniędzy domownika (`inflowText` – jak `inflowPlanOf`; D141, IMR-2); operacja bez decyzji bierze
+  z kopii całą, z `gift` / `inflowKind` / `share` (D140); usuwana kopia oddaje tagi (`withTags`) i `awaitReturn` (IMR-3).
 - Pliki z banku w Pobranych: `main/bankFiles.ts` + `shared/import/bankFiles.ts`.
 - CSV innego banku (AP-43, T460–T462): `csv.ts` (`guessCsv`, `parseMappedCsv`, `mappingFits`) – mapowanie przy koncie
   (`csvMapping`, czytane tylko przez `accountMapping`), plik jako `MbankFile` 'csv', dalej ten sam plan. Format wiersza
@@ -84,7 +86,9 @@ paths:
   zaznaczony (`restoreDeleted`, `takenBack`) – nowa operacja z kolejnym wolnym wystąpieniem klucza, nigdy kluczem tamtej,
   albo `join` (T818, `maybeJoins`: wpis ręczny / strona przelewu z drugiego przebiegu `joinWaiting`). Pokrycie zrzutu
   (`coverageOf`, T817): dni wierszy wziętych i puste dni między pierwszym a ostatnim; dzień tylko z niewziętymi
-  (`notTakenDays` – `screenFile` dostaje całą listę z `take`) nie. Wpisy ręczne, duplikaty, płatności planowane –
+  (`notTakenDays` – `screenFile` dostaje całą listę z `take`) nie. Linia bez odczytanej kwoty z nazwą i znakiem wiersza
+  (kategoria mBanku, „Szczegóły”, komórka kwoty z walutą – `Read.unread`) to wiersz `amount: null`, `doubt: 'amount'`,
+  nie nagłówek dnia (IMP-1); nagłówek – sama data. Wpisy ręczne, duplikaty, płatności planowane –
   `alikeNames` / `looseMatch(…, screen)`; duplikaty nie grupują `scr:` między kontami (T814).
   Telefon (Z4, T800–T809, T819): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z listą przy każdej jej zmianie –
   `loadScreenFile(…, { quiet })` bez migawki N12, `planned = { sig, file, ids }`; „To inna operacja” w `useScreen.picks` po
@@ -102,7 +106,8 @@ paths:
   pożyczka z Radaru → przelew własny → domownik → XTB → bankomat, zwrot towaru, opłata banku. Pożyczka tylko otwarta
   i od dnia jej udzielenia – z regułą i bez (`loanFor`). Reguła innego rodzaju ustępuje pożyczce, domownikowi i XTB
   (`ruleGivesWay`, T325); słowo z tytułu i przelew własny zostają regułą. Audyt reguł (`audit.ts`) zgłasza tylko to,
-  czemu reguła ustępuje teraz – ta sama `loanFor`.
+  czemu reguła ustępuje teraz – ta sama `loanFor`; kategorii reguły zarchiwizowanej nie stosuje (`startAudit(…,
+  categories)`, jak `classifyRow` – N86, IMP-2).
 - Reguły z warunkami (AP-45, T467–T471, `shared/import/conditions.ts`): tryb `conditions` (starsza wersja go pomija),
   „wszystkie” z ≥ 2 warunkami przed regułami jednego dopasowania, jeden warunek i „którykolwiek” po słowach; kierunek to
   pole reguły (zawsze I). Każde wywołanie `findRule` z wiersza / operacji podaje kwotę i konto – bez nich warunek kwoty

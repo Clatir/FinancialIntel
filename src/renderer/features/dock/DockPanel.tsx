@@ -16,7 +16,7 @@ import { Badge, Empty, Panel, cx } from '../../components/ui'
 import { CompactContext } from '../../components/compact'
 import { plDate } from '../../lib/format'
 import { useTapOnce } from '../../lib/useTapGuard'
-import { skipEntry, undockDelivery } from './actions'
+import { notThePair, skipEntry, undockDelivery } from './actions'
 import { openDocking, useDeliveries } from './state'
 
 const zl = (g: number) => `${plnText(g)} zł`
@@ -36,6 +36,7 @@ export const DOCK_ELSEWHERE = 'Podział wpływu na komputerze – telefon nie cz
 export function DockPanel() {
   const compact = useContext(CompactContext)
   const tap = useTapOnce()
+  const readOnly = useFolderLocked()
   const list = useDeliveries()
   const snap = useIctj((s) => s.snap)
   const open = list.filter((d) => d.state === 'pending' || d.state === 'waiting')
@@ -74,15 +75,38 @@ export function DockPanel() {
                   {/* Before its account's opening balance (DOK-3): in that balance, not before the budget's start. */}
                   {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {d.opening ? 'w saldzie otwarcia konta' : STATE_LABEL[d.state]}
                   {/* A skipped entry with its inflow in the bank (N45): the money is in the budget, in the usual order. */}
-                  {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
+                  {d.state === 'skipped' && (d.transaction || d.pairDocked) && (
+                    <span title={skippedMoneyHint(d)}>
+                      {' '}
+                      · {d.direction === 'out' ? 'wypływ' : 'wpływ'} w banku {d.transaction ? plDate(d.transaction.date) : 'już podzielony'}
+                    </span>
+                  )}
                 </span>
-                {/* Before the start with a pair of nearly the amount (B22, W-H3): said as on a row to split – the amounts differ. */}
+                {/* Before the start with a pair of nearly the amount (B22, W-H3) – a skipped entry's too (N45): said as on a row to
+                    split – the amounts differ. */}
                 {d.near && d.transaction && (
-                  <Badge tone="warn" title={`Operacja w banku z ${plDate(d.transaction.date)} (${zl(Math.abs(d.transaction.amount))}) ma prawie tę samą kwotę – jest w saldach otwarcia; sprawdź wpis w ICTTJ`} data-testid="docking-rest-near">
+                  <Badge
+                    tone="warn"
+                    title={`Operacja w banku z ${plDate(d.transaction.date)} (${zl(Math.abs(d.transaction.amount))}) ma prawie tę samą kwotę – ${d.state !== 'skipped' || d.pairInOpenings ? 'jest w saldach otwarcia' : d.pairDocked ? 'jest już podzielona' : 'liczy się zwykłą kolejnością podziału'}; sprawdź wpis w ICTTJ`}
+                    data-testid="docking-rest-near"
+                  >
                     inna kwota
                   </Badge>
                 )}
                 <span className="num">{zl(d.amount)}</span>
+                {/* „To nie ta para” (D146): the operation of nearly the amount before the start is not this payout's money –
+                    the payout looks further (another operation, the bank's import, Portfel XTB); nothing in ICTTJ changes. */}
+                {d.near && d.entry && d.transaction && (
+                  <button
+                    className="font-semibold text-accent hover:underline disabled:opacity-50"
+                    disabled={readOnly}
+                    onClick={() => tap(`not-pair:${d.key}`, () => notThePair(d))}
+                    title="Ta operacja w banku to nie pieniądze tego wpisu – FI nie połączy ich znowu, a wpis poszuka dalej (inna operacja, import z banku albo Portfel XTB)"
+                    data-testid="docking-rest-not-pair"
+                  >
+                    to nie ta para
+                  </button>
+                )}
                 {d.state === 'skipped' && d.entry && (
                   <button className="font-semibold text-accent hover:underline" onClick={() => tap(`unskip:${d.entry!.id}`, () => skipEntry(d.entry!.id, false))}>
                     przywróć
@@ -96,6 +120,17 @@ export function DockPanel() {
       </div>
     </Panel>
   )
+}
+
+/**
+ * A skipped entry's money in the bank (N45), as the row's hint says it: in the opening balances (B19, DOK-3), split already
+ * by its own docking (DOK-2), or counted in the usual order. The direction's own word (N43).
+ */
+function skippedMoneyHint(d: Delivery): string {
+  const money = d.direction === 'out' ? 'Wypływ' : 'Wpływ'
+  if (d.pairInOpenings) return `${money} w banku jest w saldach otwarcia – sprzed startu budżetu albo salda otwarcia konta`
+  if (d.pairDocked) return `${money} w banku jest już podzielony – liczy się według swojego podziału; po cofnięciu pominięcia podzielisz go z pulą wpisu`
+  return `${money} w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu`
 }
 
 function DeliveryRow({ d }: { d: Delivery }) {

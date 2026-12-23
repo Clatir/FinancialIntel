@@ -72,7 +72,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-export function OperationEditor({ id }: { id: string }) {
+export function OperationEditor({ id, onClose }: { id: string; onClose?: () => void }) {
   const entry = useData((s) => s.records.transactions[id])
   const isDraft = useData((s) => !!s.drafts[id])
   const folderReadOnly = useFolderLocked()
@@ -252,6 +252,12 @@ export function OperationEditor({ id }: { id: string }) {
         {/* The history stays at hand in a read-only folder too – to look at (N18). */}
         {!isDraft && <HistoryButton kind="transactions" id={t.id} current={t} small />}
         {!isDraft && !readOnly && <DeleteButton title="Usuń operację" onConfirm={() => void deleteOperation(t, operationLabel(t))} testId="operation-delete" />}
+        {/* The panel over the list (a window below 1200 px) closes here or with Esc. */}
+        {onClose && (
+          <button type="button" className="btn btn-ghost h-[28px] px-1.5 text-muted min-[1200px]:hidden" onClick={onClose} title="Zamknij szczegóły (Esc)" aria-label="Zamknij szczegóły" data-testid="operation-close">
+            <IconClose />
+          </button>
+        )}
       </div>
       <NewerNote show={entry.readOnly && !folderReadOnly} />
       <fieldset className="contents" disabled={readOnly}>
@@ -519,8 +525,10 @@ export function OperationEditor({ id }: { id: string }) {
                 </button>
               )
             })()}
-            {/* D91: a household member's purchase – paid back how much and by what; their product return – which purchase. */}
-            {outgoing ? <PurchaseRepaid t={t} /> : <RepaymentPicker t={t} patch={patch} />}
+            {/* D91: a household member's purchase – paid back how much and by what; their product return – which purchase (also
+                a line of a receipt of a negative sum – DOM-5: the picker shows nothing without such a line). */}
+            {outgoing && <PurchaseRepaid t={t} />}
+            <RepaymentPicker t={t} patch={patch} />
             {/* The sensors (F31, F34): an unknown signal about it, the money of a purchase expected back. */}
             <AnomalyNote t={t} />
             {outgoing && <AwaitReturnBox t={t} readOnly={readOnly} />}

@@ -6,6 +6,7 @@ import { addDays, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
+import { ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const GROCERIES = '01KDEFCAT00000000000000101'
@@ -43,7 +44,7 @@ async function menuOn(page: Page, name: string): Promise<void> {
   const target = row(page, name)
   await target.scrollIntoViewIfNeeded()
   await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))')
-  await target.click({ button: 'right' })
+  await target.click({ button: 'right', position: ROW_DATE })
 }
 
 async function openList(page: Page): Promise<void> {
@@ -235,7 +236,7 @@ test('edycja, która wyprowadza zaznaczony wiersz poza filtr, nie rusza zaznacze
     await page.getByTestId('operations-search').fill('Sklep Alfa')
     await expect(page.getByTestId('operation-row')).toHaveCount(1)
     await row(page, 'Sklep Alfa').getByTestId('operation-tick').check()
-    await row(page, 'Sklep Alfa').click()
+    await row(page, 'Sklep Alfa').click({ position: ROW_DATE })
     const counterparty = page.getByTestId('operation-counterparty')
     await counterparty.fill('Kiosk')
     await counterparty.press('Enter')
@@ -261,11 +262,11 @@ test('przełącznik menu przycina tylko to, co sam ukrył – wcześniej ukryte 
     await openList(page)
     await page.getByTestId('operations-search').fill('Sklep')
     await expect(page.getByTestId('operation-row')).toHaveCount(4)
-    await row(page, 'Sklep Delta').click()
+    await row(page, 'Sklep Delta').click({ position: ROW_DATE })
     await page.keyboard.press('Control+a')
     await expect(page.locator('[data-testid="operation-row"][data-ticked="1"]')).toHaveCount(4)
     // An edit takes Alfa out of the search – still ticked, hidden.
-    await row(page, 'Sklep Alfa').click()
+    await row(page, 'Sklep Alfa').click({ position: ROW_DATE })
     const counterparty = page.getByTestId('operation-counterparty')
     await counterparty.fill('Kiosk')
     await counterparty.press('Enter')

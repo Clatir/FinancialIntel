@@ -168,6 +168,8 @@ export interface MachineConfig {
    * backups stay listed (and can be recovered) instead of „Brak kopii.”.
    */
   backupDirsBefore?: Array<{ dataDir: string; dir: string }>
+  /** The newest backup last seen in each folder of backups (D149): its age is said while the folder is unavailable. */
+  lastBackups?: Array<{ dir: string; mtimeMs: number }>
   window: { x?: number; y?: number; width: number; height: number; maximized: boolean } | null
   updates: {
     prefs: UpdatePrefs
@@ -401,7 +403,11 @@ export interface FiApi {
    */
   trayPrefs(): Promise<TrayPrefs & { loginSupported: boolean; loginEntry?: boolean | null; loginDisabled?: boolean }>
   setTrayPrefs(patch: Partial<Pick<TrayPrefs, 'closeToTray' | 'launchAtLogin' | 'autostartAsked'>>): Promise<TrayPrefs & { loginSupported: boolean; loginEntry?: boolean | null; loginDisabled?: boolean }>
-  rescan(): Promise<void>
+  /**
+   * The folder read again now; its status in the answer (D148 – the change event is a separate message, a caller must not
+   * depend on its order); null – no folder, or another one opened meanwhile (the phone: always null).
+   */
+  rescan(): Promise<FolderStatus | null>
   /** Clear the OS read-only attribute (`chmod 0o666`) on `.json` files in the budget folder; returns the count of unlocked files. */
   unlockReadOnlyFiles(): Promise<number>
   /** ZIP of the whole data folder (without backups). */
@@ -416,7 +422,8 @@ export interface FiApi {
    * could not be read failed it (OneDrive had not brought it), not the folder of backups.
    */
   /** `earlier`: backups in the folders of backups used before for this data folder (AP-28). */
-  listBackups(): Promise<{ dir: string; files: BackupInfo[]; failure: { at: string; message: string; dir: string; file?: string } | null; earlier?: Array<{ dir: string; files: BackupInfo[] }> }>
+  /** `lastKnownMs` – the newest backup last seen of a folder of backups that cannot be listed now (D149). */
+  listBackups(): Promise<{ dir: string; files: BackupInfo[]; failure: { at: string; message: string; dir: string; file?: string } | null; earlier?: Array<{ dir: string; files: BackupInfo[] }>; lastKnownMs?: number | null }>
   backupNow(): Promise<string>
   /** The backup before an import from the bank (backups/pre-import); returns its path. */
   importBackup(): Promise<string>
@@ -598,6 +605,11 @@ export interface QuickData {
   lastTag?: string | null
   /** The currency of the latest operation with an amount in one (AP-48): „+ w walucie” starts with it. */
   lastCurrency?: string
+  /**
+   * The day a fresh draft of this opening is for, without an hour (D142 – the evening report's „Dopisz” after midnight: the
+   * day that ended, as the „wczoraj” button of the window gives it); none – today and now.
+   */
+  draftDay?: string | null
 }
 
 /** What a template or „Powtórz ostatni” fills in the quick entry (F7). */

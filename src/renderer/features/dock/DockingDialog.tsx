@@ -26,7 +26,7 @@ import { plDate } from '../../lib/format'
 import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { closeDocking, useDeliveries, useDocking } from './state'
 import { dockEffectText } from './effect'
-import { dockDelivery, dockingOf, removeExtraDockings, skipDelivery, splitRefusal, undockDelivery, walletOperation, type SplitDraft } from './actions'
+import { dockDelivery, dockingOf, notThePair, removeExtraDockings, skipDelivery, skipOutcome, splitRefusal, undockDelivery, walletOperation, type SplitDraft } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
 import { DOCK_ELSEWHERE } from './DockPanel'
 
@@ -177,7 +177,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
               }
               title={
                 d.transaction
-                  ? 'Wpis bez puli: wpływ w banku zostaje w budżecie zwykłą kolejnością podziału (bez przypominania o wpisie w ICTTJ)'
+                  ? `Wpis bez puli: ${skipOutcome(d)} (bez przypominania o wpisie w ICTTJ)`
                   : 'Te pieniądze nie trafiły do budżetu (np. wypłata na inne konto) – FI nie będzie ich dzielić'
               }
               data-testid="docking-skip"
@@ -259,6 +259,20 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
               <span className="text-fg-strong">
                 {fleet?.accounts.find((a) => a.id === d.transaction!.accountId)?.name ?? 'konto'} – {d.direction === 'in' ? 'wpływ' : 'wypływ'} {plDate(d.transaction.date)}
                 {d.transaction.counterparty && <span className="text-muted"> ({d.transaction.counterparty})</span>}
+                {/* A pair of nearly the amount (B22) is the user's to confirm – „Podziel” – or to refuse (D146): the payout looks
+                    further, the operation is an inflow from XTB of its own; nothing in ICTTJ changes. */}
+                {e && d.near && (
+                  <button
+                    type="button"
+                    className="ml-2 text-[12px] font-normal text-accent hover:underline disabled:opacity-50"
+                    disabled={readOnly}
+                    onClick={() => tap(`not-pair:${d.key}`, () => notThePair(d))}
+                    title="Ta operacja w banku to nie pieniądze tego wpisu – FI nie połączy ich znowu, a wpis poszuka dalej (inna operacja, import z banku albo Portfel XTB)"
+                    data-testid="docking-not-pair"
+                  >
+                    to nie ta para
+                  </button>
+                )}
               </span>
             ) : (
               <span className="flex flex-col">
@@ -356,7 +370,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
               {!e && d.missingEntry && !d.entryGone && <p className="border-l-2 border-warn pl-2 text-muted">Bez wpisu w ICTTJ – dzieli się zwykłą kolejnością. Dopisz tę wypłatę w ICTTJ (z pulą): FI połączy ją sama.</p>}
               {e && d.near && d.transaction && (
                 <p className="border-l-2 border-warn pl-2 text-muted" data-testid="docking-near">
-                  W banku jest wpływ z XTB z {plDate(d.transaction.date)} na {zl(Math.abs(d.transaction.amount))} – różni się od wpisu o {zl(Math.abs(Math.abs(d.transaction.amount) - d.amount))} (przewalutowanie, prowizja, literówka?). „Podziel” połączy je: liczy się kwota z banku.
+                  W banku jest wpływ z XTB z {plDate(d.transaction.date)} na {zl(Math.abs(d.transaction.amount))} – różni się od wpisu o {zl(Math.abs(Math.abs(d.transaction.amount) - d.amount))} (przewalutowanie, prowizja, literówka?). „Podziel” połączy je: liczy się kwota z banku; jeśli to nie pieniądze tego wpisu – „to nie ta para”.
                 </p>
               )}
               {e && d.poolChanged && d.docking && (

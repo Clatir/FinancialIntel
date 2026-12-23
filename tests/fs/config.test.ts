@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ConfigStore, publicConfig } from '../../src/main/config'
+import { ConfigStore, lastBackupsAfter, newestPerDir, publicConfig } from '../../src/main/config'
 
 const dirs: string[] = []
 async function configDir(): Promise<string> {
@@ -132,5 +132,74 @@ describe('config.json tego komputera', () => {
     const back = await new ConfigStore(dir).load()
     expect(back.tray).toEqual({ closeToTray: false, launchAtLogin: false, notified: true, autostartAsked: false })
     expect(back.window).toEqual({ width: 1200, height: 800, maximized: false })
+  })
+})
+
+describe('ostatnia znana kopia (D149)', () => {
+  const same = (a: string, b: string) => a === b
+  const A = 'D:/Kopie/Budzet'
+  const B = 'D:/Kopie/Probny'
+
+  it('osobno dla każdego folderu kopii – drugi folder danych nie zastępuje pierwszego', () => {
+    const one = lastBackupsAfter([], A, 1000, same)!
+    expect(lastBackupsAfter(one, B, 500, same)).toEqual([{ dir: B, mtimeMs: 500 }, { dir: A, mtimeMs: 1000 }])
+  })
+
+  it('starsza lista skończona później nie cofa czasu – zapis tylko nowszej kopii', () => {
+    const list = [{ dir: A, mtimeMs: 1000 }]
+    expect(lastBackupsAfter(list, A, 900, same)).toBeNull()
+    expect(lastBackupsAfter(list, A, 1000, same)).toBeNull()
+    expect(lastBackupsAfter(list, A, 1100, same)).toEqual([{ dir: A, mtimeMs: 1100 }])
+  })
+
+  it('zapisana w config.json i czytana po ponownym starcie; uszkodzona – pominięta', async () => {
+    const dir = await configDir()
+    const config = new ConfigStore(dir)
+    await config.load()
+    await config.update({ lastBackups: [{ dir: A, mtimeMs: 1_790_000_000_000 }] })
+    expect((await new ConfigStore(dir).load()).lastBackups).toEqual([{ dir: A, mtimeMs: 1_790_000_000_000 }])
+    await fs.writeFile(config.file, JSON.stringify({ lastBackups: [{ dir: '', mtimeMs: 1 }, null, { dir: A, mtimeMs: 'wczoraj' }] }))
+    expect((await new ConfigStore(dir).load()).lastBackups).toEqual([])
+  })
+
+  it('config.json nie do odczytu na starcie: po odczycie wpisy z pliku zostają, dla tego samego folderu wygrywa nowsza kopia', async () => {
+    const dir = await configDir()
+    // Unreadable (a folder stands for a file held by an antivirus).
+    await fs.mkdir(join(dir, 'config.json'))
+    const config = new ConfigStore(dir, 0, 60_000)
+    await config.load()
+    expect(config.loadFailed).toBeTruthy()
+    const seen = async (backups: string, ms: number) => config.update({ lastBackups: lastBackupsAfter(config.get().lastBackups ?? [], backups, ms, same)! })
+    await seen(A, 5000)
+    await seen(B, 300)
+    await seen(B, 400)
+    await fs.rm(join(dir, 'config.json'), { recursive: true })
+    const C = 'E:/Kopie'
+    await fs.writeFile(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        lastBackups: [
+          { dir: C, mtimeMs: 100 },
+          { dir: A, mtimeMs: 1000 },
+          { dir: B, mtimeMs: 900 }
+        ]
+      })
+    )
+    await config.load()
+    const byDir = (list: ReadonlyArray<{ dir: string; mtimeMs: number }>) => Object.fromEntries(list.map((b) => [b.dir, b.mtimeMs]))
+    // The other folder stays, this session's newer backup of A wins, the file's newer one of B is not taken back.
+    expect(config.get().lastBackups).toHaveLength(3)
+    expect(byDir(config.get().lastBackups!)).toEqual({ [A]: 5000, [B]: 900, [C]: 100 })
+    expect(byDir(JSON.parse(await fs.readFile(config.file, 'utf8')).lastBackups)).toEqual({ [A]: 5000, [B]: 900, [C]: 100 })
+  })
+})
+
+describe('newestPerDir (review R3 – one backup folder by two spellings)', () => {
+  it('matches folders with the given comparison, so one folder never takes two places', () => {
+    const caseless = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+    expect(newestPerDir([{ dir: 'd:\\kopie', mtimeMs: 300 }], [{ dir: 'D:\\Kopie', mtimeMs: 900 }], caseless)).toEqual([{ dir: 'D:\\Kopie', mtimeMs: 900 }])
+  })
+  it('by default treats a trailing slash as the same folder', () => {
+    expect(newestPerDir([{ dir: '/tmp/kopie/', mtimeMs: 300 }], [{ dir: '/tmp/kopie', mtimeMs: 900 }])).toEqual([{ dir: '/tmp/kopie', mtimeMs: 900 }])
   })
 })

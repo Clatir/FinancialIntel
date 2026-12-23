@@ -41,10 +41,20 @@ interface Line {
   gift?: boolean
 }
 
-const blank = (data: QuickData | null): QuickDraft => {
-  const { date, time } = warsawNow()
+/** A fresh draft: today and now – or the opening's day without an hour (`QuickData.draftDay`, D142 – as „wczoraj”). */
+export const blank = (data: QuickData | null): QuickDraft => {
+  const now = warsawNow()
+  const day = data?.draftDay ?? null
+  const [date, time] = day ? [day, null] : [now.date, now.time]
   return { id: newId(), kind: 'expense', amount: 0, categoryId: null, accountId: data?.accountId ?? '', date, time, counterparty: '', note: '', impulse: null, logNote: '', household: false, memberId: null, advance: false, gift: false, splits: [] }
 }
+
+/**
+ * New data of the same opening (the folder's change, the answer to „Zapisz i następny”): the opening's day (`draftDay`,
+ * D142) stays with it – its fresh drafts („Wyczyść”, a template) are of that day still; data of a new opening says its own.
+ */
+export const keptDay = (prev: QuickData | null, fresh: QuickData | null): QuickData | null =>
+  fresh && prev?.draftDay && fresh.draftDay === undefined ? { ...fresh, draftDay: prev.draftDay } : fresh
 
 /** A draft closed unsaved (Esc, the tray, the shortcut) waits this long for the next opening (F7). */
 export const KEEP_DRAFT_MS = 30 * 60 * 1000
@@ -243,7 +253,7 @@ export function QuickApp() {
         // „Zapisz i następny” (F7): a fresh draft of the same account, day, kind and tags (a trip's receipts – F17), the
         // currency open with no amount (AP-48); the energy as it is now.
         next.current = false
-        if (r.data) setData(r.data)
+        if (r.data) setData((x) => keptDay(x, r.data!))
         setD((x) => ({
           ...blank(null),
           accountId: x.accountId,
@@ -295,7 +305,7 @@ export function QuickApp() {
     // The folder changed while the window is open (B125): new lists and energy, the draft stays; a choice the lists no
     // longer have is cleared, with a word.
     const offUpdate = api.onQuickUpdate((fresh) => {
-      setData(fresh)
+      setData((x) => keptDay(x, fresh))
       if (!fresh) return
       setAmountsHidden(!!fresh.hideAmounts)
       const k = kept.current

@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/renderer/features/history/HistoryDialog.tsx @ 84a8339
 import { useEffect, useMemo, useState } from 'react'
 import type { HistoryEntry, HistoryKind } from '@shared/api'
-import { diffRecords, fieldLabel, formatValue, isAmountPath, readableChanges, type FieldChange, type Path } from '@shared/merge'
+import { ORDER_CHANGED_TEXT, diffRecords, fieldLabel, formatValue, isAmountPath, isOrderOnly, readableChanges, type FieldChange, type Path } from '@shared/merge'
 import type { SettingsFile } from '@shared/schema'
 import { api } from '../../lib/api'
 import { plDateTime } from '../../lib/format'
@@ -74,19 +74,34 @@ export function ChangeList({ changes: all, beforeLabel, afterLabel, testId }: { 
         <span>{beforeLabel}</span>
         <span>{afterLabel}</span>
       </div>
-      {changes.slice(0, 80).map((c) => (
-        <div key={c.path.join('.')} className="grid grid-cols-[180px_1fr_1fr] gap-2 border-b border-line/60 px-2 py-0.5 last:border-b-0" data-testid="change-row">
-          <span className="truncate text-muted" title={c.path.join('.')}>
-            {fieldLabel(c.path, names)}
-          </span>
-          <span className="truncate" title={displayValue(c.before, names, c.path)}>
-            {displayValue(c.before, names, c.path)}
-          </span>
-          <span className="truncate text-fg-strong" title={displayValue(c.after, names, c.path)}>
-            {displayValue(c.after, names, c.path)}
-          </span>
-        </div>
-      ))}
+      {changes.slice(0, 80).map((c) => {
+        // The same items in another order (D148): said as such – „N pozycji → N pozycji” told nothing.
+        const order = isOrderOnly(c)
+        return (
+          <div
+            key={c.path.join('.')}
+            className="grid grid-cols-[180px_1fr_1fr] gap-2 border-b border-line/60 px-2 py-0.5 last:border-b-0"
+            data-testid="change-row"
+            data-kind={order ? 'order' : undefined}
+          >
+            <span className="truncate text-muted" title={c.path.join('.')}>
+              {fieldLabel(c.path, names)}
+            </span>
+            {order ? (
+              <span className="col-span-2 truncate text-fg-strong">{ORDER_CHANGED_TEXT}</span>
+            ) : (
+              <>
+                <span className="truncate" title={displayValue(c.before, names, c.path)}>
+                  {displayValue(c.before, names, c.path)}
+                </span>
+                <span className="truncate text-fg-strong" title={displayValue(c.after, names, c.path)}>
+                  {displayValue(c.after, names, c.path)}
+                </span>
+              </>
+            )}
+          </div>
+        )
+      })}
       {changes.length > 80 && <div className="px-2 py-1 text-muted">… i {changes.length - 80} innych zmian</div>}
     </div>
   )

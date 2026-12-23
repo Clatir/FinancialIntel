@@ -1,5 +1,5 @@
 // AP-1 (1.15.5, grupa N1): the data folder gone while the app runs (renamed from outside – DA.40, DA.41).
-import { cpSync, existsSync, mkdtempSync, readFileSync, renameSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -7,6 +7,7 @@ import { warsawNow } from '../../src/shared/calc/dates'
 import { launch, withMainLog } from './app'
 import { records } from './files'
 import { seedFolder, writeRecords, zl } from './seed'
+import type { Settings } from '../../src/shared/schema/settings'
 
 const MBANK = '01KDEFACC00000000000000001'
 
@@ -120,6 +121,61 @@ test('folder z powrotem zauważony przez inne odświeżenie niż sprawdzanie w s
     // Another computer's operation: seen by the watcher of the folder there now, not at the next poll in minutes.
     writeRecords(dataDir, 'transactions', [{ date: today, accountId: MBANK, amount: -zl(12), counterparty: 'Z drugiego komputera' }])
     await expect(page.getByTestId('operation-row').filter({ hasText: 'Z drugiego komputera' })).toBeVisible({ timeout: 8_000 })
+  } finally {
+    await app.close()
+  }
+})
+
+test('„Otwórz inny folder…”, gdy folder zniknął z niezapisaną zmianą (D148): pytanie z liczbą zmian; „Anuluj” zostaje, „Otwórz mimo to” otwiera drugi – zmiana nie trafia nigdzie', async () => {
+  const { date: today } = warsawNow()
+  const base = mkdtempSync(join(tmpdir(), 'fi-gone-switch-'))
+  const dataDir = join(base, 'FinancialIntel')
+  const other = join(base, 'Drugi')
+  // The settlements' start already set: no background fill of fi.json joins the one change typed (its count is exact).
+  const settled = (s: Settings): Settings => ({ ...s, household: { ...s.household, since: today, openingIds: [], assignFrom: today } })
+  seedFolder(dataDir, { settings: settled, records: { transactions: [{ date: today, accountId: MBANK, amount: -zl(28.6), counterparty: 'Lody Grycan' }] } })
+  seedFolder(other, { settings: (s) => ({ ...settled(s), shipName: 'Drugi' }), records: { transactions: [{ date: today, accountId: MBANK, amount: -zl(5), counterparty: 'Kiosk' }] } })
+  // This computer used both folders: the other one in „Ostatnio używane foldery” (no system picker in a test).
+  const userData = join(base, 'userData')
+  mkdirSync(userData, { recursive: true })
+  writeFileSync(join(userData, 'config.json'), `${JSON.stringify({ dataDir, recentDirs: [dataDir, other] }, null, 2)}\n`)
+  const away = `${dataDir}-odlaczony`
+  const { app, page, errors } = await launch({ userData, usePreset: false, env: { FI_FOLDER_CHECK_MS: '400' } })
+  try {
+    await toOperations(page)
+    await page.getByTestId('operation-row').filter({ hasText: 'Lody Grycan' }).click()
+    // The change typed just before the folder goes for good: its write comes after it.
+    await page.evaluate(() => ((globalThis as { __FI_SAVE_DELAY__?: number }).__FI_SAVE_DELAY__ = 2500))
+    const amount = page.getByTestId('operation-amount')
+    await amount.click()
+    await amount.fill('33,33')
+    await amount.press('Tab')
+    await renameRetrying(dataDir, away)
+    await expect(page.getByTestId('banner-ro')).toContainText('Folder danych jest niedostępny', { timeout: 10_000 })
+
+    await page.keyboard.press('Control+,')
+    await page.getByTestId('settings-tab-folder').click()
+    // The switch writes first (the change's write still held back or retried) – it fails: the folder is gone.
+    await page.getByTestId('recent-folder-open').click()
+    const dialog = page.getByTestId('discard-dialog')
+    await expect(dialog.getByTestId('discard-text')).toHaveText('1 niezapisana zmiana przepadnie – folder danych jest niedostępny.')
+    // „Anuluj”: nothing changes, nothing said.
+    await dialog.getByTestId('discard-cancel').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByTestId('settings-data-dir')).toHaveText(dataDir)
+    await expect(page.getByRole('status').filter({ hasText: 'Folder nie został zmieniony' })).toHaveCount(0)
+
+    // „Otwórz mimo to”: the other folder opens; the change given up is written neither there nor in the old place.
+    await page.getByTestId('recent-folder-open').click()
+    await page.getByTestId('discard-dialog').getByTestId('discard-confirm').click()
+    await expect(page.getByTestId('settings-data-dir')).toHaveText(other)
+    await expect(page.getByTestId('banner-ro')).toHaveCount(0)
+    await page.waitForTimeout(3000)
+    expect(existsSync(dataDir)).toBe(false)
+    expect((await records(other, 'transactions')).map((t) => t.amount)).toEqual([-zl(5)])
+    renameSync(away, dataDir)
+    expect((await records(dataDir, 'transactions')).map((t) => t.amount)).toEqual([-zl(28.6)])
+    expect(errors).toEqual([])
   } finally {
     await app.close()
   }

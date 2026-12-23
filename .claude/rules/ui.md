@@ -10,7 +10,7 @@ paths:
   `w1-theme.test.ts`). Klasy bez zmian nazw (`bg-panel`, `text-muted`, `text-up`…) plus `tint`, `side`, `selected`,
   `on-accent` (tekst na `bg-accent`). Tryb (D114): `data-theme` na `html` z `prefs.theme` komputera („Systemowy” według
   systemu) – `installLook` przed pierwszym `render()`; proces główny ustawia `nativeTheme.themeSource` i tło okien.
-  Telefon zawsze według systemu. Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`); wykresy
+  Telefon zawsze według systemu. Pola wyboru, suwaki – jedna reguła `accent-color` w `styles/index.css` (D149). Kolory rysowane skryptem (wykresy) tylko z `lib/theme.ts` (`useChartColors`); wykresy
   to własne SVG (`components/chart/`: skale, osie, `useChartSize`; D119) – szerokość z `ResizeObserver`, napisy w px (12, telefon 11), nigdy
   `viewBox` skalujący tekst; hex / `rgb(` w `src/renderer` i `src/mobile` poza nim pada w teście. Bez wyjątków (po W2): Prognoza
   wieloletnia (punkty miesięczne z `Forecast.monthsNet`, zakupy celów z `Forecast.purchases`), „Kiedy wydajesz” (rampa kwantylowa,
@@ -31,10 +31,26 @@ paths:
 - Ekrany 6a (W3, T752–T757): **Pulpit** – pas „Na dziś zostało” (`DayStrip`, `bg-tint`, liczba 32 px; `bridge-energy`, `bridge-month-today`),
   `MonthBar`, koperty jako kafle (`EnvelopeBars`: reszta z limitu, pasek 4 px bez znaczników, „+X zł ponad tempo” w `warn`),
   kolumna „Do zrobienia (N)” (panel o nazwie `Podsumowanie dnia`), Stan budżetu, Konta; tytułu i „Nowa operacja” ekran nie rysuje.
+  Nad panelami (też telefon) jednorazowa propozycja „saldo na start: 0 zł” (D143, `bridge/cashStart.ts`) dla każdego konta
+  bez salda otwarcia z historią sprzed startu (`cashStartGaps`, D161; nazwy – `cashStartWhose`: „Saldo Gotówki”, „Saldo konta
+  „X””, „Salda kont „A” i „B””, zarchiwizowane o nazwie innego konta – „(zarchiwizowane)”), jedna dla wszystkich, jedna
+  odpowiedź: tylko gdy dotyczy,
+  `settings.budget.cashStart` puste (kreator od 1.28.0 zapisuje `wizard` razem ze startem), start
+  sprzed dziś i sprzed wydania 1.27.1 (`CASH_WIZARD_SINCE`, T928), nie przy `startLeft` ani bez `writesInBackground`, ani przy
+  pliku `balances/` z problemem (saldo może być w nim), na telefonie z kopią z teraz (`copyIsNow`) – inaczej drugie saldo;
+  konto spoza podglądu – „Ustaw 0 zł” i „Zostaw” odmawiają ze słowem (nic nie zapisane); powód w oknie – `cashStartWhy`
+  (słowa kreatora tylko dla Gotówki i zarchiwizowanych); saldo `cashStartOpeningId`, póki nietknięte, ustępuje każdemu
+  innemu saldu otwarcia konta (`laterOpening`, T989; dwa urządzenia –
+  jeden rekord, ewentualnie kopia synchronizacji z tą samą treścią); podgląd skutku (`cashStartEffect`), „Ustaw 0 zł” albo „×” =
+  „Zostaw bez zmian”, oba z „Cofnij”; odpowiedź w `settings.budget.cashStart` (fi.json – nie wraca na żadnym urządzeniu).
   **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia
   (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca
   – tylko pasek, `header-month-*`), lista nadal wirtualna (wiersz 45 px, `ROW`), kolumny w kolejności 6a (kategoria przed kontem),
-  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). **Plan miesiąca** –
+  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). Okno < 1200 px
+  (D149): edytor leży nad listą pełnej szerokości – tylko nad jej obszarem (`operations-area`), z otwartym edytorem obszar ma min. 440 px (kolumna przewija dalej), klasy `max-[1200px]:` (v4:
+  `< 1200`, nigdy 1199) (`operations-details`, „×” `operation-close`, Esc z fokusem w nim albo na
+  liście) – E2E (Windows CI 1024 px) klika wiersz w dacie (`ROW_DATE`) i zamyka go przed tym, co pod nim (`closeDetails`,
+  `tests/e2e/forms.ts`). Sankey: środkowy węzeł bez miejsca – krótka nazwa i kwota pod nią (`screenLabel`). **Plan miesiąca** –
   miesiąc w pasku przez `useHeaderMonth` (telefon, bez paska, zostaje przy własnym przełączniku `month-prev` / `month-next`),
   podpowiedź `month-cover-hint` otwiera to samo okno „Pokryj…” co koperta. Kontrolki 32 px (bez `h-[22px]` / `h-[24px]` / `h-[26px]`),
   teksty 12 / 13 / 14 px, bez wersalików; ostrzeżenia w `warn`, przekroczenia w `down`.
@@ -100,7 +116,8 @@ paths:
   w menu, palecie, pasku i F1 – tylko `components/shortcuts.ts` (`KEYS`, `pageKeys`; T537). W edytorze operacji
   Ctrl+Enter zapisuje i zaczyna nowy wpis (UX-73) – wyjście z pola zapisuje i zostawia wpis otwarty.
 - Pliki z problemami (21.12.2026): baner, licznik „Synchronizacja” i Powiadomienia liczą błędy tylko przez
-  `fileErrorCount` (`app/syncNotices.ts`) – plik nieczytelny teraz (`unreadable`) to osobny łagodny baner, nie błąd.
+  `fileErrorCount` (`app/syncNotices.ts`) – plik nieczytelny teraz (`unreadable`) to osobny łagodny baner, nie błąd; jego
+  wiersz w Synchronizacji (`ProblemRow`) też wyciszony – plakietka `default`, opis `text-muted`, `data-state="pending"` (D148).
 - Toasty (T537): czas domyślny `toastMs` (długość tekstu, błąd dłużej), mysz nad toastem go wstrzymuje; podane `ms` to
   minimum. Kilka toastów z „Cofnij” naraz – E2E szuka właściwego po tekście (`getByTestId('toast').filter(…)`).
 - Zakładki pamiętane na komputerze (`localStorage` z `try/catch`): grupy Ustawień – `settings/settingsNav.ts`
@@ -110,6 +127,9 @@ paths:
   wprost z panelu; liczby rozliczeń tylko z `calc/` (ekran ich nie liczy). Panel i każdy link do niego („rozlicz na
   Radarze”) – tylko według `settlementsShown` (`radar/settlements.ts`).
 - Ekrany komputera są używane też na telefonie – układ przez `CompactContext` / `Columns`, bez osobnych kopii ekranów.
+- Wieczorne dopisanie po północy (D142): raport, „Dziś bez wydatków”, drzemka (wzięta przed jego nocą – do jego godziny,
+  nigdy godzina sprzed północy) i „Dopisz” dotyczą dnia wieczoru (`eveningDayNow`); „Dopisz” – szybki wpis na ten dzień
+  bez godziny (`quickOpenOn` → `QuickData.draftDay`, jak „wczoraj”; nowe dane tego otwarcia – `keptDay`).
 - **Nic po cichu (AP-15, T400):** odmowa i przycięcie mają komunikat przy polu (w oknie szybkiego wpisu toasty idą do stopki;
   Enter wstrzymuje tylko odmowa, słowo o przycięciu z tego samego działania wraca z „Zapisano” – T413, T417).
   `NumberField` mówi sam (`range`), kwoty `amountRefusal`, zakres „od / do” – `orderRange` (zamiana ze słowem), limit długości

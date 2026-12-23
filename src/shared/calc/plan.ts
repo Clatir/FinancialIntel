@@ -4,11 +4,12 @@
  * into the cargo, the tanks and the envelopes, and the debriefing of a finished month. Pure; the layers' engine
  * (fleet.ts) applies what the records say.
  */
+import { plDate } from '../format'
 import { envelopeKind, type Category, type EnvelopeKind } from '../schema/budget'
 import type { Container, Goal, MonthPlan, Transaction } from '../schema/records'
 import { counterpartyKey } from '../import/classify'
 import { addMonths, dayOfMonth, daysBetween, daysInMonth, firstDayOf, monthOf, monthRange, monthsBetween } from './dates'
-import { activeIn, amountIn, containersInOrder, coverMoves, cyclePosition, envelopeLimit, goalInstallment, monthlyWeight, overLoadLine, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState } from './fleet'
+import { activeIn, amountIn, containersInOrder, coverMoves, cyclePosition, envelopeLimit, goalInstallment, monthlyWeight, overLoadLine, rangeMonths, ratedIn, sinkingSchedule, tankWant, type Alarm, type FleetEvent, type FleetState, type LayersShort } from './fleet'
 import { byPriority } from './goals'
 import { coveredMonths, firstFullOf, historyStart, monthsBefore } from './history'
 import { financedBy } from './household'
@@ -534,6 +535,37 @@ export function ratesOf(log: readonly FleetEvent[], month: string): Map<string, 
   const out = new Map<string, number>()
   for (const e of logOfMonth(log, month)) if (e.kind === 'rate') for (const [id, v] of Object.entries(e.moves.goals ?? {})) out.set(id, (out.get(id) ?? 0) + v)
   return out
+}
+
+/**
+ * The goals' installments of `month` skipped for the layers (D147, P4): the layers short at its turn as the engine saw
+ * them (`FleetEvent.short` of the month's salary) and the turn's day (the 1st, or the budget's start); null – none
+ * skipped so (taken, no salary, no goal of the month wanting one).
+ */
+export function ratesShortOf(log: readonly FleetEvent[], month: string): { short: LayersShort; date: string } | null {
+  for (const e of logOfMonth(log, month)) if (e.kind === 'salary' && e.short) return { short: e.short, date: e.date }
+  return null
+}
+
+/** A layer's name inside a sentence (D113 – the words of the plan and the bridge). */
+const LAYER_WORD: Record<keyof LayersShort, string> = { shields: 'bufor płynności', hull: 'fundusz awaryjny' }
+
+/**
+ * Why the month's plan shows no goals' installments (D147, P4): which layer and what it had of its target at the turn,
+ * e.g. „Raty celów: 0,00 zł – na początku miesiąca nie był pełny fundusz awaryjny: 40 403,94 zł z 45 000,00 zł.”;
+ * `money` – the screens' amount (hidden with the amounts).
+ */
+export function ratesShortText(o: { short: LayersShort; date: string }, money: (grosze: number) => string): string {
+  const lines = (['shields', 'hull'] as const).flatMap((k) => {
+    const l = o.short[k]
+    if (!l) return []
+    // A target not known yet (the hull without the costs' history – the bridge's words).
+    const of = l.target != null ? `z ${money(l.target)}` : k === 'hull' ? '– cel jeszcze nieznany (za krótka historia kosztów)' : '– cel jeszcze nieznany'
+    return [`${LAYER_WORD[k]}: ${money(l.amount)} ${of}`]
+  })
+  // The turn of the budget's first month is its start, not the 1st.
+  const when = o.date === firstDayOf(monthOf(o.date)) ? 'na początku miesiąca' : `w dniu startu budżetu (${plDate(o.date)})`
+  return `Raty celów: ${money(0)} – ${when} nie ${lines.length > 1 ? 'były pełne' : 'był pełny'} ${lines.join(' i ')}.`
 }
 
 /** The tanks' installments the engine took in `month` (its log). */

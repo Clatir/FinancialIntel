@@ -48,6 +48,16 @@ paths:
   dzień dostawy na ekranach – `deliveryDay` (operacja banku); „ostatnia dostawa” tylko zadokowana; „firewall” w tekstach
   tylko z alarmem silnika (`againstFirewall`, T438). Pary dokładne: najbliższa wolna operacja, a wpis bez wolnej bierze
   operację wcześniejszego, który ma inną w swoim oknie (ścieżka powiększająca – DOK-1; nigdy fałszywe „Portfel XTB?”).
+  Para „prawie tej kwoty” (B22) do podziału i sprzed startu – „to nie ta para” (D146, `notThePair`): id wpisu w `notPairOf`
+  operacji banku (nic w folderze ICTTJ, „Cofnij”); `notPairOf` wyklucza tylko parę „prawie tej kwoty”, dokładnej – nie;
+  kopia usuwana przez naprawę importu albo panel duplikatów oddaje go zostającej (`takeUserData` – suma, ostatnie 50).
+  Pominięty wpis (N45) trzyma swoją operację – po parach wszystkich wpisów, najpierw dokładne pominiętych, potem „prawie tej
+  kwoty” dla reszty – jedna kolejność (odpowiedź 23.12.2026; nigdy z `notPairOf`); operacja z dokowaniem (zadokowana bez
+  wpisu, wpis usunięty – DOK-2) tylko rozpoznana, nigdy brana: jej wiersz zostaje bez `missingEntry`, wiersz pominiętego
+  z nią i `pairDocked` (`splitRefusal` – nigdy drugi podział, też na Portfelu XTB). Operacja nigdy „bez wpisu w ICTTJ”
+  z przypomnieniem, liczy się zwykłą kolejnością (sprzed startu albo salda konta – `pairInOpenings`, „w saldach otwarcia”,
+  `splitRefusal`); wiersz „Pominięte” z „inna kwota” i „to nie ta para”. Pominięty wpis nie skraca łaski wpisu usuniętego
+  (`undockedFits` bez pominiętych).
   Wpis usunięty tylko przy odczycie (`entriesReadAt` = `readAt`) `ENTRY_GONE_GRACE_MS` (10 min) po tym, jak okno pierwszy
   raz zobaczyło dokowanie (`dockingSeenAt` – pamięć `store/deliveries.ts`, po starcie chwila wczytania): plik wpisu bywa
   z OneDrive po pliku dokowania (ICT-1); łaska nie chroni dokowania, którego operacja jest dokładną parą wpisu z migawki

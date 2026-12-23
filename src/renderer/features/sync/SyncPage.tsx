@@ -4,7 +4,7 @@ import { useSelection, type Selection } from '../../lib/selection'
 import type { ConflictEntry, HistoryEntry, HistoryKind, Problem } from '@shared/api'
 import { COLLECTIONS, type Collection } from '@shared/paths'
 import { CONFLICT_CHANGED_TEXT, changedSince, conflictSubject, copyDiscardable, copyKeptText, copyWithoutOriginal, keepOriginalRefusal, newerSide, newestOnShown, seenFor } from '@shared/conflicts'
-import { chooser, deepEqual, fieldLabel, formatValue, merge3, pathKey, readableDiff, valueAt, type MergeConflict, type Side } from '@shared/merge'
+import { chooser, deepEqual, fieldLabel, formatValue, isOrderChange, merge3, pathKey, readableDiff, valueAt, type MergeConflict, type Side } from '@shared/merge'
 import { plnText, signedPln } from '../../components/fields'
 import { plDateTime } from '../../lib/format'
 import { deletedSearchText, recordTitle } from '../../lib/recordTitle'
@@ -73,6 +73,18 @@ const isIdField = (f: MergeConflict) => f.path.length === 1 && f.path[0] === 'id
  * choose, yet the versions are not the same.
  */
 export const mergeIsClean = (fields: readonly MergeConflict[], canonical: unknown, copy: unknown): boolean => fields.length === 0 && readableDiff(canonical, copy).length === 0
+
+/**
+ * „Scal…” without a base and a list in another order (D148): no field to choose, the merged version takes the copy's
+ * order (`merge3`) – said, with the way to keep the original's; null – no list's order differs.
+ */
+export function mergeOrderNote(canonical: unknown, copy: unknown, names?: ReadonlyMap<string, string>): string | null {
+  const lists = readableDiff(canonical, copy)
+    .filter(isOrderChange)
+    .map((c) => fieldLabel(c.path, names))
+  if (!lists.length) return null
+  return `Kolejność pozycji (${lists.join(', ')}) – scalona wersja weźmie ją z kopii; kolejność oryginału zachowasz przyciskiem „Zachowaj tę wersję”.`
+}
 const CHANGED_WHO = {
   copy: 'Kopia zmieniła się w trakcie scalania (np. OneDrive przyniósł nowszą)',
   canonical: 'Oryginał zmienił się w trakcie scalania',
@@ -94,6 +106,7 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
   // `c` follows the folder (every change brings a new entry); `opened` stays what the choices are made on.
   const [opened, setOpened] = useState(c)
   const changedSide = changedSince(opened, c)
+  const orderNote = useMemo(() => mergeOrderNote(opened.canonical.record, opened.copy.record, names), [opened, names])
   useEffect(() => {
     let alive = true
     const now = opened
@@ -156,6 +169,11 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
         </div>
       )}
       {state.clean && <div className="text-[12px] text-fg" data-testid="conflict-merge-clean">Wersje mają tę samą treść.</div>}
+      {orderNote && (
+        <div className="text-[12px] text-fg" data-testid="conflict-merge-order">
+          {orderNote}
+        </div>
+      )}
       {state.fields.map((x) => {
         const key = pathKey(x.path)
         const pick = (side: Side) => setState((s) => (s ? { ...s, choices: { ...s.choices, [key]: side } } : s))
@@ -382,6 +400,35 @@ function ProblemAction({ p, locked }: { p: Problem; locked: boolean }) {
         <IconTrash size={12} /> Do Kosza
       </span>
     </ConfirmButton>
+  )
+}
+
+/**
+ * A file with a problem in Synchronizacja. One not readable now (OneDrive still brings it, another program holds it) is
+ * no alarm – muted like its banner (D125, D148); an unknown file muted too; a broken one or a newer format's in red.
+ */
+export function ProblemRow({ p, locked }: { p: Problem; locked: boolean }) {
+  const muted = p.unreadable === true || p.kind === 'unknown-file'
+  return (
+    <div
+      className="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line/70 px-2.5 py-1.5 last:border-b-0"
+      data-testid="problem-row"
+      data-state={p.unreadable ? 'pending' : p.kind === 'unknown-file' ? 'unknown' : 'error'}
+    >
+      <Badge tone={muted ? 'default' : 'down'}>{problemLabel(p)}</Badge>
+      <div className="min-w-0">
+        <div className="num truncate text-[12px] text-fg-strong">{p.relPath}</div>
+        <div className={cx('truncate text-[12px]', muted ? 'text-muted' : 'text-down')} title={p.message} data-testid="problem-message">
+          {p.message}
+        </div>
+      </div>
+      <div className="flex gap-1">
+        <button className="btn" onClick={() => api.showInFolder(p.relPath)}>
+          <IconFolder size={12} /> Pokaż
+        </button>
+        <ProblemAction p={p} locked={locked} />
+      </div>
+    </div>
   )
 }
 
@@ -617,21 +664,7 @@ export function SyncPage() {
         {problems.length > 0 && (
           <div className="rounded-lg border border-line bg-panel">
             {problems.map((p) => (
-              <div key={p.relPath} className="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-line/70 px-2.5 py-1.5 last:border-b-0" data-testid="problem-row">
-                <Badge tone={p.kind === 'unknown-file' ? 'default' : 'down'}>{problemLabel(p)}</Badge>
-                <div className="min-w-0">
-                  <div className="num truncate text-[12px] text-fg-strong">{p.relPath}</div>
-                  <div className={cx('truncate text-[12px]', p.kind === 'unknown-file' ? 'text-muted' : 'text-down')} title={p.message}>
-                    {p.message}
-                  </div>
-                </div>
-                <div className="flex gap-1">
-                  <button className="btn" onClick={() => api.showInFolder(p.relPath)}>
-                    <IconFolder size={12} /> Pokaż
-                  </button>
-                  <ProblemAction p={p} locked={locked} />
-                </div>
-              </div>
+              <ProblemRow key={p.relPath} p={p} locked={locked} />
             ))}
           </div>
         )}

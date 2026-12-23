@@ -8,6 +8,7 @@ import { BRIEFING_FROM } from '@shared/notifyPlan'
 import type { LayersSettings, Orders } from '@shared/schema'
 import { api } from '../../lib/api'
 import { playSound } from '../../lib/sounds'
+import { usePolishVoice } from '../../lib/voice'
 import { updateSettings, useData, useFolderLocked } from '../../store/data'
 import { fleetNow, fleetWithLayers, useFleet } from '../../store/fleet'
 import { setMachinePrefs, useMachine } from '../../store/machine'
@@ -434,6 +435,8 @@ export function NotifyTab() {
   const prefs = useMachine((s) => s.prefs)
   const n = prefs.notify
   const s = prefs.sounds
+  // Without it the Pulpit hides „Odsłuchaj” (D106) – how to add one is said here (D149).
+  const polishVoice = usePolishVoice()
   const quiet = useData((st) => st.fi?.settings.orders.quietHours)
   // The evening reminder's hour in the quiet hours (N104): it comes before them – said where it is set.
   const eveningShift = quiet && eveningAt(n.eveningTime, quiet) !== n.eveningTime ? eveningAt(n.eveningTime, quiet) : null
@@ -552,6 +555,11 @@ export function NotifyTab() {
               </button>
             </div>
           ))}
+          {polishVoice === false && (
+            <p className="text-[12px] text-muted" data-testid="sounds-polish-voice">
+              Odsłuch podsumowania dnia na Pulpicie pojawi się po dodaniu polskiego głosu: Ustawienia Windows → Czas i język → Mowa → Zarządzaj głosami.
+            </p>
+          )}
         </div>
       </Panel>
     </>

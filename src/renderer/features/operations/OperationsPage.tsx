@@ -1,4 +1,4 @@
-import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { addMonths, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { notesOf } from '@shared/calc/operations'
@@ -45,6 +45,12 @@ import { openDocking, useDeliveries } from '../dock/state'
 
 /** The details pane can be hidden like a panel: the list takes its width. */
 const DETAILS_KEY = 'operations:Szczegóły'
+/**
+ * Below 1200 px the details lie over the list as a sliding panel, the list keeps the page's width (the amount never cut).
+ * The classes of the panel say the same: Tailwind's `max-[1200px]:` is `width < 1200px`, `min-[1200px]:` is the rest – no
+ * width between them (a zoomed window has fractions of a pixel).
+ */
+const NARROW_QUERY = '(width < 1200px)'
 const ROW = 45
 
 /** The key of Shift+F10 – spelled out so that the UI-text scanner does not take it for a feature code. */
@@ -653,6 +659,7 @@ export function OperationsPage() {
   const selectedIndex = rows.findIndex((t) => t.id === selectedId)
   // Without an operation chosen the editor is hidden and the list takes the width (UX-77).
   const hasSelected = !!selectedId && !!records[selectedId]
+  const showDetails = hasSelected && !detailsHidden
 
   // UX-15: in a list of operations without a category the one just given a category leaves it – the cursor goes on to the
   // next one (the focus with it, when it was in the editor or the list) and the toast says how many are left.
@@ -714,6 +721,10 @@ export function OperationsPage() {
           if (tickedIn(order, useOperationsUi.getState().ticked).length) {
             e.preventDefault()
             clearTicked()
+          } else if (window.matchMedia(NARROW_QUERY).matches && el?.closest('[data-panel="operations:Szczegóły"], [data-testid="operations-list"]') && !usePanels.getState()[DETAILS_KEY]?.hidden) {
+            // The panel over the list closes as other things over the screen do – with the focus in it or on the list.
+            e.preventDefault()
+            selectOperation(null)
           }
           return
         }
@@ -756,8 +767,9 @@ export function OperationsPage() {
   const showAll = () => setFilter({ marks: filter.marks.filter((m) => m !== 'uncategorized') })
 
   return (
-    <div className="flex h-full min-h-0" data-testid="page-operations">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0" data-testid="page-operations">
+      {/* From 1200 px the column leaves the details' width free at the right. */}
+      <div className={cx('flex min-w-0 flex-1 flex-col', showDetails && 'min-[1200px]:mr-[var(--operations-details)]')} style={{ '--operations-details': `${details.width}px` } as CSSProperties}>
         <EveningReport />
         {/* A short window (1024 × 690, filters in three rows, the bar of the ticked): the column scrolls itself, the list
             keeps its 200 px – never the whole window under the menu (T777). */}
@@ -865,7 +877,10 @@ export function OperationsPage() {
           <OperationsMenu order={order} />
           {/* The one preview of the screen: the bar's, the menu's and the editor's title rule (T535 – nothing ticked) open it. */}
           <BulkPreviewHost />
-          <div className="flex min-h-[200px] min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel">
+          {/* The list's area: below 1200 px the details lie over it, never over the figures and the filters (D149). With the
+              details open it keeps a height the editor can be worked in – in a short window the column scrolls further. */}
+          <div className={cx('flex min-h-[200px] min-w-0 flex-1 flex-col max-[1200px]:relative', showDetails && 'max-[1200px]:min-h-[440px]')} data-testid="operations-area">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel">
             <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line bg-panel px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
               <TickAll rows={rows} />
               <SortHeader sort={filter.sort} by="date">
@@ -934,19 +949,21 @@ export function OperationsPage() {
               ))}
             </div>
           </div>
+          {showDetails && (
+            // Below 1200 px over the list, from the right. From 1200 px the list's area is not positioned: the same element
+            // stands at the page's right edge, beside the column (its margin) – one editor, a resize never remounts it.
+            <div className="absolute inset-y-0 right-0 z-30 flex max-[1200px]:max-w-[calc(100%-48px)] max-[1200px]:animate-fade-in" data-testid="operations-details">
+              <PaneEdge pane={details} side="right" />
+              <aside className="flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line bg-panel max-[1200px]:min-w-0 max-[1200px]:shrink max-[1200px]:rounded-r-lg max-[1200px]:border max-[1200px]:border-line-strong" style={{ width: details.width }} data-panel={DETAILS_KEY}>
+                <OperationEditor key={selectedId} id={selectedId} onClose={() => selectOperation(null)} />
+              </aside>
+            </div>
+          )}
+          </div>
         </div>
       </div>
 
-      {detailsHidden || !hasSelected ? (
-        <aside hidden data-panel={DETAILS_KEY} data-hidden={detailsHidden ? '1' : undefined} />
-      ) : (
-        <>
-          <PaneEdge pane={details} side="right" />
-          <aside className="flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line bg-panel" style={{ width: details.width }} data-panel={DETAILS_KEY}>
-            <OperationEditor key={selectedId} id={selectedId} />
-          </aside>
-        </>
-      )}
+      {!showDetails && <aside hidden data-panel={DETAILS_KEY} data-hidden={detailsHidden ? '1' : undefined} />}
     </div>
   )
 }
