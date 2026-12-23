@@ -22,6 +22,7 @@ import { toast } from '../../store/ui'
 import { asLeft, leftNow, undoable } from '../../store/undo'
 import { plnText, signedPln } from '../../components/fields'
 import { plDate } from '../../lib/format'
+import { countLabel } from '@shared/format'
 
 /** The proposal's case: the accounts it sets and the budget's start. */
 export interface CashStartOffer {
@@ -122,6 +123,24 @@ export const cashStartTheir = (gaps: readonly CashStartGap[]): string => (severa
 
 /** A cash account among them: the ATM withdrawals imported as transfers to it are the history's usual part (T422). */
 export const cashStartHasCash = (gaps: readonly CashStartGap[]): boolean => gaps.some((g) => g.kind === 'cash')
+
+/** Each one the wizard before 1.27.1 read as 0 zł without writing it (T158): the cash, an archived account. */
+const wizardZero = (gaps: readonly CashStartGap[]): boolean => gaps.every((g) => g.kind === 'cash' || g.archived)
+
+/**
+ * Why the proposal (the dialog's first words; the hidden amounts masked): the cash or an archived account – the wizard read
+ * its empty field as 0 zł yet wrote nothing; another (added after the start, or its start's opening still on its way from
+ * OneDrive) – it has no opening, and a start's opening coming later takes over the proposal's (T989).
+ */
+export function cashStartWhy(o: CashStartOffer): string {
+  const count = o.gaps.reduce((a, g) => a + g.count, 0)
+  const before = o.gaps.reduce((a, g) => a + g.before, 0)
+  const atm = cashStartHasCash(o.gaps) ? ' (np. wypłaty z bankomatu zapisane jako przelew własny)' : ''
+  const history = `do pieniędzy startu (${plDate(o.start)}) liczy się ${cashStartTheir(o.gaps)} historia sprzed startu: ${countLabel(count, 'operacja', 'operacje', 'operacji')}, razem ${plnText(before)} zł${atm}`
+  if (wizardZero(o.gaps)) return `Kreator startu bierze puste saldo za 0 zł, ale ten budżet wystartował ${cashStartWithout(o.gaps)} – dlatego ${history}.`
+  if (several(o.gaps)) return `Konta ${namesOf(o.gaps)} nie mają salda otwarcia – ${history}. Jeśli ich salda są jeszcze w drodze z OneDrive, salda z propozycji im ustąpią.`
+  return `Konto ${namesOf(o.gaps)} nie ma salda otwarcia – ${history}. Jeśli jego saldo jest jeszcze w drodze z OneDrive, saldo z propozycji mu ustąpi.`
+}
 
 /** The proposal's name: „Saldo Gotówki na start: 0 zł” (D143). */
 export const cashStartLabel = (gaps: readonly CashStartGap[]): string => `${cashStartBalance(gaps)} na start: 0 zł`

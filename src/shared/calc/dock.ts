@@ -135,6 +135,11 @@ export interface Delivery {
    * B19, DOK-3): in the opening balances, never split.
    */
   pairInOpenings?: 'start' | 'opening'
+  /**
+   * 'skipped' whose operation has a docking of its own (docked without an entry, its entry deleted – DOK-2): already split –
+   * the operation is its own row's (`transaction` null here), never split again from this one, never on Portfel XTB.
+   */
+  pairDocked?: true
 }
 
 /**
@@ -456,42 +461,34 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     placed.set(e.id, { ...base(e), state: late ? 'pending' : 'waiting', transaction: null, docking: null, wallet: late, ...stale })
   }
   // A skipped entry keeps the bank's operation left for it (N45): never an inflow „without an entry in ICTTJ” to add again –
-  // the money counts in the usual order; brought back, the entry docks it with its pool. Only what no other entry took: the
-  // exact pairs of all skipped entries first, then one of nearly the amount (B22 – the user's answer of 23.12.2026: „Pomiń
-  // wpis” on such a pair stops its reminder too) – never one said not to be its pair (`notPairOf`), never one with a
-  // docking (docked without an entry, its entry deleted in ICTTJ – DOK-2: its row stays, the engine counts its docking).
-  const undocked = (t: Transaction) => !dockingByTx.has(t.id)
+  // the money counts in the usual order; brought back, the entry docks it with its pool. Only what no other entry took, in one
+  // order: the exact pairs of all skipped entries first, then one of nearly the amount for the rest (B22 – the user's answer
+  // of 23.12.2026: „Pomiń wpis” on such a pair stops its reminder too) – never one said not to be its pair (`notPairOf`).
+  // One with a docking (docked without an entry, its entry deleted in ICTTJ – DOK-2) is only recognized, never taken: its row
+  // stays (the engine counts its docking), without the reminder to add the payout (D162); the skipped row names it.
   const skippedPair = new Map<string, Transaction>()
-  for (const e of skippedEntries) {
-    const pair = exact(e, (t) => t.kind === 'trading' && undocked(t))
-    if (!pair) continue
-    free.delete(pair.id)
-    skippedPair.set(e.id, pair)
-  }
-  for (const e of skippedEntries) {
-    if (skippedPair.has(e.id)) continue
-    const near = nearOf(e, undocked)
-    if (!near) continue
-    free.delete(near.id)
-    skippedPair.set(e.id, near)
-  }
-  // One with a docking that would be a skipped entry's pair keeps its row (its docking counts) – yet without the reminder
-  // to add the payout in ICTTJ: the user said that payout is not the budget's (N45, D162).
   const skippedDocked = new Set<string>()
-  for (const e of skippedEntries) {
-    if (skippedPair.has(e.id)) continue
-    const docked = (t: Transaction) => !undocked(t) && !skippedDocked.has(t.id)
-    const pair = exact(e, (t) => t.kind === 'trading' && docked(t)) ?? nearOf(e, docked)
-    if (pair) skippedDocked.add(pair.id)
+  const keepPair = (e: IctjEntry, t: Transaction | null) => {
+    if (!t) return
+    skippedPair.set(e.id, t)
+    if (dockingByTx.has(t.id)) skippedDocked.add(t.id)
+    else free.delete(t.id)
   }
+  const unheld = (t: Transaction) => !skippedDocked.has(t.id)
+  for (const e of skippedEntries) keepPair(e, exact(e, (t) => t.kind === 'trading' && unheld(t)))
+  for (const e of skippedEntries) if (!skippedPair.has(e.id)) keepPair(e, nearOf(e, unheld))
   for (const e of skippedEntries) {
-    const pair = skippedPair.get(e.id) ?? null
+    const held = skippedPair.get(e.id) ?? null
+    // Its operation with a docking of its own (DOK-2): already split – never again from this row (`splitRefusal`), never on
+    // Portfel XTB; the operation stays its own row's (an operation in one delivery – D72), this row says it with the flag.
+    const pairDocked = !!held && skippedDocked.has(held.id)
+    const pair = pairDocked ? null : held
     // Of nearly the amount: said as the pair's row says it (the amounts differ – B22, W-H3).
     const near = !!pair && Math.abs(pair.amount) !== e.amount
     // Its operation before the budget's start or its account's opening balance: in the opening balances (B19, DOK-3).
     const pairInOpenings = !pair || counted(pair.date, pair.accountId) ? null : counted(pair.date) ? ('opening' as const) : ('start' as const)
     // Without its operation, dated where Portfel XTB counts nothing (DOK-3): never split there, skipped or brought back.
-    const walletUncounted = pair || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
+    const walletUncounted = held || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
     placed.set(e.id, {
       ...base(e),
       state: 'skipped',
@@ -499,6 +496,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
       docking: null,
       ...(near ? { near, mismatch: near } : {}),
       ...(pairInOpenings ? { pairInOpenings } : {}),
+      ...(pairDocked ? { pairDocked } : {}),
       ...(walletUncounted ? { walletUncounted } : {})
     })
   }

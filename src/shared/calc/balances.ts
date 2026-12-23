@@ -14,23 +14,31 @@ import { accountAmounts, amountOn, dateOn, touchesAccount } from './operations'
  */
 export const cashStartOpeningId = (accountId: string, date: string): string => derivedId(accountId, `cash-start:${accountId}:${date}`)
 
+const proposedOf = new WeakMap<Balance, boolean>()
+
 /**
  * Written by the proposal and untouched since: its 0 zł, still of its day (an amount or a day changed in Ustawienia → Konta –
- * an opening like any other; the folder stamps `updatedAt` at every save, so the stamps tell nothing).
+ * an opening like any other; the folder stamps `updatedAt` at every save, so the stamps tell nothing). Remembered by record.
  */
-const proposed = (b: Balance): boolean => b.amount === 0 && b.id === cashStartOpeningId(b.accountId, b.date)
+function proposed(b: Balance): boolean {
+  if (b.amount !== 0) return false
+  let known = proposedOf.get(b)
+  if (known === undefined) proposedOf.set(b, (known = b.id === cashStartOpeningId(b.accountId, b.date)))
+  return known
+}
 
 /**
  * Is `b` an account's opening balance in force rather than `prev`: the later one, of one day the last edited – of one
  * moment too (two computers, a file edited by hand) the higher id, never the order the folder's files come in (W-F1, T890).
- * Of one day an untouched opening of the proposal „saldo na start: 0 zł” loses to any other (T989): that one is the start's
- * own – typed in the wizard, come later from OneDrive – its later stamp never takes the 0 zł over it.
+ * An untouched opening of the proposal „saldo na start: 0 zł” loses to any other of the account, whatever their days (T989):
+ * that one is the account's own – typed in the wizard, a balance confirmed before the start (B8), come later from OneDrive –
+ * never taken over by the 0 zł. A total order still: the proposal's last, each group by day, edit, id.
  */
 const laterOpening = (b: Balance, prev: Balance | null | undefined): boolean => {
-  if (!prev || b.date > prev.date) return true
-  if (b.date < prev.date) return false
+  if (!prev) return true
   const mine = proposed(b)
   if (mine !== proposed(prev)) return !mine
+  if (b.date !== prev.date) return b.date > prev.date
   return b.updatedAt > prev.updatedAt || (b.updatedAt === prev.updatedAt && b.id > prev.id)
 }
 
