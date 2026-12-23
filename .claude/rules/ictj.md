@@ -51,6 +51,9 @@ paths:
   Para „prawie tej kwoty” (B22) do podziału i sprzed startu – „to nie ta para” (D146, `notThePair`): id wpisu w `notPairOf`
   operacji banku (nic w folderze ICTTJ, „Cofnij”); `notPairOf` wyklucza tylko parę „prawie tej kwoty”, dokładnej – nie;
   kopia usuwana przez naprawę importu albo panel duplikatów oddaje go zostającej (`takeUserData` – suma, ostatnie 50).
+  Pominięty wpis (N45) trzyma swoją operację – po parach wszystkich wpisów, najpierw dokładne pominiętych, potem „prawie tej
+  kwoty” (odpowiedź 23.12.2026; nigdy z `notPairOf`): operacja nigdy „bez wpisu w ICTTJ” z przypomnieniem, liczy się zwykłą
+  kolejnością; wiersz „Pominięte” z „inna kwota” i „to nie ta para”.
   Wpis usunięty tylko przy odczycie (`entriesReadAt` = `readAt`) `ENTRY_GONE_GRACE_MS` (10 min) po tym, jak okno pierwszy
   raz zobaczyło dokowanie (`dockingSeenAt` – pamięć `store/deliveries.ts`, po starcie chwila wczytania): plik wpisu bywa
   z OneDrive po pliku dokowania (ICT-1); łaska nie chroni dokowania, którego operacja jest dokładną parą wpisu z migawki

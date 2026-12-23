@@ -386,7 +386,7 @@ const LABELS: Record<string, string> = {
   'settings.orders.firewall': 'Limity i ostrzeżenia – firewall',
   'settings.budget.start': 'Start budżetu – dzień',
   'settings.budget.initial': 'Start budżetu – podział',
-  'settings.budget.cashStart': 'Start budżetu – saldo Gotówki na start',
+  'settings.budget.cashStart': 'Start budżetu – salda kont na start',
   'settings.game': 'Gra',
   'settings.game.start': 'Gra – start',
   'settings.game.promoteDays': 'Gra – dni do awansu',

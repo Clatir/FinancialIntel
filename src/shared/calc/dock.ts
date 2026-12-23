@@ -11,7 +11,7 @@
  * - an entry without a pair after 3 working days – the bank's file of the account the money comes to reaching past them
  *   (B18) – went to Portfel XTB (no export): the docking proposes that account, the user confirms;
  * - an XTB inflow without an ICTTJ entry docks the usual way (the window proposes the order), with a reminder to add the
- *   entry in ICTTJ;
+ *   entry in ICTTJ – never the pair of a skipped entry (N45), exact or of nearly the amount (B22);
  * - a withdrawal typed on Portfel XTB as an ordinary inflow (the quick entry – B69) is its pair too, after the bank's
  *   operations: the docking makes it the payout it is (`asPayout`), never a second operation;
  * - the budget's start is decided by the date of the money in the bank (B19): an entry whose pair came before the start
@@ -395,15 +395,15 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     if (pair) placed.set(e.id, paired(e, pair, false))
     else unpaired.push(e)
   }
-  // The rest: a possible pair of nearly the amount (B22) – after every exact pair is taken; never an operation the user
-  // said is not this entry's pair (D146 – `notPairOf`, before the start too): the entry looks further, the operation is
-  // an XTB inflow of its own.
-  for (const e of unpaired) {
+  // A possible pair of nearly the amount (B22): of the bank, the nearest amount, then day; never an operation the user said
+  // is not this entry's pair (D146 – `notPairOf`, before the start too): the entry looks further, the operation is an XTB
+  // inflow of its own.
+  const nearOf = (e: IctjEntry): Transaction | null => {
     const sign = e.kind === 'withdrawal' ? 1 : -1
     const from = addDays(e.date, -PAIR_DAYS_BEFORE)
     const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
     const diff = (t: Transaction) => Math.abs(Math.abs(t.amount) - e.amount)
-    const near = closest(
+    return closest(
       e,
       (t) =>
         t.kind === 'trading' &&
@@ -414,6 +414,11 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
         t.date <= addDays(until, NEAR_EXTRA_DAYS),
       (a, b) => diff(a) < diff(b) || (diff(a) === diff(b) && (dist(a, e) < dist(b, e) || (dist(a, e) === dist(b, e) && earlier(a, b))))
     )
+  }
+  // The rest: a pair of nearly the amount – after every exact pair is taken.
+  for (const e of unpaired) {
+    const until = addWorkingDays(e.date, PAIR_WORKING_DAYS)
+    const near = nearOf(e)
     if (near) {
       placed.set(e.id, paired(e, near, true))
       continue
@@ -435,6 +440,7 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     // start (AF-47) or before the opening balance of an account the XTB money comes to (DOK-3): Portfel XTB only with the
     // bank's history from the window's first day – a pair before them (in the opening balances) would be there; else it
     // waits (the window still offers it).
+    const from = addDays(e.date, -PAIR_DAYS_BEFORE)
     const fileReaches = o.coveredTo == null || o.coveredTo > until
     const seenFrom = moneyAccounts.every((id) => counted(from, id)) || (o.bankFrom != null && o.bankFrom <= from)
     const passed = o.today > until && fileReaches
@@ -443,13 +449,30 @@ export function deliveries(o: DeliveriesInput): Delivery[] {
     placed.set(e.id, { ...base(e), state: late ? 'pending' : 'waiting', transaction: null, docking: null, wallet: late, ...stale })
   }
   // A skipped entry keeps the bank's operation left for it (N45): never an inflow „without an entry in ICTTJ” to add again –
-  // the money counts in the usual order; brought back, the entry docks it with its pool. Only what no other entry took.
+  // the money counts in the usual order; brought back, the entry docks it with its pool. Only what no other entry took: the
+  // exact pairs of all skipped entries first, then one of nearly the amount (B22 – the user's answer of 23.12.2026: „Pomiń
+  // wpis” on such a pair stops its reminder too) – never one said not to be its pair (`notPairOf`).
+  const skippedPair = new Map<string, Transaction>()
   for (const e of skippedEntries) {
     const pair = exact(e, (t) => t.kind === 'trading')
-    if (pair) free.delete(pair.id)
+    if (!pair) continue
+    free.delete(pair.id)
+    skippedPair.set(e.id, pair)
+  }
+  for (const e of skippedEntries) {
+    if (skippedPair.has(e.id)) continue
+    const near = nearOf(e)
+    if (!near) continue
+    free.delete(near.id)
+    skippedPair.set(e.id, near)
+  }
+  for (const e of skippedEntries) {
+    const pair = skippedPair.get(e.id) ?? null
+    // Of nearly the amount: said as the pair's row says it (the amounts differ – B22, W-H3).
+    const near = !!pair && Math.abs(pair.amount) !== e.amount
     // Without its operation, dated where Portfel XTB counts nothing (DOK-3): never split there, skipped or brought back.
     const walletUncounted = pair || counted(e.date, XTB_WALLET_ACCOUNT_ID) ? null : counted(e.date) ? ('opening' as const) : ('start' as const)
-    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null, ...(walletUncounted ? { walletUncounted } : {}) })
+    placed.set(e.id, { ...base(e), state: 'skipped', transaction: pair, docking: null, ...(near ? { near, mismatch: near } : {}), ...(walletUncounted ? { walletUncounted } : {}) })
   }
   for (const e of entries) out.push(placed.get(e.id)!)
   // Docked with an entry ICTTJ does not show now (DO sp. 13, T437) – switched off, not read, a file still syncing: the

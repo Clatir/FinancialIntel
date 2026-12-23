@@ -235,9 +235,9 @@ export const ordersSchema = z.looseObject({
 export type Orders = z.infer<typeof ordersSchema>
 
 /**
- * How the start's cash balance was settled (D143): 'set' – the proposal „Saldo Gotówki na start: 0 zł” taken, 'kept' –
- * refused, 'wizard' – by the start wizard itself (since 1.28.0, with `budget.start`: an empty cash field is its opening of
- * 0 zł – T928).
+ * How the start's balances of the accounts without their opening were settled (D143 – the cash, an archived account, any):
+ * 'set' – the proposal „saldo na start: 0 zł” taken, 'kept' – refused, 'wizard' – by the start wizard itself (since 1.28.0,
+ * with `budget.start`: every account's opening, an empty field 0 zł – T928).
  */
 export const CASH_START_ANSWERS = ['set', 'kept', 'wizard'] as const
 export type CashStartAnswer = (typeof CASH_START_ANSWERS)[number]
@@ -258,10 +258,11 @@ export const budgetStartSchema = z.looseObject({
     .catch(null)
     .default(null),
   /**
-   * The one-time proposal „Saldo Gotówki na start: 0 zł” of a budget started without the cash's opening (D143, WAR-2):
-   * 'set' – taken (the opening written), 'kept' – refused (its history before the start stays in the start's money),
-   * 'wizard' – the start wizard set it (written with `start` since 1.28.0 – never proposed); absent – a budget started
-   * before, not answered. Any value – never proposed again (a newer version's value too).
+   * The one-time proposal „saldo na start: 0 zł” of a budget started without the openings of some accounts (D143, WAR-2 –
+   * the cash, an archived account, any; one answer for them all – T986): 'set' – taken (the openings written), 'kept' –
+   * refused (their history before the start stays in the start's money), 'wizard' – the start wizard set them (written with
+   * `start` since 1.28.0 – never proposed); absent – a budget started before, not answered. Any value – never proposed
+   * again (a newer version's value too).
    */
   cashStart: openEnum(CASH_START_ANSWERS).optional().catch(undefined)
 })

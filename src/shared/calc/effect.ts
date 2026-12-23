@@ -118,9 +118,9 @@ export interface CashStartLine extends LayersLine {
 }
 
 /**
- * What the cash's opening of 0 zł at the budget's start does (D143 – the preview of „Saldo Gotówki na start: 0 zł”): the
- * start's money (the engine's start), each of those accounts' balance now and the layers' lines (`layersEffect`) – the
- * history counted again from the start without the cash's operations before it. Only the lines that change.
+ * What the openings of 0 zł at the budget's start do (D143 – the preview of „saldo na start: 0 zł”): the start's money (the
+ * engine's start), each of those accounts' balance now and the layers' lines (`layersEffect`) – the history counted again
+ * from the start without those accounts' operations before it. Only the lines that change.
  */
 export function cashStartEffect(before: FleetState, after: FleetState, accountIds: readonly string[]): CashStartLine[] {
   const startOf = (f: FleetState) => f.log.find((e) => e.kind === 'start')?.amount ?? null

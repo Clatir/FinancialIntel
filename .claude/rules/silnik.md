@@ -44,6 +44,8 @@ paths:
   padł; okno zamknięte przed nim – baner „Dokończ”): zapisy w tle czekają, aż rekordy startu są w folderze
   (`writesInBackground`). **Pułapka:** nowy zapis w tle z wyniku silnika – tylko za `writesInBackground`, inaczej zapisze
   budżet liczony bez sald startu. Salda startu = krok 6 (`startOpenings`; puste bez salda – 0 zł, WAR-2; dawne – D143, `ui.md`).
+  Konto bez salda otwarcia w mocy (każdy rodzaj, też zarchiwizowane) liczy do pieniędzy startu całą historię sprzed startu
+  (`movedBeforeStart`) – `cashStartGaps` czyta ją tą samą regułą (`accountAmounts`, strona przelewu w swoim dniu).
 - Przelew dwustronny (1.7.0): każda strona liczy się na swoim koncie i w swoim dniu – salda i obliczenia kont przez
   `amountOn`, `dateOn`, `touchesAccount` (`calc/operations.ts`), nigdy przez `t.amount` / `t.accountId` wprost.
 - Wspólny zakup (1.5.0): `share` to tylko opis, prawdą są linie `splits` (jedna na osobę; starsza wersja czyta je jak
