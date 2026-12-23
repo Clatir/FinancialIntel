@@ -75,14 +75,19 @@ export function DockPanel() {
                   {/* Before its account's opening balance (DOK-3): in that balance, not before the budget's start. */}
                   {d.entry ? ICTJ_POOL_LABEL[d.entry.pool] : 'XTB'} · {d.opening ? 'w saldzie otwarcia konta' : STATE_LABEL[d.state]}
                   {/* A skipped entry with its inflow in the bank (N45): the money is in the budget, in the usual order. */}
-                  {d.state === 'skipped' && d.transaction && <span title="Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu"> · wpływ w banku {plDate(d.transaction.date)}</span>}
+                  {d.state === 'skipped' && d.transaction && (
+                    <span title={d.pairInOpenings ? 'Wpływ w banku jest w saldach otwarcia – sprzed startu budżetu albo salda otwarcia konta' : 'Wpływ w banku liczy się zwykłą kolejnością podziału; po cofnięciu pominięcia zostanie podzielony z pulą wpisu'}>
+                      {' '}
+                      · wpływ w banku {plDate(d.transaction.date)}
+                    </span>
+                  )}
                 </span>
                 {/* Before the start with a pair of nearly the amount (B22, W-H3) – a skipped entry's too (N45): said as on a row to
                     split – the amounts differ. */}
                 {d.near && d.transaction && (
                   <Badge
                     tone="warn"
-                    title={`Operacja w banku z ${plDate(d.transaction.date)} (${zl(Math.abs(d.transaction.amount))}) ma prawie tę samą kwotę – ${d.state === 'skipped' ? 'liczy się zwykłą kolejnością podziału' : 'jest w saldach otwarcia'}; sprawdź wpis w ICTTJ`}
+                    title={`Operacja w banku z ${plDate(d.transaction.date)} (${zl(Math.abs(d.transaction.amount))}) ma prawie tę samą kwotę – ${d.state === 'skipped' && !d.pairInOpenings ? 'liczy się zwykłą kolejnością podziału' : 'jest w saldach otwarcia'}; sprawdź wpis w ICTTJ`}
                     data-testid="docking-rest-near"
                   >
                     inna kwota

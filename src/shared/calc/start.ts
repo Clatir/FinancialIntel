@@ -60,12 +60,17 @@ export function startMoney(accountIds: readonly string[], typed: Readonly<Record
 }
 
 /**
- * An account whose empty opening the start's money reads as its whole history (WAR-2 in a running budget – D143; every
- * account, not only the cash – the user's answer of 23.12.2026).
+ * An account whose empty opening the start's money reads as its whole history (WAR-2 in a running budget – D143; not only
+ * the cash – an archived account too, the user's answer of 23.12.2026).
  */
 export interface CashStartGap {
   accountId: string
   name: string
+  /**
+   * The name the proposal says: the account's own; an archived one whose name another account of the budget has too –
+   * „Gotówka (zarchiwizowane)”.
+   */
+  label: string
   /** The account's kind – the cash's own words („Gotówka”, its ATM withdrawals). */
   kind: Account['kind']
   /** What its operations before the budget's start add to the start's money (grosze, never 0). */
@@ -75,18 +80,20 @@ export interface CashStartGap {
 }
 
 /**
- * WAR-2 in a budget started before 1.27.1 (D143): the budget's accounts (every kind, an archived one too – the engine
- * counts every account) without an opening balance in force today, whose operations before the budget's start the engine
- * adds to the start's money (`computeFleet` – an account without an opening counts its whole history): the cash's ATM
- * withdrawals the import writes as transfers to it (T422), an archived account's history (the wizard did not show it).
- * The wizard read such an account as 0 zł (T158), yet „Uruchom budżet” wrote no opening then – it does since, for every
- * account (`startOpenings`, T928). One whose history before the start adds up to 0 – none (0 zł changes nothing). Empty –
- * nothing to propose: no start set (the wizard to come writes it), a start after today, every account with its opening.
+ * WAR-2 in a budget started before 1.27.1 (D143): the accounts the wizard read as 0 zł without writing it (T158) – the cash
+ * (its field may stay empty – D83) and an archived account (not shown) – without an opening balance in force today, whose
+ * operations before the budget's start the engine adds to the start's money (`computeFleet` – an account without an
+ * opening counts its whole history): the cash's ATM withdrawals the import writes as transfers to it (T422), an archived
+ * account's history. „Uruchom budżet” writes their 0 zł since (`startOpenings`, T928). An active account of another kind
+ * never: no wizard started without its balance (`missing` – since the first one, the cash let out in 1.5.0), so its gap is
+ * its start's opening still on its way (or an account added later) – 0 zł there would replace the amount typed. One whose
+ * history before the start adds up to 0 – none (0 zł changes nothing). Empty – nothing to propose: no start set (the
+ * wizard to come writes it), a start after today, every such account with its opening.
  */
-export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | 'kind'>[], start: string | null, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): CashStartGap[] {
+export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | 'kind' | 'archived'>[], start: string | null, today: string, transactions: readonly Transaction[], balances: readonly Balance[]): CashStartGap[] {
   if (!start || start > today) return []
   const openings = openingsOf(balances, today)
-  const without = accounts.filter((a) => !openings.has(a.id))
+  const without = accounts.filter((a) => (a.kind === 'cash' || a.archived) && !openings.has(a.id))
   if (!without.length) return []
   const ids = new Set(without.map((a) => a.id))
   const found = new Map<string, { before: number; count: number }>()
@@ -99,9 +106,12 @@ export function cashStartGaps(accounts: readonly Pick<Account, 'id' | 'name' | '
       f.count++
       found.set(id, f)
     }
+  const named = (n: string) => n.trim().toLowerCase()
+  const labelOf = (a: Pick<Account, 'id' | 'name' | 'archived'>) =>
+    a.archived && accounts.some((o) => o.id !== a.id && named(o.name) === named(a.name)) ? `${a.name} (zarchiwizowane)` : a.name
   return without.flatMap((a) => {
     const f = found.get(a.id)
-    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, kind: a.kind, before: f.before, count: f.count }] : []
+    return f && f.before !== 0 ? [{ accountId: a.id, name: a.name, label: labelOf(a), kind: a.kind, before: f.before, count: f.count }] : []
   })
 }
 

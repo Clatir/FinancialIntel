@@ -138,7 +138,7 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
   it('propozycja tylko, gdy dotyczy: z historią Gotówki sprzed startu – tak; z saldem Gotówki – nie', () => {
     open({ transactions: [atm('2026-08-03', zl(500)), atm('2026-09-07', zl(400))] })
     const offer = offerNow()!
-    expect(offer).toEqual({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(900), count: 2 }] })
+    expect(offer).toEqual({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', label: 'Gotówka', kind: 'cash', before: zl(900), count: 2 }] })
     expect(cash.cashStartLabel(offer.gaps)).toBe('Saldo Gotówki na start: 0 zł')
     expect(cash.cashStartText(offer)).toBe('Gotówka nie ma salda na start – do pieniędzy startu (01.10.2026) liczy się jej historia sprzed startu: +900,00 zł.')
     open({ transactions: [atm('2026-08-03', zl(500))], cashOpening: true })
@@ -226,9 +226,9 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     open({ transactions: [atm('2026-08-03', zl(500))] })
     const s = data.useData.getState()
     const txs = data.listOf(s.records.transactions)
-    // mBank without an opening at all: its own history before the start a gap too (every account – 23.12.2026).
+    // mBank without an opening at all (its start's opening not here yet): never a gap – no wizard started without it.
     const others = data.listOf(s.records.balances).filter((b) => b.accountId !== MBANK_ACCOUNT_ID)
-    expect(cash.cashStartOfferOf(s.fi, txs, others, '2026-10-20')?.gaps.map((g) => g.accountId)).toEqual([MBANK_ACCOUNT_ID, CASH_ACCOUNT_ID])
+    expect(cash.cashStartOfferOf(s.fi, txs, others, '2026-10-20')?.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
     const moved = data.listOf(s.records.balances).map((b) => ({ ...b, date: '2026-09-15' }))
     expect(cash.cashStartOfferOf(s.fi, txs, moved, '2026-10-20')).toMatchObject({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID }] })
   })
@@ -239,11 +239,11 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     expect(cashOpening()).toBeUndefined()
     expect(offerNow()).toBeNull()
     expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).toBeNull()
-    expect(cash.takeCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(500), count: 1 }] })).toBe(false)
+    expect(cash.takeCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', label: 'Gotówka', kind: 'cash', before: zl(500), count: 1 }] })).toBe(false)
     expect(cashOpening()).toBeUndefined()
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('wizard')
     // „×” of a proposal shown before the mark came: the mark stays.
-    expect(cash.keepCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: zl(500), count: 1 }] })).toBe(false)
+    expect(cash.keepCashStart({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', label: 'Gotówka', kind: 'cash', before: zl(500), count: 1 }] })).toBe(false)
     expect(data.useData.getState().fi!.settings.budget.cashStart).toBe('wizard')
   })
 
@@ -300,7 +300,7 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     data.useData.setState((s) => ({ records: { ...s.records, balances: { ...s.records.balances, [theirs.id]: { record: theirs, relPath: 'x.json', readOnly: false } } } }))
     expect(data.listOf(data.useData.getState().records.balances).filter((b) => b.accountId === CASH_ACCOUNT_ID)).toHaveLength(1)
     // Each account its own id – also two of the fixed accounts, whose ids share their time.
-    const two = cash.cashStartOpenings({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', kind: 'cash', before: 1, count: 1 }, { accountId: MBANK_ACCOUNT_ID, name: 'mBank', kind: 'bank', before: 1, count: 1 }] }, AT)
+    const two = cash.cashStartOpenings({ start: START, gaps: [{ accountId: CASH_ACCOUNT_ID, name: 'Gotówka', label: 'Gotówka', kind: 'cash', before: 1, count: 1 }, { accountId: MBANK_ACCOUNT_ID, name: 'mBank', label: 'mBank', kind: 'bank', before: 1, count: 1 }] }, AT)
     expect(new Set(two.map((b) => b.id)).size).toBe(2)
     expect(cash.cashStartOpenings(offer, AT)[0]!.id).toBe(mine.id)
   })
@@ -345,19 +345,44 @@ describe('D143: „Saldo Gotówki na start: 0 zł” – jednorazowo, z podgląd
     expect(cash.cashStartOfferIn(data.useData.getState(), '2026-10-20')).not.toBeNull()
   })
 
-  it('konto, które doszło po pokazaniu propozycji (np. import historii zarchiwizowanego konta) – „Ustaw 0 zł” go nie ustawia bez podglądu', () => {
+  it('konto, które doszło po pokazaniu propozycji (np. import historii zarchiwizowanego konta) – „Ustaw 0 zł” nic nie zapisuje i nie zamyka propozycji: okno pokazuje je teraz', () => {
     open({ transactions: [atm('2026-08-03', zl(500))], accounts: [oldBank] })
     const offer = offerNow()!
     expect(offer.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
     data.addRecord('transactions', transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(300), kind: 'transfer', categoryId: null, counterAccountId: OLD_BANK, bothSides: true, counterparty: 'Przelew' }))
-    expect(offerNow()!.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, OLD_BANK])
-    expect(cash.takeCashStart(offer)).toBe(true)
-    expect(data.listOf(data.useData.getState().records.balances).filter((b) => b.kind === 'opening').map((b) => b.accountId).sort()).toEqual([CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID].sort())
-    expect(lastToast()!.text).toContain('Saldo Gotówki na start: 0 zł – ustawione')
+    const now = offerNow()!
+    expect(now.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID, OLD_BANK])
+    const openings = () => data.listOf(data.useData.getState().records.balances).filter((b) => b.kind === 'opening').map((b) => b.accountId).sort()
+    expect(cash.takeCashStart(offer)).toBe(false)
+    expect(lastToast()!.text).toBe('Propozycja obejmuje teraz także konto „Stare konto” – sprawdź skutek i ustaw jeszcze raz.')
+    expect(openings()).toEqual([MBANK_ACCOUNT_ID])
+    expect(data.useData.getState().fi!.settings.budget).not.toHaveProperty('cashStart')
+    // With it in the preview: both set.
+    expect(cash.takeCashStart(now)).toBe(true)
+    expect(openings()).toEqual([CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID, OLD_BANK].sort())
+  })
+
+  it('aktywne konto bankowe bez salda otwarcia (dodane po starcie albo jego saldo startu jeszcze w drodze) – nigdy w propozycji: kreator nie startował bez jego salda', () => {
+    const newBank: Account = { id: '01K9W2ACC00000000000000010', name: 'Nowe konto', kind: 'bank', importFormat: null, archived: false }
+    const toNew = transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(300), kind: 'transfer', categoryId: null, counterAccountId: newBank.id, bothSides: true, counterparty: 'Przelew' })
+    open({ transactions: [atm('2026-08-03', zl(500)), toNew], accounts: [newBank] })
+    expect(offerNow()!.gaps.map((g) => g.accountId)).toEqual([CASH_ACCOUNT_ID])
+  })
+
+  it('dwa konta „Gotówka” (zarchiwizowane i bieżące) – zarchiwizowane nazwane w propozycji i w podglądzie', () => {
+    const oldCash: Account = { id: '01K9W2ACC00000000000000011', name: 'Gotówka', kind: 'cash', importFormat: null, archived: true }
+    const toOldCash = transactionSchema.parse({ ...base(), date: '2026-07-01', accountId: MBANK_ACCOUNT_ID, amount: -zl(200), kind: 'transfer', categoryId: null, counterAccountId: oldCash.id, bothSides: true, counterparty: 'Przelew' })
+    // The current „Gotówka” has its opening: only the archived one.
+    open({ transactions: [toOldCash], accounts: [oldCash], cashOpening: true })
+    const offer = offerNow()!
+    expect(offer.gaps).toEqual([{ accountId: oldCash.id, name: 'Gotówka', label: 'Gotówka (zarchiwizowane)', kind: 'cash', before: zl(200), count: 1 }])
+    expect(cash.cashStartLabel(offer.gaps)).toBe('Saldo konta „Gotówka” (zarchiwizowane) na start: 0 zł')
+    expect(cash.cashStartText(offer)).toContain('Konto „Gotówka” (zarchiwizowane) nie ma salda na start')
+    expect(cash.cashStartPreview(offer)!.find((l) => l.key === `account:${oldCash.id}`)).toMatchObject({ label: 'Gotówka (zarchiwizowane) – saldo teraz', before: zl(200), after: 0 })
   })
 
   it('nazwy w propozycji – faktyczne konto: „Gotówka”, konto o innej nazwie, konto bankowe, kilka kont po nazwach', () => {
-    const gap = (accountId: string, name: string, kind: Account['kind'] = 'cash') => ({ accountId, name, kind, before: zl(100), count: 1 })
+    const gap = (accountId: string, name: string, kind: Account['kind'] = 'cash', label = name) => ({ accountId, name, label, kind, before: zl(100), count: 1 })
     const own = [gap(CASH_ACCOUNT_ID, 'Portfel')]
     const bank = [gap(OLD_BANK, 'Stare konto', 'bank')]
     const two = [gap(CASH_ACCOUNT_ID, 'Gotówka'), gap(OLD_BANK, 'Stare konto', 'bank')]
