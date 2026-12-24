@@ -28,6 +28,7 @@ export function CategoryCombobox({
   value,
   onChange,
   emptyLabel = '— bez kategorii —',
+  placeholder = emptyLabel,
   enterOpens = true,
   className,
   ...rest
@@ -39,6 +40,8 @@ export function CategoryCombobox({
   value: string | null
   onChange: (id: string | null) => void
   emptyLabel?: string
+  /** Shown while no category is chosen; none given – `emptyLabel`. */
+  placeholder?: string
   enterOpens?: boolean
   className?: string
   'aria-label'?: string
@@ -104,7 +107,7 @@ export function CategoryCombobox({
         aria-label={rest['aria-label'] ?? 'Kategoria'}
         autoComplete="off"
         spellCheck={false}
-        placeholder={emptyLabel}
+        placeholder={placeholder}
         value={query ?? current}
         data-testid={testId}
         data-value={value ?? ''}

@@ -11,7 +11,7 @@ interface Toast {
   kind: string
   text: string
   action?: { label: string; run: () => void }
-  more?: { label: string; run: () => void }
+  also?: { label: string; run: () => void }
 }
 const load = <T,>(p: string): Promise<T> => import(p) as Promise<T>
 const { runExport } = await load<{ runExport: (key: string, save: () => Promise<string | null>, o?: { text?: string; opens?: boolean }) => Promise<void> }>('@renderer/lib/exportFile')
@@ -23,14 +23,14 @@ beforeEach(() => useUi.setState({ toasts: [] }))
 describe('eksport do pliku (O4)', () => {
   it('zapisany: „Otwórz” i „Pokaż w folderze”; ZIP tylko „Pokaż w folderze”', async () => {
     await runExport('a', async () => 'D:/Raporty/a.pdf')
-    expect(toasts()).toMatchObject([{ kind: 'success', text: 'Zapisano: D:/Raporty/a.pdf', action: { label: 'Otwórz' }, more: { label: 'Pokaż w folderze' } }])
+    expect(toasts()).toMatchObject([{ kind: 'success', text: 'Zapisano: D:/Raporty/a.pdf', also: { label: 'Otwórz' }, action: { label: 'Pokaż w folderze' } }])
     toasts()[0]!.action!.run()
-    toasts()[0]!.more!.run()
+    toasts()[0]!.also!.run()
     expect(openSaved).toHaveBeenCalledWith('D:/Raporty/a.pdf')
     expect(showPath).toHaveBeenCalledWith('D:/Raporty/a.pdf')
     await runExport('zip', async () => 'D:/a.zip', { opens: false })
     expect(toasts().at(-1)).toMatchObject({ action: { label: 'Pokaż w folderze' } })
-    expect(toasts().at(-1)!.more).toBeUndefined()
+    expect(toasts().at(-1)!.also).toBeUndefined()
   })
 
   it('dwuklik – jeden plik; inny plik od razu; anulowane okno i telefon (null) – bez słowa; błąd – powiedziany po polsku', async () => {

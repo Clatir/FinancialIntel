@@ -41,7 +41,7 @@ async function quickExpense(m: Machine, zl: string, counterparty: string, catego
     await q.screenshot({ path: `/tmp/fi-odbior/zrzuty/powiad-limity-quick-${zl}.png` }).catch(() => undefined)
     throw e
   }
-  const preview = (await q.getByTestId('quick-preview').innerText().catch(() => '')).replace(/\s+/g, ' ')
+  const preview = (await q.getByTestId('quick-today').innerText().catch(() => '')).replace(/\s+/g, ' ')
   await q.getByTestId('quick-save').click({ timeout: 10_000 })
   await expect.poll(() => m.windows().then((w) => w.some((x) => /quick/.test(x.url) && x.visible)), { timeout: 15_000 }).toBe(false)
   return preview

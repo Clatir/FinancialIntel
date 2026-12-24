@@ -26,6 +26,7 @@ const api = {
   onQuickRequest: vi.fn((_cb: () => void) => () => undefined),
   onQuickVisible: vi.fn((_cb: (on: boolean) => void) => () => undefined),
   onQuickAdd: vi.fn((_cb: (raw: unknown) => void) => () => undefined),
+  onQuickAct: vi.fn((_cb: (action: unknown) => void) => () => undefined),
   onQuickData: vi.fn(() => () => undefined),
   onQuickResult: vi.fn(() => () => undefined),
   onQuickUpdate: vi.fn(() => () => undefined),

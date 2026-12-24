@@ -24,7 +24,7 @@ paths:
   strony oblewa test, T688), nigdy z `@playwright/test` – pilnuje `tests/unit/e2e-mobile-errors.test.ts`.
 - Pole kategorii (`operation-category`, `quick-category`, `operations-bulk-category`, `title-rule-category`) to combobox:
   wybór `pickCategory(scope, testId, nazwa | id)` z `tests/e2e/forms.ts` (lista jest w portalu – szukana na stronie),
-  odczyt `toHaveAttribute('data-value', id)`; „Podziel…” – `splitOperation` (szybki wpis: `splitQuick`).
+  odczyt `toHaveAttribute('data-value', id)`; „Podziel…” – `splitOperation` (szybki wpis: `splitQuick`, rzadsze pola `moreFields`).
 - Zmienne testowe: `FI_USER_DATA`, `FI_DATA_DIR`, `FI_MACHINE_NAME`, `FI_DEFAULT_DATA_DIR`, `FI_UPDATE_URL`,
   `FI_UPDATE_CHECK_DELAY_MS`, `FI_UPDATE_TOKEN`, `FI_E2E_EXECUTABLE`, `FI_ICTJ_DIR` / `FI_ICTJ_APPDATA` /
   `FI_ICTJ_LAUNCH` / `FI_ICTJ_INSTALLED` (zainstalowany ICTTJ: ścieżka programu albo `none`; `launch()` daje `none` –

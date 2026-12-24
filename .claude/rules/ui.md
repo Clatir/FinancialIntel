@@ -25,7 +25,7 @@ paths:
   kreską z Powiadomieniami, Synchronizacją, Ustawieniami i ICTTJ; na dole stan zapisu (`save-state`) i menu „Folder
   i synchronizacja” (`account-menu`: `data-dir`, szybki wpis, skróty). Nagłówek ekranu – tylko `PageHeader` (`app/PageBar.tsx`
   wypełnia go dla każdej trasy): tytuł 20 px, data i „dzień N z M”, ‹ miesiąc › (`store/pageHeader.ts` `useHeaderMonth` albo
-  okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`header-new-operation`); ekran nie rysuje własnego
+  okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`newEntry`, RD `szybki-wpis.md`); ekran nie rysuje własnego
   `<h1>`. Panele: karta z linią i promieniem 8 px, odstęp 24 px (siatki `data-columns` z bokami 32 px). Ostrzeżenie –
   `warn`, nigdy akcent (akcent = wpływ, wybór, główny przycisk).
 - Ekrany 6a (W3, T752–T757): **Pulpit** – pas „Na dziś zostało” (`DayStrip`, `bg-tint`, liczba 32 px; `bridge-energy`, `bridge-month-today`),
@@ -126,7 +126,7 @@ paths:
   zapisy zwracają boolean.
 - `data-testid` w kebab-case z prefiksem ekranu (`operation-…`, `import-…`, `quick-…`, `phone-…`); stan w `data-*`
   (`data-state`, `data-kind`), nie w tekście.
-- Skróty: Ctrl+1…0 ekrany, Ctrl+N nowa operacja (każdy ekran), Ctrl+S zapis, Ctrl+Shift+4 ($) ukrycie kwot, Ctrl+Shift+M
+- Skróty: Ctrl+1…0 ekrany, Ctrl+N nowa operacja (szybki wpis, w Operacjach edytor), Ctrl+S zapis, Ctrl+Shift+4 ($) ukrycie kwot, Ctrl+Shift+M
   meldunki, Ctrl+K paleta, Alt+← / → wstecz / dalej, Ctrl+Plus / Minus / Shift+0 rozmiar; ściągawka F1. Format skrótu
   w menu, palecie, pasku i F1 – tylko `components/shortcuts.ts` (`KEYS`, `pageKeys`; T537). W edytorze operacji
   Ctrl+Enter zapisuje i zaczyna nowy wpis (UX-73) – wyjście z pola zapisuje i zostawia wpis otwarty.
@@ -134,7 +134,7 @@ paths:
   `fileErrorCount` (`app/syncNotices.ts`) – plik nieczytelny teraz (`unreadable`) to osobny łagodny baner, nie błąd; jego
   wiersz w Synchronizacji (`ProblemRow`) też wyciszony – plakietka `default`, opis `text-muted`, `data-state="pending"` (D148).
 - Toasty (T537): czas domyślny `toastMs` (długość tekstu, błąd dłużej), mysz nad toastem go wstrzymuje; podane `ms` to
-  minimum. Kilka toastów z „Cofnij” naraz – E2E szuka właściwego po tekście (`getByTestId('toast').filter(…)`).
+  minimum, `also` – drugi przycisk. Kilka toastów z „Cofnij” naraz – E2E szuka właściwego po tekście (`getByTestId('toast').filter(…)`).
 - Zakładki pamiętane na komputerze (`localStorage` z `try/catch`): grupy Ustawień – `settings/settingsNav.ts`
   (`SETTINGS_GROUPS`, `fi.settings.tab`, T543), zakładka i okres Analiz – `intel/tabs.ts` (`useIntelUi`, T539, D167).
   Trasa Ustawień w historii trzyma zakładkę po nazwie (`resolveRoute` w `navigate`, T553).
@@ -154,7 +154,7 @@ paths:
   `QuickData.draftDay`, jak „wczoraj”; nowe dane tego otwarcia – `keptDay`).
 - „Do zrobienia” i powiadomienia mają te same progi: import z ustawień tylko przez `importsOf` (próg wspólny dla budżetu),
   saldo do sprawdzenia przez `balanceDue` (`calc/briefing.ts`); „czy już przyszło” – `noticeSent`, nie sam klucz.
-- **Nic po cichu (AP-15, T400):** odmowa i przycięcie mają komunikat przy polu (w oknie szybkiego wpisu toasty idą do stopki;
+- **Nic po cichu (AP-15, T400):** odmowa i przycięcie mają komunikat przy polu (w oknie szybkiego wpisu toasty bez przycisku idą do stopki;
   Enter wstrzymuje tylko odmowa, słowo o przycięciu z tego samego działania wraca z „Zapisano” – T413, T417).
   `NumberField` mówi sam (`range`), kwoty `amountRefusal`, zakres „od / do” – `orderRange` (zamiana ze słowem), limit długości
   – `LimitHint` (pola z `maxLength`), wyłączony przycisk podaje powód obok. Esc w polu = cofnięcie wpisu; w szybkim wpisie

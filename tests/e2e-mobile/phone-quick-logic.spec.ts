@@ -67,6 +67,8 @@ test('dotknięcie podświetlonej kwoty, kafel i zmiana rodzaju: kursor zostaje w
   await expect.poll(() => selection(amount)).toEqual([0, 6])
   await page.keyboard.type('50')
   await expect(amount).toHaveValue('50')
+  // Without an amount a tile gives the shop alone (with one it saves – `phone-quick-entry.spec.ts`).
+  await amount.fill('')
   await sheet.getByTestId('quick-template').filter({ hasText: 'Żabka' }).tap()
   await expect(amount).toBeFocused()
   await page.keyboard.type('12')
@@ -74,7 +76,7 @@ test('dotknięcie podświetlonej kwoty, kafel i zmiana rodzaju: kursor zostaje w
   // The shop's account and category; the switch keeps the keyboard and a finger's height.
   await expect(sheet.getByTestId('quick-account')).toHaveValue(WALLET)
   await expect(sheet.getByTestId('quick-category')).toHaveAttribute('data-value', GROCERIES)
-  for (const kind of ['Wpływ', 'Za domownika', 'Wydatek']) {
+  for (const kind of ['Wpływ', 'Za: Dom', 'Wydatek']) {
     const radio = sheet.getByRole('radio', { name: kind })
     expect((await radio.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await radio.tap()

@@ -41,8 +41,8 @@ export interface Toast {
   text: string
   /** A button in the toast (e.g. "Cofnij"); it closes the toast. */
   action?: { label: string; run: () => void }
-  /** Another one after it („Otwórz” and „Pokaż w folderze”); closes the toast too. */
-  more?: { label: string; run: () => void }
+  /** Another one before it („Popraw” beside „Cofnij”, „Otwórz” beside „Pokaż w folderze”). */
+  also?: { label: string; run: () => void }
 }
 
 /**
@@ -159,13 +159,13 @@ function startToastTimer(id: number, ms: number): void {
  * `ms` – a longer time than the default of the kind and length (never a shorter one: a long error stays long enough to
  * read, UX-10); with an `action` at least `UNDO_MIN_MS`.
  */
-export function toast(text: string, kind: Toast['kind'] = 'info', ms?: number, action?: Toast['action'], more?: Toast['more']): void {
+export function toast(text: string, kind: Toast['kind'] = 'info', ms?: number, action?: Toast['action'], also?: Toast['also']): void {
   const id = ++toastSeq
   let time = Math.max(ms ?? 0, toastMs(text, kind))
   if (action) time = Math.max(time, UNDO_MIN_MS)
   // The same text again replaces the one shown (its timer goes with it).
   for (const t of useUi.getState().toasts) if (t.text === text) closeToast(t.id)
-  useUi.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, kind, text, ...(action ? { action } : {}), ...(more ? { more } : {}) }] }))
+  useUi.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, kind, text, ...(action ? { action } : {}), ...(also ? { also } : {}) }] }))
   startToastTimer(id, time)
 }
 

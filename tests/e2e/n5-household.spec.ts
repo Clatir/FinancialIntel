@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -40,6 +41,7 @@ test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „pla
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('100')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-payer').selectOption({ label: 'Mama' })
@@ -55,18 +57,16 @@ test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „pla
     // The answer is remembered for her (D80 b).
     await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.household.members.find((m: { id: string }) => m.id === MAMA)?.inflow).toBe('advance')
 
-    // A purchase for a member of 250 zł (the log's threshold 200 zł): not mine – no „plan czy impuls?”; none chosen – no name.
+    // A purchase for a member of 250 zł (the log's threshold 200 zł): not mine – no „plan czy impuls?”.
     quick = await quickWindow(app, page)
-    await quick.getByRole('radio', { name: 'Za domownika' }).click()
+    await quick.getByRole('radio', { name: 'Za: Tata' }).click()
     await quick.getByTestId('quick-amount').fill('250')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
-    await quick.getByTestId('quick-financer').selectOption({ label: 'Tata' })
     await expect(quick.getByTestId('quick-preview-financed')).toContainText('Kupione dla: Tata (250,00 zł)')
     await expect(quick.getByTestId('quick-log')).toHaveCount(0)
-    await quick.getByTestId('quick-financer').selectOption({ value: '' })
-    await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Za domownika: wybierz, kto finansuje zakup.')
     // My own purchase of the same amount is asked.
     await quick.getByRole('radio', { name: 'Wydatek' }).click()
     await expect(quick.getByTestId('quick-log')).toContainText('Plan czy impuls?')
@@ -86,12 +86,12 @@ test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „pla
     // N5 integration (AP-19 × AP-20): Alt+P on a member's purchase above the threshold – the log asks of my own part only,
     // so nothing is marked when it is saved.
     quick = await quickWindow(app, page)
-    await quick.getByRole('radio', { name: 'Za domownika' }).click()
+    await quick.getByRole('radio', { name: 'Za: Tata' }).click()
     await quick.getByTestId('quick-amount').fill('250')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
-    await quick.getByTestId('quick-financer').selectOption({ label: 'Tata' })
     await quick.getByTestId('quick-counterparty').fill('Księgarnia Taty')
     await quick.keyboard.press('Alt+KeyP')
     await quick.getByTestId('quick-save').click()
@@ -126,6 +126,7 @@ test('AP-19 × D100: domownik „pytaj” spłaca całą wpłatą pożyczkę –
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('100')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-payer').selectOption({ label: 'Mama' })

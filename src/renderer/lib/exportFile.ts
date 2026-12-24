@@ -24,7 +24,7 @@ export async function runExport(key: string, save: () => Promise<string | null>,
     const path = await save()
     if (!path) return
     const inFolder = { label: 'Pokaż w folderze', run: show(path) }
-    toast(`${text}: ${path}`, 'success', 8000, opens ? { label: 'Otwórz', run: open(path) } : inFolder, opens ? inFolder : undefined)
+    toast(`${text}: ${path}`, 'success', 8000, inFolder, opens ? { label: 'Otwórz', run: open(path) } : undefined)
   } catch (e) {
     toast(`Nie udało się zapisać: ${errorMessage(e)}`, 'error', 8000)
   } finally {

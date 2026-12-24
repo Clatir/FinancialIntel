@@ -109,7 +109,7 @@ test('AP-45: reguła z warunkami (kontrahent i kwota) – edytor, import, audyt,
     await quick.getByTestId('quick-amount').press('Tab')
     await quick.getByTestId('quick-counterparty').fill('Bolt')
     await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', OUTINGS)
-    await expect(quick.getByTestId('quick-category-source')).toHaveText('z reguły importu')
+    await expect(quick.getByTestId('quick-category-source')).toHaveText('z reguły')
     await expect(quick.getByTestId('quick-rule-hint')).toHaveCount(0)
     await expect(quick.getByTestId('quick-officer')).toHaveCount(0)
     // Another one by hand: the rule's is a click away.

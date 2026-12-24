@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
-import { launch } from './app'
+import { launch, quickWindow } from './app'
 import { seedFolder, zl } from './seed'
 
 const MBANK = '01KDEFACC00000000000000001'
@@ -39,7 +39,8 @@ function machine(prefs: Record<string, unknown>): string {
 /** The window's side (evaluated in the page – the tests are typed without the DOM). */
 type Win = {
   fi: { quickOpen(): Promise<void>; revealAmounts(minutes: number | null): Promise<unknown> }
-  document: { documentElement: { dataset: Record<string, string | undefined> } }
+  innerHeight: number
+  document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(s: string): { getBoundingClientRect(): { bottom: number } } | null }
   getComputedStyle(e: unknown): { fontSize: string }
 }
 
@@ -57,8 +58,11 @@ test('rozmiar interfejsu i wyższy kontrast (1.6.6, F30): Ctrl+Plus / Ctrl+Minus
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     // The quick entry made at 100 % first – a later size changes the window already there.
-    await page.evaluate(() => (globalThis as unknown as Win).fi.quickOpen())
-    await expect.poll(quickSize).toEqual([[100, 440, 600]])
+    const quick = await quickWindow(app, page)
+    // As high as its form (W2): no space left under the footer.
+    await expect.poll(async () => (await quickSize()).map(([z, w]) => [z, w])).toEqual([[100, 440]])
+    await expect.poll(() => quick.evaluate(() => (globalThis as unknown as Win).innerHeight - (globalThis as unknown as Win).document.querySelector('[data-testid="quick-save"]')!.getBoundingClientRect().bottom)).toBeLessThan(20)
+    const high = (await quickSize())[0]![2]!
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isAlwaysOnTop())?.hide())
     await page.bringToFront()
     await page.keyboard.press('Control+Equal')
@@ -80,12 +84,12 @@ test('rozmiar interfejsu i wyższy kontrast (1.6.6, F30): Ctrl+Plus / Ctrl+Minus
     await page.evaluate(() => (globalThis as unknown as Win).fi.quickOpen())
     // As big as the screen lets it (the work area – the Windows CI screen is 720 px high).
     const area = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize)
-    const fitted = (zoom: number, w: number, h: number) => [[zoom, Math.min(w, area.width), Math.min(h, area.height)]]
-    await expect.poll(quickSize).toEqual(fitted(150, 660, 900))
+    // The form's own height × the size (its lines round to whole pixels), never more than the screen.
+    const fitted = async (zoom: number) => (await quickSize()).map(([z, w, h]) => [z, w, Math.abs(h! - Math.min((high * zoom) / 100, area.height)) <= 8])
+    await expect.poll(() => fitted(150)).toEqual([[150, 660, true]])
     // Ctrl+Minus in the quick entry itself: the open window gets smaller with its content.
-    const quick = app.windows().find((w) => w.url().includes('quick=1'))!
     await quick.keyboard.press('Control+Minus')
-    await expect.poll(quickSize).toEqual(fitted(140, 616, 840))
+    await expect.poll(() => fitted(140)).toEqual([[140, 616, true]])
     await expect.poll(async () => (await prefsOf(userData)).zoom).toBe(1.4)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.isAlwaysOnTop())?.hide())
 

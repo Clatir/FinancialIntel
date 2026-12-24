@@ -14,12 +14,13 @@ import { focusPlace, focusRecord, navigate, setPalette, toast, useUi, type Setti
 import { checkForUpdates } from '../../store/update'
 import { applyPageLayout } from '../../store/layout'
 import { useFleet } from '../../store/fleet'
+import { newEntry } from '../../store/quickHost'
 import { Kbd, cx } from '../../components/ui'
 import { PAGES } from '../screens/pages'
 import { SETTINGS_TABS } from '../settings/settingsNav'
 import { startWizard } from '../wizard/state'
 import { revealAmounts, toggleHideAmounts, useMachine } from '../../store/machine'
-import { newOperation, openOperation, resetFilter } from '../operations/state'
+import { openOperation, resetFilter } from '../operations/state'
 import { openIctj } from '../../store/ictj'
 import { openFirstDocking } from '../dock/state'
 import { KEYS, pageKeys } from '../../components/shortcuts'
@@ -73,7 +74,7 @@ function Palette() {
 
   const actions: Action[] = useMemo(
     () => [
-      { id: 'new-operation', label: 'Nowa operacja', keys: KEYS.newOperation, run: () => void newOperation() },
+      { id: 'new-operation', label: 'Nowa operacja', keys: KEYS.newOperation, run: () => newEntry() },
       { id: 'wizard', label: 'Kreator startu budżetu', run: () => startWizard() },
       { id: 'quick', label: 'Szybki wpis (okno nad wszystkimi)', run: () => void api.quickOpen() },
       { id: 'hide-amounts', label: 'Ukryj / pokaż kwoty', keys: KEYS.hideAmounts, run: () => toggleHideAmounts() },

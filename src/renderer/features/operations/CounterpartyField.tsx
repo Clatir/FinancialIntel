@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { AnchoredList } from '../../components/AnchoredList'
 import { cx, LimitHint, useTextDraftState } from '../../components/ui'
 import { suggestCounterparties } from './pick'
@@ -17,6 +17,10 @@ export interface CounterpartySuggestion {
  *
  * `commit` – a record's field: the typing is a draft applied on leaving (as `TextField`). `onPick` takes the chosen
  * suggestion (the name and what comes with it); without it the name goes through `onChange`.
+ *
+ * `complete` (the quick entry of a computer, W2) – the whole name a few letters typed begin: it is the value at once, its
+ * rest marked – typing on replaces it, Backspace takes it off, leaving the field or Enter keeps it. Only behind a letter
+ * just typed at the end; the list waits for an arrow then.
  */
 export function CounterpartyField({
   value,
@@ -27,6 +31,7 @@ export function CounterpartyField({
   className,
   placeholder,
   maxLength,
+  complete,
   ...rest
 }: {
   value: string
@@ -37,6 +42,7 @@ export function CounterpartyField({
   className?: string
   placeholder?: string
   maxLength?: number
+  complete?: (typed: string) => { name: string; from: number } | null
   'aria-label'?: string
   'data-testid'?: string
 }) {
@@ -50,7 +56,13 @@ export function CounterpartyField({
   // text changed meanwhile on another computer says so.
   const { props: draft, discard } = useTextDraftState(value, onChange, commit, false)
   const text = draft.value
-  const found = open ? suggestCounterparties(history, text) : []
+  // The name completed behind the letters `typed`: marked from `from` on. Gone with anything else done in the field.
+  const [completed, setCompleted] = useState<{ name: string; from: number; typed: string } | null>(null)
+  const marked = completed && completed.name === text ? completed : null
+  useLayoutEffect(() => {
+    if (completed && input.current?.value === completed.name) input.current.setSelectionRange(completed.from, completed.name.length)
+  }, [completed])
+  const found = open ? suggestCounterparties(history, marked?.typed ?? text) : []
   const at = (i: number) => `${listId}-${i}`
 
   useEffect(() => {
@@ -59,6 +71,7 @@ export function CounterpartyField({
 
   const pick = (s: CounterpartySuggestion) => {
     discard()
+    setCompleted(null)
     setOpen(false)
     setActive(-1)
     if (onPick) onPick(s)
@@ -69,7 +82,7 @@ export function CounterpartyField({
     <>
       <input
         ref={input}
-        className={cx('input', className)}
+        className={cx('input', marked && 'selection:bg-tint selection:text-muted', className)}
         role="combobox"
         aria-expanded={open && found.length > 0}
         aria-controls={open && found.length > 0 ? listId : undefined}
@@ -82,20 +95,34 @@ export function CounterpartyField({
         placeholder={placeholder}
         value={text}
         data-testid={testId}
+        data-completed={marked ? '1' : undefined}
         onChange={(e) => {
-          draft.onChange(e)
-          setOpen(true)
+          const at = e.currentTarget
+          // Behind a completed name: the letters as they were typed, not as the name has them.
+          const kept = marked && at.value.startsWith(marked.name.slice(0, marked.from)) ? marked : null
+          const typed = kept ? kept.typed + at.value.slice(kept.from) : at.value
+          const key = e.nativeEvent as InputEvent
+          const next = key.inputType === 'insertText' && key.data?.length === 1 && !key.isComposing && at.selectionEnd === at.value.length ? (complete?.(typed) ?? null) : null
+          setCompleted(next && { ...next, typed })
+          draft.onChange({ currentTarget: { value: next?.name ?? typed } })
+          setOpen(!next)
           setActive(-1)
+        }}
+        onSelect={() => {
+          // The mark moved (an arrow, a click): the name stays as any text.
+          const el = input.current
+          if (marked && el && (el.selectionStart !== marked.from || el.selectionEnd !== el.value.length)) setCompleted(null)
         }}
         onBlur={() => {
           setOpen(false)
           setActive(-1)
+          setCompleted(null)
           draft.onBlur?.()
         }}
         onKeyDown={(e) => {
           if (e.ctrlKey || e.metaKey || e.altKey) return
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            const list = open ? found : suggestCounterparties(history, text)
+            const list = open ? found : suggestCounterparties(history, marked?.typed ?? text)
             if (!list.length) return
             e.preventDefault()
             if (!open) {

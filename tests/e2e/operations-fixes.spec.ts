@@ -11,7 +11,7 @@ import { seedFolder, zl } from './seed'
 const ACC = '01KDEFACC00000000000000001'
 const HOUSE = '01KDEFMEM00000000000000001'
 
-test('Ctrl+N z każdego ekranu, szkic formularza po zmianie ekranu, szybki wpis: podział, potem wpływ (1.6.4)', async () => {
+test('Ctrl+N: szybki wpis nad Pulpitem, edytor w Operacjach; szkic formularza po zmianie ekranu, szybki wpis: podział, potem wpływ (1.6.4)', async () => {
   const { month } = warsawNow()
   const start = `${addMonths(month, -1)}-01`
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-ops-fixes-')), 'FinancialIntel')
@@ -24,10 +24,17 @@ test('Ctrl+N z każdego ekranu, szkic formularza po zmianie ekranu, szybki wpis:
   })
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
-    // Ctrl+N on the bridge (B64): a new operation in Operations.
+    // Ctrl+N on the bridge (B64, D6): the quick entry over it; in Operacje – a new operation in the editor.
     await expect(page.getByTestId('page-bridge')).toBeVisible()
+    const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)
     await page.keyboard.press('Control+n')
+    await expect.poll(visible).toBe(2)
+    await expect(page.getByTestId('page-bridge')).toBeVisible()
+    await (await quickWindow(app, page)).getByTestId('quick-close').click()
+    await expect.poll(visible).toBe(1)
+    await page.keyboard.press('Control+2')
     await expect(page.getByTestId('page-operations')).toBeVisible()
+    await page.keyboard.press('Control+n')
     await expect(page.getByTestId('operation-editor-title')).toHaveText('Nowa operacja')
 
     // „Nowa pożyczka” keeps what was typed while another screen is shown (N36).
@@ -53,13 +60,14 @@ test('Ctrl+N z każdego ekranu, szkic formularza po zmianie ekranu, szybki wpis:
 
     // A household member archived while the quick entry is open (B125): the window says so, the choice is made again.
     const again = await quickWindow(app, page)
-    await again.getByRole('radio', { name: 'Za domownika' }).click()
-    await expect(again.getByTestId('quick-financer')).toHaveValue(HOUSE)
+    await again.getByRole('radio', { name: 'Za: Dom' }).click()
+    await expect(again.getByTestId('quick-preview-financed')).toHaveCount(0)
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-household').click()
     await page.locator('[data-testid="member-row"][data-name="Dom"]').getByTestId('member-archived').click()
     await expect(again.getByTestId('quick-message')).toContainText('Lista domowników się zmieniła – sprawdź wybór.')
-    await expect(again.getByTestId('quick-financer')).toHaveValue('')
+    await expect(again.getByRole('radio', { name: /^Za: / })).toHaveCount(0)
+    await expect(again.getByRole('radio', { name: 'Wydatek' })).toHaveAttribute('aria-checked', 'false')
     // Nothing saved for the member chosen before: the window asks for one.
     await again.getByTestId('quick-amount').fill('15')
     await again.getByTestId('quick-save').click()

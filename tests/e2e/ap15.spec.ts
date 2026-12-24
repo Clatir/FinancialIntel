@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -55,6 +56,7 @@ test('AP-15 szybki wpis: odmowa w stopce, Enter nie zapisuje starej kwoty, Esc =
     await expect(again.getByTestId('quick-amount')).toHaveValue('25,00')
     await expect(again.getByTestId('quick-restored')).toBeVisible()
     // OP sp. 4: the counter of a length limit, and the word at the limit.
+    await moreFields(again)
     await again.getByTestId('quick-note').fill('x'.repeat(450))
     await expect(again.getByTestId('limit-hint')).toHaveText('450 / 500')
     await again.getByTestId('quick-note').fill('x'.repeat(500))
@@ -85,6 +87,7 @@ test('przegląd N4: szybki wpis – tag skrócony do 40 znaków nie wstrzymuje E
     await amount.fill('12')
     await amount.press('Tab')
     // Enter in the tags field: the tag added (cut), the operation saved – an info is no refusal (before: Enter held back).
+    await moreFields(quick)
     const tags = quick.getByTestId('quick-tags-input')
     await tags.click()
     await tags.fill('a'.repeat(45))
@@ -94,6 +97,7 @@ test('przegląd N4: szybki wpis – tag skrócony do 40 znaków nie wstrzymuje E
     await expect.poll(async () => (await records(dir, 'transactions')).map((t) => (t as { tags?: string[] }).tags)).toEqual([['a'.repeat(40)]])
     // The word goes with the save of its own action only: a cut tag taken off again, then Enter – no word of it (2, 6).
     const again = await quickWindow(app, page)
+    await moreFields(again)
     const tags2 = again.getByTestId('quick-tags-input')
     // Filled, not clicked: the chip of the last days' tag (40 characters) lies over the field in this narrow window.
     await tags2.fill('b'.repeat(45))

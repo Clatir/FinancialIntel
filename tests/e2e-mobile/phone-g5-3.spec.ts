@@ -137,6 +137,7 @@ test.describe('375×667', () => {
     const sheet = page.getByTestId('phone-quick-sheet')
     await expect(sheet).toHaveAttribute('data-open', '1')
     // D167 P1: a purchase of the day written at night.
+    await sheet.getByTestId('quick-when').click()
     await expect(sheet.getByTestId('quick-time')).toHaveValue('')
     await sheet.getByTestId('quick-amount').fill('11,20')
     await sheet.getByTestId('quick-counterparty').fill('Piekarnia')
@@ -148,6 +149,7 @@ test.describe('375×667', () => {
     await expect(sheet).toHaveAttribute('data-open', '1')
     await sheet.getByTestId('quick-amount').fill('23,40')
     await sheet.getByTestId('quick-counterparty').fill('Żabka')
+    await sheet.getByTestId('quick-when').click()
     await sheet.getByTestId('quick-time').fill('00:50')
     await sheet.getByTestId('quick-save').click()
     const message = sheet.getByTestId('quick-message')

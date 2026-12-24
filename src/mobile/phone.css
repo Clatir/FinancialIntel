@@ -93,11 +93,21 @@ html[data-kb] [data-testid='phone-connect'] {
   padding-bottom: calc(var(--kb-inset, 0px) + 2rem);
 }
 
-/* „Rozmiar tekstu” 115 / 130 % (T578) narrows the layout: the quick entry's rows of the amount and of the date wrap their links
-   („+ kwota w walucie”, „wczoraj”) instead of running past the screen's edge. */
-[data-testid='phone-quick-sheet'] .flex:has(> [data-testid='quick-foreign-open'], > [data-testid='quick-yesterday']) {
-  flex-wrap: wrap;
-  row-gap: 4px;
+/* The quick entry (W2): its amount is the screen's main figure; the toasts – a saved entry's „Cofnij” – wait under the open sheet. */
+html[data-phone] input[data-testid='quick-amount'] {
+  --field-min: 0px;
+  height: 52px;
+  padding-right: 40px;
+  font-size: 27px;
+}
+html[data-phone] [data-testid='quick-entry'] input::placeholder {
+  font-size: 13px;
+}
+html[data-phone] input[data-testid='quick-amount']::placeholder {
+  font-size: 27px;
+}
+html[data-phone]:has([data-testid='phone-quick-sheet'][data-open]) [data-toasts] {
+  display: none;
 }
 
 /*

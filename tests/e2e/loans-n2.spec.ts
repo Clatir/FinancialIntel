@@ -5,6 +5,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { MBANK_ACCOUNT_ID } from '../../src/shared/schema/budget'
 import { importDone, launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { listaCsv } from './mbank-csv'
 import { seedFolder, zl } from './seed'
@@ -52,6 +53,7 @@ test('D100: mama Jana spłaca jego pożyczkę szybkim wpisem – pożyczka 600 z
     await quick.getByTestId('quick-amount').fill('400')
     await quick.getByTestId('quick-amount').press('Tab')
     await quick.getByTestId('quick-counterparty').fill('Ewa Kowalska')
+    await moreFields(quick)
     await expect(quick.getByTestId('quick-loan').locator('option')).toHaveText(['— nie —', 'Pożyczka dla Jana (zostało 1 000,00 zł)'])
     await quick.getByTestId('quick-loan').selectOption({ label: 'Pożyczka dla Jana (zostało 1 000,00 zł)' })
     // The whole inflow repays it – at most what is left, beside nothing else.

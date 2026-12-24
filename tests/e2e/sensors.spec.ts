@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { importDone, launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -303,6 +304,7 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('149')
     await quick.getByTestId('quick-counterparty').fill('ZALANDO')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-save').click()

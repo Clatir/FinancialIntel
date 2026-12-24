@@ -31,8 +31,8 @@ export function Toasts() {
           {t.text}
           {t.action && (
             <span className="inline-block whitespace-nowrap">
+              {t.also && <ToastButton id={t.id} action={t.also} testId="toast-also" />}
               <ToastButton id={t.id} action={t.action} testId="toast-action" />
-              {t.more && <ToastButton id={t.id} action={t.more} testId="toast-more" />}
             </span>
           )}
         </div>

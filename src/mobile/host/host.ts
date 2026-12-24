@@ -13,6 +13,7 @@ import type {
   MachineConfig,
   OpenFolderResult,
   QuickData,
+  QuickAction,
   QuickResult,
   Snapshot,
   TrayPrefs
@@ -194,6 +195,7 @@ export class PhoneHost {
   readonly quickUpdateOut = new Emitter<[QuickData | null]>()
   readonly quickAddIn = new Emitter<[unknown]>()
   readonly quickResultOut = new Emitter<[QuickResult]>()
+  readonly quickActIn = new Emitter<[QuickAction]>()
   /** The shell: the quick entry's sheet shown or hidden. */
   readonly quickSheet = new Emitter<[boolean]>()
   /** The phone's ICTTJ snapshot changed (`onIctj`). */
@@ -725,6 +727,7 @@ export class PhoneHost {
       }),
       onQuickAdd: (cb) => this.quickAddIn.on(cb),
       quickResult: call('quickResult', (r: QuickResult) => this.quickResultOut.emit(r)),
+      onQuickAct: (cb) => this.quickActIn.on(cb),
       onQuickData: (cb) => this.quickDataOut.on(cb),
       onQuickUpdate: (cb) => this.quickUpdateOut.on(cb),
       quickAdd: call('quickAdd', (draft: unknown) => this.quickAddIn.emit(draft)),
@@ -732,6 +735,9 @@ export class PhoneHost {
         if (self.quickVisible) this.quickRequest.emit()
       }),
       onQuickResult: (cb) => this.quickResultOut.on(cb),
+      quickAct: call('quickAct', (action: QuickAction) => this.quickActIn.emit(action)),
+      // The phone's sheet is as high as its screen.
+      quickFit: call('quickFit', () => undefined),
       quickClose: call('quickClose', () => this.closeQuick()),
       setTrayStatus: call('setTrayStatus', () => undefined),
       notify: call('notify', async (n: { title: string; body: string; tag: string; silent?: boolean; key?: string }) => {
