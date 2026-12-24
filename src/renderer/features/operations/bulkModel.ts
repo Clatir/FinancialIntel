@@ -31,7 +31,7 @@ export interface TitleTarget {
 /**
  * A change of the ticked operations at once (F11, D105): deleted, moved onto another account, another kind, a shifted
  * date; a day chosen in the calendar, a tag put on or taken off, the tags cleared, plan / impulse, a correction explained,
- * a container of the cargo or a goal (one excludes the other), a loan.
+ * a category, a container of the cargo or a goal (one excludes the other), a loan.
  */
 export type BulkChange =
   | { kind: 'delete' }
@@ -45,6 +45,8 @@ export type BulkChange =
   | { kind: 'tagsClear' }
   | { kind: 'impulse'; to: 'plan' | 'impulse' | null }
   | { kind: 'explained'; on: boolean }
+  /** „Ustaw też w N innych: <sklep>” (T998). */
+  | { kind: 'category'; categoryId: string }
   /** Paid from a container of the cargo (null – not from the cargo); a container takes the goal off. */
   | { kind: 'container'; containerId: string | null }
   /** Paid from a goal's money (null – not from a goal); a goal takes the container off. */
@@ -66,9 +68,9 @@ const NONE: ReadonlySet<string> = new Set()
 const outgoing = (t: Transaction): boolean => t.amount <= 0
 
 /**
- * A split receipt (lines of their own categories, members, goals or containers – N-PC-13): the operation's container,
- * goal and loan are not changed in bulk – its lines say them (D105); a shared purchase's lines follow its share – it takes
- * the change.
+ * A split receipt (lines of their own categories, members, goals or containers – N-PC-13): the operation's category,
+ * container, goal and loan are not changed in bulk – its lines say them (D105); a shared purchase's lines follow its
+ * share – it takes the change.
  */
 const splitReceipt = (t: Transaction): boolean => t.splits.length > 0 && !shareOf(t)
 
@@ -191,6 +193,12 @@ export function changedBy(t: Transaction, c: BulkChange, docked: ReadonlySet<str
       if (t.kind !== 'correction') return null
       if (!!t.explained === c.on) return t
       return c.on ? { ...t, explained: true } : without(t, 'explained')
+    case 'category': {
+      if (t.kind !== 'expense' || splitReceipt(t)) return null
+      if (t.categoryId === c.categoryId) return t
+      const share = shareOf(t)
+      return share ? withShare({ ...t, categoryId: c.categoryId }, share) : { ...t, categoryId: c.categoryId }
+    }
     case 'container':
       // The editor's „Ładownia”: an expense's money out, no split receipt.
       if (t.kind !== 'expense' || !outgoing(t) || splitReceipt(t)) return null

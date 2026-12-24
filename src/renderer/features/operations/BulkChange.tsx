@@ -30,6 +30,7 @@ const ACTION_LABEL: Record<Exclude<Action, ''>, string> = {
   tagsClear: 'Wyczyść tagi',
   impulse: 'Plan / impuls',
   explained: 'Wyjaśniona korekta',
+  category: 'Kategoria',
   container: 'Stała opłata',
   goal: 'Cel',
   loan: 'Pożyczka',

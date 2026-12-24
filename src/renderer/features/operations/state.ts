@@ -635,7 +635,7 @@ export function bulkPlan(visibleIds: readonly string[], change: BulkChange): Bul
 
 /**
  * A change of these operations (no drafts), ticked or not – „Ustaw regułę dla tytułu” takes the ones its title fits
- * (T535); the same plan, preview and „Cofnij” as of the ticked ones.
+ * (T535), „Ustaw też w N innych” the ones of the shop (T998); the same plan, preview and „Cofnij” as of the ticked ones.
  */
 export function bulkPlanOf(ids: readonly string[], change: BulkChange): BulkPlan {
   const data = useData.getState()
@@ -721,6 +721,7 @@ const BULK_LABEL: Record<BulkChange['kind'], string> = {
   tagsClear: 'Wyczyszczono tagi',
   impulse: 'Oznaczono jako impuls',
   explained: 'Oznaczono korekty jako wyjaśnione',
+  category: 'Ustawiono kategorię',
   container: 'Przypisano do stałej opłaty',
   goal: 'Rozliczono z celu',
   loan: 'Przypisano do pożyczki',
@@ -741,7 +742,7 @@ function bulkLabel(c: BulkChange): string {
 export interface BulkApplyOptions {
   /**
    * The ticked operations stay ticked: the menu's toggles, which stay open on the same ones (D105), and a change of
-   * operations not ticked (the title rule – T535); a deletion clears them anyway.
+   * operations not ticked (the title rule – T535, the shop's others – T998); a deletion clears them anyway.
    */
   keepTicked?: boolean
   /** Words of the toast after the count (the title rule: its rule remembered). */
