@@ -208,8 +208,9 @@ export function findDuplicates(
   if (fees && typed.length) {
     const byId = new Map(txs.map((t) => [t.id, t]))
     const bank: BankPayment[] = []
+    const paymentOf = (t: Transaction, containerId: string | null = null): BankPayment => ({ id: t.id, date: t.date, amount: t.amount, accountId: t.accountId, name: t.bank!.counterparty || t.title, containerId })
     const add = (t: Transaction, containerId: string | null) => {
-      if (!used.has(t.id) && !inRowGroups.has(t.id)) bank.push({ id: t.id, date: t.date, amount: t.amount, accountId: t.accountId, name: t.bank!.counterparty || t.title, containerId })
+      if (!used.has(t.id) && !inRowGroups.has(t.id)) bank.push(paymentOf(t, containerId))
     }
     const index = paymentsIndex(txs).byContainer
     for (const id of new Set(typed.map((t) => feeTyped(t)!)))
@@ -223,7 +224,7 @@ export function findDuplicates(
       transactions: txs,
       typed,
       bank,
-      joined: out.filter((g) => g.kind === 'manual').map((g) => byId.get(g.keep)!),
+      joined: out.filter((g) => g.kind === 'manual').map((g) => ({ tx: byId.get(g.keep)!, bank: paymentOf(byId.get(g.remove[0]!)!) })),
       known: (id, own) => !byId.get(id)?.bank || byId.get(id)!.createdAt < own.createdAt,
       unnamed: (b, c) => {
         const { categoryId } = byId.get(b.id)!

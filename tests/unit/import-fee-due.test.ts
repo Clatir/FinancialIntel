@@ -55,6 +55,9 @@ const paidByBank = (c: Container, date: string, over: Partial<Transaction> = {})
 /** The fee paid in time up to November. */
 const paidBefore = (c: Container, day = '05'): Transaction[] => ['2026-09', '2026-10', '2026-11'].map((m) => paidByBank(c, `${m}-${day}`))
 
+/** „Zapłacone” pressed on that day. */
+const markedOn = (c: Container, date: string, over: Partial<Transaction> = {}): Transaction => paidByHand(c, { date, createdAt: `${date}T18:00:00.000Z`, ...over })
+
 const row = (date: string, over: Partial<MbankRow> = {}): MbankRow =>
   ({ line: 1, date, description: `SPÓŁDZIELNIA ZORZA ${ORDER} ${date}`, operation: ORDER, counterparty: 'SPÓŁDZIELNIA ZORZA', title: 'CZYNSZ', accountNo: '', category: '', amount: -145000, pending: false, balanceAfter: null, ...over }) as MbankRow
 
@@ -250,7 +253,8 @@ describe('opłata oznaczona „Zapłacone” nie liczy się drugi raz po imporci
     const tax = fee({ name: 'Podatek od nieruchomości', amount: 21000, cycleMonths: 12, schedule: [3, 5, 9, 11], dueMonth: '2026-09', dueDay: 15, counterparty: 'URZĄD GMINY TESTOWO', categoryId: BILLS })
     const own = paidByHand(tax, { date: '2026-09-20' })
     const bank = (date: string) => row(date, { counterparty: 'URZĄD GMINY TESTOWO', description: `URZĄD GMINY ${date}`, title: 'RATA', amount: -21000 })
-    expect(joined(planned([bank('2026-11-12')], [own], [tax]))).toEqual([[own.id, 'due', true]])
+    // The September's is paid by its entry: weeks later the bank's is the November's, nothing to ask.
+    expect(joined(planned([bank('2026-11-12')], [own], [tax]))).toEqual(['new'])
     expect(joined(planned([bank('2026-09-14')], [own], [tax]))).toEqual([[own.id, null, false]])
   })
 
@@ -353,6 +357,8 @@ describe('opłata oznaczona „Zapłacone” nie liczy się drugi raz po imporci
     const groups = panel([paidByBank(garage, '2026-09-10'), ...bank, ...typed], [garage])
     expect(groups).toHaveLength(2)
     expect(groups.every((g) => g.ask && g.fee?.doubt === 'name')).toBe(true)
+    // Its due is read in the entry's place: October's, though September's was never paid.
+    expect(panel([inBudget('2026-10-11', -20000, 'JANINA TESTOWA', { createdAt: NOW }), markedOn(garage, '2026-10-15')], [garage])).toMatchObject([{ ask: true, fee: { due: '2026-10-10', doubt: 'name' } }])
   })
 
   it('zaległe terminy oznaczone jednego dnia, dwa dni po ostatnim wierszu: żaden wiersz nie wchodzi drugi raz', () => {
@@ -377,14 +383,146 @@ describe('opłata oznaczona „Zapłacone” nie liczy się drugi raz po imporci
     expect(left).toHaveLength(apart.create.length)
   })
 
+  it('wcześniejsze miesiące wpisane ręcznie, których żaden plik nie miał: grudniowy wiersz płaci grudzień, nie najstarszy termin', () => {
+    // Marked paid before the first import, or a month paid in cash: they paid their own dues. The row days before the due
+    // day too – while an older due is unpaid, such a payment is that one's.
+    const net = fee({ name: 'Internet', amount: 7900, dueDay: 15, counterparty: 'ORANGE', categoryId: BILLS })
+    const bank = (date: string) => row(date, { counterparty: 'ORANGE', description: `ORANGE ${date}`, title: 'ABONAMENT', amount: -7900 })
+    const byHand = ['2026-09-15', '2026-10-14', '2026-11-20'].map((date) => markedOn(net, date))
+    const cash = [...['2026-09-15', '2026-10-15'].map((d) => paidByBank(net, d, { counterparty: 'ORANGE' })), markedOn(net, '2026-11-20', { accountId: CASH_ACCOUNT_ID })]
+    const own = paidByHand(net)
+    for (const paid of [byHand, cash])
+      for (const date of ['2026-12-05', '2026-12-14', '2026-12-19']) {
+        const plan = planned([bank(date)], [...paid, own], [net])
+        expect(joined(plan), date).toEqual([[own.id, null, false]])
+        expect(plan.rows[0], date).toMatchObject({ fee: { due: '2026-12-15' } })
+        // In the budget apart: the panel says the same.
+        const groups = panel([...paid, own, paidByBank(net, date, { counterparty: 'ORANGE', createdAt: NOW })], [net])
+        expect(groups, date).toMatchObject([{ keep: own.id, fee: { due: '2026-12-15', doubt: null } }])
+      }
+    // December not marked: the row is December's – November's entry of 20.11 is only asked about, and further away not at all.
+    expect(planned([bank('2026-12-05')], byHand, [net]).rows[0]).toMatchObject({ status: 'merge', ask: true, tx: { id: byHand[2]!.id }, fee: { due: '2026-12-15', doubt: 'due' } })
+    expect(joined(planned([bank('2026-12-19')], byHand, [net]))).toEqual(['new'])
+  })
+
+  it('zaległy termin oznaczony późno (gotówką), a kilka dni później wiersz następnego: żadna płatność nie ginie po cichu', () => {
+    // November's rent marked on 23.11, no file has it; the row of 4.12 – a day before December's due – may be December's.
+    const paid = paidBefore(RENT_FEE).slice(0, 2)
+    const late = markedOn(RENT_FEE, '2026-11-23')
+    for (const date of ['2026-11-28', '2026-12-04', '2026-12-05']) {
+      const plan = planned([row(date)], [...paid, late], [RENT_FEE])
+      expect(joined(plan), date).toEqual([[late.id, 'due', true]])
+      expect(plan.rows[0], date).toMatchObject({ fee: { due: '2026-12-05' } })
+      expect(write(plan).create, date).toHaveLength(1)
+    }
+    // December marked too: the row is its payment, for sure.
+    const own = paidByHand(RENT_FEE)
+    expect(joined(planned([row('2026-12-04')], [...paid, late, own], [RENT_FEE]))).toEqual([[own.id, null, false]])
+    // Marked ahead in the due's own window (November paid): the bank takes it days later – one payment.
+    const ahead = markedOn(RENT_FEE, '2026-11-22')
+    expect(joined(planned([row('2026-12-04')], [...paidBefore(RENT_FEE), ahead], [RENT_FEE]))).toEqual([[ahead.id, null, false]])
+    // A late payment of the old due taken by the bank before it was marked: still one, whatever window it fell in.
+    const after = markedOn(RENT_FEE, '2026-11-30')
+    expect(joined(planned([row('2026-11-25')], [...paid, after], [RENT_FEE]))).toEqual([[after.id, null, false]])
+    // The first month of the budget too: the entry of 24.09 pays September's, the row of 1.10 – October's window.
+    const first = markedOn(RENT_FEE, '2026-09-24')
+    expect(joined(planned([row('2026-10-01')], [first], [RENT_FEE]))).toEqual([[first.id, 'due', true]])
+  })
+
+  it('wpis tuż przed następnym terminem (3 dni) albo po nim, gdy poprzedni bank już pobrał: pyta, chyba że następny ma własną płatność', () => {
+    // November's row was not in the budget when December's rent was paid some other way and marked on 2.12: Ładownia
+    // counted the entry to November – joined with its row, December's payment would be gone.
+    const paid = paidBefore(RENT_FEE).slice(0, 2)
+    for (const date of ['2026-12-02', '2026-12-04']) {
+      const own = markedOn(RENT_FEE, date)
+      const plan = planned([row('2026-11-05')], [...paid, own], [RENT_FEE])
+      expect(joined(plan), date).toEqual([[own.id, 'due', true]])
+      expect(plan.rows[0], date).toMatchObject({ fee: { due: '2026-11-05' } })
+      // December's taken by the bank too: one of the three payments is the entry – the older one's, as it was counted.
+      expect(joined(planned([row('2026-11-05'), row('2026-12-08')], [...paid, own], [RENT_FEE])), date).toEqual([[own.id, null, false], 'new'])
+    }
+    const early = markedOn(RENT_FEE, '2026-12-01')
+    expect(joined(planned([row('2026-11-05')], [...paid, early], [RENT_FEE]))).toEqual([[early.id, null, false]])
+    // November's and December's marked on 23.12, only November's taken by the bank: its entry for sure – the other stays.
+    const both = [markedOn(RENT_FEE, '2026-12-23'), markedOn(RENT_FEE, '2026-12-23')]
+    const older = planned([row('2026-11-05')], [...paid, ...both], [RENT_FEE])
+    expect(joined(older)).toEqual([[both[0]!.id, null, false]])
+    // One marked, both unpaid: which one is it?
+    expect(joined(planned([row('2026-11-05')], [...paid, both[0]!], [RENT_FEE]))).toEqual([[both[0]!.id, 'due', true]])
+  })
+
+  it('dwa wpisy i dwa starsze wiersze: para połączona po dacie banku nie zakrywa terminu, który mógł opłacić drugi wpis', () => {
+    // October's and November's rows come together: the entry of 27.11 is October's by the order of the dues, the one of
+    // 4.12 – November's, or December's paid a day early: the first one, October's now, pays no December's.
+    const paid = paidBefore(RENT_FEE).slice(0, 1)
+    const [first, second] = ['2026-11-27', '2026-12-04'].map((date) => markedOn(RENT_FEE, date))
+    for (const november of ['2026-11-06', '2026-11-04']) {
+      const plan = planned([row('2026-10-06'), row(november)], [...paid, first!, second!], [RENT_FEE])
+      expect(joined(plan), november).toEqual([
+        [first!.id, null, false],
+        [second!.id, 'due', true]
+      ])
+      expect(write(plan).create, november).toHaveLength(1)
+    }
+    // Joined, the first one counts with the bank's day (5.09), not the one it was marked on (26.09) – that one would move the
+    // usual payment day, and the row of 4.11 would be November's for sure, though October's is unpaid.
+    const [september, november] = ['2026-09-26', '2026-11-09'].map((date) => markedOn(RENT_FEE, date))
+    expect(joined(planned([row('2026-09-05'), row('2026-11-04')], [september!, november!], [RENT_FEE]))).toEqual([
+      [september!.id, null, false],
+      [november!.id, 'due', true]
+    ])
+  })
+
+  it('duplikaty: para już znaleziona to jedna płatność – bank i wpis nie płacą dwóch terminów przy ocenie następnej', () => {
+    const imported = (date: string) => paidByBank(RENT_FEE, date, { createdAt: NOW })
+    const pairs = (own: string[], bank: string[]) => {
+      const all = [...own.map((d) => markedOn(RENT_FEE, d)), ...bank.map(imported)]
+      const day = new Map(all.map((t) => [t.id, t.date]))
+      return panel(all, [RENT_FEE]).map((g) => [day.get(g.keep), day.get(g.remove[0]!), g.fee?.doubt ?? null, !!g.ask])
+    }
+    // The entry of 4.11 – October's, or November's a day early – is asked about, not ticked.
+    expect(pairs(['2026-09-07', '2026-11-04'], ['2026-09-08', '2026-10-02'])).toEqual([
+      ['2026-09-07', '2026-09-08', null, false],
+      ['2026-11-04', '2026-10-02', 'due', true]
+    ])
+    expect(pairs(['2026-11-01', '2026-12-03'], ['2026-10-02', '2026-12-06'])).toEqual([
+      ['2026-12-03', '2026-12-06', null, false],
+      ['2026-11-01', '2026-10-02', 'due', true]
+    ])
+  })
+
+  it('starsze terminy bez płatności nie robią pytania z pewnej pary: wpis płaci termin, na który wskazuje Ładownia', () => {
+    // September's and October's never paid: the entry of 26.11 is December's all the same (November's paid).
+    const ahead = markedOn(RENT_FEE, '2026-11-26')
+    const plan = planned([row('2026-12-05')], [paidByBank(RENT_FEE, '2026-11-05'), ahead], [RENT_FEE])
+    expect(joined(plan)).toEqual([[ahead.id, null, false]])
+    expect(plan.rows[0]).toMatchObject({ fee: { due: '2026-12-05' } })
+    const november = markedOn(RENT_FEE, '2026-11-18')
+    expect(joined(planned([row('2026-11-06')], [november], [RENT_FEE]))).toEqual([[november.id, null, false]])
+  })
+
+  it('termin wiersza inny w jego miesiącu i w miesiącu wpisu (dzień płatności przesunął sam wiersz): pyta', () => {
+    // No payment before: on 1.10, by the due day 5, the row pays the unpaid September's – by December the usual day is the 1st
+    // and the row is October's. The entries were counted to September's, the oldest unpaid.
+    for (const [bank, own] of [['2026-10-01', '2026-12-25'], ['2026-11-03', '2026-12-03']] as const) {
+      const entry = markedOn(RENT_FEE, own)
+      const plan = planned([row(bank)], [entry], [RENT_FEE])
+      expect(joined(plan), bank).toEqual([[entry.id, 'due', true]])
+      expect(write(plan).create, bank).toHaveLength(1)
+    }
+  })
+
   it('wiersz banku tygodnie po wpisie płaci następny termin: nie łączy po cichu', () => {
     // November's rent typed on 10.11 (paid some other way) – the row of 2.12 pays December's.
     const paid = paidBefore(RENT_FEE).slice(0, 2)
-    const own = paidByHand(RENT_FEE, { date: '2026-11-10', createdAt: '2026-11-10T18:00:00.000Z' })
+    const own = markedOn(RENT_FEE, '2026-11-10')
     const plan = planned([row('2026-12-02')], [...paid, own], [RENT_FEE])
     expect(joined(plan)).toEqual([[own.id, 'due', true]])
     expect(write(plan).create).toHaveLength(1)
     expect(joined(planned([row('2026-12-09')], [...paid, own], [RENT_FEE]))).toEqual(['new'])
+    // Nor is December's, marked two weeks ahead and paid once more on 21.12: a month later it is another payment.
+    const early = markedOn(RENT_FEE, '2026-11-22')
+    expect(joined(planned([row('2026-12-21')], [...paidBefore(RENT_FEE), early], [RENT_FEE]))).toEqual(['new'])
     // A payment written ahead for the next due (5.02 and 5.03): nothing to ask.
     const ahead = paidByHand(RENT_FEE, { date: '2027-03-05', createdAt: '2027-02-01T18:00:00.000Z' })
     const winter = [...paidBefore(RENT_FEE), paidByBank(RENT_FEE, '2026-12-05'), paidByBank(RENT_FEE, '2027-01-05')]

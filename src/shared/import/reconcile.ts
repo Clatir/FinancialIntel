@@ -933,7 +933,11 @@ export function planImport(
     return near
   }
   const feesTyped = ctx.fees ? existing.filter((t) => feeTyped(t) && !locked(t)) : []
-  const joined: Transaction[] = []
+  const joined: Array<Pick<FeePair, 'tx' | 'bank'>> = []
+  const bankPayment = (i: number): BankPayment => {
+    const row = file.rows[i]!
+    return { id: String(i), date: row.date, amount: row.amount, accountId, name: row.counterparty || row.title }
+  }
   // The cash is another account than the file's (AP-33): never a transfer onto itself. The file's account: a rule's
   // condition of it (AP-45).
   const classifyCtx: ClassifyContext = { ...ctx, accountId, ...(ctx.cash && ctx.cash.id === accountId ? { cash: null } : {}) }
@@ -987,11 +991,10 @@ export function planImport(
     for (const c of candidates) {
       if (!open(c.i, false) || used.has(c.tx.id)) continue
       used.add(c.tx.id)
-      joined.push(c.tx)
+      joined.push({ tx: c.tx, bank: bankPayment(c.i) })
       take(c.i, { tx: c.tx })
     }
-    const feeRows = (): BankPayment[] =>
-      file.rows.flatMap((row, i) => (row.amount < 0 && open(i, false) ? [{ id: String(i), date: row.date, amount: row.amount, accountId, name: row.counterparty || row.title }] : []))
+    const feeRows = (): BankPayment[] => file.rows.flatMap((row, i) => (row.amount < 0 && open(i, false) ? [bankPayment(i)] : []))
     const pairsOfFees = (unnamed?: (b: BankPayment, c: Container) => boolean): FeePair[] => {
       const typed = feesTyped.filter((t) => !used.has(t.id))
       return ctx.fees && typed.length ? feePairs({ fees: ctx.fees, transactions: existing, typed, bank: feeRows(), joined, unnamed }) : []
@@ -1000,7 +1003,7 @@ export function planImport(
       const i = Number(x.bank.id)
       if (!open(i, false) || used.has(x.tx.id)) return
       used.add(x.tx.id)
-      joined.push(x.tx)
+      joined.push(x)
       take(i, { tx: x.tx, fee: x.fee, ...(x.fee.doubt ? { ask: true } : {}) })
     }
     const feeAsked = new Map<string, FeePair>()
@@ -1026,7 +1029,7 @@ export function planImport(
       const ofFee = ask ? feeAsked.get(c.tx.id) : undefined
       if (ofFee && open(Number(ofFee.bank.id), false)) continue
       used.add(c.tx.id)
-      joined.push(c.tx)
+      joined.push({ tx: c.tx, bank: bankPayment(c.i) })
       take(c.i, { tx: c.tx, loose: c.exact ? 'name' : 'amount', ...(asked ? { ask } : {}) })
     }
     if (!asked) return
