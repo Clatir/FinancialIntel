@@ -93,6 +93,12 @@ describe('window.fi na telefonie', () => {
     expect(drafts).toEqual([{ amount: -1250 }])
     await h.api.quickResult({ ok: true } as never)
     expect(results).toEqual([{ ok: true }])
+    // „Popraw” and „Cofnij” of the saved entry (P5) – the same window answers; the sheet has its own height.
+    const acts: unknown[] = []
+    h.api.onQuickAct((a) => acts.push(a))
+    await h.api.quickAct({ do: 'undo', id: 'X' })
+    await h.api.quickFit(300)
+    expect(acts).toEqual([{ do: 'undo', id: 'X' }])
     await h.api.quickClose()
     await h.api.quickClose()
     expect(sheet).toEqual([true, false])

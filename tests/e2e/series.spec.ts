@@ -7,7 +7,7 @@ import { launch, quickWindow } from './app'
 import { json, records } from './files'
 import { seedFolder } from './seed'
 import { eveningDueNow } from './evening'
-import { pickCategory } from './forms'
+import { moreFields, pickCategory } from './forms'
 
 const GROCERIES = '01KDEFCAT00000000000000101'
 
@@ -22,6 +22,7 @@ test('szybki wpis seriami (1.6.0, F7): Ctrl+Enter – zapisz i następny, dział
     await quick.getByTestId('quick-counterparty').fill('Kawiarnia Mokka')
     await pickCategory(quick, 'quick-category', GROCERIES)
     // A daytime hour: the default one (now) falls in the quiet hours when the suite runs at night.
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-counterparty').press('Control+Enter')
@@ -48,6 +49,7 @@ test('szybki wpis seriami (1.6.0, F7): Ctrl+Enter – zapisz i następny, dział
     await quick.getByTestId('quick-repeat').click()
     await expect(quick.getByTestId('quick-amount')).toHaveValue('12,00')
     await expect(quick.getByTestId('quick-counterparty')).toHaveValue('Kawiarnia Mokka')
+    await moreFields(quick)
     await expect(quick.getByTestId('quick-date')).toHaveValue(warsawNow().date.split('-').reverse().join('.'))
     // Esc: the draft waits for the next opening (30 min); „Wyczyść” starts afresh.
     await quick.keyboard.press('Escape')
@@ -100,6 +102,7 @@ test('wieczorne dopisanie (F13, 1.29.0 – D167): pasek od godziny przypomnienia
     await quick.getByTestId('quick-amount').fill('9,50')
     await quick.getByTestId('quick-counterparty').fill('Piekarnia')
     await pickCategory(quick, 'quick-category', GROCERIES)
+    await moreFields(quick)
     await quick.getByTestId('quick-date').fill(today.split('-').reverse().join('.'))
     await quick.getByTestId('quick-date').press('Tab')
     await quick.getByTestId('quick-time').fill('08:10')

@@ -126,6 +126,7 @@ test('„Rozmiar tekstu” 130 %: cały ekran większy (układ węższy o rozmia
   await page.getByTestId('phone-nav-quick').click()
   const sheet = page.getByTestId('phone-quick-sheet')
   await expect(sheet).toHaveAttribute('data-open', '1')
+  await sheet.getByTestId('quick-more').click()
   for (const id of ['quick-amount', 'quick-foreign-open', 'quick-date', 'quick-yesterday', 'quick-save']) {
     const b = (await sheet.getByTestId(id).boundingBox())!
     expect(Math.round(b.x + b.width), id).toBeLessThanOrEqual(await width())

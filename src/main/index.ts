@@ -2000,6 +2000,7 @@ app.whenReady().then(async () => {
   createWindow()
   quick = new QuickEntry({
     main: () => mainWindow,
+    showMain: showMainWindow,
     preload: join(__dirname, '../preload/index.js'),
     devUrl: process.env.ELECTRON_RENDERER_URL ?? null,
     load: (w) => {

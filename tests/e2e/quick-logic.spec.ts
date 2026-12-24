@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addDays, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { records } from './files'
-import { closeDetails, splitOperation, splitQuick } from './forms'
+import { closeDetails, moreFields, splitOperation, splitQuick } from './forms'
 import { seedFolder, seedId, zl } from './seed'
 
 // 1.29.0 (D167), the logic of the quick entry and of a new operation: the amount entered whole selected (a click too), the
@@ -129,7 +129,7 @@ test('kategoria i konto za sklepem: pierwsze zgadnięcie nie zostaje („uber”
     await expect(category).toHaveAttribute('data-value', FUN)
     await quick.keyboard.type(' eats')
     await expect(category).toHaveAttribute('data-value', EATING_OUT)
-    await expect(quick.getByTestId('quick-category-source')).toHaveText('ze słownika sklepów')
+    await expect(quick.getByTestId('quick-category-source')).toHaveText('ze słownika')
     await expect(quick.getByTestId('quick-account-source')).toHaveCount(0)
     // A shop of the history (its bank's name): the category and the account as last time.
     await name.fill('żabka')
@@ -172,6 +172,7 @@ test('szkic po Esc oddany innemu sklepowi („castorama” → „żabka”): ka
     await first.keyboard.press('Tab')
     await first.keyboard.type('castorama')
     await expect(first.getByTestId('quick-category')).not.toHaveAttribute('data-value', '')
+    await moreFields(first)
     await first.getByTestId('quick-note').fill('farba')
     await first.getByTestId('quick-tags').getByRole('combobox').or(first.getByTestId('quick-tags').getByRole('textbox')).first().fill('remont')
     await first.keyboard.press('Tab')
@@ -179,6 +180,7 @@ test('szkic po Esc oddany innemu sklepowi („castorama” → „żabka”): ka
     const quick = await openQuick(app, page)
     await expect(quick.getByTestId('quick-restored')).toBeVisible()
     await expect(quick.getByTestId('quick-amount')).toHaveValue('55,00')
+    await moreFields(quick)
     await expect(quick.getByTestId('quick-tags')).toContainText('remont')
     await quick.getByTestId('quick-counterparty').fill('żabka')
     await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', GROCERIES)
@@ -220,11 +222,11 @@ test('cyfra wpisana w chwili kliknięcia kafla nie ginie: kursor jest w kwocie j
     await expect(quick.getByTestId('quick-amount')).toHaveValue('12')
   }))
 
-test('„Wpływ” / „Za domownika” w trakcie wpisywania kwoty nie zabiera kursora; z innego pola – kursor zostaje przy wyborze', () =>
+test('„Wpływ” / „Za: Dom” w trakcie wpisywania kwoty nie zabiera kursora; z innego pola – kursor zostaje przy wyborze', () =>
   withQuick(async ({ quick }) => {
     const amount = quick.getByTestId('quick-amount')
     await quick.keyboard.type('12')
-    for (const kind of ['Wpływ', 'Za domownika', 'Wydatek']) {
+    for (const kind of ['Wpływ', 'Za: Dom', 'Wydatek']) {
       await quick.getByRole('radio', { name: kind }).click()
       await expect(quick.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
       await expect(amount).toBeFocused()
@@ -242,10 +244,11 @@ test('przełącznik rodzaju w długim formularzu zostaje pełnej wysokości (by�
       // A receipt of three parts, „Plan czy impuls?”, the night's question.
       await splitQuick(quick, 'categories')
       await quick.getByRole('button', { name: '+ część' }).click()
+      await moreFields(quick)
       await quick.getByTestId('quick-time').fill('23:40')
       await quick.getByTestId('quick-time').press('Tab')
       await expect(quick.getByTestId('quick-log-note')).toBeVisible()
-      for (const kind of ['Wydatek', 'Wpływ', 'Za domownika']) expect((await quick.getByRole('radio', { name: kind }).boundingBox())!.height).toBeGreaterThanOrEqual(24)
+      for (const kind of ['Wydatek', 'Wpływ', 'Za: Dom']) expect((await quick.getByRole('radio', { name: kind }).boundingBox())!.height).toBeGreaterThanOrEqual(24)
       const group = (await quick.getByRole('radiogroup', { name: 'Rodzaj' }).boundingBox())!
       expect(group.height).toBeGreaterThanOrEqual(24)
     },
@@ -379,7 +382,9 @@ test('noc: pusta godzina i zapis bez pytania; godzina wpisana ręcznie w ciszy n
     await page.clock.setFixedTime(night)
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     let quick = await quickWindow(app, page)
+    await moreFields(quick)
     await expect(quick.getByTestId('quick-time')).toHaveValue('')
+    await quick.getByTestId('quick-amount').click()
     await quick.keyboard.type('42,50')
     await quick.keyboard.press('Tab')
     await quick.keyboard.type('Zakupy z dnia')
@@ -432,13 +437,14 @@ test('„Plan czy impuls?” tylko przy nietypowym zakupie – szybki wpis, edyt
     await quick.keyboard.type('250')
     await quick.keyboard.press('Tab')
     await expect(question()).toHaveCount(0)
+    // A shop of the history typed whole is saved as the history writes it.
     await quick.keyboard.type('żabka')
     await expect(question()).toBeVisible()
     await expect(quick.getByTestId('quick-log-note')).toHaveCount(0)
     await expect(quick.getByText('Notatka do zakupu')).toHaveCount(0)
     await quick.getByRole('radio', { name: 'plan' }).click()
     await quick.getByTestId('quick-save').click()
-    await expect.poll(async () => (await saved(dataDir, 'żabka')).map((t) => [t.amount, t.impulse, t.logNote])).toEqual([[-zl(250), 'plan', '']])
+    await expect.poll(async () => (await saved(dataDir, 'Żabka')).filter((t) => t.amount === -zl(250)).map((t) => [t.amount, t.impulse, t.logNote])).toEqual([[-zl(250), 'plan', '']])
     // Below the threshold: never. A shop with fewer than five purchases a year: from the threshold.
     quick = await openQuick(app, page)
     await quick.keyboard.type('199')

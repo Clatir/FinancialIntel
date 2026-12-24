@@ -29,18 +29,22 @@ export function Toasts() {
         >
           {t.kind === 'error' && <span className="mr-2 font-semibold text-down">Błąd</span>}
           {t.text}
-          {t.action && (
-            <button
-              className="ml-3 font-semibold text-accent hover:underline"
-              onClick={(e) => {
-                e.stopPropagation()
-                closeToast(t.id)
-                t.action!.run()
-              }}
-              data-testid="toast-action"
-            >
-              {t.action.label}
-            </button>
+          {[t.also, t.action].map(
+            (action) =>
+              action && (
+                <button
+                  key={action.label}
+                  className="ml-3 font-semibold text-accent hover:underline"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeToast(t.id)
+                    action.run()
+                  }}
+                  data-testid={action === t.also ? 'toast-also' : 'toast-action'}
+                >
+                  {action.label}
+                </button>
+              )
           )}
         </div>
       ))}

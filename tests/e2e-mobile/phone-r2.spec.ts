@@ -54,6 +54,7 @@ test('kwota w walucie: szybki wpis na telefonie z ostatnią walutą, na OneDrive
   const sheet = page.getByTestId('phone-quick-sheet')
   await expect(sheet).toHaveAttribute('data-open', '1')
   await sheet.getByTestId('quick-amount').fill('20')
+  await sheet.getByTestId('quick-more').click()
   await sheet.getByTestId('quick-foreign-open').click()
   // The last currency used (the computer's operation in CZK).
   await expect(sheet.getByTestId('quick-foreign-currency')).toHaveValue('CZK')

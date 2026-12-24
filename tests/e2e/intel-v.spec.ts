@@ -6,6 +6,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { formatPln, plural } from '../../src/shared/format'
 import { GLOSSARY } from '../../src/shared/glossary'
 import { launch, openIntel, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -106,6 +107,7 @@ test('tagi i wyprawy (1.10.0, F17): karta wyprawy z celem, „Pokaż w Operacjac
 
     // The quick entry: the tag of the last days in one click, a „#słowo” in the name – the name without it.
     const quick = await quickWindow(app, page)
+    await moreFields(quick)
     await expect(quick.getByTestId('quick-tag-last')).toHaveText('+ #Chorwacja')
     await quick.getByTestId('quick-tag-last').click()
     await expect(quick.getByTestId('quick-tags-chip')).toContainText('#Chorwacja')

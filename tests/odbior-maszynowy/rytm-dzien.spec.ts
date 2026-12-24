@@ -5,7 +5,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { pickCategory } from '../e2e/forms'
+import { moreFields, pickCategory } from '../e2e/forms'
 import { startMachine, useState, type Machine } from './lab'
 import { bridge, cat, dumper, fmtNotes, go, hide, textOf, trayOpen, waitNote, where } from './rytm-pomoc'
 
@@ -89,8 +89,9 @@ test('rytm – wieczór, noc, poranki (D1 21.12.2026)', async () => {
     ]
     for (const c of cases) {
       const { q, accel } = await quick(m)
+      await moreFields(q)
       const first = { accel, godzina: await q.getByTestId('quick-time').inputValue(), cisza: await q.getByText('cisza nocna', { exact: true }).count() }
-      if (c.kind === 'refundable') await q.getByRole('radio', { name: 'Za domownika' }).click()
+      if (c.kind === 'refundable') await q.getByRole('radio', { name: /^Za: / }).first().click()
       await q.getByTestId('quick-amount').click()
       await q.getByTestId('quick-amount').fill(c.amount)
       await q.getByTestId('quick-counterparty').fill(c.name)

@@ -202,6 +202,18 @@ export function fleetNow(): FleetState | null {
   return s.fi ? fleetOf(s.fi, s.records, Date.now()) : null
 }
 
+let withoutMemo: { base: FleetState; id: string; state: FleetState } | null = null
+/** The budget now as if one operation were not there (P5: an entry being corrected – its own effect is not counted twice). */
+export function fleetWithout(id: string): FleetState | null {
+  const base = fleetNow()
+  const input = base ? fleetInputNow() : null
+  if (!base || !input) return null
+  if (withoutMemo?.base === base && withoutMemo.id === id) return withoutMemo.state
+  const state = timed('obliczenia budżetu – poprawiany wpis', () => computeFleet({ ...input, transactions: input.transactions.filter((t) => t.id !== id) }))
+  withoutMemo = { base, id, state }
+  return state
+}
+
 type LayersTargets = Pick<FleetInput['settings']['layers'], 'shieldSalaries' | 'hullMonths' | 'assumedCosts'>
 let layersMemo: { base: FleetState; key: string; state: FleetState } | null = null
 

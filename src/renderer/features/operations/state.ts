@@ -390,9 +390,10 @@ export function rememberAccount(id: string): void {
 
 /**
  * A new operation as a draft (written on the first change – leaving it untouched drops it): an expense now, on the
- * account used last in the folder (AP-20 – the other computer's entries too), else on this computer.
+ * account used last in the folder (AP-20 – the other computer's entries too), else on this computer. `fill` – who filled the
+ * category and the account of an entry brought from the quick entry („Pełny formularz”).
  */
-export function newOperation(over: Partial<Transaction> = {}): string {
+export function newOperation(over: Partial<Transaction> = {}, fill?: ShopFill): string {
   const state = useData.getState()
   const fi = state.fi
   const accounts = fi?.settings.accounts.filter((a) => !a.archived) ?? []
@@ -419,7 +420,7 @@ export function newOperation(over: Partial<Transaction> = {}): string {
   useOperationsUi.setState({
     entryFill: {
       id: record.id,
-      fill: { ...noFill(record.accountId), ...(over.categoryId !== undefined ? { category: 'hand' as const } : {}), ...(over.accountId ? { account: 'hand' as const } : {}) },
+      fill: fill ?? { ...noFill(record.accountId), ...(over.categoryId !== undefined ? { category: 'hand' as const } : {}), ...(over.accountId ? { account: 'hand' as const } : {}) },
       shops: { lastByBrand, accounts: shopAccounts }
     }
   })

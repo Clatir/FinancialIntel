@@ -21,6 +21,7 @@ const api = {
   onQuickRequest: vi.fn((_cb: () => void) => () => undefined),
   onQuickVisible: vi.fn((_cb: (on: boolean) => void) => () => undefined),
   onQuickAdd: vi.fn((_cb: (raw: unknown) => void) => () => undefined),
+  onQuickAct: vi.fn((_cb: (action: unknown) => void) => () => undefined),
   quickData: vi.fn(async (_d: QuickData | null) => undefined),
   quickUpdate: vi.fn(async (_d: QuickData | null) => undefined),
   trayPrefs: vi.fn(async () => ({ closeToTray: false, launchAtLogin: false, autostartAsked: true, notified: false, loginSupported: false }))
@@ -146,7 +147,7 @@ describe('folder danych niedostępny w oknie (AP-1)', () => {
     expect(api.quickResult.mock.calls.at(-1)![0]).toMatchObject({ pending: true })
     api.saveRecord.mockImplementation(async (_c: string, rec: unknown) => saved(rec))
     await quickAdd(draft)
-    expect(api.quickResult.mock.calls.at(-1)![0]).toMatchObject({ ok: true, message: 'Zapisano.' })
+    expect(api.quickResult.mock.calls.at(-1)![0]).toMatchObject({ ok: true, message: 'Zapisano: W1 wpis bez folderu 7,00 zł.' })
     expect(api.quickResult.mock.calls.at(-1)![0].pending).toBeUndefined()
   })
 

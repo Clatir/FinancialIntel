@@ -5,11 +5,13 @@
  * operation back to it: the main window owns the data and saves it.
  */
 import { BrowserWindow, globalShortcut, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle } from 'electron'
-import type { QuickData, QuickResult } from '@shared/api'
+import type { QuickAction, QuickData, QuickResult } from '@shared/api'
 import { THEME_TOKENS } from '@shared/theme'
 
 export interface QuickDeps {
   main: () => BrowserWindow | null
+  /** Bring the main window up („Pełny formularz” goes on there). */
+  showMain?: () => void
   preload: string
   /** Load the renderer with `?quick=1`. */
   load: (win: BrowserWindow) => Promise<void>
@@ -21,9 +23,16 @@ export interface QuickDeps {
   log: (level: 'info' | 'warn', msg: string, e?: unknown) => void
 }
 
-/** The window's size at 100 %. */
+/** The window's size at 100 %: the short form's (W2); its height then follows what the form shows (`fi:quickFit`). */
 const WIDTH = 440
-const HEIGHT = 600
+const HEIGHT = 418
+/** The least and the most a form may ask for – the display it is on limits it further (`fit`). */
+const HEIGHTS = [200, 2000] as const
+
+/** A place `v` of something `size` long kept within `from` … `from + length` (longer than it – at its start). */
+const inside = (v: number, from: number, size: number, length: number): number => Math.round(Math.min(Math.max(v, from), from + Math.max(0, length - size)))
+
+const NO_MAIN = 'Główne okno nie działa – otwórz aplikację.'
 
 export class QuickEntry {
   private win: BrowserWindow | null = null
@@ -33,6 +42,7 @@ export class QuickEntry {
   private registered = false
   /** The shortcut config.json had before the start replaced it (it took a Polish letter – B29): told to the window once. */
   replaced: string | null = null
+  private height = HEIGHT
 
   constructor(private readonly d: QuickDeps) {
     const fromMain = (e: IpcMainInvokeEvent) => {
@@ -41,13 +51,31 @@ export class QuickEntry {
     }
     const fromQuick = (e: IpcMainInvokeEvent) => !!this.win && !this.win.isDestroyed() && e.sender === this.win.webContents
     ipcMain.handle('fi:quickOpen', (e) => {
-      if (fromMain(e)) this.show()
+      if (fromMain(e)) this.show(true)
     })
     ipcMain.handle('fi:quickData', (e, data: QuickData | null) => {
       if (fromMain(e)) this.send('fi:quickData', data)
     })
     ipcMain.handle('fi:quickResult', (e, result: QuickResult) => {
-      if (fromMain(e)) this.send('fi:quickResult', result)
+      if (!fromMain(e)) return
+      this.send('fi:quickResult', result)
+      // The draft is in the editor of Operacje now (D6): that window in front.
+      if (result.act === 'full' && result.ok) {
+        this.hide()
+        d.showMain?.()
+      }
+    })
+    ipcMain.handle('fi:quickAct', (e, action: QuickAction) => {
+      if (!fromQuick(e)) return
+      const main = d.main()
+      if (main && !main.isDestroyed()) main.webContents.send('fi:quickAct', action)
+      else this.send('fi:quickResult', { ok: false, message: NO_MAIN, act: action.do } satisfies QuickResult)
+    })
+    // What the form takes now: the window as high, where it stands (moved up only when it would leave the display).
+    ipcMain.handle('fi:quickFit', (e, height: number) => {
+      if (!fromQuick(e) || !Number.isFinite(height)) return
+      this.height = Math.min(HEIGHTS[1], Math.max(HEIGHTS[0], Math.ceil(height)))
+      this.rescale()
     })
     // The folder changed while the window is open (B125): its lists and energy follow – the draft stays.
     ipcMain.handle('fi:quickUpdate', (e, data: QuickData | null) => {
@@ -57,7 +85,7 @@ export class QuickEntry {
       if (!fromQuick(e)) return
       const main = d.main()
       if (main && !main.isDestroyed()) main.webContents.send('fi:quickAdd', draft)
-      else this.send('fi:quickResult', { ok: false, message: 'Główne okno nie działa – otwórz aplikację.' } satisfies QuickResult)
+      else this.send('fi:quickResult', { ok: false, message: NO_MAIN } satisfies QuickResult)
     })
     // The quick window's renderer is ready: if the window is already shown (opened before its renderer mounted), it gets
     // its data now; if it was only pre-created hidden in the background, `show()` will ask once it opens (T560).
@@ -88,7 +116,7 @@ export class QuickEntry {
     const zoom = this.d.zoom?.() ?? 1
     const win = new BrowserWindow({
       width: Math.round(WIDTH * zoom),
-      height: Math.round(HEIGHT * zoom),
+      height: Math.round(this.height * zoom),
       show: false,
       frame: false,
       resizable: false,
@@ -154,15 +182,21 @@ export class QuickEntry {
 
   private quitting = false
 
-  /** Show it centred on the display with the cursor; the main window sends fresh data once (when ready, or on `quickRefresh` – T560). */
-  show(): void {
+  /**
+   * Show it centred on the display with the cursor – `overMain` („Nowa operacja”, D6) over the main window; the main window
+   * sends fresh data once (when ready, or on `quickRefresh` – T560).
+   */
+  show(overMain = false): void {
     const win = this.ensure()
     this.shown = true
     if (this.ready) this.requestData()
-    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+    const main = overMain ? this.d.main() : null
+    const over = main && !main.isDestroyed() && main.isVisible() && !main.isMinimized() ? main.getBounds() : null
+    const area = (over ? screen.getDisplayMatching(over) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea
     this.fit(win, area)
     const [w, h] = win.getSize() as [number, number]
-    win.setPosition(Math.round(area.x + Math.max(0, (area.width - w) / 2)), Math.round(area.y + Math.max(0, (area.height - h) / 3)))
+    const on = over ?? area
+    win.setPosition(inside(on.x + (on.width - w) / 2, area.x, w, area.width), inside(on.y + (on.height - h) / 3, area.y, h, area.height))
     win.show()
     win.focus()
   }
@@ -179,7 +213,7 @@ export class QuickEntry {
   private fit(win: BrowserWindow, area: Rectangle): void {
     const zoom = this.d.zoom?.() ?? 1
     const w = Math.min(Math.round(WIDTH * zoom), area.width)
-    const h = Math.min(Math.round(HEIGHT * zoom), area.height)
+    const h = Math.min(Math.round(this.height * zoom), area.height)
     const [cw, ch] = win.getSize() as [number, number]
     if (cw === w && ch === h) return
     // On Linux a window that is not resizable keeps its size even against setSize.
@@ -197,7 +231,6 @@ export class QuickEntry {
     if (!win.isVisible()) return
     const [x, y] = win.getPosition() as [number, number]
     const [w, h] = win.getSize() as [number, number]
-    const inside = (v: number, from: number, size: number, length: number) => Math.round(Math.min(Math.max(v, from), from + Math.max(0, length - size)))
     win.setPosition(inside(x, area.x, w, area.width), inside(y, area.y, h, area.height))
   }
 

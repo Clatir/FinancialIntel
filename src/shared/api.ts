@@ -527,6 +527,8 @@ export interface FiApi {
   /** Main window: an operation typed in the quick window to add – answer with `quickResult`. */
   onQuickAdd(cb: (draft: unknown) => void): () => void
   quickResult(result: QuickResult): Promise<void>
+  /** Main window: the quick window asks for something else than a save (`QuickAction`) – answered with `quickResult` (`act`). */
+  onQuickAct(cb: (action: QuickAction) => void): () => void
   /** Quick window: its data, adding an operation (the main window saves it), closing. */
   onQuickData(cb: (data: QuickData | null) => void): () => void
   /** Quick window: the data changed in the main window while open (B125) – the draft stays. */
@@ -535,6 +537,9 @@ export interface FiApi {
   /** Quick window: its renderer is ready – the data again (the first answer may have come before it listened). */
   quickRefresh(): Promise<void>
   onQuickResult(cb: (result: QuickResult) => void): () => void
+  quickAct(action: QuickAction): Promise<void>
+  /** Quick window: the height its content takes (CSS px, at 100 %) – the window follows it; the phone's sheet has its own. */
+  quickFit(height: number): Promise<void>
   quickClose(): Promise<void>
   /** The tray's tooltip: today's energy (null = only the app's name). */
   setTrayStatus(text: string | null): Promise<void>
@@ -603,14 +608,17 @@ export interface QuickData {
   usual?: Record<string, number>
   /** The categories of the newest expenses, the newest first (Z7: the category field's „Ostatnie” section). */
   recentCategories?: string[]
+  /** The categories used most often in the last 60 days (W2: offered to a new shop). */
+  frequentCategories?: string[]
   rules: ImportRule[]
   aliases: BrandAliases
   /**
    * The household (D80): the active members, what each owes now (their money repays it first) and their advance (a
    * purchase they finance takes it first); `inflow` – what their money beyond their debt is by default; `via` – whom
-   * their money comes through (D81: „w tym za …” at that member's money).
+   * their money comes through (D81: „w tym za …” at that member's money); `back` – the whole debt when it is a simple one
+   * (`cashDebtOf`): „Tata oddaje 480,00 zł” in one tap (null – no button).
    */
-  members: Array<{ id: string; name: string; owed: number; deposit: number; inflow: 'ask' | 'advance' | 'income'; via: string | null }>
+  members: Array<{ id: string; name: string; owed: number; deposit: number; inflow: 'ask' | 'advance' | 'income'; via: string | null; back?: number | null }>
   /** The Radar's open loans given (D100): an inflow – whoever sent it – may repay one, whole or a part; `open` – what is left. */
   loans?: Array<{ id: string; name: string; open: number }>
   hideAmounts: boolean
@@ -633,7 +641,35 @@ export interface QuickData {
    * day that ended, as the „wczoraj” button of the window gives it); none – today and now.
    */
   draftDay?: string | null
+  /** The entry saved here last, still as saved (P5): „Ostatnio: Lidl 86,40 zł” with „Popraw” and „Cofnij”; none – null. */
+  lastEntry?: QuickLast | null
+  /** The saved entry being corrected (P5, „Popraw”): what it holds – the lists, the debts and today's amount are as without it. */
+  editing?: (QuickLast & { draft: unknown }) | null
+  /** Asked for by this opening (the phone's „Popraw” in the toast): the correction starts at once. */
+  editNow?: boolean
 }
+
+/** An entry the quick entry saved, as it names it: „Lidl 86,40 zł”. */
+export interface QuickLast {
+  id: string
+  /** The shop, else the person, else „wpływ” / „wydatek”. */
+  name: string
+  /** Grosze, > 0. */
+  amount: number
+  /** Its day when it was not the day it was saved on. */
+  day: string | null
+}
+
+/** What the quick window asks the main one for, beside a save. */
+export type QuickAction =
+  /** „Cofnij” of the entry saved last: it goes (or its correction does), only while it is still as saved. */
+  | { do: 'undo'; id: string }
+  /** „Popraw”: the entry saved last, to change the same record. */
+  | { do: 'edit'; id: string }
+  /** The correction given up. */
+  | { do: 'keep' }
+  /** „Pełny formularz” (D6): what is typed goes to the editor in Operacje. */
+  | { do: 'full'; draft: unknown; fill: unknown }
 
 /** What a template or „Powtórz ostatni” fills in the quick entry (F7). */
 export interface QuickTemplate {
@@ -657,6 +693,8 @@ export interface QuickResult {
   pending?: boolean
   /** The data after the save (F7): a series („Zapisz i następny”) shows the energy as it is now. */
   data?: QuickData | null
+  /** The answer to `quickAct`, not to a save: the draft in the window stays ('full' – it went to the editor). */
+  act?: QuickAction['do']
 }
 
 /** A panel shown in its own window: what to draw (a known kind) and its data (plain JSON, sent again on change). */

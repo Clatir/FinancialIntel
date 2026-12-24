@@ -19,7 +19,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       [KEYS.palette, 'paleta komend'],
       [KEYS.save, 'zapisz teraz (zapis i tak jest automatyczny)'],
-      [KEYS.newOperation, 'nowa operacja'],
+      [KEYS.newOperation, 'nowa operacja: szybki wpis, a w Operacjach pełny formularz'],
       [QUICK_ROW, 'szybki wpis – w całym systemie (zmiana: Ustawienia → Zasobnik i start)'],
       [KEYS.hideAmounts, 'ukryj / pokaż kwoty'],
       ['Ctrl+Plus / Ctrl+Minus', 'większy / mniejszy interfejs (90–150 %)'],
@@ -57,6 +57,8 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       ['Enter', 'zapisz i zamknij okno'],
       ['Ctrl+Enter', 'zapisz i zostaw okno na kolejny wpis'],
+      ['Alt+1 do Alt+5', 'wybierz sklep z kafla'],
+      ['trzy litery sklepu', 'dopełnij nazwę – Enter ją przyjmuje i zapisuje'],
       ['Esc', 'zamknij okno (wpisane zostaje)'],
       ['Alt+P / Alt+I', 'plan / impuls (pole „Plan czy impuls”)']
     ]

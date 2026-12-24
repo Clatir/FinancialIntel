@@ -6,7 +6,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory } from './forms'
+import { moreFields, pickCategory } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -52,9 +52,10 @@ test('Mostek, szybki wpis (oficer, cisza nocna, domownik), ukrycie kwot, ustawie
     await quick.getByTestId('quick-amount').fill('12,50')
     await quick.getByTestId('quick-counterparty').fill('Biedronka')
     await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', GROCERIES)
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
-    await expect(quick.getByTestId('quick-preview-energy')).toContainText('→')
+    await expect(quick.getByTestId('quick-today')).toContainText('po wpisie')
     await quick.screenshot({ path: join('test-results', 'screens', '09-szybki-wpis.png') })
     // A second Enter right after the first (B51): saved once.
     await quick.getByTestId('quick-note').press('Enter')
@@ -90,6 +91,7 @@ test('Mostek, szybki wpis (oficer, cisza nocna, domownik), ukrycie kwot, ustawie
     quick = await quickWindow(app, page)
     await expect(quick.getByTestId('quick-amount')).toHaveValue('')
     await quick.getByTestId('quick-amount').fill('80')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('23:40')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-save').click()
@@ -150,6 +152,7 @@ test('Mostek, szybki wpis (oficer, cisza nocna, domownik), ukrycie kwot, ustawie
     await quick.getByTestId('quick-counterparty').fill('Biedronka')
     await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', GROCERIES)
     // A daytime hour: the default one (now) falls in the quiet hours when the suite runs at night.
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-save').click()

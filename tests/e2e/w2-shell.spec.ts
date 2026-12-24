@@ -61,7 +61,8 @@ test('pasek ekranu 6a: tytuł z datą, szukaj otwiera paletę, „Nowa operacja�
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('palette')).toHaveCount(0)
 
-    // „Nowa operacja”: the editor of a new one, from every screen.
+    // „Nowa operacja” of Operacje: the editor of a new one (over the other screens – the quick entry, `quick-entry.spec.ts`).
+    await page.keyboard.press('Control+2')
     await page.getByTestId('header-new-operation').click()
     await expect(page.getByTestId('operation-editor-title')).toHaveText('Nowa operacja')
 

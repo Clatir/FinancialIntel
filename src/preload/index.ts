@@ -1,6 +1,6 @@
 // adapted from ICTTJ src/preload/index.ts @ 84a8339
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BankFile, ChangeSet, DetachEvent, DetachPayload, FiApi, FlushResult, OpenProgress, QuickData, QuickResult } from '@shared/api'
+import type { BankFile, ChangeSet, DetachEvent, DetachPayload, FiApi, FlushResult, OpenProgress, QuickAction, QuickData, QuickResult } from '@shared/api'
 import type { MachinePrefs } from '@shared/machine'
 import type { IctjSnapshot } from '@shared/ictj'
 import type { UpdateState } from '@shared/update'
@@ -117,6 +117,7 @@ const api: FiApi = {
   quickData: (data) => invoke('quickData', data),
   onQuickAdd: (cb) => listen<[unknown]>('quickAdd', cb),
   quickResult: (result) => invoke('quickResult', result),
+  onQuickAct: (cb) => listen<[QuickAction]>('quickAct', cb),
   onQuickData: (cb) => listen<[QuickData | null]>('quickData', cb),
   onQuickUpdate: (cb) => listen<[QuickData | null]>('quickUpdate', cb),
   onQuickVisible: (cb) => listen<[boolean]>('quickVisible', cb),
@@ -124,6 +125,8 @@ const api: FiApi = {
   quickAdd: (draft) => invoke('quickAdd', draft),
   quickRefresh: () => invoke('quickRefresh'),
   onQuickResult: (cb) => listen<[QuickResult]>('quickResult', cb),
+  quickAct: (action) => invoke('quickAct', action),
+  quickFit: (height) => invoke('quickFit', height),
   quickClose: () => invoke('quickClose'),
   setTrayStatus: (text) => invoke('setTrayStatus', text),
   notify: (n) => invoke('notify', n),

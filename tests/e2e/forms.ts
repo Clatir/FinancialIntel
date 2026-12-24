@@ -46,6 +46,13 @@ export async function splitQuick(quick: Pick<Page, 'getByTestId'>, how: 'categor
   await quick.getByTestId(how === 'categories' ? 'quick-split' : 'quick-joint-start').click()
 }
 
+// W2: the quick entry's rarer fields (a day and an hour, a note, tags, a loan, a currency) are behind „Więcej pól” – open
+// from then on (this computer remembers it), so a second call changes nothing.
+export async function moreFields(quick: Pick<Page, 'getByTestId'>): Promise<void> {
+  const more = quick.getByTestId('quick-more')
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+}
+
 /**
  * Below 1200 px (Windows CI: 1024) the editor of Operacje lies over the right part of the list (D149): a row is clicked
  * at its date, never covered; `closeDetails` closes the panel before something of the list under it is used (its header).

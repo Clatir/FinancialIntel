@@ -16,7 +16,6 @@ import { GuardDialog } from '../features/operations/OperationEditor'
 import { CommandPalette } from '../features/palette/CommandPalette'
 import { PAGES } from '../features/screens/pages'
 import { OperationsPage } from '../features/operations/OperationsPage'
-import { newOperation } from '../features/operations/state'
 import { ImportPage } from '../features/import/ImportPage'
 import { MonthPage } from '../features/month/MonthPage'
 import { CargoPage } from '../features/cargo/CargoPage'
@@ -34,7 +33,7 @@ import { useInboxCountHost } from '../features/inbox/state'
 import { DockingDialog } from '../features/dock/DockingDialog'
 import { initIctj, openIctj } from '../store/ictj'
 import { noticeReplacedShortcut, toggleHideAmounts, useMachine } from '../store/machine'
-import { initQuickHost } from '../store/quickHost'
+import { initQuickHost, newEntry } from '../store/quickHost'
 import { initNotifier } from '../store/notifier'
 import { useFleet } from '../store/fleet'
 import { api, errorMessage } from '../lib/api'
@@ -120,10 +119,11 @@ function useGlobalHotkeys(): void {
         e.preventDefault()
         navigate({ page: def.page })
       } else if (k === 'n' && !e.shiftKey) {
-        // A new operation from every screen (B64) – not over the palette or a dialog.
+        // A new operation from every screen (B64) – the quick entry over it, in Operacje the editor (D6); not over the
+        // palette or a dialog.
         if (useUi.getState().paletteOpen || document.querySelector('[role="dialog"]')) return
         e.preventDefault()
-        newOperation()
+        newEntry()
       } else if (k === 'y' && e.shiftKey) {
         e.preventDefault()
         navigate({ page: 'sync' })

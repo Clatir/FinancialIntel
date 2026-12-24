@@ -4,10 +4,11 @@ import { PAGE_LABELS } from '@shared/panels'
 import { useData } from '../store/data'
 import { useToday } from '../store/fleet'
 import { setPalette, useUi } from '../store/ui'
-import { newOperation, setFilter, useOperationsUi } from '../features/operations/state'
+import { setFilter, useOperationsUi } from '../features/operations/state'
 import { pageDef } from '../features/screens/pages'
 import { dayOfMonthLabel, longDateLabel, monthLabel } from '../lib/format'
 import { usePageHeaderStore, type HeaderMonth } from '../store/pageHeader'
+import { newEntry } from '../store/quickHost'
 import { KEYS } from '../components/shortcuts'
 import { IconPlus, IconSearch } from '../components/icons'
 import { Kbd } from '../components/ui'
@@ -84,7 +85,7 @@ export function PageBar() {
       </button>
       <button
         className={`btn btn-accent shrink-0${readOnly ? ' opacity-50' : ''}`}
-        onClick={() => newOperation()}
+        onClick={() => newEntry()}
         title={readOnly ? (readOnlyReason ?? 'Folder jest tylko do odczytu – zmiany nie są zapisywane.') : `Nowa operacja (${KEYS.newOperation})`}
         data-testid="header-new-operation"
       >

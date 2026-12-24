@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory, splitOperation, splitQuick, ROW_DATE } from './forms'
+import { moreFields, pickCategory, splitOperation, splitQuick, ROW_DATE } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -151,6 +151,7 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
     await quick.getByTestId('quick-amount').press('Tab')
     await quick.getByTestId('quick-counterparty').fill('Pizzeria')
     // Midday: not the quiet hours, whenever the test runs.
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await pickCategory(quick, 'quick-category', GROCERIES)
