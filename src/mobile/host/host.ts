@@ -511,7 +511,7 @@ export class PhoneHost {
       recentDirs: [],
       backupDirOverride: null,
       window: null,
-      updates: { prefs: DEFAULT_UPDATE_PREFS, pending: null, lastRunVersion: this.d.version, token: null, tokenEncrypted: false },
+      updates: { prefs: DEFAULT_UPDATE_PREFS, pending: null, lastRunVersion: this.d.version, token: null, tokenEncrypted: false, quietTried: null, quietReturn: false },
       tray: this.tray(),
       prefs: this.prefs,
       ictj: { dir: null, exe: null },
@@ -636,6 +636,7 @@ export class PhoneHost {
       mergeConflict: pcOnly('mergeConflict'),
       resolveConflicts: pcOnly('resolveConflicts'),
       discardConflictCopy: pcOnly('discardConflictCopy'),
+      discardSameCopies: pcOnly('discardSameCopies'),
       trashProblemFile: pcOnly('trashProblemFile'),
       showInFolder: call('showInFolder', () => undefined),
       // The phone keeps one folder, the mirror of OneDrive's: no other folders to look at.

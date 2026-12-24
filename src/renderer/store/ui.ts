@@ -43,8 +43,11 @@ export interface Toast {
   action?: { label: string; run: () => void }
 }
 
-/** Records the palette opens on their screens (F19); 'settlements' – a member's block in Radar (UX-82), 'all' – the panel. */
-export type FocusKind = 'container' | 'goal' | 'loan' | 'member' | 'buoy' | 'settlements'
+/**
+ * Records the palette opens on their screens (F19); 'settlements' – a member's block in Radar (UX-82), 'all' – the panel;
+ * 'conflict' – a card of Synchronizacja (the banner's „Porównaj”).
+ */
+export type FocusKind = 'container' | 'goal' | 'loan' | 'member' | 'buoy' | 'settlements' | 'conflict'
 
 interface UiState {
   route: Route

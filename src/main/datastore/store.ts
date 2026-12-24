@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/main/datastore/store.ts @ 84a8339
 import { constants as fsConstants, promises as fs } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { CONFLICT_COPY_MESSAGE, FOLDER_UNAVAILABLE_MESSAGE, SLOW_FILE_MS, type BackupDiffItem, type BackupPreview, type ChangeSet, type ConflictEntry, type ConflictSide, type FolderStatus, type HistoryEntry, type HistoryKind, type HistoryReason, type Problem, type ProblemKind, type RecordEntry, type RecordLists, type Snapshot } from '@shared/api'
+import { CONFLICT_COPY_MESSAGE, FOLDER_UNAVAILABLE_MESSAGE, SLOW_FILE_MS, type BackupDiffItem, type BackupPreview, type ChangeSet, type ConflictEntry, type ConflictSide, type FolderStatus, type HistoryEntry, type HistoryKind, type HistoryReason, type Problem, type ProblemKind, type RecordEntry, type RecordLists, type SameCopy, type Snapshot } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { plainError } from '@shared/plainError'
 import {
@@ -2324,6 +2324,45 @@ export class DataStore {
       }
       this.files.delete(conflict.copy.relPath)
       return this.diff(this.buildViews(), false)
+    })
+  }
+
+  /**
+   * The conflict copies holding exactly what their originals hold – only the save stamps differ (O2, T1030,
+   * `sameContent`) – let go by themselves, as the original kept would: the copy's version to the history, its file to the
+   * bin, the original not touched. Both files read again first; one changed since goes to the window instead. Never a copy
+   * without its original, an unreadable file or a newer version's (B45). One that cannot be kept in the history or that
+   * the bin refuses stays as an ordinary conflict. Done again, or on two computers at once: the copy is gone already.
+   */
+  discardSameCopies(): Promise<{ discarded: SameCopy[]; changes: ChangeSet[] }> {
+    return this.writing(async () => {
+      const discarded: SameCopy[] = []
+      const changes: ChangeSet[] = []
+      const beforeRefusal = () => {
+        const local = this.diff(this.buildViews(), false)
+        if (local) changes.push(local)
+      }
+      const same = (c: ConflictEntry): boolean =>
+        c.type === 'copy' && [c.canonical, c.copy].every((s) => s.record != null && !s.error && !s.readOnly) && sameContent(c.canonical.record, c.copy.record)
+      for (const seen of this.buildViews().conflicts.filter(same)) {
+        try {
+          await this.freshConflict(seen.id, { canonical: seen.canonical.mtimeMs, copy: seen.copy.mtimeMs }, { own: new Map(), beforeRefusal })
+          const c = this.buildViews().conflicts.find((x) => x.id === seen.id)
+          if (!c || !same(c)) continue
+          const record = c.copy.record as AnyRecord
+          if (!(await this.history.newestIs(c.kind, record)) && (await this.history.snapshot(c.kind, record, 'discarded')) == null) throw new Error(notKeptText('kopia o tej samej treści została w folderze'))
+          await this.opts.trash(this.abs(c.copy.relPath))
+          this.files.delete(c.copy.relPath)
+          discarded.push({ kind: c.kind, id: String(record.id ?? 'fi'), at: this.opts.now(), by: this.opts.machineName })
+          this.log?.('info', `konflikt: kopia o tej samej treści odłożona do Kosza (${c.copy.relPath})`)
+        } catch (e) {
+          if (e instanceof ConflictChangedError && e.change) changes.push(e.change)
+          else this.log?.('warn', `konflikt: kopia o tej samej treści została (${seen.id}: ${(e as Error).message})`)
+        }
+      }
+      const last = this.diff(this.buildViews(), false)
+      if (last) changes.push(last)
+      return { discarded, changes }
     })
   }
 

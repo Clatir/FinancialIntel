@@ -7,11 +7,10 @@
  */
 import { Menu, Notification, Tray, app, nativeImage } from 'electron'
 import type { TrayPrefs } from '@shared/api'
-import { loginEntryDisabled, loginEntryOf, loginItemName, loginItemWrites, loginReadPath } from './loginItem'
+import { HIDDEN_ARG, loginEntryDisabled, loginEntryOf, loginItemName, loginItemWrites, loginReadPath } from './loginItem'
 import icon from '../../resources/icon.png?asset'
 
-/** Argument of the login start: the window stays hidden (in the tray). */
-export const HIDDEN_ARG = '--hidden'
+export { HIDDEN_ARG }
 
 export interface TrayDeps {
   title: string

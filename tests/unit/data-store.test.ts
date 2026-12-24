@@ -847,6 +847,11 @@ describe('zasobnik i start z Windows w oknie (1.6.5, N98, N100)', () => {
     const tray = await import('../../src/renderer/store/tray')
     expect(tray.installWhen(false)).toBe('po zamknięciu aplikacji')
     expect(tray.installWhen(true)).toMatch(/„Zakończ” w menu ikony/)
+    // Ready to install at the next start with Windows (O1) – said first, and only where the app starts with Windows.
+    expect(tray.installWhen(true, true)).toBe('przy najbliższym starcie Windows, po „Zakończ” w menu ikony przy zegarze albo po „Uruchom ponownie teraz”')
+    expect(tray.installWhen(false, true)).toBe('przy najbliższym starcie Windows albo po zamknięciu aplikacji')
+    // „×” only hides the window: nowhere a word of installing after it.
+    expect(tray.installWhen(undefined)).not.toContain('zamknięciu')
     const prefs = { closeToTray: true, launchAtLogin: false, notified: false, autostartAsked: false, loginSupported: true }
     expect(tray.asksAutostart(prefs, true)).toBe(true)
     // Not before the budget runs (the start wizard asks), never again once answered, not where it cannot be set.

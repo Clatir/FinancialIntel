@@ -1,42 +1,44 @@
 // adapted from ICTTJ src/renderer/app/Banners.tsx @ 84a8339
 import { useEffect, useState, type ReactNode } from 'react'
 import { warsawNow } from '@shared/calc/dates'
-import { useData } from '../store/data'
-import { navigate, useUi } from '../store/ui'
+import { conflictNotice } from '@shared/conflictNotice'
+import { plnText } from '../components/fields'
+import { useDictNames } from '../features/history/HistoryDialog'
+import { acceptNewer } from '../features/sync/acceptNewer'
+import { useOpenConflicts } from '../features/sync/sameCopies'
+import { useData, useFolderLocked } from '../store/data'
+import { focusRecord, navigate, useUi } from '../store/ui'
 import { finishStart, startLeftText, startWizard, useWizard, WIZARD_STEPS } from '../features/wizard/state'
-import { dismissUpdateNotice, downloadUpdate, restartToUpdate, useUpdate } from '../store/update'
-import { asksAutostart, installWhen, loadTrayPrefs, setTrayPrefs, useTray } from '../store/tray'
+import { downloadUpdate, restartToUpdate, sayUpdated, showUpdates, useUpdate } from '../store/update'
+import { asksAutostart, loadTrayPrefs, setTrayPrefs, useInstallWhen, useTray } from '../store/tray'
 import { openExternalSafe } from '../features/settings/UpdatesTab'
 import { MachineSetupDialog, dismissMachineSetup, openMachineSetup, useMachineSetup } from '../features/settings/MachineSetup'
-import { IconCheck, IconSync, IconWarn } from '../components/icons'
+import { IconSync, IconWarn } from '../components/icons'
 import { cx } from '../components/ui'
 import { fileErrorCount, pendingFileCount, syncNotices } from './syncNotices'
 
 interface BannerItem {
   key: string
+  /** Which record it is about, in bold before the text. */
+  lead?: string
   text: string
+  /** After the text, always whole: what else waits. */
+  more?: string
+  /** Up to two lines instead of one: the words the choice is made on. */
+  wrap?: true
   icon?: ReactNode
-  actions?: Array<{ label: string; onClick: () => void; accent?: boolean; testId?: string }>
+  actions?: Array<{ label: string; onClick: () => void; accent?: boolean; disabled?: boolean; testId?: string }>
   onClose?: () => void
 }
 
-const showUpdates = () => navigate({ page: 'settings', tab: 'updates' })
-
 function useUpdateBanners(): BannerItem[] {
   const s = useUpdate((x) => x.state)
-  const closeToTray = useTray((x) => x.prefs?.closeToTray)
+  const when = useInstallWhen(s?.atStart)
   // Hidden for this session only ("later"); key = phase + version.
   const [hidden, setHidden] = useState<string | null>(null)
+  useEffect(() => sayUpdated(s), [s])
   if (!s) return []
   const items: BannerItem[] = []
-  if (s.justUpdated)
-    items.push({
-      key: 'updated',
-      icon: <IconCheck size={16} className="shrink-0 text-accent" />,
-      text: `Zaktualizowano do wersji ${s.justUpdated.version}.`,
-      actions: [{ label: 'Co nowego', onClick: showUpdates }],
-      onClose: () => void dismissUpdateNotice()
-    })
   const v = s.release?.version ?? ''
   const key = `${s.phase}:${v}`
   if (hidden === key) return items
@@ -45,7 +47,8 @@ function useUpdateBanners(): BannerItem[] {
     items.push({
       key: 'update-ready',
       icon: <IconSync size={16} className="shrink-0 text-accent" />,
-      text: `Wersja ${v} jest pobrana – zainstaluje się ${installWhen(closeToTray)}.`,
+      text: `Wersja ${v} jest pobrana – zainstaluje się ${when}.`,
+      wrap: true,
       actions: [
         { label: 'Uruchom ponownie teraz', onClick: () => void restartToUpdate(), accent: true, testId: 'banner-restart-update' },
         { label: 'Szczegóły', onClick: showUpdates }
@@ -76,9 +79,31 @@ function useUpdateBanners(): BannerItem[] {
   return items
 }
 
+/** The conflict to decide (O2): which record, what differs, the newer version in one click – or its card to compare. */
+function useConflictBanner(): BannerItem[] {
+  const conflicts = useOpenConflicts()
+  const names = useDictNames()
+  const locked = useFolderLocked()
+  const notice = conflictNotice(conflicts, { amount: (g) => `${plnText(g)} zł`, foreign: (h) => plnText(h), names })
+  if (!notice) return []
+  return [
+    {
+      key: 'sync',
+      lead: notice.lead,
+      text: notice.text,
+      wrap: true,
+      more: notice.more,
+      actions: [
+        ...(notice.quick ? [{ label: 'Zaakceptuj nowszą', onClick: () => void acceptNewer(notice.ids), accent: true, disabled: locked, testId: 'banner-sync-accept-newer' }] : []),
+        { label: notice.compare ? 'Porównaj' : 'Rozstrzygnij', onClick: () => focusRecord('conflict', notice.ids[0]!, { page: 'sync' }), accent: !notice.quick, testId: 'banner-sync-compare' }
+      ]
+    }
+  ]
+}
+
 export function Banners() {
   const status = useData((s) => s.status)
-  const conflicts = useData((s) => s.conflicts.length)
+  const conflict = useConflictBanner()
   const errors = useData((s) => fileErrorCount(s.problems))
   const pending = useData((s) => pendingFileCount(s.problems))
   const updates = useUpdateBanners()
@@ -118,7 +143,8 @@ export function Banners() {
     })
   if (status?.migratedFrom != null)
     items.push({ key: 'mig', text: `Dane zaktualizowano z formatu v${status.migratedFrom} do v${status.appSchemaVersion}. Kopia sprzed migracji: ${status.backupPath}` })
-  for (const n of syncNotices(conflicts, errors, pending))
+  items.push(...conflict)
+  for (const n of syncNotices(errors, pending))
     items.push({
       key: n.key,
       text: n.text,
@@ -176,13 +202,15 @@ export function Banners() {
           data-testid={`banner-${b.key}`}
         >
           {b.icon ?? <IconWarn size={16} className="shrink-0 text-warn" />}
-          <span className="truncate" title={b.text}>
+          <span className={b.wrap ? 'line-clamp-2' : 'truncate'} title={b.lead ? `${b.lead}: ${b.text}` : b.text}>
+            {b.lead && <strong className="font-semibold">{b.lead}: </strong>}
             {b.text}
           </span>
+          {b.more && <span className="shrink-0 text-muted">{b.more}</span>}
           {(b.actions?.length || b.onClose) && (
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
               {b.actions?.map((a) => (
-                <button key={a.label} className={cx('btn h-[28px]', a.accent && 'btn-accent')} onClick={a.onClick} data-testid={a.testId}>
+                <button key={a.label} className={cx('btn h-[28px]', a.accent && 'btn-accent')} disabled={a.disabled} onClick={a.onClick} data-testid={a.testId}>
                   {a.label}
                 </button>
               ))}

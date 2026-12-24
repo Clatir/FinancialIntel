@@ -39,6 +39,7 @@ const api: FiApi = {
   resolveConflicts: (items) => invoke('resolveConflicts', items),
   mergeConflict: (id, merged, seen) => invoke('mergeConflict', id, merged, seen),
   discardConflictCopy: (id, seen) => invoke('discardConflictCopy', id, seen),
+  discardSameCopies: () => invoke('discardSameCopies'),
   trashProblemFile: (rel) => invoke('trashProblemFile', rel),
   showInFolder: (rel) => invoke('showInFolder', rel),
   ghostFolders: () => invoke('ghostFolders'),

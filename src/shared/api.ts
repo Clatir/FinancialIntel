@@ -54,6 +54,14 @@ export interface ConflictEntry {
   copy: ConflictSide
 }
 
+/** A conflict copy with its original's exact content that went to the bin by itself (T1030): of which record, when, on which computer. */
+export interface SameCopy {
+  kind: FileKind
+  id: string
+  at: string
+  by: string
+}
+
 export interface FolderStatus {
   dataDir: string
   available: boolean
@@ -179,6 +187,10 @@ export interface MachineConfig {
     /** GitHub token (only needed when the repository is private): encrypted with the system's protection when available. */
     token: string | null
     tokenEncrypted: boolean
+    /** The version a start with Windows already tried to install by itself (T1027): once a version, whatever came of it. */
+    quietTried: string | null
+    /** Such an install is under way: the new version, started by the installer (`--updated`), comes back hidden in the tray. */
+    quietReturn: boolean
   }
   tray: TrayPrefs
   /** The shortcut, notifications, sounds and the hiding of amounts of this computer (`shared/machine.ts`). */
@@ -383,6 +395,11 @@ export interface FiApi {
    * version to the history as a removal (restorable in „Usunięte wpisy”), the file to the bin. `seen` – as `resolveConflict`.
    */
   discardConflictCopy(conflictId: string, seen?: { canonical: number; copy: number }): Promise<void>
+  /**
+   * The copies holding exactly what their originals hold let go by themselves (O2, T1030): the version to the history, the
+   * file to the bin. Main looks at both files again; a real difference stays a conflict.
+   */
+  discardSameCopies(): Promise<SameCopy[]>
   trashProblemFile(relPath: string): Promise<void>
   showInFolder(relPath: string | null): Promise<void>
   /**

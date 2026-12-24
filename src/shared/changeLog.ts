@@ -4,6 +4,8 @@
  * before come from each record's history on demand. The game's frozen days and the import's batches are written by
  * the app itself – not in it.
  */
+import type { SameCopy } from './api'
+
 export const CHANGELOG_KINDS = ['transactions', 'months', 'containers', 'goals', 'loans', 'balances', 'dockings', 'scheduled', 'fi'] as const
 export type ChangeLogKind = (typeof CHANGELOG_KINDS)[number]
 
@@ -28,6 +30,8 @@ export interface ChangeLogEntry {
   /** Created in the log's period – a new entry (an operation typed in the editor is written many times as it is typed). */
   created: boolean
   record: unknown
+  /** No change of the record: a conflict copy with its exact content went to the bin by itself then (O2, T1030). */
+  sameCopy?: boolean
 }
 
 export interface ChangeLogFilter {
@@ -52,7 +56,22 @@ export function changeLog(records: Partial<Record<ChangeLogKind, readonly unknow
       out.push({ kind, id: String(x.id ?? (kind === 'fi' ? 'fi' : '')), at: x.updatedAt, by, created: typeof x.createdAt === 'string' && x.createdAt >= filter.since, record: r })
     }
   }
-  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1))
+  return out.sort(newestFirst)
+}
+
+const newestFirst = (a: ChangeLogEntry, b: ChangeLogEntry): number => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1)
+
+/**
+ * The log with a row for each identical conflict copy that went by itself (`copies`, noted by this computer): of a record
+ * still there, in its place by time.
+ */
+export function withSameCopies(log: readonly ChangeLogEntry[], copies: readonly SameCopy[], since: string, recordOf: (kind: ChangeLogKind, id: string) => unknown): ChangeLogEntry[] {
+  const rows = copies.flatMap((c): ChangeLogEntry[] => {
+    const kind = CHANGELOG_KINDS.find((k) => k === c.kind)
+    const record = kind && c.at >= since ? recordOf(kind, c.id) : undefined
+    return kind && record ? [{ kind, id: c.id, at: c.at, by: c.by || null, created: false, record, sameCopy: true }] : []
+  })
+  return rows.length ? [...log, ...rows].sort(newestFirst) : [...log]
 }
 
 /** The computers that wrote the records of a log (the filter's choices), named ones in the order of the alphabet. */

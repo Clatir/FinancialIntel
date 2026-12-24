@@ -10,6 +10,7 @@ import { CHECKSUMS_ASSET, DEFAULT_UPDATE_PREFS, PORTABLE_ASSET, type PendingUpda
 import { NO_RELEASES_VISIBLE, TOKEN_INVALID, TOKEN_NO_ACCESS, Updater, type UpdaterDeps } from '../../src/main/update/updater'
 import { downloadVerified } from '../../src/main/update/download'
 import type { PortableSwapParams, RestartWatchParams } from '../../src/main/update/apply'
+import { ConfigStore } from '../../src/main/config'
 
 // Own small helpers: tests/fs/helpers.ts belongs to the data-folder tests.
 const tempDir = (prefix: string): string => mkdtempSync(join(tmpdir(), prefix))
@@ -405,6 +406,8 @@ describe('aktualizacje: sprawdzanie', () => {
     const s = await checkAndWait(t.updater)
     expect(s).toMatchObject({ phase: 'ready', release: { version: '1.2.0' } })
     expect(s.error).toMatch(/Nie udało się pobrać wersji 1\.3\.0 .* zainstaluje się pobrana wcześniej 1\.2\.0/)
+    // When it installs says the status itself – closing the window with „×” installs nothing (N98, O1).
+    expect(s.error).not.toContain('po zamknięciu')
     expect(sha(await fs.readFile(staged))).toBe(sha(t.portableBody))
     expect(t.cfg.pending?.version).toBe('1.2.0')
     expect(t.updater.applyOnQuit()).toBe(true)
@@ -492,7 +495,8 @@ describe('aktualizacje: start aplikacji', () => {
     expect(t.cfg.pending).toBeNull()
     expect(await exists(`${t.portableFile}.old`)).toBe(false)
     expect(await fs.readdir(join(t.deps.userDataDir, 'updates'))).toEqual([])
-    expect(t.updater.dismissNotice().justUpdated).toBeNull()
+    // Said once (O1): the tab still knows the version run before – „Co nowego” of every version between them.
+    expect(t.updater.dismissNotice().justUpdated).toMatchObject({ version: '1.1.0', from: '1.0.0', said: true })
   })
 
   it('poprawnie pobrana aktualizacja czeka dalej na zamknięcie, uszkodzona jest usuwana', async () => {
@@ -540,5 +544,153 @@ describe('downloadVerified', () => {
     await expect(downloadVerified((u, i) => fetch(u, i), `${server.base}/download/a.exe`, dest, sha(body), { stallMs: 300 })).rejects.toThrow(/brak danych/)
     expect(await exists(dest)).toBe(false)
     expect(await exists(`${dest}.part`)).toBe(false)
+  })
+})
+
+describe('aktualizacje: start z Windows (O1)', () => {
+  /** A downloaded, checked version waiting on the disk, as the previous day left it. */
+  async function waiting(opts: Parameters<typeof setup>[0] = {}, mode: 'portable' | 'installer' = 'portable') {
+    const tried: { version: string | null; saves: string[] } = { version: null, saves: [] }
+    const t = await setup({
+      ...opts,
+      deps: {
+        mode,
+        ...(mode === 'installer' ? { portableFile: null } : {}),
+        quietTried: () => tried.version,
+        saveQuietTry: async (v) => {
+          tried.version = v
+          tried.saves.push(v)
+        },
+        applyInstallerQuietly: async (file, watch) => void quiet.push({ file, watch }),
+        ...opts?.deps
+      }
+    })
+    const quiet: Array<{ file: string; watch: RestartWatchParams }> = []
+    const body = mode === 'portable' ? t.portableBody : t.setupBody
+    const file = mode === 'portable' ? `${t.portableFile}.update` : join(t.deps.userDataDir, 'updates', SETUP_ASSET)
+    await fs.mkdir(join(t.deps.userDataDir, 'updates'), { recursive: true })
+    await fs.writeFile(file, body)
+    t.cfg.pending = { version: '1.2.0', notes: 'n', file, sha256: sha(body), mode }
+    return { ...t, tried, quiet, file }
+  }
+
+  it('trzy dni z rzędu zamykane razem z Windows: gotowa wersja instaluje się przy starcie z Windows, bez okienka i z powrotem schowana', async () => {
+    const t = await waiting()
+    // The session ends with the app in the tray: the installer could be killed half-way – nothing is installed then.
+    await t.updater.init()
+    t.updater.postponeInstall()
+    expect(t.updater.applyOnQuit()).toBe(false)
+    // The next morning, a start with Windows.
+    const u = new Updater(t.deps)
+    await u.init()
+    expect(u.getState()).toMatchObject({ phase: 'ready', atStart: true })
+    expect(await u.installAtStart()).toBe(true)
+    expect(t.tried.saves).toEqual(['1.2.0'])
+    expect(t.applied).toEqual([
+      {
+        kind: 'portable',
+        p: { target: t.portableFile, staged: t.file, waitPids: [111, 222], restart: true, quiet: true, logFile: join(t.deps.userDataDir, 'logs', 'update.log'), version: '1.2.0', appProcess: 'Financial Intel' }
+      }
+    ])
+    // The app quits right after: nothing is installed a second time.
+    expect(u.applyOnQuit()).toBe(false)
+    expect(t.applied).toHaveLength(1)
+  })
+
+  it('zainstalowana: cichy instalator bez okienka stanu; stara droga (zamknięcie, „Uruchom ponownie teraz”) bez zmian', async () => {
+    const t = await waiting({}, 'installer')
+    await t.updater.init()
+    expect(await t.updater.installAtStart()).toBe(true)
+    expect(t.quiet).toEqual([{ file: t.file, watch: { version: '1.2.0', appProcess: 'Financial Intel', logFile: join(t.deps.userDataDir, 'logs', 'update.log') } }])
+    expect(t.applied).toEqual([])
+  })
+
+  it('nieudana próba danej wersji nie powtarza się przy każdym starcie; zwykłe zamknięcie dalej instaluje, nowsza wersja próbuje od nowa', async () => {
+    const t = await waiting()
+    t.tried.version = '1.2.0' // tried at the last start, and the version is still waiting
+    await t.updater.init()
+    expect(t.updater.getState()).toMatchObject({ phase: 'ready', atStart: false })
+    expect(await t.updater.installAtStart()).toBe(false)
+    expect(t.applied).toEqual([])
+    expect(t.updater.applyOnQuit()).toBe(true)
+    expect(t.applied.at(-1)).toMatchObject({ kind: 'portable', p: { restart: false } })
+    expect((t.applied.at(-1) as { p: PortableSwapParams }).p.quiet).toBeUndefined()
+
+    t.cfg.pending = { ...t.cfg.pending!, version: '1.3.0' }
+    const u = new Updater(t.deps)
+    await u.init()
+    expect(await u.installAtStart()).toBe(true)
+  })
+
+  it('automat wyłączony w Ustawieniach, nic nie pobrane albo instalacja wymagająca zgody administratora: nic się nie dzieje', async () => {
+    const off = await waiting({ cfg: { prefs: { autoCheck: true, autoDownload: false } } })
+    await off.updater.init()
+    expect(off.updater.getState()).toMatchObject({ phase: 'ready', atStart: false })
+    expect(await off.updater.installAtStart()).toBe(false)
+
+    const none = await setup({ deps: { quietTried: () => null, saveQuietTry: async () => undefined } })
+    await none.updater.init()
+    // The settings may promise it for the version to come, though there is nothing to install yet.
+    expect(none.updater.getState()).toMatchObject({ phase: 'idle', atStart: true })
+    expect(await none.updater.installAtStart()).toBe(false)
+
+    const admin = await waiting({ deps: { quietAllowed: () => false } }, 'installer')
+    await admin.updater.init()
+    expect(admin.updater.getState().atStart).toBe(false)
+    expect(await admin.updater.installAtStart()).toBe(false)
+    for (const t of [off, none, admin]) expect(t.applied).toEqual([])
+    expect([...off.tried.saves, ...admin.tried.saves, ...admin.quiet]).toEqual([])
+  })
+
+  it('config.json zajęty: bez zapisanej próby nic nie rusza (inaczej próbowałaby przy każdym starcie)', async () => {
+    const t = await waiting({
+      deps: {
+        saveQuietTry: async () => {
+          throw new Error('EPERM')
+        }
+      }
+    })
+    await t.updater.init()
+    expect(await t.updater.installAtStart()).toBe(false)
+    expect(t.applied).toEqual([])
+    expect(t.updater.isReady).toBe(true)
+  })
+
+  it('pomocnik nie wystartował: aplikacja działa dalej, wersja czeka z banerem, a zamknięcie dalej ją instaluje', async () => {
+    let fail = true
+    const applied: PortableSwapParams[] = []
+    const t = await waiting({
+      deps: {
+        applyPortable: (p) => {
+          if (fail) throw new Error('update helper did not start (exit code 1)')
+          applied.push(p)
+        }
+      }
+    })
+    await t.updater.init()
+    expect(await t.updater.installAtStart()).toBe(false)
+    expect(t.updater.getState()).toMatchObject({ phase: 'ready', atStart: false })
+    fail = false
+    expect(t.updater.applyOnQuit()).toBe(true)
+    expect(applied).toHaveLength(1)
+  })
+
+  it('config.json: próba cichej instalacji i powrót schowanej zapisane razem; odmowa zapisu cofa próbę; śmieci w pliku nie szkodzą', async () => {
+    const dir = tempDir('fi-quiet-')
+    const c = new ConfigStore(dir)
+    await c.load()
+    expect(c.get().updates).toMatchObject({ quietTried: null, quietReturn: false })
+    await c.updateUpdates({ quietTried: '1.2.0', quietReturn: true })
+    const again = new ConfigStore(dir)
+    await again.load()
+    expect(again.get().updates).toMatchObject({ quietTried: '1.2.0', quietReturn: true })
+
+    const raw = JSON.parse(await fs.readFile(join(dir, 'config.json'), 'utf8')) as { updates: Record<string, unknown> }
+    raw.updates.quietTried = { x: 1 }
+    raw.updates.quietReturn = 'tak'
+    await fs.writeFile(join(dir, 'config.json'), JSON.stringify(raw))
+    const broken = new ConfigStore(dir)
+    await broken.load()
+    expect(broken.get().updates).toMatchObject({ quietTried: null, quietReturn: false })
   })
 })

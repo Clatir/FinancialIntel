@@ -11,11 +11,13 @@ import { deletedSearchText, recordTitle } from '../../lib/recordTitle'
 import { ChangeList, HistoryButton, useDictNames } from '../history/HistoryDialog'
 import { restoreVersion } from '../history/actions'
 import { api, errorMessage, isConflictBinError } from '../../lib/api'
-import { saveFirst, unsavedOf, useData, useFolderLocked } from '../../store/data'
+import { saveFirst, useData, useFolderLocked } from '../../store/data'
 import { navigate, toast } from '../../store/ui'
 import { IconFolder, IconSync, IconTrash } from '../../components/icons'
 import { ConfirmButton } from '../../components/ConfirmButton'
+import { useFocusRecord } from '../../components/focus'
 import { Badge, Panel, cx } from '../../components/ui'
+import { unsavedOriginal } from './acceptNewer'
 import { ChangeLogPanel } from './ChangeLog'
 import { rescanWithToast } from './rescan'
 
@@ -204,19 +206,6 @@ function ConflictMerge({ c, onClose, busy, setBusy }: { c: ConflictEntry; onClos
       </div>
     </div>
   )
-}
-
-/**
- * This window's unsaved version of a conflict's original (przegląd 3 N5): what the decision's `saveFirst` is about to
- * write – the mark of the window's own save (`seenFor`, `newestOnShown`); null = nothing unsaved.
- */
-function unsavedOriginal(c: ConflictEntry): unknown {
-  const s = useData.getState()
-  if (c.kind === 'fi') return unsavedOf('fi', 'fi') != null ? s.fi : null
-  const id = (c.canonical.record as { id?: unknown } | null)?.id
-  if (typeof id !== 'string' || !(COLLECTIONS as readonly string[]).includes(c.kind)) return null
-  const kind = c.kind as Collection
-  return unsavedOf(kind, id) != null ? ((s.records[kind] as Record<string, { record: unknown } | undefined>)[id]?.record ?? null) : null
 }
 
 /** The computer that wrote a side (its `updatedBy`); '' = unknown. */
@@ -580,6 +569,7 @@ function BulkConflicts({ conflicts, sel, busy, setBusy }: { conflicts: ConflictE
 export function SyncPage() {
   const conflicts = useData((s) => s.conflicts)
   const sel = useSelection(conflicts.map((c) => c.id))
+  useFocusRecord('conflict')
   // One resolution at a time (a card's button or the bulk action).
   const [busy, setBusy] = useState(false)
   const [unlocking, setUnlocking] = useState(false)
@@ -650,14 +640,10 @@ export function SyncPage() {
         {conflicts.length === 0 && <div className="rounded-lg border border-line bg-panel p-3 text-muted">Brak konfliktów.</div>}
         {conflicts.length > 0 && <BulkConflicts conflicts={conflicts} sel={sel} busy={busy} setBusy={setBusy} />}
         {conflicts.map((c) => (
-          <ConflictCard
-            key={c.id}
-            c={c}
-            busy={busy}
-            setBusy={setBusy}
-            selected={sel.selected.has(c.id)}
-            onSelect={(v) => sel.toggle(c.id, v)}
-          />
+          // „Porównaj” of the banner scrolls to its card (`useFocusRecord`).
+          <div key={c.id} className="[&>[data-panel]]:mt-0!" data-focus={`conflict:${c.id}`}>
+            <ConflictCard c={c} busy={busy} setBusy={setBusy} selected={sel.selected.has(c.id)} onSelect={(v) => sel.toggle(c.id, v)} />
+          </div>
         ))}
         <h2 className="mt-2 text-[16px] font-semibold text-fg-strong">Pliki z problemami ({problems.length})</h2>
         {problems.length === 0 && <div className="rounded-lg border border-line bg-panel p-3 text-muted">Wszystkie pliki wczytane poprawnie.</div>}
