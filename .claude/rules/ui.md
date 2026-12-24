@@ -145,8 +145,11 @@ paths:
 - **Jedna lista spraw (W1, od 1.29.0):** Pulpit, ekran „Do zrobienia” (trasa `inbox`), licznik, odłączone okno, telefon,
   Raporty i odsłuch czytają tylko `useMatters` (`inbox/state.ts` nad `calc/matters.ts`; licznik = grupa `todo`). Nowa sprawa:
   pozycja `briefing` albo `inboxItems` (tam próg i klucz powiadomienia), miejsce w `ORDER`, przyciski w `matterActions.ts`
-  (dwa i „…”, zapis z „Cofnij”); pytana już w innej karcie Pulpitu – jej klucz w `hidden`. Import z ustawień tylko przez
+  (dwa i „…”, zapis z „Cofnij”); pytana w karcie „Nowy miesiąc” – jej klucz w `hidden`. Import z ustawień tylko przez
   `importsOf`, saldo do sprawdzenia przez `balanceDue` (`calc/briefing.ts`); „czy już przyszło” – `noticeSent`, nie sam klucz.
+- **Karta „Nowy miesiąc” (W6, k12):** Pulpit, dni 1–7 (`calc/newMonth.ts`, `bridge/newMonth*.ts`): kwoty z silnika policzone
+  z rekordami, które zapisze „Zatwierdź miesiąc” (`withApproval`), nigdy z własnej sumy; `settings.budget.monthApproved`
+  wspólne, „Ukryj do jutra” na urządzeniu. Zapis z drogą powrotną bez toastu: `writeLoot`, `writeDocking`.
 - **Nic po cichu (AP-15, T400):** odmowa i przycięcie mają komunikat przy polu (w oknie szybkiego wpisu toasty bez przycisku idą do stopki;
   Enter wstrzymuje tylko odmowa, słowo o przycięciu z tego samego działania wraca z „Zapisano” – T413, T417).
   `NumberField` mówi sam (`range`), kwoty `amountRefusal`, zakres „od / do” – `orderRange` (zamiana ze słowem), limit długości
