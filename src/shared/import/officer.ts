@@ -6,9 +6,12 @@
  * 3. the chain dictionary's category.
  */
 import type { BrandAliases } from './aliases'
-import { findRule, ruleTargetOf } from './classify'
+import { keywordIn } from './brands'
+import { dictionaryPlace, findRule, hintFor, inUse, isFeeOperation, keywordText, ruleTargetOf, tellsWho, usesOf, type BrandHistory, type CategoryUse, type Direction, type InflowUse } from './classify'
 import { operationName, readableName } from './names'
-import { defaultCategoryId, HOUSE_MEMBER_ID, type ImportRule, type Share, type Transaction } from '../schema'
+import { CASH_CATEGORY_ID, defaultCategoryId, HOUSE_MEMBER_ID, type ImportRule, type Share, type Transaction } from '../schema'
+import { addDays } from '../calc/dates'
+import { partsOf, type CategoryIndex } from '../calc/operations'
 import { shareOf } from '../calc/share'
 import { financeLabelInline } from '../financeWords'
 
@@ -35,8 +38,11 @@ export function officerTarget(t: Pick<Transaction, 'bank' | 'counterparty' | 'ti
   return value
 }
 
-/** The newest `n` of `xs` by day, then creation – one pass for the day they start from, a sort of those only (150k folders). */
-function newest(xs: readonly Transaction[], n: number): Transaction[] {
+/**
+ * The newest `n` of `xs` by day, then creation (then `tie` – one import's operations are created at once) – one pass for
+ * the day they start from, a sort of those only (150k folders).
+ */
+function newest(xs: readonly Transaction[], n: number, tie: (a: Transaction, b: Transaction) => number = () => 0): Transaction[] {
   const perDay = new Map<string, number>()
   for (const t of xs) perDay.set(t.date, (perDay.get(t.date) ?? 0) + 1)
   let from = ''
@@ -48,9 +54,12 @@ function newest(xs: readonly Transaction[], n: number): Transaction[] {
   }
   return xs
     .filter((t) => t.date >= from)
-    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : tie(a, b)))
     .slice(0, n)
 }
+
+/** The same order whatever the list's – in the window, the Worker and after a restart. */
+const byId = (a: Transaction, b: Transaction): number => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
 
 export function officerData(transactions: readonly Transaction[], aliases: BrandAliases): OfficerData {
   const txs = newest(
@@ -82,8 +91,76 @@ export function officerData(transactions: readonly Transaction[], aliases: Brand
   }
 }
 
+// ------------------------------------------------------------------ the history the import decides by (D3)
+
+const histories = new WeakMap<readonly Transaction[], { aliases: BrandAliases; value: BrandHistory }>()
+
+/** An operation an import made as it is still – not typed by hand, joined or settled since: its decision may be the import's alone. */
+const madeByImport = (t: Transaction): boolean => !!t.bank && t.createdAt === t.bank.importedAt
+
+/**
+ * What the operations say of each brand (D3, T991, T992 – `classify.ts` `pastCategory`, `pastInflow`), under the same
+ * keys as `lastByBrand`: of the newest expenses – never a payment of a fixed cost, a receipt of more categories, a
+ * product return nor one without a category (they tell nothing of the shop's category) – and of the newest inflows.
+ * Once per list. An imported expense of the dictionary's own category is the dictionary's: the user's „yes” to it
+ * cannot be told from no answer (the same category either way).
+ */
+export function brandHistory(transactions: readonly Transaction[], aliases: BrandAliases): BrandHistory {
+  const memo = histories.get(transactions)
+  if (memo?.aliases === aliases) return memo.value
+  const out = new Map<string, CategoryUse[]>()
+  const spent = (t: Transaction) => t.amount < 0 && t.kind !== 'correction' && !t.containerId && (t.kind !== 'expense' || (!!t.categoryId && (!t.splits.length || !!shareOf(t))))
+  for (const t of newest(transactions.filter(spent), READ, byId)) {
+    const keys = keysTelling(t, aliases)
+    if (!keys.length) continue
+    const { target, brand } = officerTarget(t, aliases)
+    const said = dictionaryPlace(target, brand)
+    const given = said ? defaultCategoryId(said.place[0], said.place[1]) : null
+    const word = said?.byTitle ? given : null
+    const categoryId = t.kind === 'expense' ? t.categoryId : null
+    const own = categoryId !== null && categoryId !== (madeByImport(t) ? given : word)
+    for (const k of keys) {
+      const uses = out.get(k)
+      if (!uses) out.set(k, [{ categoryId, own, word }])
+      else if (uses.filter((u) => u.categoryId === categoryId && u.word === word).length < 2) uses.push({ categoryId, own, word })
+    }
+  }
+  const back = new Map<string, InflowUse[]>()
+  for (const t of newest(transactions.filter((t) => t.amount > 0 && t.kind !== 'correction' && !t.containerId), READ, byId)) {
+    const use = inflowUse(t)
+    for (const k of keysTelling(t, aliases)) {
+      const uses = back.get(k)
+      if (!uses) back.set(k, [use])
+      else if (uses.length < 2) uses.push(use)
+    }
+  }
+  const value: BrandHistory = { out, in: back }
+  histories.set(transactions, { aliases, value })
+  return value
+}
+
+/** The keys an operation's name is remembered by (its brand's, its own); none – the name tells nobody (`tellsWho`). */
+function keysTelling(t: Transaction, aliases: BrandAliases): string[] {
+  const { target, brand } = officerTarget(t, aliases)
+  if (!tellsWho({ counterparty: t.bank ? t.bank.counterparty : t.counterparty, operation: t.bank?.operation }, brand)) return []
+  return [...new Set([target.brand, target.key])].filter(Boolean)
+}
+
+/** An inflow as its sender's next one is decided by it (D3, T992). */
+function inflowUse(t: Transaction): InflowUse {
+  // Someone else's money or parts in it: their settlements decide each time.
+  const plain = !t.memberId && !t.refundable && !t.splits.length && !t.repaid
+  const kind = plain && (t.kind === 'income' || t.kind === 'transfer' || (t.kind === 'expense' && t.categoryId)) ? t.kind : null
+  return {
+    kind,
+    categoryId: kind === 'expense' ? t.categoryId : null,
+    counterAccountId: kind === 'transfer' ? t.counterAccountId : null,
+    decided: t.kind !== 'income' || !madeByImport(t)
+  }
+}
+
 export type OfficerSource = 'history' | 'rule' | 'chain'
-export const OFFICER_SOURCE_LABEL: Record<OfficerSource, string> = { history: 'ostatnio u tej marki', rule: 'reguła importu', chain: 'sieć ze słownika' }
+export const OFFICER_SOURCE_LABEL: Record<OfficerSource, string> = { history: 'jak ostatnio', rule: 'reguła importu', chain: 'sieć ze słownika' }
 
 /**
  * The category for an expense of `o` (a name typed, or an operation's bank data); `usable` = a category the screen
@@ -107,6 +184,123 @@ export function officerHint(
   const chain = place ? defaultCategoryId(place[0], place[1]) : null
   if (chain && ctx.usable(chain)) return { categoryId: chain, source: 'chain' }
   return null
+}
+
+// ------------------------------------------------------------------ a few categories to choose from (D3, T993)
+
+/** Where a hinted category comes from: the shop's history, a rule, the chain, a keyword, the bank's category, the most used ones. */
+export type HintReason = 'history' | 'rule' | 'brand' | 'keyword' | 'bank' | 'frequent'
+export interface CategoryHint {
+  categoryId: string
+  reason: HintReason
+  /** Where from, for the screen („jak ostatnio”, „słowo „pizzeria” w tytule”). */
+  text: string
+}
+
+/** What the hints read of the budget's operations (`buildHintIndex`). */
+export interface HintIndex {
+  history: BrandHistory
+  /** The categories used in the last 60 days, the most often first: of money out, of money back (product returns). */
+  frequent: Record<Direction, readonly string[]>
+}
+
+const FREQUENT_DAYS = 60
+const hintIndexes = new WeakMap<readonly Transaction[], { aliases: BrandAliases; today: string; value: HintIndex }>()
+
+/** The hints' index of a list of operations – once per list, merged names and day (a list of a hundred rows reads it a hundred times). */
+export function buildHintIndex(transactions: readonly Transaction[], aliases: BrandAliases, today: string): HintIndex {
+  const memo = hintIndexes.get(transactions)
+  if (memo?.aliases === aliases && memo.today === today) return memo.value
+  const value: HintIndex = { history: brandHistory(transactions, aliases), frequent: frequentOf(transactions, today) }
+  hintIndexes.set(transactions, { aliases, today, value })
+  return value
+}
+
+/** The user's most used categories of late – without the fixed costs' payments and the cash (nobody chooses them for a shop). */
+function frequentOf(transactions: readonly Transaction[], today: string): HintIndex['frequent'] {
+  const from = addDays(today, -FREQUENT_DAYS)
+  const used: Record<Direction, Map<string, { n: number; last: string }>> = { out: new Map(), in: new Map() }
+  for (const t of transactions) {
+    if (t.date < from || t.date > today || t.kind !== 'expense' || t.containerId || !t.amount) continue
+    const of = used[t.amount < 0 ? 'out' : 'in']
+    for (const id of new Set(t.splits.length ? partsOf(t).map((p) => p.categoryId) : [t.categoryId])) {
+      if (!id || id === CASH_CATEGORY_ID) continue
+      const u = of.get(id)
+      if (!u) of.set(id, { n: 1, last: t.date })
+      else {
+        u.n++
+        if (t.date > u.last) u.last = t.date
+      }
+    }
+  }
+  const sorted = (m: Map<string, { n: number; last: string }>) => [...m].sort(([a, x], [b, y]) => y.n - x.n || y.last.localeCompare(x.last) || a.localeCompare(b)).map(([id]) => id)
+  return { out: sorted(used.out), in: sorted(used.in) }
+}
+
+/** What the hints are asked for: a row of a file (`MbankRow` fits), an operation (`hintEntryOf`), an entry being typed. */
+export interface HintEntry {
+  counterparty: string
+  title?: string
+  /** The bank's type of operation. */
+  operation?: string
+  bankName?: string
+  /** The bank's own category (its name). */
+  category?: string
+  /** Grosze, signed: above zero – money back; none yet – a purchase. */
+  amount?: number | null
+  accountId?: string | null
+}
+
+/** An operation as the hints read it: by the bank's name of it, as the import does. */
+export const hintEntryOf = (t: Pick<Transaction, 'bank' | 'counterparty' | 'title' | 'amount' | 'accountId'>): HintEntry => ({
+  counterparty: t.bank ? t.bank.counterparty : t.counterparty,
+  title: t.title,
+  operation: t.bank?.operation,
+  bankName: t.bank?.bankName,
+  category: t.bank?.category,
+  amount: t.amount,
+  accountId: t.accountId
+})
+
+/**
+ * Up to `limit` different categories to choose from for an expense, the best first (D3, T993): the last ones of the shop
+ * (both, when its two last differ), the user's rule, the chain, a keyword of the name, then of the title, the bank's
+ * category, and – when these are too few – the user's most used ones. A word of a transfer's title („KOLACJA” to a
+ * friend) comes before the categories of that person's other payments, as in the import. Only categories in use.
+ */
+export function categoryHints(o: HintEntry, index: HintIndex, ctx: { rules: readonly ImportRule[]; aliases: BrandAliases; categories: CategoryIndex }, limit = 3): CategoryHint[] {
+  const { target, brand } = ruleTargetOf({ counterparty: o.counterparty.trim(), title: o.title ?? '', operation: o.operation, bankName: o.bankName }, ctx.aliases)
+  const out: CategoryHint[] = []
+  const add = (categoryId: string | null, reason: HintReason, text: string) => {
+    if (out.length < limit && inUse(categoryId, ctx.categories) && !out.some((h) => h.categoryId === categoryId)) out.push({ categoryId, reason, text })
+  }
+  const uses = tellsWho(o, brand) ? usesOf(index.history.out, target, (u) => inUse(u.categoryId, ctx.categories)) : []
+  const inName = keywordIn(target.name)
+  const inTitle = keywordIn(target.title)
+  const chain = brand.brand?.category
+  const titleWord = inTitle && !inName && !chain ? defaultCategoryId(...inTitle.keyword.category) : null
+  const addTitle = () => inTitle && add(defaultCategoryId(...inTitle.keyword.category), 'keyword', `słowo „${keywordText(o.title ?? '', inTitle)}” w tytule`)
+  if (titleWord) {
+    for (const u of uses) if (u.own && u.word === titleWord) add(u.categoryId, 'history', 'jak ostatnio')
+    addTitle()
+  }
+  for (const u of uses) add(u.categoryId, 'history', 'jak ostatnio')
+  const back = (o.amount ?? 0) > 0
+  // The entry's amount and account (AP-45): a rule's conditions of them. Money back – its own rule, else the purchases'.
+  for (const direction of back ? (['in', 'out'] as const) : (['out'] as const)) {
+    const rule = findRule(ctx.rules, target, direction, o.amount || undefined, o.accountId)
+    if (rule?.kind === 'expense') add(rule.categoryId, 'rule', 'Twoja reguła')
+  }
+  if (chain) add(defaultCategoryId(...chain), 'brand', 'znana sieć')
+  if (inName) add(defaultCategoryId(...inName.keyword.category), 'keyword', `słowo „${keywordText(o.counterparty, inName)}” w nazwie`)
+  addTitle()
+  // A bank's fee: never the bank's own category of it (AP-34).
+  if (o.category && !isFeeOperation(o.operation ?? '')) add(hintFor(o.category, ctx.categories), 'bank', 'kategoria mBanku')
+  for (const id of index.frequent[back ? 'in' : 'out']) {
+    if (out.length >= limit) break
+    add(id, 'frequent', 'często wybierana')
+  }
+  return out
 }
 
 // ------------------------------------------------------------------ rules for the entries typed by hand (AP-45)

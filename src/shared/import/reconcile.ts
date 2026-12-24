@@ -1171,7 +1171,7 @@ function kindWords(operation: string): string {
 const byProposal = (source: DecisionSource, d: Pick<ImportDecision, 'household'>): boolean => source !== 'none' || d.household
 
 /** The user's own rules are the surest; nothing is the weakest – a group is as sure as its least sure row. */
-const SURENESS: Record<DecisionSource, number> = { none: 0, keyword: 1, brand: 2, builtin: 3, rule: 4 }
+const SURENESS: Record<DecisionSource, number> = { none: 0, keyword: 1, brand: 2, history: 3, builtin: 4, rule: 5 }
 
 export interface ImportGroup {
   group: string
@@ -1187,7 +1187,7 @@ export interface ImportGroup {
   sum: number
   from: string
   to: string
-  /** The decision as proposed (a rule, the app's recognition, a chain, a keyword, or nothing). */
+  /** The decision as proposed (a rule, the app's recognition, the last choice, a chain, a keyword, or nothing). */
   proposed: Choice
   containerId: string | null
   /** The least sure source of its rows. */
