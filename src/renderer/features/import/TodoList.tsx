@@ -668,7 +668,7 @@ export function FileSentence() {
   if (!plan) return null
   return (
     <p className="min-w-0 text-[13px] text-fg" data-testid="import-sentence">
-      <b className="text-fg-strong">{operations(plan.rows.length)} w pliku{parts.length ? ':' : ''}</b> {parts.join(', ')}
+      <b className="text-fg-strong">{operations(plan.rows.length)} {plan.format === 'zrzut' ? 'na zrzucie' : 'w pliku'}{parts.length ? ':' : ''}</b> {parts.join(', ')}
     </p>
   )
 }
@@ -713,7 +713,7 @@ export function TodoCard({ details, locked }: { details: boolean; locked: boolea
       )}
       {!items.length && (
         <p className="px-4 pb-3 text-[13px] text-muted" data-testid="import-todo-none">
-          {r.count ? 'Wszystkie operacje do zapisania są rozpoznane.' : 'W tym pliku nie ma nic nowego.'}
+          {r.count ? 'Wszystkie operacje do zapisania są rozpoznane.' : 'Nic nowego do zapisania.'}
         </p>
       )}
       <FoldRow open={recognized} onToggle={() => setRecognized(!recognized)} label={`Rozpoznane (${r.count})`} testId="import-recognized-toggle" />
