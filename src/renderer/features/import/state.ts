@@ -32,6 +32,7 @@ import {
   type SharesSpread
 } from '@shared/import/reconcile'
 import { balanceOf, type HouseholdLedger } from '@shared/calc/household'
+import { budgetStartOf } from '@shared/calc/fleet'
 import type { LoanState } from '@shared/calc/loans'
 import { returnedKey } from '@shared/import/deleted'
 import { warsawNow } from '@shared/calc/dates'
@@ -204,6 +205,17 @@ export interface PlanInputs {
   accountNumbers: unknown
   /** The accounts (AP-33: the cash account an ATM withdrawal goes onto). */
   accounts: unknown
+  /** The budget's first day: the fees' dues are followed from it (T994). */
+  budgetStart: unknown
+}
+
+/** The budget's first day (`budgetStartOf`), once per map of the balances – the duplicates' inputs ask at every change of the store. */
+const startsByBalances = new WeakMap<object, string | null>()
+export function budgetStartIn(s: Pick<ReturnType<typeof useData.getState>, 'fi' | 'records'>): string | null {
+  const balances = s.records.balances
+  if (!s.fi || s.fi.settings.budget?.start || !balances) return s.fi?.settings.budget?.start ?? null
+  if (!startsByBalances.has(balances)) startsByBalances.set(balances, budgetStartOf(s.fi.settings, listOf(balances), warsawNow().date))
+  return startsByBalances.get(balances) ?? null
 }
 
 /** The plan's inputs as the store has them now. */
@@ -211,7 +223,7 @@ export function planInputsNow(): PlanInputs | null {
   const s = useData.getState()
   if (!s.fi) return null
   const { rules, aliases, ownNames } = s.fi.settings.import
-  return { rules, aliases, members: s.fi.settings.household.members, ownNames, categories: s.fi.settings.categories, containers: s.records.containers, loans: s.records.loans, transactions: s.records.transactions, accountNumbers: s.fi.settings.import.accountNumbers, accounts: s.fi.settings.accounts }
+  return { rules, aliases, members: s.fi.settings.household.members, ownNames, categories: s.fi.settings.categories, containers: s.records.containers, loans: s.records.loans, transactions: s.records.transactions, accountNumbers: s.fi.settings.import.accountNumbers, accounts: s.fi.settings.accounts, budgetStart: budgetStartIn(s) }
 }
 
 /**
@@ -268,7 +280,8 @@ function sourceNow(): PlanSource | null {
     ownNames,
     accountNumbers,
     locked: lockedOf(s.records.transactions),
-    docked: dockedOf(s.records.dockings ?? NO_DOCKINGS)
+    docked: dockedOf(s.records.dockings ?? NO_DOCKINGS),
+    budgetStart: budgetStartIn(s)
   }
 }
 
@@ -295,7 +308,7 @@ export function planSignature(plan: ImportPlan | null): string {
       p.status === 'new' || p.status === 'deleted'
         ? p.group
         : p.status === 'merge'
-          ? `${p.tx.id}/${p.planned.group}`
+          ? `${p.tx.id}${p.ask ? '?' : ''}/${p.planned.group}`
           : p.status === 'maybe'
             ? `${p.tx.id}/${p.group}${p.join ? `/${p.join.tx.id}` : ''}`
             : `${p.tx.id}${copy}`

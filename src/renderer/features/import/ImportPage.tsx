@@ -21,6 +21,7 @@ import { Badge, Panel, ShowMore, cx } from '../../components/ui'
 import { ConfirmTodayAsk, useConfirmToday } from '../balances/ConfirmToday'
 import { AccountSelect, CategorySelect, useAccounts, useCategories } from '../operations/pickers'
 import { accountNumberOf, accountNumberText } from '@shared/import/mbank'
+import { FEE_DOUBT_TEXT, feeMatchText } from '@shared/import/fees'
 import { DecisionFields, IMPORT_SHARE_MODES, RowLoanPart, RowShares, rowPartsOf } from './DecisionFields'
 import { DuplicatesNote, DuplicatesPanel } from './DuplicatesPanel'
 import { categorizeRest, previewCounts, uncategorizedIn } from './counts'
@@ -477,7 +478,7 @@ function MatchesPanel() {
           <div className="flex flex-col gap-1">
             <span className="label">Wpisy ręczne z banku ({merges.length})</span>
             <p className="text-[12px] text-dim">
-              Ta sama kwota, data ±3 dni, podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy podobnej nazwie (łączony), ta sama kwota pod
+              Ta sama kwota, data ±3 dni (płatność stałej opłaty: w obrębie jej terminu), podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy podobnej nazwie (łączony), ta sama kwota pod
               inną nazwą (łączony przy zakupie kartą do dnia różnicy, inaczej zaznacz sam). Wpis zachowuje Twoją kategorię i godzinę, bierze dane z banku. Nie
               połączony możliwy duplikat znajdziesz potem w „Duplikatach operacji”.
             </p>
@@ -499,6 +500,13 @@ function MatchesPanel() {
                     <span className="ml-1 text-warn" data-testid="import-merge-loose">
                       możliwy duplikat – {p.loose === 'name' ? 'inna nazwa' : `wpis ${plnText(p.tx.amount)} zł`}
                       {p.ask ? ' · zaznacz, jeśli to ta sama operacja' : ''}
+                    </span>
+                  )}
+                  {p.fee && (
+                    <span className={cx('ml-1', p.ask ? 'text-warn' : 'text-dim')} data-testid="import-merge-fee" data-doubt={p.fee.doubt ?? undefined}>
+                      {p.fee.doubt
+                        ? `możliwy duplikat – ${feeMatchText(p.fee)}: ${FEE_DOUBT_TEXT[p.fee.doubt]}${p.fee.doubt === 'amount' ? `, wpis ${plnText(p.tx.amount)} zł` : ''} · zaznacz, jeśli to ta sama operacja`
+                        : `· ${feeMatchText(p.fee)}`}
                     </span>
                   )}
                   {!joins(p, choices) && (

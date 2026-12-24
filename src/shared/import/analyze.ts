@@ -34,6 +34,8 @@ export interface PlanSource {
   locked: ReadonlySet<string>
   /** Docked operations (AF-9). */
   docked: ReadonlySet<string>
+  /** The budget's first day (`budgetStartOf`): the fees' dues are followed from it (T994). */
+  budgetStart?: string | null
 }
 
 /** The account holder's names: the settings' and the file's `#Klient`. */
@@ -54,6 +56,7 @@ export function contextFor(source: PlanSource, file: MbankFile): ClassifyContext
     cash: cashAccountOf(source.accounts),
     history: brandHistory(source.transactions, source.aliases),
     accounts: source.accounts,
+    fees: { containers: source.containers, start: source.budgetStart ?? null },
     locked: source.locked,
     docked: source.docked
   }

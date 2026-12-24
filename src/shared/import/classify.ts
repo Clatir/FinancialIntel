@@ -16,6 +16,7 @@ import { CASH_CATEGORY_ID, defaultCategoryId, HOUSE_MEMBER_ID, inflowOf } from '
 import { TX_KINDS, type TxKind } from '../schema/records'
 import type { CategoryIndex } from '../calc/operations'
 import { memberOf, nameIn } from '../calc/household'
+import type { Fees } from './fees'
 import type { MbankRow } from './mbank'
 import { byTitleOf, compiledOf, goesFirst, holds, patternText, unreadableRule, type CompiledRule, type RuleFacts } from './conditions'
 
@@ -448,6 +449,8 @@ export interface ClassifyContext {
   history?: BrandHistory
   /** The budget's accounts: an own transfer „jak ostatnio” only with one in use (D3). */
   accounts?: ReadonlyArray<Pick<Account, 'id' | 'archived'>>
+  /** The fixed fees with their dues (T994): a payment typed by hand joins the bank's row of its due; none – by ±3 days only. */
+  fees?: Fees
 }
 
 /** Money out of the budget's history, as the import reads a brand's category from it (D3, T991). */
