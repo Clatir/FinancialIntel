@@ -39,7 +39,6 @@ test('odzyskanie z kopii (1.6.0, F3): podgląd różnic, wybrane wpisy jako nowa
     await page.getByTestId('operation-counterparty').press('Enter')
     await page.locator('[data-testid="operation-row"]', { hasText: 'Orlen' }).click({ position: ROW_DATE })
     await page.getByTestId('operation-delete').click()
-    await page.getByTestId('operation-delete-confirm').click()
     await page.keyboard.press('Control+n')
     await page.getByTestId('operation-amount').fill('10')
     await page.getByTestId('operation-amount').press('Enter')

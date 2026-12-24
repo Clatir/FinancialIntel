@@ -5,7 +5,7 @@
  * and the envelopes of the months it leaves, the ICTTJ payouts losing their pair (AP-38) shown before it is applied; one
  * „Cofnij”.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { confirmedChanges } from '@shared/calc/balances'
 import { lostPairText } from '@shared/calc/effect'
 import { TX_KIND_LABEL, TX_KINDS, type Transaction, type TxKind } from '@shared/schema'
@@ -40,14 +40,21 @@ const ACTION_LABEL: Record<Exclude<Action, ''>, string> = {
 /** The bar's changes (F11) – the others are the menu's (D105). */
 const BAR_ACTIONS: ReadonlyArray<Exclude<Action, ''>> = ['delete', 'account', 'kind', 'shift']
 
+/** What is chosen in the bar's change and not applied yet: the bar's (its panel closes for the preview). */
+export interface BulkDraft {
+  action: Action
+  accountId: string | null
+  kind: TxKind
+  counter: string | null
+  days: number
+}
+export const NO_DRAFT: BulkDraft = { action: '', accountId: null, kind: 'transfer', counter: null, days: 1 }
+
 /** The ticked operations shown, `readOnly` = a folder only to read (the bulk changes off – N2). */
-export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction[]; readOnly: boolean }) {
+export function BulkChangeBar({ shown, readOnly, draft, onDraft, onPreview }: { shown: readonly Transaction[]; readOnly: boolean; draft: BulkDraft; onDraft: (d: BulkDraft) => void; onPreview?: () => void }) {
   const accounts = useAccounts()
-  const [action, setAction] = useState<Action>('')
-  const [accountId, setAccountId] = useState<string | null>(null)
-  const [kind, setKind] = useState<TxKind>('transfer')
-  const [counter, setCounter] = useState<string | null>(null)
-  const [days, setDays] = useState(1)
+  const { action, accountId, kind, counter, days } = draft
+  const set = (patch: Partial<BulkDraft>) => onDraft({ ...draft, ...patch })
   const change = (): BulkChange | null => {
     if (action === 'delete') return { kind: 'delete' }
     if (action === 'account') return accountId ? { kind: 'account', accountId } : null
@@ -61,6 +68,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
   const open = () => {
     const c = change()
     if (!c) return
+    onPreview?.()
     previewBulk(
       shown.map((t) => t.id),
       c,
@@ -70,8 +78,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
   return (
     <>
       <fieldset disabled={readOnly} className="contents">
-        <span className="text-muted">zmień</span>
-        <select className="input w-[150px] py-0" value={action} onChange={(e) => setAction(e.currentTarget.value as Action)} aria-label="Zmiana zaznaczonych" data-testid="operations-bulk-change">
+        <select className="input w-[150px] py-0" value={action} onChange={(e) => set({ action: e.currentTarget.value as Action })} aria-label="Zmiana zaznaczonych" data-testid="operations-bulk-change">
           <option value="">— wybierz… —</option>
           {BAR_ACTIONS.map((a) => (
             <option key={a} value={a}>
@@ -79,17 +86,17 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
             </option>
           ))}
         </select>
-        {action === 'account' && <AccountSelect className="w-[170px] py-0" value={accountId} onChange={setAccountId} data-testid="operations-bulk-account" />}
+        {action === 'account' && <AccountSelect className="w-[170px] py-0" value={accountId} onChange={(id) => set({ accountId: id })} data-testid="operations-bulk-account" />}
         {action === 'kind' && (
           <>
-            <select className="input w-[140px] py-0" value={kind} onChange={(e) => setKind(e.currentTarget.value as TxKind)} aria-label="Nowy rodzaj" data-testid="operations-bulk-kind">
+            <select className="input w-[140px] py-0" value={kind} onChange={(e) => set({ kind: e.currentTarget.value as TxKind })} aria-label="Nowy rodzaj" data-testid="operations-bulk-kind">
               {TX_KINDS.filter((k) => k !== 'correction').map((k) => (
                 <option key={k} value={k}>
                   {TX_KIND_LABEL[k]}
                 </option>
               ))}
             </select>
-            {kind === 'transfer' && <AccountSelect className="w-[170px] py-0" value={counter} onChange={setCounter} none="konto spoza budżetu" data-testid="operations-bulk-counter" />}
+            {kind === 'transfer' && <AccountSelect className="w-[170px] py-0" value={counter} onChange={(id) => set({ counter: id })} none="konto spoza budżetu" data-testid="operations-bulk-counter" />}
           </>
         )}
         {action === 'shift' && (
@@ -99,7 +106,7 @@ export function BulkChangeBar({ shown, readOnly }: { shown: readonly Transaction
             value={days}
             min={-366}
             max={366}
-            onChange={(e) => setDays(Math.max(-366, Math.min(366, Math.trunc(Number(e.currentTarget.value) || 0))))}
+            onChange={(e) => set({ days: Math.max(-366, Math.min(366, Math.trunc(Number(e.currentTarget.value) || 0))) })}
             aria-label="Dni (minus – wcześniej)"
             title="Dni: na plus – później, na minus – wcześniej"
             data-testid="operations-bulk-days"

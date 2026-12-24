@@ -23,7 +23,8 @@ export const COLUMN_LABEL: Record<OperationColumn, string> = {
  * take what their badges need, from the note's and the tags' (their whole text in the hint).
  */
 const WIDTH: Record<OperationColumn, string> = {
-  time: '44px',
+  // „Godzina” and the room before „Kontrahent” (its header is wider than the hours).
+  time: '56px',
   counterparty: 'minmax(40px, 1.6fr)',
   category: 'minmax(0, 1.3fr)',
   account: 'minmax(0, 0.9fr)',

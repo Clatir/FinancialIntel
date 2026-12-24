@@ -2,8 +2,9 @@
  * Operacje: the menu under the right button on a row (D105) – the changes of the ticked operations beside the bar's: the
  * category, who finances, the account, the kind, the date (a month's calendar or a shift by days), the tags, plan /
  * impulse, a correction explained, the cargo, the goal, the loan, delete. What each item is and which are marked or off
- * comes from `operationsMenuModel.ts`; a change goes through the same preview and the same „Cofnij” as the bar's. Desktop
- * only – the phone has no right button (the bar stays).
+ * comes from `operationsMenuModel.ts`; a change goes through the same preview and the same „Cofnij” as the bar's – of one
+ * operation its day, account and deletion at once (P5). „Pokaż tylko: …” narrows the list to the operation's category or
+ * shop (O4). Desktop only – the phone has no right button (the bar stays).
  */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -24,6 +25,7 @@ import { previewBulk } from './bulkPreview'
 import { bulkApplies } from './bulkModel'
 import {
   buildMenu,
+  commandOf,
   hoverItem,
   initialMouse,
   initialNav,
@@ -46,7 +48,9 @@ import {
 } from './operationsMenuModel'
 import { useAccounts, useCategories } from './pickers'
 import { pruneDue, tickedIn, type PruneArm } from './rangeSelect'
-import { applyBulk, bulkPlan, bulkTargets, categorizeTicked, financeTicked, pruneTickedTo, useOperationsUi } from './state'
+import { showOnlyOf } from './showOnly'
+import { applyBulk, bulkPlan, bulkTargets, categorizeTicked, changeOne, financeTicked, pruneTickedTo, showFilter, useOperationsUi } from './state'
+import { operationLabel } from './OperationEditor'
 
 // ------------------------------------------------------------------ the store: where the menu stands
 
@@ -103,6 +107,7 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
   const containers = useRecordList('containers')
   const loans = useRecordList('loans')
   const fleet = useFleet()
+  const aliases = useData((s) => s.fi?.settings.import.aliases)
   // What the menu changes: the ticked rows of this very render that the list shows – never a hidden one (D76), also in the
   // frame between a change of the data and the list following it.
   const ids = useMemo(() => tickedIn(order, ticked), [order, ticked])
@@ -137,9 +142,11 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
       tags,
       containers,
       goals: fleet?.goals ?? [],
-      loans
+      loans,
+      // Of an operation written by a newer version too: it changes nothing.
+      show: ids.length === 1 && transactions[ids[0]!] ? showOnlyOf(transactions[ids[0]!]!.record, cats, aliases) : []
     }
-  }, [transactions, ids, cats, accounts, members, tags, containers, loans, fleet, folderLocked, lockedReason])
+  }, [transactions, ids, cats, accounts, members, tags, containers, loans, fleet, folderLocked, lockedReason, aliases])
   const baseRoot = useMemo(() => buildMenu(input), [input])
   const root = useMemo(() => (categoryQuery ? withCategoryQuery(baseRoot, input.categories, categoryQuery) : baseRoot), [baseRoot, input.categories, categoryQuery])
 
@@ -172,6 +179,14 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
     } else if (c.type === 'finance') {
       closeOperationsMenu()
       financeTicked(ids, { memberId: c.memberId, gift: c.gift }, c.label)
+    } else if (c.type === 'show') {
+      closeOperationsMenu()
+      showFilter(c.only.filter)
+    } else if (c.type === 'one') {
+      closeOperationsMenu()
+      const t = useData.getState().records.transactions[ids[0]!]?.record
+      // A change that does not fit it: the preview says why.
+      if (t && !changeOne(t.id, c.change, c.what, operationLabel(t))) previewBulk(ids, c.change, c.what)
     } else if (c.type === 'preview') {
       closeOperationsMenu()
       previewBulk(ids, c.change, c.what)
@@ -274,8 +289,8 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
   const render = (items: MenuNode[], depth: number): ReactNode =>
     items.map((node) => {
       if (node.type === 'sep') return <div key={node.id} className="my-1 border-t border-line" role="separator" />
-      if (node.type === 'calendar') return <MenuCalendar key={node.id} node={node} month={month} setMonth={setMonth} onPick={(date) => void run(dayLeaf(date))} />
-      if (node.type === 'shift') return <MenuShift key={node.id} node={node} onApply={(days) => void run(shiftLeaf(days))} />
+      if (node.type === 'calendar') return <MenuCalendar key={node.id} node={node} month={month} setMonth={setMonth} onPick={(date) => void run(dayLeaf(date, count))} />
+      if (node.type === 'shift') return <MenuShift key={node.id} node={node} one={count === 1} onApply={(days) => void run(shiftLeaf(days, count))} />
       if (node.type === 'newtag') return <MenuNewTag key={node.id} node={node} records={input.records} docked={input.docked} onAdd={(tag) => void run(tagLeaf(tag))} />
       if (node.type === 'search') {
         // Enter takes the first category the fragment leaves (the field's own Enter – the keys of the menu skip a field).
@@ -344,13 +359,13 @@ function MenuBody({ at, order }: { at: MenuAt; order: readonly string[] }) {
   )
 }
 
-const dayLeaf = (date: string): MenuLeaf => {
+const dayLeaf = (date: string, count: number): MenuLeaf => {
   const change = { kind: 'day', date } as const
-  return { type: 'leaf', id: 'date-day', label: '', command: { type: 'preview', change, what: whatOf(change) } }
+  return { type: 'leaf', id: 'date-day', label: '', command: commandOf(change, whatOf(change), count) }
 }
-const shiftLeaf = (days: number): MenuLeaf => {
+const shiftLeaf = (days: number, count: number): MenuLeaf => {
   const change = { kind: 'shift', days } as const
-  return { type: 'leaf', id: 'date-shift-apply', label: '', command: { type: 'preview', change, what: whatOf(change) } }
+  return { type: 'leaf', id: 'date-shift-apply', label: '', command: commandOf(change, whatOf(change), count) }
 }
 const tagLeaf = (tag: string): MenuLeaf => ({ type: 'leaf', id: 'tags-new', label: tag, keepOpen: true, command: { type: 'apply', change: { kind: 'tag', tag, on: true }, what: `#${tag}` } })
 
@@ -473,7 +488,7 @@ function MenuCalendar({ node, month, setMonth, onPick }: { node: Extract<MenuWid
   )
 }
 
-function MenuShift({ node, onApply }: { node: Extract<MenuWidget, { type: 'shift' }>; onApply: (days: number) => void }) {
+function MenuShift({ node, one, onApply }: { node: Extract<MenuWidget, { type: 'shift' }>; one: boolean; onApply: (days: number) => void }) {
   const [days, setDays] = useState(1)
   return (
     <div className="flex items-center gap-1.5 border-t border-line px-2 pt-1.5 pb-1 text-[12px]" data-menu-item={node.id}>
@@ -498,7 +513,7 @@ function MenuShift({ node, onApply }: { node: Extract<MenuWidget, { type: 'shift
       />
       <span className="text-muted">{plural(Math.abs(days), 'dzień', 'dni', 'dni')}</span>
       <button type="button" className="btn ml-auto" disabled={!days} title={days ? undefined : 'Podaj liczbę dni inną niż 0.'} onClick={() => onApply(days)} data-testid="operations-menu-date-shift-apply">
-        Podgląd…
+        {one ? 'Przesuń' : 'Podgląd…'}
       </button>
     </div>
   )

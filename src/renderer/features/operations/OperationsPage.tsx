@@ -1,12 +1,14 @@
-import { useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { defaultKeyExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { addMonths, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { notesOf } from '@shared/calc/operations'
 import { tagsText } from '@shared/calc/tags'
 import { useMarkFlags } from '../sensors/state'
-import { MARK_LABEL, OPERATION_MARKS, amountTone, asideOfOperations, inPeriod, isUncategorized, marksOf, matchesFilter, needsLog, noteLineOf, sortOperations, sumOperations, type MarkFlags, type OperationMark, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
+import { MARK_LABEL, OPERATION_MARKS, amountTone, asideOfOperations, isUncategorized, marksOf, matchesFilter, needsLog, noteLineOf, noNarrowing, sortOperations, sumOperations, type MarkFlags, type OperationMark, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
 import { useDuplicateCount } from '../import/DuplicatesPanel'
-import { BulkChangeBar, BulkPreviewHost } from './BulkChange'
+import { budgetStartOf } from '@shared/calc/fleet'
+import { BulkBar } from './BulkBar'
+import { BulkPreviewHost } from './BulkChange'
 import { OperationsMenu, openOperationsMenu } from './OperationsMenu'
 import { tickedIn } from './rangeSelect'
 import { previewBulk } from './bulkPreview'
@@ -15,8 +17,6 @@ import { sameShopOffer } from './sameShop'
 import { CompactContext } from '../../components/compact'
 import { ColumnsMenu, ExportVisible, FILTER_BUTTON, MoreFilters, SortHeader, ViewsBar, viewable } from './ListTools'
 import { columnsTemplate, useOperationColumns, type OperationColumn } from './columns'
-import { keywordOfSearch } from '../import/rules'
-import { REMEMBER_NOTE } from '../import/notes'
 import { TX_KIND_LABEL, TX_KINDS, type Transaction, type TxKind } from '@shared/schema'
 import { canWrite, discardDraft, listOf, useData, useFolderLocked } from '../../store/data'
 import { useFleet, useMinute } from '../../store/fleet'
@@ -31,22 +31,22 @@ import { Popover } from '../../components/Popover'
 import { Badge, Kbd, cx } from '../../components/ui'
 import { WEEKDAY_PL, periodLabel, plDate, plural } from '../../lib/format'
 import { AMOUNT_TONE_CLASS } from '../../lib/amountTone'
-import { OperationEditor } from './OperationEditor'
+import { useEchoGuard } from '../../lib/afterClose'
+import { OperationEditor, operationLabel } from './OperationEditor'
+import { CompleteSwitch } from './CompleteSwitch'
+import { CategoryButton, DETAILS_KEY, QUEUE_GRID, QueueRow } from './QueueRow'
+import { focusRow, rowEvents } from './rowEvents'
+import { RowTick } from './RowTick'
+import { chooseCategory, countWaiting, earlierPeriod, isQueue, keepShown, leaveQueue, refreshHints, rowHints, setQueueCursor, shownIn, takesHint, useQueueCursor } from './queue'
 import { operationRowText } from './rowText'
-import { CategoryField, useAccounts, useCategories } from './pickers'
-import { anchorTick, categorizeTicked, clearTicked, clickTickRow, extendTickFromCursor, financeTicked, followCurrentMonth, resetFilter, selectOperation, setFilter, showStoredFilter, tickAllVisible, tickOnly, tickOperations, tickRow, useOperationsUi } from './state'
+import { useAccounts, useCategories } from './pickers'
+import { clearTicked, extendTickFromCursor, followCurrentMonth, removeOperation, resetFilter, selectOperation, setFilter, showFilter, showStoredFilter, tickAllVisible, tickOnly, tickOperations, useOperationsUi } from './state'
 import { useMembers } from '../household/actions'
 import { useRecordList } from '../../store/records'
 import { useUnusual } from '../../store/shops'
-import { SHARE_MODES } from '@shared/schema'
-import { shareComplete, startShare } from '@shared/calc/share'
-import { ShareEditor, shareNames } from '../household/ShareEditor'
-import { financeLabel } from '../household/financeWords'
 import { EveningReport } from '../evening/EveningReport'
 import { openDocking, useDeliveries } from '../dock/state'
 
-/** The details pane can be hidden like a panel: the list takes its width. */
-const DETAILS_KEY = 'operations:Szczegóły'
 /**
  * Below 1200 px the details lie over the list as a sliding panel, the list keeps the page's width (the amount never cut).
  * The classes of the panel say the same: Tailwind's `max-[1200px]:` is `width < 1200px`, `min-[1200px]:` is the rest – no
@@ -54,67 +54,15 @@ const DETAILS_KEY = 'operations:Szczegóły'
  */
 const NARROW_QUERY = '(width < 1200px)'
 const ROW = 45
-
-/** The key of Shift+F10 – spelled out so that the UI-text scanner does not take it for a feature code. */
-const MENU_FUNCTION_KEY = ['F', '10'].join('')
-
-/** The row of an operation takes the focus (it may not be drawn yet while the list scrolls to it). */
-function focusRow(id: string): void {
-  let tries = 0
-  const look = () => {
-    const el = document.querySelector<HTMLElement>(`[data-testid="operation-row"][data-key="${id}"]`)
-    if (el) el.focus({ preventScroll: true })
-    else if (++tries < 8) requestAnimationFrame(look)
-  }
-  look()
-}
-
-/** The editor's category takes the focus once the editor is drawn (the row's „Wybierz kategorię”). */
-function focusCategory(): void {
-  let tries = 0
-  const look = () => {
-    const el = document.querySelector<HTMLElement>('[data-testid="operation-category"]')
-    if (el) el.focus()
-    else if (++tries < 12) requestAnimationFrame(look)
-  }
-  requestAnimationFrame(look)
-}
-
-/** The editor's amount takes the focus once the editor is drawn (it may have been hidden until now – UX-77). */
-function focusAmount(): void {
-  let tries = 0
-  const look = () => {
-    const el = document.querySelector<HTMLInputElement>('[data-testid="operation-amount"]')
-    if (el) el.focus()
-    else if (++tries < 12) requestAnimationFrame(look)
-  }
-  requestAnimationFrame(look)
-}
-
-/**
- * The keys of a row in focus (UX-71): Enter – the editor's amount, Delete – the delete of the menu (its preview, then
- * „Cofnij”), Shift+F10 / the menu key – the menu under the right button. The arrows are the list's (`OperationsPage`).
- */
-function rowKey(e: ReactKeyboardEvent<HTMLDivElement>, id: string, getOrder: () => readonly string[]): void {
-  // Keys of a control inside the row (its tick) stay that control's.
-  if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    selectOperation(id)
-    focusAmount()
-  } else if (e.key === 'Delete' && !e.shiftKey) {
-    e.preventDefault()
-    if (!canWrite()) return
-    tickOnly(id)
-    previewBulk(tickedIn(getOrder(), useOperationsUi.getState().ticked), { kind: 'delete' }, '')
-  } else if (e.key === 'ContextMenu' || (e.key === MENU_FUNCTION_KEY && e.shiftKey)) {
-    e.preventDefault()
-    const r = e.currentTarget.getBoundingClientRect()
-    openOperationsMenu(id, r.left + 48, r.bottom, { byKey: true })
-  }
-}
+/** A row of „Do uzupełnienia” (W4) – measured: narrow, its categories go under the name. */
+const QUEUE_ROW = 52
+/** The guesses of „Wszystkie” are counted anew this long after the last change (0,1 s at 150 tys. operacji). */
+const GUESSES_AFTER_MS = 1500
 
 const TONE_CLASS = AMOUNT_TONE_CLASS
+
+/** Is the row of the virtual list on the screen (not only drawn beyond its edge)? */
+const inSight = (v: { start: number; end: number }, el: HTMLElement | null): boolean => !!el && v.end > el.scrollTop && v.start < el.scrollTop + el.clientHeight
 
 /**
  * The period of the list as a menu (6a): the month's moves ‹ › are the page bar's (`PageBar` – while the period is a month);
@@ -259,7 +207,7 @@ interface Columns {
   shown: (c: OperationColumn) => boolean
 }
 
-function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock }: { t: Transaction; selected: boolean; tabbable: boolean; top: number; view: string | null; flags: MarkFlags; columns: Columns; getOrder: () => readonly string[]; dock: string | null }) {
+function Row({ t, selected, tabbable, top, view, filter, flags, columns, getOrder, dock }: { t: Transaction; selected: boolean; tabbable: boolean; top: number; view: string | null; filter: OperationsFilter; flags: MarkFlags; columns: Columns; getOrder: () => readonly string[]; dock: string | null }) {
   const cats = useCategories()
   const accounts = useAccounts()
   const orders = useData((s) => s.fi?.settings.orders)
@@ -293,54 +241,14 @@ function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock 
       data-ticked={ticked ? '1' : undefined}
       // One row takes the Tab stop (the selected one, else the first): the keys work on the row in focus (UX-71).
       tabIndex={tabbable ? 0 : -1}
-      onKeyDown={draft ? undefined : (e) => rowKey(e, t.id, getOrder)}
-      // Shift+click must not select text (D105).
-      onMouseDown={(e) => {
-        if (e.shiftKey) e.preventDefault()
-      }}
-      onContextMenu={
-        compact || draft
-          ? undefined
-          : (e) => {
-              e.preventDefault()
-              openOperationsMenu(t.id, e.clientX, e.clientY)
-            }
-      }
-      onClick={(e) => {
-        // Ctrl / Shift: the ticked set only, the cursor and the editor stay (D105); a new entry is no operation yet.
-        if (!draft && (e.ctrlKey || e.metaKey || e.shiftKey)) {
-          if (e.shiftKey) e.preventDefault()
-          clickTickRow(getOrder(), t.id, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey })
-          return
-        }
-        selectOperation(t.id)
-        if (!draft) anchorTick(t.id)
-      }}
+      {...rowEvents(t, { draft, menu: !compact, getOrder })}
       className={cx(
         'absolute left-0 grid w-full items-center gap-x-2 border-b border-line px-3 text-[14px]',
         selected ? 'bg-selected' : ticked ? 'bg-tint hover:bg-hover' : 'hover:bg-hover'
       )}
       style={{ top, height: ROW, gridTemplateColumns: columns.template }}
     >
-      <input
-        type="checkbox"
-        checked={ticked}
-        disabled={draft}
-        tabIndex={-1}
-        onClick={(e) => {
-          e.stopPropagation()
-          // Shift / Ctrl on the box: exactly what it does on the row – a range from the anchor, one row toggled (D105).
-          // The box is controlled by `ticked`: the browser's own toggle is put back to it, `onChange` leaves these clicks alone.
-          if (e.shiftKey || e.ctrlKey || e.metaKey) clickTickRow(getOrder(), t.id, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey })
-        }}
-        onChange={(e) => {
-          const mods = e.nativeEvent as MouseEvent
-          if (mods.shiftKey || mods.ctrlKey || mods.metaKey) return
-          tickRow(t.id, e.currentTarget.checked)
-        }}
-        aria-label="Zaznacz operację"
-        data-testid="operation-tick"
-      />
+      <RowTick id={t.id} draft={draft} getOrder={getOrder} />
       <span className={cx('num truncate', draft && !draftIn ? 'text-accent' : 'text-fg')} title={draft && !draftIn ? 'nowa operacja' : undefined}>
         {t.date.slice(8, 10)}.{t.date.slice(5, 7)} <span className="text-[13px] text-muted">{WEEKDAY_PL[weekdayOf(t.date)]}</span>
       </span>
@@ -368,19 +276,7 @@ function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock 
               Podziel wpływ
             </button>
           ) : needsCategory ? (
-            <button
-              type="button"
-              className="btn h-7 font-semibold text-accent"
-              onClick={(e) => {
-                e.stopPropagation()
-                selectOperation(t.id)
-                focusCategory()
-              }}
-              title="Otwórz szczegóły i wybierz kategorię"
-              data-testid="operation-row-categorize"
-            >
-              Wybierz kategorię
-            </button>
+            <CategoryButton t={t} name={name} filter={filter} />
           ) : (
             categoryShown
           )}
@@ -485,120 +381,6 @@ function TickAll({ rows }: { rows: readonly Transaction[] }) {
   )
 }
 
-/**
- * The ticked operations' changes (D76, F11): one category (remembered for the import if the user wants), who finances
- * them, the account, kind or date with a preview of the effect – also the phone's (T311).
- */
-export function BulkBar({ visible }: { visible: readonly Transaction[] }) {
-  const ticked = useOperationsUi((s) => s.ticked)
-  const query = useOperationsUi((s) => s.filter.query)
-  const cats = useCategories()
-  const members = useMembers()
-  const [categoryId, setCategoryId] = useState<string | null>(null)
-  const [remember, setRemember] = useState<'none' | 'brands' | 'keyword'>('none')
-  const [financer, setFinancer] = useState<string>('')
-  const [share, setShare] = useState<ReturnType<typeof startShare> | null>(null)
-  const firstMember = members.find((m) => !m.archived)
-  // Only what the list shows: an operation that left it (edited, deleted, changed elsewhere) is not changed.
-  const shown = visible.filter((t) => ticked[t.id])
-  const readOnly = useFolderLocked()
-  const n = shown.length
-  if (!n) return null
-  const sum = shown.reduce((s, t) => s + t.amount, 0)
-  const keyword = keywordOfSearch(query)
-  const mode = remember === 'keyword' && !keyword ? 'none' : remember
-  // A read-only folder: the bulk changes off (N2) – ticking, un-ticking and the sum stay.
-  return (
-    <>
-    <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-accent/50 bg-tint px-4 py-2 text-[13px]" data-testid="operations-bulk">
-      <span className="text-fg-strong" data-testid="operations-bulk-count">
-        Zaznaczone: {n} {plural(n, 'operacja', 'operacje', 'operacji')} · <span className="num">{signedPln(sum)} zł</span>
-      </span>
-      <fieldset disabled={readOnly} className="contents">
-        <span className="text-muted">kategoria</span>
-        <CategoryField className="min-w-[190px]" value={categoryId} onChange={setCategoryId} emptyLabel="— wybierz kategorię —" data-testid="operations-bulk-category" />
-        <select className="input w-[250px]" value={mode} onChange={(e) => setRemember(e.currentTarget.value as typeof remember)} aria-label="Zapamiętaj dla importu" data-testid="operations-bulk-remember">
-          <option value="none">bez zapamiętania</option>
-          <option value="brands">zapamiętaj dla ich marek (import)</option>
-          {keyword && <option value="keyword">zapamiętaj „{keyword}” jako słowo kluczowe</option>}
-        </select>
-        <button
-          type="button"
-          className="btn btn-accent"
-          disabled={!categoryId}
-          onClick={() => categoryId && categorizeTicked(shown.map((t) => t.id), categoryId, mode, cats.label(categoryId))}
-          data-testid="operations-bulk-apply"
-        >
-          Ustaw
-        </button>
-        {/* Who finances them (D80 g): a household member, their gift, several people (D83) or me again. */}
-        <select
-          className="input w-[200px]"
-          value={financer}
-          onChange={(e) => {
-            const v = e.currentTarget.value
-            setFinancer(v)
-            setShare(v === 'share' && firstMember ? (share ?? startShare(firstMember.id)) : null)
-          }}
-          aria-label="Kto finansuje zaznaczone"
-          data-testid="operations-bulk-financer"
-        >
-          <option value="">— finansuje… —</option>
-          <option value="-">ja (mój wydatek)</option>
-          {members
-            .filter((m) => !m.archived)
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                kupione dla: {m.name} (odda)
-              </option>
-            ))}
-          {members
-            .filter((m) => !m.archived)
-            .map((m) => (
-              <option key={`gift:${m.id}`} value={`gift:${m.id}`}>
-                prezent dla: {m.name}
-              </option>
-            ))}
-          {firstMember && <option value="share">wspólnie…</option>}
-        </select>
-        {financer === 'share' && share && <ShareEditor share={share} total={null} members={members} onChange={setShare} modes={SHARE_MODES.filter((m) => m !== 'amounts')} testId="operations-bulk-share" />}
-        <button
-          type="button"
-          className="btn"
-          // Percents of the people not summing to 100 % (D83): never applied as typed – the quick entry refuses them too.
-          disabled={!financer || (financer === 'share' && (!share || !shareComplete(share, null)))}
-          onClick={() => {
-            if (financer === 'share') {
-              if (share) financeTicked(shown.map((t) => t.id), { share }, `Wspólnie: ${shareNames(share, members)}`)
-            } else {
-              const gift = financer.startsWith('gift:')
-              const id = financer === '-' ? null : gift ? financer.slice('gift:'.length) : financer
-              const name = members.find((m) => m.id === id)?.name ?? 'domownik'
-              financeTicked(shown.map((t) => t.id), { memberId: id, gift }, id ? financeLabel(gift, name) : 'Mój wydatek')
-            }
-            setFinancer('')
-            setShare(null)
-          }}
-          data-testid="operations-bulk-finance"
-        >
-          Ustaw finansującego
-        </button>
-      </fieldset>
-      {/* UX-62: the same sentence as „zapamiętaj” in Import says what the remembered choice is. */}
-      {mode !== 'none' && (
-        <span className="basis-full text-[12px] text-muted" data-testid="operations-bulk-remember-note">
-          {REMEMBER_NOTE}
-        </span>
-      )}
-      <BulkChangeBar shown={shown} readOnly={readOnly} />
-      <button type="button" className="btn btn-ghost" onClick={clearTicked} data-testid="operations-bulk-clear">
-        Odznacz
-      </button>
-    </div>
-    </>
-  )
-}
-
 /** A figure over the list (6a): its name in 13 px, the value 16 px / 600 under it. */
 function Figure({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
   return (
@@ -618,7 +400,9 @@ export function OperationsPage() {
   const shown = useOperationsUi((s) => s.shown)
   // A new month in Warsaw moves the list's current month on (B81 – the app lives in the tray for weeks).
   const minute = useMinute()
+  const today = warsawNow(new Date(minute)).date
   useEffect(() => followCurrentMonth(warsawNow(new Date(minute)).month), [minute])
+  const locked = useFolderLocked()
   const cats = useCategories()
   const accounts = useAccounts()
   const fleet = useFleet()
@@ -634,34 +418,54 @@ export function OperationsPage() {
   // The marks „nietypowa” and „czeka na zwrot” (F31, F34).
   const flags = useMarkFlags()
   const keptId = useOperationsUi((s) => s.keptId)
+  // „Do uzupełnienia” (W4): its own rows; the ones it has shown stay once they have a category.
+  const queue = isQueue(deferred)
   const rows = useMemo(() => {
     if (!fi) return []
+    const kept = queue ? shownIn(deferred) : null
     const ctx = { categories: cats, accounts, orders: fi.settings.orders, aliases: fi.settings.import.aliases, flags }
     // A new entry being written always shows, whatever the filters – and once written while the filter stays (AP-34:
     // Ctrl+N keeps the search); the list in the order chosen (F18).
     return sortOperations(
-      all.filter((t) => drafts[t.id] || t.id === keptId || matchesFilter(t, deferred, ctx)),
+      all.filter((t) => drafts[t.id] || t.id === keptId || kept?.has(t.id) || matchesFilter(t, deferred, ctx)),
       deferred.sort
     )
-  }, [all, deferred, cats, accounts, fi, drafts, flags, keptId])
+  }, [all, deferred, queue, cats, accounts, fi, drafts, flags, keptId])
+  useLayoutEffect(() => {
+    if (queue) keepShown(deferred, rows.filter((t) => !drafts[t.id]).map((t) => t.id))
+  }, [queue, deferred, rows, drafts])
+  useEffect(() => leaveQueue, [])
+  // The settled rows are in sight only: the figures, the export and „zaznacz wszystkie” take the ones still waiting.
+  const waiting = useMemo(() => (queue ? rows.filter((t) => drafts[t.id] || isUncategorized(t)) : rows), [queue, rows, drafts])
   // The rows a range is taken in (D105): as shown, a new entry left out; read at click time, so a row needs no new props.
   const order = useMemo(() => rows.filter((t) => !drafts[t.id]).map((t) => t.id), [rows, drafts])
   const orderRef = useRef(order)
   orderRef.current = order
   const getOrder = useCallback(() => orderRef.current, [])
-  const sums = useMemo(() => sumOperations(rows), [rows])
+  const flow = useMemo(() => (waiting === rows ? order : waiting.filter((t) => !drafts[t.id]).map((t) => t.id)), [waiting, rows, order, drafts])
+  const sums = useMemo(() => sumOperations(waiting), [waiting])
   // „Do uzupełnienia” (6a): the expenses of the period without a category (the same meaning as the mark and the filter
   // „bez kategorii”, N50) – whatever the other filters say; and the inflows of the trading account waiting for their split.
+  // „wcześniej” (O4) – the months before the list's one, from the budget's start.
   const period = deferred.period
-  const toComplete = useMemo(() => all.filter((t) => !drafts[t.id] && inPeriod(t.date, period) && isUncategorized(t)).length, [all, drafts, period])
+  const balanceRecords = useRecordList('balances')
+  const start = useMemo(() => (fi ? budgetStartOf(fi.settings, balanceRecords) : null), [fi, balanceRecords])
+  const { now: toComplete, earlier } = useMemo(() => countWaiting(all, drafts, period, start), [all, drafts, period, start])
   const deliveries = useDeliveries()
   const docks = useMemo(() => new Map(deliveries.flatMap((d) => (d.transaction && (d.state === 'pending' || d.state === 'waiting') ? [[d.transaction.id, d.key] as const] : []))), [deliveries])
   const view = deferred.accounts.length === 1 ? deferred.accounts[0]! : null
-  const aside = useMemo(() => asideOfOperations(rows, view), [rows, view])
-  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW, overscan: 20 })
-  const selectedIndex = rows.findIndex((t) => t.id === selectedId)
+  const aside = useMemo(() => asideOfOperations(waiting, view), [waiting, view])
+  const queueKey = useCallback((i: number) => rows[i]?.id ?? i, [rows])
+  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => (queue ? QUEUE_ROW : ROW), overscan: 20, getItemKey: queue ? queueKey : defaultKeyExtractor })
   // Without an operation chosen the editor is hidden and the list takes the width (UX-77).
   const hasSelected = !!selectedId && !!records[selectedId]
+  // The row the keys work on: the operation open; in the queue with none open – its own cursor, at first the first to complete.
+  const queueCursor = useQueueCursor((s) => s.id)
+  const cursorId = !queue || hasSelected ? selectedId : queueCursor && order.includes(queueCursor) ? queueCursor : (flow[0] ?? order[0] ?? null)
+  const cursorIndex = rows.findIndex((t) => t.id === cursorId)
+  useEffect(() => {
+    if (queue && selectedId) setQueueCursor(selectedId)
+  }, [queue, selectedId])
   const showDetails = hasSelected && !detailsHidden
 
   // UX-15: in a list of operations without a category the one just given a category leaves it – the cursor goes on to the
@@ -673,7 +477,7 @@ export function OperationsPage() {
     trail.current = { order, selectedId, filter: deferred }
     if (!prev || !selectedId || prev.selectedId !== selectedId || prev.filter !== deferred) return
     // Only a change of the data moves the cursor: not a new filter, not a deleted operation, not a new entry.
-    if (!worksUncategorized(deferred) || !prev.order.includes(selectedId) || order.includes(selectedId)) return
+    if (queue || !worksUncategorized(deferred) || !prev.order.includes(selectedId) || order.includes(selectedId)) return
     const data = useData.getState()
     if (!data.records.transactions[selectedId] || data.drafts[selectedId]) return
     const next = nextAfterLeave(prev.order, selectedId, order)
@@ -685,16 +489,51 @@ export function OperationsPage() {
     // The editor shows the next one already: the shop's others are offered here (T998).
     const same = sameShopOffer(selectedId, cats)
     toast(next ? `Zostało do skategoryzowania: ${order.length}.` : 'Wszystkie operacje z tej listy mają kategorię.', 'info', 3200, same ? { label: same.text, run: same.run } : undefined)
-  }, [order, selectedId, deferred, virtualizer, cats])
+  }, [order, selectedId, deferred, queue, virtualizer, cats])
+
+  // The queue: the row stays, the cursor goes on from the one just settled (or deleted) to the next to complete – and the
+  // open editor with it; after the last one it closes.
+  const queueTrail = useRef<{ flow: readonly string[]; cursorId: string | null; filter: unknown } | null>(null)
+  useEffect(() => {
+    const prev = queueTrail.current
+    queueTrail.current = queue ? { flow, cursorId, filter: deferred } : null
+    const id = prev?.cursorId
+    if (!queue || !id || prev.filter !== deferred || !prev.flow.includes(id) || flow.includes(id)) return
+    // Still on the list, but the cursor has gone elsewhere meanwhile: it stays there.
+    const here = order.includes(id)
+    if (here && cursorId !== id) return
+    const next = nextAfterLeave(prev.flow, id, flow)
+    const active = document.activeElement
+    wantFocus.current = !!active && (active === document.body || !!active.closest('[data-panel="operations:Szczegóły"], [data-testid="operations-list"]'))
+    if (selectedId === id) selectOperation(next)
+    setQueueCursor(next ?? (here ? id : null))
+    const at = next ? rows.findIndex((t) => t.id === next) : -1
+    if (at >= 0) virtualizer.scrollToIndex(at, { align: 'auto' })
+  }, [queue, flow, order, rows, cursorId, selectedId, deferred, virtualizer])
+  const choose = useCallback(
+    (id: string, categoryId: string): boolean => {
+      // Its cursor moves on from the row just settled; with an operation open the cursor is that one's.
+      if (!hasSelected) setQueueCursor(id)
+      return chooseCategory(id, categoryId)
+    },
+    [hasSelected]
+  )
+  // „Wszystkie”: the guesses („sport?”) follow the operations a while after the last change – never while one works.
+  const [, drawGuesses] = useState(0)
+  useEffect(() => {
+    if (queue) return
+    const timer = setTimeout(() => refreshHints(deferred) && drawGuesses((n) => n + 1), GUESSES_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [queue, records, deferred])
 
   // UX-71: the focus follows the cursor when it is on the list (the arrows move the cursor, not the focus).
   useEffect(() => {
-    if (!selectedId) return
+    if (!cursorId) return
     const active = document.activeElement
     if (!wantFocus.current && !(active instanceof HTMLElement && active.closest('[data-testid="operation-row"]'))) return
     wantFocus.current = false
-    focusRow(selectedId)
-  }, [selectedId])
+    focusRow(cursorId)
+  }, [cursorId])
 
   // Leaving the page drops an untouched new entry.
   useEffect(
@@ -718,7 +557,7 @@ export function OperationsPage() {
         // D105: Ctrl+A ticks the rows shown; Esc clears the ticks; Shift+arrows extend them from the cursor.
         if (mod && !e.shiftKey && e.key.toLowerCase() === 'a') {
           e.preventDefault()
-          tickAllVisible(order)
+          tickAllVisible(flow)
           return
         }
         if (e.key === 'Escape' && !mod && !e.shiftKey) {
@@ -735,10 +574,10 @@ export function OperationsPage() {
         }
         if (e.shiftKey && !mod && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
           e.preventDefault()
-          const cursor = extendTickFromCursor(order, e.key === 'ArrowDown' ? 1 : -1)
+          const cursor = extendTickFromCursor(order, e.key === 'ArrowDown' ? 1 : -1, cursorId)
           const at = cursor ? rows.findIndex((t) => t.id === cursor) : -1
           if (cursor && at >= 0) {
-            selectOperation(cursor)
+            goTo(cursor)
             virtualizer.scrollToIndex(at, { align: 'auto' })
           }
           return
@@ -752,37 +591,56 @@ export function OperationsPage() {
       if ((typing && el !== searchRef.current) || e.ctrlKey || e.altKey || e.metaKey) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
-        const next = Math.min(rows.length - 1, Math.max(0, (selectedIndex < 0 ? -1 : selectedIndex) + (e.key === 'ArrowDown' ? 1 : -1)))
+        const next = Math.min(rows.length - 1, Math.max(0, (cursorIndex < 0 ? -1 : cursorIndex) + (e.key === 'ArrowDown' ? 1 : -1)))
         const t = rows[next]
         if (t) {
-          selectOperation(t.id)
+          goTo(t.id)
           virtualizer.scrollToIndex(next, { align: 'auto' })
         }
+        return
+      }
+      // „Do uzupełnienia”: 1, 2, 3 – the likely category of the current row (never under an open menu or list).
+      if (queue && !typing && !e.repeat && !e.shiftKey && ['1', '2', '3'].includes(e.key) && !document.querySelector('[role="menu"], [role="listbox"]')) {
+        const t = rows[cursorIndex]
+        const hint = t && takesHint(t) ? rowHints(t, deferred, cats)[Number(e.key) - 1] : undefined
+        if (!t || !hint) return
+        e.preventDefault()
+        // Off the screen (the list scrolled by the wheel): first seen, then chosen.
+        if (!virtualizer.getVirtualItems().some((v) => v.index === cursorIndex && inSight(v, scrollRef.current))) virtualizer.scrollToIndex(cursorIndex, { align: 'auto' })
+        else choose(t.id, hint.categoryId)
       }
     }
+    // With no operation open the arrows of the queue only move its cursor: the buttons are in the row.
+    const goTo = (id: string) => (queue && !hasSelected ? setQueueCursor(id) : selectOperation(id))
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [rows, order, selectedIndex, virtualizer])
+  }, [rows, order, flow, cursorId, cursorIndex, queue, hasSelected, deferred, cats, choose, virtualizer])
 
+  // The second click of a double click on the bin of the details lands on the list that took their place: not a choice.
+  const echo = useEchoGuard()
   if (!fi) return null
   const active = viewable(filter)
   const balances = fleet?.accounts.filter((a) => accounts.some((x) => x.id === a.id && !x.archived) || a.balance !== 0) ?? []
   const completing = filter.marks.includes('uncategorized')
   const showToComplete = () => setFilter({ marks: completing ? filter.marks : [...filter.marks, 'uncategorized'] })
+  const showEarlier = () => {
+    const before = earlierPeriod(filter.period, start)
+    if (before) showFilter({ period: before, ...noNarrowing(), marks: ['uncategorized'] })
+  }
   const showAll = () => setFilter({ marks: filter.marks.filter((m) => m !== 'uncategorized') })
 
   return (
-    <div className="relative flex h-full min-h-0" data-testid="page-operations">
+    <div className="relative flex h-full min-h-0" data-testid="page-operations" {...echo}>
       {/* From 1200 px the column leaves the details' width free at the right. */}
       <div className={cx('flex min-w-0 flex-1 flex-col', showDetails && 'min-[1200px]:mr-[var(--operations-details)]')} style={{ '--operations-details': `${details.width}px` } as CSSProperties}>
         <EveningReport />
         {/* A short window (1024 × 690, filters in three rows, the bar of the ticked): the column scrolls itself, the list
-            keeps its 200 px – never the whole window under the menu (T777). */}
+            keeps its 260 px – never the whole window under the menu (T777). */}
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 pb-6 max-[1100px]:px-4" data-testid="operations-column">
           {/* Four figures (6a): the list's count, what came in, what went out and what waits for a category. */}
           <div className="grid shrink-0 grid-cols-4 gap-6 max-[900px]:grid-cols-2" data-testid="operations-sums">
             <Figure label="Operacje">
-              <span className="num font-semibold text-fg-strong">{rows.length === all.length ? all.length : `${rows.length} / ${all.length}`}</span>
+              <span className="num font-semibold text-fg-strong">{waiting.length === all.length ? all.length : `${waiting.length} / ${all.length}`}</span>
             </Figure>
             <Figure label="Wpływy" title="Wpływy na konta – razem z oddanymi przez domowników, zwrotami i pożyczkami; to nie przychód (Raporty, panel Przychody)">
               <span className="num font-semibold text-up">{signedPln(sums.inflow)} zł</span>
@@ -817,9 +675,7 @@ export function OperationsPage() {
               <button type="button" aria-pressed={!completing} className={cx('h-7 rounded-md px-3 text-[13px]', !completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg hover:bg-hover')} onClick={showAll} data-testid="operations-show-all">
                 Wszystkie
               </button>
-              <button type="button" aria-pressed={completing} className={cx('h-7 rounded-md px-3 text-[13px]', completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg hover:bg-hover')} onClick={showToComplete} data-testid="operations-show-complete">
-                Do uzupełnienia ({toComplete})
-              </button>
+              <CompleteSwitch on={completing} now={toComplete} earlier={earlier} onShow={showToComplete} onEarlier={showEarlier} />
             </div>
             <PeriodMenu period={filter.period} />
             <div className="relative w-[260px] shrink-0">
@@ -862,8 +718,9 @@ export function OperationsPage() {
               </button>
             )}
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <ExportVisible rows={rows} view={view} />
-              <ColumnsMenu />
+              <ExportVisible rows={waiting} view={view} />
+              {/* The queue has columns of its own. */}
+              {!queue && <ColumnsMenu />}
               <button
                 className={cx('btn w-8 justify-center px-0', !detailsHidden && 'border-accent/60 text-accent')}
                 aria-pressed={!detailsHidden}
@@ -877,16 +734,30 @@ export function OperationsPage() {
             </div>
           </div>
 
-          <ViewsBar filter={filter} active={active} />
-          <BulkBar visible={rows} />
+          {/* In the queue no empty „Widoki: brak” over its rows (W4). */}
+          {(!completing || !!fi.settings.operationViews.length) && <ViewsBar filter={filter} active={active} />}
           <OperationsMenu order={order} />
           {/* The one preview of the screen: the bar's, the menu's and the editor's title rule (T535 – nothing ticked) open it. */}
           <BulkPreviewHost />
           {/* The list's area: below 1200 px the details lie over it, never over the figures and the filters (D149). With the
               details open it keeps a height the editor can be worked in – in a short window the column scrolls further. */}
-          <div className={cx('flex min-h-[200px] min-w-0 flex-1 flex-col max-[1200px]:relative', showDetails && 'max-[1200px]:min-h-[440px]')} data-testid="operations-area">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel">
-            <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line bg-panel px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
+          <div className={cx('flex min-h-[260px] min-w-0 flex-1 flex-col max-[1200px]:relative', showDetails && 'max-[1200px]:min-h-[440px]')} data-testid="operations-area">
+          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-line bg-panel">
+            {queue ? (
+              <div className="shrink-0 rounded-t-lg border-b border-line">
+                <div className={cx('h-9 overflow-hidden text-[13px] text-muted', QUEUE_GRID)} data-testid="operations-header">
+                  <TickAll rows={waiting} />
+                  <SortHeader sort={filter.sort} by="date">
+                    Operacja
+                  </SortHeader>
+                  <span className="min-w-0 truncate @max-[756px]:hidden">Kategoria</span>
+                  <SortHeader sort={filter.sort} by="amount" className="justify-end">
+                    Kwota, zł
+                  </SortHeader>
+                </div>
+              </div>
+            ) : (
+            <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
               <TickAll rows={rows} />
               <SortHeader sort={filter.sort} by="date">
                 Data
@@ -906,6 +777,7 @@ export function OperationsPage() {
                 Kwota, zł
               </SortHeader>
             </div>
+            )}
             <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="operations-list">
               {rows.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
@@ -918,7 +790,7 @@ export function OperationsPage() {
                     </>
                   ) : (
                     <>
-                      <span>Brak operacji dla wybranych filtrów.</span>
+                      <span>{queue ? 'Tu nie ma nic do uzupełnienia.' : 'Brak operacji dla wybranych filtrów.'}</span>
                       <EmptyChoices filter={filter} />
                     </>
                   )}
@@ -927,12 +799,20 @@ export function OperationsPage() {
                 <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
                   {virtualizer.getVirtualItems().map((v) => {
                     const t = rows[v.index] as Transaction
-                    return <Row key={t.id} t={t} top={v.start} selected={t.id === selectedId} tabbable={selectedIndex >= 0 ? t.id === selectedId : v.index === 0} view={deferred.accounts.length === 1 ? deferred.accounts[0]! : null} flags={flags} columns={columns} getOrder={getOrder} dock={docks.get(t.id) ?? null} />
+                    // One Tab stop in the list: the current row, else the first.
+                    const tabbable = cursorIndex >= 0 ? t.id === cursorId : v.index === 0
+                    if (queue && !drafts[t.id])
+                      return <QueueRow key={t.id} t={t} index={v.index} top={v.start} measure={virtualizer.measureElement} current={t.id === cursorId} tabbable={tabbable} view={view} today={today} filter={deferred} onChoose={choose} getOrder={getOrder} />
+                    return <Row key={t.id} t={t} top={v.start} selected={t.id === selectedId} tabbable={tabbable} view={view} filter={deferred} flags={flags} columns={columns} getOrder={getOrder} dock={docks.get(t.id) ?? null} />
                   })}
                 </div>
               )}
             </div>
+            <BulkBar visible={rows} />
             <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-line px-4 py-2 text-[13px] text-muted" data-testid="operations-foot">
+              {queue && rows.length > 0 && (
+                <span data-testid="operations-queue-hint">{!flow.length ? 'Wszystkie operacje z tej listy mają kategorię.' : locked ? null : 'Klawisz 1, 2 albo 3 wybiera kategorię podświetlonej operacji'}</span>
+              )}
               {aside.count > 0 && (
                 <span
                   title={`${aside.corrections ? 'Przelewy własne i korekty' : 'Przelewy własne'} (${aside.count}) nie liczą się do Wpływów ani Wydatków – w eksporcie są, więc suma kwot pliku = Wpływy − Wydatki ${aside.amount < 0 ? '−' : '+'} ${plnText(Math.abs(aside.amount))} zł`}

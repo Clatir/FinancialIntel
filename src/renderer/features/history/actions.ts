@@ -20,6 +20,13 @@ export async function restoreVersion(kind: HistoryKind, id: string, file: string
   }
 }
 
+/**
+ * How long the „Cofnij” of a deletion stays: longer on the phone, which has no „Usunięte wpisy” to bring it back from
+ * later (P5, T1042).
+ */
+const undoMs = (ms: number): number => (typeof document !== 'undefined' && document.documentElement.dataset.phone !== undefined ? Math.max(ms, PHONE_UNDO_MS) : ms)
+export const PHONE_UNDO_MS = 12000
+
 /** Delete a record with "Cofnij" in the toast: the undo restores the version kept by the deletion, like "Usunięte wpisy". */
 export async function deleteWithUndo(collection: Collection, id: string, label: string, text: string, beforeUndo?: () => boolean, afterUndo?: () => Promise<void>): Promise<boolean> {
   try {
@@ -28,15 +35,15 @@ export async function deleteWithUndo(collection: Collection, id: string, label: 
     toast(errorMessage(e), 'error', 8000)
     return false
   }
-  toast(text, 'success', 8000, {
+  toast(text, 'success', undoMs(8000), {
     label: 'Cofnij',
     run: () =>
       void (async () => {
         if (beforeUndo && !beforeUndo()) return
         const last = deletionKept(await api.historyList(collection, id))
         if (!last) return toast('Tej wersji nie ma już w historii.', 'error')
-        await restoreVersion(collection, id, last.file, label)
-        // What went with it (an operation's dockings – B15).
+        if (!(await restoreVersion(collection, id, last.file, label))) return
+        // What went with it (an operation's dockings – B15) – never without it (T642).
         await afterUndo?.()
       })()
   })
@@ -86,7 +93,7 @@ export interface UndoWith {
 export async function deleteManyWithUndo(collection: Collection, ids: readonly string[], label: string, text: (n: number) => string, onUndo?: () => UndoWith | void): Promise<string[]> {
   const { deleted, error } = await deleteRecords(collection, ids)
   if (deleted.length)
-    toast(text(deleted.length), 'success', 10000, {
+    toast(text(deleted.length), 'success', undoMs(10000), {
       label: 'Cofnij',
       run: () =>
         void (async () => {

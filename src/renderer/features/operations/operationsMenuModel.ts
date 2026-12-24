@@ -11,13 +11,25 @@ import { TX_KIND_LABEL, TX_KINDS, type Transaction } from '@shared/schema'
 import { bulkProbe, type BulkChange, type OpState } from './bulkModel'
 import { financeLabel } from '../household/financeWords'
 import { filterChoices } from './pick'
+import type { ShowOnly } from './showOnly'
 
-/** What an item does when chosen: the old actions of the bar, a change with its preview, a change at once. */
+/**
+ * What an item does when chosen: the old actions of the bar, a change with its preview, a change at once; `one` – a change of
+ * the one operation the menu stands on, at once with „Cofnij” (P5); `show` – the list narrowed to what the operation is.
+ */
 export type MenuCommand =
   | { type: 'category'; categoryId: string; label: string }
   | { type: 'finance'; memberId: string | null; gift: boolean; label: string }
   | { type: 'preview'; change: BulkChange; what: string }
   | { type: 'apply'; change: BulkChange; what: string }
+  | { type: 'one'; change: BulkChange; what: string }
+  | { type: 'show'; only: ShowOnly }
+
+/** The changes made at once when the menu stands on one operation (P5, T1042); its kind keeps the preview. */
+const ONE_AT_ONCE: ReadonlySet<BulkChange['kind']> = new Set(['delete', 'account', 'day', 'shift'])
+
+/** The change of the menu's operations: of one – at once, of more – with the preview of its effect. */
+export const commandOf = (change: BulkChange, what: string, count: number): MenuCommand => ({ type: count === 1 && ONE_AT_ONCE.has(change.kind) ? 'one' : 'preview', change, what })
 
 export interface MenuLeaf {
   type: 'leaf'
@@ -75,6 +87,8 @@ export interface MenuInput {
   containers: ReadonlyArray<{ id: string; name: string; archived: boolean; cycleMonths: number }>
   goals: ReadonlyArray<{ id: string; name: string; takes: boolean; amount: number; priority: number }>
   loans: ReadonlyArray<{ id: string; name: string; direction: 'given' | 'taken' }>
+  /** „Pokaż tylko: Jedzenie”, „Pokaż tylko: Lidl” of the one operation (O4); more ticked – none. */
+  show?: readonly ShowOnly[]
 }
 
 const NEWER = 'Zaznaczone operacje zapisała nowsza wersja aplikacji – ta ich nie zmienia.'
@@ -147,7 +161,7 @@ export function buildMenu(input: MenuInput): MenuNode[] {
 
   /** A leaf for a change: the state mark, off when it fits none of the operations. */
   const changeLeaf = (id: string, label: string, change: BulkChange, what: string, mode: 'preview' | 'apply', extra: Partial<MenuLeaf> = {}): MenuLeaf =>
-    changeLeafOf(probe(change), { type: 'leaf', id, label, command: { type: mode, change, what }, ...extra })
+    changeLeafOf(probe(change), { type: 'leaf', id, label, command: mode === 'preview' ? commandOf(change, what, input.count) : { type: mode, change, what }, ...extra })
 
   const group = (id: string, label: string, items: MenuNode[], reason: string | null): MenuSub => withOff({ type: 'sub', id, label, items } as MenuSub, off ?? reason)
 
@@ -288,9 +302,12 @@ export function buildMenu(input: MenuInput): MenuNode[] {
     !input.loans.length ? 'Brak pożyczek w Nadchodzących.' : fits({ kind: 'loan', loanId: null }) ? null : noFit('jest operacją pożyczki (bez podziału paragonu)')
   )
 
-  const del: MenuLeaf = withOff({ type: 'leaf', id: 'delete', label: 'Usuń zaznaczone', command: { type: 'preview', change: { kind: 'delete' }, what: '' }, danger: true } as MenuLeaf, off)
+  const del: MenuLeaf = withOff({ type: 'leaf', id: 'delete', label: input.count === 1 ? 'Usuń' : 'Usuń zaznaczone', command: commandOf({ kind: 'delete' }, '', input.count), danger: true } as MenuLeaf, off)
 
-  return [category, finance, account, kind, date, tags, impulse, explained, container, goal, loan, { type: 'sep', id: 'sep' }, del]
+  // It changes nothing: on in a read-only folder too.
+  const show = (input.show ?? []).map((only): MenuLeaf => ({ type: 'leaf', id: `show-${only.by}`, label: `Pokaż tylko: ${only.name}`, command: { type: 'show', only } }))
+
+  return [category, finance, account, kind, date, tags, impulse, explained, container, goal, loan, ...(show.length ? [{ type: 'sep', id: 'sep-show' } as MenuSep, ...show] : []), { type: 'sep', id: 'sep' }, del]
 }
 
 // ------------------------------------------------------------------ the calendar

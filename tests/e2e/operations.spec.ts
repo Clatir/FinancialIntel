@@ -90,7 +90,6 @@ test('Operacje: dodanie, kolory kwot, podział paragonu, wyszukiwanie, historia 
 
     // Delete with „Cofnij”.
     await page.getByTestId('operation-delete').click()
-    await page.getByTestId('operation-delete-confirm').click()
     await expect(page.getByTestId('operation-row')).toHaveCount(1)
     await expect.poll(async () => (await operations(dataDir)).length).toBe(1)
     await page.getByRole('button', { name: 'Cofnij' }).click()

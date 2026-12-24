@@ -64,7 +64,6 @@ test('AP-2: usunięta operacja nie wraca z plikiem drugiego formatu; meldunek dl
     await page.getByTestId('operations-search').fill('zabka')
     await page.getByTestId('operation-row').first().click()
     await page.getByTestId('operation-delete').click()
-    await page.getByTestId('operation-delete-confirm').click()
     await expect.poll(async () => (await operations()).length).toBe(2)
     deletedAt = new Date().toISOString()
     await page.getByTestId('operations-search').fill('')

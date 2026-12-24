@@ -46,7 +46,9 @@ paths:
   **Operacje** – cztery liczby (`operations-sums`), baner `bg-tint` z „Pokaż tylko te” i przełącznik Wszystkie / Do uzupełnienia
   (znacznik `uncategorized` – jedno znaczenie z filtrem „bez kategorii”), menu okresu `operations-period-menu` (strzałki miesiąca
   – tylko pasek, `header-month-*`), lista nadal wirtualna (wiersz 45 px, `ROW`), kolumny w kolejności 6a (kategoria przed kontem),
-  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). Okno < 1200 px
+  brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). „Do uzupełnienia”
+  ma własny wiersz (`QueueRow`, 52 px, mierzony; telefon `PhoneQueue`): podpowiedzi stałe na czas widoku, załatwione zostają z „Cofnij”
+  (`queue.ts` – widok to obiekt filtra; liczby i eksport tylko z czekających – T1040). Okno < 1200 px
   (D149): edytor leży nad listą pełnej szerokości – tylko nad jej obszarem (`operations-area`), z otwartym edytorem obszar ma min. 440 px (kolumna przewija dalej), klasy `max-[1200px]:` (v4:
   `< 1200`, nigdy 1199) (`operations-details`, „×” `operation-close`, Esc z fokusem w nim albo na
   liście) – E2E (Windows CI 1024 px) klika wiersz w dacie (`ROW_DATE`) i zamyka go przed tym, co pod nim (`closeDetails`,
@@ -71,7 +73,7 @@ paths:
 - Formularz nowego wpisu zapisuje Enter (D167): `useEnterSave({ save, missing })` (`lib/enterSave.ts`) na elemencie wokół pól,
   `save` ten sam co przycisk (z „Cofnij”), obok `EnterHint`; pole wielowierszowe, `select` i otwarta lista mają własny Enter.
   **Pułapka:** E2E po wpisaniu ostatniego pola daje `Tab` / `blur()`, nie Enter – Enter już zapisał. Przekroczony limit to
-  zdanie nad przyciskiem, nigdy drugie pytanie. Przycisk, po którym pod kursor wchodzi następny – `useClickGuard`.
+  zdanie nad przyciskiem, nigdy drugie pytanie. Przycisk, po którym pod kursor wchodzi następny – `useOneClick(grupa)`.
 - Szkice formularzy w pamięci okna (`store/drafts.ts` `useDraft`); zmiana folderu je czyści. **Pułapka (AP-8):** wpisana
   wartość w `useState` komponentu ginie przy zmianie ekranu – pole, które coś wpisuje, to szkic; pytanie przed zmianą
   („Zmień mimo to”) nie żyje w komponencie, tylko w sklepie i liczy się jako niezapisane (`store/guard.ts`, T319);
@@ -93,8 +95,9 @@ paths:
 - **Zmiany grupowe Operacji (D105, T532–T534):** jedyny zbiór zaznaczonych to `ticked` (`rangeSelect.ts` – czyste przejścia
   Ctrl / Shift / strzałki; kotwica `tickAnchor` czyszczona z filtrem). Nowa zmiana zbiorcza = wariant `BulkChange`
   w `bulkModel.ts` (`changedBy`: ta sama referencja – bez zmian, `null` – nie pasuje; warunki jak edytor), menu PPM
-  (`OperationsMenu.tsx`, model `operationsMenuModel.ts`) i pasek wołają te same `bulkPlan` / `applyBulk`; zmiana pól
-  pieniędzy – przez wspólny podgląd (`bulkPreview.ts`), przełącznik – `applyBulk(..., { keepTicked: true })`. Zmiana
+  (`OperationsMenu.tsx`, model `operationsMenuModel.ts`) i pasek (`BulkBar` – jeden rząd na dole listy, reszta w panelu „Zmień inne…”)
+  wołają te same `bulkPlan` / `applyBulk`; zmiana pól pieniędzy – przez wspólny podgląd (`bulkPreview.ts`), przy jednej operacji
+  usunięcie, data i konto od razu (`removeOperation`, `changeOne` – pyta tylko potwierdzone saldo, T1042); przełącznik – `applyBulk(..., { keepTicked: true })`. Zmiana
   operacji spoza zaznaczenia (reguła tytułu, T535) – `bulkPlanOf` i `openBulkPreview(…, { apply })`, sama kategoria
   („Ustaw też w N innych”, `sameShop.ts`, T998) – od razu `applyBulk`; jeden
   `BulkPreviewHost` na ekranie (`OperationsPage`, telefon – `PhoneOperations`), nie w pasku zaznaczonych.

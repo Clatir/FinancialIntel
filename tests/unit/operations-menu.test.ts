@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Transaction } from '@shared/schema'
 import {
   buildMenu,
+  commandOf,
   findLevel,
   hoverItem,
   initialMouse,
@@ -170,8 +171,8 @@ describe('zaznaczenia ✓ / „—”', () => {
     expect(leaf(used, `account-${OLD}`).mark).toBe('on')
   })
 
-  it('konto: zmiana wprost na podgląd z „what” w cudzysłowie', () => {
-    const item = leaf(sub(buildMenu(input([tx()])), 'account').items, `account-${XTB_WALLET_ACCOUNT_ID}`)
+  it('konto kilku operacji: zmiana wprost na podgląd z „what” w cudzysłowie', () => {
+    const item = leaf(sub(buildMenu(input([tx(), tx()])), 'account').items, `account-${XTB_WALLET_ACCOUNT_ID}`)
     expect(item.command).toEqual({ type: 'preview', change: { kind: 'account', accountId: XTB_WALLET_ACCOUNT_ID }, what: '„Portfel XTB”' })
   })
 
@@ -279,10 +280,34 @@ describe('kategoria, finansujący, rodzaj, usuń', () => {
     expect(leaf(kinds, 'kind-income').disabled).toBeTruthy()
   })
 
-  it('usuń – podgląd, czerwony', () => {
-    const del = group(buildMenu(input([tx()])), 'delete') as MenuLeaf
+  it('usuń kilka – podgląd, czerwony', () => {
+    const del = group(buildMenu(input([tx(), tx()])), 'delete') as MenuLeaf
     expect(del.command).toEqual({ type: 'preview', change: { kind: 'delete' }, what: '' })
+    expect(del.label).toBe('Usuń zaznaczone')
     expect(del.danger).toBe(true)
+  })
+})
+
+describe('menu jednej operacji (1.29.0, D167 P5)', () => {
+  it('usunięcie, konto i data – od razu; rodzaj, stała opłata, cel i pożyczka – nadal z podglądem', () => {
+    const menu = buildMenu(input([tx()]))
+    expect(group(menu, 'delete')).toMatchObject({ label: 'Usuń', danger: true, command: { type: 'one', change: { kind: 'delete' }, what: '' } })
+    expect(leaf(sub(menu, 'account').items, `account-${XTB_WALLET_ACCOUNT_ID}`).command).toEqual({ type: 'one', change: { kind: 'account', accountId: XTB_WALLET_ACCOUNT_ID }, what: '„Portfel XTB”' })
+    expect(commandOf({ kind: 'day', date: '2026-10-02' }, 'na 02.10.2026', 1).type).toBe('one')
+    expect(commandOf({ kind: 'shift', days: 1 }, 'o +1 dzień', 1).type).toBe('one')
+    expect(commandOf({ kind: 'day', date: '2026-10-02' }, 'na 02.10.2026', 2).type).toBe('preview')
+    expect(leaf(sub(menu, 'kind').items, 'kind-income').command).toMatchObject({ type: 'preview' })
+    expect(leaf(sub(menu, 'container').items, `container-${C1}`).command).toMatchObject({ type: 'preview' })
+  })
+
+  it('„Pokaż tylko: …” nad „Usuń” – działa też w folderze tylko do odczytu; bez propozycji go nie ma', () => {
+    const only = { by: 'category' as const, name: 'Jedzenie', filter: { categories: [FOOD] } }
+    const menu = buildMenu(input([tx()], { show: [only, { by: 'shop', name: 'Lidl', filter: {} }], readOnly: 'Folder jest tylko do odczytu.' }))
+    expect(menu.map((n) => n.id).slice(-5)).toEqual(['sep-show', 'show-category', 'show-shop', 'sep', 'delete'])
+    const show = group(menu, 'show-category') as MenuLeaf
+    expect(show).toMatchObject({ label: 'Pokaż tylko: Jedzenie', command: { type: 'show', only } })
+    expect(show.disabled).toBeUndefined()
+    expect(buildMenu(input([tx()])).some((n) => n.id.startsWith('show') || n.id === 'sep-show')).toBe(false)
   })
 })
 
@@ -369,7 +394,7 @@ describe('klawiatura', () => {
     expect(nav.path).toEqual(['account'])
     nav = navigate(root, nav, 'ArrowDown').nav
     const r = navigate(root, nav, 'Enter')
-    expect(r.run?.command).toMatchObject({ type: 'preview', change: { kind: 'account' } })
+    expect(r.run?.command).toMatchObject({ type: 'one', change: { kind: 'account' } })
     const open = navigate(root, { path: [], focus: 'kind' }, 'Enter')
     expect(open.nav.path).toEqual(['kind'])
     expect(open.run).toBeUndefined()
