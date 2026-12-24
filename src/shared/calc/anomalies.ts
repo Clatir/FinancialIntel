@@ -127,7 +127,7 @@ export interface Signal extends Anomaly {
 }
 
 /**
- * The signals as the list of matters says them (P6, D-k10) – each matter once; Operacje keeps every mark of `anomalies`:
+ * The signals as the list of matters says them (P6, D167) – each matter once; Operacje keeps every mark of `anomalies`:
  * - a category within its envelope is none; one over it is said once: a planned envelope's alarm says it itself
  *   (`alarmed` – the categories with one), a daily one has no warning of its own;
  * - a category above its average because of one purchase signalled already goes with that purchase, whatever its age;

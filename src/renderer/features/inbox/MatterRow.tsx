@@ -160,8 +160,9 @@ function Frame({ m, place, prefix, onOpen, under = false, children }: RowProps &
         </span>
       )}
       {m.detail && <span className={cx('mt-px block text-[13px] text-muted', compact ? 'leading-[18px]' : 'leading-[17px]')}>{m.detail}</span>}
-      {m.also.map((line) => (
-        <span key={line} className={cx('block text-[13px] text-muted', compact ? 'leading-[18px]' : 'leading-[17px]')} data-testid={`${prefix}-item-also`}>
+      {/* Two copies of one purchase are written alike: a line's key is its place. */}
+      {m.also.map((line, n) => (
+        <span key={n} className={cx('block text-[13px] text-muted', compact ? 'leading-[18px]' : 'leading-[17px]')} data-testid={`${prefix}-item-also`}>
           {line}
         </span>
       ))}
