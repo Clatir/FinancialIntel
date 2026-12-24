@@ -40,7 +40,7 @@ export function useDraft<T>(key: string, blank: () => T): [T, SetDraft<T>, () =>
   return [stored ?? (shown.current as T), set, clear]
 }
 
-/** A form's draft set from outside it (Ctrl+K opens the operation's „kwota w walucie”). */
+/** A form's draft set from outside it (Ctrl+K opens the operation's „kwota w walucie”, the list of matters – the form of the surplus). */
 export function setDraft(key: string, value: unknown): void {
   useDrafts.setState({ [key]: value })
 }

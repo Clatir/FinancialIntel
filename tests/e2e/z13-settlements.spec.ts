@@ -1,6 +1,6 @@
 // Z13 (1.21.0, UX-82, D106 pkt 11): „Rozliczenia z domownikami” in Radar – one place per member: the balance, the open
 // purchases (their part, what is left), the money to assign (D91) with „Przypisz zwrot”, „Pokaż w Operacjach”, „Oddał(a)
-// 65,00 zł gotówką” (one click – 1.29.0, A5); links from Mostek and Meldunki.
+// 65,00 zł gotówką” (one click – 1.29.0, A5); links from Pulpit and „Do zrobienia”.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,8 +24,10 @@ type Op = { id: string; kind: string; amount: number; memberId: string | null; a
 
 test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz zwrot”, „Pokaż w Operacjach”, „Oddał(a) … gotówką”, przejścia z Mostka i Meldunków', async () => {
   const { date: today, month } = warsawNow()
-  const start = `${addMonths(month, -1)}-01`
+  const start = `${addMonths(month, -2)}-01`
   const day = (n: number) => addDays(today, -n)
+  // Older than 30 days: from the 31st day on the debt is a matter to do (P6).
+  const [first, second] = [day(36), day(34)]
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-z13-')), 'FinancialIntel')
   seedFolder(dataDir, {
     settings: (s) => ({
@@ -36,8 +38,8 @@ test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz 
     records: {
       balances: [{ date: start, accountId: MBANK_ACCOUNT_ID, kind: 'opening', amount: zl(5000) }],
       transactions: [
-        { id: BIEDRONKA, date: day(6), accountId: MBANK_ACCOUNT_ID, amount: -zl(80), categoryId: GROCERIES, counterparty: 'Biedronka', refundable: true, memberId: OLA },
-        { id: APTEKA, date: day(4), accountId: MBANK_ACCOUNT_ID, amount: -zl(40), categoryId: GROCERIES, counterparty: 'Apteka', refundable: true, memberId: OLA },
+        { id: BIEDRONKA, date: first, accountId: MBANK_ACCOUNT_ID, amount: -zl(80), categoryId: GROCERIES, counterparty: 'Biedronka', refundable: true, memberId: OLA },
+        { id: APTEKA, date: second, accountId: MBANK_ACCOUNT_ID, amount: -zl(40), categoryId: GROCERIES, counterparty: 'Apteka', refundable: true, memberId: OLA },
         // 30 zł for Biedronka (named), 25 zł with no purchase named – waiting to be assigned (D91).
         { id: NAMED, date: day(2), accountId: MBANK_ACCOUNT_ID, kind: 'income', amount: zl(30), counterparty: 'OLA TESTOWA', memberId: OLA, inflowKind: 'repay', covers: [BIEDRONKA] },
         { id: WAITING, date: day(1), accountId: MBANK_ACCOUNT_ID, kind: 'income', amount: zl(25), counterparty: 'OLA TESTOWA', memberId: OLA, inflowKind: 'repay' }
@@ -56,10 +58,10 @@ test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz 
     const ola = panel.locator('[data-testid="radar-member"][data-member="Ola"]')
     // 80 + 40 − 30 named − 25 waiting.
     await expect(ola.getByTestId('radar-member-balance')).toHaveText('ma oddać 65,00 zł')
-    await expect(ola).toContainText(`najstarszy zakup z ${pl(day(6))}`)
+    await expect(ola).toContainText(`najstarszy zakup z ${pl(first)}`)
     const purchases = ola.getByTestId('radar-member-purchase')
     await expect(purchases).toHaveCount(2)
-    await expect(purchases.nth(0)).toContainText(pl(day(6)))
+    await expect(purchases.nth(0)).toContainText(pl(first))
     await expect(purchases.nth(0)).toContainText('Biedronka')
     await expect(purchases.nth(0)).toContainText('80,00 zł')
     await expect(purchases.nth(0).getByTestId('radar-member-left')).toHaveText('50,00 zł')
@@ -90,10 +92,11 @@ test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz 
     await expect(page.getByTestId('page-operations')).toBeVisible()
     await expect(page.getByTestId('operation-row')).toHaveCount(4)
 
-    // Meldunki: „Rozlicz” at „Ola: do oddania” – her block in Radar, marked.
+    // „Do zrobienia”: „Rozlicz” at Ola's debt – her block in Radar, marked.
     await page.keyboard.press('Control+Shift+M')
     await expect(page.getByTestId('page-inbox')).toBeVisible()
-    await page.locator('[data-testid="inbox-item"][data-kind="refunds"]', { hasText: 'Ola' }).getByTestId('inbox-settle').click()
+    await page.locator('[data-testid="inbox-item"][data-kind="refunds"]', { hasText: 'Ola' }).getByTestId('inbox-more').click()
+    await page.getByRole('menuitem', { name: 'Rozlicz' }).click()
     await expect(page.getByTestId('page-radar')).toBeVisible()
     await expect(ola).toHaveClass(/focus-mark/)
 

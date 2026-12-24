@@ -108,7 +108,8 @@ paths:
   `dueWindow` (`calc/cargoStatus.ts` – stan, Radar, odprawa, straż ładowni, silnik, kreator); terminy budżetu od dnia
   startu; „Zapłacone (dziś)” (`payToday`) – płatność dziś policzona tą regułą; niezapłacony termin wcześniejszego
   miesiąca zostaje (`CargoStatus.carried`) do zapłaty – konsument mapujący stan po kontenerze filtruje `!carried`.
-  Zaległe po kontenerze (T540: odprawa jedną linią, meldunek „Zaległe opłaty”; T548: wiersz listy Radaru –
+  Zaległe po kontenerze (T540: jeden wiersz „Do zrobienia”, z pytaniem „anulowana?”; „Zapłacone dziś” wszystkich terminów
+  i połączenie wydatku o innej nazwie – `feesToPay`, sprawdza tą samą regułą; T548: wiersz listy Radaru –
   `radar/rows.ts`, kalendarz bez zmian; „osłony po” – bieżąca suma według linii osłon, T551) – `lateFees` / `lateFeeText` / `lateFeeSpan` nad tym stanem, nigdy własna
   reguła; powiadomienia dalej raz na termin.
   Terminy naprzód na dniu z historii (`cargoDays` → `payDays`, `nextDueOf`), nigdy wprost z `dueDay`; `dueAt` – dzień
@@ -167,16 +168,17 @@ paths:
 ## Mapa `calc/`
 `fleet.ts` (warstwy, dokowanie, pensja, koperty, przydział, odkładki, zasięg, klasa), `plan.ts` / `start.ts` (plan
 miesiąca, debriefing, łupy, kreator), `lootAgain.ts` (nadwyżka „jak ostatnio” – udziały ostatniej decyzji), `cover.ts`
-(skąd pokryć kopertę), `briefing.ts` (odprawa, Daily Bias), `dock.ts` (dostawy z ICTTJ), `goals.ts`
+(skąd pokryć kopertę), `briefing.ts` (alarmy i przypomnienia, Daily Bias), `dock.ts` (dostawy z ICTTJ), `goals.ts`
 (cele, ETA, tempo), `loans.ts` (pożyczki), `payoff.ts` (plan spłaty pożyczek), `household.ts` (rozliczenia
 z domownikami), `repayments.ts` (zwroty przypisane do zakupów), `share.ts` (wspólne finansowanie), `income.ts`
 (przychody), `history.ts` (zakres historii do średnich), `balances.ts` (salda otwarcia, potwierdzenia), `operations.ts`
 (części operacji, koszt, przelewy dwustronne),
 `transfers.ts`, `kinds.ts`, `radar.ts` (radar 90 dni), `scheduled.ts` (boje), `ahead.ts` (salda kont naprzód),
 `course.ts` (kurs i manewry), `forecast.ts` (prognoza wieloletnia), `cushion.ts` (osłony + kadłub i zasięg na koniec
-miesięcy), `yearPlan.ts` (plan roczny), `cargoStatus.ts` / `cargoWatch.ts` (opłaty, ceny, ciche kontenery), `anomalies.ts`, `returns.ts` (zwroty
+miesięcy), `yearPlan.ts` (plan roczny), `cargoStatus.ts` / `cargoWatch.ts` (opłaty, ceny, ciche kontenery), `anomalies.ts` (na listę spraw – `signalsOf`), `returns.ts` (zwroty
 w drodze), `tags.ts` (tagi i wyprawy), `drill.ts`, `fuel.ts` (bilans paliwa), `netWorth.ts`, `inflation.ts`, `why.ts`
-(„skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje – w oknie wyłączone, T729), `intel.ts` (analizy ICT), `inbox.ts` (meldunki), `quick.ts`
+(„skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje – w oknie wyłączone, T729), `intel.ts` (analizy ICT), `inbox.ts` (sprawy z danych),
+`matters.ts` (z obu jedna lista „Do zrobienia”), `quick.ts`
 (kafle szybkiego wpisu, reszta podziału), `shops.ts` (sklep: zwykła kwota, ostatnie konto i kategoria wpisu – D167), `effect.ts` (skutek zmiany zbiorczej), `sankey.ts` (Sankey miesiąca – tylko liczby
 debriefingu, Bilansu paliwa i części operacji, każdy węzeł zbilansowany – T490; nowy przepływ z liczby, którą już mają).
 

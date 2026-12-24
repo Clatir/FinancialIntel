@@ -1,5 +1,5 @@
 // The phone's docking (1.24.0, IP15, IP24 – D109): ICT Trade Journal's folder on OneDrive found by the phone itself and
-// only read – the payouts on Mostek and in Meldunki, the docking window as a sheet with „×”, a split saved once whatever
+// only read – the payouts on Pulpit and in „Do zrobienia”, the docking window as a sheet with „×”, a split saved once whatever
 // the taps, Portfel XTB after 3 working days, the scenario's goal on Mapa gwiezdna (written in the background as a
 // computer writes it); nothing ever sent into ICTTJ's folder. Without the folder: „Dokowanie na komputerze”, then a folder
 // typed in „Telefon”.
@@ -92,15 +92,16 @@ test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB
   expect(await panel.innerText()).not.toMatch(NO_KEYS)
   await fitsWidth(page)
 
-  // Meldunki: „Dokowanie” decided on the phone – the two payouts to dock (the waiting one is no report).
+  // „Do zrobienia”: the split decided on the phone – the two payouts to dock (the waiting one is only announced).
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
-  const reports = page.locator('[data-testid="inbox-item"][data-kind="dock"]')
+  const reports = page.locator('[data-testid="inbox-item"][data-kind="dock"][data-group="todo"]')
   await expect(reports).toHaveCount(2)
-  await expect(page.getByTestId('inbox-dock')).toBeVisible()
-  await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)
-  expect(await smallTargets(page, '[data-testid="inbox-dock"]')).toEqual([])
-  // The report's button: the docking sheet; „×” closes it, nothing written.
+  await expect(page.locator('[data-testid="inbox-item"][data-kind="dock"][data-group="info"]')).toHaveCount(1)
+  await expect(page.getByTestId('page-inbox')).not.toContainText('na komputerze')
+  expect(await smallTargets(page, '[data-testid="page-inbox"]')).toEqual([])
+  // The sure pair with its split said; „Inaczej…”: the docking sheet; „×” closes it, nothing written.
+  await expect(reports.filter({ hasText: '1 000,00' })).toContainText('do bufora')
   await reports.filter({ hasText: '1 000,00' }).getByTestId('inbox-open').click()
   const sheet = page.getByTestId('docking-dialog')
   await expect(sheet).toBeVisible()
@@ -186,7 +187,7 @@ test('Dokowanie: folder ICTTJ znaleziony sam, wypłata z podziałem, Portfel XTB
   expect(pageErrors).toEqual([])
 })
 
-test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na komputerze; folder wpisany w Telefon – dokowanie na telefonie', async ({ page, pageErrors }) => {
+test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, podział na liście tylko do wiadomości; folder wpisany w Telefon – dokowanie na telefonie', async ({ page, pageErrors }) => {
   seedBudget(srv.drive)
   await connect(page)
   // Looked for after the first sync – none: the docking stays on a computer (Mostek says so; the inflow's report too).
@@ -196,8 +197,11 @@ test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na 
   expect(await smallTargets(page, '[data-testid="bridge-docking"]')).toEqual([])
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
-  await expect(page.getByTestId('inbox-dock')).toHaveCount(0)
-  await expect(page.getByTestId('inbox-elsewhere')).toContainText('podział wpływu')
+  const split = page.locator('[data-testid="inbox-item"][data-kind="dock"]')
+  await expect(split).toHaveCount(1)
+  await expect(split).toHaveAttribute('data-group', 'info')
+  await expect(split).toContainText('na komputerze')
+  await expect(split.getByRole('button')).toHaveCount(0)
 
   // Its words lead to „Telefon” → Folder ICT Trade Journal: none found.
   await page.getByTestId('phone-nav-bridge').click()
@@ -228,8 +232,8 @@ test('Bez folderu ICTTJ na OneDrive: „Dokowanie na komputerze”, meldunek na 
   await expect(rows.filter({ hasText: '1 000,00' })).toHaveAttribute('data-state', 'pending')
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
-  await expect(page.locator('[data-testid="inbox-item"][data-kind="dock"]')).toHaveCount(2)
-  await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)
+  await expect(page.locator('[data-testid="inbox-item"][data-kind="dock"][data-group="todo"]')).toHaveCount(2)
+  await expect(page.getByTestId('page-inbox')).not.toContainText('na komputerze')
   // No scenario chosen on a computer: the phone never chooses one (no goal written).
   expect(driveRecords('goals')).toEqual([])
   expect(srv.drive.writesInto).toEqual([])

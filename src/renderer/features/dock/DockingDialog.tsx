@@ -8,7 +8,7 @@
  * docking stays on a computer (D109).
  */
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { addWorkingDays, asPayout, PAIR_WORKING_DAYS, waitingText, withDocking, type Delivery } from '@shared/calc/dock'
+import { addWorkingDays, asPayout, PAIR_WORKING_DAYS, splitOf, waitingText, withDocking, type Delivery } from '@shared/calc/dock'
 import { byPriority } from '@shared/calc/goals'
 import { fitSplit } from '@shared/calc/fleet'
 import { undockingOf } from '@shared/calc/undock'
@@ -95,7 +95,7 @@ function DockingWindow({ d, onDocked }: { d: Delivery; onDocked: () => void }) {
     // What the engine reads: a change of it (an import) proposes again – never the minute (W28).
   }, [d, tx, parts])
   const moves = preview?.log.find((e) => e.txId === tx.id)?.moves ?? {}
-  const proposal: SplitDraft = { hull: Math.max(0, moves.hull ?? 0), goals: Object.fromEntries(Object.entries(moves.goals ?? {}).filter(([, v]) => v > 0)), taxHold: Math.max(0, moves.taxHold ?? 0) }
+  const { shields: _rest, ...proposal } = splitOf(moves, Math.abs(tx.amount))
   // A docked delivery opens with the split it was docked with (null = the docking order); a goal archived since is
   // left out – its part goes back to the shields. An amount changed since (B59): the split fitted to it, as the engine.
   const stored = d.state === 'docked' ? d.docking?.split : null

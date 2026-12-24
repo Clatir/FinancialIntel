@@ -11,7 +11,7 @@ import { ICTJ_POOL_LABEL } from '@shared/ictj'
 import { newId } from '@shared/ids'
 import { dockingSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, updateRecord, updateSettings, useData } from '../../store/data'
-import { toast } from '../../store/ui'
+import { toast, undoKept } from '../../store/ui'
 import { asLeft, leftNow, undoable } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
@@ -119,9 +119,15 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
   const orphans = d.orphans.filter((o) => o.id !== docking.id)
   for (const o of orphans) deleteOrSay('dockings', o.id)
   playSound('docking')
+  // As this left them: „Cofnij” takes the split back only while nothing of it changed since (T418).
+  const leftDocking = leftNow('dockings', docking.id)
+  const leftCreated = created ? leftNow('transactions', created.id) : null
   toast(dockedText(d, tx, !!created, (g) => `${plnText(g)} zł`), 'success', 6000, {
     label: 'Cofnij',
     run: () => {
+      if (!canWrite()) return
+      const still = asLeft('dockings', docking.id, leftDocking) && (!created || asLeft('transactions', created.id, leftCreated))
+      if (!still) return undoKept(0, 1)
       if (before) updateRecord('dockings', before.id, () => before)
       else deleteOrSay('dockings', docking.id)
       if (created) deleteOrSay('transactions', created.id)
@@ -202,7 +208,10 @@ export function confirmTopUp(txId: string): boolean {
   if (!addRecord('dockings', docking)) return false
   toast(`Potwierdzono dopłatę do XTB ${plnText(Math.abs(t.amount))} zł – wbrew firewallowi; alert zostaje.`, 'success', 8000, {
     label: 'Cofnij',
-    run: () => deleteOrSay('dockings', docking.id)
+    run: () => {
+      if (!canWrite()) return
+      for (const x of undoable([docking], (r) => asLeft('dockings', r.id, r), 'potwierdzenia')) void deleteOrSay('dockings', x.id)
+    }
   })
   return true
 }

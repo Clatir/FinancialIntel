@@ -1,11 +1,12 @@
-// Z6 (1.21.0, D106 pkt 2, 4, 5 – UX-30, 31, 32, 34): a container's overdue dues in one line of the briefing and one report
-// of Meldunki (the state's dues – `cargoStatuses`, never a rule of their own), the month's bar over the briefing, the
-// envelope's label only over its pace.
+// Z6 (1.21.0, D106 pkt 2, 4, 5 – UX-30, 31, 32, 34), W1 (k10): a container's overdue dues in one row of the list of matters
+// (the state's dues – `cargoStatuses`, never a rule of their own), the month's bar over the list, the envelope's label only
+// over its pace.
 import { describe, expect, it } from 'vitest'
-import { arrangeBriefing, briefing, lateFees, lateFeeText, type LateFee } from '@shared/calc/briefing'
+import { briefing, lateFees, lateFeeText, type LateFee } from '@shared/calc/briefing'
 import { cargoStatuses, type CargoInput, type CargoStatus } from '@shared/calc/cargoStatus'
 import { computeFleet, type DailyState } from '@shared/calc/fleet'
-import { inboxItems, INBOX_KINDS, INBOX_TITLE, type InboxInput } from '@shared/calc/inbox'
+import { inboxItems, type InboxInput } from '@shared/calc/inbox'
+import { matters } from '@shared/calc/matters'
 import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { dueNotices } from '@shared/notify'
@@ -89,7 +90,7 @@ describe('zaległe opłaty po kontenerze (UX-30, UX-31, D106 pkt 5)', () => {
     expect(lateFeeText(lastYear, money, '2026-01-05')).toBe('Netflix: 2 terminy bez płatności (paź 2025–lis 2025), razem 120.00 zł.')
   })
 
-  it('odprawa: linia na termin dla powiadomień (te same klucze), na Mostku jedna linia na kontener', () => {
+  it('odprawa: linia na termin dla powiadomień (te same klucze), na liście spraw jeden wiersz na opłatę', () => {
     const items = briefing({ fleet, containers, imports: [], lastConfirmation: TODAY, label: () => '', cargo, money })
     const alerts = items.filter((i) => i.kind === 'cargo')
     // Each due its own key and text, as before – the notifications send each once.
@@ -101,17 +102,30 @@ describe('zaległe opłaty po kontenerze (UX-30, UX-31, D106 pkt 5)', () => {
       `cargo:${rent.id}:2026-11-10`
     ])
     expect(alerts[0]!.text).toBe('Stała opłata niezapłacona: Czynsz 2000.00 zł – termin 10.08 minął, brak płatności.')
-    expect(alerts.map((i) => i.fee?.containerId)).toEqual([rent.id, rent.id, rent.id, netflix.id, rent.id])
+    expect(alerts.map((i) => i.ref)).toEqual([rent.id, rent.id, rent.id, netflix.id, rent.id])
     const notices = dueNotices({ fleet, containers, imports: [], lastConfirmation: TODAY, label: () => '', prefs: DEFAULT_MACHINE_PREFS.notify, quietHours: { from: '23:00', to: '06:00' }, time: '12:00', opened: false, money, cargo }).filter((n) => n.tag === 'cargo')
     expect(notices.map((n) => n.key)).toEqual(alerts.map((i) => i.key))
-    // The bridge: one line per container, at its oldest due's place; one due – its own line.
-    const view = arrangeBriefing(items, TODAY)
-    const rows = [...view.shown, ...view.rest].filter((r) => r.kind === 'cargo')
-    expect(rows.map((r) => [r.key, r.text])).toEqual([
-      [`cargo:${rent.id}:2026-08-10`, 'Stała opłata niezapłacona – Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.'],
-      [`cargo:${netflix.id}:2026-10-12`, 'Stała opłata niezapłacona: Netflix 60.00 zł – termin 12.10 minął, brak płatności.']
+    // The list: one row per container, at its oldest due's place, with all its dues' amount.
+    const list = matters({
+      fleet,
+      containers,
+      imports: [],
+      confirmations: [],
+      label: () => '',
+      cargo,
+      money,
+      accountName: () => 'mBank',
+      transactions,
+      started: true,
+      conflicts: 0,
+      problems: 0,
+      uncategorized: { count: 0, amount: 0, from: START },
+      duplicates: 0
+    })
+    expect(list.rows.filter((r) => r.kind === 'fees').map((r) => [r.key, r.name, r.amount, r.detail, r.level, r.said])).toEqual([
+      [`fees:${rent.id}`, 'Czynsz', zl(8000), '4 terminy bez płatności (sie–lis)', 'yellow', 'Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.'],
+      [`fees:${netflix.id}`, 'Netflix', zl(60), 'termin minął 12.10', 'yellow', 'Netflix 60.00 zł – termin 12.10 minął, brak płatności.']
     ])
-    expect(rows.map((r) => r.tier)).toEqual(['alarm', 'alarm'])
   })
 
   const inbox = (over: Partial<InboxInput> = {}): InboxInput => ({
@@ -124,20 +138,16 @@ describe('zaległe opłaty po kontenerze (UX-30, UX-31, D106 pkt 5)', () => {
     duplicates: 0,
     members: [],
     memberName: () => '',
-    confirmations: [],
     loot: { month: null, amount: 0 },
     money,
     ...over
   })
 
-  it('Meldunki: „Zaległe opłaty” – meldunek na kontener, „Pokaż w Stałych kosztach”; „Zapłacone poza budżetem” – ostatni zaległy termin wcześniejszego miesiąca', () => {
-    expect(INBOX_TITLE.fees).toBe('Zaległe opłaty')
-    // A deadline gone by: right after the loot, before the data's health.
-    expect(INBOX_KINDS.indexOf('fees')).toBe(INBOX_KINDS.indexOf('loot') + 1)
+  it('sprawa na kontener; „Zapłacone poza budżetem” – ostatni zaległy termin wcześniejszego miesiąca', () => {
     const items = inboxItems(inbox({ fees: cargo })).filter((i) => i.kind === 'fees')
-    expect(items.map((i) => [i.key, i.ref, i.text, i.action, i.due])).toEqual([
-      [`fees:${rent.id}`, rent.id, 'Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.', 'Pokaż w Stałych kosztach', '2026-10-10'],
-      [`fees:${netflix.id}`, netflix.id, 'Netflix 60.00 zł – termin 12.10 minął, brak płatności.', 'Pokaż w Stałych kosztach', '2026-10-12']
+    expect(items.map((i) => [i.key, i.ref, i.text, i.due])).toEqual([
+      [`fees:${rent.id}`, rent.id, 'Czynsz: 4 terminy bez płatności (sie–lis), razem 8000.00 zł.', '2026-10-10'],
+      [`fees:${netflix.id}`, netflix.id, 'Netflix 60.00 zł – termin 12.10 minął, brak płatności.', '2026-10-12']
     ])
     // Only this month's due overdue: paid in the budget („Zapłacone poza budżetem” settles earlier months' only – T375).
     const now = cargoStatuses(input({ containers: [rent], transactions: [pay(rent, '2026-08-10'), pay(rent, '2026-09-10'), pay(rent, '2026-10-10')] }))

@@ -72,6 +72,8 @@ const cargo = onPage('cargo', 'Stałe koszty')
 export const ACTION_WORDS: Readonly<Record<string, string>> = {
   'page-import': 'importuj wyciąg bank mbank plik',
   sync: 'konflikty pliki z problemami onedrive',
+  // The screen's name until 1.29.0.
+  inbox: 'powiadomienia',
   updates: 'zaktualizuj aktualizuj aktualizacja nowa wersja',
   backup: 'backup kopia zapasowa zip'
 }

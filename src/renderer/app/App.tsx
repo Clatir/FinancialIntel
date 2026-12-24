@@ -266,7 +266,7 @@ function FootMenu() {
 
 /**
  * The side menu (6a, decisions D44, D116): 224 px on the `side` ground; the app's name and the budget's at the top, the
- * screens in order, a line, then Import and the side trips (Powiadomienia, Synchronizacja, Ustawienia, ICTTJ); the
+ * screens in order, a line, then Import and the side trips (Do zrobienia, Synchronizacja, Ustawienia, ICTTJ); the
  * save state and the foot menu at the bottom. Rows of 32 px, no subtitles (they are the tooltips), the shortcuts only
  * in the tooltips too.
  */
@@ -293,8 +293,8 @@ function SideMenu({ route }: { route: Route }) {
           active={route.page === 'inbox'}
           onClick={() => navigate({ page: 'inbox' })}
           icon={<IconInbox size={16} />}
-          label="Powiadomienia"
-          sub="do rozpatrzenia"
+          label="Do zrobienia"
+          sub="sprawy czekające na decyzję"
           hint={KEYS.inbox}
           badge={reports}
           testId="nav-inbox"

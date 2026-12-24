@@ -151,7 +151,6 @@ describe('SW sp. 9: spłata salda na start – Mostek, Radar i Meldunki mówią 
     duplicates: 0,
     members,
     memberName: () => 'Tata',
-    confirmations: [],
     loot: { month: null, amount: 0 },
     money
   })

@@ -61,7 +61,9 @@ describe('Ctrl+K znajduje to, co się wpisuje (O3)', () => {
     ['dziś bez wydatków', 'notify-evening'],
     ['pokryj', 'place-cover'],
     ['inflacja', 'place-intel-inflation'],
-    ['waluta', 'place-foreign']
+    ['waluta', 'place-foreign'],
+    // „Do zrobienia” by the name it had until 1.29.0.
+    ['powiadomienia', 'inbox']
   ])('„%s” – dotąd nic nie znajdowało, teraz prowadzi do %s', (q, id) => {
     expect(find(q)).toContain(id)
   })

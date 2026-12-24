@@ -88,7 +88,7 @@ function Palette() {
       { id: 'dock', label: 'Podział wpływu: następny wpływ z XTB', run: () => (openFirstDocking() ? navigate({ page: 'bridge' }) : toast('Brak wpływów z XTB do podziału.')) },
       ...PAGES.map((p) => ({ id: `page-${p.page}`, label: `${p.label} – ${p.sub}`, keys: pageKeys(p.key), run: () => navigate({ page: p.page }) })),
       { id: 'sync', label: 'Synchronizacja i problemy', keys: KEYS.sync, run: () => navigate({ page: 'sync' }) },
-      { id: 'inbox', label: 'Powiadomienia do rozpatrzenia', keys: KEYS.inbox, run: () => navigate({ page: 'inbox' }) },
+      { id: 'inbox', label: 'Do zrobienia – sprawy czekające na decyzję', keys: KEYS.inbox, run: () => navigate({ page: 'inbox' }) },
       ...SETTINGS_TABS.map((t) => ({ id: `settings-${t.id}`, label: `Ustawienia: ${t.label}`, run: () => navigate({ page: 'settings', tab: t.id }) })),
       ...layoutPresets
         .filter((p) => p.page === page)

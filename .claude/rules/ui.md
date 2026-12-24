@@ -22,7 +22,7 @@ paths:
   w teście to jasny, chyba że `page.emulateMedia({ colorScheme: null })`.
 - Nawigacja: menu boczne (D44, inaczej niż pasek u góry w ICTTJ); reszta komponentów jak ICTTJ (`components/`).
   Skorupa 6a (W2, T748–T751): menu 224 px na `bg-side`, wiersze 32 px bez podtytułów (podtytuł i skrót w `title`), Import pod
-  kreską z Powiadomieniami, Synchronizacją, Ustawieniami i ICTTJ; na dole stan zapisu (`save-state`) i menu „Folder
+  kreską z „Do zrobienia”, Synchronizacją, Ustawieniami i ICTTJ; na dole stan zapisu (`save-state`) i menu „Folder
   i synchronizacja” (`account-menu`: `data-dir`, szybki wpis, skróty). Nagłówek ekranu – tylko `PageHeader` (`app/PageBar.tsx`
   wypełnia go dla każdej trasy): tytuł 20 px, data i „dzień N z M”, ‹ miesiąc › (`store/pageHeader.ts` `useHeaderMonth` albo
   okres Operacji), szukaj z Ctrl+K (`open-palette`), „Nowa operacja” (`newEntry`, RD `szybki-wpis.md`); ekran nie rysuje własnego
@@ -99,7 +99,7 @@ paths:
   czyste `operations/pick.ts`. Lista otwarta ma własny Enter (wybór, nic nie zapisuje) i własny Esc (`ownsEscape`:
   `Modal` i Esc szybkiego wpisu go pomijają); Enter przy zamkniętej otwiera ją, w szybkim wpisie zapisuje
   (`enterOpens={false}`). Kontrahent – `CounterpartyField` (podpowiedzi z historii, maks. 8, Enter
-  tylko po strzałce). „Podziel…” – jeden przycisk z menu (`SplitMenu`), także w szybkim wpisie (`quick-split-menu`).
+  tylko po strzałce). „Podziel…” – `SplitMenu` (przycisk z menu – `MenuButton`), także w szybkim wpisie (`quick-split-menu`).
   Menu PPM Operacji szuka kategorii własnym polem (`search` w `operationsMenuModel.ts`, `categoryQuery`; T554).
   Lista w portalu ustawia `aria-controls` na polu – `Popover` ignoruje klik tylko w listę swojego pola (`inOwnList`, T553).
   Słowa finansowania domownika w komunikatach – tylko `financeLabel` / `financeLabelInline` (`@shared/financeWords`,
@@ -117,10 +117,10 @@ paths:
 - `data-testid` w kebab-case z prefiksem ekranu (`operation-…`, `import-…`, `quick-…`, `phone-…`); stan w `data-*`
   (`data-state`, `data-kind`), nie w tekście.
 - Skróty: Ctrl+1…0 ekrany, Ctrl+N nowa operacja (szybki wpis, w Operacjach edytor), Ctrl+S zapis, Ctrl+Shift+4 ($) ukrycie kwot, Ctrl+Shift+M
-  meldunki, Ctrl+K paleta, Alt+← / → wstecz / dalej, Ctrl+Plus / Minus / Shift+0 rozmiar; ściągawka F1. Format skrótu
+  „Do zrobienia”, Ctrl+K paleta, Alt+← / → wstecz / dalej, Ctrl+Plus / Minus / Shift+0 rozmiar; ściągawka F1. Format skrótu
   w menu, palecie, pasku i F1 – tylko `components/shortcuts.ts` (`KEYS`, `pageKeys`; T537). W edytorze operacji
   Ctrl+Enter zapisuje i zaczyna nowy wpis (UX-73) – wyjście z pola zapisuje i zostawia wpis otwarty.
-- Pliki z problemami (21.12.2026): baner, licznik „Synchronizacja” i Powiadomienia liczą błędy tylko przez
+- Pliki z problemami (21.12.2026): baner, licznik „Synchronizacja” i „Do zrobienia” liczą błędy tylko przez
   `fileErrorCount` (`app/syncNotices.ts`) – plik nieczytelny teraz (`unreadable`) to osobny łagodny baner, nie błąd; jego
   wiersz w Synchronizacji (`ProblemRow`) też wyciszony – plakietka `default`, opis `text-muted`, `data-state="pending"` (D148).
 - Toasty (T537): czas domyślny `toastMs` (długość tekstu, błąd dłużej), mysz nad toastem go wstrzymuje; podane `ms` to
@@ -142,8 +142,11 @@ paths:
   Po północy (D142) pasek, drzemka (wzięta przed jego nocą – do jego godziny, nigdy godzina sprzed północy) i „Dopisz”
   dotyczą dnia wieczoru (`eveningDayNow`); „Dopisz” – szybki wpis na ten dzień bez godziny (`quickOpenOn` →
   `QuickData.draftDay`, jak „wczoraj”; nowe dane tego otwarcia – `keptDay`).
-- „Do zrobienia” i powiadomienia mają te same progi: import z ustawień tylko przez `importsOf` (próg wspólny dla budżetu),
-  saldo do sprawdzenia przez `balanceDue` (`calc/briefing.ts`); „czy już przyszło” – `noticeSent`, nie sam klucz.
+- **Jedna lista spraw (W1, od 1.29.0):** Pulpit, ekran „Do zrobienia” (trasa `inbox`), licznik, odłączone okno, telefon,
+  Raporty i odsłuch czytają tylko `useMatters` (`inbox/state.ts` nad `calc/matters.ts`; licznik = grupa `todo`). Nowa sprawa:
+  pozycja `briefing` albo `inboxItems` (tam próg i klucz powiadomienia), miejsce w `ORDER`, przyciski w `matterActions.ts`
+  (dwa i „…”, zapis z „Cofnij”); pytana już w innej karcie Pulpitu – jej klucz w `hidden`. Import z ustawień tylko przez
+  `importsOf`, saldo do sprawdzenia przez `balanceDue` (`calc/briefing.ts`); „czy już przyszło” – `noticeSent`, nie sam klucz.
 - **Nic po cichu (AP-15, T400):** odmowa i przycięcie mają komunikat przy polu (w oknie szybkiego wpisu toasty bez przycisku idą do stopki;
   Enter wstrzymuje tylko odmowa, słowo o przycięciu z tego samego działania wraca z „Zapisano” – T413, T417).
   `NumberField` mówi sam (`range`), kwoty `amountRefusal`, zakres „od / do” – `orderRange` (zamiana ze słowem), limit długości

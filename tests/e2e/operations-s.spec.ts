@@ -62,7 +62,7 @@ test('przelew jedną operacją (F10), zmiana zaznaczonych z podglądem (F11), os
     // F10: the two sides of the old transfer reported – the pairs listed first, „Połącz zaznaczone” makes the chosen one
     // operation, the balances stay; a pair no side names an account of is marked to check – left as it is.
     await page.keyboard.press('Control+Shift+M')
-    const pair = page.getByTestId('inbox-item').filter({ hasText: 'jako dwie osobne operacje' })
+    const pair = page.getByTestId('inbox-item').filter({ hasText: 'jako dwie operacje' })
     await expect(pair).toContainText('2 przelewy')
     await pair.getByTestId('inbox-open').click()
     const dialog = page.getByTestId('inbox-pairs')

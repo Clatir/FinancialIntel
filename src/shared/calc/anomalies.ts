@@ -9,6 +9,7 @@ import type { Orders } from '../schema/budget'
 import type { Transaction } from '../schema/records'
 import type { BrandAliases } from '../import/aliases'
 import { addDays, addMonths, daysBetween, firstDayOf, monthOf } from './dates'
+import type { EnvelopeState } from './fleet'
 import type { CategoryIndex } from './operations'
 import { monthSpending, monthToDate } from './plan'
 import { isUnusual, shopIndex, usualBefore } from './shops'
@@ -116,9 +117,58 @@ export function anomalies(o: AnomalyInput): Anomaly[] {
   return out.filter((a) => !ok.has(a.key)).sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key))
 }
 
+/** An unusual purchase leaves the list of matters after this many days (P6); a possible double charge stays. */
+export const SIGNAL_DAYS = 14
+
+/** One matter of the list: a signal with the ones that say the same – one „to w porządku” answers them all. */
+export interface Signal extends Anomaly {
+  /** The signals told with it (its purchase's own category, a big purchase charged twice). */
+  also: Anomaly[]
+}
+
+/**
+ * The signals as the list of matters says them (P6, D167) – each matter once; Operacje keeps every mark of `anomalies`:
+ * - a category within its envelope is none; one over it is said once: a planned envelope's alarm says it itself
+ *   (`alarmed` – the categories with one), a daily one has no warning of its own;
+ * - a category above its average because of one purchase signalled already goes with that purchase, whatever its age;
+ * - an unusual purchase of a possible double charge goes with the double charge;
+ * - an unusual purchase or a new payee is listed for `SIGNAL_DAYS` days, a possible double charge as long as it is one.
+ */
+export function signalsOf(list: readonly Anomaly[], o: { today: string; envelopes: ReadonlyArray<Pick<EnvelopeState, 'categoryId' | 'limit' | 'spent'>>; alarmed: ReadonlySet<string> }): Signal[] {
+  const envelopes = new Map(o.envelopes.map((e) => [e.categoryId, e]))
+  const month = monthOf(o.today)
+  const told = new Map<string, Anomaly[]>()
+  const tell = (host: Anomaly, a: Anomaly) => void told.set(host.key, [...(told.get(host.key) ?? []), a])
+  const purchases = list.filter((a) => a.kind === 'brand' || a.kind === 'new')
+  const gone = new Set<string>()
+  for (const p of purchases) {
+    const host = list.find((a) => a.kind === 'double' && a.txIds.includes(p.txIds[0]!))
+    if (!host) continue
+    tell(host, p)
+    gone.add(p.key)
+  }
+  for (const c of list) {
+    if (c.kind !== 'category' || !c.categoryId) continue
+    const e = envelopes.get(c.categoryId)
+    if ((e && e.spent <= e.limit) || o.alarmed.has(c.categoryId)) {
+      gone.add(c.key)
+      continue
+    }
+    // Without this purchase the category would be no signal: the purchase is the matter.
+    const cause = purchases
+      .filter((p) => p.categoryId === c.categoryId && monthOf(p.date) === month && c.amount - p.amount <= (c.usual ?? 0) * CATEGORY_FACTOR)
+      .sort((a, b) => b.amount - a.amount)[0]
+    if (!cause) continue
+    gone.add(c.key)
+    tell(list.find((a) => a.kind === 'double' && a.txIds.includes(cause.txIds[0]!)) ?? cause, c)
+  }
+  return list
+    .filter((a) => !gone.has(a.key) && ((a.kind !== 'brand' && a.kind !== 'new') || daysBetween(a.date, o.today) <= SIGNAL_DAYS))
+    .map((a) => ({ ...a, also: told.get(a.key) ?? [] }))
+}
+
 /** The operations an anomaly is about (the mark „nietypowa” in Operacje). */
 export const anomalousIds = (list: readonly Anomaly[]): Set<string> => new Set(list.flatMap((a) => a.txIds))
-
 
 /** An anomaly in words (F31). */
 export function anomalyText(a: Anomaly, zl: (grosze: number) => string): string {

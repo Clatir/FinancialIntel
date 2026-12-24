@@ -53,7 +53,7 @@ const PLAN_AFTER_MS = 300
 const FATE: Partial<Record<ScreenFate, string>> = {
   known: 'Już w budżecie',
   merged: 'Już w budżecie – wpis ręczny, uzupełni się danymi ze zrzutu',
-  apart: 'Podobna operacja jest już w budżecie – ta wejdzie osobno (ewentualny duplikat scalisz w Powiadomieniach)',
+  apart: 'Podobna operacja jest już w budżecie – ta wejdzie osobno (ewentualny duplikat scalisz na liście „Do zrobienia”)',
   deleted: 'Usunięta wcześniej przez Ciebie – nie wróci',
   maybe: 'Może już jest w budżecie – ten sam dzień, nazwa i kwota z wcześniej dodanego zrzutu; nie zostanie dodana',
   maybeAdded: 'Może już jest w budżecie – dodasz ją jako nową',
@@ -164,14 +164,14 @@ function AddedNote({ added, onOpen }: { added: ScreenAdded; onOpen: OpenPage }) 
         )}
         {!undone && n > 0 && (
           <span className="text-muted" data-testid="phone-screenshot-added-hint">
-            {n} {plural(n, 'wydatek', 'wydatki', 'wydatków')} bez kategorii – {started ? `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Powiadomieniach („Bez kategorii”).` : `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Operacjach (dotknij operacji i wybierz kategorię).`}
+            {n} {plural(n, 'wydatek', 'wydatki', 'wydatków')} bez kategorii – {started ? `${n === 1 ? 'opiszesz go' : 'opiszesz je'} na liście „Do zrobienia”.` : `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Operacjach (dotknij operacji i wybierz kategorię).`}
           </span>
         )}
         {!undone && (
           <div className="flex flex-wrap gap-2">
             {n > 0 && (
               <button type="button" className="btn h-[44px] px-4 text-[14px]" onClick={() => onOpen(started ? 'inbox' : 'operations')} data-testid="phone-screenshot-added-open">
-                {started ? 'Powiadomienia' : 'Operacje'}
+                {started ? 'Do zrobienia' : 'Operacje'}
               </button>
             )}
             {exists && (

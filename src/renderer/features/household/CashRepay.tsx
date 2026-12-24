@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { memberName } from '@shared/calc/household'
 import { cashDebtOf } from '@shared/calc/repayments'
 import { AmountAsk } from '../../components/AmountAsk'
@@ -23,7 +23,20 @@ const NONE_KEPT = {}
  * A debt that is not plain (`cashDebtOf`), a budget without an active cash account – the operation's editor, as before.
  * Nothing in a read-only folder.
  */
-export function CashRepay({ memberId, testId }: { memberId: string; /** `<testId>-cash`, `-other`, `-amount`, `-confirm`; the editor's button `-repay`. */ testId: string }) {
+export function CashRepay({
+  memberId,
+  testId,
+  fill = false,
+  more = null
+}: {
+  memberId: string
+  /** `<testId>-cash`, `-other`, `-amount`, `-confirm`; the editor's button `-repay`. */
+  testId: string
+  /** The buttons share the width of a narrow row (the list of matters). */
+  fill?: boolean
+  /** What stands after them („…” of the list of matters) – in a read-only folder alone. */
+  more?: ReactNode
+}) {
   const compact = useContext(CompactContext)
   const members = useMembers()
   const accounts = useData((s) => s.fi?.settings.accounts)
@@ -34,21 +47,24 @@ export function CashRepay({ memberId, testId }: { memberId: string; /** `<testId
   const [typed, setTyped, clearTyped] = useDraft<number | null>(`cash-repay:${memberId}`, () => null)
   const [asked, setAsked] = useState(false)
   const [backByKey, setBackByKey] = useState(false)
-  if (!accounts || !ledger || locked) return null
+  if (!accounts || !ledger || locked) return more
   const name = memberName(memberId, members)
   const cash = repaysInCash(accounts)
   const debt = cash ? cashDebtOf(ledger, memberId, kept) : null
   if (!debt)
     return (
-      <button
-        type="button"
-        className="btn"
-        onClick={() => startRepayment(memberId)}
-        title={cash ? `Nowy wpływ od: ${name} na koncie gotówki – wpisz kwotę; edytor podpowie, które zakupy spłaca` : `Nowy wpływ od: ${name} – wpisz kwotę i konto; edytor podpowie, które zakupy spłaca`}
-        data-testid={`${testId}-repay`}
-      >
-        {repayLabel(cash)}
-      </button>
+      <>
+        <button
+          type="button"
+          className={cx('btn', fill && 'flex-1 justify-center px-2')}
+          onClick={() => startRepayment(memberId)}
+          title={cash ? `Nowy wpływ od: ${name} na koncie gotówki – wpisz kwotę; edytor podpowie, które zakupy spłaca` : `Nowy wpływ od: ${name} – wpisz kwotę i konto; edytor podpowie, które zakupy spłaca`}
+          data-testid={`${testId}-repay`}
+        >
+          {repayLabel(cash)}
+        </button>
+        {more}
+      </>
     )
   const back = () => {
     clearTyped()
@@ -56,7 +72,7 @@ export function CashRepay({ memberId, testId }: { memberId: string; /** `<testId
   }
   if (asked || typed != null)
     return (
-      <div className={compact ? 'w-full' : 'w-fit'}>
+      <div className={compact || fill ? 'w-full' : 'w-fit'}>
         <AmountAsk
           value={typed}
           onChange={setTyped}
@@ -90,11 +106,16 @@ export function CashRepay({ memberId, testId }: { memberId: string; /** `<testId
       </div>
     )
   const whole = amountsHidden() ? 'Oddał(a) całość gotówką' : `Oddał(a) ${plnText(debt.amount)} zł gotówką`
+  const other = (
+    <button type="button" className={cx('btn justify-center', fill && 'flex-1 px-2')} autoFocus={backByKey} onClick={() => setAsked(true)} aria-label={`Inna kwota: ${name}`} data-testid={`${testId}-other`}>
+      Inna kwota…
+    </button>
+  )
   return (
-    <div className={cx('flex flex-wrap gap-2', compact && 'w-full')}>
+    <div className={cx('flex flex-wrap', fill && !compact ? 'gap-1.5' : 'gap-2', (compact || fill) && 'w-full')}>
       <button
         type="button"
-        className={cx('btn justify-center border-accent font-semibold text-accent', compact && 'flex-1')}
+        className={cx('btn justify-center border-accent font-semibold text-accent', fill ? 'h-auto min-h-8 flex-auto px-2 py-1 leading-5 whitespace-normal' : compact && 'flex-1')}
         onClick={(e) => once(e, () => repayDebtInCash(memberId, debt.amount) != null)}
         aria-label={`${whole}: ${name}`}
         title="Wpływ na konto gotówki, od razu połączony z zakupami tej osoby"
@@ -102,9 +123,18 @@ export function CashRepay({ memberId, testId }: { memberId: string; /** `<testId
       >
         {whole}
       </button>
-      <button type="button" className="btn justify-center" autoFocus={backByKey} onClick={() => setAsked(true)} aria-label={`Inna kwota: ${name}`} data-testid={`${testId}-other`}>
-        Inna kwota…
-      </button>
+      {/* In a narrow row the short ones go to the next line together, never „…” alone. */}
+      {fill ? (
+        <span className={cx('flex flex-auto', compact ? 'gap-2' : 'gap-1.5')}>
+          {other}
+          {more}
+        </span>
+      ) : (
+        <>
+          {other}
+          {more}
+        </>
+      )}
     </div>
   )
 }

@@ -236,7 +236,6 @@ describe('zrzut w panelu duplikatów i w Powiadomieniach', () => {
       duplicates: 0,
       members: [],
       memberName: () => '',
-      confirmations: [],
       loot: { month: null, amount: 0 } as never,
       accountName: () => 'XTB',
       returned: returned.map((r) => ({ id: r.tx.id, accountId: r.tx.accountId, date: r.tx.date, amount: r.tx.amount, name: 'Sklep Ola', deletedAt: r.deleted.deletedAt, cameWith: r.format }))

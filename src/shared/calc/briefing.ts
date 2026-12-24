@@ -5,7 +5,7 @@
  * briefing use it.
  */
 import { DateTime } from 'luxon'
-import { dm, formatPln, plural } from '../format'
+import { countLabel, dm, formatPln, plural } from '../format'
 import { ICTJ_POOL_LABEL } from '../ictj'
 import { IMPORT_REMIND_DEFAULT, type Account, type HouseholdMember } from '../schema/budget'
 import type { Balance, Container } from '../schema/records'
@@ -14,18 +14,18 @@ import { lastConfirmation } from './balances'
 import { nextDueOf, type CargoStatus } from './cargoStatus'
 import { daysBetween, firstDayOf, warsawNow } from './dates'
 import { deliveryDay, type Delivery } from './dock'
-import { isOpeningItem, memberName } from './household'
+import { isOpeningItem, memberName, type MemberBalance } from './household'
 import { HOUSE_DAYS } from './loans'
 import { lastPaymentOf, pit38Deadline } from './radar'
 import { activeIn, amountIn, monthlyWeight, nextPaymentOf, type Alarm, type FleetState } from './fleet'
 import type { AccountAhead } from './ahead'
 import { remindStep, type ScheduledDay } from './scheduled'
 import { cycleText, deadText, priceText, SHORT_MONTHS, type DeadContainer, type PriceChange } from './cargoWatch'
-import { anomalyText, type Anomaly } from './anomalies'
+import { anomalyText, SIGNAL_DAYS, signalsOf, type Anomaly } from './anomalies'
 import { lateReturnText, type AwaitedReturn } from './returns'
 import type { RecurringPayment } from './plan'
 import type { BankFile } from '../api'
-import { bankFallbackAccount, bankFilePlace, bankFileText, MBANK_EXPORT_HINT, ownerOfFile } from '../import/bankFiles'
+import { bankFallbackAccount, bankFilePlace, bankFileText, filePeriodText, MBANK_EXPORT_HINT, ownerOfFile } from '../import/bankFiles'
 
 /** The Daily Bias (spec, „Wywiad”): Bullish – today's energy at least the base allowance and the envelopes on plan;
  * Bearish – the energy under half the base or the shields under their minimum; else Neutral. */
@@ -45,7 +45,15 @@ export function dailyBias(f: Pick<FleetState, 'daily' | 'envelopes' | 'shields' 
 
 export const BIAS_LABEL: Record<DailyBias, string> = { bullish: 'dobry', bearish: 'trudny', neutral: 'spokojny' }
 
-export interface BriefingItem {
+/** A matter's short words in its row of the list (W1): what it is about and its amount in the first line, the rest under it. */
+export interface MatterWords {
+  name: string
+  /** Grosze; null – none. */
+  amount: number | null
+  detail: string
+}
+
+export interface BriefingItem extends MatterWords {
   level: 'red' | 'yellow' | 'info'
   /** What the item is about (the screen it leads to; 'dock' – the docking window of the delivery in `key`). */
   kind:
@@ -76,17 +84,20 @@ export interface BriefingItem {
   /** Stable key (the notifications send each once). */
   key: string
   /**
-   * The matter's day when the inbox lists it too (a delivery to dock, a return late, a balance's last confirmation): older
-   * than `BRIEFING_OLD_DAYS` it is only in Meldunki (AP-16, MO sp. 1).
+   * What it is about: the category of an envelope's alarm, the operation of a correction, a top-up or a return, else the
+   * account, the container, the loan, the planned item, the member, the history's payee (`RecurringPayment.key`).
    */
-  since?: string
-  /** The category the matter is about (an envelope's alarm, an unknown signal): one line per matter (AP-16, MO sp. 2). */
   ref?: string
-  /**
-   * A fee's due overdue (UX-30, D106 pkt 5): its container and the line of all its dues overdue (`lateFeeText`) – the
-   * bridge says them in that one line (`arrangeBriefing`), the notifications each due once (its own key).
-   */
-  fee?: { containerId: string; line: string }
+  /** An alarm's kind (kind 'alarm'). */
+  alarm?: Alarm['kind']
+  /** The day it comes or came: a planned item's, a periodic fee's, a fee's last payment, PIT-38's. */
+  day?: string
+  /** A planned item still ahead: only announced. */
+  ahead?: boolean
+  /** An installment of a loan taken – paid here; none – a loan given, paid by the other side. */
+  taken?: boolean
+  /** The account the missing money can be moved from ('account'). */
+  source?: string
 }
 
 const zlotych = (grosze: number) => `${formatPln(grosze)} zł`
@@ -118,6 +129,40 @@ export function alarmText(a: Alarm, label: (id: string) => string = () => '', zl
       return `Stałe koszty (${zl(a.amount)}/mies.) ponad limitem stałych kosztów.`
     case 'salary-above-income':
       return `Pensja wyższa niż średni przychód (do 6 ostatnich mies.) o ${zl(a.amount)} – bufor płynności będzie się kurczyć.`
+  }
+}
+
+/** An alarm in the list's short words. */
+function alarmWords(a: Alarm, label: (id: string) => string, zl: (grosze: number) => string): MatterWords {
+  const row = (name: string, detail: string): MatterWords => ({ name: name.replace('  ', ' ').trim(), amount: a.amount, detail })
+  // By how much: said in the sentence – an amount beside „ponad limit” would read as the limit.
+  const by = (name: string, detail = ''): MatterWords => ({ ...row(`${name} o ${zl(a.amount)}`, detail), amount: null })
+  const of = a.ref ? label(a.ref) : ''
+  switch (a.kind) {
+    case 'salary-from-hull':
+      return row('Pensja z funduszu awaryjnego', 'za mało w buforze płynności')
+    case 'salary-partial':
+      return row('Brakuje na pensję', 'pensja częściowa, bufor płynności i fundusz awaryjny puste')
+    case 'energy-exhausted':
+      return row('Budżet miesiąca wyczerpany', 'tyle ponad budżet miesiąca poszło z bufora płynności')
+    case 'firewall':
+      return row('Dopłata do XTB', `${dm(a.date)}, wbrew regule firewall`)
+    case 'sinking-short':
+      return row(`Za mało w odkładce ${of}`, 'tyle dopłacił budżet miesiąca')
+    case 'deficit':
+      return row('Deficyt', 'bufor płynności poniżej zera')
+    case 'shields-below-min':
+      return by('Bufor płynności poniżej minimum')
+    case 'correction':
+      return row('Korekta salda', `${dm(a.date)}, do wyjaśnienia`)
+    case 'daily-over':
+      return by('Przydział dnia przekroczony')
+    case 'envelope-over':
+      return by(`Koperta ${of} ponad limit`)
+    case 'cargo-over':
+      return row('Stałe koszty ponad limitem', 'razem na miesiąc')
+    case 'salary-above-income':
+      return by('Pensja wyższa niż średni przychód', 'bufor płynności będzie się kurczyć')
   }
 }
 
@@ -173,9 +218,6 @@ export interface BriefingInput {
   firewallOff?: boolean
 }
 
-/** An anomaly is said in the briefing this many days after its day (it stays in the inbox and Operacje). */
-export const ANOMALY_BRIEFING_DAYS = 14
-
 /** What the cargo hold's watch reports (F9, F23). */
 export interface CargoWatch {
   prices: readonly PriceChange[]
@@ -212,6 +254,23 @@ export { dm }
 export const againstFirewall = (alarms: readonly Pick<Alarm, 'kind' | 'txId'>[], d: Pick<Delivery, 'transaction'>): boolean =>
   !!d.transaction && alarms.some((a) => a.kind === 'firewall' && a.txId === d.transaction!.id)
 
+/** A delivery to dock in the list's short words: whose money it is, its day and what to look at. */
+function deliveryWords(d: Delivery, against: boolean): MatterWords {
+  const e = d.entry
+  const parts = [dm(deliveryDay(d))]
+  let name = d.direction === 'out' ? 'Wypływ do XTB' : 'Wpływ z XTB'
+  if (e?.kind === 'withdrawal') {
+    if (!d.transaction) name = 'Wypłata z ICTTJ'
+    if (d.wallet) parts.push(`pula ${ICTJ_POOL_LABEL[e.pool]}`, 'bez pary w mBanku')
+    else parts.push('do podziału')
+  } else if (e) {
+    name = 'Dopłata do XTB'
+    parts.push(e.pool === 'tax' ? 'pula Podatek, do potwierdzenia' : against ? 'do potwierdzenia, wbrew regule firewall' : 'do potwierdzenia')
+  } else parts.push('do podziału', ...(d.direction === 'out' ? ['wpis dopłaty usunięto w ICTTJ'] : d.missingEntry ? ['bez wpisu w ICTTJ'] : []))
+  if (d.near) parts.push('inna kwota niż w ICTTJ')
+  return { name, amount: d.transaction ? Math.abs(d.transaction.amount) : d.amount, detail: parts.join(', ') }
+}
+
 /**
  * The line of a delivery in the briefing (null = nothing to say); the inbox says the same of one to dock (F6). `against`
  * – a return the engine counts against the firewall (its alarm on the delivery's operation): the word only then (DO sp. 6).
@@ -235,7 +294,7 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
         ? // A top-up whose entry was deleted in ICTTJ (DOK-2): its pool no longer holds – to split again.
           `Wypływ do XTB ${zl(d.amount)} (${day}) do podziału – wpis dopłaty usunięto w ICTTJ.`
         : `Wpływ z XTB ${zl(d.amount)} (${day}) do podziału${d.missingEntry ? ' – dopisz wypłatę w ICTTJ' : ''}.`
-    return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text, since: d.date }
+    return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text, ...deliveryWords(d, against) }
   }
   const what = e?.kind === 'return' ? 'Dopłata do konta maklerskiego' : 'Wypłata'
   // Past its window (DO sp. 3): a newer file of the bank decides; the bank's history not reaching it (AF-47) – the user.
@@ -244,13 +303,17 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
       level: 'info',
       kind: 'dock',
       key: `dock:${d.key}`,
+      name: `${e.kind === 'return' ? 'Dopłata do' : 'Wypłata z'} ICTTJ`,
+      amount: d.amount,
+      detail: `${dm(d.date)}, ${d.unseen ? 'bez pary w mBanku' : d.fileTo ? 'czeka na nowszy plik z mBanku' : 'czeka na import z mBanku'}`,
       text: d.unseen
         ? `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) bez pary w mBanku – podziel na Portfelu XTB albo pomiń wpis, jeśli pieniądze wpłynęły przed startem budżetu albo saldem otwarcia konta.`
         : `${what} ${e.kind === 'return' ? 'w' : 'z'} ICTTJ ${zl(d.amount)} (${dm(d.date)}) ${d.fileTo ? `czeka na nowszy plik z mBanku (ostatni kończy się ${dm(d.fileTo)})` : 'czeka na import z mBanku'}.`
     }
-  if (d.state === 'docked' && d.mismatch) return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, text: `${what} w ICTTJ z ${dm(d.date)} ma inną kwotę niż operacja w banku – sprawdź wpis w ICTTJ.` }
+  if (d.state === 'docked' && d.mismatch)
+    return { level: 'yellow', kind: 'dock', key: `dock:${d.key}`, name: `${what} z ${dm(d.date)}`, amount: d.amount, detail: 'inna kwota w ICTTJ niż w banku, sprawdź wpis w ICTTJ', text: `${what} w ICTTJ z ${dm(d.date)} ma inną kwotę niż operacja w banku – sprawdź wpis w ICTTJ.` }
   if (d.state === 'docked' && d.missingEntry && daysBetween(d.date, today) <= MISSING_ENTRY_DAYS)
-    return { level: 'info', kind: 'ictj', key: `ictj:${d.key}`, text: `Wpływ z XTB ${zl(d.amount)} z ${dm(d.date)} bez wpisu w ICTTJ – dopisz wypłatę w ICTTJ.` }
+    return { level: 'info', kind: 'ictj', key: `ictj:${d.key}`, name: 'Wpływ z XTB', amount: d.amount, detail: `${dm(d.date)}, bez wpisu w ICTTJ, dopisz tam wypłatę`, text: `Wpływ z XTB ${zl(d.amount)} z ${dm(d.date)} bez wpisu w ICTTJ – dopisz wypłatę w ICTTJ.` }
   return null
 }
 
@@ -324,6 +387,12 @@ export function lateFeeSpan(f: LateFee, today: string): string {
   return `${n} ${plural(n, 'termin', 'terminy', 'terminów')} bez płatności (${months})`
 }
 
+/** A container's dues overdue in the list's second line: „termin minął 05.12”, „2 terminy bez płatności (lis i gru)”. */
+export function lateFeeDetail(f: LateFee, today: string): string {
+  if (f.dues.length === 1) return `termin minął ${dm(f.dues[0]!.due)}`
+  return f.dues.length === 2 ? lateFeeSpan(f, today).replace('–', ' i ') : lateFeeSpan(f, today)
+}
+
 /**
  * A container's fees overdue in one line (UX-30): one due – as it has always been said; more – „Czynsz: 4 terminy bez
  * płatności (sie–lis), razem 8 000,00 zł.” (the briefing's line, the inbox's report).
@@ -335,21 +404,59 @@ export function lateFeeText(f: LateFee, zl: (grosze: number) => string, today: s
   return `${f.name}: ${lateFeeSpan(f, today)}, razem ${zl(f.amount)}.`
 }
 
+/** The month's surplus in the list's short words. */
+export const lootWords = (amount: number): MatterWords => ({ name: 'Nadwyżka z poprzedniego miesiąca', amount, detail: 'podział do 7. dnia, potem trafi do bufora płynności' })
+
+/** What a household member owes (D80): the oldest purchase still owed – or the balance at the settlements' start (D81). */
+export function debtWords(m: Pick<MemberBalance, 'owed' | 'since' | 'open'>, name: string, today: string): MatterWords {
+  const days = m.since ? Math.max(0, daysBetween(m.since, today)) : null
+  const oldest = m.open[0] && isOpeningItem(m.open[0].txId) ? 'saldo na start rozliczeń' : m.open.length > 1 ? 'najstarszy zakup' : 'zakup'
+  return { name, amount: m.owed, detail: `do oddania${m.since && days != null ? `, ${oldest} z ${dm(m.since)} (${days} ${plural(days, 'dzień', 'dni', 'dni')})` : ''}` }
+}
+
+/** A new price of a fee (F9). */
+export const priceWords = (p: Pick<PriceChange, 'name' | 'from' | 'to'>, zl: (grosze: number) => string): MatterWords => ({ name: `${p.name}: nowa cena`, amount: null, detail: `${zl(p.from)} na ${zl(p.to)}` })
+
+/** A fee gone quiet (F9) without a due overdue. */
+export const deadWords = (d: DeadContainer): MatterWords => ({ name: d.name, amount: null, detail: `brak płatności od ${dm(d.last)}, anulowana?` })
+
+/** An unknown signal (F31): the purchase, the category, the two charges. */
+export function signalWords(a: Anomaly, zl: (grosze: number) => string): MatterWords {
+  if (a.kind === 'double') return { name: `Możliwe podwójne pobranie: ${a.name}`, amount: a.amount, detail: `${dm(a.date)}, dwa obciążenia z banku` }
+  if (a.kind === 'new') return { name: a.name, amount: a.amount, detail: `${dm(a.date)}, nowy kontrahent` }
+  if (a.kind === 'brand') return { name: a.name, amount: a.amount, detail: `${dm(a.date)}, zwykle do ${zl(a.usual ?? 0)}` }
+  return { name: a.name, amount: a.amount, detail: `w tym miesiącu, ${a.usual ? (a.amount / a.usual).toFixed(1).replace('.', ',') : '—'}× średniej z 3 miesięcy` }
+}
+
+/** The money of a purchase not come back by its day (F34). */
+export const returnWords = (r: AwaitedReturn): MatterWords => ({ name: `Zwrot: ${r.tx.counterparty || r.tx.title || 'zakup'}`, amount: r.amount, detail: `termin ${dm(r.until)}, ${r.days} ${r.days === 1 ? 'dzień' : 'dni'} po terminie` })
+
 /** The line of a planned operation's day (F16) – null when it is not to be recalled today. */
 export function planItem(d: ScheduledDay, zl: (grosze: number) => string): BriefingItem | null {
   const s = d.scheduled
+  const row = { kind: 'plan' as const, ref: s.id, amount: s.amount == null ? null : Math.abs(s.amount), day: d.date, ...(d.state === 'ahead' ? { ahead: true } : {}) }
+  const money = s.amount == null ? 'termin' : s.amount < 0 ? 'planowany wydatek' : 'planowany wpływ'
   const what = s.amount == null ? '' : ` – ${zl(Math.abs(s.amount))} (${s.amount < 0 ? 'wydatek' : 'wpływ'})`
   if (d.state === 'late')
     return {
+      ...row,
       level: 'yellow',
-      kind: 'plan',
       key: `plan:${s.id}:${d.date}:late`,
+      name: s.name,
+      detail: `${money}, minął ${dm(d.date)}`,
       text: `Pozycja planowana po terminie: ${s.name} (${dm(d.date)})${what} – ${s.amount == null ? 'odhacz, gdy zrobione' : 'bez operacji w banku: wykonaj albo odhacz'}.`
     }
   if (d.state !== 'ahead' && d.state !== 'today') return null
   const step = remindStep(s, d.days)
   if (step == null) return null
-  return { level: d.days <= 3 ? 'yellow' : 'info', kind: 'plan', key: `plan:${s.id}:${d.date}:${step}`, text: `${s.amount == null ? 'Termin' : 'Pozycja planowana'}: ${s.name} ${inDays(d.days)}${what}.` }
+  return {
+    ...row,
+    level: d.days <= 3 ? 'yellow' : 'info',
+    key: `plan:${s.id}:${d.date}:${step}`,
+    name: d.state === 'today' ? s.name : `${s.name} ${inDays(d.days)}`,
+    detail: d.state === 'today' ? `${money}, dziś` : `${money}, ${dm(d.date)}`,
+    text: `${s.amount == null ? 'Termin' : 'Pozycja planowana'}: ${s.name} ${inDays(d.days)}${what}.`
+  }
 }
 
 export function briefing(o: BriefingInput): BriefingItem[] {
@@ -357,7 +464,7 @@ export function briefing(o: BriefingInput): BriefingItem[] {
   const zl = o.money ?? zlotych
   const items: BriefingItem[] = []
   if (!f.started) {
-    items.push({ level: 'info', kind: 'start', key: 'start', text: 'Budżet jeszcze nie wystartował – kreator startu ustawi salda, pensję i warstwy budżetu.' })
+    items.push({ level: 'info', kind: 'start', key: 'start', name: 'Budżet jeszcze nie wystartował', amount: null, detail: 'dokończ kreator startu', text: 'Budżet jeszcze nie wystartował – kreator startu ustawi salda, pensję i warstwy budżetu.' })
     return items
   }
   const from = firstDayOf(f.month)
@@ -374,14 +481,15 @@ export function briefing(o: BriefingInput): BriefingItem[] {
   for (const [key, a] of summed) {
     // The shields under their minimum are a serious violation of the game (DW sp. 3): red, as the game counts it.
     const level = a.kind === 'shields-below-min' ? 'red' : a.level
-    items.push({ level, kind: 'alarm', key: `alarm:${key}:${f.month}`, text: alarmText(a, o.label, zl), ...(a.kind === 'envelope-over' && a.ref ? { ref: a.ref } : {}) })
+    const ref = a.ref ?? a.txId
+    items.push({ level, kind: 'alarm', alarm: a.kind, key: `alarm:${key}:${f.month}`, text: alarmText(a, o.label, zl), ...alarmWords(a, o.label, zl), ...(ref ? { ref } : {}) })
   }
   // The firewall switched off (AP-17, DW.12): a top-up of XTB today is not checked – said so, once per operation (a
   // return of the pool „Podatek” is the reserve's money: never the firewall's – with the reserve empty too, `tax`).
   if (o.firewallOff)
     for (const e of f.log)
       if (e.kind === 'trading' && e.amount < 0 && e.date === f.today && e.txId && !e.tax)
-        items.push({ level: 'info', kind: 'alarm', key: `alarm:firewall:off:${e.txId}:${f.month}`, text: `Firewall wyłączony: dopłata do XTB ${zl(-e.amount)} bez sprawdzania bufora płynności i funduszu awaryjnego.` })
+        items.push({ level: 'info', kind: 'alarm', key: `alarm:firewall:off:${e.txId}:${f.month}`, ref: e.txId, name: 'Dopłata do XTB', amount: -e.amount, detail: 'dziś, firewall wyłączony, bez sprawdzania', text: `Firewall wyłączony: dopłata do XTB ${zl(-e.amount)} bez sprawdzania bufora płynności i funduszu awaryjnego.` })
   // The fees' state of this month (AF-15): a periodic fee's due as Ładownia and the Radar have it.
   const current = new Map((o.cargo ?? []).filter((s) => !s.carried).map((s) => [s.containerId, s]))
   for (const c of o.containers) {
@@ -398,19 +506,31 @@ export function briefing(o: BriefingInput): BriefingItem[] {
       level: days <= 3 ? 'yellow' : 'info',
       kind: 'asteroid',
       key: `asteroid:${c.id}:${date}:${days <= 3 ? 3 : 14}`,
+      ref: c.id,
+      day: date,
+      name: `${c.name} ${inDays(days)}`,
+      amount: amountIn(c, date.slice(0, 7)),
+      detail: `w odkładce ${zl(tank)}`,
       text: `Opłata okresowa: ${c.name} ${days === 0 ? 'dziś' : `za ${days} ${days === 1 ? 'dzień' : 'dni'}`} – ${zl(amountIn(c, date.slice(0, 7)))}, w odkładce ${zl(tank)}.`
     })
   }
   // A fixed fee 3 days after its due without a payment (F1, D86) – once per due; an earlier month's until paid (D99 pkt 3).
-  // One a payment written ahead pays on its day (T398) is no alert: Ładownia shows it planned. The bridge says a
-  // container's dues in one line (UX-30 – `fee`), the notifications each due.
-  const late = new Map(lateFees(o.cargo ?? []).map((g) => [g.containerId, g]))
+  // One a payment written ahead pays on its day (T398) is no alert: Ładownia shows it planned. The notifications say each
+  // due once; the list of matters a container's dues in one row (UX-30 – `lateFees`).
+  const late = new Set<string>()
   for (const s of o.cargo ?? []) {
     if (!overdue(s)) continue
-    const text = `Stała opłata niezapłacona: ${s.name} ${zl(s.amount)} – termin ${dm(s.due)} minął, brak płatności.`
-    const group = late.get(s.containerId)
-    const line = group && group.dues.length > 1 ? `Stała opłata niezapłacona – ${lateFeeText(group, zl, f.today)}` : text
-    items.push({ level: 'yellow', kind: 'cargo', key: `cargo:${s.containerId}:${s.due}`, text, fee: { containerId: s.containerId, line } })
+    late.add(s.containerId)
+    items.push({
+      level: 'yellow',
+      kind: 'cargo',
+      key: `cargo:${s.containerId}:${s.due}`,
+      ref: s.containerId,
+      name: s.name,
+      amount: s.amount,
+      detail: `termin minął ${dm(s.due)}`,
+      text: `Stała opłata niezapłacona: ${s.name} ${zl(s.amount)} – termin ${dm(s.due)} minął, brak płatności.`
+    })
   }
   const importDays = o.importDays ?? IMPORT_REMIND_DEFAULT
   const waiting = new Set((o.bankFiles ?? []).map((file) => o.fileAccount?.(file) ?? null))
@@ -427,11 +547,18 @@ export function briefing(o: BriefingInput): BriefingItem[] {
       level: 'info',
       kind: 'import',
       key: `import:${imp.name}:since:${last ?? 'never'}`,
+      ...(imp.id ? { ref: imp.id } : {}),
+      name: imp.name,
+      amount: null,
+      detail: days == null ? 'jeszcze bez importu z banku' : `ostatni import ${days} dni temu`,
       text: days == null ? `${imp.name}: jeszcze bez importu z banku (${MBANK_EXPORT_HINT}).` : `${imp.name}: ostatni import ${days} dni temu – zaimportuj nowy plik (${MBANK_EXPORT_HINT}).`
     })
   }
   // A new file of mBank in the downloads (F14): opened with one click.
-  for (const file of o.bankFiles ?? []) items.push({ level: 'info', kind: 'import', key: `bankfile:${file.id}:${file.mtime}`, text: bankFileText(file), note: bankFilePlace(file) })
+  for (const file of o.bankFiles ?? []) {
+    const what = [filePeriodText(file), countLabel(file.rows, 'operacja', 'operacje', 'operacji')].filter(Boolean).join(', ')
+    items.push({ level: 'info', kind: 'import', key: `bankfile:${file.id}:${file.mtime}`, ref: file.id, name: 'Nowy plik z mBanku', amount: null, detail: what, text: bankFileText(file), note: bankFilePlace(file) })
+  }
   if (o.confirmations)
     for (const a of o.confirmations) {
       if (!balanceDue(a.last, f.today)) continue
@@ -440,22 +567,25 @@ export function briefing(o: BriefingInput): BriefingItem[] {
         level: 'info',
         kind: 'balances',
         key: `balances:${a.accountId}:${f.today}`,
-        ...(a.last ? { since: a.last } : {}),
+        ref: a.accountId,
+        name: a.name,
+        amount: null,
+        detail: days == null ? 'potwierdź saldo z bankiem' : `saldo potwierdzone ${days} dni temu`,
         text: days == null ? `${a.name}: potwierdź saldo z bankiem (raz w tygodniu).` : `${a.name}: saldo potwierdzone ${days} dni temu – sprawdź z bankiem.`
       })
     }
   else {
     const confirmed = o.lastConfirmation ? daysBetween(o.lastConfirmation, f.today) : null
     if (balanceDue(o.lastConfirmation, f.today))
-      items.push({ level: 'info', kind: 'balances', key: `balances:${f.today}`, text: confirmed == null ? 'Potwierdź salda kont z bankiem (raz w tygodniu).' : `Salda potwierdzone ${confirmed} dni temu – sprawdź z bankiem.` })
+      items.push({ level: 'info', kind: 'balances', key: `balances:${f.today}`, name: 'Salda kont', amount: null, detail: confirmed == null ? 'potwierdź z bankiem' : `potwierdzone ${confirmed} dni temu`, text: confirmed == null ? 'Potwierdź salda kont z bankiem (raz w tygodniu).' : `Salda potwierdzone ${confirmed} dni temu – sprawdź z bankiem.` })
   }
   if (f.loot.month && f.loot.amount > 0)
-    items.push({ level: 'yellow', kind: 'loot', key: `loot:${f.loot.month}`, text: `Nadwyżka z poprzedniego miesiąca: ${zl(f.loot.amount)} – podział do 7. dnia, potem trafi do bufora płynności.` })
+    items.push({ level: 'yellow', kind: 'loot', key: `loot:${f.loot.month}`, ...lootWords(f.loot.amount), text: `Nadwyżka z poprzedniego miesiąca: ${zl(f.loot.amount)} – podział do 7. dnia, potem trafi do bufora płynności.` })
   for (const d of o.deliveries ?? []) {
     const item = deliveryItem(d, f.today, zl, againstFirewall(f.alarms, d))
     if (item) items.push(item)
   }
-  if (o.ictjProblem) items.push({ level: 'info', kind: 'ictj', key: `ictj:folder:${f.today}`, text: `ICTTJ: ${o.ictjProblem}` })
+  if (o.ictjProblem) items.push({ level: 'info', kind: 'ictj', key: `ictj:folder:${f.today}`, name: 'Folder ICTTJ', amount: null, detail: o.ictjProblem, text: `ICTTJ: ${o.ictjProblem}` })
   for (const l of f.loans) {
     if (!l.overdue || l.loan.closedAt) continue
     const taken = l.loan.direction === 'taken'
@@ -464,6 +594,11 @@ export function briefing(o: BriefingInput): BriefingItem[] {
       kind: 'loan',
       // Each installment going late is a new reminder (the latest late one in the key).
       key: `loan:${l.loan.id}:${l.overdue.last}`,
+      ref: l.loan.id,
+      ...(taken ? { taken } : {}),
+      name: taken ? `Rata: ${l.loan.name}` : `Pożyczka: ${l.loan.name}`,
+      amount: l.overdue.amount,
+      detail: taken ? `zaległa od ${dm(l.overdue.date)}` : `spłata spóźniona od ${dm(l.overdue.date)}, przypomnij${l.loan.counterparty ? ` (${l.loan.counterparty})` : ''}`,
       text: taken
         ? `Zaległa rata „${l.loan.name}”: ${zl(l.overdue.amount)} od ${dm(l.overdue.date)}.`
         : `Pożyczka „${l.loan.name}”: spłata ${zl(l.overdue.amount)} spóźniona od ${dm(l.overdue.date)} – przypomnij${l.loan.counterparty ? ` (${l.loan.counterparty})` : ''}.`
@@ -476,6 +611,10 @@ export function briefing(o: BriefingInput): BriefingItem[] {
       level: pitDays <= 3 ? 'yellow' : 'info',
       kind: 'pit38',
       key: `pit38:${pit}:${pitDays <= 3 ? 3 : 14}`,
+      day: pit,
+      name: `PIT-38 ${inDays(pitDays)}`,
+      amount: null,
+      detail: `za ${Number(pit.slice(0, 4)) - 1}, termin 30 kwietnia, kwota w ICTTJ`,
       text: `PIT-38 za ${Number(pit.slice(0, 4)) - 1}: termin ${pitDays === 0 ? 'dziś' : `za ${pitDays} ${pitDays === 1 ? 'dzień' : 'dni'}`} (30 kwietnia) – kwota w ICTTJ.`
     })
   // What a household member owes for longer than 30 days (D80 e): each member apart; their advance is only shown.
@@ -488,11 +627,11 @@ export function briefing(o: BriefingInput): BriefingItem[] {
       const through = via ? ` – przekazuje przez: ${memberName(via, o.members)}` : ''
       // Their money waiting to be assigned to a purchase (D91): the purchases still say „do oddania”.
       const waiting = m.unassigned.reduce((a, u) => a + u.amount, 0)
-      const assign = waiting ? `; zwrot ${zl(waiting)} czeka na przypisanie (Powiadomienia)` : ''
-      items.push({ level: 'info', kind: 'house', key: `house:${m.memberId}:${m.since}`, text: `${memberName(m.memberId, o.members)}: do oddania ${zl(m.owed)} – ${oldest} z ${dm(m.since)} (${days} dni)${through}${assign}.` })
+      const assign = waiting ? `; zwrot ${zl(waiting)} czeka na przypisanie (Do zrobienia)` : ''
+      items.push({ level: 'info', kind: 'house', key: `house:${m.memberId}:${m.since}`, ref: m.memberId, ...debtWords(m, memberName(m.memberId, o.members), f.today), text: `${memberName(m.memberId, o.members)}: do oddania ${zl(m.owed)} – ${oldest} z ${dm(m.since)} (${days} dni)${through}${assign}.` })
     }
   }
-  if (o.mission) items.push({ level: 'info', kind: 'mission', key: `mission:${o.mission.week}`, text: `Misja tygodnia – ${o.mission.title}: ${o.mission.text}` })
+  if (o.mission) items.push({ level: 'info', kind: 'mission', key: `mission:${o.mission.week}`, name: o.mission.title, amount: null, detail: o.mission.text, text: `Misja tygodnia – ${o.mission.title}: ${o.mission.text}` })
   // The planned operations (F16): each reminder of a day once, a late one until it is done.
   for (const d of o.scheduled ?? []) {
     const item = planItem(d, zl)
@@ -505,121 +644,44 @@ export function briefing(o: BriefingInput): BriefingItem[] {
     const days = date ? daysBetween(f.today, date) : null
     if (!date || days == null || days > END_DAYS) continue
     const monthly = monthlyWeight(c)
-    items.push({ level: 'info', kind: 'end', key: `end:${c.id}:${date}`, text: `Koniec stałej opłaty: ${c.name} – ostatnia płatność ${dm(date)}, potem stałe koszty niższe o ${zl(monthly)}/mies.` })
+    items.push({ level: 'info', kind: 'end', key: `end:${c.id}:${date}`, ref: c.id, day: date, name: `Koniec stałej opłaty: ${c.name}`, amount: null, detail: `ostatnia płatność ${dm(date)}, potem ${zl(monthly)}/mies. mniej`, text: `Koniec stałej opłaty: ${c.name} – ostatnia płatność ${dm(date)}, potem stałe koszty niższe o ${zl(monthly)}/mies.` })
   }
   // The cargo hold's watch (F9, F23): a new price, a container gone quiet, a fee new in the history.
   for (const p of o.watch?.prices ?? []) {
     const c = o.containers.find((x) => x.id === p.containerId)
     if (!c) continue
-    items.push({ level: 'info', kind: 'price', key: p.key, text: `Stała opłata ${p.to > p.from ? 'wyższa' : 'niższa'} niż zapisana – ${priceText(p, c, zl)}. Zaktualizować?` })
+    items.push({ level: 'info', kind: 'price', key: p.key, ref: p.containerId, ...priceWords(p, zl), text: `Stała opłata ${p.to > p.from ? 'wyższa' : 'niższa'} niż zapisana – ${priceText(p, c, zl)}. Zaktualizować?` })
   }
-  for (const d of o.watch?.dead ?? []) items.push({ level: 'info', kind: 'dead', key: d.key, text: `Stała opłata bez płatności – ${deadText(d)} Zrezygnować ze stałej opłaty?` })
+  // A fee overdue is asked about once: „anulowana?” is a question of its overdue row (k10), never a line of its own.
+  for (const d of o.watch?.dead ?? [])
+    if (!late.has(d.containerId)) items.push({ level: 'info', kind: 'dead', key: d.key, ref: d.containerId, ...deadWords(d), text: `Stała opłata bez płatności – ${deadText(d)} Zrezygnować ze stałej opłaty?` })
   for (const r of o.watch?.fresh ?? [])
     items.push({
       level: 'info',
       kind: 'recurring',
       key: `recurring:${r.key}:${f.month}`,
+      ref: r.key,
+      name: `Nowa opłata: ${r.label}`,
+      amount: r.amount,
+      detail: `${cycleText(r)}${r.variable ? ', kwota zmienna' : ''}, jeszcze poza stałymi kosztami`,
       text: `Nowa opłata w historii: ${r.label} ${cycleText(r)} – ${zl(r.amount)}${r.variable ? ' (kwota zmienna – szacunek z roku)' : ''}. Dodać do stałych kosztów?`
     })
-  // The radar of anomalies (F31): a recent unknown signal – a possible double charge first.
-  for (const a of o.anomalies ?? []) {
-    if (daysBetween(a.date, f.today) > ANOMALY_BRIEFING_DAYS) continue
-    items.push({ level: a.kind === 'double' ? 'yellow' : 'info', kind: 'anomaly', key: `anomaly:${a.key}`, text: `Nietypowa operacja – ${anomalyText(a, zl)}`, ...(a.categoryId ? { ref: a.categoryId } : {}) })
+  // The radar of anomalies (F31): a recent unknown signal – a possible double charge first –, as the list has them (P6).
+  const alarmed = new Set(items.flatMap((i) => (i.alarm === 'envelope-over' && i.ref ? [i.ref] : [])))
+  for (const a of signalsOf(o.anomalies ?? [], { today: f.today, envelopes: f.envelopes, alarmed })) {
+    if (daysBetween(a.date, f.today) > SIGNAL_DAYS) continue
+    items.push({ level: a.kind === 'double' ? 'yellow' : 'info', kind: 'anomaly', key: `anomaly:${a.key}`, ref: a.key, ...signalWords(a, zl), text: `Nietypowa operacja – ${anomalyText(a, zl)}` })
   }
   // A return not come by its day (F34): said every day until it comes or is closed.
-  for (const r of o.returns ?? []) if (r.state === 'late') items.push({ level: 'yellow', kind: 'return', key: `return:${r.tx.id}:${r.until}`, text: lateReturnText(r, zl), since: r.until })
+  for (const r of o.returns ?? []) if (r.state === 'late') items.push({ level: 'yellow', kind: 'return', key: `return:${r.tx.id}:${r.until}`, ref: r.tx.id, ...returnWords(r), text: lateReturnText(r, zl) })
   // An account short before a payment (F26): the money is on another account.
   for (const a of o.accounts ?? []) {
     if (!a.short) continue
     const from = a.source ? ` – przelej z konta ${a.source.name}` : ''
-    items.push({ level: 'yellow', kind: 'account', key: `account:${a.accountId}:${a.short.date}`, text: `Na koncie ${a.name} zabraknie ${zl(a.short.amount)} na płatność ${dm(a.short.date)} (${a.short.cause})${from}.` })
+    items.push({ level: 'yellow', kind: 'account', key: `account:${a.accountId}:${a.short.date}`, ref: a.accountId, ...(a.source ? { source: a.source.name } : {}), name: `${a.name}: zabraknie`, amount: a.short.amount, detail: `na płatność ${dm(a.short.date)} (${a.short.cause})`, text: `Na koncie ${a.name} zabraknie ${zl(a.short.amount)} na płatność ${dm(a.short.date)} (${a.short.cause})${from}.` })
   }
   return items
 }
-
-/** A matter older than this many days is only in Meldunki (AP-16, MO sp. 1): the inbox lists it until it is done. */
-export const BRIEFING_OLD_DAYS = 30
-/** The briefing's lines shown at once (AP-16): the alarms, then the day's matters; the rest folds – a red one never. */
-export const BRIEFING_SHOWN = 8
-
-/**
- * The lines of information asking for something today (AP-16): the start, an import, a balance, the mission, a payout
- * waiting, ICTTJ's folder, the firewall switched off. Each other one – a look ahead, the hold's watch, a signal – folds.
- */
-const DAY_KINDS: ReadonlySet<BriefingItem['kind']> = new Set<BriefingItem['kind']>(['start', 'import', 'balances', 'mission', 'dock', 'ictj', 'alarm', 'loot'])
-
-/** Where a line stands (AP-16): the alarms (red, then yellow), the day's matters, the rest folded. */
-export type BriefingTier = 'alarm' | 'day' | 'rest'
-
-export interface BriefingRow extends BriefingItem {
-  tier: BriefingTier
-  /** The same matter's other lines, said under it (an unknown signal of an envelope over its limit – MO sp. 2). */
-  also: string[]
-}
-
-export interface BriefingView {
-  /** Shown at once. */
-  shown: BriefingRow[]
-  /** Folded: „Pokaż wszystkie (N)”. */
-  rest: BriefingRow[]
-  /** The matters older than `BRIEFING_OLD_DAYS` – only in Meldunki. */
-  older: number
-}
-
-const LEVEL_RANK: Record<BriefingItem['level'], number> = { red: 0, yellow: 1, info: 2 }
-const TIER_RANK: Record<BriefingTier, number> = { alarm: 0, day: 1, rest: 2 }
-
-/**
- * The briefing in its order (AP-16, MO sp. 1, 2): the alarms first – red, then yellow – then the day's matters, the rest
- * folded; one line per matter (an unknown signal of a category whose envelope is over its limit is said with that alarm,
- * a container's overdue dues in one line – UX-30);
- * a matter the inbox lists, older than 30 days, only there. Within a tier and a level – the briefing's order. Pure; the
- * bridge, its detached panel, the reports and the spoken briefing use it – the notifications keep every line (own keys).
- */
-export function arrangeBriefing(items: readonly BriefingItem[], today: string): BriefingView {
-  let older = 0
-  const rows: BriefingRow[] = []
-  const byRef = new Map<string, BriefingRow>()
-  // A container's overdue dues (UX-30): one line – its oldest due's place, the line of them all.
-  const fees = new Set<string>()
-  for (const i of items) {
-    if (i.since && daysBetween(i.since, today) > BRIEFING_OLD_DAYS) {
-      older++
-      continue
-    }
-    if (i.fee) {
-      if (fees.has(i.fee.containerId)) continue
-      fees.add(i.fee.containerId)
-    }
-    const row: BriefingRow = { ...i, ...(i.fee ? { text: i.fee.line } : {}), tier: 'rest', also: i.note ? [i.note] : [] }
-    if (i.kind === 'alarm' && i.ref && !byRef.has(i.ref)) byRef.set(i.ref, row)
-    rows.push(row)
-  }
-  const merged: BriefingRow[] = []
-  for (const r of rows) {
-    const host = r.kind === 'anomaly' && r.ref ? byRef.get(r.ref) : undefined
-    if (!host) {
-      merged.push(r)
-      continue
-    }
-    host.also.push(r.text)
-    if (LEVEL_RANK[r.level] < LEVEL_RANK[host.level]) host.level = r.level
-  }
-  for (const r of merged) r.tier = r.level !== 'info' ? 'alarm' : DAY_KINDS.has(r.kind) ? 'day' : 'rest'
-  // A stable sort: the briefing's order within a tier and a level.
-  const ordered = merged
-    .map((r, n) => ({ r, n }))
-    .sort((a, b) => TIER_RANK[a.r.tier] - TIER_RANK[b.r.tier] || LEVEL_RANK[a.r.level] - LEVEL_RANK[b.r.level] || a.n - b.n)
-    .map((x) => x.r)
-  const cut = Math.max(BRIEFING_SHOWN, ordered.filter((r) => r.level === 'red').length)
-  const shown: BriefingRow[] = []
-  const rest: BriefingRow[] = []
-  for (const r of ordered) (r.tier !== 'rest' && shown.length < cut ? shown : rest).push(r)
-  return { shown, rest, older }
-}
-
-/** The most important line of the briefing (AP-16, T214): the first alarm – none, when nothing is red or yellow. */
-export const topAlarm = (view: BriefingView): BriefingRow | null => (view.shown[0]?.tier === 'alarm' ? view.shown[0] : null)
 
 /** An amount as read aloud: „1 234 złote 50 groszy” (the grosze too – N27). */
 export function spokenPln(grosze: number): string {
@@ -650,7 +712,10 @@ export interface SpeechInput {
   /** Why today's energy is capped (AP-13, `CAP_REASON`) – none when it is not. */
   capReason?: string | null
   bias: DailyBias | null
-  view: BriefingView
+  /** The most important matter of the list (`topMatter`), as a sentence – null when nothing is red or yellow. */
+  top: string | null
+  /** How many matters to do besides it: the list's counter. */
+  more: number
   /** The amounts hidden (Ctrl+$): said „kwota ukryta”, never left out (MO sp. 7). */
   hidden: boolean
   /** The hidden amount's mask in the texts. */
@@ -658,8 +723,8 @@ export interface SpeechInput {
 }
 
 /**
- * The spoken briefing (AP-16, MO sp. 1, T214): a short one – the energy, the Daily Bias, the most important alarm and how
- * many more matters wait on the bridge; never every line (15 of them took about a minute and a half).
+ * The spoken briefing (AP-16, MO sp. 1, T214): a short one – the energy, the Daily Bias, the most important matter and how
+ * many more there are to do; never every line (15 of them took about a minute and a half).
  */
 export function briefingSpeech(o: SpeechInput): string {
   const parts = [`Podsumowanie dnia, ${o.day}.`]
@@ -670,9 +735,7 @@ export function briefingSpeech(o: SpeechInput): string {
     else parts.push(d.energy < 0 ? `Na dziś przekroczone o ${spokenPln(-d.energy)}.` : `Na dziś: ${spokenPln(d.energy)}${o.capReason ? `, ${o.capReason}` : ''}.`)
   }
   if (o.bias) parts.push(`Ocena dnia: ${BIAS_LABEL[o.bias]}.`)
-  const top = topAlarm(o.view)
-  parts.push(top ? `Najważniejsze: ${spokenText(top.text, o.mask)}` : 'Bez ostrzeżeń.')
-  const more = o.view.shown.length + o.view.rest.length - (top ? 1 : 0)
-  if (more > 0) parts.push(`Na Pulpicie ${top ? 'jeszcze ' : ''}${more} ${plural(more, 'sprawa', 'sprawy', 'spraw')}.`)
+  parts.push(o.top ? `Najważniejsze: ${spokenText(o.top, o.mask)}` : 'Bez ostrzeżeń.')
+  if (o.more > 0) parts.push(`Do zrobienia ${o.top ? 'jeszcze ' : ''}${o.more} ${plural(o.more, 'sprawa', 'sprawy', 'spraw')}.`)
   return parts.join(' ')
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { BankFile } from '@shared/api'
-import { arrangeBriefing, briefing } from '@shared/calc/briefing'
+import { briefing } from '@shared/calc/briefing'
 import { computeFleet } from '@shared/calc/fleet'
+import { matters } from '@shared/calc/matters'
 import { accountOfFile, bankFilePlace, bankFileText, newBankFiles, type BankFilesContext } from '@shared/import/bankFiles'
 import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
@@ -62,8 +63,9 @@ describe('nowy plik z mBanku w Pobranych (1.9.0, F14)', () => {
     const input = { fleet, containers: [], imports: [], label: () => '', bankFiles: [file({ rows: 20 })] }
     const items = briefing(input).filter((i) => i.kind === 'import')
     expect(items.map((i) => [i.key, i.text, i.note])).toEqual([[`bankfile:f1:${file().mtime}`, 'Nowy plik z mBanku, 12.10–18.10, 20 operacji', 'lista_operacji.csv w folderze Pobrane']])
-    // The bridge: the file's name in the line under it.
-    expect(arrangeBriefing(items, '2026-10-19').shown.map((r) => r.also)).toEqual([['lista_operacji.csv w folderze Pobrane']])
+    // The list of matters: what the file holds in the row, its name and folder in the line under it.
+    const list = matters({ ...input, started: true, accountName: () => 'mBank', transactions: [], conflicts: 0, problems: 0, uncategorized: { count: 0, amount: 0, from: null }, duplicates: 0 })
+    expect(list.rows.filter((r) => r.kind === 'import').map((r) => [r.kind, r.name, r.detail, r.also, r.group])).toEqual([['import', 'Nowy plik z mBanku', '12.10–18.10, 20 operacji', ['lista_operacji.csv w folderze Pobrane'], 'todo']])
     const notices = dueNotices({ ...input, prefs: { ...DEFAULT_MACHINE_PREFS.notify, importOverdue: false }, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false, money: (g) => String(g) })
     expect(notices.filter((n) => n.tag === 'import').map((n) => [n.title, n.body, n.target])).toEqual([['Nowy plik z mBanku', 'Nowy plik z mBanku, 12.10–18.10, 20 operacji · lista_operacji.csv w folderze Pobrane', 'bankfile:f1']])
   })

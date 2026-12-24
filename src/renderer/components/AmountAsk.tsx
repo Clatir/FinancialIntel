@@ -115,7 +115,7 @@ export function AmountAsk({
         }, LEAVE_MS)
       }}
     >
-      <div className={cx('flex items-center gap-2', compact && 'w-full')}>
+      <div className={cx('flex items-center gap-2', compact ? 'w-full' : 'flex-wrap justify-end')}>
         {/* „zł” in the field, past its digits (`pr-7`). */}
         <span className={cx("relative after:pointer-events-none after:absolute after:inset-y-0 after:right-2.5 after:flex after:items-center after:text-[13px] after:text-muted after:content-['zł']", compact ? 'min-w-0 flex-1' : 'w-[132px]')}>
           <AmountField

@@ -202,7 +202,7 @@ function openTab(id: PhoneTabId): void {
 }
 
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
-  // The count Pulpit reads (X-4, T694) – published by `PhoneInboxWatcher`; on „Więcej”, whose row Powiadomienia is (T765).
+  // The count Pulpit reads (X-4, T694) – published by `PhoneInboxWatcher`; on „Więcej”, whose row „Do zrobienia” is (T765).
   const reports = useInboxCount()
   const current = currentTab(tab, page)
   return (
@@ -241,9 +241,9 @@ const ROW_ICON = 20
 const rowIcon = (Icon: typeof IconBox): ReactNode => <Icon size={ROW_ICON} strokeWidth={line(ROW_ICON)} />
 
 /**
- * „Więcej” (T765): the screens without a tab of their own – the fixed costs, the coming 90 days, the analyses and the
- * notifications (their count, as on the tab) – then the budget's settings and this phone's (no Dowództwo – B3, T728).
- * Plan miesiąca and Cele are tabs. Under the notifications: the operations of a screenshot (D118 (7), T800).
+ * „Więcej” (T765): the screens without a tab of their own – the fixed costs, the coming 90 days, the analyses and what is
+ * to do (its count, as on the tab) – then the budget's settings and this phone's (no Dowództwo – B3, T728). Plan miesiąca
+ * and Cele are tabs. Under „Do zrobienia”: the operations of a screenshot (D118 (7), T800).
  */
 function MoreScreen() {
   const reports = useInboxCount()
@@ -253,7 +253,7 @@ function MoreScreen() {
         <MoreItem onClick={() => goPage('cargo')} label="Stałe koszty" sub="stałe opłaty, limit stałych kosztów, odkładki" glyph={rowIcon(IconBox)} testId="phone-more-cargo" />
         <MoreItem onClick={() => goPage('radar')} label="Nadchodzące" sub="90 dni, pożyczki, pozycje planowane, salda kont" glyph={rowIcon(IconRadar)} testId="phone-more-radar" />
         <MoreItem onClick={() => goPage('intel')} label="Analizy" sub="krzywa majątku, wydatki, prognozy" glyph={rowIcon(IconBars)} testId="phone-more-intel" />
-        <MoreItem onClick={() => goPage('inbox')} label="Powiadomienia" sub="do rozpatrzenia" glyph={rowIcon(IconInbox)} badge={reports} testId="phone-nav-inbox" />
+        <MoreItem onClick={() => goPage('inbox')} label="Do zrobienia" sub="sprawy czekające na decyzję" glyph={rowIcon(IconInbox)} badge={reports} testId="phone-nav-inbox" />
         <MoreItem onClick={() => setPhoneTab('screenshot')} label="Dodaj ze zrzutu ekranu" sub="operacje z XTB albo banku" glyph={rowIcon(IconImage)} testId="phone-more-screenshot" />
       </RowsCard>
       <RowsCard>
@@ -270,7 +270,7 @@ const COMPUTER_ONLY: ReadonlySet<string> = new Set(['import', 'reports', 'sync']
 /** A screen of the computers the phone does not have (yet, or for good – `COMPUTER_ONLY`): said, with the way back. */
 function NotOnPhone({ page }: { page: string }) {
   const def = PAGES.find((p) => p.page === page)
-  const name = def?.label ?? (page === 'inbox' ? 'Powiadomienia' : page === 'sync' ? 'Synchronizacja' : page === 'settings' ? 'Ustawienia' : page)
+  const name = def?.label ?? (page === 'inbox' ? 'Do zrobienia' : page === 'sync' ? 'Synchronizacja' : page === 'settings' ? 'Ustawienia' : page)
   return (
     <div className="flex flex-col" data-testid="phone-not-here" data-page={page}>
       <CompactTitle title={name} />
@@ -289,7 +289,7 @@ function NotOnPhone({ page }: { page: string }) {
 /**
  * The large title the window draws over a screen scrolled by the window (T764): „Więcej”, „Telefon” and the computers'
  * screens without a head of their own on the phone. Null – the screen draws its own (Pulpit with the day, Operacje and Plan
- * miesiąca inside their scroll, Powiadomienia with the count, Ustawienia with its note, the notes of a computer's screen).
+ * miesiąca inside their scroll, „Do zrobienia” with the count, Ustawienia with its note, the notes of a computer's screen).
  */
 function windowTitle(tab: PhoneTab, page: string): string | null {
   if (tab === 'more') return 'Więcej'

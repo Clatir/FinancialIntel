@@ -283,16 +283,17 @@ export function decideLoot(month: string, loot: number, choice: { nextMonth: num
 /**
  * „Pokryj z koperty…” (F28, D73): `amount` of this month's limit moved from the envelope `from` to the overrun `to` –
  * two changes of the plan at once, in the watch's log; the game rates the day by the limits before it. „Cofnij” takes
- * the cover back.
+ * the cover back. false = nothing written (`editPlan` says why).
  */
-export function coverEnvelope(month: string, from: string, to: string, amount: number, names: { from: string; to: string }): void {
-  if (!canWrite() || amount <= 0 || from === to) return
+export function coverEnvelope(month: string, from: string, to: string, amount: number, names: { from: string; to: string }): boolean {
+  if (!canWrite() || amount <= 0 || from === to) return false
   const id = newId()
-  editPlan(month, (p) => ({ ...p, envelopeCovers: [...(p.envelopeCovers ?? []), { id, from, to, amount, at: new Date().toISOString() }] }))
+  if (!editPlan(month, (p) => ({ ...p, envelopeCovers: [...(p.envelopeCovers ?? []), { id, from, to, amount, at: new Date().toISOString() }] }))) return false
   toast(`Koperta ${names.to} pokryta z ${names.from}: ${plnText(amount)} zł limitu.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => editPlan(month, (p) => ({ ...p, envelopeCovers: (p.envelopeCovers ?? []).filter((c) => c.id !== id) }))
   })
+  return true
 }
 
 /**
