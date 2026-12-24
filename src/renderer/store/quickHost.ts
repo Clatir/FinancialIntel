@@ -295,6 +295,18 @@ function folderRefusal(): string | null {
   return s.status?.readOnly ? (s.status.readOnlyReason ?? 'Folder jest tylko do odczytu.') : null
 }
 
+const CONFIRMED = 'Saldo konta z tego dnia jest już potwierdzone – popraw ten wpis w Operacjach.'
+
+/**
+ * Does the change move a balance confirmed since the entry was saved? That one has the entry in: the change goes through
+ * the editor, which asks (F12). One confirmed before does not – a new entry of that day is not asked about either.
+ */
+const movesConfirmed = (was: Transaction, next: Transaction): boolean =>
+  confirmedChanges(
+    [[was, next]],
+    listOf(useData.getState().records.balances).filter((b) => b.kind !== 'confirmation' || (b.confirmedAt ?? b.createdAt) > was.createdAt)
+  ).length > 0
+
 /** Why an entry cannot be corrected here: changed since it was saved, or a payout divided on it meanwhile. */
 function correctionRefusal(id: string): string | null {
   const why = folderRefusal()
@@ -354,6 +366,7 @@ export async function undoEntry(id: string): Promise<QuickResult> {
   const label = entryLabel(t)
   if (e.before) {
     const before = e.before
+    if (movesConfirmed(t, before)) return { ok: false, message: CONFIRMED }
     if (!updateRecord('transactions', id, () => before)) return { ok: false, message: CHANGED }
     savedEntries.set(id, { left: leftNow('transactions', id)!, before: null })
     unsay(id)
@@ -495,10 +508,7 @@ function correctEntry(id: string, t: Transaction): string | null {
   const next: Transaction = { ...bare, ...sureCoversOf(bare) }
   // Sent twice (B51) or nothing changed: what „Cofnij” takes back stays as it was.
   if (sameContentAs(next, was)) return null
-  // A balance confirmed since the entry was saved has it in: a change goes through the editor, which asks (F12). One from
-  // before it does not – a new entry of that day is not asked about either.
-  const since = listOf(s.records.balances).filter((b) => b.kind !== 'confirmation' || (b.confirmedAt ?? b.createdAt) > was.createdAt)
-  if (confirmedChanges([[was, next]], since).length) return 'Saldo konta z tego dnia jest już potwierdzone – popraw ten wpis w Operacjach.'
+  if (movesConfirmed(was, next)) return CONFIRMED
   if (!updateRecord('transactions', id, () => next)) return CHANGED
   savedEntries.set(id, { left: leftNow('transactions', id)!, before: was })
   return null

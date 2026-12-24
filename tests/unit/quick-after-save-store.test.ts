@@ -8,7 +8,7 @@ import { monthPlanId } from '@shared/calc/plan'
 import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { COLLECTIONS } from '@shared/paths'
-import { defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, transactionSchema, type Balance, type Transaction } from '@shared/schema'
+import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, transactionSchema, type Balance, type Transaction } from '@shared/schema'
 
 /** What the main window listens to (`initQuickHost`). */
 const heard: { request?: () => void; act?: (a: QuickAction) => void } = {}
@@ -158,6 +158,27 @@ describe('po zapisie: „Popraw” i „Cofnij” (P5)', () => {
     data.deleteRecord('transactions', d.id!)
     await vi.waitFor(() => expect(all()).toEqual([]))
     expect(await act({ do: 'edit', id: d.id! })).toMatchObject({ ok: false, message: 'Tego wpisu już nie ma.' })
+  })
+
+  it('saldo potwierdzone po zapisie: ani poprawka, ani jej cofnięcie nie zmienia kwoty po cichu; potwierdzone przed zapisem nie przeszkadza', async () => {
+    const confirmed = (at: string) => balanceSchema.parse({ schemaVersion: 1, id: fixedId('BAK', ++n), createdAt: at, updatedAt: at, date: TODAY, accountId: MBANK_ACCOUNT_ID, kind: 'confirmation', amount: zl(100), confirmedAt: at })
+    open([], { balances: [confirmed(AT)] })
+    const d = draft()
+    await quick.quickAdd(d)
+    await quick.quickAdd({ ...d, editOf: d.id, amount: zl(50) })
+    expect(all()).toEqual([expect.objectContaining({ amount: -zl(50) })])
+
+    data.addRecord('balances', confirmed(new Date(Date.now() + 60_000).toISOString()))
+    const refusal = 'Saldo konta z tego dnia jest już potwierdzone – popraw ten wpis w Operacjach.'
+    await quick.quickAdd({ ...d, editOf: d.id, amount: zl(40) })
+    expect(answer()).toMatchObject({ ok: false, message: refusal })
+    api.quickResult.mockClear()
+    expect(await act({ do: 'undo', id: d.id! })).toMatchObject({ ok: false, message: refusal })
+    expect(all()).toEqual([expect.objectContaining({ amount: -zl(50) })])
+    // What moves no money is corrected still.
+    await quick.quickAdd({ ...d, editOf: d.id, amount: zl(50), note: 'chleb' })
+    expect(answer()).toMatchObject({ ok: true })
+    expect(all()).toEqual([expect.objectContaining({ amount: -zl(50), note: 'chleb' })])
   })
 
   it('ten sam wpis wysłany drugi raz nie zmienia tego, co cofa „Cofnij”; w folderze tylko do odczytu nic się nie dzieje', async () => {
