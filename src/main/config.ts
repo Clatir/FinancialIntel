@@ -19,7 +19,8 @@ const DEFAULTS: MachineConfig = {
   tray: { closeToTray: true, launchAtLogin: false, notified: false },
   prefs: DEFAULT_MACHINE_PREFS,
   ictj: { dir: null, exe: null },
-  importDir: null
+  importDir: null,
+  exportDir: null
 }
 
 // adapted from ICTTJ src/main/config.ts @ 08f5ae5 (CONFIG_TEMP, parseConfig; BOM – f014105, 09aa5a3)
@@ -254,6 +255,7 @@ export class ConfigStore {
       prefs: machinePrefsFrom(raw.prefs),
       ictj: loadIctj(raw.ictj),
       importDir: typeof raw.importDir === 'string' && raw.importDir.length > 0 && raw.importDir.length < 1000 ? raw.importDir : null,
+      exportDir: typeof raw.exportDir === 'string' && raw.exportDir.length > 0 && raw.exportDir.length < 1000 ? raw.exportDir : null,
       backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore),
       lastBackups: loadLastBackups(raw.lastBackups)
     }

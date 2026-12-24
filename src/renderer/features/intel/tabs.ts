@@ -1,7 +1,9 @@
 /**
- * Analizy in tabs (D106 pt 6, T539): Struktura / Wydatki / Prognozy / Plan czy impuls (D117), the last one kept on this computer. The
- * 3 / 6 / 12 months switch belongs only to the tabs whose panels read it.
+ * Analizy in tabs (D106 pt 6, T539): Struktura / Wydatki / Prognozy / Plan czy impuls (D117). The 3 / 6 / 12 months switch
+ * belongs only to the tabs whose panels read it. The last tab and period are kept on this device (O4) and outside the page
+ * – Ctrl+K opens a tab with the page open already.
  */
+import { create } from 'zustand'
 import { addMonths, monthRange } from '@shared/calc/dates'
 
 export type IntelTab = 'structure' | 'spending' | 'forecasts' | 'log'
@@ -64,4 +66,36 @@ export function storeIntelTab(tab: IntelTab): void {
   } catch {
     /* storage unavailable: the choice lives for the session */
   }
+}
+
+export const PERIOD_KEY = 'fi.intel.period'
+
+export function readIntelPeriod(): Period {
+  try {
+    const v = localStorage.getItem(PERIOD_KEY)
+    return PERIODS.some((p) => p.value === v) ? (v as Period) : '6'
+  } catch {
+    return '6'
+  }
+}
+
+export function storeIntelPeriod(period: Period): void {
+  try {
+    localStorage.setItem(PERIOD_KEY, period)
+  } catch {
+    /* storage unavailable: the choice lives for the session */
+  }
+}
+
+/** What the page shows now, as last chosen on this device. */
+export const useIntelUi = create<{ tab: IntelTab; period: Period }>(() => ({ tab: readIntelTab(), period: readIntelPeriod() }))
+
+export function setIntelTab(tab: IntelTab): void {
+  useIntelUi.setState({ tab })
+  storeIntelTab(tab)
+}
+
+export function setIntelPeriod(period: Period): void {
+  useIntelUi.setState({ period })
+  storeIntelPeriod(period)
 }

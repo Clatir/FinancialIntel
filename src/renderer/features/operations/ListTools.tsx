@@ -3,7 +3,7 @@
  * other account of a transfer), the list's order by its headers, the views saved in the folder, the visible list to
  * CSV / Excel – exactly what the list shows, in its order – and (1.11.0, D89) the columns the list shows.
  */
-import { useMemo, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type ReactNode } from 'react'
 import { brandTargetOf, inPeriod, type OperationSort, type OperationsFilter } from '@shared/operationsView'
 import { operationRowsOf, operationsCsv, operationsSheet, partRowsOf, partsSheet } from '@shared/export/budget'
 import { warsawNow } from '@shared/calc/dates'
@@ -12,8 +12,9 @@ import type { Transaction } from '@shared/schema'
 import { AmountField, formatPln } from '../../components/fields'
 import { IconChevronDown } from '../../components/icons'
 import { Popover } from '../../components/Popover'
-import { cx } from '../../components/ui'
+import { CompactContext, cx } from '../../components/ui'
 import { api } from '../../lib/api'
+import { runExport } from '../../lib/exportFile'
 import { orderRange, swappedText } from '../../lib/guards'
 import { countLabel, plural } from '../../lib/format'
 import { listOf, useData, useFolderLocked } from '../../store/data'
@@ -21,6 +22,7 @@ import { useRecordList } from '../../store/records'
 import { toast } from '../../store/ui'
 import { useMembers } from '../household/actions'
 import { useAccounts } from './pickers'
+import { SplitMenu } from './SplitMenu'
 import { tagKey } from '@shared/calc/tags'
 import { useKnownTags } from '../tags/state'
 import { applyView, deleteView, isShownView, saveView, setFilter, useOperationsUi } from './state'
@@ -288,24 +290,37 @@ function SaveView() {
 export function ExportVisible({ rows, view }: { rows: readonly Transaction[]; view: string | null }) {
   const fi = useData((s) => s.fi)
   const loans = useRecordList('loans')
+  const compact = useContext(CompactContext)
   if (!fi || !rows.length) return null
   // The list of one account: a transfer's money on it, as the list shows it.
   const out = () => operationRowsOf(rows, fi.settings.categories, fi.settings.accounts, fi.settings.household.members, view, loans)
   const day = warsawNow().date
   // What the window shows – the records in memory, the list's order (nothing to save first: no file of the folder).
-  const run = (save: () => Promise<string | null>) =>
-    save().then(
-      (path) => path && toast(`Zapisano ${countLabel(rows.length, 'operację', 'operacje', 'operacji')}: ${path}`, 'success', 6000),
-      (e: unknown) => toast(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error', 8000)
-    )
+  const run = (key: string, save: () => Promise<string | null>) => void runExport(key, save, { text: `Zapisano ${countLabel(rows.length, 'operację', 'operacje', 'operacji')}` })
+  const csv = (as?: boolean) => run('list-csv', () => api.saveTextFile(`operacje_${day}.csv`, operationsCsv(out()), { name: 'CSV', extensions: ['csv'] }, as))
+  const xlsx = (as?: boolean) =>
+    run('list-xlsx', () => api.saveXlsx(`operacje_${day}.xlsx`, [operationsSheet(out()), partsSheet(partRowsOf(rows, fi.settings.categories, fi.settings.accounts, fi.settings.household.members, view, loans))], as))
   return (
     <span className="flex items-center gap-1" title="Operacje widoczne na liście – z jej filtrami i w jej kolejności">
-      <button type="button" className="btn px-1.5" onClick={() => void run(() => api.saveTextFile(`operacje_${day}.csv`, operationsCsv(out()), { name: 'CSV', extensions: ['csv'] }))} data-testid="operations-export-csv">
+      <button type="button" className="btn px-1.5" onClick={() => csv()} data-testid="operations-export-csv">
         CSV
       </button>
-      <button type="button" className="btn px-1.5" onClick={() => void run(() => api.saveXlsx(`operacje_${day}.xlsx`, [operationsSheet(out()), partsSheet(partRowsOf(rows, fi.settings.categories, fi.settings.accounts, fi.settings.household.members, view, loans))]))} data-testid="operations-export-xlsx">
+      <button type="button" className="btn px-1.5" onClick={() => xlsx()} data-testid="operations-export-xlsx">
         Excel
       </button>
+      {/* The phone gives the file to iOS, which asks where itself. */}
+      {!compact && (
+        <SplitMenu
+          label="Zapisz jako…"
+          title="Wybierz miejsce i nazwę pliku – ten folder zostanie zapamiętany"
+          buttonClassName="btn shrink-0 px-1.5"
+          items={[
+            { label: 'Lista – CSV', hint: '', testId: 'operations-export-as-csv', run: () => csv(true) },
+            { label: 'Lista – Excel', hint: '', testId: 'operations-export-as-xlsx', run: () => xlsx(true) }
+          ]}
+          testId="operations-export-as"
+        />
+      )}
     </span>
   )
 }

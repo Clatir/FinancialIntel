@@ -609,6 +609,7 @@ export class PhoneHost {
       historyList: call('historyList', (kind, id) => store().historyList(kind, id)),
       historyRead: call('historyRead', (kind, id, file) => store().historyRead(kind, id, file)),
       historyDeleted: call('historyDeleted', (collection) => store().historyDeleted(collection)),
+      historyRecentDeleted: call('historyRecentDeleted', (limit) => store().historyRecentDeleted(limit)),
       historyKeep: call('historyKeep', async (kind, record, reason) => {
         await store().historyKeep(kind, record, reason)
       }),
@@ -661,6 +662,7 @@ export class PhoneHost {
         return null
       }),
       savePdf: pcOnly('savePdf'),
+      openSaved: pcOnly('openSaved'),
       listBackups: pcOnly('listBackups'),
       backupNow: pcOnly('backupNow'),
       importBackup: pcOnly('importBackup'),

@@ -131,6 +131,12 @@ export interface HistoryEntry {
   updatedBy: string | null
 }
 
+/** `historyRecentDeleted`: the newest deleted records with their last version, and the number of all. */
+export interface RecentDeleted {
+  items: Array<HistoryEntry & { kind: Collection; id: string; record: unknown }>
+  total: number
+}
+
 export type HistoryKind = FileKind
 
 export interface BackupInfo {
@@ -199,6 +205,8 @@ export interface MachineConfig {
   ictj: { dir: string | null; exe: string | null }
   /** The folder a file of the import was last chosen from (F14): watched for new files of mBank besides Pobrane. */
   importDir: string | null
+  /** The folder the exports go to without a dialog (O4): the last one chosen in „Zapisz jako…”. */
+  exportDir?: string | null
 }
 
 /** A CSV of mBank found in the downloads (1.9.0, F14): announced once, imported with one click. */
@@ -373,6 +381,8 @@ export interface FiApi {
   historyRead(kind: HistoryKind, id: string, file: string): Promise<unknown>
   /** Deleted records of a collection that can be brought back. */
   historyDeleted(collection: Collection): Promise<Array<HistoryEntry & { id: string; record: unknown }>>
+  /** The newest deleted records of all collections (at most `limit`), with how many there are in all (O4). */
+  historyRecentDeleted(limit: number): Promise<RecentDeleted>
   /** Make a kept version the current one (the current version goes to the history first); restored settings are returned. */
   historyRestore(kind: HistoryKind, id: string, file: string): Promise<SettingsFile | null>
   /** Keep a version that is about to be dropped without being written (e.g. local edits discarded in a merge). */
@@ -429,11 +439,16 @@ export interface FiApi {
   unlockReadOnlyFiles(): Promise<number>
   /** ZIP of the whole data folder (without backups). */
   exportZip(): Promise<string | null>
-  /** A text file (CSV) saved where the user says; its path, or null when cancelled (E8). */
-  saveTextFile(defaultName: string, content: string, filter: { name: string; extensions: string[] }): Promise<string | null>
-  saveXlsx(defaultName: string, sheets: XlsxSheet[]): Promise<string | null>
+  /**
+   * A text file (CSV) saved in the folder of exports remembered on this computer – never over a file there; the system's
+   * dialog when there is none yet, it does not take the file, or `as` („Zapisz jako…”). Its path; null – cancelled (E8, O4).
+   */
+  saveTextFile(defaultName: string, content: string, filter: { name: string; extensions: string[] }, as?: boolean): Promise<string | null>
+  saveXlsx(defaultName: string, sheets: XlsxSheet[], as?: boolean): Promise<string | null>
   /** A report's self-contained HTML printed to an A4 PDF. */
-  savePdf(defaultName: string, html: string): Promise<string | null>
+  savePdf(defaultName: string, html: string, as?: boolean): Promise<string | null>
+  /** An export saved since the start opened in its program; any other path is refused. */
+  openSaved(path: string): Promise<void>
   /**
    * `failure` – the last daily backup that did not come (B123), null when the last one did; its `file` – a data file that
    * could not be read failed it (OneDrive had not brought it), not the folder of backups.

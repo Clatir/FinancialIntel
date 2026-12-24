@@ -41,6 +41,7 @@ import { api, errorMessage } from '../lib/api'
 import { plnText, setAmountsHidden } from '../components/fields'
 import { capNote } from '@shared/calc/why'
 import { shortcutLabel } from '@shared/machine'
+import { useFocusPlace } from '../components/focus'
 import { Toasts } from '../components/Toasts'
 import { IconChevronDown, IconExternal, IconInbox, IconSliders, IconSync } from '../components/icons'
 import { Kbd, cx } from '../components/ui'
@@ -407,6 +408,7 @@ function SetupPhase() {
 function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) {
   // The window is up: a shortcut the start replaced (AltGr – B29) is told once.
   useEffect(noticeReplacedShortcut, [])
+  useFocusPlace()
   return (
     <div className="flex h-full" data-amounts={hideAmounts ? 'hidden' : 'shown'}>
       <SideMenu route={route} />

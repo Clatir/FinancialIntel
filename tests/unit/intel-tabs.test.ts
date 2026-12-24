@@ -8,7 +8,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void store.delete(k)
 })
 vi.stubGlobal('window', { fi: {} })
-const { INTEL_TABS, TAB_KEY, readIntelTab, storeIntelTab, tabReadsPeriod } = await import('../../src/renderer/features/intel/tabs')
+const { INTEL_TABS, PERIOD_KEY, TAB_KEY, readIntelPeriod, readIntelTab, setIntelPeriod, setIntelTab, storeIntelTab, tabReadsPeriod, useIntelUi } = await import('../../src/renderer/features/intel/tabs')
 const { killzoneOperations } = await import('../../src/renderer/features/intel/killzoneDrill')
 
 const STAMP = '2026-09-01T10:00:00.000Z'
@@ -35,6 +35,22 @@ describe('Wywiad w zakładkach (D106 pkt 6, T539)', () => {
     expect(readIntelTab()).toBe('forecasts')
     store.set(TAB_KEY, 'zwój')
     expect(readIntelTab()).toBe('structure')
+  })
+
+  it('pamięć okresu (O4): domyślnie 6 miesięcy, wybrany wraca, nieznana wartość – 6; bez pamięci przeglądarki żyje w oknie', () => {
+    expect(readIntelPeriod()).toBe('6')
+    setIntelPeriod('12')
+    setIntelTab('spending')
+    expect([store.get(PERIOD_KEY), store.get(TAB_KEY), readIntelPeriod()]).toEqual(['12', 'spending', '12'])
+    expect(useIntelUi.getState()).toEqual({ tab: 'spending', period: '12' })
+    store.set(PERIOD_KEY, '24')
+    expect(readIntelPeriod()).toBe('6')
+    const refuse = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('brak pamięci')
+    })
+    expect(() => setIntelPeriod('3')).not.toThrow()
+    expect(useIntelUi.getState().period).toBe('3')
+    refuse.mockRestore()
   })
 
   it('przełącznik 3 / 6 / 12 mies. tylko na zakładkach, które go czytają (Wydatki, Dziennik)', () => {

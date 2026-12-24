@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/main/datastore/store.ts @ 84a8339
 import { constants as fsConstants, promises as fs } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { CONFLICT_COPY_MESSAGE, FOLDER_UNAVAILABLE_MESSAGE, SLOW_FILE_MS, type BackupDiffItem, type BackupPreview, type ChangeSet, type ConflictEntry, type ConflictSide, type FolderStatus, type HistoryEntry, type HistoryKind, type HistoryReason, type Problem, type ProblemKind, type RecordEntry, type RecordLists, type SameCopy, type Snapshot } from '@shared/api'
+import { CONFLICT_COPY_MESSAGE, FOLDER_UNAVAILABLE_MESSAGE, SLOW_FILE_MS, type BackupDiffItem, type BackupPreview, type ChangeSet, type ConflictEntry, type ConflictSide, type FolderStatus, type HistoryEntry, type HistoryKind, type HistoryReason, type Problem, type ProblemKind, type RecentDeleted, type RecordEntry, type RecordLists, type SameCopy, type Snapshot } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { plainError } from '@shared/plainError'
 import {
@@ -2396,6 +2396,16 @@ export class DataStore {
     // The records there at one moment, under the lock; the history read outside it (W19) – no save waits for it.
     const existing = await this.mutex.run(async () => new Set(this.buildViews().records[c].keys()))
     return this.history.deleted(c, existing)
+  }
+
+  /** The newest deleted records of every collection (O4) – at most `limit` (1–100), only these read. */
+  async historyRecentDeleted(limit: number): Promise<RecentDeleted> {
+    const max = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.trunc(limit))) : 10
+    const existing = await this.mutex.run(async () => {
+      const { records } = this.buildViews()
+      return Object.fromEntries(COLLECTIONS.map((c) => [c, new Set(records[c].keys())])) as unknown as Record<Collection, ReadonlySet<string>>
+    })
+    return this.history.recentDeleted(existing, max)
   }
 
   /** Keep a version that is dropped without ever being written (local edits discarded when merging). */

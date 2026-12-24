@@ -1,7 +1,6 @@
 // adapted from ICTTJ src/main/export/xlsx.ts @ 84a8339
 import yazl from 'yazl'
 import { xlsxParts, type XlsxSheet } from '@shared/export/xlsx'
-import { writeFileAtomic } from '../datastore/atomic'
 
 /** The workbook as a ZIP (XLSX) in memory. */
 export async function xlsxBuffer(sheets: XlsxSheet[]): Promise<Buffer> {
@@ -12,9 +11,4 @@ export async function xlsxBuffer(sheets: XlsxSheet[]): Promise<Buffer> {
   const chunks: Buffer[] = []
   for await (const chunk of zip.outputStream) chunks.push(chunk as Buffer)
   return Buffer.concat(chunks)
-}
-
-/** Write an XLSX file atomically (a file the user named – no data folder's file). */
-export async function writeXlsx(file: string, sheets: XlsxSheet[]): Promise<void> {
-  await writeFileAtomic(file, await xlsxBuffer(sheets), null)
 }
