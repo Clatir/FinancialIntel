@@ -152,9 +152,10 @@ export function executeDay(s: Scheduled, date: string, stay = false): Transactio
       const curSched = useData.getState().records.scheduled[s.id]?.record
       if (!curTx || !sameContentAs(curTx, t) || !curSched || !afterSched || !sameContentAs(curSched, afterSched)) return undoChanged()
       if (keptConfirmed([t])) return
-      // Its day stays done by the operation the disk refused to delete (said).
+      // Its day stays done by the operation the disk refused to delete (said), and as another click left it before the
+      // disk's answer: executed again (the same id) or ticked off.
       void deleteOrSay('transactions', t.id).then((gone) => {
-        if (gone) patchScheduled(s.id, { done: before })
+        if (gone && !leftNow('transactions', t.id) && asLeft('scheduled', s.id, afterSched)) patchScheduled(s.id, { done: before })
       })
     }
   })

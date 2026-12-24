@@ -250,6 +250,24 @@ describe('W8: „Cofnij” potwierdzenia salda', () => {
     }
   })
 
+  it('saldo potwierdzone znowu, zanim dysk odpowie na „Cofnij”: korekta zostaje, bo to saldo już ją ma', async () => {
+    open()
+    balances.confirmBalance(BANK, zl(19800), TODAY, 'mBank')
+    let answer: () => void = () => undefined
+    api.deleteRecord.mockImplementationOnce(() => new Promise<void>((resolve) => (answer = resolve)))
+    undoOf('mBank: rozbieżność salda')()
+    await settle()
+    // The balance shown still has the correction in it.
+    vi.setSystemTime(LATER)
+    expect(balances.confirmShown(BANK, zl(19800), 'mBank')).toBe('done')
+    answer()
+    await settle()
+    expect(confirmations().map((b) => b.amount)).toEqual([zl(19800)])
+    expect(corrections().map((t) => t.amount)).toEqual([zl(-50)])
+    expect(inApp()).toBe(zl(19800))
+    expect(lastToast().text).toBe('Nic nie cofnięto – saldo tego konta potwierdzono później, już z tą korektą. Popraw ją w Operacjach.')
+  })
+
   it('saldo otwarcia ustawione z salda w banku, potem saldo potwierdzone: „Cofnij” otwarcia odmawia ze słowem', async () => {
     open({ balances: [] })
     balances.confirmBalance(BANK, zl(500), TODAY, 'mBank')

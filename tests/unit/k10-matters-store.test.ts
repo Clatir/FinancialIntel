@@ -644,7 +644,8 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
   const halves: Array<[string, string, World, () => unknown]> = [
     ['pozycja planowana', 'transactions', { scheduled: [plan] }, () => click(row('plan'), 'Wykonaj teraz')],
     ['podział, plik podziału', 'dockings', { entries: [WALLET] }, () => dockDelivery(deliveriesNow()[0]!, null)],
-    ['podział, plik operacji', 'transactions', { entries: [WALLET] }, () => dockDelivery(deliveriesNow()[0]!, null)]
+    ['podział, plik operacji', 'transactions', { entries: [WALLET] }, () => dockDelivery(deliveriesNow()[0]!, null)],
+    ['podział wpływu wpisanego ręcznie', 'dockings', { entries: [WALLET], transactions: [op('2026-12-21', 700, { kind: 'income', accountId: XTB_WALLET_ACCOUNT_ID, counterparty: 'Przelew' })] }, () => dockDelivery(deliveriesNow()[0]!, null)]
   ]
   it.each(halves)('odmowa dysku w trakcie „Cofnij” (%s): wszystko zostaje, jak było', async (_name, collection, world, act) => {
     open(world)
@@ -665,6 +666,53 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
     }
     back()
     await vi.waitFor(() => expect(all()).toBe(before))
+  })
+
+  /** „Cofnij” of the last toast; `next` clicked before the disk answers the deletion of a `collection` file, then its answer. */
+  const beforeTheDisk = async (collection: string, next: () => unknown, refusal?: string) => {
+    let answer: (() => void) | null = null
+    const held = () => new Promise<void>((resolve, reject) => (answer = refusal ? () => reject(new Error(refusal)) : resolve))
+    api.deleteRecord.mockImplementation((c: string) => (c === collection && !answer ? held() : Promise.resolve()))
+    try {
+      toasts().at(-1)!.action!.run()
+      await vi.waitFor(() => expect(answer).not.toBeNull())
+      expect(next()).not.toBe(false)
+      answer!()
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+    } finally {
+      api.deleteRecord.mockImplementation(async () => undefined)
+    }
+  }
+  it.each(halves)('drugi klik, zanim dysk odpowie na „Cofnij” (%s): zapisane znowu zostaje w całości', async (_name, collection, world, act) => {
+    open(world)
+    /** What is there and what of it points to an operation in the folder. */
+    const there = () => ({
+      operations: records('transactions').map((t) => [t.id, t.kind]).sort(),
+      days: records('scheduled').map((s) => Object.entries(s.done).map(([date, id]) => [date, !!txOf(id)])),
+      splits: records('dockings').map((x) => [x.id, !!txOf(x.transactionId)])
+    })
+    act()
+    const after = there()
+    await beforeTheDisk(collection, act)
+    expect(there()).toEqual(after)
+    // Its own „Cofnij” works as the first one's.
+    toasts().at(-1)!.action!.run()
+    await vi.waitFor(() => expect([there().splits, there().days.flat().filter(([, done]) => done)]).toEqual([[], []]))
+  })
+
+  it('podzielone znowu inaczej, zanim dysk odmówi „Cofnij”: zostaje nowy podział ze swoją operacją', async () => {
+    open({ entries: [WALLET] })
+    dockDelivery(deliveriesNow()[0]!, null)
+    await beforeTheDisk('transactions', () => dockDelivery(deliveriesNow()[0]!, { hull: zl(700), goals: {}, taxHold: 0 }), 'Plik jest używany przez inny program.')
+    expect(records('dockings').map((x) => [x.split?.hull, !!txOf(x.transactionId)])).toEqual([[zl(700), true]])
+  })
+
+  it('pozycja odhaczona, zanim dysk odpowie na „Cofnij” jej operacji: zostaje odhaczona', async () => {
+    open({ scheduled: [plan] })
+    click(row('plan'), 'Wykonaj teraz')
+    await beforeTheDisk('transactions', () => click(row('plan'), 'Odhacz'))
+    expect(records('scheduled')[0]!.done).toEqual({ '2026-12-21': '' })
+    expect(records('transactions').filter((t) => t.date === TODAY)).toEqual([])
   })
 })
 
