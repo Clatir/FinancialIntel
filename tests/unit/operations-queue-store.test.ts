@@ -272,6 +272,45 @@ describe('jedna operacja: usunięcie i zmiana od razu, z „Cofnij” (P5)', () 
     expect(current(t.id)).toBeUndefined()
   })
 
+  it('kosz przy wpisywanej kwocie: pole oddaje wartość pierwsze, pytanie o usunięcie stoi przed pytaniem o zmianę; usunięta nie zostawia żadnego', async () => {
+    const bank = { key: 'b', description: 'x', counterparty: 'LIDL', operation: '', category: '', importedAt: AT } as Transaction['bank']
+    const typed = (id: string, amount: number) => ({ tagName: 'INPUT', blur: () => void ops.updateOperation(id, (r) => ({ ...r, amount }), false) })
+    const page = { activeElement: null as unknown, documentElement: { dataset: {} } }
+    vi.stubGlobal('document', page)
+    try {
+      const t = tx({ counterparty: 'Lidl', bank })
+      load([t], { balances: [confirmed('2026-10-31')] })
+      page.activeElement = typed(t.id, -1900)
+      ops.removeOperation(t.id, 'Lidl')
+      expect(guard.useGuard.getState().asks.map((a) => !!a.deletes)).toEqual([true, false])
+      answer(true)
+      await flush()
+      expect(current(t.id)).toBeUndefined()
+      expect(asked()).toBeUndefined()
+
+      // Nothing confirmed: the bank's amount changed asks, the deletion does not – and takes that question with it.
+      const later = tx({ counterparty: 'Lidl', bank, date: '2026-11-02' })
+      load([later], { balances: [confirmed('2026-10-31')] })
+      page.activeElement = typed(later.id, -1900)
+      ops.removeOperation(later.id, 'Lidl')
+      await flush()
+      expect(current(later.id)).toBeUndefined()
+      expect(asked()).toBeUndefined()
+
+      // An amount taken at once: the message names the operation as it was deleted.
+      const own = tx({ counterparty: 'Lidl', date: '2026-11-02' })
+      load([own])
+      page.activeElement = typed(own.id, -1900)
+      ops.removeOperation(own.id, (r) => `Lidl ${r.amount}`)
+      await flush()
+      expect(toasts().at(-1)!.text).toContain('Lidl -1900')
+    } finally {
+      vi.unstubAllGlobals()
+      vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) })
+      vi.stubGlobal('window', { fi: api })
+    }
+  })
+
   it('operacja po dniu potwierdzenia – bez pytania; folder tylko do odczytu – nic', async () => {
     const t = tx({ date: '2026-11-02' })
     load([t], { balances: [confirmed('2026-10-31')] })
