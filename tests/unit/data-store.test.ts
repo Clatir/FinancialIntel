@@ -176,6 +176,35 @@ describe('autozapis w rendererze', () => {
     expect(api.deleteRecord).toHaveBeenCalledWith('transactions', t.id)
   })
 
+  // „Cofnij” of a payment and another click at once (p1): the second one has the same id.
+  it.each([
+    ['plik usunięty', null],
+    ['dysk odmówił usunięcia', 'EBUSY: plik zajęty']
+  ])('wpis usunięty w trakcie zapisu i od razu dodany pod tym samym id zostaje i idzie na dysk po usunięciu (%s)', async (_name, refusal) => {
+    load(transaction())
+    const calls: string[] = []
+    let finish: () => void = () => undefined
+    api.saveRecord.mockImplementation((_c: string, r: Transaction) => {
+      calls.push(`zapis: ${r.note}`)
+      return calls.length === 1 ? new Promise((resolve) => (finish = () => resolve(saved(r)))) : Promise.resolve(saved(r))
+    })
+    api.deleteRecord.mockImplementation(async () => {
+      calls.push('usunięcie')
+      if (refusal) throw new Error(refusal)
+    })
+    store.addRecord('transactions', { ...transaction(ID2), note: 'pierwsza' })
+    await vi.advanceTimersByTimeAsync(0)
+    const deleting = store.deleteRecord('transactions', ID2).catch((e: Error) => e.message)
+    store.addRecord('transactions', { ...transaction(ID2), note: 'druga' })
+    await vi.advanceTimersByTimeAsync(0)
+    finish()
+    expect((await deleting) ?? null).toBe(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls).toEqual(['zapis: pierwsza', 'usunięcie', 'zapis: druga'])
+    expect(current(ID2)?.note).toBe('druga')
+    expect(store.hasUnsaved()).toBe(false)
+  })
+
   it('nowa ścieżka po zmianie daty: nowsza lokalna edycja zostaje, ścieżka z zapisu', async () => {
     const t = transaction()
     load(t)
