@@ -107,14 +107,14 @@ test('kreator: „Wróć do kreatora” z odpowiedziami, także po ponownym uruc
     await page.getByTestId('wizard-back').click()
     await expect(page.getByTestId('wizard-balance').first()).toHaveValue('10 000,00')
 
-    // Settings → Konta: the balance typed from the bank stays when the screen changes.
+    // Settings → Konta: the balance typed from the bank and not confirmed (Enter would) stays when the screen changes.
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-accounts').click()
     const mbank = page.locator('[data-testid="account-row"][data-name="mBank"]')
-    const bank = mbank.getByTestId('account-confirm-amount')
+    const bank = mbank.getByTestId('account-bank-amount')
     await bank.click()
     await bank.fill('1234,56')
-    await bank.press('Enter')
+    await bank.press('Tab')
     await page.keyboard.press('Control+1')
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-accounts').click()

@@ -140,6 +140,19 @@ export function coverFields(ids: readonly string[], multiMember = false): CoverF
   }
 }
 
+/**
+ * A member's whole debt given back at once (A5 – „Oddał(a) 480,00 zł gotówką”): its amount and every purchase open now, a
+ * later one of today too. null – nothing owed, or not a plain debt: money of theirs waits to be assigned (D91), an advance
+ * for the future left it unpaid and nobody has decided it stays so (AP-4; `kept` – `settings.import.notDuplicates`), more
+ * purchases than one operation names. What it pays is chosen in the operation's editor then.
+ */
+export function cashDebtOf(ledger: HouseholdLedger, memberId: string, kept: Readonly<Record<string, unknown>>): { amount: number; covers: CoverFields } | null {
+  const m = balanceOf(ledger, memberId)
+  if (m.owed <= 0 || m.unassigned.length || m.open.length > MAX_COVERS) return null
+  if (skippedDebtsOf(ledger, [m], kept).length) return null
+  return { amount: m.owed, covers: coverFields(m.open.map((o) => o.txId)) }
+}
+
 /** Does an operation name a purchase (an operation's id, a member's opening balance)? */
 export const names = (t: Pick<Transaction, 'covers' | 'coversOpening' | 'coversOpeningMembers'>, txId: string): boolean =>
   isOpeningItem(txId)

@@ -53,11 +53,8 @@ test('meldunki do rozpatrzenia (1.6.0, F6): licznik w menu, wydatek bez kategori
     await expect(page.getByTestId('inbox-item')).toHaveCount(1)
     await item('balances').getByTestId('inbox-open').click()
     const row = page.locator('[data-testid="account-row"][data-name="mBank"]')
-    const bank = row.getByTestId('account-confirm-amount')
-    await bank.click()
-    await bank.fill('4957,50')
-    await bank.press('Enter')
-    await row.getByTestId('account-confirm').click()
+    await expect(row.getByTestId('account-bank-now')).toHaveText('4 957,50 zł')
+    await row.getByTestId('account-bank-match').click()
     await expect.poll(async () => (await records(dir, 'balances')).filter((b) => b.kind === 'confirmation').length).toBe(1)
     await expect(nav).not.toHaveAttribute('data-badge')
     // Esc: back from Ustawienia to the inbox, now without reports.

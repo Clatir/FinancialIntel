@@ -1,8 +1,8 @@
 /**
  * Meldunki on the phone (IP5, IP12): the reports a phone decides – the loot (Plan miesiąca), operations without a
  * category, duplicates (their panel – `PhoneDuplicates`), pairs of transfers (joined here), a correction twice, unknown
- * signals, a member's money to assign, purchases to be paid back, returns on their way, balances to confirm (typed here,
- * the computers' check of today's difference), the cargo hold's watch (a new price, a container gone quiet – its sheet in
+ * signals, a member's money to assign, purchases to be paid back, returns on their way, balances to confirm (compared
+ * with the bank here – `BalanceCheck`), the cargo hold's watch (a new price, a container gone quiet – its sheet in
  * Ładownia); the deliveries to dock (1.24.0, IP15) while the phone reads ICTTJ's folder on OneDrive (else on a computer);
  * the folder's conflicts – on a computer. The reports are counted once for Mostek, the menu and the screen.
  */
@@ -12,9 +12,8 @@ import { INBOX_KINDS, INBOX_TITLE, type InboxItem, type InboxKind } from '@share
 import { plnText } from '@renderer/components/fields'
 import { Empty, Panel } from '@renderer/components/ui'
 import { CompactTitle } from '@renderer/components/PageHeader'
-import { parseAmountInput, plural } from '@renderer/lib/format'
+import { plural } from '@renderer/lib/format'
 import { useFleet } from '@renderer/store/fleet'
-import { useData } from '@renderer/store/data'
 import { useIctj } from '@renderer/store/ictj'
 import { publishInboxCount, stageInboxCount } from '@renderer/store/inboxCount'
 import { DUPLICATES_AFTER_MS, dismissCorrection, openInboxItem, opensPairs, useInbox } from '@renderer/features/inbox/state'
@@ -22,7 +21,7 @@ import { TransferButtons } from '@renderer/features/inbox/InboxPage'
 import { TransferPairs } from '@renderer/features/inbox/TransferPairs'
 import { useDuplicateCount, useKnownDuplicateCount } from '@renderer/features/import/DuplicatesPanel'
 import { dismissAnomaly } from '@renderer/features/sensors/state'
-import { ConfirmTodayAsk, useConfirmToday } from '@renderer/features/balances/ConfirmToday'
+import { BalanceCheck } from '@renderer/features/balances/BalanceCheck'
 
 const zl = (g: number) => `${plnText(g)} zł`
 
@@ -41,7 +40,7 @@ const ACTION: Partial<Record<InboxKind, string>> = { duplicates: 'Pokaż i scal'
 const HINT: Partial<Record<InboxKind, string>> = {
   uncategorized: 'Wydatek bez kategorii liczy się do przydziału na dziś jako codzienny i nie trafia do żadnej koperty.',
   refunds: 'Zakupy finansowane pieniędzmi bufora, których domownik jeszcze nie oddał.',
-  balances: 'Wpisz saldo z aplikacji banku – różnica wobec operacji do końca dnia pyta, czy dzisiejsze są już dopisane.'
+  balances: 'Porównaj saldo z aplikacją banku – przy innej kwocie pojawi się pytanie, czy dzisiejsze operacje są już dopisane.'
 }
 
 interface PhoneInboxState {
@@ -139,36 +138,12 @@ function Report({ item, onOpen }: { item: InboxItem; onOpen: () => void }) {
   )
 }
 
-/** A balance to confirm (D86): the bank's balance typed here (on a computer – Ustawienia → Konta). */
+/** A balance to confirm (D86): compared with the bank here (on a computer – Ustawienia → Konta). */
 function BalanceReport({ item }: { item: InboxItem }) {
-  const name = useData((s) => s.fi?.settings.accounts.find((a) => a.id === item.ref)?.name ?? '')
-  const [text, setText] = useState('')
-  const c = useConfirmToday(item.ref ?? '', name, () => setText(''))
-  // Złote typed (a negative balance too), grosze kept.
-  const typed = parseAmountInput(text)
-  const amount = typed == null ? null : Math.round(typed * 100)
   return (
     <div className="flex flex-col gap-1.5 border-b border-line/50 pb-2 last:border-b-0" data-testid="inbox-item" data-kind={item.kind}>
       <span className="text-fg">{item.text}</span>
-      <div className="flex items-center gap-2">
-        <input
-          className="input num h-[44px] w-[150px] text-right text-[14px]"
-          inputMode="decimal"
-          placeholder="saldo z banku"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            c.later()
-          }}
-          aria-label={`Saldo ${name} z banku`}
-          data-testid="inbox-balance-amount"
-        />
-        <span className="text-muted">zł</span>
-        <button type="button" className="btn btn-accent h-[44px] px-3 text-[13px]" disabled={amount == null || !item.ref} onClick={() => amount != null && c.confirm(amount)} data-testid="inbox-balance-confirm">
-          Potwierdź
-        </button>
-      </div>
-      <ConfirmTodayAsk c={c} />
+      <BalanceCheck accountId={item.ref ?? ''} testId="inbox-balance" bare />
     </div>
   )
 }

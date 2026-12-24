@@ -124,9 +124,11 @@ paths:
 - Zakładki pamiętane na komputerze (`localStorage` z `try/catch`): grupy Ustawień – `settings/settingsNav.ts`
   (`SETTINGS_GROUPS`, `fi.settings.tab`, T543), zakładki Wywiadu – `intel/tabs.ts` (`INTEL_TABS`, `fi.intel.tab`, T539).
   Trasa Ustawień w historii trzyma zakładkę po nazwie (`resolveRoute` w `navigate`, T553).
-- Wpływ od domownika z ekranu (Rozliczenia, „Oddał(a) gotówką”, T547) to szkic `newOperation` w edytorze – nigdy zapis
-  wprost z panelu; liczby rozliczeń tylko z `calc/` (ekran ich nie liczy). Panel i każdy link do niego („rozlicz na
-  Radarze”) – tylko według `settlementsShown` (`radar/settlements.ts`).
+- Pieniądze oddane do ręki przez domownika – `CashRepay`: prosty dług (`cashDebtOf`) zapisuje wprost, z „Cofnij” (całość
+  jednym kliknięciem albo „Inna kwota…”), nieprosty – szkic `newOperation` w edytorze (T547, T1023). Liczby rozliczeń tylko
+  z `calc/`. Panel i każdy link do niego („rozlicz na Radarze”) – tylko według `settlementsShown` (`radar/settlements.ts`).
+- Saldo porównywane z bankiem – tylko `BalanceCheck` („Zgadza się” zapisuje wyłącznie pokazaną kwotę, `confirmShown`);
+  kwota wpisywana w miejscu przycisków wiersza – `AmountAsk`.
 - Ekrany komputera są używane też na telefonie – układ przez `CompactContext` / `Columns`, bez osobnych kopii ekranów.
 - Wieczorne dopisanie (D167): zamyka je każdy wydatek z tego dnia (`eveningState`), okno niczego nie zapisuje w folderze.
   Po północy (D142) pasek, drzemka (wzięta przed jego nocą – do jego godziny, nigdy godzina sprzed północy) i „Dopisz”

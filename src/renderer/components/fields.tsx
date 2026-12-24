@@ -41,7 +41,10 @@ export function amountRefusal(text: string): string {
   return 'Kwota nie może być ujemna – zostaje poprzednia.'
 }
 
-/** An amount in złoty: grosze in and out (decision T3); `null` = empty. */
+/**
+ * An amount in złoty: grosze in and out (decision T3); `null` = empty. Entered, all of it is selected – the first click
+ * with nothing typed yet keeps it so (a digit replaces the amount: 480, never 4 800), the next one sets the cursor.
+ */
 export const AmountField = forwardRef<
   HTMLInputElement,
   {
@@ -60,6 +63,8 @@ export const AmountField = forwardRef<
   const [draft, setDraft] = useState<string | null>(null)
   // Escape: the blur it causes runs with this render's draft – it must not save it.
   const cancelled = useRef(false)
+  // Entered, with nothing typed and no click since.
+  const untouched = useRef(false)
   const parse = (t: string): number | null | undefined => {
     const v = parseAmountInput(t)
     if (v === undefined) return undefined
@@ -83,15 +88,38 @@ export const AmountField = forwardRef<
       aria-label={rest['aria-label']}
       data-testid={rest['data-testid']}
       onFocus={(e) => {
-        setDraft(value == null ? '' : formatPln(value, false))
+        const shown = value == null ? '' : formatPln(value, false)
+        setDraft(shown)
+        untouched.current = true
         const el = e.currentTarget
         // Selected once the draft is in – only while the field still has the focus: `select()` focuses it, so a late
-        // frame (a throttled window) would pull the focus, and the next field's typing, back into this one.
+        // frame (a throttled window) would pull the focus, and the next field's typing, back into this one. Something
+        // typed before that frame (Tab, 139 – D167) stays: selected, its first digit would be typed over.
         requestAnimationFrame(() => {
-          if (document.activeElement === el) el.select()
+          if (document.activeElement === el && el.value === shown) el.select()
         })
       }}
-      onChange={(e) => setDraft(e.currentTarget.value)}
+      onMouseDown={(e) => {
+        // In the selected amount: the browser would set the cursor once the button is released – after the click.
+        if (untouched.current && document.activeElement === e.currentTarget && e.button === 0) e.preventDefault()
+      }}
+      onClick={(e) => {
+        const el = e.currentTarget
+        const first = untouched.current
+        untouched.current = false
+        // A part marked by dragging stays.
+        if (!first || el.selectionStart !== el.selectionEnd) return
+        const shown = el.value
+        el.select()
+        // Again in the next frame: a finger's tap sets the cursor after the click.
+        requestAnimationFrame(() => {
+          if (document.activeElement === el && el.value === shown) el.select()
+        })
+      }}
+      onChange={(e) => {
+        untouched.current = false
+        setDraft(e.currentTarget.value)
+      }}
       onBlur={() => {
         if (draft != null && !cancelled.current) {
           const v = parse(draft)

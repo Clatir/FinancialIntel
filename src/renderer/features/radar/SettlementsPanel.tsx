@@ -1,8 +1,9 @@
 /**
  * „Rozliczenia z domownikami” (1.21.0, UX-82, T547): one block per member with something to settle – the balance both
  * ways in words (`balanceText`, AF-16), since when, the money waiting to be assigned (D91, „Przypisz zwrot” – the
- * repayment's editor), the open purchases (their part, what is left – each opens in Operacje) and „Oddał(a) gotówką…” /
- * „Pokaż w Operacjach”. Hidden with nobody to settle and no people but the default „Dom” (as Mostek's empty panels, D106 (4)).
+ * repayment's editor), the open purchases (their part, what is left – each opens in Operacje), the cash given back
+ * (`CashRepay`, A5) and „Pokaż w Operacjach”. Hidden with nobody to settle and no people but the default „Dom” (as Mostek's
+ * empty panels, D106 (4)).
  */
 import { memo, useContext, useState } from 'react'
 import { balanceText, memberName, openText } from '@shared/calc/household'
@@ -16,8 +17,9 @@ import { CompactContext, Panel, ShowMore, cx } from '../../components/ui'
 import { countLabel, plDate } from '../../lib/format'
 import { useData } from '../../store/data'
 import { useMembers } from '../household/actions'
+import { CashRepay, repayLabel } from '../household/CashRepay'
 import { openOperation } from '../operations/state'
-import { SETTLEMENTS_ALL, SETTLEMENTS_PANEL, openMemberOperations, repaysInCash, settlementsOf, settlementsShown, startRepayment, type MemberSettlement } from './settlements'
+import { SETTLEMENTS_ALL, SETTLEMENTS_PANEL, openMemberOperations, repaysInCash, settlementsOf, settlementsShown, type MemberSettlement } from './settlements'
 
 const zl = (g: number) => `${plnText(g)} zł`
 /** Purchases shown at once per member (long lists by 100 – ui.md). */
@@ -40,15 +42,16 @@ export function SettlementsPanel({ fleet, readOnly }: { fleet: FleetState; readO
           <MemberBlock key={m.memberId} m={m} name={memberName(m.memberId, members)} via={viaOf(m.memberId, members)} today={fleet.today} readOnly={readOnly} cash={cash} />
         ))}
         {!readOnly && list.length > 0 && (
-          <p className="pt-1 text-[12px] text-dim">Przelew od domownika przyjdzie z importem z banku; pieniądze do ręki wpisz przez „{repayLabel(cash)}” – edytor podpowie, które zakupy spłacają.</p>
+          <p className="pt-1 text-[12px] text-dim">
+            {cash
+              ? 'Przelew od domownika przyjdzie z importem z banku. Przyciskiem przy osobie zapisz pieniądze oddane do ręki – trafią na konto gotówki i spłacą zakupy.'
+              : `Przelew od domownika przyjdzie z importem z banku; pieniądze do ręki wpisz przez „${repayLabel(cash)}” – edytor podpowie, które zakupy spłacają.`}
+          </p>
         )}
       </div>
     </Panel>
   )
 }
-
-/** Money given back by hand: onto the cash account when the budget has one (D83). */
-const repayLabel = (cash: boolean) => (cash ? 'Oddał(a) gotówką…' : 'Oddał(a)…')
 
 /** Whom a member's money comes through (D81). */
 function viaOf(memberId: string, members: ReturnType<typeof useMembers>): string | null {
@@ -150,17 +153,7 @@ function MemberBlock({ m, name, via, today, readOnly, cash }: { m: MemberSettlem
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 text-[12px]">
-        {!readOnly && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => startRepayment(m.memberId)}
-            title={cash ? `Nowy wpływ od: ${name} na koncie gotówki – wpisz kwotę; edytor podpowie, które zakupy spłaca` : `Nowy wpływ od: ${name} – wpisz kwotę i konto; edytor podpowie, które zakupy spłaca`}
-            data-testid="radar-member-repay"
-          >
-            {repayLabel(cash)}
-          </button>
-        )}
+        {!readOnly && <CashRepay memberId={m.memberId} testId="radar-member" />}
         <button type="button" className="text-accent hover:underline" onClick={() => openMemberOperations(m.memberId)} title={`Wszystkie operacje: ${name} – zakupy i wpłaty z całej historii`} data-testid="radar-member-operations">
           Pokaż w Operacjach
         </button>

@@ -1,25 +1,44 @@
 import { openingOf, planConfirmation, type ConfirmationPlan } from '@shared/calc/balances'
+import { warsawNow } from '@shared/calc/dates'
 import { derivedId, newId } from '@shared/ids'
 import { balanceSchema, SCHEMA_VERSION, transactionSchema, type Balance, type Transaction } from '@shared/schema'
-import { addRecord, canWrite, updateRecord, useData } from '../../store/data'
+import { addRecord, canWrite, deleteOrSay, listOf, updateRecord, useData } from '../../store/data'
+import { asLeft, leftNow } from '../../store/undo'
 import { plnText } from '../../components/fields'
-import { toast } from '../../store/ui'
+import { toast, undoKept, type Toast } from '../../store/ui'
 import { plDate } from '../../lib/format'
-
-const records = <T,>(map: Record<string, { record: T }>): T[] => Object.values(map).map((e) => e.record)
 
 export const CORRECTION_NOTE = 'Rozbieżność salda – do wyjaśnienia (różnica między saldem w banku a operacjami).'
 
-/** Set the opening balance of an account (at the start of `date`): the existing record changes, else a new one. */
-export function setOpening(accountId: string, amount: number, date: string): void {
+/** Set the opening balance of an account (at the start of `date`): the existing record changes, else a new one. Its id. */
+export function setOpening(accountId: string, amount: number, date: string): string {
   const s = useData.getState()
-  const current = openingOf(accountId, records(s.records.balances))
+  const current = openingOf(accountId, listOf(s.records.balances))
   if (current) {
     updateRecord('balances', current.id, (b) => ({ ...b, amount, date }))
-    return
+    return current.id
   }
   const now = new Date().toISOString()
-  addRecord('balances', balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, date, accountId, kind: 'opening', amount }))
+  const id = newId()
+  addRecord('balances', balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id, createdAt: now, updatedAt: now, date, accountId, kind: 'opening', amount }))
+  return id
+}
+
+/** What a balance confirmed would do now, at the end of today (`planConfirmation` on the folder's records). */
+export function planToday(accountId: string, amount: number): ConfirmationPlan {
+  const s = useData.getState()
+  return planConfirmation(accountId, amount, warsawNow().date, listOf(s.records.transactions), listOf(s.records.balances))
+}
+
+/**
+ * „Zgadza się” (W8): the bank's balance is the one SHOWN at the row (`shown`). 'changed' – the operations do not give it
+ * any more (read from the folder, added since it was shown): nothing is written, the row says the new one; 'no' – not
+ * written for a reason already said (a read-only folder, an opening balance dated later).
+ */
+export function confirmShown(accountId: string, shown: number, accountName: string): 'done' | 'changed' | 'no' {
+  const plan = planToday(accountId, shown)
+  if (plan.kind === 'correction' || plan.kind === 'opening') return 'changed'
+  return confirmBalance(accountId, shown, warsawNow().date, accountName, plan)?.kind === 'match' ? 'done' : 'no'
 }
 
 /**
@@ -31,7 +50,7 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
   // A read-only folder writes no correction and no confirmation: no „saldo zgodne” either (N2).
   if (!canWrite()) return null
   const s = useData.getState()
-  const plan = planned ?? planConfirmation(accountId, amount, date, records(s.records.transactions), records(s.records.balances))
+  const plan = planned ?? planConfirmation(accountId, amount, date, listOf(s.records.transactions), listOf(s.records.balances))
   const now = new Date().toISOString()
   const base = { schemaVersion: SCHEMA_VERSION, createdAt: now, updatedAt: now }
   if (plan.kind === 'before-opening') {
@@ -39,11 +58,13 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
     return plan
   }
   if (plan.kind === 'opening') {
-    setOpening(accountId, plan.amount, plan.date)
-    toast(`${accountName}: saldo otwarcia ustawione na początek ${plDate(plan.date)} (${plnText(plan.amount)} zł).`, 'success', 5000)
+    const id = setOpening(accountId, plan.amount, plan.date)
+    toast(`${accountName}: saldo otwarcia ustawione na początek ${plDate(plan.date)} (${plnText(plan.amount)} zł).`, 'success', 5000, undoConfirmation(id))
     return plan
   }
   let correctionId: string | null = null
+  // The correction this confirmation adds – what its „Cofnij” takes back (one there already is not its own).
+  let added: string | undefined
   // One confirmation of one balance on one day is one record on every computer (B129): two computers confirming it
   // before OneDrive brings the other's write the same files – never a second correction of the same difference.
   const key = `${accountId}:${date}:${amount}`
@@ -60,7 +81,7 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
       counterparty: 'Korekta salda',
       note: CORRECTION_NOTE
     })
-    if (!known) addRecord('transactions', correction)
+    if (!known && addRecord('transactions', correction)) added = correction.id
     correctionId = correction.id
   }
   const recordId = derivedId(accountId, `confirmation:${key}`)
@@ -69,7 +90,30 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
   const record: Balance = balanceSchema.parse({ ...(knownRecord ?? base), id: recordId, updatedAt: now, confirmedAt: now, date, accountId, kind: 'confirmation', amount, correctionId: correctionId ?? knownRecord?.correctionId ?? null })
   if (knownRecord) updateRecord('balances', recordId, () => record)
   else addRecord('balances', record)
-  if (plan.kind === 'match') toast(`${accountName}: saldo zgodne z operacjami (${plnText(amount)} zł).`, 'success', 4000)
-  else toast(`${accountName}: rozbieżność salda ${plnText(plan.diff)} zł – dodano korektę do wyjaśnienia (Operacje).`, 'info', 7000)
+  const undo = undoConfirmation(recordId, knownRecord, added)
+  if (plan.kind === 'match') toast(`${accountName}: saldo potwierdzone (${plnText(amount)} zł).`, 'success', 4000, undo)
+  else toast(`${accountName}: rozbieżność salda ${plnText(plan.diff)} zł – dodano korektę do wyjaśnienia (Operacje).`, 'info', 7000, undo)
   return plan
+}
+
+/**
+ * „Cofnij” of a confirmation just written (W8; made right after it): its record goes – one confirmed again that day is as
+ * before (`before`) – and the correction it added (`correctionId`). Changed since: nothing, and that is said – the
+ * correction stays too, as the confirmed balance counts with it; only the correction changed – it alone stays.
+ */
+function undoConfirmation(id: string, before?: Balance, correctionId?: string): NonNullable<Toast['action']> {
+  const left = leftNow('balances', id)
+  const correction = correctionId ? leftNow('transactions', correctionId) : undefined
+  return {
+    label: 'Cofnij',
+    run: () => {
+      if (!asLeft('balances', id, left)) return undoKept(0, 1)
+      if (!canWrite()) return
+      if (before) updateRecord('balances', id, () => before)
+      else void deleteOrSay('balances', id)
+      if (!correctionId || !leftNow('transactions', correctionId)) return
+      if (asLeft('transactions', correctionId, correction)) void deleteOrSay('transactions', correctionId)
+      else toast('Potwierdzenie cofnięte. Korekta salda zmieniona od tego czasu zostaje, jak jest (Operacje).', 'info', 7000)
+    }
+  }
 }

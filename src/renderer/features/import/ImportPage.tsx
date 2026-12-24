@@ -2,7 +2,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type Drag
 import { useShallow } from 'zustand/shallow'
 import type { DecisionSource } from '@shared/import/classify'
 import { categoryOfJoined, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, rowDecision, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
-import { TX_KIND_LABEL, type Account, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
+import { TX_KIND_LABEL, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
 import { memberName } from '@shared/calc/household'
 import { keywordMatcher } from '@shared/import/brands'
@@ -10,15 +10,14 @@ import { noNarrowing } from '@shared/operationsView'
 import { listOf, useData, useFolderLocked, useLockedReason } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { noteImportTrace, useWizard } from '../wizard/state'
-import { useFleet } from '../../store/fleet'
 import { navigate, toast } from '../../store/ui'
-import { AmountField, plnText, signedPln } from '../../components/fields'
+import { plnText, signedPln } from '../../components/fields'
 import { IconChevronDown, IconChevronRight, IconImport, IconSearch } from '../../components/icons'
 import { Columns } from '../../components/layout'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { Modal } from '../../components/Modal'
 import { Badge, Panel, ShowMore, cx } from '../../components/ui'
-import { ConfirmTodayAsk, useConfirmToday } from '../balances/ConfirmToday'
+import { BalanceCheck } from '../balances/BalanceCheck'
 import { AccountSelect, CategorySelect, useAccounts, useCategories } from '../operations/pickers'
 import { accountNumberOf, accountNumberText } from '@shared/import/mbank'
 import { FEE_DOUBT_TEXT, feeMatchText } from '@shared/import/fees'
@@ -1337,59 +1336,22 @@ function ThemesPanel() {
   )
 }
 
-/** Potwierdzanie sald (spec): the bank's balance against the operations; a difference = a correction to explain. */
-export function BalanceCheck() {
+/** Potwierdzanie sald (spec): every account's balance compared with the bank (W8); a difference = a correction to explain. */
+function BalancesPanel() {
   const accounts = useAccounts()
-  const fleet = useFleet()
-  const [values, setValues] = useState<Record<string, number | null>>({})
   return (
     <Panel title="Potwierdzenie sald">
-      <div className="flex flex-col gap-1.5 text-[12px]" data-testid="balance-check">
-        <p className="text-[12px] text-muted">Wpisz saldo z aplikacji banku (raz w tygodniu). Różnica = korekta „rozbieżność salda” do wyjaśnienia w Operacjach.</p>
+      <div className="flex flex-col" data-testid="balance-check">
+        <p className="pb-1.5 text-[12px] text-muted">Porównaj saldo z aplikacją banku (raz w tygodniu). Inna kwota = korekta „rozbieżność salda” do wyjaśnienia w Operacjach.</p>
         {accounts
           .filter((a) => !a.archived)
           .map((a) => (
-            <BalanceCheckRow key={a.id} account={a} balance={fleet?.accounts.find((x) => x.id === a.id)?.balance ?? 0} value={values[a.id] ?? null} onValue={(x) => setValues((vs) => ({ ...vs, [a.id]: x }))} />
+            <div key={a.id} className="border-t border-line/60 py-2">
+              <BalanceCheck accountId={a.id} testId="balance" />
+            </div>
           ))}
       </div>
     </Panel>
-  )
-}
-
-/** One account's balance from the bank – a difference asks whether today's operations are written first (B83). */
-function BalanceCheckRow({ account: a, balance, value: v, onValue }: { account: Account; balance: number; value: number | null; onValue: (v: number | null) => void }) {
-  const check = useConfirmToday(a.id, a.name, () => onValue(null))
-  return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="balance-row" data-name={a.name}>
-      <span className="w-[110px] truncate text-fg-strong">{a.name}</span>
-      <span className="w-[150px] text-muted">
-        operacje: <span className="num text-fg">{plnText(balance)} zł</span>
-      </span>
-      <AmountField
-        className="w-[120px]"
-        value={v}
-        allowNegative
-        allowEmpty
-        placeholder="w banku"
-        onChange={(x) => {
-          onValue(x)
-          // The question was about the balance typed before.
-          check.later()
-        }}
-        aria-label={`Saldo ${a.name} w banku`}
-        data-testid="balance-input"
-      />
-      <button
-        type="button"
-        className="btn"
-        disabled={v == null}
-        onClick={() => v != null && check.confirm(v)}
-        data-testid="balance-confirm"
-      >
-        Potwierdź
-      </button>
-      <ConfirmTodayAsk c={check} />
-    </div>
   )
 }
 
@@ -1676,7 +1638,7 @@ export function ImportPage() {
             {done?.statement && <BankTelemetry statement={done.statement} confirmed={done.confirmed} />}
             {!plan && <DuplicatesPanel />}
             {plan && <DuplicatesNote />}
-            {(done || !plan) && <BalanceCheck />}
+            {(done || !plan) && <BalancesPanel />}
           </fieldset>
           <fieldset disabled={busy} className="flex min-w-0 flex-col" data-testid="import-right">
             <ScreenReview />

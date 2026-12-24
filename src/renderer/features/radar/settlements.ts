@@ -1,9 +1,9 @@
 /**
  * „Rozliczenia z domownikami” in Radar (1.21.0, UX-82, D106 pkt 11, T547): one place per member – what they owe or hold
  * (both at once – AF-16), their open purchases (their part, what is left), their money waiting to be assigned (D91) – and
- * the ways to settle it: a new inflow of theirs in the operation's editor (a draft – nothing written here), their operations
- * in Operacje, a purchase or a repayment opened in its editor. The numbers are the engine's ledger only
- * (`fleet.receivables.members`, `fleet.household` – `calc/household.ts`); nothing is counted here.
+ * the ways to settle it: cash given back in one click (`household/CashRepay.tsx`, A5) or as a new inflow in the operation's
+ * editor (a draft), their operations in Operacje, a purchase or a repayment opened in its editor. The numbers are the
+ * engine's ledger only (`fleet.receivables.members`, `fleet.household` – `calc/household.ts`); nothing is counted here.
  */
 import { CASH_REPAY_TITLE, isOpeningItem, memberName, purchaseOf, type HouseholdLedger, type MemberBalance, type Unassigned } from '@shared/calc/household'
 import { panelKey } from '@shared/panels'
@@ -89,8 +89,9 @@ export function repaymentDraft(memberId: string, members: readonly HouseholdMemb
 }
 
 /**
- * „Oddał(a) gotówką…”: the member's new inflow – a draft open in Operacje (the editor's own path of a new entry; written on
- * its first change, dropped untouched). null – the folder is read-only (said by `canWrite`).
+ * „Oddał(a) gotówką…” – a debt that is not plain (`cashDebtOf`): the member's new inflow – a draft open in Operacje (the
+ * editor's own path of a new entry; written on its first change, dropped untouched). null – the folder is read-only (said
+ * by `canWrite`).
  */
 export function startRepayment(memberId: string): string | null {
   const fi = useData.getState().fi
