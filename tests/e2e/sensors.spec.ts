@@ -83,9 +83,18 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const item = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(item('price')).toContainText('Stała opłata wyższa niż zapisana – Netflix: 43,00 zł → 49,00 zł co miesiąc (+14%, +72,00 zł rocznie). Zaktualizować?')
-    await expect(item('dead')).toContainText(`Siłownia: brak płatności od ${dm(day(4, 5))}`)
-    await expect(item('recurring')).toContainText('Nowa opłata w historii: WODOCIĄGI co 2 miesiące – 90,00 zł')
+    const price = item('cargo')
+    await expect(price).toContainText('Netflix: nowa cena')
+    await expect(price).toContainText('43,00 zł na 49,00 zł')
+    await expect(price.getByTestId('briefing-price')).toHaveText('Zaktualizuj do 49,00 zł')
+    // The gym: overdue and gone quiet – one row with the answers of both questions (1.29.0; two rows before).
+    const gym = item('fees').filter({ hasText: 'Siłownia' })
+    await expect(gym).toHaveCount(1)
+    await expect(gym.getByTestId('briefing-pay')).toHaveText('Zapłacone dziś')
+    await expect(gym.getByTestId('briefing-drop')).toHaveText('Zrezygnowano')
+    // The fee found in the history: what can wait comes after the deadlines – on the whole list, past the card's 8 rows.
+    await page.keyboard.press('Control+Shift+M')
+    await expect(page.locator('[data-testid="inbox-item"][data-kind="recurring"]').filter({ hasText: 'WODOCIĄGI' })).toContainText('90,00 zł')
 
     await page.keyboard.press('Control+5')
     await expect(page.getByTestId('page-cargo')).toBeVisible()
@@ -164,8 +173,8 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
     // The briefing: both answered.
     await page.keyboard.press('Control+1')
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    await expect(item('price')).toHaveCount(0)
-    await expect(item('dead')).toHaveCount(0)
+    await expect(price).toHaveCount(0)
+    await expect(gym).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await app.close()
@@ -194,9 +203,10 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const news = page.locator('[data-testid="briefing-item"][data-kind="import"]').filter({ hasText: 'Nowy plik z mBanku' })
     await expect(news).toHaveCount(1)
-    await expect(news).toContainText(`Nowy plik z mBanku (${dm(addDays(today, -3))}–${dm(addDays(today, -1))}): historia.csv w folderze Pobrane – importuj.`)
+    await expect(news).toContainText(`${dm(addDays(today, -3))}–${dm(addDays(today, -1))}, historia.csv`)
     // One click: the file opened in Import.
-    await news.click()
+    await expect(news.getByTestId('briefing-open')).toHaveText('Importuj')
+    await news.getByTestId('briefing-open').click()
     await expect(page.getByTestId('page-import')).toBeVisible()
     await expect(page.getByTestId('import-file')).toBeVisible()
     await expect(page.getByTestId('import-count-new')).toHaveText('3')
@@ -226,7 +236,7 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
     await expect(news).toHaveCount(0)
     historia(downloads, 'historia (1).csv', [{ date: today, shop: 'KWIACIARNIA ROZA', amount: -35 }])
     await expect(news).toHaveCount(1)
-    await expect(news).toContainText('historia (1).csv w folderze Pobrane')
+    await expect(news).toContainText('historia (1).csv')
     await page.keyboard.press('Control+3')
     await expect(page.getByTestId('import-bank-file')).toHaveAttribute('data-name', 'historia (1).csv')
     expect(errors).toEqual([])
@@ -261,12 +271,14 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    const signals = page.locator('[data-testid="briefing-item"][data-kind="anomaly"]')
+    const signals = page.locator('[data-testid="briefing-item"][data-kind="anomalies"]')
     await expect(signals).toHaveCount(2)
-    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText(`Nietypowa operacja – KWIACIARNIA RÓŻA 200,00 zł (${dm(addDays(today, -2))}) – zwykle do 30,00 zł.`)
-    await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('Dwa obciążenia z banku: MEDIA EXPERT 129,99 zł – możliwe podwójne pobranie')
+    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText(`${dm(addDays(today, -2))}, zwykle do 30,00 zł`)
+    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText('200,00 zł')
+    await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('129,99 zł')
+    await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('Możliwe podwójne pobranie: MEDIA EXPERT')
 
-    // Meldunki: „to w porządku” – remembered, never reported again.
+    // „To w porządku” on the whole list – remembered, never reported again, there or on Pulpit.
     await page.keyboard.press('Control+Shift+M')
     await expect(page.getByTestId('page-inbox')).toBeVisible()
     const reports = page.locator('[data-testid="inbox-item"][data-kind="anomalies"]')
@@ -293,7 +305,8 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
       .poll(async () => (await records(dir, 'transactions')).filter((t) => t.counterparty === 'ZALANDO').map((t) => t.awaitReturn))
       .toEqual([{ amount: zl(149), until: addDays(today, -6), closedAt: null }])
     await page.keyboard.press('Control+1')
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="return"]')).toContainText('ZALANDO: 149,00 zł zwrotu nie dotarło od 6 dni')
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="returns"]')).toContainText('Zwrot: ZALANDO')
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="returns"]')).toContainText('6 dni po terminie')
     await page.keyboard.press('Control+7')
     const onTheWay = page.getByTestId('radar-return')
     await expect(onTheWay).toHaveAttribute('data-state', 'late')
@@ -315,7 +328,7 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
     await page.keyboard.press('Control+7')
     await expect(page.getByTestId('radar-returns')).toContainText('Brak zwrotów w drodze')
     await page.keyboard.press('Control+1')
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="return"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="returns"]')).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await app.close()

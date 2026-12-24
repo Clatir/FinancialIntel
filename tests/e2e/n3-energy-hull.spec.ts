@@ -45,7 +45,9 @@ test('AP-13: pensja częściowa – energia dziś 0,00 zł z dopiskiem na Mostku
   })
   const { app, page, errors } = await launch({ dataDir })
   try {
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="alarm"]').filter({ hasText: 'Pensja częściowa: brakuje 4 000,00 zł' })).toHaveCount(1)
+    const partial = page.locator('[data-testid="briefing-item"][data-kind="alarm"]').filter({ hasText: 'Pensja częściowa' })
+    await expect(partial).toHaveCount(1)
+    await expect(partial).toContainText('4 000,00 zł')
     // Before: „Energia dziś 71,42 zł” (the daily pool's share) beside „Energia miesiąca 0,00 zł”.
     await expect(page.getByTestId('bridge-energy')).toHaveText('0,00 zł')
     const cap = page.getByTestId('bridge-energy-cap')

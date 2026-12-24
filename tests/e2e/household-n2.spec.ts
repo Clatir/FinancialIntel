@@ -60,11 +60,13 @@ test('AP-4 (AF-16): zaliczka na przyszłość przy długu – przy osobie naraz 
     await page.getByTestId('settings-tab-household').click()
     await expect(page.locator('[data-testid="member-row"][data-name="Marek"]').getByTestId('member-balance')).toHaveText('ma oddać 360,00 zł · zaliczka 100,00 zł')
 
-    // Meldunki: „wpłata … nie spłaciła długu – spłacić?”.
+    // „Do zrobienia”: „wpłata … nie spłaciła długu” – „Spłać” or „Zostaw”; the whole question in its tooltip.
     await page.keyboard.press('Control+Shift+M')
     await expect(page.getByTestId('page-inbox')).toBeVisible()
     const report = page.locator('[data-testid="inbox-item"][data-kind="advances"]')
-    await expect(report).toContainText(`Marek: wpłata jako zaliczka na przyszłość nie spłaciła długu (${dm(paidOn)} 100,00 zł) – ma oddać 360,00 zł. Spłacić?`)
+    await expect(report).toContainText('Marek: zaliczka mimo długu 100,00 zł')
+    await expect(report).toContainText(`wpłata z ${dm(paidOn)} nie spłaciła długu 360,00 zł`)
+    await expect(report.getByTestId('inbox-open')).toHaveText('Spłać')
     const saved = async () => (await records(dir, 'transactions')).find((t) => t.id === ADVANCE)
     await report.getByTestId('inbox-open').click()
     await expect.poll(async () => [(await saved())?.inflowKind, (await saved())?.advance]).toEqual(['repay', true])
@@ -74,7 +76,7 @@ test('AP-4 (AF-16): zaliczka na przyszłość przy długu – przy osobie naraz 
     await page.getByRole('status').filter({ hasText: 'reszta zostaje zaliczką' }).getByTestId('toast-action').click()
     await expect.poll(async () => (await saved())?.inflowKind).toBe('advance')
     await expect(report).toHaveCount(1)
-    // „zostaw”: kept as the advance it is – never asked again.
+    // „Zostaw”: kept as the advance it is – never asked again.
     await report.getByTestId('inbox-dismiss').click()
     await expect(report).toHaveCount(0)
     await expect.poll(async () => Object.keys((await json(join(dir, 'fi.json'))).settings.import.notDuplicates)).toEqual([`advanceKept:${ADVANCE}:${MAREK}`])

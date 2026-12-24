@@ -66,9 +66,13 @@ test('AP-10: zaległa opłata zostaje po terminie (odprawa, Ładownia, Radar), j
     const both = today >= addDays(`${month}-20`, 3)
     const years = lateDue.slice(0, 4) !== month.slice(0, 4)
     const mon = (m: string) => `${SHORT_MONTHS[Number(m.slice(5, 7)) - 1]}${years ? ` ${m.slice(0, 4)}` : ''}`
-    const lateAlert = page.locator('[data-testid="briefing-item"][data-kind="cargo"]').filter({ hasText: both ? 'Telefon Play: 2 terminy' : `termin ${dm(lateDue)} minął` })
-    await expect(lateAlert).toContainText(both ? `Stała opłata niezapłacona – Telefon Play: 2 terminy bez płatności (${mon(lateDue)}–${mon(month)}), razem 100,00 zł.` : 'Stała opłata niezapłacona: Telefon Play 50,00 zł')
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="asteroid"]').filter({ hasText: 'OC auta' })).toContainText(`OC auta za ${daysBetween(today, due)} dni`)
+    const lateAlert = page.locator('[data-testid="briefing-item"][data-kind="fees"]').filter({ hasText: 'Telefon Play' })
+    await expect(lateAlert).toHaveCount(1)
+    await expect(lateAlert).toContainText(both ? '100,00 zł' : '50,00 zł')
+    await expect(lateAlert).toContainText(both ? `2 terminy bez płatności (${mon(lateDue)} i ${mon(month)})` : `termin minął ${dm(lateDue)}`)
+    // Only announced: under the matters of the whole list (the card of Pulpit is full of what is late).
+    await page.keyboard.press('Control+Shift+M')
+    await expect(page.getByTestId('inbox-info').locator('[data-kind="asteroid"]').filter({ hasText: 'OC auta' })).toContainText(`OC auta za ${daysBetween(today, due)} dni`)
 
     // The Radar: the same two dates – both dues overdue in one row there, as in the briefing (UX-30).
     await page.keyboard.press('Control+7')
@@ -113,8 +117,10 @@ test('AP-10: zaległa opłata zostaje po terminie (odprawa, Ładownia, Radar), j
     await expect(page.getByTestId('container-planned')).toHaveText(`Zaplanowana płatność: 60,00 zł (${dm(addDays(today, 1))}) – zapłaci termin ${dm(today)} w swoim dniu.`)
     await expect(page.getByTestId('container-paid')).toHaveCount(0)
 
+    // Settled: this month's due alone is left, when its day is past.
     await page.keyboard.press('Control+1')
-    await expect(lateAlert).toHaveCount(0)
+    if (both) await expect(lateAlert).toContainText(`termin minął ${dm(`${month}-20`)}`)
+    else await expect(lateAlert).toHaveCount(0)
 
     // The debriefing of last month: the tank of Wywóz lacked 60 zł (LA sp. 5).
     await page.keyboard.press('Control+4')

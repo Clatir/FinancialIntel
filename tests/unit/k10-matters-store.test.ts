@@ -1,0 +1,532 @@
+/**
+ * W1, A2, the fees and the defect of the phone (k10): what the rows of „Do zrobienia” do in the window's stores – the list
+ * as every screen reads it (`useMatters`), a button clicked, what it wrote, the toast and its one „Cofnij”; a click on a
+ * matter changed meanwhile writes nothing; the phone has every button the computer has.
+ */
+import * as React from 'react'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StateCreator } from 'zustand'
+import type { FolderStatus, Snapshot } from '@shared/api'
+import type { Matter, Matters } from '@shared/calc/matters'
+import { createDefaultSettings } from '@shared/defaults'
+import { EMPTY_ICTJ, type IctjEntry } from '@shared/ictj'
+import { COLLECTIONS } from '@shared/paths'
+import {
+  balanceSchema,
+  CASH_ACCOUNT_ID,
+  containerSchema,
+  defaultCategoryId,
+  loanSchema,
+  MBANK_ACCOUNT_ID,
+  monthPlanSchema,
+  scheduledSchema,
+  SCHEMA_VERSION,
+  transactionSchema,
+  XTB_WALLET_ACCOUNT_ID,
+  type Container,
+  type HouseholdMember,
+  type SettingsFile,
+  type Transaction
+} from '@shared/schema'
+
+const api = {
+  saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
+  saveRecords: vi.fn(async (_c: string, list: Array<{ id: string }>) => list.map((record) => ({ id: record.id, entry: { record, relPath: `${record.id}.json`, readOnly: false } }))),
+  saveSettings: vi.fn(async (f: SettingsFile) => f),
+  deleteRecord: vi.fn(async () => undefined),
+  deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
+  historyKeep: vi.fn(async () => undefined),
+  showGhostFolder: vi.fn(async () => undefined)
+}
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+vi.stubGlobal('window', Object.assign(new EventTarget(), { fi: api }))
+;(globalThis as { React?: unknown }).React = React
+
+// `renderToStaticMarkup` reads a zustand store through its server snapshot – here the state of now.
+vi.mock('zustand', async (importOriginal) => {
+  const z = await importOriginal<typeof import('zustand')>()
+  const { useSyncExternalStore } = await import('react')
+  const create = (init: StateCreator<unknown>) => {
+    const store = z.createStore(init)
+    const hook = (selector: (s: unknown) => unknown = (s) => s) => useSyncExternalStore(store.subscribe, () => selector(store.getState()), () => selector(store.getState()))
+    return Object.assign(hook, store)
+  }
+  return { ...z, create }
+})
+
+// The day of the approved mock-ups: Wednesday 23 December 2026, 10:00 in Warsaw.
+vi.useFakeTimers({ toFake: ['Date'] })
+vi.setSystemTime(new Date('2026-12-23T09:00:00.000Z'))
+afterAll(() => vi.useRealTimers())
+
+const data = await import('../../src/renderer/store/data')
+const ui = await import('../../src/renderer/store/ui')
+const fleet = await import('../../src/renderer/store/fleet')
+const { useMachine } = await import('../../src/renderer/store/machine')
+const { useIctj } = await import('../../src/renderer/store/ictj')
+const { CompactContext } = await import('../../src/renderer/components/ui')
+const { setAmountsHidden } = await import('../../src/renderer/components/fields')
+const { useMatters } = await import('../../src/renderer/features/inbox/state')
+const { matterButtons } = await import('../../src/renderer/features/inbox/matterActions')
+const { useDuplicatesKnown } = await import('../../src/renderer/features/import/DuplicatesPanel')
+const { findDuplicates } = await import('@shared/import/duplicates')
+
+const TODAY = '2026-12-23'
+const START = '2026-05-01'
+const TATA = '01K9K10TATA000000000000001'
+const zl = (v: number) => Math.round(v * 100)
+let seq = 0
+const nextId = () => `01K9K10TX${String(++seq).padStart(17, '0')}`
+const base = (createdAt = '2026-05-01T08:00:00.000Z') => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt, updatedAt: createdAt })
+const op = (date: string, amount: number, over: Partial<Transaction> = {}): Transaction =>
+  transactionSchema.parse({ ...base(`${date}T09:00:00.000Z`), date, accountId: MBANK_ACCOUNT_ID, kind: 'expense', amount: zl(amount), ...over })
+const fee = (name: string, amount: number, dueDay: number): Container => containerSchema.parse({ ...base(), name, amount: zl(amount), dueMonth: '2026-05', dueDay, accountId: MBANK_ACCOUNT_ID })
+const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
+const paid = (c: Container, last: string) => MONTHS.filter((m) => m <= last).map((m) => op(`${m}-${String(c.dueDay).padStart(2, '0')}`, -c.amount / 100, { containerId: c.id }))
+
+interface World {
+  transactions?: Transaction[]
+  containers?: Container[]
+  scheduled?: object[]
+  loans?: object[]
+  envelopes?: Record<string, number>
+  members?: HouseholdMember[]
+  entries?: IctjEntry[]
+  readOnly?: boolean
+  /** Records written by a newer version of the app: read only here. */
+  newer?: string[]
+  /** mBank's opening balance (zł). */
+  opening?: number
+}
+
+let folder = 0
+function open(w: World = {}): void {
+  const fi: SettingsFile = createDefaultSettings('2026-01-01T00:00:00.000Z')
+  fi.settings = {
+    ...fi.settings,
+    budget: { ...fi.settings.budget, start: START },
+    household: { ...fi.settings.household, members: w.members ?? [] },
+    // Imported and confirmed yesterday: no reminder of either.
+    import: { ...fi.settings.import, lastImport: Object.fromEntries(fi.settings.accounts.map((a) => [a.id, '2026-12-22T10:00:00.000Z'])) }
+  }
+  const records = Object.fromEntries(COLLECTIONS.map((c) => [c, []])) as unknown as Record<string, object[]>
+  const put = (c: string, list: readonly { id: string }[]) => (records[c] = [...(records[c] ?? []), ...list.map((record) => ({ record, relPath: `${c}/${record.id}.json`, readOnly: !!w.newer?.includes(record.id) }))])
+  const income = MONTHS.map((m) => op(`${m}-01`, 7200, { kind: 'income', counterparty: 'PRACODAWCA' }))
+  put('transactions', [...income, ...(w.transactions ?? [])])
+  put('containers', w.containers ?? [])
+  put('scheduled', (w.scheduled ?? []) as { id: string }[])
+  put('loans', (w.loans ?? []) as { id: string }[])
+  put('months', [monthPlanSchema.parse({ ...base(), month: '2026-05', salary: zl(6000), envelopes: Object.fromEntries(Object.entries(w.envelopes ?? { [defaultCategoryId(1)]: 3100 }).map(([k, v]) => [k, zl(v)])) })])
+  const accounts = fi.settings.accounts.map((a) => a.id)
+  put('balances', [
+    ...accounts.map((accountId) => balanceSchema.parse({ ...base(), date: START, accountId, kind: 'opening', amount: accountId === MBANK_ACCOUNT_ID ? zl(w.opening ?? 60000) : accountId === CASH_ACCOUNT_ID ? 0 : zl(1442) })),
+    ...accounts.map((accountId) => balanceSchema.parse({ ...base(), date: '2026-12-22', accountId, kind: 'confirmation', amount: 0 }))
+  ])
+  const status: FolderStatus = { dataDir: `/dane-k10-${++folder}`, available: true, readOnly: !!w.readOnly, readOnlyReason: w.readOnly ? 'Tylko do odczytu.' : null, folderSchemaVersion: 1, appSchemaVersion: 1, otherMachines: [], migratedFrom: null, backupPath: null }
+  data.applySnapshot({ fi, records: records as unknown as Snapshot['records'], problems: [], conflicts: [], status, loadMs: 0 })
+  useIctj.setState({ snap: w.entries ? { ...EMPTY_ICTJ, dir: '/ictj', status: 'ok', entries: w.entries, readAt: '2026-12-23T08:00:00.000Z' } : EMPTY_ICTJ })
+  useDuplicatesKnown.setState(null)
+  ui.useUi.setState({ toasts: [] })
+}
+
+/** The list as the screens read it now – the computer's, or the phone's. */
+function list(phone = false): Matters {
+  let out: Matters | null = null
+  const Probe = () => {
+    out = useMatters()
+    return null
+  }
+  renderToStaticMarkup(createElement(CompactContext.Provider, { value: phone }, createElement(Probe)))
+  return out!
+}
+const row = (kind: Matter['kind'], phone = false): Matter => {
+  const found = list(phone).rows.find((m) => m.kind === kind)
+  if (!found) throw new Error(`no row of ${kind}: ${list(phone).rows.map((m) => `${m.kind} ${m.name}`).join(', ')}`)
+  return found
+}
+const windows = { pairs: vi.fn(), cover: vi.fn() }
+const labels = (m: Matter) => {
+  const b = matterButtons(m)
+  return [b.shown.map((x) => x.label), b.more.map((x) => x.label)]
+}
+/** Clicks a button of the row by its words. */
+function click(m: Matter, label: string): unknown {
+  const b = matterButtons(m)
+  const found = [...b.shown, ...b.more].find((x) => x.label === label)
+  if (!found) throw new Error(`no „${label}” in ${JSON.stringify(labels(m))}`)
+  return found.run(windows)
+}
+const toasts = () => ui.useUi.getState().toasts
+/** Without the thousands' separators (no-break spaces). */
+const plain = (text: string) => text.replace(/(\d)\s(?=\d{3})/g, '$1')
+const said = () => plain(toasts().at(-1)!.text)
+const undo = () => toasts().find((t) => t.action?.label === 'Cofnij')!.action!.run()
+const records = <C extends 'transactions' | 'containers' | 'dockings' | 'scheduled' | 'months'>(c: C) => Object.values(data.useData.getState().records[c]).map((e) => e.record)
+const txOf = (id: string) => data.useData.getState().records.transactions[id]?.record
+/** Everything the user would lose or gain, to compare before and after. */
+const money = () => JSON.stringify([records('transactions'), records('dockings')].map((l) => l.map(({ updatedAt: _u, updatedBy: _b, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))))
+const GONE = 'Ta sprawa zmieniła się przed chwilą – nic nie zapisano.'
+
+/** Ctrl+$, as the window does it. */
+function hideAmounts(on: boolean): void {
+  useMachine.setState((s) => ({ prefs: { ...s.prefs, hideAmounts: on } }))
+  setAmountsHidden(on)
+}
+
+beforeEach(() => {
+  hideAmounts(false)
+  windows.pairs.mockClear()
+  windows.cover.mockClear()
+})
+
+describe('zaległa opłata: „Zapłacone dziś”, „Połącz”, odpowiedzi „anulowana?” w jednym wierszu', () => {
+  const phone = fee('Telefon', 45, 15)
+  const world = (over: World = {}) => open({ containers: [phone], transactions: paid(phone, '2026-10'), ...over })
+
+  it('dwa terminy: dwie płatności z dzisiejszą datą, jeden toast i jedno „Cofnij”', () => {
+    world()
+    const m = row('fees')
+    expect(labels(m)).toEqual([['Zapłacone dziś', 'Zrezygnowano'], ['Zapłacone poza budżetem', 'Płacę dalej', 'Pokaż w Stałych kosztach']])
+    const before = money()
+    const was = records('transactions').length
+    expect(click(m, 'Zapłacone dziś')).toBe(true)
+    const added = records('transactions').filter((t) => t.date === TODAY)
+    expect(added.map((t) => [t.amount, t.containerId, t.accountId])).toEqual([
+      [-4500, phone.id, MBANK_ACCOUNT_ID],
+      [-4500, phone.id, MBANK_ACCOUNT_ID]
+    ])
+    expect(list().rows).toEqual([])
+    expect(toasts().map((t) => t.text)).toEqual(['Zapisano 2 płatności: Telefon, razem 90,00 zł (dziś).'])
+    undo()
+    expect(records('transactions')).toHaveLength(was)
+    expect(money()).toBe(before)
+    expect(list().count).toBe(1)
+  })
+
+  it('„Cofnij” zostawia płatność zmienioną od tego czasu, a drugą zabiera', () => {
+    world()
+    click(row('fees'), 'Zapłacone dziś')
+    const [first, second] = records('transactions').filter((t) => t.date === TODAY)
+    data.updateRecord('transactions', first!.id, (t) => ({ ...t, note: 'sprawdzona' }))
+    undo()
+    expect([!!txOf(first!.id), !!txOf(second!.id)]).toEqual([true, false])
+    expect(said()).toBe('Cofnięte płatności: 1; zmienione od tego czasu zostają, jak są: 1.')
+  })
+
+  it('wydatek o tej samej kwocie pod inną nazwą: „Połącz” zamiast drugiej płatności, z „Cofnij”', () => {
+    const rent = fee('Czynsz', 1450, 5)
+    const found = op('2026-12-07', -1450, { counterparty: 'JAN KOWALSKI', categoryId: defaultCategoryId(2) })
+    open({ envelopes: { [defaultCategoryId(1)]: 3100, [defaultCategoryId(2)]: 2000 }, containers: [rent], transactions: [...paid(rent, '2026-11'), found] })
+    const m = row('fees')
+    expect(m.also).toEqual(['w budżecie jest JAN KOWALSKI, 07.12, ta sama kwota'])
+    expect(labels(m)).toEqual([['Połącz'], ['Zapłacone dziś', 'Pokaż w Stałych kosztach']])
+    const was = records('transactions').length
+    click(m, 'Połącz')
+    expect(txOf(found.id)!.containerId).toBe(rent.id)
+    expect(records('transactions')).toHaveLength(was)
+    expect(list().rows).toEqual([])
+    expect(said()).toBe('Połączono z opłatą Czynsz: wydatek 1450,00 zł z 07.12.2026.')
+    undo()
+    expect(txOf(found.id)!.containerId).toBeNull()
+    expect(list().count).toBe(1)
+  })
+
+  it('wydatek połączony już gdzie indziej albo usunięty: nic nie jest zapisane i jest o tym słowo', () => {
+    const rent = fee('Czynsz', 1450, 5)
+    const other = fee('Garaż', 1450, 28)
+    const found = op('2026-12-07', -1450, { counterparty: 'JAN KOWALSKI' })
+    open({ containers: [rent, other], transactions: [...paid(rent, '2026-11'), ...paid(other, '2026-11'), found] })
+    const m = row('fees')
+    data.updateRecord('transactions', found.id, (t) => ({ ...t, containerId: other.id }))
+    const before = money()
+    expect(click(m, 'Połącz')).toBe(false)
+    expect(money()).toBe(before)
+    expect(said()).toBe('Ten wydatek zmienił się przed chwilą – nic nie połączono.')
+  })
+
+  it('„Zrezygnowano” zamyka cały wiersz; „Płacę dalej” zostawia termin tego miesiąca do zapłaty (T375)', () => {
+    world()
+    click(row('fees'), 'Zrezygnowano')
+    expect(records('containers')[0]!.archived).toBe(true)
+    expect(list().rows).toEqual([])
+    undo()
+    expect(records('containers')[0]!.archived).toBe(false)
+    ui.useUi.setState({ toasts: [] })
+    click(row('fees'), 'Płacę dalej')
+    expect(list().rows.map((m) => [m.name, m.amount, m.detail])).toEqual([['Telefon', 4500, 'termin minął 15.12']])
+    undo()
+    expect(row('fees').amount).toBe(9000)
+  })
+
+  it('„Zapłacone poza budżetem” zamyka terminy wcześniejszych miesięcy bez operacji; „Cofnij” je przywraca', () => {
+    world()
+    const was = records('transactions').length
+    click(row('fees'), 'Zapłacone poza budżetem')
+    expect(records('transactions')).toHaveLength(was)
+    expect(list().rows.map((m) => [m.name, m.amount, m.detail])).toEqual([['Telefon', 4500, 'termin minął 15.12']])
+    undo()
+    expect(row('fees').amount).toBe(9000)
+  })
+
+  it('opłata usunięta w międzyczasie: słowo, nic nie zapisane', () => {
+    world()
+    const m = row('fees')
+    void data.deleteOrSay('containers', phone.id)
+    const { containers } = data.useData.getState().records
+    data.useData.setState((s) => ({ records: { ...s.records, containers: Object.fromEntries(Object.entries(containers).filter(([id]) => id !== phone.id)) } }))
+    const before = money()
+    for (const label of ['Zapłacone dziś', 'Zrezygnowano', 'Płacę dalej', 'Zapłacone poza budżetem']) expect(click(m, label), label).toBe(false)
+    expect(money()).toBe(before)
+    expect(said()).toBe(GONE)
+  })
+
+  it('opłata zapisana przez nowszą wersję aplikacji: powód zamiast „zapisano”', () => {
+    world({ newer: [phone.id] })
+    expect(click(row('fees'), 'Zrezygnowano')).toBe(false)
+    expect(records('containers')[0]!.archived).toBe(false)
+    expect(toasts().map((t) => t.kind)).toEqual(['error'])
+  })
+})
+
+describe('A2: „Podziel” w wierszu wpływu z XTB', () => {
+  const inflow = op('2026-12-22', 2500, { kind: 'trading', counterparty: 'XTB S.A.' })
+  const payout: IctjEntry = { id: '01K9K10ICTJ000000000000001', kind: 'withdrawal', date: '2026-12-21', amount: zl(2500), pool: 'current', note: '', updatedAt: null }
+
+  it('pewna para: jeden klik zapisuje podział z wiersza, bez okna; „Cofnij” go zabiera', () => {
+    open({ transactions: [inflow], entries: [payout] })
+    const m = row('dock')
+    expect(plain(m.detail)).toBe('22.12: 2500,00 zł do bufora')
+    expect(labels(m)).toEqual([['Podziel', 'Inaczej…'], []])
+    const before = money()
+    expect(click(m, 'Podziel')).toBe(true)
+    expect(records('dockings').map((d) => [d.transactionId, d.ictjEntryId, d.pool, d.split, d.countedFrom])).toEqual([[inflow.id, payout.id, 'current', null, inflow.createdAt]])
+    expect(list().rows).toEqual([])
+    expect(said()).toMatch(/^Podzielono 2500,00 zł/)
+    undo()
+    expect(records('dockings')).toEqual([])
+    expect(money()).toBe(before)
+    expect(list().count).toBe(1)
+  })
+
+  it('podział zmieniony od tego czasu: „Cofnij” go nie zabiera i mówi to', () => {
+    open({ transactions: [inflow], entries: [payout] })
+    click(row('dock'), 'Podziel')
+    const [docking] = records('dockings')
+    data.updateRecord('dockings', docking!.id, (d) => ({ ...d, split: { shields: zl(2000), hull: zl(500), goals: {}, taxHold: 0 } }))
+    undo()
+    expect(records('dockings')).toHaveLength(1)
+    expect(said()).toMatch(/zmieniło się od tego czasu/)
+  })
+
+  it('wpis zmieniony w ICTTJ, zanim padł klik: nic nie zapisane', () => {
+    open({ transactions: [inflow], entries: [payout] })
+    const m = row('dock')
+    useIctj.setState({ snap: { ...EMPTY_ICTJ, dir: '/ictj', status: 'ok', entries: [{ ...payout, amount: zl(1000) }], readAt: null } })
+    expect(click(m, 'Podziel')).toBe(false)
+    expect(records('dockings')).toEqual([])
+    expect(said()).toBe(GONE)
+  })
+
+  it('bez wpisu w ICTTJ i bez jego folderu: tylko okno, żadnego zapisu z wiersza', () => {
+    open({ transactions: [inflow] })
+    expect(labels(row('dock'))).toEqual([['Podziel'], []])
+    expect(matterButtons(row('dock')).shown[0]!.writes).toBeFalsy()
+  })
+})
+
+describe('przekroczona koperta: „Pokryj z …”', () => {
+  const [HOME, CAR] = [defaultCategoryId(2), defaultCategoryId(3)]
+  const world = () => open({ envelopes: { [defaultCategoryId(1)]: 3100, [HOME]: 250, [CAR]: 400 }, transactions: [op('2026-12-10', -380, { categoryId: HOME })] })
+
+  it('przenosi limit z pierwszej koperty z zapasem; „Cofnij” oddaje oba limity', () => {
+    world()
+    const m = row('alarm')
+    const cover = m.cover!
+    expect([cover.amount, cover.to]).toEqual([zl(130), HOME])
+    expect(labels(m)[0]).toEqual([`Pokryj z ${cover.fromName}`, 'Inna koperta'])
+    expect(m.group).toBe('warn')
+    const limits = () => [HOME, cover.from].map((id) => fleet.fleetNow()!.envelopes.find((e) => e.categoryId === id)!.limit)
+    expect(limits()).toEqual([zl(250), zl(400)])
+    expect(click(m, `Pokryj z ${cover.fromName}`)).toBe(true)
+    expect(limits()).toEqual([zl(380), zl(270)])
+    expect(list().rows).toEqual([])
+    undo()
+    expect(limits()).toEqual([zl(250), zl(400)])
+    expect(list().rows).toHaveLength(1)
+  })
+
+  it('przekroczenie zmieniło się od narysowania wiersza: nic nie zapisane', () => {
+    world()
+    const m = row('alarm')
+    data.addRecord('transactions', op('2026-12-20', -40, { categoryId: HOME }))
+    const months = records('months').length
+    expect(click(m, `Pokryj z ${m.cover!.fromName}`)).toBe(false)
+    expect(records('months')).toHaveLength(months)
+    expect(said()).toBe(GONE)
+  })
+
+  it('„Inna koperta” otwiera okno wyboru dla tej koperty', () => {
+    world()
+    click(row('alarm'), 'Inna koperta')
+    expect(windows.cover).toHaveBeenCalledWith(HOME)
+  })
+})
+
+describe('korekty, plan, raty, duplikaty, zwroty', () => {
+  it('„Wyjaśniona”: korekta zostaje, sprawa znika, „Cofnij” ją przywraca', () => {
+    const c = op('2026-12-20', -3.2, { kind: 'correction' })
+    open({ transactions: [c] })
+    const m = row('correction')
+    expect([m.name, m.amount, m.detail]).toEqual(['Korekta salda', -320, 'mBank, 20.12, do wyjaśnienia'])
+    click(m, 'Wyjaśniona')
+    expect([txOf(c.id)!.explained, txOf(c.id)!.amount]).toEqual([true, -320])
+    expect(list().rows).toEqual([])
+    undo()
+    expect(txOf(c.id)!.explained).toBeUndefined()
+    expect(list().count).toBe(1)
+  })
+
+  it('pozycja planowana po terminie: „Wykonaj teraz” zapisuje ją dziś, drugi klik na starym wierszu nic nie dopisuje', () => {
+    const plan = scheduledSchema.parse({ ...base(), name: 'Zaliczka dentysta', date: '2026-12-21', amount: -zl(80), yearly: false, accountId: MBANK_ACCOUNT_ID, categoryId: defaultCategoryId(1, 1), counterparty: '', remind: [], note: '' })
+    open({ scheduled: [plan] })
+    const m = row('plan')
+    expect(labels(m)).toEqual([['Wykonaj teraz', 'Odhacz'], ['Pokaż w Nadchodzących']])
+    const before = money()
+    click(m, 'Wykonaj teraz')
+    expect(records('transactions').filter((t) => t.date === TODAY).map((t) => [t.title, t.amount])).toEqual([['Zaliczka dentysta', -zl(80)]])
+    expect(list().rows).toEqual([])
+    expect(click(m, 'Wykonaj teraz')).toBe(false)
+    expect(click(m, 'Odhacz')).toBe(false)
+    expect(records('transactions').filter((t) => t.date === TODAY)).toHaveLength(1)
+    toasts().find((t) => t.text.startsWith('Zapisano operację'))!.action!.run()
+    expect(money()).toBe(before)
+    expect(list().count).toBe(1)
+  })
+
+  it('zaległa rata pożyczki: „Wykonaj teraz” zapisuje kwotę z wiersza raz', () => {
+    const loan = loanSchema.parse({ ...base(), name: 'Kredyt', direction: 'taken', amount: zl(1200), date: '2026-05-10', schedule: MONTHS.slice(1).map((m) => ({ id: nextId(), date: `${m}-15`, amount: zl(100) })), note: '' })
+    const back = MONTHS.slice(1, -1).map((m) => op(`${m}-15`, -100, { kind: 'loan', loanId: loan.id }))
+    open({ loans: [loan], transactions: back })
+    const m = row('loan')
+    expect([m.amount, labels(m)[0]]).toEqual([zl(100), ['Wykonaj teraz', 'Pokaż']])
+    expect(click(m, 'Wykonaj teraz')).toBe(true)
+    expect(records('transactions').filter((t) => t.date === TODAY && t.loanId === loan.id).map((t) => t.amount)).toEqual([-zl(100)])
+    expect(list().rows).toEqual([])
+    expect(click(m, 'Wykonaj teraz')).toBe(false)
+    expect(records('transactions').filter((t) => t.date === TODAY)).toHaveLength(1)
+  })
+
+  it('możliwy duplikat: „Dwie różne” i „Ta sama, scal”, oba z „Cofnij”', async () => {
+    const hand = op('2026-12-18', -156.7, { counterparty: 'Lidl', categoryId: defaultCategoryId(1, 1) })
+    const bank = op('2026-12-18', -156.7, { counterparty: 'LIDL WARSZAWA', categoryId: defaultCategoryId(1, 1), bank: { key: 'lidl-1812', source: 'lista', importedAt: '2026-12-22T10:00:00.000Z', counterparty: 'LIDL WARSZAWA', title: 'LIDL WARSZAWA' } as never })
+    open({ transactions: [hand, bank] })
+    const groups = findDuplicates(data.listOf(data.useData.getState().records.transactions), [])
+    expect(groups).toHaveLength(1)
+    useDuplicatesKnown.setState({ groups, dir: data.useData.getState().status!.dataDir })
+    const m = row('duplicates')
+    expect([m.name, m.detail, m.also]).toEqual(['Możliwy duplikat: Lidl', '18.12, wpis ręczny', ['LIDL WARSZAWA 156,70 zł, 18.12, z banku']])
+    expect(labels(m)).toEqual([['Ta sama, scal', 'Dwie różne'], ['Pokaż na ekranie Import']])
+    click(m, 'Dwie różne')
+    expect(list().rows).toEqual([])
+    undo()
+    expect(list().rows.map((r) => r.kind)).toEqual(['duplicates'])
+    ui.useUi.setState({ toasts: [] })
+    await click(row('duplicates'), 'Ta sama, scal')
+    expect([!!txOf(hand.id), !!txOf(bank.id)].filter(Boolean)).toHaveLength(1)
+    expect(list().rows).toEqual([])
+    // The stale row answers nothing more.
+    expect(await click(m, 'Ta sama, scal')).toBe(false)
+  })
+
+  it('folder tylko do odczytu: żaden przycisk nic nie zapisuje', () => {
+    const rent = fee('Czynsz', 1450, 5)
+    const c = op('2026-12-20', -3.2, { kind: 'correction' })
+    open({ containers: [rent], transactions: [...paid(rent, '2026-11'), c], readOnly: true })
+    const before = money()
+    for (const m of list().rows) {
+      const b = matterButtons(m)
+      for (const x of [...b.shown, ...b.more]) if (x.writes) void x.run(windows)
+    }
+    expect(money()).toBe(before)
+    expect(records('containers')[0]!.archived).toBe(false)
+    expect(api.saveRecord).not.toHaveBeenCalledWith('transactions', expect.objectContaining({ explained: true }))
+  })
+
+  it('ukryte kwoty: przyciski i podpowiedzi ich nie zdradzają', () => {
+    const phone = fee('Telefon', 45, 15)
+    const rent = fee('Czynsz', 1450, 5)
+    open({
+      containers: [phone, rent],
+      envelopes: { [defaultCategoryId(1)]: 3100, [defaultCategoryId(2)]: 250, [defaultCategoryId(3)]: 400 },
+      transactions: [...paid(phone, '2026-10'), ...paid(rent, '2026-11'), op('2026-12-07', -1450, { counterparty: 'JAN KOWALSKI' }), op('2026-12-10', -380, { categoryId: defaultCategoryId(2) }), op('2026-12-22', 2500, { kind: 'trading', counterparty: 'XTB S.A.' })],
+      entries: [{ id: '01K9K10ICTJ000000000000002', kind: 'withdrawal', date: '2026-12-21', amount: zl(2500), pool: 'current', note: '', updatedAt: null }]
+    })
+    hideAmounts(true)
+    const rows = list().rows
+    expect(rows.map((m) => m.kind)).toEqual(expect.arrayContaining(['fees', 'dock', 'alarm']))
+    for (const m of rows) {
+      const b = matterButtons(m)
+      for (const text of [m.name, m.detail, m.said, ...m.also, ...[...b.shown, ...b.more].flatMap((x) => [x.label, x.hint ?? ''])]) expect(text).not.toMatch(/\d,\d\d/)
+    }
+  })
+})
+
+describe('usterka: na telefonie brakowało przycisków komputera', () => {
+  const tata: HouseholdMember = { id: TATA, name: 'Tata', bankNames: [], inflow: 'income', archived: false, via: null, opening: { owed: 0, deposit: 0 } }
+
+  it('te same wiersze i przyciski – także „Zapłacone poza budżetem” przy opłacie i „Rozlicz” przy długu', () => {
+    const phone = fee('Telefon', 45, 15)
+    open({
+      containers: [phone],
+      members: [tata],
+      transactions: [...paid(phone, '2026-10'), op('2026-11-21', -480, { counterparty: 'IKEA', refundable: true, memberId: TATA, categoryId: defaultCategoryId(2) }), op('2026-12-20', -3.2, { kind: 'correction' })],
+      entries: []
+    })
+    const both = [false, true].map((phoneApp) => list(phoneApp).rows.map((m) => [m.kind, m.name, ...labels(m)]))
+    expect(both[1]).toEqual(both[0])
+    const of = (kind: string) => both[1]!.find((r) => r[0] === kind)!
+    expect(of('fees')[3]).toContain('Zapłacone poza budżetem')
+    expect(of('refunds')[3]).toContain('Rozlicz')
+    expect(list(true).count).toBe(list().count)
+  })
+
+  it('telefon bez folderu ICTTJ: wpływ z XTB pod „Do wiadomości”, bez przycisku i poza licznikiem', () => {
+    open({ transactions: [op('2026-12-22', 2500, { kind: 'trading', counterparty: 'XTB S.A.' })] })
+    expect(list().rows.map((m) => m.kind)).toEqual(['dock'])
+    const there = list(true)
+    expect([there.count, there.rows, there.info.map((m) => [m.kind, m.elsewhere, labels(m)])]).toEqual([0, [], [['dock', true, [[], []]]]])
+    // With the folder read there the phone splits it as the computer does.
+    useIctj.setState({ snap: { ...EMPTY_ICTJ, dir: '/ictj', status: 'ok', readAt: '2026-12-23T08:00:00.000Z' } })
+    expect(list(true).rows.map((m) => m.kind)).toEqual(['dock'])
+  })
+})
+
+describe('jeden wynik dla wszystkich ekranów', () => {
+  it('ta sama lista, dopóki nic z jej danych się nie zmienia; zmiana ukrycia kwot pisze ją od nowa', () => {
+    open({ containers: [fee('Czynsz', 1450, 5)] })
+    const first = list()
+    expect(list()).toBe(first)
+    hideAmounts(true)
+    expect(list()).not.toBe(first)
+  })
+
+  it('duplikaty z ostatniego liczenia: usunięta operacja i para „dwie różne” znikają bez nowego liczenia', () => {
+    const pair = (n: number) => [op(`2026-12-1${n}`, -10 - n, { counterparty: `SKLEP ${n}` }), op(`2026-12-1${n}`, -10 - n, { counterparty: `Sklep ${n}` })] as const
+    const [a, b] = [pair(1), pair(2)]
+    open({ transactions: [...a, ...b] })
+    const group = (p: readonly [Transaction, Transaction], key: string) => ({ key, kind: 'hand' as const, keep: p[0].id, remove: [p[1].id], conflict: false }) as never
+    useDuplicatesKnown.setState({ groups: [group(a, 'A'), group(b, 'B')], dir: data.useData.getState().status!.dataDir })
+    expect(list().rows.filter((m) => m.kind === 'duplicates').map((m) => m.ref)).toEqual(['A', 'B'])
+    data.useData.setState((s) => ({ records: { ...s.records, transactions: Object.fromEntries(Object.entries(s.records.transactions).filter(([id]) => id !== a[1].id)) } }))
+    expect(list().rows.filter((m) => m.kind === 'duplicates').map((m) => m.ref)).toEqual(['B'])
+    data.updateSettings((f) => ({ ...f, settings: { ...f.settings, import: { ...f.settings.import, notDuplicates: { B: '2026-12-23T09:00:00.000Z' } } } }))
+    expect(list().rows.filter((m) => m.kind === 'duplicates')).toEqual([])
+  })
+
+  it('wpływ na Portfel XTB bez wpisu w ICTTJ nie jest pewną parą (konto maklerskie zostaje w ICTTJ)', () => {
+    open({ transactions: [op('2026-12-22', 2500, { kind: 'trading', counterparty: 'XTB', accountId: XTB_WALLET_ACCOUNT_ID })], entries: [] })
+    for (const m of list().rows.filter((x) => x.kind === 'dock')) expect(m.split).toBeUndefined()
+  })
+})

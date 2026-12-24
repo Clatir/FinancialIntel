@@ -39,7 +39,7 @@ test('Radar: 90 dni (pensja, asteroida, raty), pożyczka udzielona ze spłatą, 
   try {
     // The smallest window (its `minWidth`; the screen of Windows CI): the radar's rows must still show their names.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768))
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="house"]')).toContainText('85,00 zł')
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="refunds"]')).toContainText('85,00 zł')
 
     await page.keyboard.press('Control+7')
     await expect(page.getByTestId('page-radar')).toBeVisible()
@@ -171,10 +171,11 @@ test('Radar: zaległe terminy jednego kontenera jednym wierszem, jak w odprawie;
   const { app, page, errors } = await launch({ dataDir })
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768))
-    // The briefing's line of the rent – the Radar says the same.
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="cargo"]').filter({ hasText: 'Czynsz' })).toHaveText(
-      `Stała opłata niezapłacona – Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
-    )
+    // The rent's row of „Do zrobienia” – the Radar says the same (its tooltip: the whole sentence).
+    const due = page.locator('[data-testid="briefing-item"][data-kind="fees"]').filter({ hasText: 'Czynsz' })
+    await expect(due).toContainText('6 000,00 zł')
+    await expect(due).toContainText('3 terminy bez płatności')
+    await expect(due.getByTestId('briefing-lead')).toHaveAttribute('title', new RegExp(`^Czynsz: 3 terminy bez płatności \\(${mon(first)}–${mon(last)}\\), razem 6.000,00 zł\\.`))
     await page.keyboard.press('Control+7')
     await expect(page.getByTestId('page-radar')).toBeVisible()
     const rent = page.locator('[data-testid="radar-item"][data-kind="fixed"]').filter({ hasText: 'Czynsz' })

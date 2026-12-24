@@ -29,9 +29,12 @@ test('opłaty stałe w miesiącu (1.6.0, F1): stan w Ładowni, „Kontener nieza
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    const alert = page.locator('[data-testid="briefing-item"][data-kind="cargo"]')
-    if (late) await expect(alert).toContainText('Stała opłata niezapłacona: Czynsz 2 000,00 zł')
-    else await expect(alert).toHaveCount(0)
+    const alert = page.locator('[data-testid="briefing-item"][data-kind="fees"]')
+    if (late) {
+      await expect(alert).toContainText('Czynsz')
+      await expect(alert).toContainText('2 000,00 zł')
+      await expect(alert).toContainText('termin minął')
+    } else await expect(alert).toHaveCount(0)
 
     await page.keyboard.press('Control+5')
     await expect(page.getByTestId('page-cargo')).toBeVisible()

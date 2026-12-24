@@ -26,7 +26,7 @@ test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, 
   test.setTimeout(150_000)
   const { date: today, month, time } = warsawNow()
   const start = `${addMonths(month, -1)}-01`
-  // An asteroid in 10 days (information – folded), the mBank never imported (the day's matter).
+  // An asteroid in 10 days (only announced), the mBank never imported (a matter to do).
   const due = addDays(today, 10)
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-briefing-n4-')), 'FinancialIntel')
   seedFolder(dataDir, {
@@ -72,21 +72,19 @@ test('odprawa z hierarchią, jedno powiadomienie przy starcie, godzina odprawy, 
     expect(note!.body).toContain('Opłata okresowa wkrótce')
     expect(note!.body).toContain('Zaległy import z mBanku')
 
-    // The bridge: the day's matter (the import) shown, the asteroid 10 days ahead folded – „Pokaż wszystkie”.
+    // Pulpit: the import waits for its file; the fee 10 days ahead is only announced under it – no answer, not counted (W1).
     const line = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(line('import')).toBeVisible()
-    await expect(line('import')).toHaveAttribute('data-tier', 'day')
-    await expect(line('asteroid')).toHaveAttribute('data-tier', 'rest')
-    await expect(line('asteroid')).toBeHidden()
-    const all = page.getByTestId('briefing-all')
-    const total = await page.locator('[data-testid="briefing-item"]').count()
-    await expect(all).toHaveText(`Pokaż wszystkie (${total})`)
-    await all.click()
-    await expect(line('asteroid')).toBeVisible()
-    await expect(line('asteroid')).toContainText('OC auta za 10 dni')
-    await expect(all).toHaveText('Zwiń')
-    await all.click()
-    await expect(line('asteroid')).toBeHidden()
+    await expect(line('import')).toHaveAttribute('data-group', 'todo')
+    await expect(line('import').getByTestId('briefing-open')).toHaveText('Otwórz Import')
+    const news = page.getByTestId('briefing-info')
+    await expect(news).toContainText('Do wiadomości')
+    await expect(news.locator('[data-kind="asteroid"]')).toContainText('OC auta za 10 dni')
+    await expect(news.locator('[data-kind="asteroid"]')).toHaveAttribute('data-group', 'info')
+    const todo = page.locator('[data-testid="briefing-item"][data-group="todo"]')
+    await expect(page.getByTestId('bridge-briefing')).toContainText(`Do zrobienia (${await todo.count()})`)
+    await expect(page.getByTestId('nav-inbox')).toHaveAttribute('data-badge', String(await todo.count()))
+    // Everything fits: nothing more to show.
+    await expect(page.getByTestId('briefing-all')).toHaveCount(0)
 
     // Ustawienia → Powiadomienia: the briefing at the first opening (default) or at its hour (config.json, this computer).
     await page.keyboard.press('Control+,')
