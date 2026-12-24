@@ -43,6 +43,7 @@ import { ScreenProgress, ScreenReview } from './ScreenReview'
 import { ShareEditor, shareNames } from '../household/ShareEditor'
 import { financeLabelInline } from '../household/financeWords'
 import {
+  acceptable,
   acceptGroupHint,
   acceptHints,
   acceptSure,
@@ -79,6 +80,7 @@ import {
   setRemoveVanished,
   setRestoreDeleted,
   setSkip,
+  restOf,
   skipSelected,
   themeCommon,
   themeSharesFrom,
@@ -106,6 +108,9 @@ const OP_LABEL: Record<'in' | 'out', Record<OpKind, string>> = {
   in: { card: 'Wpływy z zakupów', transfer: 'Wpływy przelewem', fee: 'Inne wpływy', other: 'Inne wpływy' }
 }
 const STATUS_LABEL: Record<ThemeStatus, string> = { todo: 'Do decyzji', check: 'Rozpoznane – sprawdź', done: 'Gotowe' }
+/** What of a member's money the user is asked about (T996): only the part beyond what they owe. */
+const restText = (rest: number): string => `reszta ${plnText(rest)} zł – zaliczka czy przychód?`
+const REST_TITLE = `Wybierz „${MEMBER_MONEY_TEXT.advance}” albo „${MEMBER_MONEY_TEXT.income}” – odpowiedź zostanie zapamiętana dla tej osoby`
 
 /** What a file is (AP-43, D118): mBank's list of operations, its account history, another bank's CSV, a screenshot. */
 const FORMAT_TEXT = { lista: 'lista operacji', historia: 'historia rachunku', csv: 'CSV innego banku', zrzut: 'zrzut ekranu' } as const
@@ -894,7 +899,8 @@ function skippedIn(skip: Record<string, boolean>, rows: ImportGroup['rows']): nu
 const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: { g: ImportGroup; inherited: Choice; themeDecided: boolean; found: NewRow[] | 'all' | undefined }) {
   const own = useImport((s) => s.choices.groups[g.group])
   const remember = useImport((s) => s.choices.remember[g.group] ?? false)
-  const implicit = useImport((s) => !!s.choices.implicit?.[g.group])
+  // A member's money nobody answered about: its rest – 0: all of it repays their debt, nothing to ask (T996).
+  const rest = useImport((s) => restOf([g], s))
   const hint = useImport((s) => !!s.accepted.groups[g.group])
   const checked = useImport((s) => !!s.selected.groups[g.group])
   const proposing = useImport((s) => s.lastDecided === g.group && !s.noProposal[g.group])
@@ -907,7 +913,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
   const shown = partial ? found : g.rows
   const choice = own ?? inherited
   // An accepted hint of the bank is no decision of the user (B97, D68); a new member's money still asks (N85).
-  const badge = implicit ? 'zaliczka czy przychód?' : own ? (hint ? 'podpowiedź mBanku' : 'Twoja decyzja') : themeDecided ? 'jak temat' : SOURCE_LABEL[g.source]
+  const badge = rest ? restText(rest) : own ? (hint ? 'podpowiedź mBanku' : 'Twoja decyzja') : themeDecided ? 'jak temat' : SOURCE_LABEL[rest === 0 ? 'builtin' : g.source]
   return (
     <div className="border-t border-line/50 py-1 pl-6" data-testid="import-group" data-group={g.group} data-label={g.label}>
       <div className="flex items-center gap-2">
@@ -929,7 +935,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2 pl-12">
         <DecisionFields choice={choice} direction={g.direction} onChange={(c) => decideGroup(g.group, c)} own={fileAccount} sharesFrom={`g:${g.group}`} testId="import-group" />
-        <Badge tone={implicit || (g.source === 'none' && !own && !themeDecided) ? 'warn' : 'default'} title={implicit ? `Wybierz „${MEMBER_MONEY_TEXT.advance}” albo „${MEMBER_MONEY_TEXT.income}” – odpowiedź zostanie zapamiętana dla tej osoby` : g.reason}>
+        <Badge tone={rest || (rest === undefined && g.source === 'none' && !own && !themeDecided) ? 'warn' : 'default'} title={rest ? REST_TITLE : g.reason}>
           {badge}
         </Badge>
         {own && !g.byTitle && learnable(own, g.direction) && (
@@ -943,7 +949,12 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
             cofnij do decyzji tematu
           </button>
         )}
-        {!own && !themeDecided && g.source !== 'rule' && <span className="truncate text-[12px] text-dim">{g.reason}</span>}
+        {!own && !themeDecided && g.source !== 'rule' && (
+          <span className="truncate text-[12px] text-dim">
+            {g.reason}
+            {rest === 0 ? ' – całość spłaca dług' : ''}
+          </span>
+        )}
         {g.byTitle && <span className="text-[12px] text-dim">z tytułu przelewu – bez reguły</span>}
         <NewMember g={g} choice={choice} />
       </div>
@@ -981,6 +992,7 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
   // Their one decision as the first group has it (a reference, nothing summed – T336): with „w tym za” of several brands
   // ('brands') the lines are each brand's – said here, a change here goes to each brand (`chooseThemeRow`).
   const common = useImport((s) => themeCommon(t, s.choices))
+  const rest = useImport((s) => restOf(t.groups, s))
   // A keyword of a title (N79): about those payments – no rule of the brands, whatever „zapamiętaj” said.
   const byTitle = t.groups.every((g) => g.byTitle)
   const shown = t.groups.filter((g) => found.has(g.group))
@@ -1031,15 +1043,17 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
           />
         )}
         <Badge tone={status === 'todo' ? 'warn' : status === 'check' ? 'accent' : 'default'}>
-          {decided
-            ? accepted
-              ? t.basis.kind === 'hint'
-                ? 'podpowiedź mBanku'
-                : 'przyjęte'
-              : 'Twoja decyzja'
-            : groupsDecided === 'same' || groupsDecided === 'brands' || groupsDecided === 'mixed'
-              ? 'Twoje decyzje marek'
-              : THEME_SOURCE[t.source]}
+          {rest
+            ? restText(rest)
+            : decided
+              ? accepted
+                ? t.basis.kind === 'hint'
+                  ? 'podpowiedź mBanku'
+                  : 'przyjęte'
+                : 'Twoja decyzja'
+              : groupsDecided === 'same' || groupsDecided === 'brands' || groupsDecided === 'mixed'
+                ? 'Twoje decyzje marek'
+                : THEME_SOURCE[rest === 0 ? 'builtin' : t.source]}
         </Badge>
         {decided && !byTitle && learnable(decided, t.direction) && (
           <label className="flex items-center gap-1 text-[12px] text-muted" title={REMEMBER_NOTE}>
@@ -1227,7 +1241,7 @@ function ThemesPanel() {
   const visible = themes.filter((t) => t.groups.some((g) => found.has(g.group)))
   // In a search the bulk accepts take what is found only (N83) – as „Zaznacz znalezione”.
   const scope = searching ? visible : themes
-  const sure = scope.filter((t) => t.basis.kind === 'proposal' && status.get(t.theme) === 'check')
+  const sure = scope.filter((t) => acceptable(t, choices, status.get(t.theme)))
   const hints = hintable(scope, choices)
   const visibleGroups = visible.flatMap((t) => t.groups.filter((g) => found.get(g.group) === 'all').map((g) => g.group))
   const visibleRows = visible.flatMap((t) => t.groups.flatMap((g) => {

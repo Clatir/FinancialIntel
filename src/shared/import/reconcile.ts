@@ -1962,11 +1962,13 @@ export function buildImport(
     accounts?: readonly string[]
     /** What each household member owes with the file's purchases (AF-27): a group's „w tym za” never beyond it. */
     owed?: ReadonlyMap<string, number>
+    /** The rows' parts counted already (`rowShares` of the whole file, when `plan` is some rows of it – T996). */
+    spread?: SharesSpread
   }
 ): ImportResult {
   const groups = importGroups(plan, choices.restoreDeleted)
   const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
-  const spread = rowShares(plan, choices, opts.owed)
+  const spread = opts.spread ?? rowShares(plan, choices, opts.owed)
   const shares = spread.parts
   const ruleById = new Map(opts.rules.map((r) => [r.id, r]))
   const bankOf = (p: RowPlan): BankRow => ({

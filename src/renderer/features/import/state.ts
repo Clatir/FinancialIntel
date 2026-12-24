@@ -43,6 +43,7 @@ import { shareComplete } from '@shared/calc/share'
 import { deepEqual } from '@shared/merge'
 import { batchesToDrop, importBatch, type BatchFacts } from '@shared/import/batch'
 import { accountNumberOf } from '@shared/import/mbank'
+import { memberRests } from '@shared/import/rests'
 import { statementCheck, statementOf, type Statement } from '@shared/import/statement'
 import { countLabel } from '../../lib/format'
 import { openingOf } from '@shared/calc/balances'
@@ -1261,9 +1262,9 @@ export function skipSelected(groups: readonly ImportGroup[], on: boolean): numbe
 }
 
 /**
- * Where a theme stands: 'todo' – groups without any proposal wait for the user; 'check' – recognized (a chain, a
- * keyword, the app), the user may confirm or change; 'done' – the user decided it, or every group is decided or the
- * user's rule.
+ * Where a theme stands: 'todo' – groups without any proposal wait for the user, or a member's money with a rest nobody
+ * answered about (`restsAsked`); 'check' – recognized (a chain, a keyword, the app), the user may confirm or change;
+ * 'done' – the user decided it, or every group is decided or the user's rule.
  */
 export type ThemeStatus = 'todo' | 'check' | 'done'
 
@@ -1297,14 +1298,57 @@ function hasUnansweredAskSurplus(t: ImportTheme, c: ImportChoices): boolean {
   return false
 }
 
+/** Does nobody answer yet what the rest of a group's money is (D80 b): of an „ask” member's, of a new member's (N85)? */
+const asksRest = (g: ImportGroup, c: ImportChoices): boolean => !!c.implicit?.[g.group] || (g.source === 'none' && g.proposed.household && !c.groups[g.group] && !c.themes[g.theme])
+
+const NO_RESTS: ReadonlyMap<string, number> = new Map()
+let restsMemo: { of: readonly unknown[]; rests: ReadonlyMap<string, number> } | null = null
+
+/**
+ * „Zaliczka czy przychód?” by the group (T996): what of its money is beyond what the member owes (`memberRests`, grosze) –
+ * 0: all of it repays them, nothing to ask. A group answered already is not here; of its rows only the ones coming in
+ * without a decision of their own count. Once per plan, decisions and what the household's ledger reads.
+ */
+export function restsAsked(plan: ImportPlan | null, c: ImportChoices): ReadonlyMap<string, number> {
+  const { fi, records } = useData.getState()
+  if (!plan || !fi) return NO_RESTS
+  const of = [plan, c, records.transactions, records.balances, fi.settings.household, fi.settings.budget]
+  if (restsMemo?.of.every((x, i) => x === of[i])) return restsMemo.rests
+  const groups = groupsOf(plan, c.restoreDeleted)
+  const asking = groups.filter((g) => asksRest(g, c))
+  const input = asking.length ? fleetInputNow() : null
+  const fleet = input ? fleetNow() : null
+  const spread = input ? sharesView(plan, c, fleet?.household ?? null, fi.settings.household.members, fleet?.loans) : null
+  let rests = NO_RESTS
+  if (input && spread) {
+    const rows = memberRests(plan, c, groups, spread, input, { today: warsawNow().date, now: new Date().toISOString() })
+    rests = new Map(asking.map((g) => [g.group, g.rows.reduce((sum, p) => sum + (c.rows[p.key] ? 0 : (rows.get(p.key) ?? 0)), 0)]))
+  }
+  restsMemo = { of, rests }
+  return rests
+}
+
+/** The rest a group (a theme – its groups together) still asks about; undefined – it asks nothing (`restsAsked`). */
+export function restOf(groups: readonly ImportGroup[], s: Pick<ImportSession, 'plan' | 'choices'>): number | undefined {
+  const rests = groups.flatMap((g) => (asksRest(g, s.choices) ? (restsAsked(s.plan, s.choices).get(g.group) ?? []) : []))
+  return rests.length ? rests.reduce((a, b) => a + b, 0) : undefined
+}
+
 export function themeStatus(t: ImportTheme, c: ImportChoices): ThemeStatus {
-  // A new member's money (N85) or an unanswered surplus of an „ask” member in „w tym za” (D102): still „zaliczka czy przychód?”.
-  if (t.groups.some((g) => c.implicit?.[g.group]) || hasUnansweredAskSurplus(t, c)) return 'todo'
+  const rests = restsAsked(useImport.getState().plan, c)
+  // The rest of a member's money nobody answered about – a new member's too (N85), an „ask” member's in „w tym za” (D102).
+  if (t.groups.some((g) => (rests.get(g.group) ?? 0) > 0) || hasUnansweredAskSurplus(t, c)) return 'todo'
   if (c.themes[t.theme]) return 'done'
   const open = t.groups.filter((g) => !c.groups[g.group] && g.source !== 'rule')
   if (!open.length) return 'done'
-  return open.some((g) => g.source === 'none') ? 'todo' : 'check'
+  return open.some((g) => g.source === 'none' && !rests.has(g.group)) ? 'todo' : 'check'
 }
+
+/**
+ * Does „Przyjmij pewne” take a theme: recognized, still to check. Never an „ask” member's money though all of it repays
+ * them (T996): accepted, it would be the user's „przychód” for the next rest.
+ */
+export const acceptable = (t: ImportTheme, c: ImportChoices, status: ThemeStatus = themeStatus(t, c)): boolean => t.basis.kind === 'proposal' && status === 'check' && !t.groups.some((g) => asksRest(g, c))
 
 /**
  * „Przyjmij pewne” (D75): the recognized themes still to check – chains, keywords, the app's own recognition – as the
@@ -1318,7 +1362,7 @@ export function acceptSure(themes: readonly ImportTheme[]): number {
   const acceptedThemes = { ...accepted.themes }
   let n = 0
   for (const t of themes) {
-    if (t.basis.kind !== 'proposal' || themeStatus(t, choices) !== 'check') continue
+    if (t.basis.kind !== 'proposal' || !acceptable(t, choices)) continue
     next[t.theme] = t.basis.choice
     remember[t.theme] = true
     acceptedThemes[t.theme] = true

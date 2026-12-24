@@ -816,11 +816,11 @@ function decideRow(row: MbankRow, ctx: ClassifyContext): Classified {
     const counterAccountId = numbered(row.accountNo) ?? numbered(row.description)
     return out(decision('transfer', 'przelew własny', counterAccountId ? { counterAccountId } : {}))
   }
-  // A member's money: asked once what the rest beyond their debt is (D80 b).
+  // A member's money: asked once what the rest beyond their debt is (D80 b) – when there is any (`rests.ts`, T996).
   if (member) {
     const inflow = inflowOf(member)
     return out(
-      decision('income', inflow === 'ask' ? `od domownika: ${member.name} – zaliczka czy przychód?` : `od domownika: ${member.name}`, {
+      decision('income', `od domownika: ${member.name}`, {
         household: true,
         memberId: member.id,
         inflowKind: 'repay',
