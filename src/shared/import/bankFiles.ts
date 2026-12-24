@@ -8,7 +8,7 @@ import { addDays } from '../calc/dates'
 import { MBANK_ACCOUNT_ID, type Account } from '../schema/budget'
 import type { ImportBatch } from '../schema/records'
 import type { Settings } from '../schema/settings'
-import { dm, plDate } from '../format'
+import { countLabel, dm, plDate } from '../format'
 
 export interface BankFilesContext {
   /** The imports done (`imports/`): a file of the same name and period imported (not taken back) is done. */
@@ -88,11 +88,11 @@ export function filePeriodText(f: Pick<BankFile, 'period'>): string {
   return f.period ? `${dm(f.period.from)}–${dm(f.period.to)}` : ''
 }
 
-/** „Nowy meldunek z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane.” */
-export function bankFileText(f: Pick<BankFile, 'name' | 'where' | 'period'>): string {
-  const period = filePeriodText(f)
-  return `Nowy plik z mBanku${period ? ` (${period})` : ''}: ${f.name} w folderze ${f.where}`
-}
+/** „Nowy plik z mBanku, 12.10–18.10, 20 operacji” – and under it `bankFilePlace`. */
+export const bankFileText = (f: Pick<BankFile, 'period' | 'rows'>): string => ['Nowy plik z mBanku', filePeriodText(f), countLabel(f.rows, 'operacja', 'operacje', 'operacji')].filter(Boolean).join(', ')
+
+/** „lista_operacji.csv w folderze Pobrane”. */
+export const bankFilePlace = (f: Pick<BankFile, 'name' | 'where'>): string => `${f.name} w folderze ${f.where}`
 
 /** How the file of the import is taken in mBank (F14 – the reminder of an import overdue says it). */
 export const MBANK_EXPORT_HINT = 'w mBanku: Historia → lista operacji → „Eksportuj” CSV'

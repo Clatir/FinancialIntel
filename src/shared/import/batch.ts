@@ -12,7 +12,8 @@
  * - the operations it deleted come back (unless they are there again);
  * - its rules: a new one goes, a changed one is as before – a rule changed since stays as it is;
  * - the settings it set (the account's last import, the day its files cover, the account's number, the members' inflows,
- *   the holder's name) go back each only while still as it set them; its entry of the log goes.
+ *   the holder's name) go back each only while still as it set them; its entry of the log goes;
+ * - the payees it gave the fixed fees go, each while still as it gave it, and its „Nie” to such a question – asked again.
  */
 import { BOOKKEEPING, deepEqual, merge3 } from '../merge'
 export { accountNumberOf, accountNumberText } from './mbank'
@@ -52,6 +53,9 @@ export interface BatchFacts {
   ownName: string | null
   /** Balances confirmed by the file (F5). */
   confirmations?: readonly string[]
+  /** The payees the fixed fees got, and the pairs said „Nie” to (A4, D167). */
+  feePayees?: ImportBatch['feePayees']
+  feeRefusals?: readonly string[]
 }
 
 const parseRule = (r: unknown): ImportRule | null => {
@@ -90,6 +94,8 @@ export function importBatch(f: BatchFacts): ImportBatch {
     after: f.after,
     ownName: f.ownName,
     confirmations: f.confirmations ?? [],
+    feePayees: f.feePayees ?? [],
+    feeRefusals: f.feeRefusals ?? [],
     createdHashes: Object.fromEntries(f.created.map((t) => [t.id, contentHash(t)]))
   })
 }
@@ -193,6 +199,8 @@ export interface UndoPlan {
   rulesKept: number
   /** The balances it confirmed (F5), still there: deleted. */
   confirmations: string[]
+  /** The fixed fees whose payee it gave, still as it gave it: the payee before it (`payeesBack`). */
+  feePayees: Array<{ id: string; counterparty: string }>
   /**
    * The fingerprints of its operations to keep in its batch (an import written before 1.15.8 has none: those it has not
    * changed since get one now, so its „Cofnij” and the next undo compare by content too – T415); null – nothing new.
@@ -213,6 +221,8 @@ export function undoPlan(
     docked?: ReadonlySet<string>
     rules: readonly ImportRule[]
     balance?: (id: string) => unknown
+    /** A fixed fee's payee now (undefined – no such fee). */
+    payee?: (containerId: string) => string | undefined
   }
 ): UndoPlan {
   const remove: string[] = []
@@ -245,8 +255,12 @@ export function undoPlan(
   const { back: rulesBack, kept: rulesKept } = rulesUndone(now.rules, batch)
   const confirmations = batch.confirmations.filter((id) => now.balance?.(id))
   const hashes = Object.keys(fresh).length ? { ...batch.createdHashes, ...fresh } : null
-  return { remove, changed, docked, missing, restore, readd, rulesBack, rulesKept, confirmations, hashes }
+  return { remove, changed, docked, missing, restore, readd, rulesBack, rulesKept, confirmations, feePayees: now.payee ? payeesBack(batch.feePayees, now.payee) : [], hashes }
 }
+
+/** The fees' payees as before the import (`again` – its „Cofnij”: as after it), each only while still as the other left it. */
+export const payeesBack = (list: ImportBatch['feePayees'], now: (containerId: string) => string | undefined, again = false): UndoPlan['feePayees'] =>
+  list.flatMap((p) => (now(p.id) === (again ? p.before : p.after) ? [{ id: p.id, counterparty: again ? p.after : p.before }] : []))
 
 /**
  * „Cofnij” of taking an import back, for one operation the undo wrote back (T415): `before` – as it was before the undo,
@@ -322,8 +336,10 @@ export function settingsUndone(s: Settings, batch: ImportBatch): Settings {
   const log = imp.log[batch.at] === acc ? Object.fromEntries(Object.entries(imp.log).filter(([k]) => k !== batch.at)) : null
   const own = batch.ownName ? imp.ownNames.indexOf(batch.ownName) : -1
   const { rules, back } = rulesUndone(imp.rules, batch)
+  // „Nie” said in this import (kept with its time): one said again later stays.
+  const refusals = batch.feeRefusals.filter((k) => imp.notDuplicates[k] === batch.at)
   const inflows = Object.entries(batch.after.inflows).filter(([id, v]) => s.household.members.some((m) => m.id === id && m.inflow === v && batch.before.inflows[id] !== v))
-  const changed = lastImport || coveredTo || accountNumbers || log || own >= 0 || back || inflows.length
+  const changed = lastImport || coveredTo || accountNumbers || log || own >= 0 || back || refusals.length || inflows.length
   if (!changed) return s
   return {
     ...s,
@@ -334,6 +350,7 @@ export function settingsUndone(s: Settings, batch: ImportBatch): Settings {
       coveredTo: coveredTo ?? imp.coveredTo,
       accountNumbers: accountNumbers ?? imp.accountNumbers,
       log: log ?? imp.log,
+      notDuplicates: refusals.length ? Object.fromEntries(Object.entries(imp.notDuplicates).filter(([k]) => !refusals.includes(k))) : imp.notDuplicates,
       ownNames: own >= 0 ? imp.ownNames.filter((_, i) => i !== own) : imp.ownNames
     },
     household: inflows.length
@@ -368,5 +385,7 @@ export function settingsRedone(s: Settings, batch: ImportBatch): Settings {
   const wrote = batch.after.lastImport === batch.at
   const log = !wrote || imp.log[batch.at] ? imp.log : { ...imp.log, [batch.at]: batch.accountId }
   const ownNames = batch.ownName && !imp.ownNames.includes(batch.ownName) ? [...imp.ownNames, batch.ownName] : imp.ownNames
-  return log === imp.log && ownNames === imp.ownNames ? out : { ...out, import: { ...imp, log, ownNames } }
+  const refused = batch.feeRefusals.filter((k) => !imp.notDuplicates[k])
+  const notDuplicates = refused.length ? { ...imp.notDuplicates, ...Object.fromEntries(refused.map((k) => [k, batch.at])) } : imp.notDuplicates
+  return log === imp.log && ownNames === imp.ownNames && notDuplicates === imp.notDuplicates ? out : { ...out, import: { ...imp, log, ownNames, notDuplicates } }
 }

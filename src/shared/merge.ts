@@ -516,6 +516,8 @@ const LABELS: Record<string, string> = {
   inflows: 'Wpływy',
   ownName: 'Własna nazwa',
   confirmations: 'Potwierdzenia sald',
+  feePayees: 'Odbiorcy stałych opłat',
+  feeRefusals: 'Pary „to nie ta opłata”',
   undoneAt: 'Cofnięty',
   'settings.orders.quietHours.from': 'Limity i ostrzeżenia – cisza nocna od',
   'settings.orders.quietHours.to': 'Limity i ostrzeżenia – cisza nocna do',

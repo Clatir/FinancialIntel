@@ -665,6 +665,10 @@ export const importBatchSchema = z.looseObject({
   ownName: z.string().max(120).nullable().catch(null).default(null),
   /** The balance confirmed by the file's balances (F5): goes with it. */
   confirmations: lenientList(ulidSchema).catch([]).default([]),
+  /** The fixed fees it gave a payee (A4, D167 – „To stała opłata …?” „Tak”): each fee's payee before and after it (additive, 1.29.0). */
+  feePayees: lenientList(z.object({ id: ulidSchema, before: z.string().max(300), after: z.string().max(300) })).catch([]).default([]),
+  /** …and the pairs said „Nie” to: its keys in `settings.import.notDuplicates` (`feePayeeKey`; additive, 1.29.0). */
+  feeRefusals: lenientList(z.string().max(300)).catch([]).default([]),
   /** When it was taken back (null = it stands). */
   undoneAt: isoDateTime.nullable().catch(null).default(null),
   /**

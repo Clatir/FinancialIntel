@@ -28,6 +28,7 @@ import { transactionSchema, type BankRow, type Container, type Share, type Split
 import { SCHEMA_VERSION } from '../schema/common'
 import { classifyRow, counterpartyKey, isAtmOperation, isCashExpenseRule, isFeeOperation, isOwnTransferRow, PER_OPERATION_KINDS, upsertRules, type ClassifyContext, type Classified, type DecisionSource, type Direction, type ImportDecision, type LearnedRule, type RuleTarget } from './classify'
 import { conflicting, coversOtherwise, dropsCovers, takeUserData } from './copies'
+import type { FeeLink } from './feePayee'
 import { feePairs, feeTyped, type BankPayment, type FeeMatch, type FeePair } from './fees'
 import { accountNumberOf, keyKindOf, keyKindOfFile, keyOccurrence, keyOnAccount, otherBankAccount, PROGRESS_EVERY, rowIdentity, rowKeys, type MbankFile, type MbankRow, type Progress } from './mbank'
 import { brandOf, isCityWord, isGenericWord, isKeywordWord, isKindWord } from './brands'
@@ -1493,6 +1494,8 @@ export interface ImportChoices {
    * answer of the user – the theme still asks, the person's „zaliczka / przychód” is not remembered from it.
    */
   implicit?: Record<string, true>
+  /** „To stała opłata …?” answered (A4, D167 – `PayeeAsk.id`): true = the payment is the fee's, false = an ordinary expense. */
+  fees?: Record<string, boolean>
 }
 
 /** Is an operation imported onto another account moved here (B35)? */
@@ -1970,6 +1973,8 @@ export function buildImport(
     owed?: ReadonlyMap<string, number>
     /** The rows' parts counted already (`rowShares` of the whole file, when `plan` is some rows of it – T996). */
     spread?: SharesSpread
+    /** The rows said to be a fixed fee's payment (A4, D167 – `feeLinks`), by their key. */
+    fees?: ReadonlyMap<string, FeeLink>
   }
 ): ImportResult {
   const groups = importGroups(plan, choices.restoreDeleted)
@@ -2105,8 +2110,13 @@ export function buildImport(
     const theme = themeOf.get(group)
     const base: Choice = choiceOf(planned.decision)
     // The row's own decision, else its group's, else its theme's, else the proposal.
-    const c = choices.rows[p.key] ?? (group ? choices.groups[group] : undefined) ?? (theme ? choices.themes[theme] : undefined) ?? base
+    const decided = choices.rows[p.key] ?? (group ? choices.groups[group] : undefined) ?? (theme ? choices.themes[theme] : undefined)
+    const c = decided ?? base
     const out = p.row.amount < 0
+    // Said to be a fixed fee's payment: as one of a payee the fee knows (`classifyRow`) – the fee's category, but never
+    // over the user's own decision or rule.
+    const fee = c.kind === 'expense' && out ? opts.fees?.get(p.key) : undefined
+    const categoryId = fee && !c.refundable && !(c.categoryId && (decided || planned.decision.source === 'rule')) ? (fee.categoryId ?? c.categoryId) : c.categoryId
     // A member's purchase – and its product return, their money (B40); a shared purchase's lines (D83).
     const refundable = c.kind === 'expense' && c.refundable
     const household = c.kind === 'income' && !out && c.household
@@ -2137,21 +2147,21 @@ export function buildImport(
         accountId: plan.accountId,
         kind: c.kind,
         amount: p.row.amount,
-        categoryId: c.kind === 'expense' ? c.categoryId : null,
+        categoryId: c.kind === 'expense' ? categoryId : null,
         refundable,
         // A household member's purchase or money (D80): whose; their money beyond their debt is their advance or income.
         memberId: refundable || household ? (c.memberId ?? HOUSE_MEMBER_ID) : null,
         advance: household && c.advance,
         ...(household && c.inflowKind ? { inflowKind: c.inflowKind } : {}),
         ...(refundable && c.gift ? { gift: true } : {}),
-        ...(share ? { share, splits: shareSplits({ amount: p.row.amount, categoryId: c.categoryId }, share) } : incomeSplits.length ? { splits: incomeSplits } : {}),
+        ...(share ? { share, splits: shareSplits({ amount: p.row.amount, categoryId }, share) } : incomeSplits.length ? { splits: incomeSplits } : {}),
         counterparty: p.row.counterparty,
         title: p.row.title,
         counterAccountId: c.kind === 'transfer' ? c.counterAccountId : null,
         // An own transfer to another account of the budget (F10, D87): one operation for both sides.
         ...(c.kind === 'transfer' && c.counterAccountId && c.counterAccountId !== plan.accountId && (!opts.accounts || opts.accounts.includes(c.counterAccountId)) ? { bothSides: true } : {}),
         loanId: c.kind === 'loan' ? (c.loanId ?? null) : null,
-        containerId: c.kind === 'expense' && out ? planned.decision.containerId : null,
+        containerId: c.kind === 'expense' && out ? (fee?.containerId ?? planned.decision.containerId) : null,
         ...(ruleTags?.length ? { tags: [...ruleTags] } : {}),
         bank: bankOf(p)
       })

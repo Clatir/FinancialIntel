@@ -11,6 +11,7 @@ import { amountIn } from '@shared/calc/fleet'
 import { kindUndone, withKind } from '@shared/calc/kinds'
 import { installmentAmounts, monthlySchedule } from '@shared/calc/loans'
 import { returnedKey } from '@shared/import/deleted'
+import { feePayeeKey } from '@shared/import/feePayee'
 import { duplicateKey, isDuplicatePairKey, REPORT_KEY_PREFIXES, rowKey } from '@shared/import/duplicates'
 import { containerSchema, defaultCategoryId, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Transaction } from '@shared/schema'
 
@@ -82,7 +83,7 @@ describe('przegląd N2: pary panelu duplikatów po tym, co panel zapisuje – ni
     expect(isDuplicatePairKey(`${a}|${b}`)).toBe(true)
     expect(isDuplicatePairKey(rowKey(MBANK_ACCOUNT_ID, 'k1|2026-10-14'))).toBe(true)
     expect(isDuplicatePairKey(rowKey('*', 'x|y'))).toBe(true)
-    for (const key of [returnedKey(a), `correction:${a}`, `transfer:${a}:${b}`, `transfer-lone:${a}`]) expect(isDuplicatePairKey(key)).toBe(false)
+    for (const key of [returnedKey(a), `correction:${a}`, `transfer:${a}:${b}`, `transfer-lone:${a}`, feePayeeKey(a, 'CALYPSO')]) expect(isDuplicatePairKey(key)).toBe(false)
     // Before: a key without a colon was a pair – a future report's bare id forgotten with „zapomnij «to nie duplikat»”.
     expect(isDuplicatePairKey(a)).toBe(false)
     expect(isDuplicatePairKey('')).toBe(false)
@@ -90,6 +91,8 @@ describe('przegląd N2: pary panelu duplikatów po tym, co panel zapisuje – ni
 
   it('klucz „zostaw” powracającej operacji ma zarejestrowany przedrostek', () => {
     expect(REPORT_KEY_PREFIXES.some((p) => returnedKey('X').startsWith(p))).toBe(true)
+    // „Nie” to a fixed fee's payee (D167) is kept in the same map.
+    expect(REPORT_KEY_PREFIXES.some((p) => feePayeeKey('X', 'Y').startsWith(p))).toBe(true)
   })
 })
 

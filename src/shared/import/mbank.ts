@@ -335,6 +335,18 @@ export function accountNumberOf(account: string | null | undefined): string | nu
 export const accountNumberText = (n: string): string => `…${n.slice(-4)}`
 
 /**
+ * A file of another bank account than the budget's account has (F4): its number is another account's of the budget
+ * (`other` – its id), or this account's files had another one (`mine`); null – nothing to say.
+ */
+export function accountMismatch(account: string | null | undefined, accountId: string, numbers: Readonly<Record<string, string>>): { number: string; other: string | null; mine: string | null } | null {
+  const number = accountNumberOf(account)
+  if (!number) return null
+  const other = Object.entries(numbers).find(([id, n]) => n === number && id !== accountId)?.[0] ?? null
+  const mine = numbers[accountId] ?? null
+  return other || (mine && mine !== number) ? { number, other, mine } : null
+}
+
+/**
  * Two accounts of the budget with the files of two different bank accounts (their numbers known – 1.5.1): the same
  * payment on both the same day is two operations, never one row of a file imported twice.
  */
