@@ -115,11 +115,12 @@ function sayAdded(added: readonly Container[], linked: number, note = ''): void 
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return
-      for (const record of undoable(added, (r) => asLeft('containers', r.id, r), 'stałe opłaty')) {
-        const still = listOf(useData.getState().records.transactions).filter((t) => t.containerId === record.id)
-        if (still.length) replaceRecords('transactions', still.map((t) => ({ ...t, containerId: null })))
-        void deleteOrSay('containers', record.id)
-      }
+      // Its payments let go only once it is gone (as `deleteContainer`): one the disk refused (said) keeps them.
+      for (const record of undoable(added, (r) => asLeft('containers', r.id, r), 'stałe opłaty'))
+        void deleteOrSay('containers', record.id).then((gone) => {
+          const still = gone ? listOf(useData.getState().records.transactions).filter((t) => t.containerId === record.id) : []
+          if (still.length) replaceRecords('transactions', still.map((t) => ({ ...t, containerId: null })))
+        })
     }
   })
 }

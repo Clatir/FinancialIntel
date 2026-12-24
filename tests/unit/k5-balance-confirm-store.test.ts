@@ -16,7 +16,7 @@ const api = {
   saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
   saveRecords: vi.fn(async (_c: string, list: Array<{ id: string }>) => list.map((record) => ({ record, relPath: `${record.id}.json`, readOnly: false }))),
   saveSettings: vi.fn(async (f: unknown) => f),
-  deleteRecord: vi.fn(async () => undefined),
+  deleteRecord: vi.fn(async (_c: string): Promise<void> => undefined),
   deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
   historyKeep: vi.fn(async () => undefined)
 }
@@ -121,11 +121,12 @@ describe('W8: „Zgadza się” potwierdza pokazaną kwotę', () => {
 })
 
 describe('W8: „Cofnij” potwierdzenia salda', () => {
-  it('przy różnicy: znika potwierdzenie i dodana korekta', () => {
+  it('przy różnicy: znika potwierdzenie i dodana korekta', async () => {
     open()
     expect(balances.confirmBalance(BANK, zl(19800), TODAY, 'mBank')).toMatchObject({ kind: 'correction', diff: zl(-50) })
     expect(corrections().map((t) => t.amount)).toEqual([zl(-50)])
     undoOf('mBank: rozbieżność salda')()
+    await settle()
     expect(confirmations()).toEqual([])
     expect(corrections()).toEqual([])
     // Confirmed again after it: written as the first time (the same ids on every computer).
@@ -134,12 +135,13 @@ describe('W8: „Cofnij” potwierdzenia salda', () => {
     expect(corrections()).toHaveLength(1)
   })
 
-  it('korekta wyjaśniona po potwierdzeniu: potwierdzenie znika, korekta zostaje i to jest powiedziane', () => {
+  it('korekta wyjaśniona po potwierdzeniu: potwierdzenie znika, korekta zostaje i to jest powiedziane', async () => {
     open()
     balances.confirmBalance(BANK, zl(19800), TODAY, 'mBank')
     const undo = undoOf('mBank: rozbieżność salda')
     data.updateRecord('transactions', corrections()[0]!.id, (t) => ({ ...t, explained: true }))
     undo()
+    await settle()
     expect(confirmations()).toEqual([])
     expect(corrections()).toHaveLength(1)
     expect(lastToast().text).toBe('Potwierdzenie cofnięte. Korekta salda zmieniona od tego czasu zostaje, jak jest (Operacje).')
@@ -225,6 +227,27 @@ describe('W8: „Cofnij” potwierdzenia salda', () => {
     await settle()
     expect(corrections()).toEqual([])
     expect(confirmations().map((b) => b.amount)).toEqual([zl(19850)])
+  })
+
+  // The disk refuses a file held by another program (B9): never half of a „Cofnij”.
+  it('odmowa dysku przy potwierdzeniu: jego korekta zostaje z nim; przy korekcie: potwierdzenie wraca', async () => {
+    const REFUSED = 'Plik jest używany przez inny program.'
+    for (const refusedFile of ['balances', 'transactions']) {
+      open()
+      balances.confirmBalance(BANK, zl(19800), TODAY, 'mBank')
+      const [confirmed, corrected] = [confirmations()[0]!, corrections()[0]!]
+      api.deleteRecord.mockImplementation(async (collection: string) => {
+        if (collection === refusedFile) throw new Error(REFUSED)
+      })
+      undoOf('mBank: rozbieżność salda')()
+      await settle()
+      expect(confirmations().map((b) => b.id), refusedFile).toEqual([confirmed.id])
+      expect(confirmations()[0], refusedFile).toMatchObject({ amount: zl(19800), correctionId: corrected.id })
+      expect(corrections().map((t) => t.id), refusedFile).toEqual([corrected.id])
+      expect(inApp(), refusedFile).toBe(zl(19800))
+      expect(toasts().filter((t) => t.kind === 'error').map((t) => t.text), refusedFile).toEqual([REFUSED])
+      api.deleteRecord.mockImplementation(async () => undefined)
+    }
   })
 
   it('saldo otwarcia ustawione z salda w banku, potem saldo potwierdzone: „Cofnij” otwarcia odmawia ze słowem', async () => {

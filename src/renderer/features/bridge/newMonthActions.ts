@@ -123,14 +123,14 @@ export function approveMonth({ card, choice, shown, names, draft, typed }: Appro
   interface Part {
     said: string
     state: () => 'left' | 'gone' | 'changed' | 'confirmed'
-    back: () => void
+    back: (done: () => void) => void
   }
   const written: Part[] = []
   const docked: number[] = []
   let failed = false
   if (card.loot > 0 && choice) {
     const loot = writeLoot(card.prev, card.loot, choice)
-    if (loot) written.push({ said: lootSaid(shown, card.month, names), state: loot.state, back: () => loot.back() })
+    if (loot) written.push({ said: lootSaid(shown, card.month, names), state: loot.state, back: loot.back })
     else failed = true
   }
   for (const d of card.inflows) {
@@ -155,13 +155,18 @@ export function approveMonth({ card, choice, shown, names, draft, typed }: Appro
       if (!canWrite()) return
       const there = written.filter((w) => w.state() !== 'gone')
       const back = undoable(there, (w) => w.state() === 'left', 'zapisy')
-      // The card again, as it was – unless all of it changed since: then the month stays decided.
-      if (!failed && (back.length || !there.length)) {
+      // The card again, as it was, once a part of it is back – with all of it changed since, or kept by the disk (said),
+      // the month stays decided.
+      let asked = failed
+      const ask = () => {
+        if (asked) return
+        asked = true
         setDraft(newMonthDraftKey(card.month), draft)
         if (typed) setDraft(lootDraftKey(card.prev), typed)
         if (useData.getState().fi?.settings.budget.monthApproved === card.month) markApproved(undefined)
       }
-      for (const w of back) w.back()
+      if (!there.length) ask()
+      for (const w of back) w.back(ask)
     }
   }
   if (!failed) {

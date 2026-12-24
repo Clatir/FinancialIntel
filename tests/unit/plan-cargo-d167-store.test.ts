@@ -236,6 +236,24 @@ describe('A4: krótki formularz stałej opłaty', () => {
     expect(rec().transactions[pay.id]!.record.containerId).toBeNull()
   })
 
+  it('dysk odmówił usunięcia dodanej opłaty: zostaje z połączonymi płatnościami, nigdy bez nich', async () => {
+    const pay = spent('2026-11-20', zl(43), 'NETFLIX.COM', null)
+    open({ transactions: [pay] })
+    const id = cargo.addContainer(draft({ name: 'Netflix', amount: zl(43), counterparty: 'NETFLIX.COM' }))!
+    const undo = lastToast().action!.run
+    api.deleteRecord.mockRejectedValueOnce(new Error('Plik jest używany przez inny program.'))
+    undo()
+    await settle()
+    expect(rec().containers[id]).toBeDefined()
+    expect(rec().transactions[pay.id]!.record.containerId).toBe(id)
+    expect(lastToast().text).toBe('Plik jest używany przez inny program.')
+    // The next click takes all of it back.
+    undo()
+    await settle()
+    expect(rec().containers[id]).toBeUndefined()
+    expect(rec().transactions[pay.id]!.record.containerId).toBeNull()
+  })
+
   it('opłata zmieniona po dodaniu zostaje – „Cofnij” mówi dlaczego', async () => {
     open()
     const id = cargo.addContainer(draft())!

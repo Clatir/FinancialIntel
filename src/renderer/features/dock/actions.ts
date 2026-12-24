@@ -90,7 +90,8 @@ export interface WrittenDocking {
   text: string
   /** 'confirmed' – its operation on Portfel XTB is in a balance confirmed since: it stays, as one changed. */
   state: () => 'left' | 'changed' | 'confirmed'
-  back: () => void
+  /** Take it back (only in the state 'left'); `done` – once all of it is back. */
+  back: (done?: () => void) => void
 }
 
 /**
@@ -140,12 +141,18 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
       if (!asLeft('dockings', docking.id, leftDocking) || (created && !asLeft('transactions', created.id, leftCreated))) return 'changed'
       return created && movesConfirmed(created, null) ? 'confirmed' : 'left'
     },
-    back: () => {
-      if (before) updateRecord('dockings', before.id, () => before)
-      else deleteOrSay('dockings', docking.id)
-      if (created) deleteOrSay('transactions', created.id)
+    back: async (done) => {
+      // Each file after the one before it: a docking the disk refused to delete (said) keeps its operation, and an
+      // operation refused gets its docking back.
+      if (!(before ? updateRecord('dockings', before.id, () => before) : await deleteOrSay('dockings', docking.id))) return
+      if (created && !(await deleteOrSay('transactions', created.id))) {
+        if (before) updateRecord('dockings', before.id, () => docking)
+        else addRecord('dockings', docking)
+        return
+      }
       if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
       for (const o of orphans) addRecord('dockings', o)
+      done?.()
     }
   }
 }

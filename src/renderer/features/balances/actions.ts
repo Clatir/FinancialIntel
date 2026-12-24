@@ -105,21 +105,21 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
 function undoConfirmation(id: string, before?: Balance, correctionId?: string): NonNullable<Toast['action']> {
   const left = leftNow('balances', id)
   const correction = correctionId ? leftNow('transactions', correctionId) : undefined
-  return {
-    label: 'Cofnij',
-    run: () => {
-      if (!left || !asLeft('balances', id, left)) return undoKept(0, 1)
-      if (!canWrite()) return
-      const own = correction && asLeft('transactions', correction.id, correction)
-      if (own && movesConfirmed(correction, null)) return toast('Nic nie cofnięto – saldo tego konta potwierdzono później, już z tą korektą. Popraw ją w Operacjach.', 'info', 7000)
-      if (left.kind === 'opening' && confirmedSince(left)) return toast('Nic nie cofnięto – saldo tego konta potwierdzono później. Saldo otwarcia zmienisz w Ustawieniach → Konta.', 'info', 7000)
-      if (before) updateRecord('balances', id, () => before)
-      else void deleteOrSay('balances', id)
-      if (!correction || !leftNow('transactions', correction.id)) return
-      if (own) void deleteOrSay('transactions', correction.id)
-      else toast('Potwierdzenie cofnięte. Korekta salda zmieniona od tego czasu zostaje, jak jest (Operacje).', 'info', 7000)
-    }
+  const takeBack = async () => {
+    if (!left || !asLeft('balances', id, left)) return undoKept(0, 1)
+    if (!canWrite()) return
+    const stays = () => !correction || !asLeft('transactions', correction.id, correction)
+    if (correction && !stays() && movesConfirmed(correction, null)) return toast('Nic nie cofnięto – saldo tego konta potwierdzono później, już z tą korektą. Popraw ją w Operacjach.', 'info', 7000)
+    if (left.kind === 'opening' && confirmedSince(left)) return toast('Nic nie cofnięto – saldo tego konta potwierdzono później. Saldo otwarcia zmienisz w Ustawieniach → Konta.', 'info', 7000)
+    // The correction only after its confirmation is gone, and that one back when the disk keeps the correction (said).
+    if (!(before ? updateRecord('balances', id, () => before) : await deleteOrSay('balances', id))) return
+    if (!correction || !leftNow('transactions', correction.id)) return
+    if (stays()) return toast('Potwierdzenie cofnięte. Korekta salda zmieniona od tego czasu zostaje, jak jest (Operacje).', 'info', 7000)
+    if (await deleteOrSay('transactions', correction.id)) return
+    if (before) updateRecord('balances', id, () => left)
+    else addRecord('balances', left)
   }
+  return { label: 'Cofnij', run: () => void takeBack() }
 }
 
 /** Is a balance of the account confirmed since its opening was set? It counts from that opening. */

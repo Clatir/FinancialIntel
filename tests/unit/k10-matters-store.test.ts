@@ -37,7 +37,7 @@ const api = {
   saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
   saveRecords: vi.fn(async (_c: string, list: Array<{ id: string }>) => list.map((record) => ({ id: record.id, entry: { record, relPath: `${record.id}.json`, readOnly: false } }))),
   saveSettings: vi.fn(async (f: SettingsFile) => f),
-  deleteRecord: vi.fn(async () => undefined),
+  deleteRecord: vi.fn(async (_c: string): Promise<void> => undefined),
   deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
   historyKeep: vi.fn(async () => undefined),
   showGhostFolder: vi.fn(async () => undefined)
@@ -596,6 +596,7 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
   const loan = loanSchema.parse({ ...base(), name: 'Kredyt', direction: 'taken', amount: zl(100), date: '2026-12-01', accountId: MBANK_ACCOUNT_ID, schedule: [{ id: nextId(), date: '2026-12-15', amount: zl(100) }], note: '' })
   const short = { accountId: MBANK_ACCOUNT_ID, name: 'mBank', balance: 0, low: { date: '2026-12-28', amount: -zl(100) }, short: { date: '2026-12-28', amount: zl(100), cause: 'Czynsz' }, source: { accountId: XTB_WALLET_ACCOUNT_ID, name: 'Portfel XTB' }, moves: [] }
   const newLoan = { direction: 'taken' as const, name: 'Rower', counterparty: 'Marek', amount: zl(300), total: zl(300), date: TODAY, accountId: MBANK_ACCOUNT_ID, installments: 3, firstDue: '2027-01-15', withOperation: true }
+  const WALLET: IctjEntry = { id: '01K9K10ICTJ000000000000003', kind: 'withdrawal', date: '2026-12-21', amount: zl(700), pool: 'current', note: '', updatedAt: null }
   const ONE = 'Nic nie cofnięto – saldo konta z tego dnia jest już potwierdzone. Popraw ten wpis w Operacjach.'
   const later = (minutes: number) => vi.setSystemTime(new Date(NOW.getTime() + minutes * 60_000))
   /** „Zgadza się” of the account as it is now. */
@@ -612,7 +613,7 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
     ['przelew na płatność, konto obciążone', {}, () => radar.planTransfer(short), XTB_WALLET_ACCOUNT_ID, ONE],
     ['przelew na płatność, konto zasilone', {}, () => radar.planTransfer(short), MBANK_ACCOUNT_ID, ONE],
     ['nowa pożyczka z operacją', {}, () => radar.addLoan(newLoan), MBANK_ACCOUNT_ID, ONE],
-    ['podział wypłaty z operacją na Portfelu XTB', { entries: [{ id: '01K9K10ICTJ000000000000003', kind: 'withdrawal', date: '2026-12-21', amount: zl(700), pool: 'current', note: '', updatedAt: null }] }, () => dockDelivery(deliveriesNow()[0]!, null), XTB_WALLET_ACCOUNT_ID, 'Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).']
+    ['podział wypłaty z operacją na Portfelu XTB', { entries: [WALLET] }, () => dockDelivery(deliveriesNow()[0]!, null), XTB_WALLET_ACCOUNT_ID, 'Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).']
   ]
   it.each(cases)('%s: potwierdzone po niej – zostaje ze słowem; potwierdzone przed nią – „Cofnij” jak zawsze', async (_name, world, act, accountId, words) => {
     open(world)
@@ -634,5 +635,32 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
     for (let i = 0; i < 20; i++) await Promise.resolve()
     expect(all()).toBe(after)
     expect(said()).toBe(words)
+  })
+
+  // A file held by another program (B9): its record comes back – the rest of the same „Cofnij” with it, never a half.
+  const halves: Array<[string, string, World, () => unknown]> = [
+    ['pozycja planowana', 'transactions', { scheduled: [plan] }, () => click(row('plan'), 'Wykonaj teraz')],
+    ['podział, plik podziału', 'dockings', { entries: [WALLET] }, () => dockDelivery(deliveriesNow()[0]!, null)],
+    ['podział, plik operacji', 'transactions', { entries: [WALLET] }, () => dockDelivery(deliveriesNow()[0]!, null)]
+  ]
+  it.each(halves)('odmowa dysku w trakcie „Cofnij” (%s): wszystko zostaje, jak było', async (_name, collection, world, act) => {
+    open(world)
+    const before = all()
+    act()
+    const back = toasts().at(-1)!.action!.run
+    const after = all()
+    api.deleteRecord.mockImplementation(async (c: string) => {
+      if (c === collection) throw new Error('Plik jest używany przez inny program.')
+    })
+    try {
+      back()
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+      expect(all()).toBe(after)
+      expect(said()).toBe('Plik jest używany przez inny program.')
+    } finally {
+      api.deleteRecord.mockImplementation(async () => undefined)
+    }
+    back()
+    await vi.waitFor(() => expect(all()).toBe(before))
   })
 })
