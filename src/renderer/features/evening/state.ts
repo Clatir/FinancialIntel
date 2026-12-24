@@ -2,7 +2,8 @@
  * The evening report (F13): is the day done, and „Przypomnij za 30 min” (this computer's). The notifier, the tray's menu,
  * Pulpit and Operacje use them. Since 1.29.0 (D167, P2) nothing here writes to the folder: an expense of the day closes it.
  */
-import { warsawNow } from '@shared/calc/dates'
+import { create } from 'zustand'
+import { addDays, inClockWindow, warsawNow } from '@shared/calc/dates'
 import { eveningAt, eveningDay, eveningState, LATE_EVENING_UNTIL, lateEvening, type EveningState } from '@shared/notify'
 import { listOf, useData } from '../../store/data'
 import { useMachine } from '../../store/machine'
@@ -11,6 +12,10 @@ import { toast } from '../../store/ui'
 const SNOOZE_KEY = 'fi.evening.snooze'
 /** „Przypomnij za 30 min”. */
 export const SNOOZE_MINUTES = 30
+
+/** Counts the reminder put off and brought back: the storage is not reactive – the bar and the phone's plan follow this. */
+export const useSnoozes = create<{ n: number }>(() => ({ n: 0 }))
+const snoozesChanged = () => useSnoozes.setState((s) => ({ n: s.n + 1 }))
 
 /**
  * The day whose evening it is now (D142 – `eveningDay`): with the reminder after midnight (this computer's hour, the
@@ -28,6 +33,12 @@ function eveningHour(): string {
   return quiet ? eveningAt(eveningTime, quiet) : eveningTime
 }
 
+/** The day an evening reminder's click writes on: its evening's – today's or yesterday's; an older one's is the evening now. */
+export function eveningEntryDay(day: string | null): string {
+  const today = warsawNow().date
+  return day === today || day === addDays(today, -1) ? day : eveningDayNow()
+}
+
 /** The reminder put off on this computer for the evening of `today` (null = not put off, or another day's). */
 export function eveningSnooze(today: string): EveningState['snooze'] {
   try {
@@ -42,9 +53,10 @@ export function eveningSnooze(today: string): EveningState['snooze'] {
  * Put the reminder off for 30 minutes (at most until the day's end); returns the time it comes again. With the evening after
  * midnight (D142) the times compared are its night's (00:00–04:59): put off before it has begun (from 05:00 on – the tray's
  * „Przypomnij za 30 min” in the day, or before midnight) – to its hour, or past it after midnight; never a time before
- * midnight, which every time of that night would read as „not yet” till 05:00. Within it – the real time.
+ * midnight, which every time of that night would read as „not yet” till 05:00. Within it – the real time. `quiet` – the
+ * caller says it (`snoozeText`), no toast.
  */
-export function snoozeEvening(): string {
+export function snoozeEvening(quiet = false): string {
   const now = new Date(Date.now() + SNOOZE_MINUTES * 60_000)
   const { date: today, time } = warsawNow()
   const later = warsawNow(now)
@@ -66,8 +78,15 @@ export function snoozeEvening(): string {
   } catch {
     /* storage unavailable: it comes again with the next check */
   }
-  toast(`Przypomnę o ${until}.`, 'info', 3000)
+  snoozesChanged()
+  if (!quiet) toast(snoozeText(until), 'info', 3000)
   return until
+}
+
+/** What the reminder put off says: its hour – or, with that in the quiet hours (nothing is shown then), that it will not come. */
+export function snoozeText(until: string): string {
+  const quiet = useData.getState().fi?.settings.orders.quietHours
+  return quiet && inClockWindow(until, quiet.from, quiet.to) ? `Od ${quiet.from} jest cisza nocna – tego wieczoru przypomnienie już nie przyjdzie.` : `Przypomnę o ${until}.`
 }
 
 /** The evening's report back before the snooze ends (N-PC-20). */
@@ -77,7 +96,16 @@ export function reopenEvening(): void {
   } catch {
     /* storage unavailable */
   }
+  snoozesChanged()
   toast('Wznowiono wieczorne dopisanie.', 'info', 3000)
+}
+
+const DONE = 'Wieczorne dopisanie jest już zrobione – przypomnienie nie przyjdzie.'
+
+/** „Przypomnij za 30 min” of the quick entry opened for the evening of `day` (1.29.0, T2): what the entry says of it. */
+export function snoozeFromEntry(day: string): string {
+  if (day !== eveningDayNow()) return 'Ten wieczór już się skończył – przypomnienie nie przyjdzie.'
+  return eveningNow()?.done ? DONE : snoozeText(snoozeEvening(true))
 }
 
 /** The tray's „Przypomnij za 30 min”: put off – or, the evening done already, that no reminder comes at all; what was said. */
@@ -86,9 +114,8 @@ export function snoozeFromTray(): string {
     snoozeEvening()
     return 'Przypomnę za 30 minut.'
   }
-  const text = 'Wieczorne dopisanie jest już zrobione – przypomnienie nie przyjdzie.'
-  toast(text, 'info', 5000)
-  return text
+  toast(DONE, 'info', 5000)
+  return DONE
 }
 
 /** The evening's report as it is now – of the evening's day (`eveningDayNow`, D142; the notifier, outside React). */

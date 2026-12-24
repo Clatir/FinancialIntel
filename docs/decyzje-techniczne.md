@@ -122,3 +122,17 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T1067** (O4) `openSaved` otwiera wyłącznie pliki zapisane eksportem od startu aplikacji.
 - **T1068** (O4) `historyRecentDeleted(limit)`: kolejność z nazw plików historii, czytane tylko najnowsze; nieczytelna pominięta, ale policzona. Import nadal
   używa ścisłego `historyDeleted`.
+- **T1074** (T2) Adres `financialintel://wpis` (`src/mobile/openUrl.ts`) tylko otwiera szybki wpis: bez parametrów, reszta ignorowana, `auth` należy do
+  logowania. Bez App Intent.
+- **T1075** (T2) Adres startu bierze się raz na przebieg aplikacji (znacznik w `sessionStorage`), bo iOS powtarza `getLaunchUrl` po przeładowaniu strony.
+  Ten sam adres w 3 s to jedno otwarcie; idzie drogą dotkniętego powiadomienia (`quick`) i wygasa po 60 s.
+- **T1076** (T2) Znacznik wieczornego powiadomienia niesie dzień (`evening:<dzień>`); starszy niż wczoraj i dawny `evening` oznaczają trwający wieczór.
+  Na komputerze nie pokazuje okna głównego (`noticeShowsWindow`).
+- **T1077** (T2) Wpis z wieczoru (`quickOpenOn(dzień, true)`) ma pustą godzinę i „Przypomnij za 30 min” w pasku; szkic trzyma się jeszcze 30 min po
+  przypomnieniu, a telefon planuje je w iOS od razu (`useSnoozes`).
+- **T1078** (T3) `FiNative.pickImage`: PHPicker bez zgody na zdjęcia; PNG albo JPEG do 16 MB bez zmian, reszta jako JPEG do 6000 px. `hasNative` pyta
+  o metodę przed wywołaniem; bez niej otwiera się `<input>` w tym samym dotknięciu.
+- **T1079** (T3) Główny przycisk długiego ekranu telefonu to `.phone-pinned`; przy klawiaturze stoi na końcu treści. `phone.css` centruje `.btn` i ikonę
+  zwykłego przycisku. Szybki wpis nad `Modal` ma wyższą warstwę.
+- **T1080** (T4) Podpis AltStore i skrót to tylko instrukcja (`PhoneGuides.tsx` i `docs/iphone.md`, zmieniane razem). Aplikacja nie zna daty końca podpisu
+  i jej nie pokazuje.

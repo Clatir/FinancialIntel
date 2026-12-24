@@ -58,6 +58,7 @@ function platform(withSecret = true): Platform {
     authority: drive.base,
     signIn: async (url) => `${REDIRECT_URI}?code=code-1&state=${encodeURIComponent(new URL(url).searchParams.get('state') ?? '')}`,
     onForeground: () => undefined,
+    onOpenUrl: () => undefined,
     builtInClientId: CLIENT
   }
 }

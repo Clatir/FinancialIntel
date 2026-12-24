@@ -12,7 +12,7 @@ paths:
 # iPhone – ekrany i dotyk
 
 - Ekrany telefonu: `app/` (`PhoneApp`, `Shell`, `Connect`, `PhoneBridge`, `PhoneOperations`, `PhoneInbox`,
-  `PhoneDuplicates`, `PhoneSettings`, `PhoneScreenshot`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
+  `PhoneDuplicates`, `PhoneSettings`, `PhoneGuides`, `PhoneScreenshot`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
   (`components/compact.ts`) – renderer komputera bez zmian. Ekran tylko telefonu (bez trasy w menu komputera – `PAGE_IDS`)
   to wartość `PhoneTab` (`app/tabs.ts`: `settings` = „Telefon”, `screenshot` = „Dodaj ze zrzutu ekranu”, T800).
 
@@ -95,3 +95,8 @@ paths:
   1 px, promień 8 px (`phone.css`) – treść karty ma 324 px przy 390 pt (300 przy 375): stała szerokość SVG / siatki
   (Killzones, Forecast) liczy się z tego, test X-9. Operacje: dni z `app/opsDays.ts` – nagłówek dnia w pierwszym
   wierszu (wirtualizer liczy operacje, nie dni). Zrzuty: `phone-6a-shots.spec.ts`; E2E `phone-6a.spec.ts`.
+- **Od 1.29.0 (T2, T3):** główny przycisk długiego ekranu – `.phone-pinned` (przyklejony do dołu, przy klawiaturze na końcu
+  treści); pytania i powody nad przyciskiem, żeby nie uciekał spod palca. Wybór zdjęcia – `useImagePick` (systemowe Zdjęcia,
+  bez metody w powłoce pole pliku kliknięte w tym samym dotknięciu). Szybki wpis otwarty nad oknem `Modal` dostaje wyższą
+  warstwę (`QuickSheet`). Przycisk z samą ikoną: `phone.css` centruje `.btn` i ikonę zwykłego przycisku, własny
+  `flex items-center` potrzebuje `justify-center` – pilnuje `phone-wejscie.spec.ts`.

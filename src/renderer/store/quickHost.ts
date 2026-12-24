@@ -31,6 +31,7 @@ import { hintIndexNow, officerNow } from './officer'
 import { fleetNow, fleetWithout } from './fleet'
 import { shopsNow } from './shops'
 import { useMachine } from './machine'
+import { eveningDayNow, eveningNow, snoozeFromEntry } from '../features/evening/state'
 import { closeToast, toast, useUi } from './ui'
 import { asLeft, leftNow } from './undo'
 
@@ -62,6 +63,8 @@ export function quickData(): QuickData | null {
   const today = warsawNow().date
   const { counterparties } = officerNow()
   const shops = shopsNow()
+  // The evening its reminder may still be put off for (T2): the reminder on, no expense of the day yet.
+  const eveningOpen = useMachine.getState().prefs.notify.evening && eveningNow()?.done === false
   return {
     categories,
     accounts,
@@ -111,6 +114,7 @@ export function quickData(): QuickData | null {
     knownTags: knownTagsOf(listOf(s.records.transactions)),
     lastTag: lastTagOf(listOf(s.records.transactions), today),
     lastCurrency: lastCurrencyOf(listOf(s.records.transactions)),
+    evening: eveningOpen ? eveningDayNow() : null,
     lastEntry: lastSaved && asSaved(lastSaved) ? lastOf(s.records.transactions[lastSaved]!.record, fi.settings.household.members, today) : null,
     editing: corrected ? { ...lastOf(corrected, fi.settings.household.members, today), draft: draftOf(corrected) } : null
   }
@@ -244,8 +248,8 @@ export function quickTransaction(d: QuickDraft, now = new Date().toISOString(), 
 
 let started = false
 
-/** The day of the next opening's fresh draft (`QuickData.draftDay`, `quickOpenOn`); null – today and now. */
-let nextDay: string | null = null
+/** The day of the next opening's fresh draft (`QuickData.draftDay`, `quickOpenOn`) and whether the evening asked for it; null – today and now. */
+let nextDay: { day: string; evening: boolean } | null = null
 
 /**
  * An entry saved here (P5), for „Cofnij” and „Popraw” until the app closes: as the store held it then (`left`) and, after
@@ -317,12 +321,40 @@ function correctionRefusal(id: string): string | null {
 }
 
 /**
- * Open the quick entry with a fresh draft for `day`, without an hour (D142 – the evening report's „Dopisz” after midnight:
- * the day that ended); null – today and now, as `api.quickOpen`. The next request of the quick window takes it.
+ * Open the quick entry with a fresh draft for `day`, without an hour – `evening`: from the evening's reminder or its bar's
+ * „Dopisz” (T2; after midnight the day that ended – D142); null – today and now, as `api.quickOpen`. The next request of
+ * the quick window takes it.
  */
-export function quickOpenOn(day: string | null): void {
-  nextDay = day
+export function quickOpenOn(day: string | null, evening = false): void {
+  nextDay = day ? { day, evening } : null
   void api.quickOpen()
+}
+
+/** An opening asked for before the folder is read waits for it at most this long – later it would come out of nowhere. */
+const OUTSIDE_WAIT_MS = 60_000
+/** Gives up the opening that waits. */
+let forget: (() => void) | null = null
+
+/**
+ * The quick entry opened from outside the app (T2): the evening reminder's tap, the phone's address – also at a cold start,
+ * when the folder is still being read: it waits, the last one asked for. A folder that does not open – nothing: the screen
+ * says why. It only opens the window; a draft kept there stays.
+ */
+export function quickOpenOutside(open: () => void): void {
+  forget?.()
+  const { phase } = useData.getState()
+  if (phase === 'ready') return open()
+  if (phase !== 'boot') return
+  const asked = Date.now()
+  const stop = useData.subscribe((s) => {
+    if (s.phase === 'boot') return
+    forget?.()
+    if (s.phase === 'ready' && Date.now() - asked <= OUTSIDE_WAIT_MS) open()
+  })
+  forget = () => {
+    stop()
+    forget = null
+  }
 }
 
 /**
@@ -341,7 +373,7 @@ function requested(): QuickData | null {
   const now = editNow
   nextDay = null
   editNow = false
-  return data && { ...data, ...(day ? { draftDay: day } : {}), ...(now && data.editing ? { editNow: true } : {}) }
+  return data && { ...data, ...(day ? { draftDay: day.day, ...(day.evening ? { fromEvening: true } : {}) } : {}), ...(now && data.editing ? { editNow: true } : {}) }
 }
 
 /** „Popraw” of a saved entry from outside the quick window (the phone's toast): it opens with the entry. */
@@ -398,6 +430,7 @@ async function quickAct(action: QuickAction): Promise<void> {
     editing = null
     return answer({ ok: true, message: '' })
   }
+  if (action.do === 'snooze') return answer({ ok: true, message: snoozeFromEntry(action.day) })
   if (action.do === 'edit') {
     const why = correctionRefusal(action.id)
     if (!why) editing = action.id

@@ -81,6 +81,7 @@ function platform(): Platform {
     onForeground: (cb) => {
       front = cb
     },
+    onOpenUrl: () => undefined,
     builtInClientId: CLIENT
   }
 }

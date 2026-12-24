@@ -19,7 +19,7 @@ import { debtShares, evenShares, surplusView, type SurplusAs, type SurplusShare,
 import { AMOUNT_MASK, AmountField, DateField, plnText, setAmountsHidden, TimeField } from '../../components/fields'
 import { CompactContext, LimitHint, Segmented, cx } from '../../components/ui'
 import { ownsEscape } from '../../components/AnchoredList'
-import { IconClose } from '../../components/icons'
+import { IconClose, IconImage } from '../../components/icons'
 import { api } from '../../lib/api'
 import type { QuickDraft } from '../../store/quickHost'
 import { useUi } from '../../store/ui'
@@ -72,10 +72,14 @@ export const blank = (data: QuickData | null): QuickDraft => {
 
 /**
  * New data of the same opening (the folder's change, the answer to „Zapisz i następny”): the opening's day (`draftDay`,
- * D142) stays with it – its fresh drafts („Wyczyść”, a template) are of that day still; data of a new opening says its own.
+ * D142) stays with it – its fresh drafts („Wyczyść”, a template) are of that day still –, and so does that the evening asked
+ * for it; data of a new opening says its own.
  */
 export const keptDay = (prev: QuickData | null, fresh: QuickData | null): QuickData | null =>
-  fresh && prev?.draftDay && fresh.draftDay === undefined ? { ...fresh, draftDay: prev.draftDay } : fresh
+  fresh && prev?.draftDay && fresh.draftDay === undefined ? { ...fresh, draftDay: prev.draftDay, fromEvening: prev.fromEvening } : fresh
+
+/** Is „Przypomnij za 30 min” at the entry's top (T2)? Opened for an evening that is still open – no expense of its day yet. */
+export const snoozable = (data: QuickData | null): boolean => !!data?.fromEvening && !!data.evening && data.evening === data.draftDay
 
 /** The window's draft: what is sent (`QuickDraft`) and who filled its category and account – the shop or the user (D1). */
 type Draft = QuickDraft & { fill: ShopFill }
@@ -142,6 +146,10 @@ function savedForm(draft: QuickDraft, data: QuickData): Form {
 
 /** A draft closed unsaved (Esc, the tray, the shortcut) waits this long for the next opening (F7). */
 export const KEEP_DRAFT_MS = 30 * 60 * 1000
+/** Closed by „Przypomnij za 30 min” (T2) it waits for the reminder too – as long after it. */
+const SNOOZED_DRAFT_MS = 30 * 60 * 1000
+/** What the reminder put off says stays at least this long before the window closes. */
+const SNOOZE_SAID_MS = 1400
 
 /** The draft with accounts of the lists as they are now: one gone (closed, another folder) – the one the lists start on. */
 function withAccounts(d: Draft, data: QuickData): Draft {
@@ -258,9 +266,10 @@ const activeField = (): HTMLInputElement | null => (document.activeElement insta
  * shop – and done. A tile with an amount typed saves at once; three letters complete a name; a new shop asks for its
  * category. The account, the day and the rarer fields („Więcej pól”) are a click away; beside the amount what today's one
  * will be. Enter saves, Esc closes. On the phone (a sheet – `CompactContext`, U-3 / X-3, D112 Q9): no words of keys,
- * „Zapisz i następny” a button of the footer, everything above the keyboard.
+ * „Zapisz i następny” a button of the footer, everything above the keyboard; `onScreenshot` – its „Ze zrzutu ekranu”
+ * (1.29.0, T3: the photos open over the entry, the draft stays).
  */
-export function QuickApp() {
+export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   const compact = useContext(CompactContext)
   const [data, setData] = useState<QuickData | null>(null)
   const dataRef = useRef(data)
@@ -321,6 +330,8 @@ export function QuickApp() {
   const used = useRef(new Set<Rare>())
   // The draft as typed and when it was last touched: closed unsaved, it waits for the next opening (F7).
   const kept = useRef<Form & { at: number }>({ d, lines, share, shares, shareAs, loan, nightOk, at: 0 })
+  // Closed by „Przypomnij za 30 min”: longer by this.
+  const longer = useRef(0)
   kept.current = { d, lines, share, shares, shareAs, loan, nightOk, at: kept.current.at }
   useEffect(() => {
     kept.current.at = Date.now()
@@ -397,12 +408,20 @@ export function QuickApp() {
       setRestored(false)
     }
     const offData = api.onQuickData((fresh) => {
+      // Asked for again while open (the evening's reminder, the phone's address – T2): the field typed in gives its value to
+      // the draft first – an amount half typed is no less a draft.
+      const typing = document.activeElement
+      if (typing instanceof HTMLInputElement && root.current?.contains(typing)) {
+        typing.blur()
+        flushSync(() => undefined)
+      }
       free()
       setData(fresh)
       setAmountsHidden(!!fresh?.hideAmounts)
       const k = kept.current
       const e = fresh?.editing ?? null
-      const recent = Date.now() - k.at <= KEEP_DRAFT_MS
+      const recent = Date.now() - k.at <= KEEP_DRAFT_MS + longer.current
+      longer.current = 0
       // A correction goes on where it was left, as long as a draft does; asked for from outside – it starts.
       const same = !!e && k.d.editOf === e.id && recent
       // Closed unsaved within the last 30 minutes: it is still here (F7) – „Wyczyść” starts afresh.
@@ -431,6 +450,22 @@ export function QuickApp() {
     /** The answer to something else than a save (`QuickAction`): the draft stays as it is – unless it went to the editor. */
     const acted = (r: QuickResult) => {
       if (r.data) setData((x) => keptDay(x, r.data!))
+      if (r.act === 'snooze' && !r.ok) free()
+      if (r.act === 'snooze' && r.ok) {
+        // Said, then closed: the draft waits for the reminder and its half hour.
+        longer.current = SNOOZED_DRAFT_MS
+        setMsg({ ok: true, text: r.message })
+        closing.current = setTimeout(
+          () => {
+            closing.current = null
+            settle()
+            kept.current.at = Date.now()
+            void api.quickClose()
+          },
+          Math.max(SNOOZE_SAID_MS, r.message.length * 55)
+        )
+        return
+      }
       if (!r.ok) return setMsg({ ok: false, text: r.message })
       if (r.act === 'undo') {
         setMsg({ ok: true, text: r.message })
@@ -979,6 +1014,22 @@ export function QuickApp() {
     setBusy(false)
     void api.quickAct(action)
   }
+  /** „Przypomnij za 30 min” (T2): once – the form waits for the answer, which closes the window. */
+  const snooze = () => {
+    if (sending.current || !data?.draftDay) return
+    settle()
+    sending.current = true
+    setBusy(true)
+    void api.quickAct({ do: 'snooze', day: data.draftDay })
+  }
+  const later = snoozable(data) && !d.editOf
+  /** „Ze zrzutu ekranu” (T3): what is typed stays as the draft; the shell opens the photos. */
+  const fromScreenshot = () => {
+    if (sending.current) return
+    settle()
+    kept.current.at = Date.now()
+    onScreenshot?.()
+  }
   const cancelCorrection = () =>
     toAmount(() => {
       start(parked.current ?? formOf(freshDraft(data)))
@@ -1080,10 +1131,28 @@ export function QuickApp() {
 
   return (
     <div ref={root} className="flex h-full flex-col rounded-lg border border-line-strong bg-panel text-[13px]" data-testid="quick-entry">
-      {/* The phone's bar holds its 44 pt „×” whole (it stood out of a 34 px one), as the filters' sheet does. */}
-      <div className={cx('flex shrink-0 items-center gap-3 border-b border-line pl-3 [-webkit-app-region:drag]', compact ? 'h-[45px]' : 'h-[37px] pr-1.5')}>
-        <span className="text-[14px] font-semibold text-fg-strong">Szybki wpis</span>
+      {/* The phone's bar holds its 44 pt „×” whole (it stood out of a 34 px one), as the filters' sheet does; what an opening
+          offers above the amount stands in it – no line of its own over the keyboard. */}
+      <div className={cx('@container flex shrink-0 items-center border-b border-line [-webkit-app-region:drag]', compact ? 'h-[45px] pl-1' : 'h-[37px] gap-3 pr-1.5 pl-3')} data-testid="quick-bar">
+        {!(compact && later) && <span className={cx('text-[14px] font-semibold whitespace-nowrap text-fg-strong', compact && 'pl-2')}>Szybki wpis</span>}
+        {compact && later && (
+          <button type="button" className="shrink-0 px-2 text-[14px] whitespace-nowrap text-accent disabled:opacity-45" disabled={busy} onClick={snooze} data-testid="quick-snooze">
+            Przypomnij za 30 min
+          </button>
+        )}
         <span className="flex-1" />
+        {compact && onScreenshot && !d.editOf && (
+          <button type="button" className="flex shrink-0 items-center justify-center gap-1.5 px-2 text-[14px] whitespace-nowrap text-accent disabled:opacity-45" disabled={busy} aria-label="Ze zrzutu ekranu" onClick={fromScreenshot} data-testid="quick-screenshot">
+            <IconImage size={16} />
+            {/* Bigger text (130 %) beside the evening's button: the icon alone. */}
+            <span className={later ? 'hidden @[350px]:inline' : undefined}>Ze zrzutu ekranu</span>
+          </button>
+        )}
+        {!compact && later && (
+          <button type="button" className="text-[13px] text-accent [-webkit-app-region:no-drag] enabled:hover:underline disabled:opacity-45" disabled={busy} onClick={snooze} data-testid="quick-snooze">
+            Przypomnij za 30 min
+          </button>
+        )}
         {data && !compact && !d.editOf && (
           <button type="button" className="text-[13px] text-accent [-webkit-app-region:no-drag] hover:underline" title="Dokończ ten wpis w Operacjach, ze wszystkimi polami" onClick={toFullForm} data-testid="quick-full">
             Pełny formularz
@@ -1487,7 +1556,8 @@ export function QuickApp() {
                   title={d.date === yesterday ? 'Z powrotem dziś' : 'Zakup z wczoraj – bez godziny'}
                   onClick={() =>
                     goOn(() => {
-                      const { date, time } = blank({ ...data, draftDay: null })
+                      // An evening's entry has no hour of its day (T2) – back from yesterday too.
+                      const { date, time } = blank({ ...data, draftDay: data.draftDay === today ? today : null })
                       set(d.date === yesterday ? { date, time } : { date: yesterday, time: null })
                     })
                   }

@@ -652,10 +652,14 @@ export interface QuickData {
   /** The currency of the latest operation with an amount in one (AP-48): „+ w walucie” starts with it. */
   lastCurrency?: string
   /**
-   * The day a fresh draft of this opening is for, without an hour (D142 – the evening report's „Dopisz” after midnight: the
-   * day that ended, as the „wczoraj” button of the window gives it); none – today and now.
+   * The day a fresh draft of this opening is for, without an hour (D142 – the evening's: after midnight the day that ended,
+   * as the „wczoraj” button of the window gives it); none – today and now.
    */
   draftDay?: string | null
+  /** Opened from the evening reminder or its bar's „Dopisz” (1.29.0, T2): „Przypomnij za 30 min” may stand at its top. */
+  fromEvening?: boolean
+  /** The day of the evening still open – no expense of it, its reminder on; null – nothing to put off. */
+  evening?: string | null
   /** The entry saved here last, still as saved (P5): „Ostatnio: Lidl 86,40 zł” with „Popraw” and „Cofnij”; none – null. */
   lastEntry?: QuickLast | null
   /** The saved entry being corrected (P5, „Popraw”): what it holds – the lists, the debts and today's amount are as without it. */
@@ -683,6 +687,8 @@ export type QuickAction =
   | { do: 'edit'; id: string }
   /** The correction given up. */
   | { do: 'keep' }
+  /** „Przypomnij za 30 min” of an entry opened for the evening of `day` (T2). */
+  | { do: 'snooze'; day: string }
   /** „Pełny formularz” (D6): what is typed goes to the editor in Operacje. */
   | { do: 'full'; draft: unknown; fill: unknown }
 

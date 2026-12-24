@@ -8,6 +8,7 @@
  * the first copy's progress), not a blank page; the window's own parts wait for the start's end (`mount`).
  */
 import { createPlatform } from './platform'
+import { isEntryUrl } from './openUrl'
 import { startKeyboard } from './keyboard'
 import { PhoneHost } from './host/host'
 import { setPhoneHost } from './hostRef'
@@ -20,6 +21,10 @@ startKeyboard()
 const host = new PhoneHost({ version: platform.version, kv: platform.kv, notifications: platform.notifications, openUrl: platform.openUrl, shareFile: platform.shareFile })
 setPhoneHost(host)
 ;(window as unknown as { fi: typeof host.api }).fi = host.api
+// The quick entry's address (T2) – listened to from the start: the one that started the app comes to the first listener.
+platform.onOpenUrl((url) => {
+  if (isEntryUrl(url)) host.openEntry()
+})
 
 void (async () => {
   // Read beside the start, waited for a moment at most: a read of the phone's values that does not answer never keeps the page blank.

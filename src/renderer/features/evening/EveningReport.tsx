@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react'
+import { useContext, useMemo } from 'react'
 import { CompactContext, cx } from '../../components/ui'
 import { warsawNow } from '@shared/calc/dates'
 import { EVENING_TEXT, eveningAt, eveningDay, eveningDue, eveningState } from '@shared/notify'
@@ -6,7 +6,7 @@ import { listOf, useData } from '../../store/data'
 import { useMinute } from '../../store/fleet'
 import { useMachine } from '../../store/machine'
 import { quickOpenOn } from '../../store/quickHost'
-import { eveningSnooze, reopenEvening, snoozeEvening } from './state'
+import { eveningSnooze, reopenEvening, snoozeEvening, useSnoozes } from './state'
 
 const NO_DAYS: Record<string, string> = {}
 
@@ -24,8 +24,8 @@ export function EveningReport() {
   const quietTo = useData((s) => s.fi?.settings.orders.quietHours.to)
   const transactions = useData((s) => s.records.transactions)
   const noSpend = useData((s) => s.fi?.settings.game.noSpend ?? NO_DAYS)
-  // A snooze taken here shows at once (the storage is not reactive).
-  const [snoozed, setSnoozed] = useState(0)
+  // A snooze taken here, in the quick entry or from the tray shows at once (the storage is not reactive).
+  const snoozed = useSnoozes((s) => s.n)
   const { date, time } = warsawNow(new Date(minute))
   // Its hour in the quiet hours: the minute before them, as the notification (N104).
   const from = quietFrom && quietTo ? eveningAt(eveningTime, { from: quietFrom, to: quietTo }) : eveningTime
@@ -40,10 +40,7 @@ export function EveningReport() {
         <span className="flex-1" />
         <button
           className="btn btn-ghost px-2"
-          onClick={() => {
-            reopenEvening()
-            setSnoozed((n) => n + 1)
-          }}
+          onClick={reopenEvening}
           data-testid="watch-reopen"
         >
           Wznów wieczorne dopisanie
@@ -55,16 +52,13 @@ export function EveningReport() {
       <span className="text-fg-strong">Wieczorne dopisanie</span>
       <span className="text-muted">{EVENING_TEXT}</span>
       <span className="flex-1" />
-      {/* After midnight (D142): a purchase of the day that ended – the quick entry on it, without an hour. */}
-      <button className="btn" onClick={() => quickOpenOn(today !== date ? today : null)} data-testid="evening-quick">
+      {/* The quick entry of the evening's day (after midnight the day that ended – D142), without an hour: nobody knows it now. */}
+      <button className="btn" onClick={() => quickOpenOn(today, true)} data-testid="evening-quick">
         Dopisz
       </button>
       <button
         className="btn btn-ghost"
-        onClick={() => {
-          snoozeEvening()
-          setSnoozed((n) => n + 1)
-        }}
+        onClick={() => snoozeEvening()}
         data-testid="evening-snooze"
       >
         Przypomnij za 30 min
