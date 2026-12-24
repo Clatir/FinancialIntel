@@ -137,3 +137,99 @@ test('krótka lista importu (W3, A4 – D167): sklepy, możliwy duplikat i pytan
     await app.close()
   }
 })
+
+/** A file open in „Import” over a history of one shop (Pizzeria Roma – eating out, imported before). */
+async function openedFile(rows: Array<{ date: string; amount: number; name: string }>) {
+  const { date: today } = warsawNow()
+  const day = (back: number) => addDays(today, -back)
+  const at = `${day(60)}T09:00:00.000Z`
+  const dir = mkdtempSync(join(tmpdir(), 'fi-lista-'))
+  const dataDir = join(dir, 'FinancialIntel')
+  seedFolder(dataDir, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start: day(60) } }),
+    records: {
+      transactions: [
+        { id: seedId(), date: day(30), accountId: MBANK_ACCOUNT_ID, amount: zl(-40), counterparty: 'PIZZERIA ROMA', categoryId: EATING, createdAt: at, bank: { format: 'mbank', key: 'mbank:stary', description: 'PIZZERIA ROMA', counterparty: 'PIZZERIA ROMA', operation: '', category: '', pending: false, importedAt: at, source: 'lista' } }
+      ]
+    }
+  })
+  const file = join(dir, 'lista_operacji.csv')
+  writeFileSync(file, listaCsv(rows, { from: day(10), to: today }))
+  const l = await launch({ dataDir })
+  await expect(l.page.getByTestId('page-bridge')).toBeVisible()
+  await l.page.keyboard.press('Control+3')
+  await l.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+  }, file)
+  await l.page.getByTestId('import-pick').click()
+  return l
+}
+
+test('przytrzymany Enter decyduje o jednym sklepie i nie uruchamia „Importuj”', async () => {
+  const { date: today } = warsawNow()
+  const { app, page, dataDir, errors } = await openedFile([
+    { date: addDays(today, -4), amount: 58, name: 'WERANDA GORNA' },
+    { date: addDays(today, -3), amount: 99, name: 'KRYSZTAL 7 WARSZAWA' },
+    { date: addDays(today, -1), amount: 12, name: 'MARVIPOL PARK' }
+  ])
+  try {
+    const card = page.getByTestId('import-todo')
+    await expect(card).toHaveAttribute('data-open', '3', MASS)
+    const hold = async () => {
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.down('Enter')
+        await page.waitForTimeout(40)
+      }
+      await page.keyboard.up('Enter')
+    }
+    const focused = () => page.evaluate<string>(`document.activeElement?.closest('[data-testid="import-todo-item"]')?.dataset.id ?? document.activeElement?.dataset.testid ?? ''`)
+    await page.locator('[data-testid="import-todo-item"][data-settled="false"]').first().getByTestId('import-todo-category').first().focus()
+    // A decision for each press; the held key only moves the focus on to the next shop.
+    for (const left of ['2', '1', '0']) {
+      const was = await focused()
+      await hold()
+      await expect(card).toHaveAttribute('data-open', left)
+      await expect.poll(focused).not.toBe(was)
+    }
+    // The last one decided: „Importuj” has the focus – run by a press of its own alone.
+    await expect(page.getByTestId('import-run')).toBeFocused()
+    await expect(page.getByTestId('import-run')).toHaveText('Importuj (3)')
+    await page.waitForTimeout(500)
+    expect(await records(dataDir, 'transactions')).toHaveLength(1)
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await records(dataDir, 'transactions')).length).toBe(4)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('„Rozpoznane”: po zmianie kategorii i po Esc fokus zostaje przy „Zmień” tego sklepu', async () => {
+  const { date: today } = warsawNow()
+  const { app, page, errors } = await openedFile([
+    { date: addDays(today, -4), amount: 58, name: 'WERANDA GORNA' },
+    { date: addDays(today, -2), amount: 43, name: 'PIZZERIA ROMA' }
+  ])
+  try {
+    await expect(page.getByTestId('import-todo')).toHaveAttribute('data-open', '1', MASS)
+    await page.getByTestId('import-recognized-toggle').click()
+    const roma = page.getByTestId('import-recognized-row').filter({ hasText: 'PIZZERIA ROMA' })
+    const change = roma.getByTestId('import-recognized-change')
+    await change.focus()
+    await page.keyboard.press('Enter')
+    await expect(roma.getByTestId('import-todo-other-field')).toBeFocused()
+    await page.keyboard.type('fryz')
+    await page.keyboard.press('Enter')
+    await expect(roma.getByTestId('import-recognized-what')).toContainText('Osobiste · fryzjer · Twoja decyzja')
+    await expect(change).toBeFocused()
+    // Closed without a choice (the first Esc closes its list): the same place.
+    await page.keyboard.press('Enter')
+    await expect(roma.getByTestId('import-todo-other-field')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(change).toBeFocused()
+    await expect(page.getByTestId('import-todo')).toHaveAttribute('data-open', '1')
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})

@@ -61,11 +61,15 @@ function useAct(): (e: MouseEvent<HTMLElement>, run: () => unknown) => void {
   }
 }
 
-/** The focus to the row's own buttons while it still asks, else to the next waiting row – none: „Importuj”. */
+/**
+ * The focus to the row's own buttons while it still asks, else to the next waiting row – none: „Importuj”. A shop of
+ * „Rozpoznane” is no row of the list (`null`): its focus is its own.
+ */
 function focusNext(item: HTMLElement | null): void {
+  if (!item) return
   setTimeout(() => {
     const all = [...document.querySelectorAll<HTMLElement>(`[data-testid="${ITEM}"]`)]
-    const from = Math.max(0, item ? all.indexOf(item) : 0)
+    const from = Math.max(0, all.indexOf(item))
     const next = [...all.slice(from), ...all.slice(0, from)].find((el) => el.dataset.settled === 'false')
     const to = next?.querySelector<HTMLElement>('button, input') ?? document.querySelector<HTMLElement>('[data-testid="import-run"]')
     to?.focus()
@@ -503,6 +507,12 @@ const RecognizedRow = memo(function RecognizedRow({ g, rows }: { g: ImportGroup;
   const members = useMembers()
   const loans = useRecordList('loans')
   const [change, setChange] = useState(false)
+  // The field gone (a category chosen, Esc), the focus comes back to the button that opened it.
+  const changeButton = useRef<HTMLButtonElement>(null)
+  const closeChange = () => {
+    setChange(false)
+    setTimeout(() => changeButton.current?.focus(), 0)
+  }
   const c = own ?? byTheme ?? g.proposed
   const what = choiceText(c, g.direction, (id) => cats.label(id), members, loans)
   // Only the category changes here; anything else is the details'.
@@ -525,7 +535,7 @@ const RecognizedRow = memo(function RecognizedRow({ g, rows }: { g: ImportGroup;
           </span>
         </span>
         {!change && (
-          <button type="button" className="text-accent hover:underline" onClick={() => (plain ? setChange(true) : showInDetails(g.label))} data-testid="import-recognized-change">
+          <button ref={changeButton} type="button" className="text-accent hover:underline" onClick={() => (plain ? setChange(true) : showInDetails(g.label))} data-testid="import-recognized-change">
             Zmień
           </button>
         )}
@@ -537,9 +547,9 @@ const RecognizedRow = memo(function RecognizedRow({ g, rows }: { g: ImportGroup;
       </div>
       {change && (
         <OtherCategory
-          onClose={() => setChange(false)}
+          onClose={closeChange}
           onPick={(categoryId) => {
-            setChange(false)
+            closeChange()
             decideGroup(g.group, { ...c, categoryId })
           }}
         />
