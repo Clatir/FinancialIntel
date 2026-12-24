@@ -101,6 +101,9 @@ const fullDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 
 
 const NO_NAMES: readonly string[] = []
 
+/** The mask of the amounts (Ctrl+$) is read while a row renders – a row in `memo` follows the switch by itself. */
+const useAmountsSwitch = () => useMachine((s) => s.prefs.hideAmounts)
+
 const SOURCE_LABEL: Record<DecisionSource, string> = { rule: 'reguła', builtin: 'rozpoznane', history: 'jak ostatnio', brand: 'sieć', keyword: 'słowo kluczowe', none: 'do decyzji' }
 const THEME_SOURCE: Record<DecisionSource, string> = { rule: 'Twoje reguły', builtin: 'rozpoznane', history: 'jak ostatnio', brand: 'sieci', keyword: 'słowa kluczowe', none: 'do decyzji' }
 const OP_LABEL: Record<'in' | 'out', Record<OpKind, string>> = {
@@ -510,7 +513,7 @@ function MatchesPanel() {
                   <input type="checkbox" checked={joins(p, choices)} onChange={(e) => setNoMerge(p.key, !e.currentTarget.checked)} data-testid="import-merge-join" />
                   {JOIN_LABEL}
                 </span>
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 break-words">
                   <span className="text-fg-strong">{p.tx.counterparty || '(bez kontrahenta)'}</span>
                   <span className="text-muted">
                     {' '}
@@ -520,20 +523,23 @@ function MatchesPanel() {
                   <JoinedCategory category={categoryOfJoined(p, choices, themeOf)} />
                   <span className="text-dim"> ⟷ bank {fullDay(p.row.date)}: {p.row.counterparty || p.row.description}</span>
                   {p.loose && (
-                    <span className="ml-1 text-warn" data-testid="import-merge-loose">
+                    <span className="text-warn" data-testid="import-merge-loose">
+                      {' '}
                       możliwy duplikat – {p.loose === 'name' ? 'inna nazwa' : `wpis ${plnText(p.tx.amount)} zł`}
                       {p.ask ? ' · zaznacz, jeśli to ta sama operacja' : ''}
                     </span>
                   )}
                   {p.fee && (
-                    <span className={cx('ml-1', p.ask ? 'text-warn' : 'text-dim')} data-testid="import-merge-fee" data-doubt={p.fee.doubt ?? undefined}>
+                    <span className={p.ask ? 'text-warn' : 'text-dim'} data-testid="import-merge-fee" data-doubt={p.fee.doubt ?? undefined}>
+                      {' '}
                       {p.fee.doubt
                         ? `możliwy duplikat – ${feeMatchText(p.fee)}: ${FEE_DOUBT_TEXT[p.fee.doubt]}${p.fee.doubt === 'amount' ? `, wpis ${plnText(p.tx.amount)} zł` : ''} · zaznacz, jeśli to ta sama operacja`
                         : `· ${feeMatchText(p.fee)}`}
                     </span>
                   )}
                   {!joins(p, choices) && (
-                    <span className="ml-1 text-dim" data-testid="import-merge-apart">
+                    <span className="text-dim" data-testid="import-merge-apart">
+                      {' '}
                       osobno – wejdzie jako: {decidedAs(p)}
                     </span>
                   )}
@@ -804,6 +810,7 @@ function NewMember({ g, choice }: { g: ImportGroup; choice: Choice }) {
  * another operation never renders it.
  */
 const ImportRowLine = memo(function ImportRowLine({ p, choice }: { p: NewRow; choice: Choice }) {
+  useAmountsSwitch()
   const mine = useImport((s) => s.choices.rows[p.key])
   const out = useImport((s) => !!s.choices.skip[p.key])
   const ticked = useImport((s) => !!s.selected.rows[p.key])
@@ -897,6 +904,7 @@ function skippedIn(skip: Record<string, boolean>, rows: ImportGroup['rows']): nu
 
 /** A group (brand, direction, proposal): its decision and ticks read by its key (W17) – rendered again only when they change. */
 const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: { g: ImportGroup; inherited: Choice; themeDecided: boolean; found: NewRow[] | 'all' | undefined }) {
+  useAmountsSwitch()
   const own = useImport((s) => s.choices.groups[g.group])
   const remember = useImport((s) => s.choices.remember[g.group] ?? false)
   // A member's money nobody answered about: its rest – 0: all of it repays their debt, nothing to ask (T996).
@@ -983,6 +991,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
 const BIG_THEME = 30
 
 const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: { t: ImportTheme; label: string; status: ThemeStatus; found: Map<string, NewRow[] | 'all'>; searching: boolean }) {
+  useAmountsSwitch()
   const decided = useImport((s) => s.choices.themes[t.theme])
   const remember = useImport((s) => s.choices.rememberThemes[t.theme] ?? false)
   const accepted = useImport((s) => !!s.accepted.themes[t.theme])
