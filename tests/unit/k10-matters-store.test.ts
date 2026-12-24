@@ -71,7 +71,7 @@ const { CompactContext } = await import('../../src/renderer/components/ui')
 const { setAmountsHidden } = await import('../../src/renderer/components/fields')
 const { useMatters } = await import('../../src/renderer/features/inbox/state')
 const { matterButtons } = await import('../../src/renderer/features/inbox/matterActions')
-const { useDuplicatesKnown } = await import('../../src/renderer/features/import/DuplicatesPanel')
+const { mergeDuplicateGroup, useDuplicatesKnown } = await import('../../src/renderer/features/import/DuplicatesPanel')
 const { findDuplicates } = await import('@shared/import/duplicates')
 
 const TODAY = '2026-12-23'
@@ -464,6 +464,28 @@ describe('korekty, plan, raty, duplikaty, zwroty', () => {
     expect(await click(m, 'Ta sama, scal')).toBe(false)
     expect([txOf(hand.id)?.categoryId, txOf(bank.id)?.categoryId]).toEqual([defaultCategoryId(2, 1), defaultCategoryId(1, 1)])
     await vi.waitFor(() => expect(labels(row('duplicates'))[0]).toEqual(['Sprawdź', 'Dwie różne']))
+  })
+
+  it('wątpliwy duplikat (panel go nie zaznacza): „Sprawdź” zamiast „Ta sama, scal”, a scalenie wprost odmawia ze słowem', async () => {
+    const rent = fee('Czynsz', 1450, 5)
+    const bank = (key: string, counterparty: string) => ({ key, source: 'lista', importedAt: '2026-12-22T10:00:00.000Z', counterparty, title: counterparty }) as never
+    // The same amount under another name two days apart; the fee's payment typed by hand and one of the bank's two weeks before it.
+    const doubtful: Array<[string, Transaction[]]> = [
+      ['Prezent', [op('2026-12-16', -156.7, { counterparty: 'Prezent' }), op('2026-12-18', -156.7, { counterparty: 'ALLEGRO', bank: bank('all-1812', 'ALLEGRO') })]],
+      ['Czynsz', [op('2026-12-21', -1450, { counterparty: 'Czynsz', containerId: rent.id }), op('2026-12-07', -1450, { counterparty: 'JAN KOWALSKI', bank: bank('jan-0712', 'JAN KOWALSKI') })]]
+    ]
+    for (const [name, pair] of doubtful) {
+      open({ containers: [rent], transactions: [...paid(rent, '2026-11'), ...pair] })
+      const groups = findDuplicates(records('transactions'), [], {}, undefined, { containers: [rent], start: START })
+      expect(groups.map((g) => [g.ask, g.conflict, g.accountUnsure]), name).toEqual([[true, false, undefined]])
+      useDuplicatesKnown.setState({ groups, dir: data.useData.getState().status!.dataDir })
+      const m = row('duplicates')
+      expect([m.name, labels(m)]).toEqual([`Możliwy duplikat: ${name}`, [['Sprawdź', 'Dwie różne'], []]])
+      const before = money()
+      expect(await mergeDuplicateGroup(m.ref!)).toBe(false)
+      expect(money()).toBe(before)
+      expect(said()).toBe('Nie ma pewności, że to ta sama operacja – nic nie scalono. Porównaj je przyciskiem „Sprawdź”.')
+    }
   })
 
   it('folder tylko do odczytu: żaden przycisk nic nie zapisuje', () => {
