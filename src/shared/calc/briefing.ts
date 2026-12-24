@@ -131,8 +131,10 @@ export function alarmText(a: Alarm, label: (id: string) => string = () => '', zl
 }
 
 /** An alarm in the list's short words. */
-function alarmWords(a: Alarm, label: (id: string) => string): MatterWords {
+function alarmWords(a: Alarm, label: (id: string) => string, zl: (grosze: number) => string): MatterWords {
   const row = (name: string, detail: string): MatterWords => ({ name: name.replace('  ', ' ').trim(), amount: a.amount, detail })
+  // By how much: said in the sentence – an amount beside „ponad limit” would read as the limit.
+  const by = (name: string, detail = ''): MatterWords => ({ ...row(`${name} o ${zl(a.amount)}`, detail), amount: null })
   const of = a.ref ? label(a.ref) : ''
   switch (a.kind) {
     case 'salary-from-hull':
@@ -148,17 +150,17 @@ function alarmWords(a: Alarm, label: (id: string) => string): MatterWords {
     case 'deficit':
       return row('Deficyt', 'bufor płynności poniżej zera')
     case 'shields-below-min':
-      return row('Bufor płynności poniżej minimum', 'tyle brakuje do minimum')
+      return by('Bufor płynności poniżej minimum')
     case 'correction':
       return row('Korekta salda', `${dm(a.date)}, do wyjaśnienia`)
     case 'daily-over':
-      return row('Przydział dnia przekroczony', 'o tyle wydano dziś za dużo')
+      return by('Przydział dnia przekroczony')
     case 'envelope-over':
-      return row(`Koperta ${of} ponad limit`, 'w tym miesiącu')
+      return by(`Koperta ${of} ponad limit`)
     case 'cargo-over':
       return row('Stałe koszty ponad limitem', 'razem na miesiąc')
     case 'salary-above-income':
-      return row('Pensja wyższa niż średni przychód', 'o tyle, bufor płynności będzie się kurczyć')
+      return by('Pensja wyższa niż średni przychód', 'bufor płynności będzie się kurczyć')
   }
 }
 
@@ -478,7 +480,7 @@ export function briefing(o: BriefingInput): BriefingItem[] {
     // The shields under their minimum are a serious violation of the game (DW sp. 3): red, as the game counts it.
     const level = a.kind === 'shields-below-min' ? 'red' : a.level
     const ref = a.ref ?? a.txId
-    items.push({ level, kind: 'alarm', alarm: a.kind, key: `alarm:${key}:${f.month}`, text: alarmText(a, o.label, zl), ...alarmWords(a, o.label), ...(ref ? { ref } : {}) })
+    items.push({ level, kind: 'alarm', alarm: a.kind, key: `alarm:${key}:${f.month}`, text: alarmText(a, o.label, zl), ...alarmWords(a, o.label, zl), ...(ref ? { ref } : {}) })
   }
   // The firewall switched off (AP-17, DW.12): a top-up of XTB today is not checked – said so, once per operation (a
   // return of the pool „Podatek” is the reserve's money: never the firewall's – with the reserve empty too, `tax`).

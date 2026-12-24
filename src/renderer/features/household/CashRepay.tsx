@@ -115,7 +115,7 @@ export function CashRepay({
     <div className={cx('flex flex-wrap', fill && !compact ? 'gap-1.5' : 'gap-2', (compact || fill) && 'w-full')}>
       <button
         type="button"
-        className={cx('btn justify-center border-accent font-semibold text-accent', fill ? 'flex-auto px-2' : compact && 'flex-1')}
+        className={cx('btn justify-center border-accent font-semibold text-accent', fill ? 'h-auto min-h-8 flex-auto px-2 py-1 leading-5 whitespace-normal' : compact && 'flex-1')}
         onClick={(e) => once(e, () => repayDebtInCash(memberId, debt.amount) != null)}
         aria-label={`${whole}: ${name}`}
         title="Wpływ na konto gotówki, od razu połączony z zakupami tej osoby"

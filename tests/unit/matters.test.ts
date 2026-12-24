@@ -414,7 +414,7 @@ describe('Każda sprawa raz: ostrzeżenie i pytanie o to samo', () => {
     const [dom, auto] = [PLANNED[0]!, PLANNED[1]!]
     const { m, o } = listOf({ envelopes: { [DAILY[0]!]: 3100, [dom]: 250, [auto]: 400 }, transactions: [op('2026-12-10', -380, { categoryId: dom })], anomalies: [] })
     const [row] = m.rows
-    expect(row).toMatchObject({ kind: 'alarm', alarm: 'envelope-over', group: 'warn', amount: zl(130), cover: { to: dom, from: auto, amount: zl(130), fromName: o.label(auto) } })
+    expect(row).toMatchObject({ kind: 'alarm', alarm: 'envelope-over', group: 'warn', name: `Koperta ${o.label(dom)} ponad limit o 130,00 zł`, amount: null, cover: { to: dom, from: auto, amount: zl(130), fromName: o.label(auto) } })
     expect(row!.detail).toMatch(/^Na dziś bez zmian: /)
     expect(m.count).toBe(0)
   })

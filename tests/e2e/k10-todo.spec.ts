@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { launch } from './app'
 import { records } from './files'
-import { CAR, DAY, december, FOOD, FOUND, HOME, INFLOW, MBANK, PAYOUT, payoutFile, POWER, RENT, spent, TEL, TRIP, type World } from './k10-fixture'
+import { CAR, DAY, dearer, december, FILMS, FOOD, FOUND, HOME, INFLOW, MBANK, PAYOUT, payoutFile, POWER, RENT, spent, TATA, TEL, TRIP, type World } from './k10-fixture'
 import { seedFolder, zl } from './seed'
 
 /**
@@ -192,8 +192,7 @@ test('Wpływ z XTB z pewną parą: kwoty i „Podziel” w wierszu; przekroczona
     const over = row(page, 'briefing-item', 'alarm', 'ponad limit')
     await expect(over).toHaveAttribute('data-group', 'warn')
     await expect(over).toHaveAttribute('data-level', 'red')
-    await expect(over).toContainText(/Koperta Dom[^\n]*ponad limit/)
-    await expect(over).toContainText(/Na dziś bez zmian: \d+,\d\d\szł/)
+    await expect(over.getByTestId('briefing-lead')).toHaveText(/^Koperta Dom[^\d]* ponad limit o 130,00\szłNa dziś bez zmian: \d+,\d\d\szł$/)
     const plans = async () => (await records(dataDir, 'months')).find((m) => m.month === '2026-12')?.covers ?? (await records(dataDir, 'months')).find((m) => m.month === '2026-12')?.envelopes ?? null
     expect(await plans()).toBeNull()
     await over.getByTestId('briefing-cover').click()
@@ -235,6 +234,42 @@ test('Folder tylko do odczytu: lista ta sama, przyciski zapisu wyłączone z pow
     await page.getByRole('menuitem', { name: 'Pokaż w Stałych kosztach' }).click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     expect(contentOf(dataDir)).toEqual(before)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('Najmniejsze okno (1024 px): przyciski i pola kwot mieszczą się w wąskiej karcie na Pulpicie', async () => {
+  // The longest words and the amounts typed in place, all among the card's eight rows: no overdue fee, no inflow from XTB.
+  const world = december({ ...dearer(), transactions: [...dearer()!.transactions!, spent('2026-11-20', 12_480, 'Biuro podróży', HOME, { refundable: true, memberId: TATA })] })
+  const { containers, transactions } = world.records!
+  const { app, page, errors } = await open({ ...world, records: { ...world.records, containers: containers!.filter((c) => c.id === FILMS), transactions: transactions!.filter((t) => t.id !== INFLOW) } })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1024, 700))
+    await expect.poll(() => page.evaluate('window.innerWidth')).toBe(1024)
+    const card = page.getByTestId('bridge-briefing')
+    await expect(row(page, 'briefing-item', 'cargo').getByTestId('briefing-price')).toHaveText(/^Zaktualizuj do 1\s189,00 zł$/)
+    await expect(row(page, 'briefing-item', 'refunds').getByTestId('briefing-refund-cash')).toHaveText(/^Oddał\(a\) 12\s960,00 zł gotówką$/)
+    /** Controls out of the card, words out of their button. */
+    const misfits = () =>
+      card.evaluate((el) => {
+        const edge = el.getBoundingClientRect()
+        return [...el.querySelectorAll('button, input')].flatMap((b) => {
+          const box = b.getBoundingClientRect()
+          const words = el.ownerDocument.createRange()
+          words.selectNodeContents(b)
+          const text = words.getBoundingClientRect()
+          const out = box.left < edge.left || box.right > edge.right || (text.width > 0 && (text.left < box.left || text.right > box.right || text.top < box.top || text.bottom > box.bottom))
+          return out ? [`${b.textContent || b.getAttribute('data-testid')}: ${Math.round(box.left - edge.left)}–${Math.round(box.right - edge.left)} z ${Math.round(edge.width)}`] : []
+        })
+      })
+    expect(await misfits()).toEqual([])
+    for (const [other, amount] of [['Inna kwota: mBank', 'bridge-balance-amount'], ['Inna kwota: Tata', 'briefing-refund-amount']] as const) {
+      await card.getByRole('button', { name: other }).click()
+      await expect(card.getByTestId(amount).first()).toBeFocused()
+      expect(await misfits()).toEqual([])
+    }
     expect(errors).toEqual([])
   } finally {
     await app.close()

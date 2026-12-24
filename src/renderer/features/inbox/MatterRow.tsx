@@ -197,6 +197,9 @@ function Frame({ m, place, prefix, onOpen, under = false, children }: RowProps &
   )
 }
 
+/** No narrower than its words: the buttons share a line while each fits, else go to the next one (the phone's 44 px rule would let them shrink). */
+const FITS = { minWidth: 'fit-content' }
+
 /** The buttons of a row and its „…”. In a narrow place they share its width; „…” never goes to the next line alone. */
 function Answers({ shown, more, name, prefix, ui, wide }: { shown: MatterButton[]; more: MatterButton[]; name: string; prefix: string; ui: MatterUi; wide: boolean }) {
   const locked = useLockedReason()
@@ -209,7 +212,8 @@ function Answers({ shown, more, name, prefix, ui, wide }: { shown: MatterButton[
     <button
       key={b.id}
       type="button"
-      className={cx('btn justify-center', !wide && 'flex-1 px-2', b.main && 'border-accent font-semibold text-accent')}
+      className={cx('btn justify-center', !wide && 'h-auto min-h-8 flex-1 px-2 py-1 leading-5 whitespace-normal', b.main && 'border-accent font-semibold text-accent')}
+      style={wide ? undefined : FITS}
       disabled={off(b)}
       title={off(b) ? locked! : b.hint}
       aria-label={`${b.label}: ${name}`}
@@ -242,7 +246,7 @@ function Answers({ shown, more, name, prefix, ui, wide }: { shown: MatterButton[
     <>
       {shown.slice(0, -1).map(button)}
       {/* „…” with its gap, and what the first button has around its text (18 px): the two buttons are equally wide. */}
-      <span className={cx('flex', compact ? 'flex-[1_1_70px] gap-2' : 'flex-[1_1_56px] gap-1.5')}>
+      <span className={cx('flex min-w-fit', compact ? 'flex-[1_1_70px] gap-2' : 'flex-[1_1_56px] gap-1.5')}>
         {button(shown.at(-1)!)}
         {menu}
       </span>

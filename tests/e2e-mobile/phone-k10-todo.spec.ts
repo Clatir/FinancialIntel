@@ -3,7 +3,7 @@
 // debt was missing, like „Zapłacone poza budżetem” of a fee (`phone-id.spec.ts`). The clock is fixed at the mock-ups' day.
 import type { Page } from '@playwright/test'
 import { CASH_ACCOUNT_ID } from '../../src/shared/schema/budget'
-import { DAY, december, IKEA, INFLOW, PAYOUT, payoutFile, RENT, TATA, TEL } from '../e2e/k10-fixture'
+import { DAY, dearer, december, IKEA, INFLOW, PAYOUT, payoutFile, RENT, TATA, TEL, type World } from '../e2e/k10-fixture'
 import { ICTJ_FOLDER } from '../mobile/ictjFixture'
 import { expect, test } from './page-errors'
 import { seedDrive, startPhoneServer, zl, type PhoneServer } from './server'
@@ -12,9 +12,8 @@ const FOLDER = 'FinancialIntel'
 
 let srv: PhoneServer
 
-test.beforeEach(async ({ page }) => {
-  srv = await startPhoneServer()
-  seedDrive(srv.drive, FOLDER, december())
+async function open(page: Page, world: World, matters: number): Promise<void> {
+  seedDrive(srv.drive, FOLDER, world)
   for (const [rel, content] of Object.entries(payoutFile())) srv.drive.put(`${ICTJ_FOLDER}/${rel}`, content)
   srv.drive.guard(ICTJ_FOLDER)
   await page.clock.install({ time: new Date(`${DAY}T10:00:00+01:00`) })
@@ -27,8 +26,12 @@ test.beforeEach(async ({ page }) => {
   await page.getByTestId('phone-folder-connect').click()
   await expect(page.getByTestId('page-bridge')).toBeVisible()
   // ICTTJ's folder is found after the first sync: the inflow from XTB becomes a matter of this phone.
-  await expect(page.getByTestId('bridge-briefing')).toContainText('Do zrobienia (10)', { timeout: 20_000 })
+  await expect(page.getByTestId('bridge-briefing')).toContainText(`Do zrobienia (${matters})`, { timeout: 20_000 })
   await settled(page)
+}
+
+test.beforeEach(async () => {
+  srv = await startPhoneServer()
 })
 
 test.afterEach(async () => {
@@ -54,19 +57,24 @@ async function openList(page: Page) {
   await expect(page.getByTestId('page-inbox')).toBeVisible()
 }
 
-/** What a finger would miss (a control under 44 pt), and what is wider than the phone. */
+/** What a finger would miss (a control under 44 pt), words outside their button, and what is wider than the phone. */
 async function misfits(page: Page, root: string): Promise<string[]> {
   return page.evaluate((sel) => {
     const el = document.querySelector<HTMLElement>(sel)!
     const small = [...el.querySelectorAll<HTMLElement>('button, input')].flatMap((b) => {
       const box = b.getBoundingClientRect()
-      return box.height < 43.5 || box.width < 43.5 || box.right > window.innerWidth + 1 ? [`${b.dataset.testid ?? b.innerText} ${Math.round(box.width)}x${Math.round(box.height)} do ${Math.round(box.right)}`] : []
+      const words = document.createRange()
+      words.selectNodeContents(b)
+      const text = words.getBoundingClientRect()
+      const out = text.width > 0 && (text.left < box.left || text.right > box.right || text.top < box.top || text.bottom > box.bottom)
+      return out || box.height < 43.5 || box.width < 43.5 || box.right > window.innerWidth + 1 ? [`${b.innerText || b.dataset.testid} ${Math.round(box.width)}x${Math.round(box.height)}, słowa ${Math.round(text.width)}x${Math.round(text.height)}`] : []
     })
     return document.documentElement.scrollWidth > window.innerWidth ? [...small, `szerokość ${document.documentElement.scrollWidth}`] : small
   }, root)
 }
 
 test('Pulpit telefonu: 5 pierwszych spraw z przyciskami i „Pokaż wszystkie (10)”; wpływ z XTB dzielony w wierszu, folder ICTTJ bez zmian', async ({ page }) => {
+  await open(page, december(), 10)
   const kinds = (item: string) => page.getByTestId(item).evaluateAll((els) => els.map((e) => e.getAttribute('data-kind')))
   expect(await kinds('briefing-item')).toEqual(['fees', 'fees', 'fees', 'fees', 'dock'])
   const phone = row(page, 'briefing-item', 'fees', 'Telefon')
@@ -96,6 +104,7 @@ test('Pulpit telefonu: 5 pierwszych spraw z przyciskami i „Pokaż wszystkie (1
 })
 
 test('Usterka: dług domownika na telefonie ma „Oddał(a) … gotówką”, a pod „…” „Rozlicz” i „Pokaż zakupy”', async ({ page }) => {
+  await open(page, december(), 10)
   await openList(page)
   const debt = row(page, 'inbox-item', 'refunds', 'Tata')
   await expect(debt).toContainText('do oddania, zakup z 21.11 (32 dni)')
@@ -124,6 +133,7 @@ test('Usterka: dług domownika na telefonie ma „Oddał(a) … gotówką”, a 
 })
 
 test('Podwójne dotknięcie „Zapłacone dziś” załatwia jedną sprawę: wiersz, który wszedł pod palec, zostaje', async ({ page }) => {
+  await open(page, december(), 10)
   await openList(page)
   const pay = row(page, 'inbox-item', 'fees', 'Telefon').getByTestId('inbox-pay')
   await pay.scrollIntoViewIfNeeded()
@@ -137,4 +147,17 @@ test('Podwójne dotknięcie „Zapłacone dziś” załatwia jedną sprawę: wie
   await row(page, 'inbox-item', 'fees', 'Czynsz').getByTestId('inbox-pay').tap()
   await expect(page.getByTestId('inbox-count')).toHaveText('8 spraw')
   await expect.poll(() => today().map((t) => t.containerId).sort(), { timeout: 20_000 }).toEqual([RENT, TEL, TEL].sort())
+})
+
+test('Najdłuższe słowa przycisków mieszczą się w nich – także przy „Rozmiar tekstu” 130 %', async ({ page }) => {
+  await open(page, december(dearer()), 11)
+  await openList(page)
+  await expect(row(page, 'inbox-item', 'cargo').getByTestId('inbox-price')).toHaveText(/^Zaktualizuj do 1\s189,00 zł$/)
+  await expect(row(page, 'inbox-item', 'alarm').getByTestId('inbox-cover')).toBeVisible()
+  expect(await misfits(page, '[data-testid="page-inbox"]')).toEqual([])
+  // 130 % is a layout narrower by as much (`textSize.ts`).
+  await page.setViewportSize({ width: 300, height: 650 })
+  expect(await misfits(page, '[data-testid="page-inbox"]')).toEqual([])
+  await page.getByTestId('phone-nav-bridge').tap()
+  expect(await misfits(page, '[data-testid="bridge-briefing"]')).toEqual([])
 })
