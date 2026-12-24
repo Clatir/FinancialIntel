@@ -3,7 +3,7 @@
  * brings it again as it was.
  */
 import { useMemo } from 'react'
-import { latestImport, redoneAs, redoRefusal, sameContent, settingsRedone, settingsUndone, undoPlan, type UndoPlan } from '@shared/import/batch'
+import { latestImport, payeesBack, redoneAs, redoRefusal, sameContent, settingsRedone, settingsUndone, undoPlan, type UndoPlan } from '@shared/import/batch'
 import type { Balance, ImportBatch, Transaction } from '@shared/schema'
 import { api, errorMessage } from '../../lib/api'
 import { countLabel } from '../../lib/format'
@@ -28,8 +28,16 @@ export function useLatestImport(): ImportBatch | null {
 export function undoPreview(batch: ImportBatch): UndoPlan {
   const s = useData.getState()
   const docked = new Set(listOf(s.records.dockings).map((d) => d.transactionId))
-  return undoPlan(batch, { tx: (id) => s.records.transactions[id]?.record, docked, rules: s.fi?.settings.import.rules ?? [], balance: (id) => s.records.balances[id] })
+  return undoPlan(batch, { tx: (id) => s.records.transactions[id]?.record, docked, rules: s.fi?.settings.import.rules ?? [], balance: (id) => s.records.balances[id], payee: payeeNow })
 }
+
+/** A fixed fee's payee now; undefined – no such fee, or one only read here (a newer version wrote it). */
+const payeeNow = (id: string): string | undefined => {
+  const e = useData.getState().records.containers[id]
+  return e && !e.readOnly ? e.record.counterparty : undefined
+}
+
+const setPayees = (list: UndoPlan['feePayees']): void => list.forEach((p) => updateRecord('containers', p.id, (c) => ({ ...c, counterparty: p.counterparty })))
 
 /** What taking an import back changed, as it was before (its „Cofnij”). */
 interface Undone {
@@ -99,6 +107,7 @@ export async function undoImport(batchId: string, force = false): Promise<boolea
     replaceRecords('transactions', plan.restore)
     addRecords('transactions', plan.readd)
     if (plan.confirmations.length) await deleteRecords('balances', plan.confirmations)
+    setPayees(plan.feePayees)
     updateSettings((f) => ({ ...f, settings: settingsUndone(f.settings, batch) }))
     const at = new Date().toISOString()
     // An import written before 1.15.8: the fingerprints of its operations not changed since, for its „Cofnij” (T415).
@@ -108,7 +117,8 @@ export async function undoImport(batchId: string, force = false): Promise<boolea
       `usunięte operacje: ${undone.deleted.length}`,
       ...(undone.restored.length ? [`wpisy sprzed importu: ${undone.restored.length}`] : []),
       ...(plan.readd.length ? [`odzyskane nierozliczone: ${plan.readd.length}`] : []),
-      ...(plan.rulesBack ? [`reguły cofnięte: ${plan.rulesBack}`] : [])
+      ...(plan.rulesBack ? [`reguły cofnięte: ${plan.rulesBack}`] : []),
+      ...(plan.feePayees.length ? [`stałe opłaty znów bez odbiorcy: ${plan.feePayees.length}`] : [])
     ]
     if (note) toast(`Import cofnięty – ${note}.`, 'error', 9000)
     else toast(`Import cofnięty: ${parts.join(', ')}.`, 'success', 10000, { label: 'Cofnij', run: () => void redoImport(undone) })
@@ -171,6 +181,7 @@ async function redoImport(u: Undone): Promise<void> {
         { reason: 'import' }
       )
     : null
+  setPayees(payeesBack(u.batch.feePayees, payeeNow, true))
   updateSettings((f) => ({ ...f, settings: settingsRedone(f.settings, u.batch) }))
   updateRecord('imports', u.batch.id, (b) => ({ ...b, undoneAt: null }))
   await flushSaves()

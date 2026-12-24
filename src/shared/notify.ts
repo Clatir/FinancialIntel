@@ -223,7 +223,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
     // A fixed fee overdue (F1): once per due, its own switch.
     if (i.kind === 'cargo' && p.cargo) out.push({ key: i.key, tag: 'cargo', title: 'Stała opłata niezapłacona', body: i.text })
     // A new file of mBank (F14): its click opens it in Import – the watching has its own switch.
-    if (i.kind === 'import' && i.key.startsWith('bankfile:')) out.push({ key: i.key, tag: 'import', title: 'Nowy plik z mBanku', body: i.text, target: `bankfile:${i.key.split(':')[1]}` })
+    if (i.kind === 'import' && i.key.startsWith('bankfile:')) out.push({ key: i.key, tag: 'import', title: 'Nowy plik z mBanku', body: i.note ? `${i.text} · ${i.note}` : i.text, target: `bankfile:${i.key.split(':')[1]}` })
     else if (i.kind === 'import' && p.importOverdue) out.push({ key: i.key, tag: 'import', title: 'Zaległy import z mBanku', body: i.text })
     // An overdue installment (once per installment), PIT-38 14 and 3 days before 30 April (D72).
     if (i.kind === 'loan' && p.loans) out.push({ key: i.key, tag: 'radar', title: 'Rata pożyczki po terminie', body: i.text })

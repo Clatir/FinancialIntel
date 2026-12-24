@@ -93,10 +93,9 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')).toHaveCount(0)
     await search.fill('')
 
-    // The bank's hints for whole themes – no decision of the user, not remembered (D68); then the sure ones in one click.
+    // The bank's hints for whole themes – no decision of the user, not remembered (D68). „Przyjmij pewne” is gone (W3).
     await page.getByTestId('import-accept-hints').click()
-    await page.getByTestId('import-accept-sure').click()
-    await expect(page.getByTestId('import-section-check')).toHaveCount(0)
+    await expect(page.getByTestId('import-accept-sure')).toHaveCount(0)
     await search.fill('allegro')
     await expect(group(page, 'Allegro').getByTestId('import-group-category')).toHaveValue('01KDEFCAT00000000000000800')
     await expect(page.locator('[data-testid="import-theme"]').filter({ has: group(page, 'Allegro') }).getByTestId('import-theme-remember')).not.toBeChecked()
@@ -135,9 +134,10 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await expect(bar.getByTestId('import-run')).toHaveText(/^Importuj \(\d+\)$/)
     const undecided = Number(await bar.getAttribute('data-undecided'))
     expect(undecided).toBeGreaterThan(0)
-    await expect(bar.getByTestId('import-bar-undecided')).toContainText(`bez decyzji: ${undecided}`)
-    await expect(bar.getByTestId('import-bar-warning')).toContainText('bez kategorii')
+    await expect(bar.getByTestId('import-bar-undecided')).toContainText('Sklepy bez decyzji wejdą bez kategorii')
+    await expect(bar.getByTestId('import-bar-undecided')).toContainText(`(${undecided} `)
     await bar.getByTestId('import-bar-show').click()
+    await expect(page.getByTestId('import-todo-item').first()).toBeVisible()
     await expect(page.getByTestId('import-section-todo')).toBeVisible()
 
     await page.getByTestId('import-run').click()
@@ -159,9 +159,9 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     expect(ops.filter((t) => t.kind === 'trading')).toHaveLength(26)
     const fi = JSON.parse(await fs.readFile(join(dataDir, 'fi.json'), 'utf8'))
     const matches = fi.settings.import.rules.map((r: { match: string }) => r.match)
-    // The user's decisions and the accepted chains are rules (by brand); the bank's hints are not.
-    expect(matches).toEqual(expect.arrayContaining(['bolt', 'tomaszxxx', 'lidl', 'biedronka', 'automat']))
-    expect(matches).not.toContain('allegro')
+    // The user's decisions are rules (by brand); the bank's hints and the chains recognized without a decision are not.
+    expect(matches).toEqual(expect.arrayContaining(['bolt', 'tomaszxxx', 'automat']))
+    for (const name of ['allegro', 'lidl', 'biedronka']) expect(matches).not.toContain(name)
     expect(fi.settings.import.rules.find((r: { match: string }) => r.match === 'automat')).toMatchObject({ mode: 'keyword', direction: 'out', categoryId: '01KDEFCAT00000000000000103' })
     expect(fi.settings.import.rules.find((r: { match: string; mode: string }) => r.match === 'chess' && r.mode === 'keyword')).toMatchObject({ direction: 'out', categoryId: '01KDEFCAT00000000000000602' })
     expect(fi.settings.import.ownNames).toEqual(['JAN KAPITAN'])
@@ -248,9 +248,10 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-import').click()
     await expect(page.getByTestId('own-name')).toHaveText([/JAN KAPITAN/])
-    // The rules of brands (the user's keyword apart); one deleted.
+    // The rules of brands (the user's keyword apart): Bolt, Tomasz, KOLEO – what the user decided (W3: the chains recognized
+    // without a decision teach nothing); one deleted.
     const ruleCount = await page.getByTestId('import-rule').count()
-    expect(ruleCount).toBeGreaterThan(5)
+    expect(ruleCount).toBe(3)
     await expect(page.getByTestId('keyword-rule')).toHaveText([/chess/, /automat/])
     await page.getByTestId('import-rule').first().getByTestId('import-rule-delete').click()
     await expect(page.getByTestId('import-rule')).toHaveCount(ruleCount - 1)

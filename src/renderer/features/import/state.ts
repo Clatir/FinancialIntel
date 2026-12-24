@@ -32,28 +32,31 @@ import {
   type SharesSpread
 } from '@shared/import/reconcile'
 import { balanceOf, type HouseholdLedger } from '@shared/calc/household'
+import { categoryIndex } from '@shared/calc/operations'
 import { budgetStartOf } from '@shared/calc/fleet'
 import type { LoanState } from '@shared/calc/loans'
 import { returnedKey } from '@shared/import/deleted'
 import { warsawNow } from '@shared/calc/dates'
 import { linkRepayments } from '@shared/calc/repayments'
 import { duplicateKey } from '@shared/import/duplicates'
+import { feeLinks, payeeAsks, payeesLearned, type FeeLink, type PayeeAsk } from '@shared/import/feePayee'
 import { IMPORT_MAX_BYTES } from '@shared/import/text'
 import { shareComplete } from '@shared/calc/share'
 import { deepEqual } from '@shared/merge'
 import { batchesToDrop, importBatch, type BatchFacts } from '@shared/import/batch'
-import { accountNumberOf } from '@shared/import/mbank'
+import { accountMismatch, accountNumberOf } from '@shared/import/mbank'
 import { memberRests } from '@shared/import/rests'
 import { statementCheck, statementOf, waitingOf, type Statement } from '@shared/import/statement'
 import { countLabel } from '../../lib/format'
 import { openingOf } from '@shared/calc/balances'
 import { balanceSchema, HOUSE_MEMBER_ID, MBANK_ACCOUNT_ID, SCHEMA_VERSION, type Balance, type CsvMapping, type HouseholdMember, type ImportBatchSettings, type ImportSettings, type Share, type Transaction } from '@shared/schema'
 import { api, errorMessage } from '../../lib/api'
-import { addRecord, addRecords, deleteRecords, flushSaves, holdFolder, listOf, replaceRecords, saveFirst, SWITCHING_MESSAGE, unsavedNote, updateSettings, useData } from '../../store/data'
+import { addRecord, addRecords, deleteRecords, flushSaves, holdFolder, listOf, replaceRecords, saveFirst, SWITCHING_MESSAGE, unsavedNote, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast } from '../../store/ui'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { bulkKeeps, choiceFor, fits, linesKey, type Option } from './options'
 import { rememberInflows } from '../household/actions'
+import { previewCounts } from './counts'
 import { checkedWithImport, importsMark, readDeletedBank } from './returned'
 import { AnalysisCancelled, analyzeFile, cancelAnalysis, hasWorker, replanInWorker, type AnalyzedVia } from './analysis'
 
@@ -148,8 +151,8 @@ interface ImportSession {
   lastDecided: string | null
   noProposal: Record<string, true>
   /**
-   * Themes – and, after a re-plan, groups – decided by accepting what was offered („Przyjmij pewne”, the bank's hint):
-   * a new proposal (a keyword added) wins over them on a re-plan; the user's own choice does not change.
+   * Themes – and, after a re-plan, groups – decided by accepting what was offered (the bank's hint): a new proposal (a
+   * keyword added) wins over them on a re-plan; the user's own choice does not change.
    */
   accepted: { themes: Record<string, true>; groups: Record<string, true> }
   busy: boolean
@@ -160,11 +163,13 @@ interface ImportSession {
    * changed, another file) asks again at the next „Importuj”.
    */
   reimportAsk: { doubt: ReimportDoubt; plan: ImportPlan } | null
+  /** „Szczegóły pliku” open (W3, D167): by itself when the file needs a look at all of it (`fullReason`), else by the user. */
+  details: boolean
 }
 
 const noSelection = (): ImportSession['selected'] => ({ groups: {}, rows: {} })
 
-const emptyChoices = (): ImportChoices => ({ themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {}, removeCopies: {}, implicit: {} })
+const emptyChoices = (): ImportChoices => ({ themes: {}, rememberThemes: {}, groups: {}, rows: {}, remember: {}, noMerge: {}, removeVanished: {}, restoreDeleted: {}, skip: {}, moveHere: {}, removeCopies: {}, implicit: {}, fees: {} })
 
 export const useImport = create<ImportSession>(() => ({
   fileName: null,
@@ -192,7 +197,8 @@ export const useImport = create<ImportSession>(() => ({
   accepted: { themes: {}, groups: {} },
   busy: false,
   done: null,
-  reimportAsk: null
+  reimportAsk: null,
+  details: false
 }))
 
 /** What a plan reads (as the store keeps it – compared by reference). */
@@ -395,6 +401,7 @@ export async function rereadDeletedBank(): Promise<void> {
   if (now.file !== st.file || now.busy || (useData.getState().status?.dataDir ?? null) !== dir) return
   useImport.setState(deleted)
   replanImport()
+  openDetailsIfNeeded()
   if (deleted.deletedUnread) toast(`Nadal nie udało się odczytać historii usuniętych operacji (${deleted.deletedUnread}).`, 'error', 7000)
   else toast('Historia usuniętych operacji odczytana – podgląd ją uwzględnia.', 'success', 5000)
 }
@@ -402,7 +409,7 @@ export async function rereadDeletedBank(): Promise<void> {
 /** What of a session the user decided (N12): never thrown away without „Cofnij”. */
 function hasDecisions(s: ImportSession): boolean {
   const c = s.choices
-  return [c.themes, c.groups, c.rows, c.skip, c.noMerge, c.removeVanished, c.restoreDeleted, c.moveHere, c.removeCopies ?? {}].some((m) => Object.keys(m).length > 0)
+  return [c.themes, c.groups, c.rows, c.skip, c.noMerge, c.removeVanished, c.restoreDeleted, c.moveHere, c.removeCopies ?? {}, c.fees ?? {}].some((m) => Object.keys(m).length > 0)
 }
 
 /** The open file and its decisions, as they are (N12: „Cofnij” brings them back). */
@@ -438,6 +445,7 @@ function snapshot(s: ImportSession): Snapshot {
 function restore(snap: Snapshot): void {
   useImport.setState({ ...snap, error: null, errorName: null, done: null })
   replanImport()
+  useImport.setState({ details: fullReason() != null })
 }
 
 /** The load of a file running (AP-35): a later one – another file, „Zamknij plik”, another folder – wins over it. */
@@ -548,6 +556,7 @@ async function openFile(name: string, ref: string | null, from: FileFrom, chosen
       noProposal: {},
       done: null
     })
+    useImport.setState({ details: fullReason() != null })
     // Another file over decisions not imported yet (N12): one click back to them.
     if (prev) toast(`Otwarto „${name}” – decyzje pliku „${prev.fileName}” nie zostały zaimportowane.`, 'info', 10000, { label: 'Cofnij', run: () => restore(prev) })
     // What changed while the file was analyzed (a save here, a change from another computer – B38): planned again.
@@ -732,6 +741,44 @@ export function setImportAccount(accountId: string): void {
     },
     selected: { groups: useImport.getState().selected.groups, rows: {} }
   })
+  openDetailsIfNeeded()
+}
+
+/** From this many operations to save a file is big (W3): grouped in themes and brands at once, not a short list. */
+export const BIG_IMPORT = 150
+
+/**
+ * Why a file is shown with all its details at once, as before the short list (W3, D167) – null: the short list is enough.
+ * The deleted ones unknown (T674), a file of another account (F4), rows in the budget already (the file read
+ * again, or under other keys – I1-3), rows not read, the account's first file, a very big one.
+ */
+export type FullReason = 'deleted' | 'account' | 'again' | 'skipped' | 'first' | 'big'
+export function fullReason(): FullReason | null {
+  const { plan, file, accountId, choices, deletedUnread } = useImport.getState()
+  const { fi, records } = useData.getState()
+  if (!plan || !file || !fi) return null
+  if (deletedUnread != null) return 'deleted'
+  if (accountMismatch(file.account, accountId, fi.settings.import.accountNumbers)) return 'account'
+  const transactions = listOf(records.transactions)
+  const counts = previewCounts(plan, choices)
+  if ((counts.nothing && counts.known > 0) || readBefore(plan, counts.known) || reimportSuspicion(plan, transactions, choices)) return 'again'
+  if (file.skipped.length) return 'skipped'
+  if (!fi.settings.import.lastImport[accountId] && !transactions.some((t) => t.bank && t.accountId === accountId)) return 'first'
+  return counts.total > BIG_IMPORT ? 'big' : null
+}
+
+/** A file read a second time: its days are all within one earlier import's, most of its rows known already. */
+function readBefore(plan: ImportPlan, known: number): boolean {
+  const { period } = plan
+  if (!period || known * 2 <= plan.rows.length) return false
+  return listOf(useData.getState().records.imports).some((b) => !b.undoneAt && b.accountId === plan.accountId && !!b.period && b.period.from <= period.from && period.to <= b.period.to)
+}
+
+export const setDetails = (details: boolean): void => useImport.setState({ details })
+
+/** A reason come meanwhile (another account chosen, the deleted ones not read) opens the details; none ever closes them. */
+function openDetailsIfNeeded(): void {
+  if (!useImport.getState().details && fullReason()) setDetails(true)
 }
 
 /**
@@ -885,10 +932,13 @@ export function replanImport(planned?: ImportPlan, inputs?: PlanInputs): void {
   const stillWeak = Object.fromEntries([...weak].filter((g) => keys.has(g)).map((g) => [g, true as const]))
   const keptOf = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([t]) => kept.has(t)))
   const { lastDecided } = useImport.getState()
+  // A question about a fee's payee gone with the change (the fee has one now) takes its answer along.
+  const asked = new Set(payeeAsksOf(plan).map((a) => a.id))
   useImport.setState({
     plan,
     choices: {
       ...choices,
+      fees: Object.fromEntries(Object.entries(choices.fees ?? {}).filter(([id]) => asked.has(id))),
       themes: keptOf(choices.themes),
       rememberThemes: keptOf(choices.rememberThemes),
       rememberThemesBeforeLoan: keptOf(choices.rememberThemesBeforeLoan ?? {}),
@@ -905,9 +955,45 @@ export function replanImport(planned?: ImportPlan, inputs?: PlanInputs): void {
   })
 }
 
+const NO_ASKS: readonly PayeeAsk[] = []
+const NO_LINKS: ReadonlyMap<string, FeeLink> = new Map()
+let asksMemo: { of: readonly unknown[]; asks: readonly PayeeAsk[] } | null = null
+
 /**
- * „Przenieś plik do Kosza” (F14): the file just imported – it holds the account's number and operations – moved to the
- * Recycle Bin (it may be taken back from there).
+ * The fixed fees without a payee the open file may tell (A4, D167 – `payeeAsks`): once per plan and what it is asked of.
+ * A fee a newer version wrote is read only here – never asked about.
+ */
+export function payeeAsksOf(plan: ImportPlan | null): readonly PayeeAsk[] {
+  const s = useData.getState()
+  if (!plan || !s.fi) return NO_ASKS
+  const { notDuplicates } = s.fi.settings.import
+  const today = warsawNow().date
+  const of = [plan, s.records.containers, s.records.transactions, s.records.balances, s.fi.settings.budget, notDuplicates, today]
+  if (asksMemo?.of.every((x, i) => x === of[i])) return asksMemo.asks
+  const locked = lockedOf(s.records.containers)
+  const containers = listOf(s.records.containers).filter((c) => !locked.has(c.id))
+  const asks = payeeAsks({ plan, fees: { containers, start: budgetStartIn(s) }, transactions: listOf(s.records.transactions), today, refused: (id) => id in notDuplicates })
+  asksMemo = { of, asks }
+  return asks
+}
+
+/** The questions about the fees' payees of the open file. */
+export function usePayeeAsks(): readonly PayeeAsk[] {
+  useData((s) => s.records.containers)
+  useData((s) => s.fi?.settings.import.notDuplicates)
+  return payeeAsksOf(useImport((s) => s.plan))
+}
+
+/** The rows said to be a fixed fee's payment: the fee and its category (`feeLinks`). */
+export function feeLinksOf(plan: ImportPlan | null, choices: ImportChoices): ReadonlyMap<string, FeeLink> {
+  if (!Object.values(choices.fees ?? {}).includes(true)) return NO_LINKS
+  const { fi, records } = useData.getState()
+  return feeLinks(payeeAsksOf(plan), choices, { containers: listOf(records.containers) }, categoryIndex(fi?.settings.categories ?? []))
+}
+
+/**
+ * „Przenieś plik do Kosza” (F14, D5 of D167): the file just imported – it holds the account's number and operations –
+ * moved to the system's Recycle Bin at once (it may be taken back from there).
  */
 export async function trashImportFile(): Promise<void> {
   const { fileRef, fileName } = useImport.getState()
@@ -915,7 +1001,7 @@ export async function trashImportFile(): Promise<void> {
   try {
     const ok = await api.trashBankFile(fileRef)
     if (ok) useImport.setState({ fileRef: null })
-    toast(ok ? `„${fileName}” przeniesiony do Kosza.` : `Nie ma już pliku „${fileName}” – nic nie przeniesiono.`, ok ? 'success' : 'info', 5000)
+    toast(ok ? `„${fileName}” jest teraz w Koszu systemu – stamtąd możesz go przywrócić.` : `Nie ma już pliku „${fileName}” – nic nie przeniesiono.`, ok ? 'success' : 'info', 5000)
   } catch (e) {
     toast(`Nie udało się przenieść „${fileName}” do Kosza: ${errorMessage(e)}`, 'error', 7000)
   }
@@ -1136,9 +1222,19 @@ export function chooseRow(key: string, choice: Choice | null): void {
 
 export const setRemember = (group: string, on: boolean) => patchChoices((c) => ({ ...c, remember: { ...c.remember, [group]: on } }))
 export const setRememberTheme = (theme: string, on: boolean) => patchChoices((c) => ({ ...c, rememberThemes: { ...c.rememberThemes, [theme]: on } }))
-export const setNoMerge = (key: string, on: boolean) => patchChoices((c) => ({ ...c, noMerge: { ...c.noMerge, [key]: on } }))
+/** A map with `key` set, or without it (null – nothing said). */
+function answered(map: Record<string, boolean>, key: string, on: boolean | null): Record<string, boolean> {
+  const out = { ...map }
+  if (on == null) delete out[key]
+  else out[key] = on
+  return out
+}
+
+export const setNoMerge = (key: string, on: boolean | null) => patchChoices((c) => ({ ...c, noMerge: answered(c.noMerge, key, on) }))
 export const setRemoveVanished = (id: string, on: boolean) => patchChoices((c) => ({ ...c, removeVanished: { ...c.removeVanished, [id]: on } }))
-export const setRestoreDeleted = (key: string, on: boolean) => patchChoices((c) => ({ ...c, restoreDeleted: { ...c.restoreDeleted, [key]: on } }))
+export const setRestoreDeleted = (key: string, on: boolean | null) => patchChoices((c) => ({ ...c, restoreDeleted: answered(c.restoreDeleted, key, on) }))
+/** „To stała opłata …?” answered (`PayeeAsk.id`): „Tak”, „Nie”, or asked again (null). */
+export const answerFee = (id: string, yes: boolean | null) => patchChoices((c) => ({ ...c, fees: answered(c.fees ?? {}, id, yes) }))
 /** All the rows left out to take after all at once (the phone's „To inna operacja – dodaj” of its list's rows, T819). */
 export const replaceRestoreDeleted = (keys: Record<string, boolean>) => patchChoices((c) => ({ ...c, restoreDeleted: keys }))
 export const setMoveHere = (key: string, on: boolean) => patchChoices((c) => ({ ...c, moveHere: { ...c.moveHere, [key]: on } }))
@@ -1268,7 +1364,7 @@ export function skipSelected(groups: readonly ImportGroup[], on: boolean): numbe
  */
 export type ThemeStatus = 'todo' | 'check' | 'done'
 
-function hasUnansweredAskSurplus(t: ImportTheme, c: ImportChoices): boolean {
+function hasUnansweredAskSurplus(t: Pick<ImportTheme, 'groups'>, c: ImportChoices): boolean {
   const plan = useImport.getState().plan
   const members = useData.getState().fi?.settings.household.members
   if (!plan || !members?.length) return false
@@ -1297,6 +1393,10 @@ function hasUnansweredAskSurplus(t: ImportTheme, c: ImportChoices): boolean {
     }
   return false
 }
+
+/** The groups with a rest of others' money („w tym za”) nobody answered about (D102): the answer is at their lines. */
+export const surplusAsked = (groups: readonly ImportGroup[], c: ImportChoices): ReadonlySet<string> =>
+  new Set(groups.filter((g) => g.direction === 'in' && hasUnansweredAskSurplus({ groups: [g] }, c)).map((g) => g.group))
 
 /** Does nobody answer yet what the rest of a group's money is (D80 b): of an „ask” member's, of a new member's (N85)? */
 const asksRest = (g: ImportGroup, c: ImportChoices): boolean => !!c.implicit?.[g.group] || (g.source === 'none' && g.proposed.household && !c.groups[g.group] && !c.themes[g.theme])
@@ -1342,34 +1442,6 @@ export function themeStatus(t: ImportTheme, c: ImportChoices): ThemeStatus {
   const open = t.groups.filter((g) => !c.groups[g.group] && g.source !== 'rule')
   if (!open.length) return 'done'
   return open.some((g) => g.source === 'none' && !rests.has(g.group)) ? 'todo' : 'check'
-}
-
-/**
- * Does „Przyjmij pewne” take a theme: recognized, still to check. Never an „ask” member's money though all of it repays
- * them (T996): accepted, it would be the user's „przychód” for the next rest.
- */
-export const acceptable = (t: ImportTheme, c: ImportChoices, status: ThemeStatus = themeStatus(t, c)): boolean => t.basis.kind === 'proposal' && status === 'check' && !t.groups.some((g) => asksRest(g, c))
-
-/**
- * „Przyjmij pewne” (D75): the recognized themes still to check – chains, keywords, the app's own recognition – as the
- * user's decision, remembered (rules of their brands: the next import shows them done). Returns how many.
- */
-export function acceptSure(themes: readonly ImportTheme[]): number {
-  const { choices, accepted } = useImport.getState()
-  // One state for all the themes (W32).
-  const next = { ...choices.themes }
-  const remember = { ...choices.rememberThemes }
-  const acceptedThemes = { ...accepted.themes }
-  let n = 0
-  for (const t of themes) {
-    if (t.basis.kind !== 'proposal' || !acceptable(t, choices)) continue
-    next[t.theme] = t.basis.choice
-    remember[t.theme] = true
-    acceptedThemes[t.theme] = true
-    n++
-  }
-  if (n) useImport.setState({ choices: { ...choices, themes: next, rememberThemes: remember }, accepted: { ...accepted, themes: acceptedThemes } })
-  return n
 }
 
 /** Themes of expenses the bank's category hints at, still without a decision. */
@@ -1703,18 +1775,21 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
     stay()
     // The plan once more against what there is now – the operations deleted meanwhile too (B38) – with the decisions
     // carried over; another one than shown is shown first and imported on the next click.
-    const shown = planSignature(useImport.getState().plan)
+    // The answers to the fees' questions too: one of a question gone is no longer there (`replanImport`).
+    const signature = () => `${planSignature(useImport.getState().plan)}#${Object.keys(useImport.getState().choices.fees ?? {}).join()}`
+    const shown = signature()
     const deleted = await deletedBankRows()
     stay()
     useImport.setState(deleted)
     replanImport()
+    openDetailsIfNeeded()
     // The deleted ones unknown (review I2-3, T674): never imported as if none were deleted – nothing written, what to do said.
     if (deleted.deletedUnread) throw new Error(deletedUnreadRefusal(deleted.deletedUnread))
     const cur = useImport.getState()
     const plan = cur.plan
     const s = useData.getState()
     if (!plan || !s.fi) throw new Error('Brak danych do importu.')
-    if (planSignature(plan) !== shown) throw new Error(st.deletedUnread ? deletedReadNow() : changedMeanwhile())
+    if (signature() !== shown) throw new Error(st.deletedUnread ? deletedReadNow() : changedMeanwhile())
     // More than half of the file's rows already in the budget under other keys (I1-3, D112 Q6, T666): a question before
     // anything is written – the backup, the records, the batch.
     const doubt = opts.anyway ? null : reimportSuspicion(plan, listOf(s.records.transactions), cur.choices)
@@ -1729,7 +1804,11 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
     // a loan's part never beyond its debt (D100).
     const fleet = fleetNow()
     const owed = sharesView(plan, cur.choices, fleet?.household ?? null, s.fi.settings.household.members, fleet?.loans)?.owed
-    const result = withRepayments(buildImport(plan, cur.choices, { now, makeId: newId, rules: rulesBefore, accounts: s.fi.settings.accounts.map((a) => a.id), owed }))
+    const result = withRepayments(buildImport(plan, cur.choices, { now, makeId: newId, rules: rulesBefore, accounts: s.fi.settings.accounts.map((a) => a.id), owed, fees: feeLinksOf(plan, cur.choices) }))
+    // The fees said to be the file's payments (A4, D167): the payee of each – and the pairs said „Nie” to.
+    const asks = payeeAsksOf(plan)
+    const learnedPayees = payeesLearned(asks, cur.choices, result.create)
+    const refusals = asks.flatMap((a) => (cur.choices.fees?.[a.id] === false ? [a.id] : []))
     const txBefore = useData.getState().records.transactions
     // Nothing new (N13): no backup, no records – only the time of the import and what the file covers; the other
     // format's keys remembered only (AF-63) are nothing new either – written, but no backup and no import to take back.
@@ -1770,6 +1849,14 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
     // A row of an operation deleted in the other format brought back on purpose („importuj mimo to”, AF-1): never
     // reported as one that came back after its deletion.
     const restored = plan.rows.flatMap((p) => (p.status === 'deleted' && p.other && cur.choices.restoreDeleted[p.key] && createdKey.has(p.key) ? [returnedKey(createdKey.get(p.key)!)] : []))
+    // A payee known since (a change from elsewhere) stays; only what is written goes to the batch.
+    const feePayees = learnedPayees.flatMap((a) => {
+      const was = useData.getState().records.containers[a.containerId]?.record.counterparty
+      if (was == null || was.trim()) return []
+      if (updateRecord('containers', a.containerId, (c) => ({ ...c, counterparty: a.payee }))) return [{ id: a.containerId, before: was, after: a.payee }]
+      refused.push('odbiorcy stałej opłaty')
+      return []
+    })
     // The folder's imports until this one (T332): the check holds with it only when they are as checked.
     const imports = importsMark(useData.getState().fi)
     const settingsTaken = updateSettings((f) => ({
@@ -1793,7 +1880,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
                   .sort(([a], [b]) => a.localeCompare(b))
                   .slice(-100)
               ),
-          notDuplicates: apart.length + restored.length ? { ...f.settings.import.notDuplicates, ...Object.fromEntries([...apart, ...restored].map((k) => [k, now])) } : f.settings.import.notDuplicates
+          notDuplicates: apart.length + restored.length + refusals.length ? { ...f.settings.import.notDuplicates, ...Object.fromEntries([...apart, ...restored, ...refusals].map((k) => [k, now])) } : f.settings.import.notDuplicates
         }
       }
     }))
@@ -1823,7 +1910,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
     // Its batch even when the folder did not take the saves yet (they are retried): the stack of imports stays whole.
     const batchId =
       changes || confirmation
-        ? writeBatch({ at: now, accountId: acc, fileName: st.fileName ?? '', period: plan.period, counts: result.counts, created: result.create, updated, removed, rulesBefore, rulesAfter: result.rules, before, membersBefore, importAfter, membersAfter, ownName, confirmations: confirmation ? [confirmation.id] : [] })
+        ? writeBatch({ at: now, accountId: acc, fileName: st.fileName ?? '', period: plan.period, counts: result.counts, created: result.create, updated, removed, rulesBefore, rulesAfter: result.rules, before, membersBefore, importAfter, membersAfter, ownName, confirmations: confirmation ? [confirmation.id] : [], feePayees, feeRefusals: refusals })
         : null
     if ((changes || confirmation) && !batchId) refused.push('paczki „Cofnij import”')
     if (batchId) await flushSaves()

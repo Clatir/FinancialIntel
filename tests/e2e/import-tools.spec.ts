@@ -110,6 +110,7 @@ test('„Cofnij import” z „Cofnij”, ponowny import wczytuje wszystko; nume
     // A file of another account at the bank: said before the import.
     await openFile(app, page, withAccount(files, 'lista2.csv', '99 9999 8888 7777 6666 5555 4444'))
     await expect(page.getByTestId('import-account-warning')).toContainText('…6666')
+    await expect(page.getByTestId('import-details-toggle')).toHaveAttribute('aria-expanded', 'true')
     await page.getByTestId('import-close').click()
 
     // Ustawienia → Import z banku: the last imports, the one taken back marked.

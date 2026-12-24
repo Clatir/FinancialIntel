@@ -38,7 +38,8 @@ function UndoImportDialog({ batch, onClose }: { batch: ImportBatch; onClose: () 
   const dockings = useData((s) => s.records.dockings)
   const balances = useData((s) => s.records.balances)
   const rules = useData((s) => s.fi?.settings.import.rules)
-  const plan = useMemo(() => undoPreview(batch), [batch, txs, dockings, balances, rules])
+  const fees = useData((s) => s.records.containers)
+  const plan = useMemo(() => undoPreview(batch), [batch, txs, dockings, balances, rules, fees])
   const confirm = async () => {
     setBusy(true)
     const ok = await undoImport(batch.id)
@@ -96,6 +97,11 @@ function UndoImportDialog({ batch, onClose }: { batch: ImportBatch; onClose: () 
             </li>
           )}
           {plan.rulesKept > 0 && <li className="text-muted">reguły zmienione albo usunięte po imporcie zostają, jak są: {plan.rulesKept}</li>}
+          {plan.feePayees.length > 0 && (
+            <li data-testid="import-undo-payees">
+              zabierze odbiorcę stałym opłatom, które poznały go z tego pliku: <b className="num">{plan.feePayees.length}</b>
+            </li>
+          )}
           {plan.confirmations.length > 0 && <li>usunie potwierdzenie salda z pliku banku</li>}
           {plan.missing > 0 && <li className="text-muted">operacji tego importu już nie ma (usunięte albo jeszcze się synchronizują): {plan.missing}</li>}
         </ul>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { BankFile } from '@shared/api'
-import { briefing } from '@shared/calc/briefing'
+import { arrangeBriefing, briefing } from '@shared/calc/briefing'
 import { computeFleet } from '@shared/calc/fleet'
-import { accountOfFile, bankFileText, newBankFiles, type BankFilesContext } from '@shared/import/bankFiles'
+import { accountOfFile, bankFilePlace, bankFileText, newBankFiles, type BankFilesContext } from '@shared/import/bankFiles'
 import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS } from '@shared/machine'
 import { dueNotices } from '@shared/notify'
@@ -47,8 +47,8 @@ describe('nowy plik z mBanku w Pobranych (1.9.0, F14)', () => {
     expect(accountOfFile(file({ account: null }), ctx({ accountNumbers: { [XTB_WALLET_ACCOUNT_ID]: '12-3456-7890' } }))).toBe(MBANK_ACCOUNT_ID)
     const older = file({ id: 'f0', name: 'starszy.csv', mtime: Date.parse('2026-10-10T08:00:00Z') })
     expect(newBankFiles([older, file()], ctx()).map((f) => f.id)).toEqual(['f1', 'f0'])
-    expect(bankFileText(file())).toBe('Nowy plik z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane')
-    expect(bankFileText(file({ period: null, where: 'Wyciągi' }))).toBe('Nowy plik z mBanku: lista_operacji.csv w folderze Wyciągi')
+    expect([bankFileText(file({ rows: 20 })), bankFilePlace(file())]).toEqual(['Nowy plik z mBanku, 12.10–18.10, 20 operacji', 'lista_operacji.csv w folderze Pobrane'])
+    expect([bankFileText(file({ period: null, rows: 1 })), bankFilePlace(file({ where: 'Wyciągi' }))]).toEqual(['Nowy plik z mBanku, 1 operacja', 'lista_operacji.csv w folderze Wyciągi'])
   })
 
   it('odprawa: pozycja z kluczem pliku; powiadomienie otwiera plik (bez przełącznika zaległego importu)', () => {
@@ -59,10 +59,12 @@ describe('nowy plik z mBanku w Pobranych (1.9.0, F14)', () => {
       transactions: [],
       now: '2026-10-19T12:00:00+02:00'
     })
-    const input = { fleet, containers: [], imports: [], label: () => '', bankFiles: [file()] }
+    const input = { fleet, containers: [], imports: [], label: () => '', bankFiles: [file({ rows: 20 })] }
     const items = briefing(input).filter((i) => i.kind === 'import')
-    expect(items.map((i) => [i.key, i.text])).toEqual([[`bankfile:f1:${file().mtime}`, 'Nowy plik z mBanku (12.10–18.10): lista_operacji.csv w folderze Pobrane – importuj.']])
+    expect(items.map((i) => [i.key, i.text, i.note])).toEqual([[`bankfile:f1:${file().mtime}`, 'Nowy plik z mBanku, 12.10–18.10, 20 operacji', 'lista_operacji.csv w folderze Pobrane']])
+    // The bridge: the file's name in the line under it.
+    expect(arrangeBriefing(items, '2026-10-19').shown.map((r) => r.also)).toEqual([['lista_operacji.csv w folderze Pobrane']])
     const notices = dueNotices({ ...input, prefs: { ...DEFAULT_MACHINE_PREFS.notify, importOverdue: false }, quietHours: { from: '23:00', to: '05:00' }, time: '12:00', opened: false, money: (g) => String(g) })
-    expect(notices.filter((n) => n.tag === 'import').map((n) => [n.title, n.target])).toEqual([['Nowy plik z mBanku', 'bankfile:f1']])
+    expect(notices.filter((n) => n.tag === 'import').map((n) => [n.title, n.body, n.target])).toEqual([['Nowy plik z mBanku', 'Nowy plik z mBanku, 12.10–18.10, 20 operacji · lista_operacji.csv w folderze Pobrane', 'bankfile:f1']])
   })
 })

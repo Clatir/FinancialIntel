@@ -193,7 +193,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.import.remindDays` | liczba całkowita | domyślnie `7` | Po ilu dniach bez importu przypomnieć o nim (3, 7 albo 14 w Ustawieniach). |
 | `settings.import.log` | mapa: chwila ISO 8601 (UTC) → ULID | domyślnie pusty obiekt | Importy (ostatnie 100): chwila → konto. |
 | `settings.import.accountNumbers` | mapa: tekst → tekst | domyślnie pusty obiekt | Numer rachunku w banku z plików konta: identyfikator konta → numer (tekst). |
-| `settings.import.notDuplicates` | mapa: tekst → tekst | domyślnie pusty obiekt | Grupy operacji, o których powiedziano „to nie duplikaty”: klucz → chwila (tekst). |
+| `settings.import.notDuplicates` | mapa: tekst → tekst | domyślnie pusty obiekt | Grupy operacji, o których powiedziano „to nie duplikaty”: klucz → chwila (tekst); pod kluczami `feePayee:…` – pary stałej opłaty i odbiorcy z odpowiedzią „Nie”. |
 | `settings.import.aliases` | mapa: tekst → obiekt | domyślnie pusty obiekt | Nazwy połączone w jedną: klucz marki → obiekt z polami `to` (klucz, z którym jest jednym), `label`, `toLabel`, `at`. |
 | `settings.import.notSimilar` | mapa: tekst → tekst | domyślnie pusty obiekt | Pary nazw, o których powiedziano „to nie to samo”: klucz pary → chwila (tekst). |
 | `settings.household` | obiekt | domyślnie pusty obiekt | Domownicy i rozliczenia z nimi. |
@@ -523,6 +523,11 @@ Jeden import pliku z banku – co utworzył, zmienił i usunął – żeby „Co
 | `after` | obiekt – zob. „Ustawienia importu przed i po” | domyślnie pusty obiekt | Ustawienia konta po imporcie. |
 | `ownName` | tekst | domyślnie `null`, może być `null` | Moja nazwa (`#Klient`), którą dodał do `settings.import.ownNames`. |
 | `confirmations` | lista: ULID | domyślnie pusta lista | Potwierdzenia salda z pliku. |
+| `feePayees` | lista: obiekt | domyślnie pusta lista | Stałe opłaty, którym import wpisał odbiorcę („To stała opłata …?” – „Tak”); „Cofnij import” go zdejmuje. |
+| `feePayees[].id` | ULID | wymagane | Identyfikator stałej opłaty. |
+| `feePayees[].before` | tekst | wymagane | Odbiorca przed importem (pusty). |
+| `feePayees[].after` | tekst | wymagane | Odbiorca wpisany przez import. |
+| `feeRefusals` | lista: tekst | domyślnie pusta lista | Pary opłaty i odbiorcy z odpowiedzią „Nie” – ich klucze w `settings.import.notDuplicates`. |
 | `undoneAt` | chwila ISO 8601 (UTC) | domyślnie `null`, może być `null` | Kiedy cofnięty; `null` – obowiązuje. |
 | `createdHashes` | mapa: tekst → tekst | domyślnie pusty obiekt | Odcisk treści każdej utworzonej operacji – inna treść teraz to zmiana użytkownika. |
 

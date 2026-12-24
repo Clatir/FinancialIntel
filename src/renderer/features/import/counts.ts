@@ -27,7 +27,7 @@ export interface PreviewCounts {
   excluded: number
   /** Nothing changes: the import only remembers the time and the file's period. */
   nothing: boolean
-  /** The number on the import button. */
+  /** The number on the import button: what is written, the other sides of transfers too. */
   total: number
 }
 
@@ -57,7 +57,7 @@ export function previewCounts(plan: ImportPlan, choices: ImportChoices): Preview
   const copies = withCopy.filter((p) => removesCopy(p, choices)).length
   const settle = n('settle') + settledFlags
   const nothing = created + merged + sides + n('settle') + removed + settledFlags + moved + copies === 0
-  return { created, merged, sides, settle, settledFlags, removed, moved, copies, known, restored, maybe: maybes.length - maybeTaken, excluded, nothing, total: created + merged + settle + removed + moved + copies }
+  return { created, merged, sides, settle, settledFlags, removed, moved, copies, known, restored, maybe: maybes.length - maybeTaken, excluded, nothing, total: created + merged + sides + settle + removed + moved + copies }
 }
 
 /**
@@ -87,9 +87,10 @@ export function categorizeRest(
 /**
  * How many of the operations the import makes will be an expense without a category (UX-39) – the ones „bez kategorii” in
  * Operacje afterwards (`isUncategorized`): an expense that is no member's purchase and no container's payment. And the
- * hand-typed ones it joins that the file gives no category either (T995, `categoryOfJoined`).
+ * hand-typed ones it joins that the file gives no category either (T995, `categoryOfJoined`). `fees` – the rows said to be
+ * a fixed fee's payment (`feeLinks`): a container's.
  */
-export function uncategorizedIn(plan: ImportPlan, choices: ImportChoices, groups: readonly ImportGroup[]): number {
+export function uncategorizedIn(plan: ImportPlan, choices: ImportChoices, groups: readonly ImportGroup[], fees?: ReadonlyMap<string, unknown>): number {
   const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
   let n = 0
   for (const p of plan.rows) {
@@ -99,7 +100,7 @@ export function uncategorizedIn(plan: ImportPlan, choices: ImportChoices, groups
       continue
     }
     const { c } = rowDecision(p, choices, themeOf)
-    if (c.kind === 'expense' && !c.categoryId && !c.refundable && !(p.status === 'merge' ? p.planned : p).decision.containerId) n++
+    if (c.kind === 'expense' && !c.categoryId && !c.refundable && !fees?.has(p.key) && !(p.status === 'merge' ? p.planned : p).decision.containerId) n++
   }
   return n
 }

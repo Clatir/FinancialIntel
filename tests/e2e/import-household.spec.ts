@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { MBANK_ACCOUNT_ID } from '../../src/shared/schema/budget'
-import { importDone, launch } from './app'
+import { importDetails, importDone, launch } from './app'
 import { records } from './files'
 import { listaCsv, type CsvTransfer } from './mbank-csv'
 import { seedFolder, zl } from './seed'
@@ -23,6 +23,7 @@ async function answerFileDialog(app: ElectronApplication, path: string): Promise
 async function importFile(app: ElectronApplication, page: Page, path: string): Promise<void> {
   await answerFileDialog(app, path)
   await page.getByTestId('import-pick').click()
+  await importDetails(page)
   await expect(page.getByTestId('import-file')).toBeVisible()
 }
 

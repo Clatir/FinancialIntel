@@ -25,7 +25,7 @@ import { anomalyText, type Anomaly } from './anomalies'
 import { lateReturnText, type AwaitedReturn } from './returns'
 import type { RecurringPayment } from './plan'
 import type { BankFile } from '../api'
-import { bankFallbackAccount, bankFileText, MBANK_EXPORT_HINT, ownerOfFile } from '../import/bankFiles'
+import { bankFallbackAccount, bankFilePlace, bankFileText, MBANK_EXPORT_HINT, ownerOfFile } from '../import/bankFiles'
 
 /** The Daily Bias (spec, „Wywiad”): Bullish – today's energy at least the base allowance and the envelopes on plan;
  * Bearish – the energy under half the base or the shields under their minimum; else Neutral. */
@@ -71,6 +71,8 @@ export interface BriefingItem {
     | 'anomaly'
     | 'return'
   text: string
+  /** A second line under the text (a bank's file: its name and folder). */
+  note?: string
   /** Stable key (the notifications send each once). */
   key: string
   /**
@@ -428,8 +430,8 @@ export function briefing(o: BriefingInput): BriefingItem[] {
       text: days == null ? `${imp.name}: jeszcze bez importu z banku (${MBANK_EXPORT_HINT}).` : `${imp.name}: ostatni import ${days} dni temu – zaimportuj nowy plik (${MBANK_EXPORT_HINT}).`
     })
   }
-  // A new file of mBank in the downloads (F14): imported with one click.
-  for (const file of o.bankFiles ?? []) items.push({ level: 'info', kind: 'import', key: `bankfile:${file.id}:${file.mtime}`, text: `${bankFileText(file)} – importuj.` })
+  // A new file of mBank in the downloads (F14): opened with one click.
+  for (const file of o.bankFiles ?? []) items.push({ level: 'info', kind: 'import', key: `bankfile:${file.id}:${file.mtime}`, text: bankFileText(file), note: bankFilePlace(file) })
   if (o.confirmations)
     for (const a of o.confirmations) {
       if (!balanceDue(a.last, f.today)) continue
@@ -589,7 +591,7 @@ export function arrangeBriefing(items: readonly BriefingItem[], today: string): 
       if (fees.has(i.fee.containerId)) continue
       fees.add(i.fee.containerId)
     }
-    const row: BriefingRow = { ...i, ...(i.fee ? { text: i.fee.line } : {}), tier: 'rest', also: [] }
+    const row: BriefingRow = { ...i, ...(i.fee ? { text: i.fee.line } : {}), tier: 'rest', also: i.note ? [i.note] : [] }
     if (i.kind === 'alarm' && i.ref && !byRef.has(i.ref)) byRef.set(i.ref, row)
     rows.push(row)
   }

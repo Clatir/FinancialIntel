@@ -160,7 +160,7 @@ paths:
   – `LimitHint` (pola z `maxLength`), wyłączony przycisk podaje powód obok. Esc w polu = cofnięcie wpisu; w szybkim wpisie
   Esc = „×” (szkic zostaje).
 - **Cofnij i potwierdzenia (AP-22, T401):** usunięcie, rozłączenie i zrzut mają toast „Cofnij” (min. 8 s); działanie
-  nieodwracalne z aplikacji (Kosz, token, przerwanie kreatora) – `ConfirmButton`, nigdy własny dwuklik. „Cofnij” cofa tylko
+  nieodwracalne z aplikacji (Kosz – poza plikiem banku, D5; token) – `ConfirmButton`, nigdy własny dwuklik. „Cofnij” cofa tylko
   to, co nadal jest jak zostawiło je działanie – zmienione od tego czasu zostaje ze słowem (`undoKept`, T418); nowy
   „Cofnij” – przez `store/undo.ts` (`asLeft` – rekord jak po działaniu, `undoable` – podział i słowo; T642). „Cofnij”
   wielu usunięć (`deleteManyWithUndo`): `saveFirst` (odmowa nie cofa niczego), decyzja raz w `onUndo()` (`UndoWith.stay`),
