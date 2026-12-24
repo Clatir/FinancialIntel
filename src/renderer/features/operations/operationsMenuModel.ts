@@ -95,6 +95,7 @@ export function skipReason(c: BulkChange): string {
     case 'loan':
       return 'nie operacja pożyczki albo podział'
     case 'goal':
+    case 'category':
       return 'nie wydatek albo podział'
     case 'impulse':
       return 'nie wydatek'

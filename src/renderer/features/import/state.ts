@@ -32,6 +32,7 @@ import {
   type SharesSpread
 } from '@shared/import/reconcile'
 import { balanceOf, type HouseholdLedger } from '@shared/calc/household'
+import { budgetStartOf } from '@shared/calc/fleet'
 import type { LoanState } from '@shared/calc/loans'
 import { returnedKey } from '@shared/import/deleted'
 import { warsawNow } from '@shared/calc/dates'
@@ -42,7 +43,8 @@ import { shareComplete } from '@shared/calc/share'
 import { deepEqual } from '@shared/merge'
 import { batchesToDrop, importBatch, type BatchFacts } from '@shared/import/batch'
 import { accountNumberOf } from '@shared/import/mbank'
-import { statementCheck, statementOf, type Statement } from '@shared/import/statement'
+import { memberRests } from '@shared/import/rests'
+import { statementCheck, statementOf, waitingOf, type Statement } from '@shared/import/statement'
 import { countLabel } from '../../lib/format'
 import { openingOf } from '@shared/calc/balances'
 import { balanceSchema, HOUSE_MEMBER_ID, MBANK_ACCOUNT_ID, SCHEMA_VERSION, type Balance, type CsvMapping, type HouseholdMember, type ImportBatchSettings, type ImportSettings, type Share, type Transaction } from '@shared/schema'
@@ -64,6 +66,8 @@ export interface ImportDone {
   batchId: string | null
   /** The operations it created (ids) – also when its batch was refused (`partial`: the phone counts them – review R2 8). */
   created: string[]
+  /** The entries typed by hand it joined with the bank's rows (ids): one the file gave no category waits for it too (T995). */
+  joined: string[]
   /** The bank's balances of an account history (F5; null = the list of operations has none). */
   statement: Statement | null
   /** The balance the file confirmed by itself (F5): its day. */
@@ -204,6 +208,17 @@ export interface PlanInputs {
   accountNumbers: unknown
   /** The accounts (AP-33: the cash account an ATM withdrawal goes onto). */
   accounts: unknown
+  /** The budget's first day: the fees' dues are followed from it (T994). */
+  budgetStart: unknown
+}
+
+/** The budget's first day (`budgetStartOf`), once per map of the balances – the duplicates' inputs ask at every change of the store. */
+const startsByBalances = new WeakMap<object, string | null>()
+export function budgetStartIn(s: Pick<ReturnType<typeof useData.getState>, 'fi' | 'records'>): string | null {
+  const balances = s.records.balances
+  if (!s.fi || s.fi.settings.budget?.start || !balances) return s.fi?.settings.budget?.start ?? null
+  if (!startsByBalances.has(balances)) startsByBalances.set(balances, budgetStartOf(s.fi.settings, listOf(balances), warsawNow().date))
+  return startsByBalances.get(balances) ?? null
 }
 
 /** The plan's inputs as the store has them now. */
@@ -211,7 +226,7 @@ export function planInputsNow(): PlanInputs | null {
   const s = useData.getState()
   if (!s.fi) return null
   const { rules, aliases, ownNames } = s.fi.settings.import
-  return { rules, aliases, members: s.fi.settings.household.members, ownNames, categories: s.fi.settings.categories, containers: s.records.containers, loans: s.records.loans, transactions: s.records.transactions, accountNumbers: s.fi.settings.import.accountNumbers, accounts: s.fi.settings.accounts }
+  return { rules, aliases, members: s.fi.settings.household.members, ownNames, categories: s.fi.settings.categories, containers: s.records.containers, loans: s.records.loans, transactions: s.records.transactions, accountNumbers: s.fi.settings.import.accountNumbers, accounts: s.fi.settings.accounts, budgetStart: budgetStartIn(s) }
 }
 
 /**
@@ -268,7 +283,8 @@ function sourceNow(): PlanSource | null {
     ownNames,
     accountNumbers,
     locked: lockedOf(s.records.transactions),
-    docked: dockedOf(s.records.dockings ?? NO_DOCKINGS)
+    docked: dockedOf(s.records.dockings ?? NO_DOCKINGS),
+    budgetStart: budgetStartIn(s)
   }
 }
 
@@ -295,7 +311,7 @@ export function planSignature(plan: ImportPlan | null): string {
       p.status === 'new' || p.status === 'deleted'
         ? p.group
         : p.status === 'merge'
-          ? `${p.tx.id}/${p.planned.group}`
+          ? `${p.tx.id}${p.ask ? '?' : ''}/${p.planned.group}`
           : p.status === 'maybe'
             ? `${p.tx.id}/${p.group}${p.join ? `/${p.join.tx.id}` : ''}`
             : `${p.tx.id}${copy}`
@@ -1246,9 +1262,9 @@ export function skipSelected(groups: readonly ImportGroup[], on: boolean): numbe
 }
 
 /**
- * Where a theme stands: 'todo' – groups without any proposal wait for the user; 'check' – recognized (a chain, a
- * keyword, the app), the user may confirm or change; 'done' – the user decided it, or every group is decided or the
- * user's rule.
+ * Where a theme stands: 'todo' – groups without any proposal wait for the user, or a member's money with a rest nobody
+ * answered about (`restsAsked`); 'check' – recognized (a chain, a keyword, the app), the user may confirm or change;
+ * 'done' – the user decided it, or every group is decided or the user's rule.
  */
 export type ThemeStatus = 'todo' | 'check' | 'done'
 
@@ -1282,14 +1298,57 @@ function hasUnansweredAskSurplus(t: ImportTheme, c: ImportChoices): boolean {
   return false
 }
 
+/** Does nobody answer yet what the rest of a group's money is (D80 b): of an „ask” member's, of a new member's (N85)? */
+const asksRest = (g: ImportGroup, c: ImportChoices): boolean => !!c.implicit?.[g.group] || (g.source === 'none' && g.proposed.household && !c.groups[g.group] && !c.themes[g.theme])
+
+const NO_RESTS: ReadonlyMap<string, number> = new Map()
+let restsMemo: { of: readonly unknown[]; rests: ReadonlyMap<string, number> } | null = null
+
+/**
+ * „Zaliczka czy przychód?” by the group (T996): what of its money is beyond what the member owes (`memberRests`, grosze) –
+ * 0: all of it repays them, nothing to ask. A group answered already is not here; of its rows only the ones coming in
+ * without a decision of their own count. Once per plan, decisions and what the household's ledger reads.
+ */
+export function restsAsked(plan: ImportPlan | null, c: ImportChoices): ReadonlyMap<string, number> {
+  const { fi, records } = useData.getState()
+  if (!plan || !fi) return NO_RESTS
+  const of = [plan, c, records.transactions, records.balances, fi.settings.household, fi.settings.budget]
+  if (restsMemo?.of.every((x, i) => x === of[i])) return restsMemo.rests
+  const groups = groupsOf(plan, c.restoreDeleted)
+  const asking = groups.filter((g) => asksRest(g, c))
+  const input = asking.length ? fleetInputNow() : null
+  const fleet = input ? fleetNow() : null
+  const spread = input ? sharesView(plan, c, fleet?.household ?? null, fi.settings.household.members, fleet?.loans) : null
+  let rests = NO_RESTS
+  if (input && spread) {
+    const rows = memberRests(plan, c, groups, spread, input, { today: warsawNow().date, now: new Date().toISOString() })
+    rests = new Map(asking.map((g) => [g.group, g.rows.reduce((sum, p) => sum + (c.rows[p.key] ? 0 : (rows.get(p.key) ?? 0)), 0)]))
+  }
+  restsMemo = { of, rests }
+  return rests
+}
+
+/** The rest a group (a theme – its groups together) still asks about; undefined – it asks nothing (`restsAsked`). */
+export function restOf(groups: readonly ImportGroup[], s: Pick<ImportSession, 'plan' | 'choices'>): number | undefined {
+  const rests = groups.flatMap((g) => (asksRest(g, s.choices) ? (restsAsked(s.plan, s.choices).get(g.group) ?? []) : []))
+  return rests.length ? rests.reduce((a, b) => a + b, 0) : undefined
+}
+
 export function themeStatus(t: ImportTheme, c: ImportChoices): ThemeStatus {
-  // A new member's money (N85) or an unanswered surplus of an „ask” member in „w tym za” (D102): still „zaliczka czy przychód?”.
-  if (t.groups.some((g) => c.implicit?.[g.group]) || hasUnansweredAskSurplus(t, c)) return 'todo'
+  const rests = restsAsked(useImport.getState().plan, c)
+  // The rest of a member's money nobody answered about – a new member's too (N85), an „ask” member's in „w tym za” (D102).
+  if (t.groups.some((g) => (rests.get(g.group) ?? 0) > 0) || hasUnansweredAskSurplus(t, c)) return 'todo'
   if (c.themes[t.theme]) return 'done'
   const open = t.groups.filter((g) => !c.groups[g.group] && g.source !== 'rule')
   if (!open.length) return 'done'
-  return open.some((g) => g.source === 'none') ? 'todo' : 'check'
+  return open.some((g) => g.source === 'none' && !rests.has(g.group)) ? 'todo' : 'check'
 }
+
+/**
+ * Does „Przyjmij pewne” take a theme: recognized, still to check. Never an „ask” member's money though all of it repays
+ * them (T996): accepted, it would be the user's „przychód” for the next rest.
+ */
+export const acceptable = (t: ImportTheme, c: ImportChoices, status: ThemeStatus = themeStatus(t, c)): boolean => t.basis.kind === 'proposal' && status === 'check' && !t.groups.some((g) => asksRest(g, c))
 
 /**
  * „Przyjmij pewne” (D75): the recognized themes still to check – chains, keywords, the app's own recognition – as the
@@ -1303,7 +1362,7 @@ export function acceptSure(themes: readonly ImportTheme[]): number {
   const acceptedThemes = { ...accepted.themes }
   let n = 0
   for (const t of themes) {
-    if (t.basis.kind !== 'proposal' || themeStatus(t, choices) !== 'check') continue
+    if (t.basis.kind !== 'proposal' || !acceptable(t, choices)) continue
     next[t.theme] = t.basis.choice
     remember[t.theme] = true
     acceptedThemes[t.theme] = true
@@ -1514,19 +1573,21 @@ export function inflowVotes(groups: readonly ImportGroup[], c: ImportChoices): A
 /**
  * The balance the bank's file says, confirmed when the budget is the same at the end of its last day (F5): a confirmation
  * of that day – none when the account has no opening balance yet (the wizard sets it) or the day is confirmed so already.
+ * Apart only by entries the bank has not booked yet (T997) – of the last day before them, unless a later one is confirmed.
  */
 function confirmFromStatement(st: Statement, format: MbankFile['format']): Balance | null {
   const s = useData.getState()
-  const txs = listOf(s.records.transactions)
-  const balances = listOf(s.records.balances)
+  const input = { transactions: listOf(s.records.transactions), balances: listOf(s.records.balances), tx: (id: string) => s.records.transactions[id]?.record }
+  const { balances } = input
   const opening = openingOf(st.accountId, balances)
   if (!opening || st.end.date < opening.date) return null
-  const check = statementCheck(st, { transactions: txs, balances, tx: (id) => s.records.transactions[id]?.record })
-  if (check.diff !== 0) return null
-  if (balances.some((b) => b.kind === 'confirmation' && b.accountId === st.accountId && b.date === st.end.date && b.amount === st.end.balance)) return null
+  const check = statementCheck(st, input)
+  const at = check.diff === 0 ? st.end : waitingOf(st, check, { ...input, today: warsawNow().date })?.agreed
+  if (!at) return null
+  if (balances.some((b) => b.kind === 'confirmation' && b.accountId === st.accountId && ((b.date === at.date && b.amount === at.balance) || (check.diff !== 0 && b.date > at.date)))) return null
   const now = new Date().toISOString()
   // Its moment of confirming (T383): „Inwentaryzacja” counts the day of the import, not the file's last day.
-  const record = balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, confirmedAt: now, date: st.end.date, accountId: st.accountId, kind: 'confirmation', amount: st.end.balance, correctionId: null, note: format === 'csv' ? 'Saldo z pliku banku (CSV)' : 'Saldo z pliku banku (historia rachunku)' })
+  const record = balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, confirmedAt: now, date: at.date, accountId: st.accountId, kind: 'confirmation', amount: at.balance, correctionId: null, note: format === 'csv' ? 'Saldo z pliku banku (CSV)' : 'Saldo z pliku banku (historia rachunku)' })
   // The folder not taking it (T636): no confirmation – never one shown that is not there.
   return addRecord('balances', record) ? record : null
 }
@@ -1778,6 +1839,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
       rules: learned,
       batchId,
       created: result.create.map((t) => t.id),
+      joined: updated.flatMap((u) => (!u.before.bank && u.after.bank ? [u.after.id] : [])),
       statement,
       confirmed: confirmation?.date ?? null,
       ...(refused.length ? { partial: refused.join(' ani ') } : {})

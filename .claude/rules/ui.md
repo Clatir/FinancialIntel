@@ -72,8 +72,8 @@ paths:
   („Zmień mimo to”) nie żyje w komponencie, tylko w sklepie i liczy się jako niezapisane (`store/guard.ts`, T319);
   odpowiedzi kreatora – szkic w `localStorage` per folder.
 - „Zapisano.” tylko po zapisie na dysk (`writeNow`, T317); w folderze tylko do odczytu – powód (`status.readOnlyReason`).
-- Kwoty zawsze przez `plnText` / `signedPln` (maskowanie przy ukrytych kwotach – flaga ustawiana przy każdym renderze,
-  nic nie jest memoizowane) i `formatPln`; liczebniki przez `plural` / `countLabel`.
+- Kwoty zawsze przez `plnText` / `signedPln` (maska ukrytych kwot jest czytana przy rysowaniu – wiersz w `memo` z kwotą
+  sam subskrybuje `prefs.hideAmounts`) i `formatPln`; liczebniki przez `plural` / `countLabel`.
 - Selektory zustand zwracają prymitywy albo istniejące referencje (nowy obiekt w selektorze = pętla renderów).
 - Globalne części okna poza ekranem (okna, paleta, pytania, toasty, pasek – w `App.tsx` i `Shell.tsx` telefonu) każda
   w `WindowBoundary` z wpisem w `windowGuards.ts` (T707): błąd widoku (też przy pierwszym rysowaniu) zamyka ją w jej
@@ -90,7 +90,8 @@ paths:
   w `bulkModel.ts` (`changedBy`: ta sama referencja – bez zmian, `null` – nie pasuje; warunki jak edytor), menu PPM
   (`OperationsMenu.tsx`, model `operationsMenuModel.ts`) i pasek wołają te same `bulkPlan` / `applyBulk`; zmiana pól
   pieniędzy – przez wspólny podgląd (`bulkPreview.ts`), przełącznik – `applyBulk(..., { keepTicked: true })`. Zmiana
-  operacji spoza zaznaczenia (reguła tytułu, T535) – `bulkPlanOf` i `openBulkPreview(…, { apply })`; jeden
+  operacji spoza zaznaczenia (reguła tytułu, T535) – `bulkPlanOf` i `openBulkPreview(…, { apply })`, sama kategoria
+  („Ustaw też w N innych”, `sameShop.ts`, T998) – od razu `applyBulk`; jeden
   `BulkPreviewHost` na ekranie (`OperationsPage`, telefon – `PhoneOperations`), nie w pasku zaznaczonych.
   Zmiana rodzaju zachowuje znak kwoty z banku (`bank` / `counterBank` – `keptSign`, T656; wypływ z banku na „Wpływ”
   nie pasuje, wpis ręczny – znak za rodzajem). **Zadokowana zachowuje rodzaj** (T265, w edytorze T657): `updateOperation`

@@ -1,7 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { DecisionSource } from '@shared/import/classify'
-import { choiceOf, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
+import { categoryOfJoined, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, rowDecision, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
 import { TX_KIND_LABEL, type Account, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
 import { memberName } from '@shared/calc/household'
@@ -21,6 +21,7 @@ import { Badge, Panel, ShowMore, cx } from '../../components/ui'
 import { ConfirmTodayAsk, useConfirmToday } from '../balances/ConfirmToday'
 import { AccountSelect, CategorySelect, useAccounts, useCategories } from '../operations/pickers'
 import { accountNumberOf, accountNumberText } from '@shared/import/mbank'
+import { FEE_DOUBT_TEXT, feeMatchText } from '@shared/import/fees'
 import { DecisionFields, IMPORT_SHARE_MODES, RowLoanPart, RowShares, rowPartsOf } from './DecisionFields'
 import { DuplicatesNote, DuplicatesPanel } from './DuplicatesPanel'
 import { categorizeRest, previewCounts, uncategorizedIn } from './counts'
@@ -42,6 +43,7 @@ import { ScreenProgress, ScreenReview } from './ScreenReview'
 import { ShareEditor, shareNames } from '../household/ShareEditor'
 import { financeLabelInline } from '../household/financeWords'
 import {
+  acceptable,
   acceptGroupHint,
   acceptHints,
   acceptSure,
@@ -78,6 +80,7 @@ import {
   setRemoveVanished,
   setRestoreDeleted,
   setSkip,
+  restOf,
   skipSelected,
   themeCommon,
   themeSharesFrom,
@@ -98,13 +101,19 @@ const fullDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 
 
 const NO_NAMES: readonly string[] = []
 
-const SOURCE_LABEL: Record<DecisionSource, string> = { rule: 'reguła', builtin: 'rozpoznane', brand: 'sieć', keyword: 'słowo kluczowe', none: 'do decyzji' }
-const THEME_SOURCE: Record<DecisionSource, string> = { rule: 'Twoje reguły', builtin: 'rozpoznane', brand: 'sieci', keyword: 'słowa kluczowe', none: 'do decyzji' }
+/** The mask of the amounts (Ctrl+$) is read while a row renders – a row in `memo` follows the switch by itself. */
+const useAmountsSwitch = () => useMachine((s) => s.prefs.hideAmounts)
+
+const SOURCE_LABEL: Record<DecisionSource, string> = { rule: 'reguła', builtin: 'rozpoznane', history: 'jak ostatnio', brand: 'sieć', keyword: 'słowo kluczowe', none: 'do decyzji' }
+const THEME_SOURCE: Record<DecisionSource, string> = { rule: 'Twoje reguły', builtin: 'rozpoznane', history: 'jak ostatnio', brand: 'sieci', keyword: 'słowa kluczowe', none: 'do decyzji' }
 const OP_LABEL: Record<'in' | 'out', Record<OpKind, string>> = {
   out: { card: 'Zakupy bez rozpoznania', transfer: 'Przelewy wychodzące', fee: 'Opłaty banku', other: 'Inne wydatki' },
   in: { card: 'Wpływy z zakupów', transfer: 'Wpływy przelewem', fee: 'Inne wpływy', other: 'Inne wpływy' }
 }
 const STATUS_LABEL: Record<ThemeStatus, string> = { todo: 'Do decyzji', check: 'Rozpoznane – sprawdź', done: 'Gotowe' }
+/** What of a member's money the user is asked about (T996): only the part beyond what they owe. */
+const restText = (rest: number): string => `reszta ${plnText(rest)} zł – zaliczka czy przychód?`
+const REST_TITLE = `Wybierz „${MEMBER_MONEY_TEXT.advance}” albo „${MEMBER_MONEY_TEXT.income}” – odpowiedź zostanie zapamiętana dla tej osoby`
 
 /** What a file is (AP-43, D118): mBank's list of operations, its account history, another bank's CSV, a screenshot. */
 const FORMAT_TEXT = { lista: 'lista operacji', historia: 'historia rachunku', csv: 'CSV innego banku', zrzut: 'zrzut ekranu' } as const
@@ -442,6 +451,23 @@ function Summary() {
 /** Rows of a long list shown at once (W17): the rest by „pokaż kolejne”. */
 const PAGE = 100
 
+/** What a typed entry without a category gets from the file's row it joins (T995, `categoryOfJoined`). */
+function JoinedCategory({ category }: { category: string | null | undefined }) {
+  const cats = useCategories()
+  if (category === undefined) return null
+  return category ? (
+    <span className="text-fg" data-testid="import-merge-category">
+      {' '}
+      → {cats.label(category)} (z pliku)
+    </span>
+  ) : (
+    <span className="text-warn" data-testid="import-merge-category" data-missing="true">
+      {' '}
+      – plik jej nie rozpoznał
+    </span>
+  )
+}
+
 function MatchesPanel() {
   const { plan, choices, file } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices, file: s.file })))
   // Each list its own page, from the first one again with another file.
@@ -452,6 +478,7 @@ function MatchesPanel() {
   const members = useMembers()
   const loans = useRecordList('loans')
   const otherText = useOtherFormat(plan)
+  const groups = useImportGroups()
   if (!plan) return null
   const merges = plan.rows.filter((p): p is Extract<RowPlan, { status: 'merge' }> => p.status === 'merge' && !p.side)
   // The other sides of transfers between the budget's accounts (F10): joined to their transfer.
@@ -464,11 +491,9 @@ function MatchesPanel() {
   const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? '?'
   // The file's other format (B5): where a row was found in it (AF-1, AF-9).
   const otherFormat = otherText.found
+  const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
   // A matched hand-typed operation left apart (B36): what its row comes in as – its group's, theme's or the proposal.
-  const decidedAs = (p: Extract<RowPlan, { status: 'merge' }>) => {
-    const c = choices.rows[p.key] ?? choices.groups[p.planned.group] ?? choiceOf(p.planned.decision)
-    return choiceText(c, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)
-  }
+  const decidedAs = (p: Extract<RowPlan, { status: 'merge' }>) => choiceText(rowDecision(p, choices, themeOf).c, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)
   if (!merges.length && !sides.length && !settles.length && !plan.vanished.length && !deleted.length && !maybes.length && !elsewhere.length && !withCopy.length) return null
   return (
     <Panel title="Dopasowania">
@@ -477,9 +502,10 @@ function MatchesPanel() {
           <div className="flex flex-col gap-1">
             <span className="label">Wpisy ręczne z banku ({merges.length})</span>
             <p className="text-[12px] text-dim">
-              Ta sama kwota, data ±3 dni, podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy podobnej nazwie (łączony), ta sama kwota pod
-              inną nazwą (łączony przy zakupie kartą do dnia różnicy, inaczej zaznacz sam). Wpis zachowuje Twoją kategorię i godzinę, bierze dane z banku. Nie
-              połączony możliwy duplikat znajdziesz potem w „Duplikatach operacji”.
+              Ta sama kwota, data ±3 dni (płatność stałej opłaty: w obrębie jej terminu), podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy
+              podobnej nazwie (łączony), ta sama kwota pod inną nazwą (łączony przy zakupie kartą do dnia różnicy, inaczej zaznacz sam). Wpis zachowuje Twoją
+              kategorię i godzinę, bierze dane z banku – bez kategorii dostaje tę, którą rozpoznał plik. Nie połączony możliwy duplikat znajdziesz potem w
+              „Duplikatach operacji”.
             </p>
             {merges.slice(0, limits.merges).map((p) => (
               <label key={p.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-line/60 py-1 last:border-b-0" data-testid="import-merge">
@@ -487,22 +513,33 @@ function MatchesPanel() {
                   <input type="checkbox" checked={joins(p, choices)} onChange={(e) => setNoMerge(p.key, !e.currentTarget.checked)} data-testid="import-merge-join" />
                   {JOIN_LABEL}
                 </span>
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 break-words">
                   <span className="text-fg-strong">{p.tx.counterparty || '(bez kontrahenta)'}</span>
                   <span className="text-muted">
                     {' '}
                     {fullDay(p.tx.date)}
                     {p.tx.time ? ` ${p.tx.time}` : ''} · {cats.label(p.tx.categoryId) || 'bez kategorii'}
                   </span>
+                  <JoinedCategory category={categoryOfJoined(p, choices, themeOf)} />
                   <span className="text-dim"> ⟷ bank {fullDay(p.row.date)}: {p.row.counterparty || p.row.description}</span>
                   {p.loose && (
-                    <span className="ml-1 text-warn" data-testid="import-merge-loose">
+                    <span className="text-warn" data-testid="import-merge-loose">
+                      {' '}
                       możliwy duplikat – {p.loose === 'name' ? 'inna nazwa' : `wpis ${plnText(p.tx.amount)} zł`}
                       {p.ask ? ' · zaznacz, jeśli to ta sama operacja' : ''}
                     </span>
                   )}
+                  {p.fee && (
+                    <span className={p.ask ? 'text-warn' : 'text-dim'} data-testid="import-merge-fee" data-doubt={p.fee.doubt ?? undefined}>
+                      {' '}
+                      {p.fee.doubt
+                        ? `możliwy duplikat – ${feeMatchText(p.fee)}: ${FEE_DOUBT_TEXT[p.fee.doubt]}${p.fee.doubt === 'amount' ? `, wpis ${plnText(p.tx.amount)} zł` : ''} · zaznacz, jeśli to ta sama operacja`
+                        : `· ${feeMatchText(p.fee)}`}
+                    </span>
+                  )}
                   {!joins(p, choices) && (
-                    <span className="ml-1 text-dim" data-testid="import-merge-apart">
+                    <span className="text-dim" data-testid="import-merge-apart">
+                      {' '}
                       osobno – wejdzie jako: {decidedAs(p)}
                     </span>
                   )}
@@ -773,6 +810,7 @@ function NewMember({ g, choice }: { g: ImportGroup; choice: Choice }) {
  * another operation never renders it.
  */
 const ImportRowLine = memo(function ImportRowLine({ p, choice }: { p: NewRow; choice: Choice }) {
+  useAmountsSwitch()
   const mine = useImport((s) => s.choices.rows[p.key])
   const out = useImport((s) => !!s.choices.skip[p.key])
   const ticked = useImport((s) => !!s.selected.rows[p.key])
@@ -866,9 +904,11 @@ function skippedIn(skip: Record<string, boolean>, rows: ImportGroup['rows']): nu
 
 /** A group (brand, direction, proposal): its decision and ticks read by its key (W17) – rendered again only when they change. */
 const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: { g: ImportGroup; inherited: Choice; themeDecided: boolean; found: NewRow[] | 'all' | undefined }) {
+  useAmountsSwitch()
   const own = useImport((s) => s.choices.groups[g.group])
   const remember = useImport((s) => s.choices.remember[g.group] ?? false)
-  const implicit = useImport((s) => !!s.choices.implicit?.[g.group])
+  // A member's money nobody answered about: its rest – 0: all of it repays their debt, nothing to ask (T996).
+  const rest = useImport((s) => restOf([g], s))
   const hint = useImport((s) => !!s.accepted.groups[g.group])
   const checked = useImport((s) => !!s.selected.groups[g.group])
   const proposing = useImport((s) => s.lastDecided === g.group && !s.noProposal[g.group])
@@ -881,7 +921,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
   const shown = partial ? found : g.rows
   const choice = own ?? inherited
   // An accepted hint of the bank is no decision of the user (B97, D68); a new member's money still asks (N85).
-  const badge = implicit ? 'zaliczka czy przychód?' : own ? (hint ? 'podpowiedź mBanku' : 'Twoja decyzja') : themeDecided ? 'jak temat' : SOURCE_LABEL[g.source]
+  const badge = rest ? restText(rest) : own ? (hint ? 'podpowiedź mBanku' : 'Twoja decyzja') : themeDecided ? 'jak temat' : SOURCE_LABEL[rest === 0 ? 'builtin' : g.source]
   return (
     <div className="border-t border-line/50 py-1 pl-6" data-testid="import-group" data-group={g.group} data-label={g.label}>
       <div className="flex items-center gap-2">
@@ -903,7 +943,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2 pl-12">
         <DecisionFields choice={choice} direction={g.direction} onChange={(c) => decideGroup(g.group, c)} own={fileAccount} sharesFrom={`g:${g.group}`} testId="import-group" />
-        <Badge tone={implicit || (g.source === 'none' && !own && !themeDecided) ? 'warn' : 'default'} title={implicit ? `Wybierz „${MEMBER_MONEY_TEXT.advance}” albo „${MEMBER_MONEY_TEXT.income}” – odpowiedź zostanie zapamiętana dla tej osoby` : g.reason}>
+        <Badge tone={rest || (rest === undefined && g.source === 'none' && !own && !themeDecided) ? 'warn' : 'default'} title={rest ? REST_TITLE : g.reason}>
           {badge}
         </Badge>
         {own && !g.byTitle && learnable(own, g.direction) && (
@@ -917,7 +957,12 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
             cofnij do decyzji tematu
           </button>
         )}
-        {!own && !themeDecided && g.source !== 'rule' && <span className="truncate text-[12px] text-dim">{g.reason}</span>}
+        {!own && !themeDecided && g.source !== 'rule' && (
+          <span className="truncate text-[12px] text-dim">
+            {g.reason}
+            {rest === 0 ? ' – całość spłaca dług' : ''}
+          </span>
+        )}
         {g.byTitle && <span className="text-[12px] text-dim">z tytułu przelewu – bez reguły</span>}
         <NewMember g={g} choice={choice} />
       </div>
@@ -946,6 +991,7 @@ const GroupRow = memo(function GroupRow({ g, inherited, themeDecided, found }: {
 const BIG_THEME = 30
 
 const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: { t: ImportTheme; label: string; status: ThemeStatus; found: Map<string, NewRow[] | 'all'>; searching: boolean }) {
+  useAmountsSwitch()
   const decided = useImport((s) => s.choices.themes[t.theme])
   const remember = useImport((s) => s.choices.rememberThemes[t.theme] ?? false)
   const accepted = useImport((s) => !!s.accepted.themes[t.theme])
@@ -955,6 +1001,7 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
   // Their one decision as the first group has it (a reference, nothing summed – T336): with „w tym za” of several brands
   // ('brands') the lines are each brand's – said here, a change here goes to each brand (`chooseThemeRow`).
   const common = useImport((s) => themeCommon(t, s.choices))
+  const rest = useImport((s) => restOf(t.groups, s))
   // A keyword of a title (N79): about those payments – no rule of the brands, whatever „zapamiętaj” said.
   const byTitle = t.groups.every((g) => g.byTitle)
   const shown = t.groups.filter((g) => found.has(g.group))
@@ -1005,15 +1052,17 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
           />
         )}
         <Badge tone={status === 'todo' ? 'warn' : status === 'check' ? 'accent' : 'default'}>
-          {decided
-            ? accepted
-              ? t.basis.kind === 'hint'
-                ? 'podpowiedź mBanku'
-                : 'przyjęte'
-              : 'Twoja decyzja'
-            : groupsDecided === 'same' || groupsDecided === 'brands' || groupsDecided === 'mixed'
-              ? 'Twoje decyzje marek'
-              : THEME_SOURCE[t.source]}
+          {rest
+            ? restText(rest)
+            : decided
+              ? accepted
+                ? t.basis.kind === 'hint'
+                  ? 'podpowiedź mBanku'
+                  : 'przyjęte'
+                : 'Twoja decyzja'
+              : groupsDecided === 'same' || groupsDecided === 'brands' || groupsDecided === 'mixed'
+                ? 'Twoje decyzje marek'
+                : THEME_SOURCE[rest === 0 ? 'builtin' : t.source]}
         </Badge>
         {decided && !byTitle && learnable(decided, t.direction) && (
           <label className="flex items-center gap-1 text-[12px] text-muted" title={REMEMBER_NOTE}>
@@ -1201,7 +1250,7 @@ function ThemesPanel() {
   const visible = themes.filter((t) => t.groups.some((g) => found.has(g.group)))
   // In a search the bulk accepts take what is found only (N83) – as „Zaznacz znalezione”.
   const scope = searching ? visible : themes
-  const sure = scope.filter((t) => t.basis.kind === 'proposal' && status.get(t.theme) === 'check')
+  const sure = scope.filter((t) => acceptable(t, choices, status.get(t.theme)))
   const hints = hintable(scope, choices)
   const visibleGroups = visible.flatMap((t) => t.groups.filter((g) => found.get(g.group) === 'all').map((g) => g.group))
   const visibleRows = visible.flatMap((t) => t.groups.flatMap((g) => {
@@ -1399,8 +1448,8 @@ function DonePanel() {
   const operations = useRecordList('transactions')
   const drafts = useData((s) => s.drafts)
   const latest = useLatestImport()
-  // What the import made and is still an expense without a category (UX-39): from the operations as they are now (no drafts – T558).
-  const rest = useMemo(() => (!batch || batch.undoneAt ? null : categorizeRest(batch.created, operationsMap, operations, drafts)), [batch, operationsMap, operations, drafts])
+  // What the import made or joined and is still an expense without a category (UX-39): from the operations as they are now (no drafts – T558).
+  const rest = useMemo(() => (!done || !batch || batch.undoneAt ? null : categorizeRest([...batch.created, ...done.joined], operationsMap, operations, drafts)), [done, batch, operationsMap, operations, drafts])
   if (!done) return null
   return (
     <Panel title="Import zakończony">
@@ -1469,7 +1518,11 @@ function ImportBar() {
     setTimeout(() => {
       const toggle = document.querySelector<HTMLElement>('[data-testid="import-section-todo-toggle"]')
       if (toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click()
-      const target = document.querySelector<HTMLElement>('[data-testid="import-section-todo"]') ?? document.querySelector<HTMLElement>('[data-testid="import-groups"]')
+      // None to decide there: the joined entry the file gave no category (T995).
+      const target =
+        document.querySelector<HTMLElement>('[data-testid="import-section-todo"]') ??
+        document.querySelector<HTMLElement>('[data-testid="import-merge-category"][data-missing]')?.closest<HTMLElement>('[data-testid="import-merge"]') ??
+        document.querySelector<HTMLElement>('[data-testid="import-groups"]')
       target?.scrollIntoView({ block: 'start' })
     }, 0)
   }

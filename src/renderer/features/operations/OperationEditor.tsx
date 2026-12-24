@@ -37,6 +37,7 @@ import { PurchaseRepaid, RepaymentPicker } from '../household/Repayments'
 import { ShareEditor } from '../household/ShareEditor'
 import { useMembers } from '../household/actions'
 import { AnomalyNote, AwaitReturnBox } from '../sensors/EditorBoxes'
+import { SameShopAction } from './SameShopAction'
 import { TitleRuleAction } from './TitleRuleAction'
 import { ForeignField } from './ForeignField'
 import { lastCurrencyOf } from '@shared/foreign'
@@ -443,6 +444,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                     Zapamiętaj: „{bankNameOf(t)}”{t.counterparty && t.counterparty !== bankNameOf(t) ? ` (${t.counterparty})` : ''} → {cats.label(t.categoryId)}
                   </button>
                 )}
+                <SameShopAction id={id} />
                 {ruleHint && (
                   <button
                     type="button"

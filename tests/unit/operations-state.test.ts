@@ -387,6 +387,7 @@ describe('zmiany grupowe – nowe pola z „Cofnij” (1.20.0, D105)', () => {
     { name: 'impuls', over: {}, change: { kind: 'impulse', to: 'impulse' }, set: { impulse: 'impulse' }, was: { impulse: null }, toast: 'Oznaczono jako impuls', since: { impulse: 'plan' } },
     { name: 'wyjaśniona', over: CORRECTION, change: { kind: 'explained', on: true }, set: { explained: true }, was: { explained: undefined }, toast: 'Oznaczono korekty jako wyjaśnione', since: { explained: false } },
     { name: 'ładownia', over: { goalId: G1 }, change: { kind: 'container', containerId: C1 }, set: { containerId: C1, goalId: null }, was: { containerId: null, goalId: G1 }, toast: 'Przypisano do stałej opłaty', since: { containerId: C2 } },
+    { name: 'kategoria', over: { categoryId: null }, change: { kind: 'category', categoryId: FOOD }, set: { categoryId: FOOD }, was: { categoryId: null }, toast: 'Ustawiono kategorię', since: { categoryId: FUN } },
     { name: 'cel', over: { containerId: C1 }, change: { kind: 'goal', goalId: G1 }, set: { goalId: G1, containerId: null }, was: { goalId: null, containerId: C1 }, toast: 'Rozliczono z celu', since: { goalId: G2 } },
     { name: 'pożyczka', over: LOAN, change: { kind: 'loan', loanId: L1 }, set: { loanId: L1 }, was: { loanId: null }, toast: 'Przypisano do pożyczki', since: { loanId: L2 } }
   ]

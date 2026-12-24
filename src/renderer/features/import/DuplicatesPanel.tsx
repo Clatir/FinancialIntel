@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { useShallow } from 'zustand/shallow'
 import { findDuplicates, type DuplicateGroup } from '@shared/import/duplicates'
+import { FEE_DOUBT_TEXT, feeMatchText } from '@shared/import/fees'
 import { noNarrowing } from '@shared/operationsView'
 import { TX_KIND_LABEL, type Transaction, type TxKind } from '@shared/schema'
 import { errorMessage } from '../../lib/api'
@@ -13,7 +14,7 @@ import { Badge, Panel } from '../../components/ui'
 import { selectOperation, showFilter } from '../operations/state'
 import { useAccounts, useCategories } from '../operations/pickers'
 import { mergeDuplicates } from './duplicateMerge'
-import { closeImport, useImport } from './state'
+import { budgetStartIn, closeImport, useImport } from './state'
 
 const NO_DISMISSED: Record<string, string> = {}
 
@@ -26,16 +27,17 @@ let last: { inputs: readonly unknown[]; out: Duplicates } | null = null
 export const useDuplicatesKnown = create<{ count: number; dir: string | null } | null>(() => null)
 
 type DataState = ReturnType<typeof useData.getState>
-const duplicateInputs = (s: DataState) => [s.records.transactions, s.records.dockings, s.fi?.settings.import.notDuplicates ?? NO_DISMISSED, s.drafts, s.fi?.settings.import.accountNumbers] as const
+const duplicateInputs = (s: DataState) =>
+  [s.records.transactions, s.records.dockings, s.fi?.settings.import.notDuplicates ?? NO_DISMISSED, s.drafts, s.fi?.settings.import.accountNumbers, s.records.containers, budgetStartIn(s)] as const
 
 /** The duplicates among the saved operations (drafts left out): computed once for the inputs of now. */
 function duplicatesNow(): Duplicates {
   const inputs = duplicateInputs(useData.getState())
   if (last && last.inputs.every((x, i) => x === inputs[i])) return last.out
-  const [records, dockings, dismissed, drafts, numbers] = inputs
+  const [records, dockings, dismissed, drafts, numbers, containers, start] = inputs
   const all = listOf(records)
   const txs = Object.keys(drafts).length ? all.filter((t) => !drafts[t.id]) : all
-  const out = { groups: findDuplicates(txs, listOf(dockings), dismissed, numbers), byId: Object.fromEntries(txs.map((t) => [t.id, t])) }
+  const out = { groups: findDuplicates(txs, listOf(dockings), dismissed, numbers, { containers: listOf(containers ?? {}), start }), byId: Object.fromEntries(txs.map((t) => [t.id, t])) }
   last = { inputs, out }
   // Told after the render that counted it (a screen's render must not update another one's).
   const known = { count: out.groups.length, dir: useData.getState().status?.dataDir ?? null }
@@ -188,8 +190,8 @@ export function DuplicatesPanel() {
     <Panel title="Duplikaty operacji">
       <div className="flex flex-col gap-1.5 text-[12px]" data-testid="duplicates">
         <p className="text-[12px] text-muted">
-          Ta sama operacja dwa razy: wpis ręczny i jego kopia z banku (±3 dni, ta sama kwota albo prawie ta sama przy podobnej nazwie) albo ten sam wiersz banku
-          zaimportowany dwa razy (np. na dwóch komputerach przed synchronizacją – zostaje podzielona, potem ta z Twoimi danymi: kategorią, notatką, godziną,
+          Ta sama operacja dwa razy: wpis ręczny i jego kopia z banku (±3 dni, płatność stałej opłaty – w obrębie jej terminu; ta sama kwota albo prawie ta
+          sama przy podobnej nazwie) albo ten sam wiersz banku zaimportowany dwa razy (np. na dwóch komputerach przed synchronizacją – zostaje podzielona, potem ta z Twoimi danymi: kategorią, notatką, godziną,
           potem nowsza). Zostaje jedna operacja z danymi banku i Twoją kategorią, notatką, godziną; kopie są usuwane – „Cofnij” je odzyskuje. Grupa, w której
           kopia ma inną decyzję, możliwy duplikat (jedno wspólne słowo nazwy przy innej kwocie) i ten sam wiersz na dwóch kontach bez znanego numeru
           rachunku (dwie osoby mogły kupić to samo) nie są zaznaczone – sprawdź je.
@@ -200,7 +202,14 @@ export function DuplicatesPanel() {
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                 <Badge>{g.kind === 'same-row' ? 'ten sam wiersz banku' : g.kind === 'bank-format' ? 'lista operacji + historia rachunku' : 'wpis ręczny + bank'}</Badge>
-                {g.differs && <span className="text-dim">{DIFFERS[g.differs]}</span>}
+                {g.fee ? (
+                  <span className="text-dim" data-testid="duplicate-fee">
+                    {feeMatchText(g.fee)}
+                    {g.fee.doubt ? `: ${FEE_DOUBT_TEXT[g.fee.doubt]}` : ''}
+                  </span>
+                ) : (
+                  g.differs && <span className="text-dim">{DIFFERS[g.differs]}</span>
+                )}
                 {g.conflict && <Badge tone="warn">inna decyzja w kopii</Badge>}
                 {/* The same row on two accounts of no sure bank account (I1-2, D112 Q5): maybe two people's purchases. */}
                 {g.accountUnsure && <Badge tone="warn" wrap>do sprawdzenia – ten sam wiersz na dwóch kontach bez znanego numeru rachunku; zaznacz, jeśli to ta sama operacja</Badge>}

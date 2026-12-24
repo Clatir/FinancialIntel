@@ -156,8 +156,9 @@ export function mergeDuplicate(keep: Transaction, copies: readonly Transaction[]
   let out: Transaction = { ...keep }
   const bankCopy = copies.find((c) => c.bank)
   if (kind === 'manual' && bankCopy) {
-    // A receipt's lines follow the bank's amount (B99), a shared purchase's are made again.
-    out = withBankAmount({ ...out, date: bankCopy.date, bank: bankCopy.bank, counterparty: out.counterparty || bankCopy.counterparty, title: out.title || bankCopy.title }, bankCopy.amount)
+    // A receipt's lines follow the bank's amount (B99), a shared purchase's are made again. The account is the bank's: a
+    // fee marked paid on another one (T994).
+    out = withBankAmount({ ...out, date: bankCopy.date, accountId: bankCopy.accountId, bank: bankCopy.bank, counterparty: out.counterparty || bankCopy.counterparty, title: out.title || bankCopy.title }, bankCopy.amount)
   }
   if (kind === 'same-row' && out.bank?.pending && copies.some((c) => c.bank && !c.bank.pending)) out = { ...out, bank: { ...out.bank, pending: false } }
   // The other format's key stays with the kept one: a file of it finds the operation at once.

@@ -11,6 +11,7 @@ import { OperationsMenu, openOperationsMenu } from './OperationsMenu'
 import { tickedIn } from './rangeSelect'
 import { previewBulk } from './bulkPreview'
 import { emptyChoices, nextAfterLeave, worksUncategorized } from './listFlow'
+import { sameShopOffer } from './sameShop'
 import { CompactContext } from '../../components/compact'
 import { ColumnsMenu, ExportVisible, FILTER_BUTTON, MoreFilters, SortHeader, ViewsBar, viewable } from './ListTools'
 import { columnsTemplate, useOperationColumns, type OperationColumn } from './columns'
@@ -679,8 +680,10 @@ export function OperationsPage() {
     selectOperation(next)
     const at = next ? order.indexOf(next) : -1
     if (at >= 0) virtualizer.scrollToIndex(at, { align: 'auto' })
-    toast(next ? `Zostało do skategoryzowania: ${order.length}.` : 'Wszystkie operacje z tej listy mają kategorię.', 'info', 3200)
-  }, [order, selectedId, deferred, virtualizer])
+    // The editor shows the next one already: the shop's others are offered here (T998).
+    const same = sameShopOffer(selectedId, cats)
+    toast(next ? `Zostało do skategoryzowania: ${order.length}.` : 'Wszystkie operacje z tej listy mają kategorię.', 'info', 3200, same ? { label: same.text, run: same.run } : undefined)
+  }, [order, selectedId, deferred, virtualizer, cats])
 
   // UX-71: the focus follows the cursor when it is on the list (the arrows move the cursor, not the focus).
   useEffect(() => {

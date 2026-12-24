@@ -81,6 +81,13 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByTestId('import-group-new-member')).toHaveCount(0)
     // The rest beyond his debt is still a question (N85) – answered by the user: „przychód”.
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')).toBeVisible()
+    // Its amount is said (T996) and hides with Ctrl+$, though the rows are memoized.
+    const rest = brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')
+    await expect(rest).toHaveText(/^reszta \d[\d\s]*,\d{2} zł/)
+    await page.keyboard.press('Control+Shift+Digit4')
+    await expect(rest).toHaveText('reszta ••• zł – zaliczka czy przychód?')
+    await page.keyboard.press('Control+Shift+Digit4')
+    await expect(rest).toHaveText(/^reszta \d[\d\s]*,\d{2} zł/)
     const tomaszKind = brandGroup(page, 'tomaszxxx', 'in').getByTestId('import-group-kind')
     await tomaszKind.selectOption(await tomaszKind.inputValue())
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')).toHaveCount(0)

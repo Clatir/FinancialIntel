@@ -13,6 +13,7 @@ import type { BrandAliases } from './aliases'
 import type { ClassifyContext } from './classify'
 import { accountMapping, decodeAs, mappingFits, parseMappedCsv } from './csv'
 import { accountForNumber, accountNumberOf, MbankFormatError, parseMbank, type MbankFile, type MbankRow } from './mbank'
+import { brandHistory } from './officer'
 import { planImport, txOfRef, txRef, type DeletedRow, type ImportPlan, type MaybeJoin, type RowCopy, type RowPlan, type TxRef } from './reconcile'
 import { decodeText } from './text'
 
@@ -33,6 +34,8 @@ export interface PlanSource {
   locked: ReadonlySet<string>
   /** Docked operations (AF-9). */
   docked: ReadonlySet<string>
+  /** The budget's first day (`budgetStartOf`): the fees' dues are followed from it (T994). */
+  budgetStart?: string | null
 }
 
 /** The account holder's names: the settings' and the file's `#Klient`. */
@@ -51,6 +54,9 @@ export function contextFor(source: PlanSource, file: MbankFile): ClassifyContext
     accountNumbers: source.accountNumbers,
     // The cash kept on its account (D100 (1), AP-33): an ATM withdrawal is an own transfer onto it.
     cash: cashAccountOf(source.accounts),
+    history: brandHistory(source.transactions, source.aliases),
+    accounts: source.accounts,
+    fees: { containers: source.containers, start: source.budgetStart ?? null },
     locked: source.locked,
     docked: source.docked
   }
