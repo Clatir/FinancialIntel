@@ -703,7 +703,7 @@ export function TodoCard({ details, locked }: { details: boolean; locked: boolea
           Do decyzji ({open})
         </h2>
         <span className="flex-1" />
-        {open > 0 && <span className="text-[12px] text-muted">Kliknij kategorię. Wybór zapamięta się dla następnych plików.</span>}
+        {open > 0 && shown && <span className="text-[12px] text-muted">Kliknij kategorię. Wybór zapamięta się dla następnych plików.</span>}
       </header>
       {shown && items.slice(0, limit).map((i) => <Item key={i.id} i={i} />)}
       {shown && items.length > limit && (

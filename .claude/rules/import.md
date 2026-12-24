@@ -50,7 +50,7 @@ paths:
   scalenie `fi.json` zostawia przy koncie jeden czas) i tylko z tym, co jest w folderze, nigdy z czasem dopisanym tutaj.
   **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main rzuca
   `HistoryUnreadableError` (brak pliku – ENOENT – to „nic”, nie-JSON pominięty), `readDeletedBank` daje `unread`, sesja
-  `deletedUnread` (ostrzeżenie w Podglądzie, `rereadDeletedBank`), a `runImport` odmawia.
+  `deletedUnread` (ostrzeżenie nad listą, `rereadDeletedBank`), a `runImport` odmawia.
 - „Cofnij import” (`shared/import/batch.ts`, okno `features/import/batches.ts`): „zmienione później przez Ciebie” =
   treść inna niż odcisk z paczki (`createdHashes`, `contentHash`, T415). **Pułapka:** zmiany użytkownika nie rozpoznawaj
   po czasie (`updatedAt` kontra chwila paczki) – zapis w trakcie `flushSaves`, zapis bez paczki i zegary komputerów to

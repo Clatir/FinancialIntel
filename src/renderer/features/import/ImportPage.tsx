@@ -268,17 +268,29 @@ function FilePanel() {
               <AccountSelect className="w-[180px]" value={accountId} onChange={(id) => id && setImportAccount(id)} data-testid="import-account" />
             </label>
             {importable.length > 1 && <span className="text-[12px] text-dim">Plik z banku trafia na wybrane konto. Portfel XTB nie ma eksportu – jego operacje możesz wczytać ze zrzutu ekranu.</span>}
-            <AccountWarning account={file.account} accountId={accountId} />
             <CashOffer accountName={accounts.find((a) => a.id === accountId)?.name ?? 'konto'} />
-            {file.skipped.length > 0 && (
-              <div className="text-[12px] text-warn" data-testid="import-skipped">
-                Pominięte wiersze: {file.skipped.map((s) => `linia ${s.line} (${s.reason})`).join('; ')}
-              </div>
-            )}
           </div>
         )}
       </div>
     </Panel>
+  )
+}
+
+/** What to know of the file before the import – above the list, whether its details are open or not (W3): never found only after it. */
+function FileWarnings() {
+  const { file, accountId, unread } = useImport(useShallow((s) => ({ file: s.file, accountId: s.accountId, unread: s.deletedUnread != null })))
+  const numbers = useData((s) => s.fi?.settings.import.accountNumbers)
+  if (!file || !(unread || file.skipped.length || (numbers && accountMismatch(file.account, accountId, numbers)))) return null
+  return (
+    <div className="flex flex-col gap-2" data-testid="import-warnings">
+      <DeletedUnread />
+      <AccountWarning account={file.account} accountId={accountId} />
+      {file.skipped.length > 0 && (
+        <div className="max-h-[120px] overflow-auto rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] break-words text-warn" data-testid="import-skipped">
+          Pominięte wiersze: {file.skipped.map((s) => `linia ${s.line} (${s.reason})`).join('; ')}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -322,7 +334,6 @@ function Summary() {
   return (
     <Panel title="Podgląd">
       <div className="flex flex-col gap-2 text-[12px]" data-testid="import-summary">
-        <DeletedUnread />
         {nothing && known > 0 && !maybe && (
           <div className="rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-already">
             {plan.format === 'zrzut' ? 'Wszystkie operacje z tego zrzutu ekranu są już w budżecie.' : 'Wszystkie operacje z tego pliku są już w budżecie – ten plik (albo okres) był już zaimportowany.'}
@@ -1410,7 +1421,7 @@ function ImportBar() {
       </button>
       {deletedUnread && (
         <span className="text-warn" data-testid="import-bar-deleted-unread">
-          import wstrzymany – historia usuniętych operacji nieodczytana (Szczegóły pliku)
+          import wstrzymany – historia usuniętych operacji nieodczytana (u góry)
         </span>
       )}
       {left > 0 && (
@@ -1547,6 +1558,7 @@ export function ImportPage() {
                 <ScreenProgress />
               </>
             )}
+            <FileWarnings />
             <TodoCard details={details} locked={needed} />
           </fieldset>
         )}
