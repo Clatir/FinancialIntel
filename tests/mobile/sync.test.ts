@@ -894,6 +894,16 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     engine = await phone()
   })
 
+  /** Taken back: OneDrive removed the file, the phone never learned it; then clicked again. */
+  const removalAnswerLost = async (): Promise<void> => {
+    await pay(T1)
+    await engine.push()
+    await takeBack()
+    await answerLost('DELETE')
+    expect(s.drive.read(FILE)).toBeNull()
+    await pay(T2)
+  }
+
   const ways: Array<[string, () => Promise<unknown>]> = [
     ['wysłane po każdym kroku', async () => {
       await pay(T1)
@@ -937,6 +947,11 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
       await answerLost('PUT')
       await takeBack()
       await pay(T2)
+    }],
+    ['odpowiedź na usunięcie zginęła, najpierw pobranie', removalAnswerLost],
+    ['odpowiedź na usunięcie zginęła, najpierw wysłanie', async () => {
+      await removalAnswerLost()
+      await engine.push()
     }]
   ]
   it.each(ways)('cofnięta i zapisana znowu (%s): jedna, ta ostatnia, bez kopii', async (_name, run) => {
@@ -948,6 +963,19 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     for (const text of [s.drive.read(FILE), local(rel)]) expect(JSON.parse(text!)).toMatchObject({ createdAt: T2 })
     expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
     expect(engine.pending()).toBe(0)
+  })
+
+  it('po zgubionej odpowiedzi na usunięcie: zmieniona potem na telefonie, a usunięta na komputerze znika jak zawsze, zmiana zostaje kopią', async () => {
+    await removalAnswerLost()
+    await engine.pull()
+    await engine.push()
+    await pay(T3)
+    s.drive.remove(FILE)
+    const pulled = await engine.pull()
+    await engine.push()
+    expect(pulled.copies).toHaveLength(1)
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [['copy', T3]] })
   })
 
   it.each([
