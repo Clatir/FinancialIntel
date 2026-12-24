@@ -4,9 +4,9 @@
  * the first opening of the window after them – or its hour, when one is set (D99 pkt 7) – and comes before the others
  * (AP-16): until then the day's other notices wait, at most to `BRIEFING_HOLD_UNTIL`.
  */
-import { againstFirewall, briefing, dm, type BriefingInput } from './calc/briefing'
-import { WATCH_TIME } from './calc/intel'
-import { addDays, dayOfMonth, daysBetween, inClockWindow, monthOf, WARSAW, warsawNow, weekdayOf } from './calc/dates'
+import { againstFirewall, balanceDue, briefing, dm, type BriefingInput } from './calc/briefing'
+import { WATCH_TIME, type WeekNumbers } from './calc/intel'
+import { addDays, dayOfMonth, inClockWindow, monthOf, WARSAW, weekdayOf } from './calc/dates'
 import { envelopeOverrun, SERIOUS_ENVELOPE_PCT, type FleetState } from './calc/fleet'
 import { DateTime } from 'luxon'
 import { CAP_REASON } from './calc/why'
@@ -28,18 +28,13 @@ export interface Notice {
   target?: string
 }
 
-/** The evening report (F13): what was written today, whether the day is done, a reminder put off on this computer. */
+/** The evening report (F13): whether the day is done, a reminder put off on this computer. */
 export interface EveningState {
-  /** Today's operations typed with their time (the bank's have none). */
-  written: number
-  /** Confirmed without expenses, or an expense written from 18:00: no reminder. */
+  /** An expense of the day is in the budget, or the day was confirmed without one (before 1.29.0): no reminder. */
   done: boolean
   /** „Przypomnij za 30 min”: not before `until` (Warsaw 'HH:MM'), the n-th time today. */
   snooze: { until: string; n: number } | null
 }
-
-/** Expenses written from this hour on are the evening's report (F13). */
-export const EVENING_FROM = '18:00'
 
 /**
  * When the evening reminder comes (N104): its hour – or, when that falls in the quiet hours (nothing is shown then, and
@@ -62,9 +57,9 @@ export const LATE_EVENING_UNTIL = '05:00'
 export const lateEvening = (at: string): boolean => at < LATE_EVENING_UNTIL
 
 /**
- * The day whose evening it is at `time` (Warsaw 'HH:MM') of `today` – what the evening reminder, its report and „Dziś bez
- * wydatków” are about (D142): with the reminder after midnight (`lateEvening`), up to `LATE_EVENING_UNTIL` still the
- * day before; else today.
+ * The day whose evening it is at `time` (Warsaw 'HH:MM') of `today` – what the evening reminder, its report and the snooze
+ * are about (D142): with the reminder after midnight (`lateEvening`), up to `LATE_EVENING_UNTIL` still the day before;
+ * else today.
  */
 export const eveningDay = (today: string, time: string, at: string): string => (lateEvening(at) && time < LATE_EVENING_UNTIL ? addDays(today, -1) : today)
 
@@ -72,30 +67,55 @@ export const eveningDay = (today: string, time: string, at: string): string => (
 export const eveningDue = (time: string, at: string): boolean => time >= at && (!lateEvening(at) || time < LATE_EVENING_UNTIL)
 
 /**
- * A day's evening report (F13 – the day of the evening, `eveningDay`): the operations typed with a time, and whether the
- * evening's writing is done – an expense of the day written from 18:00, also after midnight up to `LATE_EVENING_UNTIL`
- * (D142: still that day's evening).
+ * A day's evening report (F13 – the day of the evening, `eveningDay`): done by any expense of the day – whatever its hour,
+ * typed, joined with the bank's row or the bank's alone (D167, P2). A day confirmed without expenses in an earlier version
+ * (`settings.game.noSpend` – another computer may still run it) stays done.
  */
 export function eveningState(transactions: readonly Transaction[], today: string, noSpend: Readonly<Record<string, string>>, snooze: EveningState['snooze'] = null): EveningState {
-  let written = 0
-  let late = false
-  const next = addDays(today, 1)
-  for (const t of transactions) {
-    if (t.date !== today || t.bank) continue
-    if (t.time != null) written++
-    if (late || t.kind !== 'expense' || t.amount >= 0) continue
-    const at = warsawNow(t.createdAt)
-    late = (t.time != null && t.time >= EVENING_FROM) || (at.date === today && at.time >= EVENING_FROM) || (at.date === next && at.time < LATE_EVENING_UNTIL)
-  }
-  return { written, done: !!noSpend[today] || late, snooze }
+  return { done: !!noSpend[today] || transactions.some((t) => t.date === today && t.kind === 'expense' && t.amount < 0), snooze }
 }
 
-/** The evening reminder's text (F13). */
-export function eveningText(written: number | null): string {
-  if (written == null) return 'Dopisz dzisiejsze wydatki – szybki wpis albo Operacje.'
-  if (written === 0) return 'Dziś nic jeszcze nie dopisano – szybki wpis albo „Dziś bez wydatków”, gdy nic nie wydano.'
-  return `Dziś dopisano ${written} ${plural(written, 'operację', 'operacje', 'operacji')} z godziną – dopisz resztę albo potwierdź „Dziś bez wydatków”.`
+/** The evening reminder's text (F13): it comes only on a day without an expense, and waits for no answer (D167, P2). */
+export const EVENING_TEXT = 'Dziś nie dopisano jeszcze żadnego wydatku – gdy nic nie kupiono, nie trzeba nic robić.'
+/** The same planned ahead on the phone: what the day will have is not known yet. */
+export const EVENING_AHEAD_TEXT = 'Dopisz dzisiejsze wydatki – szybki wpis albo Operacje.'
+
+/** A week's costs and its categories by cost (`weekNumbers` – „Raport tygodnia”). */
+export type WeekCosts = Pick<WeekNumbers, 'costs' | 'categories'>
+
+/**
+ * Sunday's summary (D167, P4): „Tydzień: 1 573,60 zł, najwięcej Jedzenie. Sprawdź salda.” – the report's net costs and its
+ * first category; the balances only when one is due (`balanceDue`).
+ */
+export function weekText(week: WeekCosts, label: (id: string) => string, money: (grosze: number) => string, balances: boolean): string {
+  const top = week.categories[0]
+  const most = top ? `, najwięcej ${top.id === 'cargo' ? 'stałe koszty' : top.id === '-' ? 'bez kategorii' : label(top.id)}` : ''
+  return `${week.costs === 0 && !top ? 'Tydzień bez wydatków.' : `Tydzień: ${money(week.costs)}${most}.`}${balances ? ' Sprawdź salda.' : ''}`
 }
+
+/**
+ * Was a notice shown on this computer (`sent` – the keys remembered)? By its key; the reminder of an import – also by one
+ * of an earlier version, which came every day under that day's key: any after the last import is of the same period
+ * without one (D167, P4) – nothing comes again after the update, nor after the number of days is changed.
+ */
+export function noticeSent(key: string, sent: Readonly<Record<string, string>>): boolean {
+  if (sent[key]) return true
+  const at = key.startsWith('import:') ? key.lastIndexOf(':since:') : -1
+  if (at < 0) return false
+  const account = key.slice(0, at + 1)
+  const last = key.slice(at + ':since:'.length)
+  return Object.keys(sent).some((k) => {
+    const day = k.startsWith(account) ? k.slice(account.length) : ''
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) && (last === 'never' || day > last)
+  })
+}
+
+/**
+ * The import reminders shown already and still due, to be remembered again under `today`: the keys kept fall out after 60
+ * days (`store/notifier.ts`) – a longer time without an import would be recalled once more.
+ */
+export const heldKeys = (notices: readonly Notice[], sent: Readonly<Record<string, string>>, today: string): string[] =>
+  notices.filter((n) => n.key.startsWith('import:') && sent[n.key] !== today && noticeSent(n.key, sent)).map((n) => n.key)
 
 export interface NotifyInput extends Omit<BriefingInput, 'fleet'> {
   fleet: FleetState
@@ -109,6 +129,8 @@ export interface NotifyInput extends Omit<BriefingInput, 'fleet'> {
   money: (grosze: number) => string
   /** The evening report (F13) of the evening's day (`eveningDay` – after midnight the day before, D142): none – the plain reminder. */
   evening?: EveningState
+  /** This week's numbers (from Monday to today) for Sunday's summary – asked for only when it is due; none – no summary. */
+  week?: () => WeekCosts
   /** The envelope's alert threshold (N102, T730 – `settings.game.seriousEnvelopePct`); none – the default 20%. */
   seriousPct?: number
   /** Today's briefing shown already on this computer (its key remembered): the other notices no longer wait for it. */
@@ -158,7 +180,7 @@ export function dueNotices(o: NotifyInput): Notice[] {
   const evAt = eveningAt(o.prefs.eveningTime, o.quietHours)
   const evening: Notice | null =
     p.evening && eveningDue(o.time, evAt) && !ev?.done && (!ev?.snooze || o.time >= ev.snooze.until)
-      ? { key: `evening:${eveningDay(today, o.time, evAt)}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(ev ? ev.written : null) }
+      ? { key: `evening:${eveningDay(today, o.time, evAt)}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Wieczorne dopisanie', body: EVENING_TEXT }
       : null
   // The briefing first (AP-16, RY sp. 4): not shown yet today and not due now – the others wait for it (to its hour, at
   // most noon; to `BRIEFING_HOLD_UNTIL` when it waits for the window's opening). The evening of the day before (D142) is
@@ -219,16 +241,6 @@ export function dueNotices(o: NotifyInput): Notice[] {
     if (p.cargoWatch && (i.kind === 'price' || i.kind === 'dead' || i.kind === 'recurring'))
       out.push({ key: i.key, tag: 'cargo', title: i.kind === 'price' ? (i.text.startsWith('Stała opłata wyższa') ? 'Stała opłata wyższa niż zapisana' : 'Stała opłata niższa niż zapisana') : i.kind === 'dead' ? 'Stała opłata bez płatności' : 'Nowa opłata w historii', body: i.text })
   }
-  // Sunday: this week's balances, unless confirmed since Monday already – each account on its own (B28).
-  if (p.balances && weekdayOf(today) === 7) {
-    if (o.confirmations) {
-      const due = o.confirmations.filter((a) => !a.last || daysBetween(a.last, today) >= 7)
-      if (due.length) out.push({ key: `balances:${today}`, tag: 'balances', title: 'Potwierdzenie sald', body: `Niedziela: porównaj z bankiem saldo – ${due.map((a) => a.name).join(', ')} (Ustawienia → Konta).` })
-    } else {
-      const confirmed = o.lastConfirmation ? daysBetween(o.lastConfirmation, today) : null
-      if (confirmed == null || confirmed >= 7) out.push({ key: `balances:${today}`, tag: 'balances', title: 'Potwierdzenie sald', body: 'Niedziela: porównaj salda kont z bankiem (Ustawienia → Konta).' })
-    }
-  }
   // The debriefing of the month just closed: from the 1st, at the first look until the loot's deadline (the 7th).
   if (p.debriefing && dayOfMonth(today) <= 7 && f.start && monthOf(f.start) < f.month)
     out.push({ key: `debriefing:${f.month}`, tag: 'debriefing', title: 'Podsumowanie miesiąca', body: 'Miesiąc zamknięty – wynik wobec planu i podział nadwyżki (Plan miesiąca).' })
@@ -236,9 +248,12 @@ export function dueNotices(o: NotifyInput): Notice[] {
   const year = Number(today.slice(0, 4)) - 1
   if (p.yearReview && today.slice(5, 7) === '01' && f.start && f.start <= `${year}-12-31`)
     out.push({ key: `year:${year}`, tag: 'year', title: 'Przegląd roczny', body: `Rok ${year} zamknięty – koszty, przychody, bilans miesiąca, cele roku (Raporty → Przegląd roczny).` })
-  // The watch report (spec: on Sunday; E8): from 18:00, once a week.
-  if (p.watch && weekdayOf(today) === 7 && o.time >= WATCH_TIME)
-    out.push({ key: `watch:${today}`, tag: 'reports', title: 'Raport tygodnia', body: 'Tydzień w liczbach, kiedy wydajesz najwięcej, koperty na następny tydzień – Raporty.' })
+  // Sunday from 18:00, once: the week's costs, and the balances when one is due – each account on its own (B28). Under the
+  // key of the former „Raport tygodnia”: a computer updated on Sunday evening does not say it twice.
+  if (p.week && o.week && weekdayOf(today) === 7 && o.time >= WATCH_TIME) {
+    const check = o.confirmations ? o.confirmations.some((a) => balanceDue(a.last, today)) : balanceDue(o.lastConfirmation, today)
+    out.push({ key: `watch:${today}`, tag: check ? 'balances' : 'reports', title: 'Podsumowanie tygodnia', body: weekText(o.week(), o.label, o.money, check) })
+  }
   // A new payout in ICTTJ (spec: at once): each entry once, still to dock.
   if (p.ictj)
     for (const d of o.deliveries ?? []) {

@@ -7,8 +7,9 @@
 import { DateTime } from 'luxon'
 import { dm, formatPln, plural } from '../format'
 import { ICTJ_POOL_LABEL } from '../ictj'
-import type { Account, HouseholdMember } from '../schema/budget'
+import { IMPORT_REMIND_DEFAULT, type Account, type HouseholdMember } from '../schema/budget'
 import type { Balance, Container } from '../schema/records'
+import type { Settings } from '../schema/settings'
 import { lastConfirmation } from './balances'
 import { nextDueOf, type CargoStatus } from './cargoStatus'
 import { daysBetween, firstDayOf, warsawNow } from './dates'
@@ -24,7 +25,7 @@ import { anomalyText, type Anomaly } from './anomalies'
 import { lateReturnText, type AwaitedReturn } from './returns'
 import type { RecurringPayment } from './plan'
 import type { BankFile } from '../api'
-import { bankFileText, MBANK_EXPORT_HINT } from '../import/bankFiles'
+import { bankFallbackAccount, bankFileText, MBANK_EXPORT_HINT, ownerOfFile } from '../import/bankFiles'
 
 /** The Daily Bias (spec, „Wywiad”): Bullish – today's energy at least the base allowance and the envelopes on plan;
  * Bearish – the energy under half the base or the shields under their minimum; else Neutral. */
@@ -123,8 +124,12 @@ export { nextPaymentOf }
 export interface BriefingInput {
   fleet: FleetState
   containers: readonly Container[]
-  /** Accounts with the mBank import and their last import (ISO time; null = never). */
-  imports: ReadonlyArray<{ name: string; last: string | null }>
+  /** Accounts with the mBank import and their last import (ISO time; null = never); `importsOf` reads them from the settings. */
+  imports: ReadonlyArray<{ id?: string; name: string; last: string | null }>
+  /** An import is recalled from this day without one (`settings.import.remindDays`); none – the default. */
+  importDays?: number
+  /** The account a new file of mBank is of (`ownerOfFile`): with the file waiting its reminder to take one is left out. */
+  fileAccount?: (f: BankFile) => string | null
   /** The last confirmed balance date of the budget's accounts (null = never) – when `confirmations` are not given. */
   lastConfirmation?: string | null
   /** Each account to confirm with its last confirmed balance (B28, `confirmationsOf`): a reminder per account. */
@@ -247,9 +252,20 @@ export function deliveryItem(d: Delivery, today: string, zl: (grosze: number) =>
   return null
 }
 
-/** Days after which an import is overdue, and a balance confirmation is due (spec, „Powiadomienia”). */
-export const IMPORT_DUE_DAYS = 3
+/** A balance confirmation is due from this day on (spec, „Powiadomienia”): one threshold for the line and Sunday's notice. */
 export const BALANCES_DUE_DAYS = 7
+/** Is a balance last confirmed on `last` (null = never) to be checked with the bank? */
+export const balanceDue = (last: string | null | undefined, today: string): boolean => !last || daysBetween(last, today) >= BALANCES_DUE_DAYS
+
+/** The imports as the briefing reads them from the settings (the bridge and the notifier alike). */
+export function importsOf(settings: Pick<Settings, 'accounts' | 'import'>): Pick<BriefingInput, 'imports' | 'importDays' | 'fileAccount'> {
+  const { accounts, import: imp } = settings
+  return {
+    imports: accounts.filter((a) => !a.archived && a.importFormat === 'mbank').map((a) => ({ id: a.id, name: a.name, last: imp.lastImport[a.id] ?? null })),
+    importDays: imp.remindDays,
+    fileAccount: (f) => ownerOfFile(f, { accountNumbers: imp.accountNumbers, fallbackAccount: bankFallbackAccount(accounts) })
+  }
+}
 /** The asteroids are announced from 14 days before. */
 export const ASTEROID_DAYS = 14
 /** A container's end (its last payment – F16) is announced from 14 days before. */
@@ -394,15 +410,21 @@ export function briefing(o: BriefingInput): BriefingItem[] {
     const line = group && group.dues.length > 1 ? `Stała opłata niezapłacona – ${lateFeeText(group, zl, f.today)}` : text
     items.push({ level: 'yellow', kind: 'cargo', key: `cargo:${s.containerId}:${s.due}`, text, fee: { containerId: s.containerId, line } })
   }
+  const importDays = o.importDays ?? IMPORT_REMIND_DEFAULT
+  const waiting = new Set((o.bankFiles ?? []).map((file) => o.fileAccount?.(file) ?? null))
   for (const imp of o.imports) {
+    // Its new file is in the downloads already: the line of the file says it, never beside „pobierz plik”.
+    if (imp.id && waiting.has(imp.id)) continue
     // The import's Warsaw date (stored as an ISO time in UTC).
-    const days = imp.last ? daysBetween(warsawNow(imp.last).date, f.today) : null
-    if (days != null && days <= IMPORT_DUE_DAYS) continue
-    // How the file is taken in mBank (F14): said with the reminder.
+    const last = imp.last ? warsawNow(imp.last).date : null
+    const days = last ? daysBetween(last, f.today) : null
+    if (days != null && days < importDays) continue
+    // How the file is taken in mBank (F14): said with the reminder. The key is of the last import, the same every day until
+    // the next one: one notice per period without it (`noticeSent`).
     items.push({
       level: 'info',
       kind: 'import',
-      key: `import:${imp.name}:${f.today}`,
+      key: `import:${imp.name}:since:${last ?? 'never'}`,
       text: days == null ? `${imp.name}: jeszcze bez importu z banku (${MBANK_EXPORT_HINT}).` : `${imp.name}: ostatni import ${days} dni temu – zaimportuj nowy plik (${MBANK_EXPORT_HINT}).`
     })
   }
@@ -410,8 +432,8 @@ export function briefing(o: BriefingInput): BriefingItem[] {
   for (const file of o.bankFiles ?? []) items.push({ level: 'info', kind: 'import', key: `bankfile:${file.id}:${file.mtime}`, text: `${bankFileText(file)} – importuj.` })
   if (o.confirmations)
     for (const a of o.confirmations) {
+      if (!balanceDue(a.last, f.today)) continue
       const days = a.last ? daysBetween(a.last, f.today) : null
-      if (days != null && days <= BALANCES_DUE_DAYS) continue
       items.push({
         level: 'info',
         kind: 'balances',
@@ -422,7 +444,7 @@ export function briefing(o: BriefingInput): BriefingItem[] {
     }
   else {
     const confirmed = o.lastConfirmation ? daysBetween(o.lastConfirmation, f.today) : null
-    if (confirmed == null || confirmed > BALANCES_DUE_DAYS)
+    if (balanceDue(o.lastConfirmation, f.today))
       items.push({ level: 'info', kind: 'balances', key: `balances:${f.today}`, text: confirmed == null ? 'Potwierdź salda kont z bankiem (raz w tygodniu).' : `Salda potwierdzone ${confirmed} dni temu – sprawdź z bankiem.` })
   }
   if (f.loot.month && f.loot.amount > 0)

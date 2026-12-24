@@ -55,29 +55,29 @@ test('Ustawienia: grupy, pamięć ostatniej zakładki, tryb scalania w „Folder
   }
 })
 
-test('powiadomienia: grupy, „włączone N z 20”, włącz / wyłącz wszystkie, cisza nocna z linkiem', async () => {
+test('powiadomienia: grupy, „włączone N z 19”, włącz / wyłącz wszystkie, cisza nocna z linkiem', async () => {
   const { app, page, userData, errors } = await launch()
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-notify').click()
     const count = page.getByTestId('notify-count')
-    await expect(count).toHaveText('włączone 20 z 20')
+    await expect(count).toHaveText('włączone 19 z 19')
     await expect(page.getByTestId('notify-quiet-hours')).toContainText('Cisza nocna')
 
     await page.getByTestId('notify-all-off').click()
-    await expect(count).toHaveText('włączone 0 z 20')
-    await expect.poll(async () => Object.entries((await json(join(userData, 'config.json'))).prefs?.notify ?? {}).filter(([, v]) => v === true).length).toBe(0)
+    await expect(count).toHaveText('włączone 0 z 19')
+    await expect.poll(async () => Object.entries((await json(join(userData, 'config.json'))).prefs?.notify ?? {}).filter(([k, v]) => v === true && !['balances', 'watch'].includes(k)).length).toBe(0)
     // The hours are not switches – they stay.
     await expect.poll(async () => (await json(join(userData, 'config.json'))).prefs?.notify?.eveningTime).toBe('21:00')
 
     await page.getByTestId('notify-group-toggle-day').click()
     await expect(page.getByTestId('notify-group-count-day')).toHaveText('7 z 7')
-    await expect(count).toHaveText('włączone 7 z 20')
+    await expect(count).toHaveText('włączone 7 z 19')
     await page.getByTestId('notify-briefing').getByRole('switch').click()
-    await expect(count).toHaveText('włączone 6 z 20')
+    await expect(count).toHaveText('włączone 6 z 19')
     await page.getByTestId('notify-all-on').click()
-    await expect(count).toHaveText('włączone 20 z 20')
+    await expect(count).toHaveText('włączone 19 z 19')
 
     await page.getByTestId('notify-quiet-link').click()
     await expect(page.getByTestId('settings-limits')).toBeVisible()

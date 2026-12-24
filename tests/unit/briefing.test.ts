@@ -42,11 +42,11 @@ describe('odprawa (spec: „Rytuały”, Daily Bias)', () => {
     const netflix = containerSchema.parse({ ...base(), name: 'Netflix', amount: zl(49.99), dueMonth: '2026-10', dueDay: 20 })
     expect(nextPaymentOf(oc, '2026-10-17')).toBe('2026-10-29')
     expect(nextPaymentOf({ cycleMonths: 12, dueMonth: '2026-10', dueDay: 3 }, '2026-10-17')).toBe('2027-10-03')
-    const items = briefing({ fleet: f, containers: [oc, netflix], imports: [{ name: 'mBank', last: '2026-10-12T10:00:00.000Z' }], lastConfirmation: '2026-10-15', label: (id) => (id === AUTO ? 'Auto' : id) })
+    const items = briefing({ fleet: f, containers: [oc, netflix], imports: [{ name: 'mBank', last: '2026-10-10T10:00:00.000Z' }], lastConfirmation: '2026-10-15', label: (id) => (id === AUTO ? 'Auto' : id) })
     expect(items.map((i) => [i.kind, i.level, i.text])).toEqual([
       ['alarm', 'yellow', 'Koperta Auto ponad limit o 50,00 zł.'],
       ['asteroid', 'info', 'Opłata okresowa: OC za 12 dni – 1 240,00 zł, w odkładce 0,00 zł.'],
-      ['import', 'info', 'mBank: ostatni import 5 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV).']
+      ['import', 'info', 'mBank: ostatni import 7 dni temu – zaimportuj nowy plik (w mBanku: Historia → lista operacji → „Eksportuj” CSV).']
     ])
     // Never confirmed, never imported: both asked.
     const fresh = briefing({ fleet: f, containers: [], imports: [{ name: 'mBank', last: null }], lastConfirmation: null, label: () => '' })
@@ -55,8 +55,8 @@ describe('odprawa (spec: „Rytuały”, Daily Bias)', () => {
     const ended = containerSchema.parse({ ...base(), name: 'Stare OC', amount: zl(900), cycleMonths: 12, dueMonth: '2026-10', dueDay: 29, until: '2026-09' })
     const later = containerSchema.parse({ ...base(), name: 'Nowe OC', amount: zl(900), cycleMonths: 12, dueMonth: '2026-10', dueDay: 29, from: '2026-11' })
     expect(briefing({ fleet: f, containers: [ended, later], imports: [], lastConfirmation: '2026-10-15', label: () => '' }).filter((i) => i.kind === 'asteroid')).toEqual([])
-    // The import's day is its Warsaw date: 00:30 on 14.10 (22:30 UTC on 13.10) is 3 days before 17.10 – not overdue.
-    expect(briefing({ fleet: f, containers: [], imports: [{ name: 'mBank', last: '2026-10-13T22:30:00.000Z' }], lastConfirmation: '2026-10-15', label: () => '' }).filter((i) => i.kind === 'import')).toEqual([])
+    // The import's day is its Warsaw date: 00:30 on 11.10 (22:30 UTC on 10.10) is 6 days before 17.10 – not overdue (from the 7th, D167).
+    expect(briefing({ fleet: f, containers: [], imports: [{ name: 'mBank', last: '2026-10-10T22:30:00.000Z' }], lastConfirmation: '2026-10-15', label: () => '' }).filter((i) => i.kind === 'import')).toEqual([])
     // The hidden amounts (Ctrl+$): the bridge and the notifications get the texts masked.
     const masked = briefing({ fleet: f, containers: [oc], imports: [], lastConfirmation: '2026-10-15', label: (id) => (id === AUTO ? 'Auto' : id), money: () => '••• zł' })
     expect(masked.map((i) => i.text)).toEqual(['Koperta Auto ponad limit o ••• zł.', 'Opłata okresowa: OC za 12 dni – ••• zł, w odkładce ••• zł.'])

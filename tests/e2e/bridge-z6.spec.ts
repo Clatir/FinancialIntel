@@ -8,7 +8,6 @@ import { formatPln } from '../../src/shared/format'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { eveningDueNow } from './evening'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -21,7 +20,7 @@ const RENT = '01K9Z6000000000000000000C1'
  * Z6 (1.21.0, D106 pkt 2, 4, 5): Mostek – the rent unpaid three months in one line of the briefing (UX-30) and one report
  * of Meldunki with „Zapłacone poza budżetem” (UX-31), „N meldunków ›” on the briefing; the month's bar over it (UX-32)
  * and the envelopes leading to their operations, the label only over the pace (UX-34); „Energia miesiąca” (UX-33); the
- * wealth curve's base said (UX-66); no empty panels (UX-76); the evening report over the briefing (UX-5).
+ * wealth curve's base said (UX-66); no empty panels (UX-76). The evening report over the briefing (UX-5): `series.spec.ts`.
  */
 test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pasek miesiąca, koperty do operacji, puste panele schowane', async () => {
   const { date: today, month } = warsawNow()
@@ -34,8 +33,7 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
   const rentText = `Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-bridge-z6-')), 'FinancialIntel')
   seedFolder(dataDir, {
-    // The quiet hours of one minute before midnight: the evening's hour from midnight is not moved before them (N104).
-    settings: (s) => ({ ...s, budget: { ...s.budget, start }, orders: { ...s.orders, quietHours: { from: '23:59', to: '00:00' } } }),
+    settings: (s) => ({ ...s, budget: { ...s.budget, start } }),
     records: {
       balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(20000) }],
       months: [{ month: start.slice(0, 7), salary: zl(6000), envelopes: { [FOOD]: zl(1500), [GIFTS]: zl(100) } }],
@@ -119,12 +117,6 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     await rent.click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.getByTestId('container-late-due')).toHaveCount(3)
-
-    // UX-5: the evening report over the briefing too (its hour due now on this computer, at any hour of the run – D142).
-    await page.keyboard.press('Control+1')
-    const { eveningTime } = await eveningDueNow()
-    await page.evaluate((t) => (globalThis as unknown as { fi: { setMachinePrefs(p: unknown): Promise<unknown> } }).fi.setMachinePrefs({ notify: { eveningTime: t } }), eveningTime)
-    await expect(page.getByTestId('page-bridge').getByTestId('evening-report')).toBeVisible()
     expect(errors).toEqual([])
   } finally {
     await app.close()

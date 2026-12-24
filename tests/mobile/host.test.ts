@@ -111,8 +111,8 @@ describe('window.fi na telefonie', () => {
     expect(taps).toEqual(['briefing', 'radar'])
     // The phone's screens (iB): Operacje (today, the evening, a sensor's operation), Plan miesiąca, Radar.
     for (const tag of ['evening', 'low', 'overrun', 'debriefing', 'anomaly:k1', 'return:t1']) expect(phoneTapTag(tag)).toBe(tag)
-    // The balances' notice: Meldunki (the balance confirmed in its report), not a computer's settings.
-    expect(phoneTapTag('balances')).toBe('inbox')
+    // Sunday's summary (1.29.0, D167): Pulpit, with the balances to check in „Do zrobienia” – no Raporty on the phone.
+    expect([phoneTapTag('balances'), phoneTapTag('reports')]).toEqual(['briefing', 'briefing'])
     // A delivery to dock (1.24.0, IP15): its docking window on Mostek – the phone docks from ICTTJ's folder on OneDrive.
     expect(phoneTapTag('dock:abc')).toBe('dock:abc')
     expect(phoneTapTag('dock')).toBe('dock')

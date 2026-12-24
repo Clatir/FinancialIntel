@@ -16,6 +16,6 @@ export async function eveningDueNow(): Promise<{ eveningTime: string; day: strin
     now = warsawNow()
   }
   const late = now.time < '05:00'
-  // `day` – the day the evening's answers („Dziś bez wydatków”, the snooze) are about.
+  // `day` – the day the evening's report and its snooze are about.
   return { eveningTime: late ? '00:00' : '05:00', day: late ? addDays(now.date, -1) : now.date }
 }

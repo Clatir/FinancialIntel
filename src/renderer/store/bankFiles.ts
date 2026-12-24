@@ -5,8 +5,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import type { BankFile } from '@shared/api'
-import { newBankFiles } from '@shared/import/bankFiles'
-import { MBANK_ACCOUNT_ID } from '@shared/schema'
+import { bankFallbackAccount, newBankFiles } from '@shared/import/bankFiles'
 import { api, errorMessage } from '../lib/api'
 import { listOf, useData } from './data'
 import { navigate, toast } from './ui'
@@ -38,7 +37,7 @@ function newOf(files: readonly BankFile[], fi: Data['fi'], imports: Data['record
     accountNumbers: imp.accountNumbers,
     coveredTo: imp.coveredTo,
     lastImport: imp.lastImport,
-    fallbackAccount: fi.settings.accounts.find((a) => a.importFormat === 'mbank' && !a.archived)?.id ?? MBANK_ACCOUNT_ID
+    fallbackAccount: bankFallbackAccount(fi.settings.accounts)
   })
 }
 

@@ -189,6 +189,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.import.rules[].updatedAt` | chwila ISO 8601 (UTC) | wymagane | Kiedy regułę zmieniono. |
 | `settings.import.lastImport` | mapa: ULID → chwila ISO 8601 (UTC) | domyślnie pusty obiekt | Ostatni import konta: identyfikator konta → chwila. |
 | `settings.import.coveredTo` | mapa: ULID → data RRRR-MM-DD | domyślnie pusty obiekt | Ostatni dzień, który pokrywają zaimportowane pliki konta. |
+| `settings.import.remindDays` | liczba całkowita | domyślnie `7` | Po ilu dniach bez importu przypomnieć o nim (3, 7 albo 14 w Ustawieniach). |
 | `settings.import.log` | mapa: chwila ISO 8601 (UTC) → ULID | domyślnie pusty obiekt | Importy (ostatnie 100): chwila → konto. |
 | `settings.import.accountNumbers` | mapa: tekst → tekst | domyślnie pusty obiekt | Numer rachunku w banku z plików konta: identyfikator konta → numer (tekst). |
 | `settings.import.notDuplicates` | mapa: tekst → tekst | domyślnie pusty obiekt | Grupy operacji, o których powiedziano „to nie duplikaty”: klucz → chwila (tekst). |
@@ -219,7 +220,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.game.seriousEnvelopePct` | liczba całkowita | domyślnie `20` | Koperta ponad limit o więcej niż tyle procent to poważne naruszenie. |
 | `settings.game.demoteSerious` | liczba całkowita | domyślnie `3` | Tyle poważnych naruszeń w miesiącu degraduje. |
 | `settings.game.missionDays` | liczba całkowita | domyślnie `3` | Wykonana misja liczy się za tyle dni zgodnych. |
-| `settings.game.noSpend` | mapa: data RRRR-MM-DD → chwila ISO 8601 (UTC) | domyślnie pusty obiekt | Dni potwierdzone w raporcie wieczornym jako bez wydatków: dzień → chwila. |
+| `settings.game.noSpend` | mapa: data RRRR-MM-DD → chwila ISO 8601 (UTC) | domyślnie pusty obiekt | Dni potwierdzone dawniej wieczorem jako bez wydatków: dzień → chwila (od 1.29.0 nic ich nie dopisuje; nadal zamykają swój wieczór). |
 | `settings.seeded` | lista: tekst | domyślnie pusta lista | Pozycje startowe dodane już do folderu (żeby usunięta nie wróciła). |
 | `settings.operationViews` | lista: obiekt | domyślnie pusta lista | Zapisane widoki Operacji. |
 | `settings.operationViews[].id` | tekst | wymagane | Identyfikator widoku. |

@@ -71,7 +71,7 @@ paths:
   chował zgubione pierwsze najechanie – T852): najpierw stan, w którym akcja ma sens (`settledBox` w `u5-fields.spec.ts`),
   potem jedna akcja i oczekiwanie na skutek.
 - **Wieczorne dopisanie w E2E (D142):** godzina przypomnienia 00:00–04:59 to wieczór dnia poprzedniego – żadna stała
-  godzina nie jest należna o każdej porze; godzina i dzień odpowiedzi z `eveningDueNow` (`tests/e2e/evening.ts`), nigdy `'00:00'`.
+  godzina nie jest należna o każdej porze; godzina i dzień wieczoru z `eveningDueNow` (`tests/e2e/evening.ts`), nigdy `'00:00'`.
 - **Ustalony zegar w E2E (RD T4831 – test padał w piątek po 04:00):** test zależny od godziny albo dnia tygodnia ustawia
   zegar (`page.clock.install({ time })` / `setFixedTime`, w telefonie wzór RD `przegladPhone.ts` z `hour`), nie liczy
   „jutra” z kalendarza; daty względne – pułapki wyżej.

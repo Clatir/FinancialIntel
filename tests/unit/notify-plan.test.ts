@@ -63,7 +63,7 @@ describe('plan powiadomień na telefonie', () => {
   })
 
   it('raport dziś zrobiony – bez przypomnienia dziś; wyłączone – nic; budżet bez startu – nic', () => {
-    const done = plannedNotices(input({ evening: { written: 2, done: true, snooze: null } }))
+    const done = plannedNotices(input({ evening: { done: true, snooze: null } }))
     expect(done.some((n) => n.key === 'evening:2026-10-21')).toBe(false)
     expect(done.some((n) => n.key === 'evening:2026-10-22')).toBe(true)
     expect(plannedNotices(input({ prefs: prefs({ briefing: false, evening: false }) }))).toEqual([])

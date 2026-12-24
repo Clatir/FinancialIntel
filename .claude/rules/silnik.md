@@ -59,7 +59,7 @@ paths:
   ani `settings.game.start` (`store/game.ts` usunięty); pliki gry zostają w folderze – czytane, synchronizowane, w kopiach.
   `calc/game.ts` z testami zostaje (silnik); ekrany biorą z niego tylko `WEEKDAY_NAME`, `costOn`, `killzoneNote`.
   Z `settings.game` czytane są tylko `seriousEnvelopePct` (próg alertu koperty – silnik, powiadomienia, Ustawienia)
-  i `noSpend` (wieczorne „Dziś bez wydatków”). Strażnik: `tests/unit/b3-game-hidden-sources.test.ts`.
+  i `noSpend` (dni potwierdzone do 1.28.0 – zamykają wieczór; nic ich nie dopisuje). Strażnik: `tests/unit/b3-game-hidden-sources.test.ts`.
 - Kurs i symulator (1.15.7, T385–T387): osłony w kursie nigdy poniżej zera – czego brak, to `short`, pensja bez
   pieniędzy `partial`; „teraz” symulatora = stan silnika (`rangeNow` z `courseInputOf`), boje i spłaty reszty miesiąca
   tylko w `rangeRest` (dług po ratach resztki – `debtAt`, KRE-1); warstwa pełna teraz – data tego miesiąca. Resztka miesiąca płaci plan z energii miesiąca

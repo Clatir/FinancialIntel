@@ -128,9 +128,12 @@ paths:
   wprost z panelu; liczby rozliczeń tylko z `calc/` (ekran ich nie liczy). Panel i każdy link do niego („rozlicz na
   Radarze”) – tylko według `settlementsShown` (`radar/settlements.ts`).
 - Ekrany komputera są używane też na telefonie – układ przez `CompactContext` / `Columns`, bez osobnych kopii ekranów.
-- Wieczorne dopisanie po północy (D142): raport, „Dziś bez wydatków”, drzemka (wzięta przed jego nocą – do jego godziny,
-  nigdy godzina sprzed północy) i „Dopisz” dotyczą dnia wieczoru (`eveningDayNow`); „Dopisz” – szybki wpis na ten dzień
-  bez godziny (`quickOpenOn` → `QuickData.draftDay`, jak „wczoraj”; nowe dane tego otwarcia – `keptDay`).
+- Wieczorne dopisanie (D167): zamyka je każdy wydatek z tego dnia (`eveningState`), okno niczego nie zapisuje w folderze.
+  Po północy (D142) pasek, drzemka (wzięta przed jego nocą – do jego godziny, nigdy godzina sprzed północy) i „Dopisz”
+  dotyczą dnia wieczoru (`eveningDayNow`); „Dopisz” – szybki wpis na ten dzień bez godziny (`quickOpenOn` →
+  `QuickData.draftDay`, jak „wczoraj”; nowe dane tego otwarcia – `keptDay`).
+- „Do zrobienia” i powiadomienia mają te same progi: import z ustawień tylko przez `importsOf` (próg wspólny dla budżetu),
+  saldo do sprawdzenia przez `balanceDue` (`calc/briefing.ts`); „czy już przyszło” – `noticeSent`, nie sam klucz.
 - **Nic po cichu (AP-15, T400):** odmowa i przycięcie mają komunikat przy polu (w oknie szybkiego wpisu toasty idą do stopki;
   Enter wstrzymuje tylko odmowa, słowo o przycięciu z tego samego działania wraca z „Zapisano” – T413, T417).
   `NumberField` mówi sam (`range`), kwoty `amountRefusal`, zakres „od / do” – `orderRange` (zamiana ze słowem), limit długości

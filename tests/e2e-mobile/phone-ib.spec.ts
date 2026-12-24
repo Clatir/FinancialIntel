@@ -143,10 +143,9 @@ test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, liczni
   await expect(page.locator('[data-testid="inbox-item"][data-kind="balances"]')).toHaveCount(0)
   await expect(more).toHaveAttribute('data-badge', '1')
   await expect.poll(() => driveRecords('balances').filter((b) => b.kind === 'confirmation').map((b) => b.amount), { timeout: 20_000 }).toEqual([zl(23939.5)])
-  // The Sunday's „Potwierdzenie sald” notice: Meldunki (on a computer – Ustawienia → Konta).
-  await page.getByTestId('phone-nav-bridge').click()
+  // Sunday's summary with balances to check (1.29.0, D167): Pulpit – where their lines are from the 7th day.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fi:notice-tap', { detail: 'balances' })))
-  await expect(page.getByTestId('page-inbox')).toBeVisible()
+  await expect(page.getByTestId('page-bridge')).toBeVisible()
 })
 
 test('Plan miesiąca i Radar – miesiące do przejrzenia, płatność kontenera na osi', async ({ page }) => {

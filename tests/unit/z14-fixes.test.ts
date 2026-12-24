@@ -28,13 +28,13 @@ describe('Z14: „Cofnij” zmiany zbiorczej powiadomień', () => {
     expect(restored.eveningTime).toBe('21:30')
     // `loans` was off before and is not among the restored keys: the later change stays.
     expect(restored.loans).toBe(true)
-    expect(notify.notifyCount(restored)).toEqual({ on: 20, all: 20 })
+    expect(notify.notifyCount(restored)).toEqual({ on: 19, all: 19 })
   })
 
   it('grupa: wraca tylko jej przełączniki', () => {
     const keys = notify.NOTIFY_GROUPS[3]!.rows.map(([k]) => k)
     const off = notify.notifySetAll(DEFAULT_MACHINE_PREFS.notify, keys, false)
-    expect(notify.notifyCount(off)).toEqual({ on: 20 - keys.length, all: 20 })
+    expect(notify.notifyCount(off)).toEqual({ on: 19 - keys.length, all: 19 })
     expect(notify.notifyRestore(off, DEFAULT_MACHINE_PREFS.notify, keys)).toEqual(DEFAULT_MACHINE_PREFS.notify)
   })
 })

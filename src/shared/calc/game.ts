@@ -10,7 +10,6 @@ import { SCHEMA_VERSION } from '../schema/common'
 import type { Settings } from '../schema/settings'
 import type { Balance, GameDay, GameMission, GameMonth, MonthPlan, Transaction } from '../schema/records'
 import { dm } from '../format'
-import { IMPORT_DUE_DAYS } from './briefing'
 import { addDays, addMonths, daysBetween, daysInMonth, firstDayOf, isoWeekOf, mondayOf, mondayOfWeek, monthOf, warsawEndOf, warsawNow, warsawStamp, warsawStartOf, weekdayOf } from './dates'
 import { activeIn, cargoMass, computeFleet, envelopeOverrun, householdOf, type FleetInput, type FleetState, type ShipClass, SHIP_CLASSES } from './fleet'
 import { categoryIndex, costOf, isCargoPayment, isConfirmedNight, ownSpent, partsOf, sum } from './operations'
@@ -668,6 +667,8 @@ function newAchievements(input: GameInput, game: readonly GameMonth[], date: str
 
 /** Days at most the freezing waits for an import (AP-14, as T163): then the days freeze as they stand. */
 export const IMPORT_WAIT_DAYS = 7
+/** An import this many days ago is late for the freezing (the reminder has the budget's own number of days since 1.29.0). */
+const IMPORT_DUE_DAYS = 3
 
 export interface ImportWait {
   /** The late imports (their accounts and times): a new import ends this wait – another one is another key. */
@@ -683,8 +684,8 @@ export interface ImportWait {
 
 /**
  * Days due to freeze without the bank's data (AP-14, D99 pkt 5): an mBank account imported before, but more than
- * `IMPORT_DUE_DAYS` ago (the briefing's „zaimportuj nowy plik”), and an unfrozen day due after what its files cover –
- * frozen now, the day would be rated without its operations for good (T9). An account never imported waits for nothing
+ * `IMPORT_DUE_DAYS` ago, and an unfrozen day due after what its files cover – frozen now, the day would be rated
+ * without its operations for good (T9). An account never imported waits for nothing
  * (a budget kept by hand). Null – nothing to ask.
  */
 export function importWait(input: Pick<GameInput, 'settings' | 'game'>, today: string, locked?: ReadonlySet<string>): ImportWait | null {

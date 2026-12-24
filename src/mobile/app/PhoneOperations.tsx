@@ -233,7 +233,7 @@ function OperationsList() {
               )}
             </div>
           </div>
-          {/* The evening's report (F13): „Dopisz”, „Dziś bez wydatków”, „Przypomnij” – the evening notice's tap leads here. */}
+          {/* The evening's report (F13): „Dopisz”, „Przypomnij” – the evening notice's tap leads here. */}
           <EveningReport />
         </div>
         <div ref={listRef}>

@@ -1,7 +1,6 @@
 /**
  * The evening reminder after midnight in the window (D142, POW-1): with its hour after midnight (this computer's hour, the
- * folder's quiet hours) the evening's answers up to 05:00 are about the day that ended – „Dziś bez wydatków”, the snooze,
- * „Wznów” and the report the notifier and the phone's plan read (`eveningNow`); from 05:00 – today's, as before.
+ * folder's quiet hours) the evening's answers up to 05:00 are about the day that ended – the snooze, „Wznów” and the report the notifier and the phone's plan read (`eveningNow`); from 05:00 – today's, as before.
  */
 import * as React from 'react'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -65,24 +64,28 @@ function open(eveningTime: string): void {
   storage.clear()
 }
 const noSpend = () => data.useData.getState().fi!.settings.game.noSpend
+/** A day confirmed without expenses by an earlier version (another computer may still run it). */
+const confirmedBefore = (day: string) => data.useData.setState((s) => ({ fi: { ...s.fi!, settings: { ...s.fi!.settings, game: { ...s.fi!.settings.game, noSpend: { [day]: AT } } } } }))
 
 describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który się skończył', () => {
-  it('00:40 przy przypomnieniu o 00:30: „Dziś bez wydatków”, odłożenie i „Wznów” – dzień poprzedni', () => {
+  it('00:40 przy przypomnieniu o 00:30: dzień potwierdzony, odłożenie i „Wznów” – dzień poprzedni', () => {
     // 14.10.2026, 00:40 Warsaw (CEST).
     vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))
     open('00:30')
     expect(evening.eveningDayNow()).toBe('2026-10-13')
-    expect(evening.eveningNow()).toEqual({ written: 0, done: false, snooze: null })
+    expect(evening.eveningNow()).toEqual({ done: false, snooze: null })
 
-    expect(evening.confirmNoSpend()).toBe(true)
-    expect(Object.keys(noSpend())).toEqual(['2026-10-13'])
-    expect(evening.eveningNow()?.done).toBe(true)
-    expect(evening.reopenEvening()).toBe(true)
-    expect(noSpend()).toEqual({})
-
-    // Put off for 30 minutes: under the evening's day – the report the notifier reads has it.
+    // Put off for 30 minutes: under the evening's day – the report the notifier reads has it; „Wznów” takes it back.
     expect(evening.snoozeEvening()).toBe('01:10')
     expect(evening.eveningNow()?.snooze).toEqual({ until: '01:10', n: 1 })
+    evening.reopenEvening()
+    expect(evening.eveningNow()).toEqual({ done: false, snooze: null })
+
+    // Confirmed by an earlier version: the evening stays closed; nothing here takes the day away (1.29.0, D167).
+    confirmedBefore('2026-10-13')
+    expect(evening.eveningNow()?.done).toBe(true)
+    evening.reopenEvening()
+    expect(Object.keys(noSpend())).toEqual(['2026-10-13'])
   })
 
   it('od 05:00 i przy zwykłej godzinie – dzień dzisiejszy, jak dotąd', () => {
@@ -90,8 +93,8 @@ describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który s
     vi.setSystemTime(new Date('2026-10-14T08:00:00.000Z'))
     open('00:30')
     expect(evening.eveningDayNow()).toBe('2026-10-14')
-    expect(evening.confirmNoSpend()).toBe(true)
-    expect(Object.keys(noSpend())).toEqual(['2026-10-14'])
+    confirmedBefore('2026-10-14')
+    expect(evening.eveningNow()?.done).toBe(true)
 
     // 00:40 with the reminder at 21:00: the new day's.
     vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))

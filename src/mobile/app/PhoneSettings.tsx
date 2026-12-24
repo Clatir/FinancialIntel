@@ -10,6 +10,7 @@ import { useIctj } from '@renderer/store/ictj'
 import { setMachinePrefs, useMachine } from '@renderer/store/machine'
 import { toast } from '@renderer/store/ui'
 import { Panel, Segmented, cx } from '@renderer/components/ui'
+import { ImportRemindDays } from '@renderer/features/settings/ImportRemind'
 import { countLabel } from '@renderer/lib/format'
 import type { NotifyPrefs } from '@shared/machine'
 import { changeFolder, phoneIctj, phoneVersion, syncNow, syncNowText, usePhone } from '../phone'
@@ -320,6 +321,13 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
         </Row>
         <Row label="Przekroczenia i koniec przydziału na dziś">
           <Toggle on={prefs.notify.overrun} onChange={(v) => notify({ overrun: v, low: v })} label="Przekroczenia i koniec przydziału na dziś" testId="phone-notify-overrun" />
+        </Row>
+        <Row label="Podsumowanie tygodnia (w niedzielę od 18:00: wydatki tygodnia i salda do sprawdzenia)">
+          <Toggle on={prefs.notify.week} onChange={(v) => notify({ week: v })} label="Podsumowanie tygodnia" testId="phone-notify-week" />
+        </Row>
+        {/* The budget's, not this phone's (D167, P4): the reminder's days and the line in „Do zrobienia”. */}
+        <Row label="Przypomnij o imporcie z mBanku po tylu dniach (wspólne dla budżetu)">
+          <ImportRemindDays className="[&>button]:min-h-[44px] [&>button]:min-w-[44px]" testId="phone-import-days" />
         </Row>
         <p className="pt-2 text-[12px] leading-snug text-muted">
           iPhone nie uruchamia aplikacji w tle: powiadomienia na najbliższy tydzień są planowane przy każdym otwarciu (dni z Nadchodzących o 9:00), reszta przychodzi, gdy aplikacja jest otwarta. W ciszy nocnej nic.
