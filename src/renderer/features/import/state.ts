@@ -65,6 +65,8 @@ export interface ImportDone {
   batchId: string | null
   /** The operations it created (ids) – also when its batch was refused (`partial`: the phone counts them – review R2 8). */
   created: string[]
+  /** The entries typed by hand it joined with the bank's rows (ids): one the file gave no category waits for it too (T995). */
+  joined: string[]
   /** The bank's balances of an account history (F5; null = the list of operations has none). */
   statement: Statement | null
   /** The balance the file confirmed by itself (F5): its day. */
@@ -1791,6 +1793,7 @@ export async function runImport(opts: { anyway?: boolean; quiet?: boolean } = {}
       rules: learned,
       batchId,
       created: result.create.map((t) => t.id),
+      joined: updated.flatMap((u) => (!u.before.bank && u.after.bank ? [u.after.id] : [])),
       statement,
       confirmed: confirmation?.date ?? null,
       ...(refused.length ? { partial: refused.join(' ani ') } : {})

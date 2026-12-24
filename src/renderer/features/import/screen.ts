@@ -415,8 +415,8 @@ export async function addScreen(opts: { anyway?: boolean } = {}): Promise<Screen
   if (!done || (!done.batchId && !done.partial)) return null
   const batchId = done.batchId
   const s = useData.getState()
-  // Of the operations it made – its batch may be the part the folder refused (review R2 8).
-  const uncategorized = done.created.filter((id) => {
+  // Of the operations it made and the typed entries it joined (T995) – its batch may be the part the folder refused (review R2 8).
+  const uncategorized = [...done.created, ...done.joined].filter((id) => {
     const t = s.records.transactions[id]?.record
     return !!t && isUncategorized(t)
   }).length

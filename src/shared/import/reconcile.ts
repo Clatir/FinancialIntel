@@ -5,7 +5,8 @@
  * - a pending row that came back changed (another amount after the currency conversion, another date) updates its
  *   operation;
  * - a row matching an operation typed by hand (amount, date ±3 days, counterparty – a fixed fee's payment: one due of the
- *   fee, `fees.ts`) is merged: the operation keeps the user's category and time and takes the bank's data;
+ *   fee, `fees.ts`) is merged: the operation keeps the user's category and time and takes the bank's data – and the
+ *   category the file recognizes, when it has none (T995);
  * - a row of the other side of a transfer between two accounts of the budget (F10) joins its operation – one operation
  *   for both sides (a one-sided transfer of before 1.7.0 becomes one too);
  * - a row of an operation the user deleted stays out (unless they bring it back) – also a row of the other format of
@@ -21,7 +22,7 @@ import { shareAmounts, shareSplits, withBankAmount } from '../calc/share'
 import { fold } from '../fold'
 import { plural } from '../format'
 import { deepEqual } from '../merge'
-import { queryAmount } from '../operationsView'
+import { isUncategorized, queryAmount } from '../operationsView'
 import { HOUSE_MEMBER_ID, type ImportRule } from '../schema/budget'
 import { transactionSchema, type BankRow, type Container, type Share, type Split, type Transaction } from '../schema/records'
 import { SCHEMA_VERSION } from '../schema/common'
@@ -1641,7 +1642,7 @@ export const maybeJoins = (p: RowPlan, choices: Pick<ImportChoices, 'restoreDele
 export const takenBack = (p: Pick<RowPlan, 'status'>): boolean => p.status === 'deleted' || p.status === 'maybe'
 
 /** A row's decision: its own, its group's (`from` `g:<group>`), its theme's (`t:<theme>`), else the proposal. */
-function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): { c: Choice; from: string | null; own: boolean; group: string; theme: string | undefined } {
+export function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): { c: Choice; from: string | null; own: boolean; group: string; theme: string | undefined } {
   const planned = p.status === 'merge' ? p.planned : (p as PlannedRow)
   const group = planned.group
   const theme = themeOf.get(group)
@@ -1652,6 +1653,18 @@ function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<st
   const byTheme = theme ? choices.themes[theme] : undefined
   if (byTheme) return { c: byTheme, from: `t:${theme}`, own: false, group, theme }
   return { c: choiceOf(planned.decision), from: null, own: false, group, theme }
+}
+
+/**
+ * The category the hand-typed expense a row joins takes from the file (T995): the row's decision, when it is an expense of
+ * my own; null – the file gives it none and it stays without one; undefined – nothing to fill in: the row joins no typed
+ * entry, or the entry has a category, its receipt's lines, another payer, its fixed fee or goal.
+ */
+export function categoryOfJoined(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): string | null | undefined {
+  const t = p.status === 'merge' && joins(p, choices) && !p.side ? p.tx : maybeJoins(p, choices) && !p.join.side ? p.join.tx : null
+  if (!t || !isUncategorized(t) || t.splits.length || t.share || t.memberId) return undefined
+  const { c } = rowDecision(p, choices, themeOf)
+  return c.kind === 'expense' && !c.refundable && !c.share ? c.categoryId : null
 }
 
 /**
@@ -1978,8 +1991,9 @@ export function buildImport(
     ...t,
     bank: { ...t.bank!, key, altKeys: [...(t.bank!.altKeys ?? []), t.bank!.key].slice(-20), pending: settled ? false : t.bank!.pending }
   })
-  // A row joined to a typed entry (it takes the bank's data, keeps the user's category, time and notes) or to a transfer's
-  // other side waiting for it (F10: only its row and day change, on the operation itself).
+  // A row joined to a typed entry (it takes the bank's data, keeps the user's category, time and notes; one without a
+  // category – the file's, T995) or to a transfer's other side waiting for it (F10: only its row and day change, on the
+  // operation itself).
   const join = (p: RowPlan, to: { tx: Transaction; side?: 'other' | 'legacy' }): void => {
     if (to.side) {
       counts.sides++
@@ -1988,7 +2002,8 @@ export function buildImport(
     }
     counts.merged++
     // The account is the bank's: a fee marked paid on another one joins its row here (T994).
-    update.push(withBankAmount({ ...to.tx, date: p.row.date, accountId: plan.accountId, counterparty: to.tx.counterparty || p.row.counterparty, title: to.tx.title || p.row.title, bank: bankOf(p) }, p.row.amount))
+    const categoryId = to.tx.categoryId ?? categoryOfJoined(p, choices, themeOf) ?? null
+    update.push(withBankAmount({ ...to.tx, date: p.row.date, accountId: plan.accountId, categoryId, counterparty: to.tx.counterparty || p.row.counterparty, title: to.tx.title || p.row.title, bank: bankOf(p) }, p.row.amount))
   }
   // A settled row's operation keeps its pending row's key (AF-28): an older file still showing it pending knows it.
   const settledBank = (p: Extract<RowPlan, { status: 'settle' }>): BankRow => ({ ...bankOf(p), altKeys: withKeys(p.tx.bank?.altKeys, [p.tx.bank?.key]) })

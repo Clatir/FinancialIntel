@@ -5,7 +5,7 @@
 import { uncategorizedOf } from '@shared/calc/inbox'
 import { isUncategorized } from '@shared/operationsView'
 import type { Transaction } from '@shared/schema'
-import { choiceOf, createsRow, joins, maybeJoins, movesHere, removesCopy, takenBack, type ImportChoices, type ImportGroup, type ImportPlan, type RowPlan } from '@shared/import/reconcile'
+import { categoryOfJoined, createsRow, joins, maybeJoins, movesHere, removesCopy, rowDecision, takenBack, type ImportChoices, type ImportGroup, type ImportPlan, type RowPlan } from '@shared/import/reconcile'
 
 export interface PreviewCounts {
   /** New operations (new rows, rows kept apart from a typed entry, brought back – without the ones left out). */
@@ -62,9 +62,9 @@ export function previewCounts(plan: ImportPlan, choices: ImportChoices): Preview
 
 /**
  * „Skategoryzuj pozostałe” after an import (T553, T558): the button opens Operacje from the earliest day of what the
- * import made and left without a category – and the list there holds every expense without a category from that day
- * (no drafts), not only this import's. The number on the button is what that list holds (its label = its scope).
- * `null` – the import left none.
+ * import made – or joined with an entry typed by hand (T995) – and left without a category; the list there holds every
+ * expense without a category from that day (no drafts), not only this import's. The number on the button is what that list
+ * holds (its label = its scope). `null` – the import left none.
  */
 export function categorizeRest(
   created: readonly string[],
@@ -86,19 +86,20 @@ export function categorizeRest(
 
 /**
  * How many of the operations the import makes will be an expense without a category (UX-39) – the ones „bez kategorii” in
- * Operacje afterwards (`isUncategorized`): an expense that is no member's purchase and no container's payment. A row's
- * decision is its own, its group's, its theme's, else the proposal – as `buildImport` takes it.
+ * Operacje afterwards (`isUncategorized`): an expense that is no member's purchase and no container's payment. And the
+ * hand-typed ones it joins that the file gives no category either (T995, `categoryOfJoined`).
  */
 export function uncategorizedIn(plan: ImportPlan, choices: ImportChoices, groups: readonly ImportGroup[]): number {
   const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
   let n = 0
   for (const p of plan.rows) {
     if (p.status !== 'new' && p.status !== 'merge' && p.status !== 'deleted' && p.status !== 'maybe') continue
-    if (!createsRow(p, choices)) continue
-    const planned = p.status === 'merge' ? p.planned : p
-    const theme = themeOf.get(planned.group)
-    const c = choices.rows[p.key] ?? (planned.group ? choices.groups[planned.group] : undefined) ?? (theme ? choices.themes[theme] : undefined) ?? choiceOf(planned.decision)
-    if (c.kind === 'expense' && !c.categoryId && !c.refundable && !planned.decision.containerId) n++
+    if (!createsRow(p, choices)) {
+      if (categoryOfJoined(p, choices, themeOf) === null) n++
+      continue
+    }
+    const { c } = rowDecision(p, choices, themeOf)
+    if (c.kind === 'expense' && !c.categoryId && !c.refundable && !(p.status === 'merge' ? p.planned : p).decision.containerId) n++
   }
   return n
 }

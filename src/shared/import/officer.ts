@@ -102,8 +102,8 @@ const madeByImport = (t: Transaction): boolean => !!t.bank && t.createdAt === t.
  * What the operations say of each brand (D3, T991, T992 – `classify.ts` `pastCategory`, `pastInflow`), under the same
  * keys as `lastByBrand`: of the newest expenses – never a payment of a fixed cost, a receipt of more categories, a
  * product return nor one without a category (they tell nothing of the shop's category) – and of the newest inflows.
- * Once per list. An imported expense of the dictionary's own category is the dictionary's: the user's „yes” to it
- * cannot be told from no answer (the same category either way).
+ * Once per list. A bank's expense of the dictionary's own category is the dictionary's: the user's „yes” to it cannot be
+ * told from no answer (the same category either way).
  */
 export function brandHistory(transactions: readonly Transaction[], aliases: BrandAliases): BrandHistory {
   const memo = histories.get(transactions)
@@ -118,7 +118,8 @@ export function brandHistory(transactions: readonly Transaction[], aliases: Bran
     const given = said ? defaultCategoryId(said.place[0], said.place[1]) : null
     const word = said?.byTitle ? given : null
     const categoryId = t.kind === 'expense' ? t.categoryId : null
-    const own = categoryId !== null && categoryId !== (madeByImport(t) ? given : word)
+    // A bank's operation of the dictionary's own category – made by the import, or typed by hand and given it when joined (T995).
+    const own = categoryId !== null && categoryId !== (t.bank ? given : word)
     for (const k of keys) {
       const uses = out.get(k)
       if (!uses) out.set(k, [{ categoryId, own, word }])

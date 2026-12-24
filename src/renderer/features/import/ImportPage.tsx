@@ -1,7 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useShallow } from 'zustand/shallow'
 import type { DecisionSource } from '@shared/import/classify'
-import { choiceOf, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
+import { categoryOfJoined, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, rowDecision, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
 import { TX_KIND_LABEL, type Account, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
 import { memberName } from '@shared/calc/household'
@@ -443,6 +443,23 @@ function Summary() {
 /** Rows of a long list shown at once (W17): the rest by „pokaż kolejne”. */
 const PAGE = 100
 
+/** What a typed entry without a category gets from the file's row it joins (T995, `categoryOfJoined`). */
+function JoinedCategory({ category }: { category: string | null | undefined }) {
+  const cats = useCategories()
+  if (category === undefined) return null
+  return category ? (
+    <span className="text-fg" data-testid="import-merge-category">
+      {' '}
+      → {cats.label(category)} (z pliku)
+    </span>
+  ) : (
+    <span className="text-warn" data-testid="import-merge-category" data-missing="true">
+      {' '}
+      – plik jej nie rozpoznał
+    </span>
+  )
+}
+
 function MatchesPanel() {
   const { plan, choices, file } = useImport(useShallow((s) => ({ plan: s.plan, choices: s.choices, file: s.file })))
   // Each list its own page, from the first one again with another file.
@@ -453,6 +470,7 @@ function MatchesPanel() {
   const members = useMembers()
   const loans = useRecordList('loans')
   const otherText = useOtherFormat(plan)
+  const groups = useImportGroups()
   if (!plan) return null
   const merges = plan.rows.filter((p): p is Extract<RowPlan, { status: 'merge' }> => p.status === 'merge' && !p.side)
   // The other sides of transfers between the budget's accounts (F10): joined to their transfer.
@@ -465,11 +483,9 @@ function MatchesPanel() {
   const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? '?'
   // The file's other format (B5): where a row was found in it (AF-1, AF-9).
   const otherFormat = otherText.found
+  const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
   // A matched hand-typed operation left apart (B36): what its row comes in as – its group's, theme's or the proposal.
-  const decidedAs = (p: Extract<RowPlan, { status: 'merge' }>) => {
-    const c = choices.rows[p.key] ?? choices.groups[p.planned.group] ?? choiceOf(p.planned.decision)
-    return choiceText(c, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)
-  }
+  const decidedAs = (p: Extract<RowPlan, { status: 'merge' }>) => choiceText(rowDecision(p, choices, themeOf).c, p.row.amount < 0 ? 'out' : 'in', (id) => cats.label(id), members, loans)
   if (!merges.length && !sides.length && !settles.length && !plan.vanished.length && !deleted.length && !maybes.length && !elsewhere.length && !withCopy.length) return null
   return (
     <Panel title="Dopasowania">
@@ -478,9 +494,10 @@ function MatchesPanel() {
           <div className="flex flex-col gap-1">
             <span className="label">Wpisy ręczne z banku ({merges.length})</span>
             <p className="text-[12px] text-dim">
-              Ta sama kwota, data ±3 dni (płatność stałej opłaty: w obrębie jej terminu), podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy podobnej nazwie (łączony), ta sama kwota pod
-              inną nazwą (łączony przy zakupie kartą do dnia różnicy, inaczej zaznacz sam). Wpis zachowuje Twoją kategorię i godzinę, bierze dane z banku. Nie
-              połączony możliwy duplikat znajdziesz potem w „Duplikatach operacji”.
+              Ta sama kwota, data ±3 dni (płatność stałej opłaty: w obrębie jej terminu), podobny kontrahent – albo możliwy duplikat: prawie ta sama kwota przy
+              podobnej nazwie (łączony), ta sama kwota pod inną nazwą (łączony przy zakupie kartą do dnia różnicy, inaczej zaznacz sam). Wpis zachowuje Twoją
+              kategorię i godzinę, bierze dane z banku – bez kategorii dostaje tę, którą rozpoznał plik. Nie połączony możliwy duplikat znajdziesz potem w
+              „Duplikatach operacji”.
             </p>
             {merges.slice(0, limits.merges).map((p) => (
               <label key={p.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-line/60 py-1 last:border-b-0" data-testid="import-merge">
@@ -495,6 +512,7 @@ function MatchesPanel() {
                     {fullDay(p.tx.date)}
                     {p.tx.time ? ` ${p.tx.time}` : ''} · {cats.label(p.tx.categoryId) || 'bez kategorii'}
                   </span>
+                  <JoinedCategory category={categoryOfJoined(p, choices, themeOf)} />
                   <span className="text-dim"> ⟷ bank {fullDay(p.row.date)}: {p.row.counterparty || p.row.description}</span>
                   {p.loose && (
                     <span className="ml-1 text-warn" data-testid="import-merge-loose">
@@ -1407,8 +1425,8 @@ function DonePanel() {
   const operations = useRecordList('transactions')
   const drafts = useData((s) => s.drafts)
   const latest = useLatestImport()
-  // What the import made and is still an expense without a category (UX-39): from the operations as they are now (no drafts – T558).
-  const rest = useMemo(() => (!batch || batch.undoneAt ? null : categorizeRest(batch.created, operationsMap, operations, drafts)), [batch, operationsMap, operations, drafts])
+  // What the import made or joined and is still an expense without a category (UX-39): from the operations as they are now (no drafts – T558).
+  const rest = useMemo(() => (!done || !batch || batch.undoneAt ? null : categorizeRest([...batch.created, ...done.joined], operationsMap, operations, drafts)), [done, batch, operationsMap, operations, drafts])
   if (!done) return null
   return (
     <Panel title="Import zakończony">
@@ -1477,7 +1495,11 @@ function ImportBar() {
     setTimeout(() => {
       const toggle = document.querySelector<HTMLElement>('[data-testid="import-section-todo-toggle"]')
       if (toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click()
-      const target = document.querySelector<HTMLElement>('[data-testid="import-section-todo"]') ?? document.querySelector<HTMLElement>('[data-testid="import-groups"]')
+      // None to decide there: the joined entry the file gave no category (T995).
+      const target =
+        document.querySelector<HTMLElement>('[data-testid="import-section-todo"]') ??
+        document.querySelector<HTMLElement>('[data-testid="import-merge-category"][data-missing]')?.closest<HTMLElement>('[data-testid="import-merge"]') ??
+        document.querySelector<HTMLElement>('[data-testid="import-groups"]')
       target?.scrollIntoView({ block: 'start' })
     }, 0)
   }
