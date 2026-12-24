@@ -90,8 +90,8 @@ function AssignFromRow() {
         <span className="text-dim">ustawi się przy pierwszym otwarciu folderu</span>
       )}
       <span className="basis-full text-muted">
-        Zwrot domownika (także jego część w przelewie innej osoby) spłaca zakupy, które wskazuje – sam, gdy kwota pasuje pewnie, inaczej czeka w Powiadomieniach
-        na przypisanie. Wcześniejsze zwroty spłacają też najstarsze zakupy, jak dotąd.
+        Zwrot domownika (także jego część w przelewie innej osoby) spłaca zakupy, które wskazuje – sam, gdy kwota pasuje pewnie, inaczej czeka na liście
+        „Do zrobienia” na przypisanie. Wcześniejsze zwroty spłacają też najstarsze zakupy, jak dotąd.
       </span>
     </div>
   )

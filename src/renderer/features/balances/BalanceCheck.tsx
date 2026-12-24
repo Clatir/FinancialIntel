@@ -9,19 +9,17 @@ import { useFleet } from '../../store/fleet'
 import { confirmShown } from './actions'
 import { BALANCE_CLICKS, ConfirmTodayAsk, useConfirmToday } from './ConfirmToday'
 
-/** The account of a balance's line of the briefing (its key – `calc/briefing.ts`: „balances:<account>:<day>”); null – none named. */
-export const accountOfLine = (key: string): string | null => /^balances:(.+):[^:]+$/.exec(key)?.[1] ?? null
-
 /**
- * One account's balance compared with the bank (W8) – the same row on Pulpit, after an import, in Ustawienia → Konta and
- * the phone's Powiadomienia: „Zgadza się” confirms the amount shown, „Inna kwota” takes the bank's in place (a difference
- * asks first – `ConfirmTodayAsk`). An account without an opening balance – the field alone. No padding or line of its own:
- * the list around it draws them.
+ * One account's balance compared with the bank (W8) – the same row on the list of matters (Pulpit, „Do zrobienia”), after
+ * an import and in Ustawienia → Konta: „Zgadza się” confirms the amount shown, „Inna kwota” takes the bank's in place (a
+ * difference asks first – `ConfirmTodayAsk`). An account without an opening balance – the field alone. No padding or line
+ * of its own: the list around it draws them.
  */
 export function BalanceCheck({
   accountId,
   testId,
   bare = false,
+  place,
   mark
 }: {
   accountId: string
@@ -29,10 +27,17 @@ export function BalanceCheck({
   testId: string
   /** Without the account's name – the row around it says it. */
   bare?: boolean
+  /**
+   * On the list of matters: its narrow card (as on the phone: the buttons under the text, over the width) or its page
+   * (the buttons at the right). The phone has one look for all.
+   */
+  place?: 'card' | 'page'
   /** Before the name: the list's level dot. */
   mark?: ReactNode
 }) {
   const compact = useContext(CompactContext)
+  const stacked = compact || place === 'card'
+  const line = place === 'page' && !compact
   const account = useData((s) => s.fi?.settings.accounts.find((a) => a.id === accountId))
   const at = useFleet()?.accounts.find((a) => a.id === accountId)
   const locked = useLockedReason()
@@ -90,7 +95,7 @@ export function BalanceCheck({
       testId={testId}
     />
   ) : (
-    <div className={compact ? 'grid grid-cols-2 gap-2' : 'flex gap-2'}>
+    <div className={stacked ? cx('grid grid-cols-2', compact ? 'gap-2' : 'gap-1.5') : 'flex gap-2'}>
       <button
         type="button"
         className="btn justify-center border-accent font-semibold text-accent"
@@ -118,7 +123,7 @@ export function BalanceCheck({
   )
   const label = <span className="min-w-0 text-muted">{shown == null ? `brak salda otwarcia – wpisz ${cash ? 'policzoną gotówkę' : 'saldo z banku'}` : 'saldo w aplikacji'}</span>
   const now = shown != null && (
-    <span className={cx('num shrink-0 text-[16px] font-semibold', shown < 0 && !hidden ? 'text-down' : 'text-fg-strong')} data-testid={`${testId}-now`}>
+    <span className={cx('num shrink-0 font-semibold whitespace-nowrap', line ? 'ml-1 text-[14px]' : 'text-[16px]', shown < 0 && !hidden ? 'text-down' : 'text-fg-strong')} data-testid={`${testId}-now`}>
       {plnText(shown)} zł
     </span>
   )
@@ -126,7 +131,20 @@ export function BalanceCheck({
   const under = mark ? 'pl-4' : undefined
   return (
     <div role="group" aria-label={`Saldo: ${account.name}`} className="flex w-full min-w-0 flex-col gap-1.5 text-[13px]" data-testid={`${testId}-row`} data-name={account.name}>
-      {bare && !compact ? (
+      {line ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <span className="flex min-w-0 flex-1 basis-[240px] gap-2.5">
+            {mark && <span className="mt-[7px] flex shrink-0 self-start">{mark}</span>}
+            <span className="flex min-w-0 flex-col gap-px">
+              <span className="text-[14px] leading-5">
+                <span className="font-semibold text-fg-strong">{account.name}</span> {now}
+              </span>
+              <span className="leading-[17px]">{label}</span>
+            </span>
+          </span>
+          <div className="ml-auto">{actions}</div>
+        </div>
+      ) : bare && !compact ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {label}
           {now}
@@ -134,20 +152,20 @@ export function BalanceCheck({
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className={cx('flex items-center justify-between gap-3', !!mark && 'leading-5')}>
             {bare ? (
               label
             ) : (
               <span className="flex min-w-0 items-center gap-2.5">
                 {mark}
-                <span className="truncate text-[14px] font-semibold text-fg-strong">{account.name}</span>
+                <span className={cx('truncate font-semibold text-fg-strong', mark && compact ? 'text-[15px]' : 'text-[14px]')}>{account.name}</span>
               </span>
             )}
             {now}
           </div>
-          {compact ? (
+          {stacked ? (
             <>
-              {!bare && <div className={cx('-mt-1 pb-0.5', under)}>{label}</div>}
+              {!bare && <div className={cx('-mt-[5px] pb-0.5 leading-[17px]', under)}>{label}</div>}
               {actions}
             </>
           ) : (

@@ -1,7 +1,7 @@
 /**
  * The phone's tabs (6a, W5 – T765): Pulpit, Operacje, Plan, Cele and Więcej at the bottom. Cele stays the screen's own name
  * (6a's mock-up says „Rezerwy”, the screen holds the goals only – the buffer and the emergency fund are Pulpit's „Stan
- * budżetu”, and the computer's menu says Cele, D113); Powiadomienia is a row of „Więcej” with its count on the tab.
+ * budżetu”, and the computer's menu says Cele, D113); „Do zrobienia” is a row of „Więcej” with its count on the tab.
  */
 
 /**

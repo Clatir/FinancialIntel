@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/renderer/app/syncNotices.ts @ 41900ac
 import type { Problem } from '@shared/api'
 
-/** Files with errors (the banner, the menu's counter, Powiadomienia): neither unknown files nor ones not readable now. */
+/** Files with errors (the banner, the menu's counter, „Do zrobienia”): neither unknown files nor ones not readable now. */
 export function fileErrorCount(problems: readonly Problem[]): number {
   let n = 0
   for (const p of problems) if (p.kind !== 'unknown-file' && !p.unreadable) n++

@@ -5,8 +5,10 @@ import type { LootSplitChoice } from '@shared/calc/lootAgain'
 import type { Debriefing } from '@shared/calc/plan'
 import { AmountField, plnText } from '../../components/fields'
 import { cx } from '../../components/ui'
-import { useDraft } from '../../store/drafts'
+import { setDraft, useDraft } from '../../store/drafts'
+import { navigate } from '../../store/ui'
 import { monthLabel } from '../../lib/format'
+import { revealField } from '../../lib/reveal'
 import { useCategories } from '../operations/pickers'
 import { lootSplitText } from './actions'
 
@@ -21,6 +23,15 @@ export interface LootDraft {
 /** The split typed is kept while another screen is looked at (N36) – until a decision of the month. */
 export const lootDraftKey = (month: string): string => `month:loot:${month}`
 export const useLootDraft = (month: string) => useDraft<LootDraft>(lootDraftKey(month), () => ({ next: 0, goals: {}, envelopes: {} }))
+/** Is the form shown instead of the ready splits (`LootChoice`) – kept like the split typed. */
+export const lootOtherKey = (month: string): string => `month:loot-other:${month}`
+
+/** „Inaczej…” of a list: Plan miesiąca with the form open. */
+export function openLootForm(month: string): void {
+  setDraft(lootOtherKey(month), true)
+  navigate({ page: 'month' })
+  revealField('loot-next')
+}
 
 /**
  * The loot split typed by hand („Inaczej…”, a decision changed): the next month, the goals that take money today, the

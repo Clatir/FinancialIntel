@@ -6,7 +6,7 @@ import { FEE_DOUBT_TEXT, feeMatchText } from '@shared/import/fees'
 import { noNarrowing } from '@shared/operationsView'
 import { TX_KIND_LABEL, type Transaction, type TxKind } from '@shared/schema'
 import { errorMessage } from '../../lib/api'
-import { listOf, updateSettings, useData, useFolderLocked } from '../../store/data'
+import { canWrite, listOf, updateSettings, useData, useFolderLocked, type RecordMaps } from '../../store/data'
 import { useRecordList } from '../../store/records'
 import { navigate, toast } from '../../store/ui'
 import { signedPln } from '../../components/fields'
@@ -23,8 +23,8 @@ type Duplicates = { groups: DuplicateGroup[]; byId: Record<string, Transaction> 
 /** One computation for every screen showing it (the Operations link, the import panel): the last inputs and result. */
 let last: { inputs: readonly unknown[]; out: Duplicates } | null = null
 
-/** How many duplicates a screen showing them counted last, and in which folder (the side menu reads it – F6, W4). */
-export const useDuplicatesKnown = create<{ count: number; dir: string | null } | null>(() => null)
+/** The duplicates a screen showing them counted last, and in which folder (the list of matters reads them – F6, W4). */
+export const useDuplicatesKnown = create<{ groups: readonly DuplicateGroup[]; dir: string | null } | null>(() => null)
 
 type DataState = ReturnType<typeof useData.getState>
 const duplicateInputs = (s: DataState) =>
@@ -40,7 +40,7 @@ function duplicatesNow(): Duplicates {
   const out = { groups: findDuplicates(txs, listOf(dockings), dismissed, numbers, { containers: listOf(containers ?? {}), start }), byId: Object.fromEntries(txs.map((t) => [t.id, t])) }
   last = { inputs, out }
   // Told after the render that counted it (a screen's render must not update another one's).
-  const known = { count: out.groups.length, dir: useData.getState().status?.dataDir ?? null }
+  const known = { groups: out.groups, dir: useData.getState().status?.dataDir ?? null }
   queueMicrotask(() => useDuplicatesKnown.setState(known, true))
   return out
 }
@@ -63,11 +63,20 @@ export function useDuplicateCount(delayMs = 1500): number {
   return n
 }
 
+const NO_GROUPS: readonly DuplicateGroup[] = []
+
 /**
- * The duplicates as a screen showing them counted them last (the side menu's counter – W4: the 0,6 s count at 150 tys.
- * operacji not after every change on every screen); counted here once, a while after a folder opens, when none has.
+ * The duplicates as a screen showing them counted them last (the list of matters – W4: the 0,6 s count at 150 tys.
+ * operacji not after every change on every screen). The operations may have changed since: the reader checks them.
  */
-export function useKnownDuplicateCount(firstAfterMs = 10_000): number {
+export function useKnownDuplicates(): readonly DuplicateGroup[] {
+  const known = useDuplicatesKnown()
+  const dir = useData((s) => s.status?.dataDir ?? null)
+  return known && known.dir === dir ? known.groups : NO_GROUPS
+}
+
+/** Counted here once, a while after a folder opens, when no screen has (the host of the matters' counter). */
+export function useFirstDuplicateCount(firstAfterMs = 10_000): void {
   const known = useDuplicatesKnown()
   const dir = useData((s) => s.status?.dataDir ?? null)
   const fresh = !!known && known.dir === dir
@@ -76,7 +85,6 @@ export function useKnownDuplicateCount(firstAfterMs = 10_000): number {
     const t = setTimeout(() => void duplicatesNow(), firstAfterMs)
     return () => clearTimeout(t)
   }, [fresh, dir, firstAfterMs])
-  return fresh ? known.count : 0
 }
 
 /**
@@ -111,6 +119,41 @@ function undismiss(key: string): void {
   })
 }
 
+/** „to nie duplikat”: remembered for the folder, with „Cofnij” (N74; all of them back in Ustawienia → Import z banku). */
+export function dismissDuplicate(key: string): void {
+  if (!updateSettings((f) => ({ ...f, settings: { ...f.settings, import: { ...f.settings.import, notDuplicates: { ...f.settings.import.notDuplicates, [key]: new Date().toISOString() } } } }))) return
+  toast('Para oznaczona „to nie duplikat” – nie będzie pokazywana.', 'info', 7000, { label: 'Cofnij', run: () => undismiss(key) })
+}
+
+/**
+ * Why a group is not merged here; null – it may be. An operation a newer version wrote is read only here (B95): its group
+ * waits – never a copy deleted for a kept one that cannot take the bank's data.
+ */
+export const duplicateBlocked = (g: DuplicateGroup, operations: RecordMaps['transactions']): string | null =>
+  g.blocked ?? ([g.keep, ...g.remove].some((id) => operations[id]?.readOnly) ? 'zapisana przez nowszą wersję aplikacji – tylko do odczytu' : null)
+
+/**
+ * One group merged from the list of matters („Ta sama, scal”): the duplicates counted again as the operations are now –
+ * the list may come from an earlier count. false – nothing merged, said.
+ */
+export async function mergeDuplicateGroup(key: string): Promise<boolean> {
+  if (!canWrite()) return false
+  const { groups, byId } = duplicatesNow()
+  const g = groups.find((x) => x.key === key)
+  const records = useData.getState().records
+  if (!g || duplicateBlocked(g, records.transactions)) {
+    toast('Te operacje zmieniły się przed chwilą i nie wyglądają już na duplikat – nic nie scalono.', 'info', 6000)
+    return false
+  }
+  try {
+    await mergeDuplicates([g], byId, listOf(records.dockings))
+    return true
+  } catch (e) {
+    toast(errorMessage(e), 'error', 8000)
+    return false
+  }
+}
+
 /**
  * Operacje that are one and the same (D77, like ICTTJ's „Duplikaty z importu”): the kept one takes what only the
  * copies had, the copies go with one „Cofnij”; a conflict (another decision in a copy) is not ticked until the user
@@ -127,9 +170,7 @@ export function DuplicatesPanel() {
   const [toggled, setToggled] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   if (!groups.length) return null
-  // An operation a newer version wrote is read only here (B95): its group waits – never a copy deleted for a kept one
-  // that cannot take the bank's data.
-  const blockedOf = (g: DuplicateGroup) => g.blocked ?? ([g.keep, ...g.remove].some((id) => operations[id]?.readOnly) ? 'zapisana przez nowszą wersję aplikacji – tylko do odczytu' : null)
+  const blockedOf = (g: DuplicateGroup) => duplicateBlocked(g, operations)
   // A conflict, and a possible duplicate the import asks about (N88), are not ticked until the user looks.
   const picked = (g: DuplicateGroup) => !blockedOf(g) && (g.conflict || g.ask ? toggled.has(g.key) : !toggled.has(g.key))
   const chosen = groups.filter(picked)
@@ -146,12 +187,6 @@ export function DuplicatesPanel() {
     } finally {
       setBusy(false)
     }
-  }
-
-  // Remembered for the folder, with „Cofnij” (N74; all of them back in Ustawienia → Import z banku).
-  const dismiss = (g: DuplicateGroup) => {
-    updateSettings((f) => ({ ...f, settings: { ...f.settings, import: { ...f.settings.import, notDuplicates: { ...f.settings.import.notDuplicates, [g.key]: new Date().toISOString() } } } }))
-    toast('Para oznaczona „to nie duplikat” – nie będzie pokazywana.', 'info', 7000, { label: 'Cofnij', run: () => undismiss(g.key) })
   }
 
   const line = (t: Transaction | undefined, role: 'keep' | 'copy') => {
@@ -216,7 +251,7 @@ export function DuplicatesPanel() {
                 {g.ask && !g.conflict && !g.accountUnsure && <Badge tone="warn" wrap>możliwy duplikat – zaznacz, jeśli to ta sama operacja</Badge>}
                 {blockedOf(g) && <span className="text-warn">{blockedOf(g)}</span>}
                 <span className="flex-1" />
-                <button type="button" className="text-[12px] text-muted hover:text-fg-strong hover:underline" disabled={readOnly} onClick={() => dismiss(g)} data-testid="duplicate-dismiss">
+                <button type="button" className="text-[12px] text-muted hover:text-fg-strong hover:underline" disabled={readOnly} onClick={() => dismissDuplicate(g.key)} data-testid="duplicate-dismiss">
                   to nie duplikat
                 </button>
               </div>

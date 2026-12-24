@@ -111,9 +111,13 @@ export async function joinTransfers(issues: readonly JoinIssue[]): Promise<void>
 export function addOtherSide(t: Transaction): void {
   const before = t.bothSides
   if (!updateRecord('transactions', t.id, withBothSides)) return
+  const left = leftNow('transactions', t.id)
   toast('Przelew jest teraz jedną operacją dla obu kont – drugie konto dostało jego kwotę.', 'success', 8000, {
     label: 'Cofnij',
-    run: () => void updateRecord('transactions', t.id, (x) => ({ ...x, bothSides: before }))
+    run: () => {
+      if (!canWrite()) return
+      for (const id of undoable([t.id], (x) => asLeft('transactions', x, left), 'przelewy')) updateRecord('transactions', id, (x) => ({ ...x, bothSides: before }))
+    }
   })
 }
 

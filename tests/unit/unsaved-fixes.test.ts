@@ -202,12 +202,11 @@ describe('folder danych niedostępny w oknie (AP-1)', () => {
       duplicates: 0,
       members: [],
       memberName: () => '',
-      confirmations: [],
       loot: { month: null, amount: 0 },
       ghosts: [{ dir: 'C:\\Users\\X\\OneDrive\\FinancialIntel', files: 3 }]
     })
     expect(items).toEqual([
-      expect.objectContaining({ kind: 'folder', key: 'ghost:C:\\Users\\X\\OneDrive\\FinancialIntel', ref: 'C:\\Users\\X\\OneDrive\\FinancialIntel', action: 'Pokaż folder' })
+      expect.objectContaining({ kind: 'folder', key: 'ghost:C:\\Users\\X\\OneDrive\\FinancialIntel', ref: 'C:\\Users\\X\\OneDrive\\FinancialIntel', name: 'Folder-widmo', detail: '3 pliki wpisów poza budżetem: C:\\Users\\X\\OneDrive\\FinancialIntel' })
     ])
     expect(items[0]!.text).toMatch(/Folder-widmo .*: 3 pliki wpisów bez fi\.json/)
   })

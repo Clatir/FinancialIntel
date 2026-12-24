@@ -11,7 +11,7 @@ import { debriefMonthOf, readExportPeriod, setDebriefMonth, setReportTab, setWat
 import { debriefing, lootApplied, lootChange, monthToDate, planFor } from '@shared/calc/plan'
 import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { memberName } from '@shared/calc/household'
-import { arrangeBriefing, BIAS_LABEL, dailyBias } from '@shared/calc/briefing'
+import { BIAS_LABEL, dailyBias } from '@shared/calc/briefing'
 import { categoryIndex, sum } from '@shared/calc/operations'
 import { fuelSummary, rateText, savingsRate } from '@shared/calc/fuel'
 import { netAdjustments } from '@shared/calc/netWorth'
@@ -29,7 +29,7 @@ import { Columns } from '../../components/layout'
 import { Empty, Panel, Segmented, cx } from '../../components/ui'
 import { countLabel, dayLabel, monthLabel, plDate, WEEKDAY_PL } from '../../lib/format'
 import { useCategories } from '../operations/pickers'
-import { useBriefingItems } from '../bridge/BridgePage'
+import { useMatters } from '../inbox/state'
 import { cushionSection, useCushion } from '../intel/Cushion'
 import { MonthSankey, sankeyPdfSvg, type SankeyView } from './MonthSankey'
 
@@ -99,12 +99,11 @@ function Line({ label, value, strong, testId }: { label: ReactNode; value: React
 
 function BriefingReport() {
   const fleet = useFleet()
-  const items = useBriefingItems(fleet)
+  const list = useMatters()
   if (!fleet) return null
   const bias = dailyBias(fleet)
-  // The whole briefing in the bridge's order (AP-16): alarms, the day's matters, the rest – one line per matter.
-  const view = arrangeBriefing(items, fleet.today)
-  const rows = [...view.shown, ...view.rest]
+  // The whole of „Do zrobienia” in its order, what is only announced after it (W1) – a sentence per matter.
+  const rows = [...list.rows, ...list.info]
   return (
     <Columns id="reports-briefing" tracks={['minmax(420px,1fr)']} className="grid items-start">
       <Panel title={`Podsumowanie dnia – ${dayLabel(fleet.today)}`} name="Podsumowanie dnia" testId="reports-briefing">
@@ -113,9 +112,9 @@ function BriefingReport() {
           {/* The briefing's first element (spec, N26) – as on the bridge. */}
           {bias && <Line label="Ocena dnia" value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
           {!rows.length && <span className="text-muted">Bez ostrzeżeń – budżet stabilny.</span>}
-          {rows.map((i) => (
-            <span key={i.key} className={cx('py-0.5', i.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-tier={i.tier}>
-              {[i.text, ...i.also].join(' ')}
+          {rows.map((m) => (
+            <span key={m.key} className={cx('py-0.5', m.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-group={m.group}>
+              {m.said}
             </span>
           ))}
         </div>

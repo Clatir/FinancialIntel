@@ -11,6 +11,7 @@ import { addRecord, canWrite, deleteOrSay, updateRecord, useData } from '../../s
 import { toast } from '../../store/ui'
 import { asLeft, leftNow } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
+import { plnText } from '../../components/fields'
 import { deleteWithUndo } from '../history/actions'
 import { openOperation } from '../operations/state'
 
@@ -115,9 +116,10 @@ export function notThis(s: Scheduled, txId: string): void {
 
 /**
  * „Wykonaj teraz”: the operation of the day written now – its amount, category, account and payee, today (the editor
- * changes what differs) – saved, opened in Operacje, and the day done by it. „Cofnij” takes both back.
+ * changes what differs) – saved, opened in Operacje, and the day done by it. „Cofnij” takes both back. `stay` – the list
+ * of matters: written in place, the toast says the amount instead of the editor.
  */
-export function executeDay(s: Scheduled, date: string): Transaction | undefined {
+export function executeDay(s: Scheduled, date: string, stay = false): Transaction | undefined {
   if (!canWrite() || s.amount == null) return undefined
   const fi = useData.getState().fi
   const accounts = fi?.settings.accounts.filter((a) => !a.archived) ?? []
@@ -142,8 +144,8 @@ export function executeDay(s: Scheduled, date: string): Transaction | undefined 
   patchScheduled(s.id, { done: { ...s.done, [date]: t.id } })
   const afterSched = useData.getState().records.scheduled[s.id]?.record
   playSound('entry')
-  openOperation(t)
-  toast(`Zapisano operację: ${s.name}.`, 'success', 6000, {
+  if (!stay) openOperation(t)
+  toast(stay ? `Zapisano operację: ${s.name} ${plnText(Math.abs(s.amount))} zł (dziś).` : `Zapisano operację: ${s.name}.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => {
       const curTx = useData.getState().records.transactions[t.id]?.record

@@ -186,8 +186,9 @@ describe('GC (T512–T518): interfejs, telefon, eksport i drobne', () => {
     const listTools = read('src/renderer/features/operations/ListTools.tsx')
     expect(listTools).toContain('Ustaw filtr, aby zapisać widok')
 
-    const inboxPage = read('src/renderer/features/inbox/InboxPage.tsx')
-    expect(inboxPage).toContain('inbox-transfer-preview')
+    // k10: a transfer's row opens the preview of all of them from its „…”.
+    const matterActions = read('src/renderer/features/inbox/matterActions.ts')
+    expect(matterActions).toContain("id: 'transfer-preview'")
   })
 
   it('T518 (AF-54 / MO.30): wealthCurve wymaga co najmniej 14 dni historii', () => {

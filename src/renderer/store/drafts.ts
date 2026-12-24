@@ -40,6 +40,9 @@ export function useDraft<T>(key: string, blank: () => T): [T, SetDraft<T>, () =>
   return [stored ?? (shown.current as T), set, clear]
 }
 
+/** A form's draft put from another screen (a form to be found open there). */
+export const setDraft = (key: string, value: unknown): void => useDrafts.setState({ [key]: value })
+
 /** Drop a form's draft (its blank form shows next). */
 export function clearDraft(key: string): void {
   useDrafts.setState((s) => {

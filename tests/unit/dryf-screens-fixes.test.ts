@@ -39,7 +39,7 @@ const { Banners } = await import('../../src/renderer/app/Banners')
 const { useUpdate } = await import('../../src/renderer/store/update')
 const { useTray } = await import('../../src/renderer/store/tray')
 const { UpdatesTab } = await import('../../src/renderer/features/settings/UpdatesTab')
-const { useInbox } = await import('../../src/renderer/features/inbox/state')
+const { useMatters } = await import('../../src/renderer/features/inbox/state')
 const { NumberField } = await import('../../src/renderer/components/ui')
 const { ErrorBoundary } = await import('../../src/renderer/app/ErrorBoundary')
 const { DetachedApp } = await import('../../src/renderer/features/detach/DetachedApp')
@@ -183,8 +183,8 @@ describe('pliki czekające na OneDrive osobno od uszkodzonych', () => {
     expect(html).toContain('Pliki czekają na pobranie z OneDrive: 2.')
   })
 
-  it('Powiadomienia (komputer i telefon): czekający plik nie jest meldunkiem o błędzie', () => {
-    const Probe = () => createElement('i', null, useInbox(0).map((i) => i.text).join('|'))
+  it('„Do zrobienia” (komputer i telefon): czekający plik nie jest sprawą o błędzie', () => {
+    const Probe = () => createElement('i', null, useMatters().rows.map((m) => m.said).join('|'))
     open([waiting('a')])
     expect(renderToStaticMarkup(createElement(Probe))).not.toContain('z błędem')
     open([waiting('a'), damaged])

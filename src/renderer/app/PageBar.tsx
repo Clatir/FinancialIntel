@@ -14,6 +14,7 @@ import { Kbd } from '../components/ui'
 import { PageHeader, type PageHeaderMonth } from '../components/PageHeader'
 import { RemoteChangesChip } from '../features/sync/RemoteChangesDialog'
 import { LayoutMenu } from '../features/layout/LayoutMenu'
+import { MattersCount } from '../features/inbox/InboxPage'
 import { revealAmounts, useMachine } from '../store/machine'
 
 /** The amounts hidden (Ctrl+$, idleness, the start – F40): said, and shown for a while or for the session. */
@@ -68,7 +69,7 @@ export function PageBar() {
   // Ticking (the review after 6a): the date under the title moves on at midnight with the window open.
   const today = useToday()
   return (
-    <PageHeader title={title} subtitle={def ? `${longDateLabel(today)} · ${dayOfMonthLabel(today)}` : undefined} month={month}>
+    <PageHeader title={title} subtitle={def ? `${longDateLabel(today)} · ${dayOfMonthLabel(today)}` : page === 'inbox' ? <MattersCount /> : undefined} month={month}>
       <HiddenAmounts />
       <RemoteChangesChip />
       {!wizard && <LayoutMenu />}

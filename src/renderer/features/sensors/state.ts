@@ -13,7 +13,7 @@ import { repaidMarks } from '@shared/calc/household'
 import type { AwaitReturn, Transaction } from '@shared/schema'
 import { canWrite, updateRecord, updateSettings, useData } from '../../store/data'
 import { useHousehold, useToday } from '../../store/fleet'
-import { toast } from '../../store/ui'
+import { toast, undoKept } from '../../store/ui'
 import { sensorTransactions } from './inputs'
 
 type Data = ReturnType<typeof useData.getState>
@@ -98,12 +98,15 @@ export function useMarkFlags(): MarkFlags {
 }
 
 /** „To w porządku” (F31): the anomaly is not reported again – „Cofnij” brings it back to the list. */
-export function dismissAnomaly(a: Pick<Anomaly, 'key'>): void {
-  if (!canWrite()) return
+export const dismissAnomaly = (a: Pick<Anomaly, 'key'>): void => dismissAnomalies([a.key])
+
+/** The same of several signals told as one matter (`signalsOf`): one answer, one „Cofnij”. */
+export function dismissAnomalies(keys: readonly string[]): void {
+  if (!keys.length || !canWrite()) return
   const set = (on: boolean) =>
     updateSettings((f) => {
-      const list = (f.settings.anomalies.ok ?? []).filter((k) => k !== a.key)
-      return { ...f, settings: { ...f.settings, anomalies: { ...f.settings.anomalies, ok: on ? [...list, a.key].slice(-OK_KEEP) : list } } }
+      const list = (f.settings.anomalies.ok ?? []).filter((k) => !keys.includes(k))
+      return { ...f, settings: { ...f.settings, anomalies: { ...f.settings.anomalies, ok: on ? [...list, ...keys].slice(-OK_KEEP) : list } } }
     })
   set(true)
   toast('Zapamiętane: to w porządku.', 'info', 5000, { label: 'Cofnij', run: () => set(false) })
@@ -121,6 +124,14 @@ export const startAwaitReturn = (t: Transaction) => setAwaitReturn(t, defaultRet
 export function closeReturn(t: Transaction): void {
   if (!canWrite() || !t.awaitReturn) return
   const before = t.awaitReturn
-  setAwaitReturn(t, { ...before, closedAt: new Date().toISOString() })
-  toast('Zwrot zamknięty – nie jest już oczekiwany.', 'info', 5000, { label: 'Cofnij', run: () => setAwaitReturn(t, before) })
+  const closedAt = new Date().toISOString()
+  setAwaitReturn(t, { ...before, closedAt })
+  toast('Zwrot zamknięty – nie jest już oczekiwany.', 'info', 5000, {
+    label: 'Cofnij',
+    run: () => {
+      // Opened again, or another day set since: that stays (T418).
+      if (useData.getState().records.transactions[t.id]?.record.awaitReturn?.closedAt !== closedAt) return undoKept(0, 1)
+      setAwaitReturn(t, before)
+    }
+  })
 }

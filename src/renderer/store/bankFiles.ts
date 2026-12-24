@@ -28,17 +28,23 @@ const NONE: BankFile[] = []
 
 type Data = ReturnType<typeof useData.getState>
 
+/** The last list by what it was read from: the same list for every screen that asks (the matters are counted once by it). */
+let memo: { files: unknown; fi: unknown; imports: unknown; out: BankFile[] } | null = null
+
 /** The files not imported yet, the newest first (`newBankFiles`). */
 function newOf(files: readonly BankFile[], fi: Data['fi'], imports: Data['records']['imports']): BankFile[] {
   const imp = fi?.settings.import
   if (!files.length || !imp) return NONE
-  return newBankFiles(files, {
+  if (memo && memo.files === files && memo.fi === fi && memo.imports === imports) return memo.out
+  const out = newBankFiles(files, {
     batches: listOf(imports),
     accountNumbers: imp.accountNumbers,
     coveredTo: imp.coveredTo,
     lastImport: imp.lastImport,
     fallbackAccount: bankFallbackAccount(fi.settings.accounts)
   })
+  memo = { files, fi, imports, out }
+  return out
 }
 
 export function useNewBankFiles(): BankFile[] {

@@ -1,46 +1,41 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/shallow'
-import { arrangeBriefing, briefing, briefingSpeech, confirmationsOf, dailyBias, importsOf, type BriefingItem, type BriefingRow, type DailyBias } from '@shared/calc/briefing'
+import { briefingSpeech, dailyBias, type DailyBias } from '@shared/calc/briefing'
 import { daysBetween } from '@shared/calc/dates'
 import { financersText, memberName, payerOf } from '@shared/calc/household'
 import { dockingsByTx, HULL_TOLERANCE_PCT, hullCountsFull, type FleetState } from '@shared/calc/fleet'
+import { CARD_ROWS, CARD_ROWS_PHONE, cardOf, spokenMatters, type Matter, type Matters } from '@shared/calc/matters'
 import { sum } from '@shared/calc/operations'
 import { amountTone, newestOperations, noNarrowing } from '@shared/operationsView'
-import { plural, rangeText } from '@shared/format'
+import { rangeText } from '@shared/format'
 import type { DetachEvent } from '@shared/api'
 import { bankLags, bankToText, type BankLag } from '@shared/import/bankFiles'
 import { listOf, useData, useFolderLocked } from '../../store/data'
 import { useFleet } from '../../store/fleet'
-import { useMachine } from '../../store/machine'
 import { useHostedDetach, useDetach, type DetachSpec } from '../../store/detach'
 import { useRecordList } from '../../store/records'
-import { focusRecord, navigate } from '../../store/ui'
-import { openBankFile, useNewBankFiles } from '../../store/bankFiles'
+import { navigate } from '../../store/ui'
 import { api } from '../../lib/api'
 import { AMOUNT_TONE_CLASS } from '../../lib/amountTone'
 import { AMOUNT_MASK, amountsHidden, plnText, signedPln } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
-import { IconChevronRight } from '../../components/icons'
 import { CompactContext, Empty, Panel, cx, usePanelFill } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
 import { usePolishVoice } from '../../lib/voice'
-import { KEYS } from '../../components/shortcuts'
 import { useAccounts, useCategories } from '../operations/pickers'
-import { openOperation, openRefundables, selectOperation, showFilter } from '../operations/state'
+import { openRefundables, selectOperation, showFilter } from '../operations/state'
 import { EnvelopeBars, monthElapsed, showEnvelope } from '../month/EnvelopeBars'
 import { IncomePanel } from '../month/IncomePanel'
 import { topUpHull, usePlans } from '../month/actions'
 import { startWizard } from '../wizard/state'
 import { DockPanel } from '../dock/DockPanel'
-import { accountOfLine, BalanceCheck } from '../balances/BalanceCheck'
 import { CashRepay } from '../household/CashRepay'
 import { CashStartOffer } from './CashStartOffer'
-import { openDocking, useDeliveries } from '../dock/state'
-import { useCargoDays, useCargoPlanned, useCargoStatuses, useCargoWatch } from '../cargo/status'
-import { openSensor } from '../sensors/open'
-import { useAnomalies, useReturns } from '../sensors/state'
-import { useFuture } from '../radar/future'
+import { useDeliveries } from '../dock/state'
+import { openMatter } from '../inbox/matterActions'
+import { MatterLeads, MatterList, type MatterPlace } from '../inbox/MatterRow'
+import { lastMatters, useMatters } from '../inbox/state'
 import { useIctj } from '../../store/ictj'
 import { useMembers } from '../household/actions'
 import { WealthMini } from '../intel/charts'
@@ -48,7 +43,6 @@ import { useWealth } from '../intel/wealth'
 import { CAP_REASON, capNote, deliveryWhy, energyWhy, rangeWhy, targetsWhy, type WhyLine } from '@shared/calc/why'
 import { glossaryOf } from '@shared/glossary'
 import { HOUSE_MEMBER_ID } from '@shared/schema'
-import { useInboxCount } from '../../store/inboxCount'
 import { EveningReport } from '../evening/EveningReport'
 import { monthBarOf, nextMonthAllowance, tomorrowAllowance } from './monthBar'
 import { openSettlements, settlementsShown } from '../radar/settlements'
@@ -109,67 +103,27 @@ export const bridgeFleet = (f: FleetState, layers: { shieldSalaries: number; hul
 
 /** A detached panel of the bridge (`features/detach/DetachedApp.tsx`). */
 export type BridgeDetachProps =
-  | { panel: 'briefing'; fleet: BridgeFleet; items: BriefingItem[]; reports?: number; bank?: BankLag[] }
+  | { panel: 'briefing'; fleet: BridgeFleet; list: Matters; bank?: BankLag[] }
   | { panel: 'state'; fleet: BridgeFleet }
   | { panel: 'envelopes'; rows: BridgeFleet['envelopes']; labels: Record<string, string>; elapsed?: number; month?: string }
 
 /**
- * Where a click on the bridge leads: a briefing line (by its kind; its key names a delivery, a container), the cargo's
- * mass, Meldunki, an envelope (`<month>:<category>` – its operations, UX-34).
+ * Where a click on the bridge leads, also one in its detached windows (`detachEmit`): the fixed costs, the start wizard,
+ * an envelope's operations (`<month>:<category>`, UX-34), a matter of the list by its key, the whole list.
  */
-type BridgeTarget = BriefingItem['kind'] | 'cargo' | 'inbox' | 'envelope'
+type BridgeTarget = 'cargo' | 'start' | 'envelope' | 'matter' | 'inbox'
 
 function openTarget(t: BridgeTarget, key?: string): void {
-  // A fee overdue (UX-30): its container in Ładownia – its late dues there (`cargo:<container>:<due>`).
-  if (t === 'cargo' && key?.startsWith('cargo:')) focusRecord('container', key.split(':')[1]!, { page: 'cargo' })
-  else if (t === 'asteroid' || t === 'cargo') navigate({ page: 'cargo' })
-  else if (t === 'envelope' && key) {
+  if (t === 'cargo') return navigate({ page: 'cargo' })
+  if (t === 'start') return void startWizard()
+  if (t === 'envelope' && key) {
     const at = key.indexOf(':')
-    showEnvelope(key.slice(0, at), key.slice(at + 1))
+    return showEnvelope(key.slice(0, at), key.slice(at + 1))
   }
-  // A new file of mBank (F14): opened in Import at once.
-  else if (t === 'import' && key?.startsWith('bankfile:')) void openBankFile(key.split(':')[1]!)
-  else if (t === 'import') navigate({ page: 'import' })
-  else if (t === 'balances') navigate({ page: 'settings', tab: 'accounts' })
-  else if (t === 'start') startWizard()
-  else if (t === 'dock') {
-    navigate({ page: 'bridge' })
-    if (key?.startsWith('dock:')) openDocking(key.slice('dock:'.length))
-  } else if (t === 'ictj') navigate({ page: 'settings', tab: 'ictj' })
-  else if (t === 'loan' || t === 'pit38' || t === 'plan' || t === 'account') navigate({ page: 'radar' })
-  else if (t === 'end' || t === 'recurring') navigate({ page: 'cargo' })
-  // An unknown signal, a return late (F31, F34): their operation.
-  else if (t === 'anomaly' || t === 'return') openSensor(key)
-  // A container's new price or its quiet (F9): that container (its id is the key's second part).
-  else if (t === 'price' || t === 'dead') {
-    const id = key?.split(':')[1]
-    if (id) focusRecord('container', id, { page: 'cargo' })
-    else navigate({ page: 'cargo' })
-  }
-  // „X: do oddania …” (AP-19, AF-58): that member's purchases still to be paid back (`house:<member>:<since>`).
-  else if (t === 'house') openRefundables(key?.split(':')[1] ?? null)
-  else if (t === 'alarm') openAlarm(key)
-  // The matters older than 30 days (AP-16): only in Meldunki.
-  else if (t === 'inbox') navigate({ page: 'inbox' })
-  else navigate({ page: 'month' })
-}
-
-/**
- * An alarm of the briefing opens where it is decided (N28) – its kind and operation are in its key
- * (`alarm:<kind>:<ref>[:<txId>]:<month>`): the cargo's mass and a tank short → Ładownia, a correction or a top-up of XTB
- * against the firewall → that operation, the envelopes, the salary, the shields and the energy → Plan miesiąca.
- */
-function openAlarm(key: string | undefined): void {
-  const parts = key?.split(':') ?? []
-  const kind = parts[1]
-  const txId = parts.length === 5 ? parts[3] : undefined
-  if (kind === 'cargo-over' || kind === 'sinking-short') return navigate({ page: 'cargo' })
-  if (kind === 'correction' || kind === 'firewall') {
-    const tx = txId ? useData.getState().records.transactions[txId]?.record : undefined
-    if (tx) return openOperation(tx)
-    return navigate({ page: 'operations' })
-  }
-  navigate({ page: 'month' })
+  // The detached window may show a list a moment old: a matter settled since – the list as it is.
+  const m = t === 'matter' ? [...(lastMatters()?.rows ?? []), ...(lastMatters()?.info ?? [])].find((x) => x.key === key) : undefined
+  if (m) openMatter(m)
+  else navigate({ page: 'inbox' })
 }
 
 /** A click in a detached panel: the main window goes there. */
@@ -186,7 +140,7 @@ const DETACHED_PANELS: Record<string, BridgePanel> = { 'Podsumowanie dnia': 'bri
  * The detached panels' specs, one for the page and the host (B27): their data and clicks are served by
  * `BridgeDetachHost` – the panels on the bridge only open and close the windows.
  */
-function useBridgeSpecs(fleet: FleetState | null, items: BriefingItem[], reports: number): Record<BridgePanel, DetachSpec> | null {
+function useBridgeSpecs(fleet: FleetState | null, list: Matters): Record<BridgePanel, DetachSpec> | null {
   const cats = useCategories()
   const layers = useData((s) => s.fi?.settings.layers)
   const firewall = useData((s) => s.fi?.settings.orders.firewall ?? true)
@@ -198,11 +152,11 @@ function useBridgeSpecs(fleet: FleetState | null, items: BriefingItem[], reports
     if (!view) return null
     const spec = (title: string, props: BridgeDetachProps): DetachSpec => ({ kind: 'bridge', title, props, onEvent: onBridgeEvent, hosted: true })
     return {
-      briefing: spec(`Podsumowanie dnia – ${dayLabel(view.today)}`, { panel: 'briefing', fleet: view, items, reports, bank }),
+      briefing: spec(`Podsumowanie dnia – ${dayLabel(view.today)}`, { panel: 'briefing', fleet: view, list, bank }),
       state: spec('Stan budżetu', { panel: 'state', fleet: view }),
       envelopes: spec('Koperty', { panel: 'envelopes', rows: view.envelopes, labels, elapsed: monthElapsed(view.today), month: view.month })
     }
-  }, [view, items, labels, reports, bank])
+  }, [view, list, labels, bank])
 }
 
 /**
@@ -216,9 +170,7 @@ export function BridgeDetachHost() {
 
 function BridgeDetachSender({ keys }: { keys: string[] }) {
   const fleet = useFleet()
-  const items = useBriefingItems(fleet)
-  const reports = useInboxCount()
-  const specs = useBridgeSpecs(fleet, items, reports)
+  const specs = useBridgeSpecs(fleet, useMatters())
   return (
     <>
       {keys.map((k) => {
@@ -418,13 +370,12 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
   const transactions = useRecordList('transactions')
   const cats = useCategories()
   const members = useMembers()
-  const items = useBriefingItems(fleet)
+  const list = useMatters()
   const layers = useData((s) => s.fi?.settings.layers)
   const firewall = useData((s) => s.fi?.settings.orders.firewall ?? true)
   const docked = useDocked()
   const view = useMemo(() => (fleet ? bridgeFleet(fleet, layers, firewall, docked) : null), [fleet, layers, firewall, docked])
-  const reports = useInboxCount()
-  const specs = useBridgeSpecs(fleet, items, reports)
+  const specs = useBridgeSpecs(fleet, list)
   const readOnly = useFolderLocked()
   // Dokowanie without ICTTJ (D106 pkt 4): hidden until a folder is chosen or an inflow from XTB comes (its data).
   const ictjOff = useIctj((s) => s.snap.status === 'off')
@@ -443,7 +394,7 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
     return t.categoryId ? cats.label(t.categoryId) : ''
   }
   const strip = <DayStrip fleet={view} />
-  const briefingPanel = <BriefingPanel fleet={view} items={items} reports={reports} detach={specs.briefing} />
+  const briefingPanel = <BriefingPanel fleet={view} list={list} detach={specs.briefing} />
   const monthBar = <MonthBar fleet={fleet} />
   const statePanel = fleet.started && (
     <Panel title="Stan budżetu" testId="bridge-state" detach={specs.state}>
@@ -571,13 +522,12 @@ function AccountsPanel({ fleet }: { fleet: FleetState }) {
   )
 }
 
-function useSpeech(fleet: BridgeFleet, items: BriefingItem[]) {
+function useSpeech(fleet: BridgeFleet, list: Matters) {
   const [spoken, setSpoken] = useState(true)
-  // A short one (AP-16, T214): the energy, the day's rating, the most important alarm and how many more matters there are.
+  // A short one (AP-16, T214): the energy, the day's rating, the most important matter and how many more there are to do.
   const say = () => {
     const d = fleet.daily
-    const view = arrangeBriefing(items, fleet.today)
-    setSpoken(speak(briefingSpeech({ day: dayLabel(fleet.today), daily: d, capReason: d?.cap ? CAP_REASON[d.cap.why] : null, bias: dailyBias(fleet), view, hidden: amountsHidden(), mask: AMOUNT_MASK })))
+    setSpoken(speak(briefingSpeech({ day: dayLabel(fleet.today), daily: d, capReason: d?.cap ? CAP_REASON[d.cap.why] : null, bias: dailyBias(fleet), ...spokenMatters(list), hidden: amountsHidden(), mask: AMOUNT_MASK })))
   }
   return { spoken, say }
 }
@@ -628,212 +578,109 @@ function MonthBar({ fleet }: { fleet: FleetState }) {
   )
 }
 
-/** „N meldunków ›” (UX-31, D106 pkt 5): the inbox's reports – one list of what waits – from the briefing; none, nothing. */
-function ReportsLink({ count, onOpen }: { count: number; onOpen: (t: BridgeTarget) => void }) {
+/**
+ * „Do zrobienia (N)” (6a, W1): the first matters of the one list with their answers – the rest, with the same buttons, on
+ * its screen. The panel's name for the layout stays „Podsumowanie dnia”.
+ */
+function BriefingPanel({ fleet, list, detach }: { fleet: BridgeFleet; list: Matters; detach: DetachSpec }) {
+  const { spoken, say } = useSpeech(fleet, list)
   const compact = useContext(CompactContext)
-  if (!count) return null
+  const card = useMemo(() => cardOf(list, compact ? CARD_ROWS_PHONE : CARD_ROWS), [list, compact])
+  const more = !card.more ? null : card.rows.length < list.rows.length ? `Pokaż wszystkie${list.count ? ` (${list.count})` : ''}` : `Więcej do wiadomości (${list.info.length - card.info.length})`
   return (
-    <button type="button" className="text-[13px] font-semibold text-accent hover:underline" onClick={() => onOpen('inbox')} title={compact ? 'Powiadomienia do rozpatrzenia' : `Powiadomienia do rozpatrzenia (${KEYS.inbox})`} data-testid="briefing-reports" data-count={count}>
-      {countLabel(count, 'powiadomienie', 'powiadomienia', 'powiadomień')} ›
-    </button>
-  )
-}
-
-function BriefingPanel({ fleet, items, reports, detach }: { fleet: BridgeFleet; items: BriefingItem[]; reports: number; detach: DetachSpec }) {
-  const { spoken, say } = useSpeech(fleet, items)
-  // „Do zrobienia (N)” (6a): the matters of the day – the panel's name for the layout stays „Podsumowanie dnia”.
-  const view = useMemo(() => arrangeBriefing(items, fleet.today), [items, fleet.today])
-  const total = view.shown.length + view.rest.length
-  return (
-    <Panel
-      title={fleet.started && total ? `Do zrobienia (${total})` : 'Do zrobienia'}
-      name="Podsumowanie dnia"
-      testId="bridge-briefing"
-      detach={detach}
-    >
-      <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={openTarget} />
-      {/* Under the lines, not in the title: the narrow column keeps the whole „Do zrobienia (N)”. */}
-      <div className="mt-2 flex flex-wrap items-center gap-3 empty:hidden">
-        <ReportsLink count={reports} onOpen={openTarget} />
+    <Panel title={mattersTitle(list)} name="Podsumowanie dnia" testId="bridge-briefing" detach={detach} bodyClassName="px-4 py-0">
+      <DayRating fleet={fleet} />
+      {!fleet.started && <NotStarted />}
+      <div data-testid="briefing-items">
+        {card.rows.length > 0 && <MatterList rows={card.rows} place="card" prefix="briefing" />}
+        {fleet.started && !card.rows.length && <p className="pt-1 pb-4 text-[14px] text-muted">Bez ostrzeżeń – wszystko w normie.</p>}
+        <ForInformation rows={card.info} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-line py-4 empty:hidden">
+        {more && (
+          <button type="button" className={cx('font-semibold text-accent hover:underline', compact ? 'text-[14px]' : 'text-[13px]')} onClick={() => openTarget('inbox')} data-testid="briefing-all" data-count={list.count}>
+            {more}
+          </button>
+        )}
         <SpeakButton onClick={say} />
       </div>
+      {!spoken && <NoVoice />}
     </Panel>
   )
 }
 
-/**
- * The briefing's lines. `energy` – today's energy block above them: only in the detached window (a second monitor); on
- * the page the day's strip (`DayStrip`) shows it.
- */
-function BriefingBody({ fleet, items, spoken, onOpen, energy = false, bank = [] }: { fleet: BridgeFleet; items: BriefingItem[]; spoken: boolean; onOpen: (t: BridgeTarget, key?: string) => void; energy?: boolean; bank?: BankLag[] }) {
-  const bias = dailyBias(fleet)
-  const d = fleet.daily
-  const compact = useContext(CompactContext)
-  const [why, setWhy] = useState(false)
-  // Alarms → the day's matters → the rest folded (AP-16); the old matters only in Powiadomienia.
-  const [all, setAll] = useState(false)
-  const view = useMemo(() => arrangeBriefing(items, fleet.today), [items, fleet.today])
-  const total = view.shown.length + view.rest.length
-  // The balances to compare with the bank (W8): confirmed in their rows, under one heading – never in the detached window
-  // (`energy`), which has no data of the folder: its line opens Ustawienia → Konta in the main one.
-  const balances = energy ? [] : [...view.shown, ...view.rest].flatMap((i) => (i.kind === 'balances' && accountOfLine(i.key) ? [i.key] : []))
-  const balanceOf = (i: BriefingRow) => (balances.includes(i.key) ? { accountId: accountOfLine(i.key)!, first: i.key === balances[0] } : undefined)
+const mattersTitle = (list: Matters): string => (list.count ? `Do zrobienia (${list.count})` : 'Do zrobienia')
+
+/** What is only announced, under the matters: no answers, no number. */
+function ForInformation({ rows, place = 'card', onOpen }: { rows: readonly Matter[]; place?: MatterPlace; onOpen?: (m: Matter) => void }) {
+  if (!rows.length) return null
   return (
-    <div className="flex flex-col gap-2 text-[14px]">
-      {fleet.started && energy && (
-        <div className="flex flex-col">
-          <span className="label">Na dziś zostało</span>
-          <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
-            {d ? zl(d.energy) : '—'}
-          </span>
-          <BankTo bank={bank} today={fleet.today} />
-          {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
-          {d?.cap && (
-            <span className="text-[13px] text-warn" data-testid="bridge-energy-cap" data-why={d.cap.why}>
-              {capNote(d.cap, zl)}
-            </span>
-          )}
-          {d ? (
-            <button type="button" className="self-start text-left text-[13px] text-muted hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Budżet miesiąca')} data-testid="bridge-energy-why">
-              przydział {zl(d.allowance)} · podstawowy {zl(d.base)} · <span className="font-semibold text-accent">{why ? 'zwiń' : 'skąd ta liczba?'}</span>
-            </button>
-          ) : (
-            <span className="text-[13px] text-muted">bez planu tego miesiąca</span>
-          )}
-        </div>
-      )}
-      {fleet.started && energy && d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
-      {fleet.started && bias && (
-        <span className={cx('text-[13px]', bias === 'bearish' ? 'font-semibold text-warn' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={BIAS_HINT}>
-          Ocena dnia: {BIAS_TEXT[bias]}
-        </span>
-      )}
-      {!fleet.started && (
-        <div className="flex items-center gap-3 rounded-lg bg-tint px-4 py-3" data-testid="bridge-not-started">
-          <span className="flex-1 text-fg-strong">
-            Budżet jeszcze nie wystartował.
-            {/* The phone (IP21): the budget starts on a computer – no wizard here, only where to go. */}
-            {compact && <span className="block text-[13px] font-normal text-muted">Uruchom go w Kreatorze startu na komputerze – telefon pokaże budżet po synchronizacji.</span>}
-          </span>
-          {!compact && (
-            <button className="btn btn-accent" onClick={() => onOpen('start')} data-testid="bridge-wizard">
-              Kreator startu
-            </button>
-          )}
-        </div>
-      )}
-      <div className="flex flex-col" data-testid="briefing-items">
-        {fleet.started && !total && <span className="text-muted">Bez ostrzeżeń – wszystko w normie.</span>}
-        {view.shown.map((i) => (
-          <BriefingLine key={i.key} row={i} onOpen={onOpen} balance={balanceOf(i)} />
-        ))}
-        {/* The folded rest stays in the page, hidden – „Pokaż wszystkie” only shows it. */}
-        {view.rest.map((i) => (
-          <BriefingLine key={i.key} row={i} onOpen={onOpen} hidden={!all} balance={balanceOf(i)} />
-        ))}
-        {view.rest.length > 0 && (
-          <button type="button" className="self-start py-1 text-[13px] font-semibold text-accent hover:underline" onClick={() => setAll(!all)} aria-expanded={all} data-testid="briefing-all" data-count={total}>
-            {all ? 'Zwiń' : `Pokaż wszystkie (${total})`}
-          </button>
-        )}
-        {fleet.started && view.older > 0 && (
-          <button type="button" className="self-start py-1 text-left text-[13px] text-muted hover:text-fg-strong" onClick={() => onOpen('inbox')} data-testid="briefing-older" data-count={view.older}>
-            {view.older} {plural(view.older, 'sprawa starsza', 'sprawy starsze', 'spraw starszych')} niż 30 dni – w Powiadomieniach ›
-          </button>
-        )}
-      </div>
-      {!spoken && <span className="text-[13px] text-muted">Brak głosu systemu do odsłuchu.</span>}
+    <div className="flex flex-col border-t border-line pt-3" data-testid="briefing-info">
+      <span className="text-[13px] text-muted">Do wiadomości</span>
+      <MatterLeads rows={rows} place={place} prefix="briefing" onOpen={onOpen} />
     </div>
   )
 }
 
-/** The level's dot of a briefing's line. */
-const LevelDot = ({ level, className }: { level: BriefingRow['level']; className?: string }) => (
-  <span className={cx('h-[6px] w-[6px] shrink-0 rounded-full', className, level === 'red' ? 'bg-down' : level === 'yellow' ? 'bg-warn' : 'bg-line-strong')} />
-)
+const NoVoice = () => <p className="pb-4 text-[13px] text-muted">Brak głosu systemu do odsłuchu.</p>
 
-/** A line of the briefing (AP-16): its level's mark; the same matter's other lines under it; an account's balance – its own row. */
-function BriefingLine({ row, onOpen, hidden = false, balance }: { row: BriefingRow; onOpen: (t: BridgeTarget, key?: string) => void; hidden?: boolean; balance?: { accountId: string; first: boolean } }) {
-  // The phone (6a, T767): a row of a list – a finger's height, a chevron at the right.
-  const compact = useContext(CompactContext)
-  if (row.kind === 'start') return null
-  if (balance)
-    return (
-      <div className={cx(hidden ? 'hidden' : 'flex', 'flex-col gap-2 border-t border-line py-2.5 first:border-t-0')} data-testid="briefing-item" data-kind={row.kind} data-tier={row.tier} data-level={row.level}>
-        {balance.first && <span className="text-[13px] text-muted">Sprawdź salda z bankiem</span>}
-        <BalanceCheck accountId={balance.accountId} testId="bridge-balance" mark={<LevelDot level={row.level} />} />
-      </div>
-    )
+function DayRating({ fleet }: { fleet: BridgeFleet }) {
+  const bias = fleet.started ? dailyBias(fleet) : null
+  if (!bias) return null
   return (
-    <button
-      className={cx(hidden ? 'hidden' : 'flex', 'gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong', compact ? 'min-h-[52px] items-center' : 'items-start')}
-      onClick={() => onOpen(row.kind, row.key)}
-      data-testid="briefing-item"
-      data-kind={row.kind}
-      data-tier={row.tier}
-      data-level={row.level}
-    >
-      <LevelDot level={row.level} className={compact ? undefined : 'mt-[7px]'} />
-      <span className={cx('flex min-w-0 flex-col', compact && 'flex-1')}>
-        <span className={cx(row.level === 'red' ? 'text-down' : 'text-fg')}>{row.text}</span>
-        {row.also.map((t) => (
-          <span key={t} className="text-[13px] text-muted" data-testid="briefing-item-also">
-            {t}
-          </span>
-        ))}
-      </span>
-      {compact && <IconChevronRight size={16} className="shrink-0 self-center text-muted" />}
-    </button>
+    <p className={cx('pt-4 pb-[7px] text-[13px]', bias === 'bearish' ? 'font-semibold text-warn' : bias === 'bullish' ? 'text-fg-strong' : 'text-muted')} data-testid="bridge-bias" title={BIAS_HINT}>
+      Ocena dnia: {BIAS_TEXT[bias]}
+    </p>
   )
 }
 
-/** The morning briefing's items (the bridge, the reports): the texts carry amounts – written again when they hide (Ctrl+$). */
-export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
-  const fi = useData((s) => s.fi)
-  const containers = useRecordList('containers')
-  const balances = useRecordList('balances')
-  const hidden = useMachine((s) => s.prefs.hideAmounts)
-  const cats = useCategories()
-  const deliveries = useDeliveries()
-  const ictjProblem = useIctj((s) => (s.snap.dir && s.snap.status !== 'ok' ? s.snap.message : null))
-  const cargo = useCargoStatuses()
-  const days = useCargoDays()
-  // The dues ahead no longer to pay (written ahead – T398, paid early – RAP-1): no asteroid of them – as on the Radar.
-  const planned = useCargoPlanned()
-  // The cargo hold's watch (F9, F23); the new files of mBank in the downloads (F14).
-  const watch = useCargoWatch()
-  const bankFiles = useNewBankFiles()
-  // The sensors (F31, F34): unknown signals, returns late.
-  const anomalies = useAnomalies()
-  const returns = useReturns()
-  // The buoys' days (F16) and the accounts ahead (F26).
-  const future = useFuture()
-  return useMemo(() => {
-    if (!fleet || !fi) return []
-    const label = (id: string) => containers.find((c) => c.id === id)?.name ?? cats.label(id)
-    return briefing({
-      fleet,
-      containers,
-      ...importsOf(fi.settings),
-      confirmations: confirmationsOf(fi.settings.accounts, balances),
-      label,
-      money: zl,
-      deliveries,
-      ictjProblem,
-      members: fi.settings.household.members,
-      cargo,
-      payDays: days,
-      planned,
-      scheduled: future.reminders,
-      accounts: future.accounts,
-      watch,
-      bankFiles,
-      anomalies,
-      returns,
-      firewallOff: !fi.settings.orders.firewall
-    })
-    // `hidden`: the amounts of the texts mask on a change.
-  }, [fleet, fi, containers, balances, cats, hidden, deliveries, ictjProblem, cargo, days, planned, future, watch, bankFiles, anomalies, returns])
+function NotStarted({ onOpen = openTarget }: { onOpen?: (t: BridgeTarget) => void }) {
+  const compact = useContext(CompactContext)
+  return (
+    <div className="my-4 flex items-center gap-3 rounded-lg bg-tint px-4 py-3 text-[14px]" data-testid="bridge-not-started">
+      <span className="flex-1 text-fg-strong">
+        Budżet jeszcze nie wystartował.
+        {/* The phone (IP21): the budget starts on a computer – no wizard here, only where to go. */}
+        {compact && <span className="block text-[13px] font-normal text-muted">Uruchom go w Kreatorze startu na komputerze – telefon pokaże budżet po synchronizacji.</span>}
+      </span>
+      {!compact && (
+        <button className="btn btn-accent" onClick={() => onOpen('start')} data-testid="bridge-wizard">
+          Kreator startu
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Today's amount of the detached window (a second monitor); on the page the day's strip (`DayStrip`) shows it. */
+function DetachedDay({ fleet, bank }: { fleet: BridgeFleet; bank: readonly BankLag[] }) {
+  const [why, setWhy] = useState(false)
+  const d = fleet.daily
+  return (
+    <div className="flex flex-col gap-2 text-[14px]">
+      <div className="flex flex-col">
+        <span className="label">Na dziś zostało</span>
+        <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
+          {d ? zl(d.energy) : '—'}
+        </span>
+        <BankTo bank={bank} today={fleet.today} />
+        {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
+        {d?.cap && (
+          <span className="text-[13px] text-warn" data-testid="bridge-energy-cap" data-why={d.cap.why}>
+            {capNote(d.cap, zl)}
+          </span>
+        )}
+        {d ? (
+          <button type="button" className="self-start text-left text-[13px] text-muted hover:text-fg-strong" onClick={() => setWhy(!why)} aria-expanded={why} title={glossaryOf('Budżet miesiąca')} data-testid="bridge-energy-why">
+            przydział {zl(d.allowance)} · podstawowy {zl(d.base)} · <span className="font-semibold text-accent">{why ? 'zwiń' : 'skąd ta liczba?'}</span>
+          </button>
+        ) : (
+          <span className="text-[13px] text-muted">bez planu tego miesiąca</span>
+        )}
+      </div>
+      {d && why && <WhyList lines={energyWhy(d, fleet.month)} testId="bridge-energy-lines" />}
+    </div>
+  )
 }
 
 /** The envelopes; `month` – theirs: a click opens the envelope's operations (UX-34; `onOpen` – a detached window's). */
@@ -845,7 +692,7 @@ function Envelopes({ rows, labels, elapsed, month, onOpen }: { rows: BridgeFleet
 export function BridgeDetached({ props }: { props: BridgeDetachProps }) {
   return (
     <div className="min-h-0 flex-1 overflow-auto" data-testid="detached-bridge" data-panel-kind={props.panel}>
-      {props.panel === 'briefing' && <DetachedBriefing fleet={props.fleet} items={props.items} reports={props.reports ?? 0} bank={props.bank ?? []} />}
+      {props.panel === 'briefing' && <DetachedBriefing fleet={props.fleet} list={props.list} bank={props.bank ?? []} />}
       {props.panel === 'state' && <ShipState fleet={props.fleet} onOpen={emitTarget} />}
       {props.panel === 'envelopes' && (
         <Envelopes rows={props.rows} labels={props.labels} elapsed={props.elapsed} month={props.month} onOpen={props.month ? (id) => emitTarget('envelope', `${props.month}:${id}`) : undefined} />
@@ -854,15 +701,27 @@ export function BridgeDetached({ props }: { props: BridgeDetachProps }) {
   )
 }
 
-function DetachedBriefing({ fleet, items, reports, bank }: { fleet: BridgeFleet; items: BriefingItem[]; reports: number; bank: BankLag[] }) {
-  const { spoken, say } = useSpeech(fleet, items)
+/** The whole list on a second monitor: every row leads the main window – it has no data of the folder and writes nothing. */
+function DetachedBriefing({ fleet, list, bank }: { fleet: BridgeFleet; list: Matters; bank: BankLag[] }) {
+  const { spoken, say } = useSpeech(fleet, list)
+  const lead = (m: Matter) => emitTarget('matter', m.key)
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-end gap-2">
-        <ReportsLink count={reports} onOpen={emitTarget} />
+    <div className="flex flex-col">
+      {fleet.started && <DetachedDay fleet={fleet} bank={bank} />}
+      <DayRating fleet={fleet} />
+      {!fleet.started && <NotStarted onOpen={emitTarget} />}
+      <div className="flex flex-wrap items-center gap-3 pt-2 pb-1">
+        <button type="button" className="mr-auto text-[16px] font-semibold text-fg-strong hover:underline" onClick={() => emitTarget('inbox')} title="Otwórz listę z przyciskami w głównym oknie" data-testid="briefing-all" data-count={list.count}>
+          {mattersTitle(list)}
+        </button>
         <SpeakButton onClick={say} />
       </div>
-      <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={emitTarget} energy bank={bank} />
+      <div data-testid="briefing-items">
+        {fleet.started && !list.rows.length && <p className="py-2 text-[14px] text-muted">Bez ostrzeżeń – wszystko w normie.</p>}
+        <MatterLeads rows={list.rows} place="page" prefix="briefing" onOpen={lead} />
+        <ForInformation rows={list.info} place="page" onOpen={lead} />
+      </div>
+      {!spoken && <NoVoice />}
     </div>
   )
 }
