@@ -150,7 +150,8 @@ test('Podwójne dotknięcie „Zapłacone dziś” załatwia jedną sprawę: wie
 })
 
 test('Najdłuższe słowa przycisków mieszczą się w nich – także przy „Rozmiar tekstu” 130 %', async ({ page }) => {
-  await open(page, december(dearer()), 11)
+  // The ten, the new price and Castorama's sum; 11 is there only until ICTTJ's folder is read.
+  await open(page, december(dearer()), 12)
   await openList(page)
   await expect(row(page, 'inbox-item', 'cargo').getByTestId('inbox-price')).toHaveText(/^Zaktualizuj do 1\s189,00 zł$/)
   await expect(row(page, 'inbox-item', 'alarm').getByTestId('inbox-cover')).toBeVisible()
