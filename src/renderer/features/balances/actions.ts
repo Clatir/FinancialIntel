@@ -3,7 +3,7 @@ import { warsawNow } from '@shared/calc/dates'
 import { derivedId, newId } from '@shared/ids'
 import { balanceSchema, SCHEMA_VERSION, transactionSchema, type Balance, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, updateRecord, useData } from '../../store/data'
-import { asLeft, leftNow } from '../../store/undo'
+import { asLeft, leftNow, movesConfirmed } from '../../store/undo'
 import { plnText } from '../../components/fields'
 import { toast, undoKept, type Toast } from '../../store/ui'
 import { plDate } from '../../lib/format'
@@ -99,7 +99,8 @@ export function confirmBalance(accountId: string, amount: number, date: string, 
 /**
  * „Cofnij” of a confirmation just written (W8; made right after it): its record goes – one confirmed again that day is as
  * before (`before`) – and the correction it added (`correctionId`). Changed since: nothing, and that is said – the
- * correction stays too, as the confirmed balance counts with it; only the correction changed – it alone stays.
+ * correction stays too, as the confirmed balance counts with it; only the correction changed – it alone stays. A balance
+ * of the account confirmed later has the correction (or the opening set here) in it: nothing goes, said.
  */
 function undoConfirmation(id: string, before?: Balance, correctionId?: string): NonNullable<Toast['action']> {
   const left = leftNow('balances', id)
@@ -107,13 +108,20 @@ function undoConfirmation(id: string, before?: Balance, correctionId?: string): 
   return {
     label: 'Cofnij',
     run: () => {
-      if (!asLeft('balances', id, left)) return undoKept(0, 1)
+      if (!left || !asLeft('balances', id, left)) return undoKept(0, 1)
       if (!canWrite()) return
+      const own = correction && asLeft('transactions', correction.id, correction)
+      if (own && movesConfirmed(correction, null)) return toast('Nic nie cofnięto – saldo tego konta potwierdzono później, już z tą korektą. Popraw ją w Operacjach.', 'info', 7000)
+      if (left.kind === 'opening' && confirmedSince(left)) return toast('Nic nie cofnięto – saldo tego konta potwierdzono później. Saldo otwarcia zmienisz w Ustawieniach → Konta.', 'info', 7000)
       if (before) updateRecord('balances', id, () => before)
       else void deleteOrSay('balances', id)
-      if (!correctionId || !leftNow('transactions', correctionId)) return
-      if (asLeft('transactions', correctionId, correction)) void deleteOrSay('transactions', correctionId)
+      if (!correction || !leftNow('transactions', correction.id)) return
+      if (own) void deleteOrSay('transactions', correction.id)
       else toast('Potwierdzenie cofnięte. Korekta salda zmieniona od tego czasu zostaje, jak jest (Operacje).', 'info', 7000)
     }
   }
 }
+
+/** Is a balance of the account confirmed since its opening was set? It counts from that opening. */
+const confirmedSince = (opening: Balance): boolean =>
+  listOf(useData.getState().records.balances).some((b) => b.kind === 'confirmation' && b.accountId === opening.accountId && (b.confirmedAt ?? b.createdAt) > opening.createdAt)

@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@shared/api'
+import { balanceAt } from '@shared/calc/balances'
 import { addDays, warsawNow } from '@shared/calc/dates'
 import { createDefaultSettings } from '@shared/defaults'
 import { derivedId } from '@shared/ids'
@@ -24,6 +25,7 @@ vi.stubGlobal('window', { fi: api })
 // Now: Wednesday 4 November 2026, noon in Warsaw.
 vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
 const NOON = new Date('2026-11-04T11:00:00.000Z')
+const LATER = new Date('2026-11-04T15:00:00.000Z')
 vi.setSystemTime(NOON)
 afterAll(() => vi.useRealTimers())
 const data = await import('../../src/renderer/store/data')
@@ -64,6 +66,12 @@ const confirmations = () => balancesNow().filter((b) => b.kind === 'confirmation
 const corrections = () => all(data.useData.getState().records.transactions).filter((t) => t.kind === 'correction')
 const toasts = () => useUi.getState().toasts
 const lastToast = () => toasts().at(-1)!
+/** The account's balance in the app at the end of today. */
+const inApp = () => balanceAt(BANK, TODAY, all(data.useData.getState().records.transactions), balancesNow())
+/** The disk's answers read (its part of a „Cofnij” goes only after them). */
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+}
 const undoOf = (text: string) => toasts().find((t) => t.text.startsWith(text) && t.action?.label === 'Cofnij')!.action!.run
 const KEPT = 'Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.'
 
@@ -174,6 +182,62 @@ describe('W8: „Cofnij” potwierdzenia salda', () => {
     undo()
     expect(balancesNow().map((b) => b.amount)).toEqual([zl(700)])
     expect(lastToast().text).toBe(KEPT)
+  })
+
+  // The review of the group (p1): the older toast's „Cofnij” left 2 000 zł in the app under 1 500 zł confirmed.
+  it('saldo potwierdzone później razem z tą korektą: starszy „Cofnij” niczego nie rusza i mówi dlaczego; po cofnięciu nowszego działa', async () => {
+    open({ balances: [opening(1650)] })
+    expect(inApp()).toBe(zl(1500))
+    // Typed by mistake, then the right balance: two corrections.
+    balances.confirmBalance(BANK, zl(1000), TODAY, 'mBank')
+    const older = lastToast().action!.run
+    vi.setSystemTime(LATER)
+    balances.confirmBalance(BANK, zl(1500), TODAY, 'mBank')
+    const newer = lastToast().action!.run
+    expect(corrections().map((t) => t.amount)).toEqual([zl(-500), zl(500)])
+    expect(inApp()).toBe(zl(1500))
+    older()
+    await settle()
+    expect(inApp()).toBe(zl(1500))
+    expect(confirmations()).toHaveLength(2)
+    expect(corrections()).toHaveLength(2)
+    expect(lastToast().text).toBe('Nic nie cofnięto – saldo tego konta potwierdzono później, już z tą korektą. Popraw ją w Operacjach.')
+    // The newer first, then the older one: all of it as before both.
+    newer()
+    await settle()
+    expect(confirmations().map((b) => b.amount)).toEqual([zl(1000)])
+    expect(inApp()).toBe(zl(1000))
+    older()
+    await settle()
+    expect(confirmations()).toEqual([])
+    expect(corrections()).toEqual([])
+    expect(inApp()).toBe(zl(1500))
+  })
+
+  it('potwierdzone później samo saldo dnia sprzed korekty: „Cofnij” działa jak dotąd', async () => {
+    open()
+    balances.confirmBalance(BANK, zl(19800), TODAY, 'mBank')
+    const undo = undoOf('mBank: rozbieżność salda')
+    vi.setSystemTime(LATER)
+    // A file of the bank to the end of the day before: its balance has no correction of today in it.
+    expect(balances.confirmBalance(BANK, zl(19850), addDays(TODAY, -1), 'mBank')).toMatchObject({ kind: 'match' })
+    undo()
+    await settle()
+    expect(corrections()).toEqual([])
+    expect(confirmations().map((b) => b.amount)).toEqual([zl(19850)])
+  })
+
+  it('saldo otwarcia ustawione z salda w banku, potem saldo potwierdzone: „Cofnij” otwarcia odmawia ze słowem', async () => {
+    open({ balances: [] })
+    balances.confirmBalance(BANK, zl(500), TODAY, 'mBank')
+    const undo = undoOf('mBank: saldo otwarcia ustawione')
+    vi.setSystemTime(LATER)
+    expect(balances.confirmShown(BANK, zl(500), 'mBank')).toBe('done')
+    undo()
+    await settle()
+    expect(inApp()).toBe(zl(500))
+    expect(balancesNow()).toHaveLength(2)
+    expect(lastToast().text).toBe('Nic nie cofnięto – saldo tego konta potwierdzono później. Saldo otwarcia zmienisz w Ustawieniach → Konta.')
   })
 
   it('kwoty ukryte: komunikat bez kwoty', async () => {
