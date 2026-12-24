@@ -83,12 +83,14 @@ export const AmountField = forwardRef<
       aria-label={rest['aria-label']}
       data-testid={rest['data-testid']}
       onFocus={(e) => {
-        setDraft(value == null ? '' : formatPln(value, false))
+        const shown = value == null ? '' : formatPln(value, false)
+        setDraft(shown)
         const el = e.currentTarget
         // Selected once the draft is in – only while the field still has the focus: `select()` focuses it, so a late
-        // frame (a throttled window) would pull the focus, and the next field's typing, back into this one.
+        // frame (a throttled window) would pull the focus, and the next field's typing, back into this one. Something
+        // typed before that frame (Tab, 139 – D167) stays: selected, its first digit would be typed over.
         requestAnimationFrame(() => {
-          if (document.activeElement === el) el.select()
+          if (document.activeElement === el && el.value === shown) el.select()
         })
       }}
       onChange={(e) => setDraft(e.currentTarget.value)}

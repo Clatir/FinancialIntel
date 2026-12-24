@@ -9,6 +9,7 @@ import { sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, scheduledSchema, SCHEMA_VERSION, transactionSchema, type Scheduled, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
+import { asLeft, leftNow } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { deleteWithUndo } from '../history/actions'
 import { openOperation } from '../operations/state'
@@ -68,6 +69,24 @@ export function patchScheduled(id: string, patch: Partial<Scheduled>): void {
   updateRecord('scheduled', id, (s) => ({ ...s, ...patch, updatedAt: new Date().toISOString() }))
 }
 
+/** A buoy changed in its form: said with „Cofnij” – what it was before back while it is still as the form left it. */
+export function changeScheduled(s: Scheduled, patch: Partial<Scheduled>): void {
+  if (!canWrite()) return
+  const before = leftNow('scheduled', s.id)
+  if (!before) return
+  patchScheduled(s.id, patch)
+  const after = leftNow('scheduled', s.id)
+  if (!after || sameContentAs(after, before)) return
+  toast(`Pozycja planowana „${after.name}” zmieniona.`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => {
+      if (!canWrite()) return
+      if (!asLeft('scheduled', s.id, after)) return undoChanged()
+      updateRecord('scheduled', s.id, () => ({ ...before, updatedAt: new Date().toISOString() }))
+    }
+  })
+}
+
 export function deleteScheduled(s: Scheduled): Promise<boolean> {
   return deleteWithUndo('scheduled', s.id, `pozycja planowana „${s.name}”`, `Pozycja planowana „${s.name}” usunięta.`)
 }
@@ -124,7 +143,7 @@ export function executeDay(s: Scheduled, date: string): Transaction | undefined 
   const afterSched = useData.getState().records.scheduled[s.id]?.record
   playSound('entry')
   openOperation(t)
-  toast(`Operacja z boi „${s.name}” zapisana.`, 'success', 6000, {
+  toast(`Zapisano operację: ${s.name}.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => {
       const curTx = useData.getState().records.transactions[t.id]?.record

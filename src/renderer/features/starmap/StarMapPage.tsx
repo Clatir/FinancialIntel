@@ -17,6 +17,7 @@ import { pendingPairsNow, useFleet } from '../../store/fleet'
 import { useIctj } from '../../store/ictj'
 import { useRecordList } from '../../store/records'
 import { navigate, toast } from '../../store/ui'
+import { EnterHint } from '../../components/EnterHint'
 import { AmountField, MonthField, plnText } from '../../components/fields'
 import { Meter } from '../../components/meters'
 import { IconPlus } from '../../components/icons'
@@ -25,9 +26,10 @@ import { Columns } from '../../components/layout'
 import { Badge, Empty, NameInput, Panel, Toggle, cx } from '../../components/ui'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
+import { useEnterSave } from '../../lib/enterSave'
 import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { countLabel, monthGenLabel, monthLabel } from '../../lib/format'
-import { addGoal, archiveGoal, moveGoal, moveGoalMoney, patchGoal, setGoalRate, type GoalMoneyTarget } from './actions'
+import { addGoal, archiveGoal, moveGoal, moveGoalMoney, patchGoal, setGoalRate, takeBackGoal, type GoalMoneyTarget } from './actions'
 import { HistoryButton } from '../history/HistoryDialog'
 import { useFocusRecord } from '../../components/focus'
 
@@ -649,13 +651,14 @@ function NewGoal({ readOnly, onDone }: { readOnly: boolean; onDone: () => void }
     once(() => {
       if (!name.trim()) return refuse('Podaj nazwę celu.')
       if (!target || target <= 0) return refuse('Podaj kwotę celu.')
-      addGoal({ name, target, deadline: deadline || null })
-      toast(`Nowy cel „${name.trim()}” na końcu listy.`, 'success')
+      const goal = addGoal({ name, target, deadline: deadline || null })
+      toast(`Nowy cel „${goal.name}” na końcu listy.`, 'success', 8000, { label: 'Cofnij', run: () => takeBackGoal(goal) })
       clearG()
       onDone()
     })
+  const enter = useEnterSave({ save: () => !readOnly && add(), missing: () => (!name.trim() ? 'starmap-new-name' : !target || target <= 0 ? 'starmap-new-target' : null) })
   const fields = (
-    <div className="flex flex-col gap-2 text-[12px]">
+    <div className="flex flex-col gap-2 text-[12px]" {...enter}>
       <input className="input" placeholder="Nazwa, np. Rower" value={name} maxLength={80} disabled={readOnly} onChange={(e) => setName(e.currentTarget.value)} data-testid="starmap-new-name" />
       <div className={cx('flex items-center gap-2', compact && 'flex-wrap')}>
         <AmountField className="w-[130px]" value={target} allowEmpty onChange={setTarget} aria-label="Kwota nowego celu" data-testid="starmap-new-target" />
@@ -664,9 +667,12 @@ function NewGoal({ readOnly, onDone }: { readOnly: boolean; onDone: () => void }
         </fieldset>
       </div>
       {!compact && (
-        <button className="btn btn-accent self-start" disabled={readOnly} onClick={add} data-testid="starmap-new-add">
-          Dodaj cel
-        </button>
+        <div className="flex items-center gap-3">
+          <button className="btn btn-accent" disabled={readOnly} onClick={add} data-testid="starmap-new-add">
+            Dodaj cel
+          </button>
+          <EnterHint />
+        </div>
       )}
       <p className="text-[12px] text-dim">Nowy cel trafia na koniec listy; kolejność zmienisz {compact ? 'strzałkami ↑ ↓ przy celu' : 'przeciąganiem albo strzałkami'}.</p>
     </div>

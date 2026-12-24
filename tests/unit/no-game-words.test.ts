@@ -80,7 +80,10 @@ const BANNED: Word[] = [
   word('wachta', 'wacht(?:a|y|ę|ą|ie|om|ach)'),
   stem('dokowanie', '(?:za|od|wy)?dokowa(?:ni|ć|n|ł|ły)|(?:za|od)?doku(?:j|je|jesz|jmy)'),
   word('asteroida', 'asteroid(?:a|y|ę|ą|zie|om|ach|ami)'),
-  word('boja', 'boj(?:a|e|ę|ą|om|ach|ami)'),
+  word('boja', 'boj(?:a|e|ę|ą|om|ach|ami)|boi'),
+  // The hold's words left in Stałe koszty (D167): a new price is „wyższa / niższa cena”, over the line – „ponad limit”.
+  stem('cięższy / lżejszy', 'cięższ|lżejsz'),
+  word('ponad linię', 'ponad lini(?:ę|ą)'),
   word('łupy', 'łup(?:y|ów|ach|ami|om|em|u)?'),
   // „paliwo” alone is also the fuel category (Orlen); the game's income is „bilans paliwa”.
   word('Bilans paliwa', 'bilans(?:u|em)? paliw\\p{L}*'),
