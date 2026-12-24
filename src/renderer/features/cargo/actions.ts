@@ -1,7 +1,8 @@
 import { addDays, monthOf, warsawNow } from '@shared/calc/dates'
+import { paymentsIndex } from '@shared/calc/cargoStatus'
 import { pastAfterChange } from '@shared/calc/cargoWatch'
 import { linkFromOf, unlinkedPayments, type RecurringPayment } from '@shared/calc/plan'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { containerSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Container, type Transaction } from '@shared/schema'
 import { addRecord, addRecords, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
@@ -374,8 +375,23 @@ export async function deleteContainer(c: Container): Promise<boolean> {
   return ok
 }
 
+/**
+ * The ids of today's payments of these dues, the oldest first: each its due's own on every device (`answerId` – the fee
+ * and the month of the due, whatever day it shows there). The payments of one day pay the dues in their ids' order
+ * (`byPaymentDay`), and these grow with the dues – the oldest gets its own amount. They come before what is typed today,
+ * though: another amount of today, or one of them in the folder already – new ids, the last of the day.
+ */
+function paymentIds(c: Container, dues: ReadonlyArray<{ due: string; amount: number }>): string[] {
+  const { transactions } = useData.getState().records
+  const today = warsawNow().date
+  const ids = dues.map((d) => answerId(`fee:${c.id}`, `${monthOf(d.due)}-01`, {}))
+  const others = (paymentsIndex(listOf(transactions)).byContainer.get(c.id) ?? []).filter((p) => p.date === today && p.id > ids[0]!)
+  const own = ids.every((id) => !transactions[id]) && others.every((p) => dues.every((d) => d.amount === p.amount))
+  return own ? ids : dues.map(() => newId()).sort()
+}
+
 /** The payment of a fee made today: its operation, linked to the container, with its account, category and payee. */
-function paymentOf(c: Container, amount: number, id = newId()): Transaction {
+function paymentOf(c: Container, amount: number, id: string): Transaction {
   const accounts = useData.getState().fi?.settings.accounts ?? []
   const accountId = accounts.some((a) => a.id === c.accountId && !a.archived) ? c.accountId! : MBANK_ACCOUNT_ID
   const now = new Date().toISOString()
@@ -397,11 +413,11 @@ function paymentOf(c: Container, amount: number, id = newId()): Transaction {
 /**
  * A fixed fee paid where no file of the bank shows it (cash, Portfel XTB) – or before its import (F1): its operation
  * today, linked to the container, with its amount, account and category; „Cofnij” takes it back. An operation of an
- * imported account is matched with the bank's row by the next import (a hand-typed entry).
+ * imported account is matched with the bank's row by the next import (a hand-typed entry). `due` – the one it pays.
  */
-export function payContainer(c: Container, amount: number = c.amount): string | null {
+export function payContainer(c: Container, amount: number = c.amount, due?: string): string | null {
   if (!canWrite()) return null
-  const record = paymentOf(c, amount)
+  const record = paymentOf(c, amount, due ? paymentIds(c, [{ due, amount }])[0]! : newId())
   addRecord('transactions', record)
   toast(`Zapisano płatność: ${c.name} ${plnText(amount)} zł (dziś).`, 'success', 6000, {
     label: 'Cofnij',
@@ -418,12 +434,11 @@ export function payContainer(c: Container, amount: number = c.amount): string | 
  * „Zapłacone dziś” of the list of matters: every overdue due of the fee (`feesToPay`, the oldest first) paid today, an
  * operation each – one toast and one „Cofnij”.
  */
-export function payDues(c: Container, dues: ReadonlyArray<{ amount: number }>): boolean {
-  if (dues.length < 2) return dues.length === 1 && payContainer(c, dues[0]!.amount) != null
+export function payDues(c: Container, dues: ReadonlyArray<{ due: string; amount: number }>): boolean {
+  if (dues.length < 2) return dues.length === 1 && payContainer(c, dues[0]!.amount, dues[0]!.due) != null
   if (!canWrite()) return false
-  // The payments of one day pay the dues in their ids' order (`byPaymentDay`): the oldest due gets its own amount.
-  const ids = dues.map(() => newId()).sort()
-  const records = dues.map((d, i) => paymentOf(c, d.amount, ids[i]))
+  const ids = paymentIds(c, dues)
+  const records = dues.map((d, i) => paymentOf(c, d.amount, ids[i]!))
   if (!addRecords('transactions', records)) return false
   toast(`Zapisano ${countLabel(records.length, 'płatność', 'płatności', 'płatności')}: ${c.name}, razem ${plnText(records.reduce((a, r) => a - r.amount, 0))} zł (dziś).`, 'success', 8000, {
     label: 'Cofnij',

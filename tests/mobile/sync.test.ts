@@ -6,12 +6,12 @@ import { useVfs } from '../../src/mobile/node/fs'
 import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
-import { NetworkError } from '../../src/mobile/sync/http'
+import { NetworkError, type Http } from '../../src/mobile/sync/http'
 import { MIRROR, RootGoneError, SETTINGS_GONE_MS, SettingsGoneError, SyncEngine, mirrored, settingsWaitingIn } from '../../src/mobile/sync/engine'
 import { SyncScheduler } from '../../src/mobile/sync/scheduler'
 import type { ChangeSet } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { detectConflictName, recordRelPath } from '@shared/paths'
 import { serializeRecord } from '@shared/records'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, goalSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
@@ -854,5 +854,137 @@ describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na ko
     expect(pulled.copies).toEqual([])
     await engine.push()
     expect(s.drive.read(`${FOLDER}/.presence/iPhone.json`)).toBe('{"machine":"iPhone","n":2}')
+  })
+})
+
+// p1: what one click writes in answer to something has one id, whatever the device and the moment (`answerId`): „Cofnij” and
+// another click write a file of the same name again, two devices write one file.
+describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana na dwóch urządzeniach', () => {
+  const [T1, T2, T3] = ['2026-10-21T10:00:00.000Z', '2026-10-21T10:00:20.000Z', '2026-10-21T10:00:40.000Z']
+  const ID = answerId('fee:01K9P1FEE00000000000000001', '2026-10-01', {})
+  const payment = (at: string, over: Partial<Transaction> = {}): Transaction => tx({ id: ID, createdAt: at, updatedAt: at, date: '2026-10-21', ...over })
+  const rel = recordRelPath('transactions', payment(T1))
+  const FILE = `${FOLDER}/${rel}`
+  let store: DataStore
+  let engine: SyncEngine
+
+  const phone = (http: Http = s.drive.http) => engineFor({ ...s, drive: Object.assign(Object.create(s.drive) as FakeDrive, { http }) }, async (rels, write) => void (await store.applyExternal(rels, write)))
+  const pay = (at: string) => store.saveRecord('transactions', payment(at))
+  const takeBack = () => store.deleteRecord('transactions', ID)
+  /** Sent, but the answer of that request never comes back; the next runs are ordinary ones. */
+  const answerLost = async (method: 'PUT' | 'DELETE'): Promise<void> => {
+    const lossy = await phone(async (req) => {
+      const res = await s.drive.http(req)
+      if (req.method === method) throw new NetworkError('odpowiedź zginęła')
+      return res
+    })
+    await expect(lossy.push()).rejects.toBeInstanceOf(NetworkError)
+    engine = await phone()
+  }
+  /** The window's payments of this id and the conflicts it lists – by the moment of their click. */
+  const shown = async () => {
+    const snap = await store.snapshot()
+    return { paid: snap.records.transactions.filter((e) => e.record.id === ID).map((e) => e.record.createdAt), conflicts: snap.conflicts.map((c) => [c.type, (c.copy.record as Transaction | null)?.createdAt]) }
+  }
+
+  beforeEach(async () => {
+    await s.engine.pull()
+    store = new DataStore(MIRROR, { machineName: 'iPhone' })
+    await store.open()
+    engine = await phone()
+  })
+
+  const ways: Array<[string, () => Promise<unknown>]> = [
+    ['wysłane po każdym kroku', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await engine.push()
+      await pay(T2)
+      await engine.push()
+    }],
+    ['pobranie między cofnięciem a drugim zapisem', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await engine.push()
+      await engine.pull()
+      await pay(T2)
+    }],
+    ['nic nie wysłane pomiędzy', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await pay(T2)
+    }],
+    ['oba w trakcie wysyłania pierwszej', async () => {
+      let once = true
+      const busy = await phone(async (req) => {
+        const res = await s.drive.http(req)
+        if (once && req.method === 'PUT') {
+          once = false
+          await takeBack()
+          await pay(T2)
+        }
+        return res
+      })
+      await pay(T1)
+      await busy.push()
+      engine = busy
+    }],
+    ['odpowiedź na pierwsze wysłanie zginęła', async () => {
+      await pay(T1)
+      await answerLost('PUT')
+      await takeBack()
+      await pay(T2)
+    }]
+  ]
+  it.each(ways)('cofnięta i zapisana znowu (%s): jedna, ta ostatnia, bez kopii', async (_name, run) => {
+    await run()
+    await engine.pull()
+    await engine.push()
+    expect((await engine.pull()).changed).toEqual([])
+    expect(s.drive.files(FOLDER).filter((f) => f.startsWith('transactions/') && f.includes(ID))).toEqual([rel])
+    for (const text of [s.drive.read(FILE), local(rel)]) expect(JSON.parse(text!)).toMatchObject({ createdAt: T2 })
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(engine.pending()).toBe(0)
+  })
+
+  it.each([
+    ['najpierw pobranie', ['pull', 'push']],
+    ['najpierw wysłanie', ['push', 'pull']]
+  ] as const)('zapisana na komputerze i na telefonie (%s): w budżecie jedna, druga czeka w Synchronizacji', async (_name, runs) => {
+    s.drive.put(FILE, serializeRecord('transactions', payment(T1)))
+    await pay(T2)
+    for (const run of [...runs, ...runs]) await engine[run]()
+    expect(await shown()).toEqual({ paid: [T1], conflicts: [['copy', T2]] })
+    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T1 })
+  })
+
+  it('zapisana w różne dni: też jedna w budżecie i wybór w Synchronizacji', async () => {
+    const other = payment(T1, { date: '2026-10-20' })
+    s.drive.put(`${FOLDER}/${recordRelPath('transactions', other)}`, serializeRecord('transactions', other))
+    await pay(T2)
+    await engine.pull()
+    await engine.push()
+    const now = await shown()
+    expect(now.paid).toHaveLength(1)
+    expect(now.conflicts.map(([type]) => type)).toEqual(['duplicate'])
+  })
+
+  it('cofnięta i zapisana znowu na komputerze: telefon idzie za nim', async () => {
+    const computer = (at: string) => s.drive.put(FILE, serializeRecord('transactions', payment(at)))
+    computer(T1)
+    await engine.pull()
+    s.drive.remove(FILE)
+    computer(T2)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    s.drive.remove(FILE)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [] })
+    computer(T3)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [T3], conflicts: [] })
   })
 })

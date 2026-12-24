@@ -7,7 +7,7 @@ import { warsawNow } from '@shared/calc/dates'
 import { installmentAmounts, monthlySchedule, type LoanState } from '@shared/calc/loans'
 import { sameContentAs } from '@shared/merge'
 import { percentText } from '@shared/format'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { containerSchema, loanSchema, SCHEMA_VERSION, transactionSchema, type Container, type Loan, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, deleteRecord, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
@@ -225,9 +225,12 @@ export function recordPayment(s: LoanState, amount: number, date: string, opts: 
   const accountId = loan.accountId ?? fi.fi?.settings.accounts[0]?.id
   if (!accountId) return null
   const taken = loan.direction === 'taken'
+  // What is due (the installment, all that are late, the whole rest) is paid once, whatever day and device; another
+  // amount is a payment of its own: two parts of one installment are two.
+  const due = amount === (s.next?.amount ?? s.open) || amount === s.overdue?.amount
   const t = transactionSchema.parse({
     ...stamp(),
-    id: newId(),
+    id: answerId(`installment:${loan.id}${due ? '' : `:${date}:${amount}`}`, s.next?.date ?? loan.date, fi.records.transactions),
     date,
     accountId,
     kind: taken && container ? 'expense' : 'loan',

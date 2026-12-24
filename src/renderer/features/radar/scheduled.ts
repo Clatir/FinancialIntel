@@ -4,7 +4,7 @@
  * the bank's operation the radar matched (and „to nie ta” when it is not).
  */
 import { warsawNow } from '@shared/calc/dates'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, scheduledSchema, SCHEMA_VERSION, transactionSchema, type Scheduled, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, updateRecord, useData } from '../../store/data'
@@ -127,7 +127,7 @@ export function executeDay(s: Scheduled, date: string, stay = false): Transactio
   const now = new Date().toISOString()
   const t = transactionSchema.parse({
     schemaVersion: SCHEMA_VERSION,
-    id: newId(),
+    id: answerId(`planned:${s.id}`, date, useData.getState().records.transactions),
     createdAt: now,
     updatedAt: now,
     date: warsawNow().date,
