@@ -317,4 +317,46 @@ export class RecordHistory {
     )
     return found.filter((x) => x != null).sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))
   }
+
+  /**
+   * The newest deleted records of all collections and how many there are (O4, D167) – for the list shown at once: the names
+   * of the versions say which and when (`<time>_<reason>_…`), only the newest are read (a history on OneDrive may be large and
+   * not on this disk yet). For showing only: a version that cannot be read now is skipped – counted, never an error; what
+   * must know them all asks `deleted`. A kind's folder there but not listed throws, as in `deleted`.
+   */
+  async recentDeleted(existing: Readonly<Record<Collection, ReadonlySet<string>>>, limit: number): Promise<{ items: Array<DeletedVersion & { kind: Collection }>; total: number }> {
+    const found: Array<{ kind: Collection; id: string; last: string }> = []
+    for (const kind of COLLECTIONS) {
+      const base = join(this.root, HISTORY_DIR, kind)
+      let ids: string[]
+      try {
+        ids = await withRetry(() => fs.readdir(base))
+      } catch (e) {
+        if (notThere(e)) continue
+        throw new HistoryUnreadableError(`${HISTORY_DIR}/${kind}`, true, e)
+      }
+      const lasts = await mapLimit(
+        ids.filter((id) => !existing[kind].has(id)),
+        HISTORY_READS,
+        async (id) => ({ kind, id, last: (await this.files(join(base, id))).at(-1) ?? '' })
+      )
+      found.push(...lasts.filter((x) => x.last.includes('_delete_') || x.last.includes('_undo_')))
+    }
+    // A stamp of the name sorts as its time.
+    found.sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0))
+    const items: Array<DeletedVersion & { kind: Collection }> = []
+    for (let i = 0; i < found.length && items.length < limit; i += limit) {
+      const read = await mapLimit(found.slice(i, i + limit), HISTORY_READS, async ({ kind, id, last }) => {
+        const known = this.deletedRead.get(`${kind}/${id}`)
+        if (known?.file === last) return { ...known.entry, kind }
+        const s = await this.readFile(join(this.root, HISTORY_DIR, kind, id), last)
+        if (!s) return null
+        const entry: DeletedVersion = { ...this.entryOf(last, s), id, record: s.record }
+        this.deletedRead.set(`${kind}/${id}`, { file: last, entry })
+        return { ...entry, kind }
+      })
+      items.push(...read.filter((x) => x != null))
+    }
+    return { items: items.slice(0, limit), total: found.length }
+  }
 }

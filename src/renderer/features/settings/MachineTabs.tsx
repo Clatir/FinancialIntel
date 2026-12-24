@@ -93,7 +93,7 @@ export function LayersTab() {
             />
           </Field>
           <Field label="Przyjęte średnie koszty" labelWidth={200} hint="Dopóki historia ma mniej niż 3 pełne miesiące (puste albo 0 zł = tylko z historii).">
-            <AmountField className="w-[120px]" value={layers.assumedCosts} allowEmpty onChange={(assumedCosts) => setLayers({ assumedCosts })} aria-label="Przyjęte koszty" />
+            <AmountField className="w-[120px]" value={layers.assumedCosts} allowEmpty onChange={(assumedCosts) => setLayers({ assumedCosts })} aria-label="Przyjęte koszty" data-testid="layers-assumed-costs" />
           </Field>
           <LayersPreview shieldSalaries={draft.shieldSalaries ?? layers.shieldSalaries} hullMonths={draft.hullMonths ?? layers.hullMonths} saved={layers} />
         </div>
@@ -202,7 +202,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
       <Field label="Cisza nocna" labelWidth={labelWidth} hint="Zakup z wpisaną godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu; w tym oknie nie ma też powiadomień.">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <TimeField className="w-[70px]" value={orders.quietHours.from} onChange={(from) => from && setOrders({ quietHours: { ...orders.quietHours, from } })} aria-label="Cisza od" />
+            <TimeField className="w-[70px]" value={orders.quietHours.from} onChange={(from) => from && setOrders({ quietHours: { ...orders.quietHours, from } })} aria-label="Cisza od" data-testid="orders-quiet-from" />
             –
             <TimeField className="w-[70px]" value={orders.quietHours.to} onChange={(to) => to && setOrders({ quietHours: { ...orders.quietHours, to } })} aria-label="Cisza do" />
           </div>
@@ -215,7 +215,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
         </div>
       </Field>
       <Field label="„Plan czy impuls?” od kwoty" labelWidth={labelWidth} hint="Od tej kwoty pyta zakup nietypowy: w nowym sklepie albo wyraźnie droższy niż zwykle w tym sklepie. 0 albo puste – bez pytania.">
-        <AmountField className="w-[120px]" value={orders.impulseThreshold} onChange={(v) => setOrders({ impulseThreshold: v ?? 0 })} aria-label="Próg dziennika" />
+        <AmountField className="w-[120px]" value={orders.impulseThreshold} onChange={(v) => setOrders({ impulseThreshold: v ?? 0 })} aria-label="Próg dziennika" data-testid="orders-impulse" />
       </Field>
       <EnvelopeAlertField labelWidth={labelWidth} />
       <Toggle checked={orders.firewall} onChange={(firewall) => setOrders({ firewall })} label="Firewall: dopłata do XTB tylko z „wolnego do decyzji”, gdy bufor płynności i fundusz awaryjny są pełne" data-testid="orders-firewall" />

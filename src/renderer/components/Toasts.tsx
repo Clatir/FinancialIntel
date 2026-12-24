@@ -1,5 +1,5 @@
 // adapted from ICTTJ src/renderer/components/Toasts.tsx @ 84a8339
-import { closeToast, pauseToast, resumeToast, useUi } from '../store/ui'
+import { closeToast, pauseToast, resumeToast, useUi, type Toast } from '../store/ui'
 import { cx } from './ui'
 
 /** A click in the toast's text closes it (UX-10) – not when the text is being selected to copy it. */
@@ -29,21 +29,26 @@ export function Toasts() {
         >
           {t.kind === 'error' && <span className="mr-2 font-semibold text-down">Błąd</span>}
           {t.text}
-          {t.action && (
-            <button
-              className="ml-3 font-semibold text-accent hover:underline"
-              onClick={(e) => {
-                e.stopPropagation()
-                closeToast(t.id)
-                t.action!.run()
-              }}
-              data-testid="toast-action"
-            >
-              {t.action.label}
-            </button>
-          )}
+          {t.action && <ToastButton id={t.id} action={t.action} testId="toast-action" />}
+          {t.more && <ToastButton id={t.id} action={t.more} testId="toast-more" />}
         </div>
       ))}
     </div>
+  )
+}
+
+function ToastButton({ id, action, testId }: { id: number; action: NonNullable<Toast['action']>; testId: string }) {
+  return (
+    <button
+      className="ml-3 font-semibold text-accent hover:underline"
+      onClick={(e) => {
+        e.stopPropagation()
+        closeToast(id)
+        action.run()
+      }}
+      data-testid={testId}
+    >
+      {action.label}
+    </button>
   )
 }

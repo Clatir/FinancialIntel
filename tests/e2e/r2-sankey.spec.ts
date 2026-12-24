@@ -95,7 +95,7 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
     await expect(label('left')).toHaveText('Zostało – nadwyżka · 1 950,00 zł')
 
     // The PDF draws it too (the debriefing's file).
-    const pdf = join(out, 'debriefing.pdf')
+    const pdf = join(out, 'podsumowanie.pdf')
     await app.evaluate(({ dialog }, p) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })
     }, pdf)

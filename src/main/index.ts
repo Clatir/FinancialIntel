@@ -22,11 +22,12 @@ import { initLog, log } from './log'
 import { importBackup, listBackups, manualBackup, runBackups, staleNoticeDay, type DataSource } from './datastore/backup'
 import { unreadableFileOf } from './datastore/zip'
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
-import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
+import { dataRootOf, sleep, withRetry } from './datastore/atomic'
 import { describeProgress, untilAborted } from './datastore/progress'
 import { moveToBin } from './datastore/trash'
 import { htmlToPdf } from './export/pdf'
-import { writeXlsx } from './export/xlsx'
+import { saveExport, type ExportPlace, type ExportRequest } from './export/saveExport'
+import { xlsxBuffer } from './export/xlsx'
 import type { XlsxSheet } from '@shared/export/xlsx'
 import { Updater } from './update/updater'
 import { folderWritable, startPortableSwap, startQuietInstaller, startSilentInstaller } from './update/apply'
@@ -1025,6 +1026,23 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
   })
 }
 
+/** The exports saved since the start – the only files „Otwórz” of their toast may open. */
+const savedExports = new Set<string>()
+
+/** Where the exports go (O4): the folder remembered here, never one of the data folder's or ICT Trade Journal's by itself. */
+const exportPlace: ExportPlace = {
+  remembered: () => config.get().exportDir ?? null,
+  remember: async (dir) => {
+    await config.update({ exportDir: dir }).catch((e) => log('warn', 'folder eksportu – zapis nie udał się', e))
+  },
+  allowed: async (dir) => !(store && dataRootOf(store.root, dir)) && (await ictjJournalOver(dir)) == null,
+  ask: async ({ title, defaultPath, filter }) => {
+    const res = await dialog.showSaveDialog(mainWindow!, { ...(title ? { title } : {}), defaultPath, filters: [filter] })
+    return res.canceled || !res.filePath ? null : res.filePath
+  },
+  failed: (dir, e) => log('warn', `eksport – zapamiętany folder nie przyjął pliku: ${dir}`, e)
+}
+
 function registerIpc(): void {
   registerRendererSteps()
   handle(
@@ -1140,6 +1158,7 @@ function registerIpc(): void {
   handle('historyList', (kind: HistoryKind, id: string) => requireStore().historyList(kind, id))
   handle('historyRead', (kind: HistoryKind, id: string, file: string) => requireStore().historyRead(kind, id, file))
   handle('historyDeleted', (collection: Collection) => requireStore().historyDeleted(collection))
+  handle('historyRecentDeleted', (limit: number) => requireStore().historyRecentDeleted(limit))
   handle('historyKeep', (kind: HistoryKind, record: unknown, reason: HistoryReason) => writableStore().historyKeep(kind, record, reason))
   handle('historyRestore', async (kind: HistoryKind, id: string, file: string) => {
     const s = writableStore()
@@ -1250,25 +1269,20 @@ function registerIpc(): void {
     await s.zipData(res.filePath, { history: true })
     return res.filePath
   })
-  // Exports (E8): a file the user names – CSV, Excel, PDF of a report (the window prints it, nothing else loads).
-  handle('saveTextFile', async (name: string, content: string, filter: { name: string; extensions: string[] }) => {
-    const res = await dialog.showSaveDialog(mainWindow!, { defaultPath: name, filters: [filter] })
-    if (res.canceled || !res.filePath) return null
-    // A file the user named in the dialog (its folder is there): no data folder's file.
-    await writeFileAtomic(res.filePath, content, null)
-    return res.filePath
-  })
-  handle('saveXlsx', async (name: string, sheets: XlsxSheet[]) => {
-    const res = await dialog.showSaveDialog(mainWindow!, { defaultPath: name, filters: [{ name: 'Excel', extensions: ['xlsx'] }] })
-    if (res.canceled || !res.filePath) return null
-    await writeXlsx(res.filePath, sheets)
-    return res.filePath
-  })
-  handle('savePdf', async (name: string, html: string) => {
-    const res = await dialog.showSaveDialog(mainWindow!, { defaultPath: name, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
-    if (res.canceled || !res.filePath) return null
-    await writeFileAtomic(res.filePath, await htmlToPdf(html), null)
-    return res.filePath
+  // Exports (E8, O4): CSV, Excel, PDF of a report (the window prints it, nothing else loads) – into the folder remembered here.
+  const saveFile = async (req: ExportRequest): Promise<string | null> => {
+    const path = await saveExport(req, exportPlace)
+    if (path) savedExports.add(path)
+    return path
+  }
+  handle('saveTextFile', (name: string, content: string, filter: { name: string; extensions: string[] }, as?: boolean) => saveFile({ name, filter, as, content: () => content }))
+  handle('saveXlsx', (name: string, sheets: XlsxSheet[], as?: boolean) => saveFile({ name, filter: { name: 'Excel', extensions: ['xlsx'] }, as, content: () => xlsxBuffer(sheets) }))
+  handle('savePdf', (name: string, html: string, as?: boolean) => saveFile({ name, filter: { name: 'PDF', extensions: ['pdf'] }, as, content: () => htmlToPdf(html) }))
+  handle('openSaved', async (path: unknown) => {
+    if (typeof path !== 'string' || !savedExports.has(path)) throw new Error('Można otworzyć tylko plik zapisany przed chwilą z aplikacji.')
+    if (!existsSync(path)) throw new Error('Tego pliku już tu nie ma – został przeniesiony albo usunięty.')
+    const refused = await shell.openPath(path)
+    if (refused) throw new Error(`Nie udało się otworzyć pliku – system nie ma programu do tego rodzaju plików. Plik jest zapisany: ${path}`, { cause: refused })
   })
   handle('listBackups', async () => {
     const s = requireStore()

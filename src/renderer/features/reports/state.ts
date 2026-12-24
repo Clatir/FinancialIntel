@@ -48,6 +48,10 @@ export const setDebriefMonth = (month: string, base: string = warsawNow().month)
 export const debriefMonthOf = (debrief: DebriefChoice | null, months: readonly string[], current: string): string =>
   debrief && debrief.base === current && months.includes(debrief.month) ? debrief.month : (months[1] ?? months[0] ?? current)
 
+/** The files of the reports printed (O4): plain names, no word of the code. */
+export const monthPdfName = (month: string): string => `podsumowanie_${month}.pdf`
+export const yearPdfName = (year: string): string => `przeglad_${year}.pdf`
+
 /** The year's review (the January notification's click – AP-24): in January the year just closed is its default. */
 export function openYearReview(): void {
   useReportsUi.setState({ tab: 'year' })

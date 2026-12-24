@@ -17,6 +17,9 @@ export interface SettingsItem {
   tab: string
   /** More words it is found by. */
   words?: string
+  /** Where on the tab (O3): the panel's name, or the `data-testid` of the field itself. */
+  panel?: string
+  field?: string
 }
 
 export interface SearchHits {
@@ -50,6 +53,21 @@ function named(ws: readonly string[], amount: number | null, texts: ReadonlyArra
   return hasAll(fold(texts.filter(Boolean).join(' \u0001 ')), ws)
 }
 
+/**
+ * What is named so (O3): every word of the query in the label – first those where each begins a word („pit” – PIT-38 before
+ * Pulpit) –, then those with the words they are found by as well; each in its order.
+ */
+export function byWords<T extends { label: string; words?: string }>(query: string, list: readonly T[]): T[] {
+  const ws = words(query)
+  const rank = (x: T): number => {
+    const label = fold(x.label)
+    if (hasAll(label, ws)) return ws.every((w) => label.split(/[^\p{L}\p{N}]+/u).some((part) => part.startsWith(w)) || label.startsWith(w)) ? 0 : 1
+    return named(ws, null, [x.label, x.words]) ? 2 : 3
+  }
+  const ranks = list.map(rank)
+  return [0, 1, 2].flatMap((r) => list.filter((_, i) => ranks[i] === r))
+}
+
 export function searchRecords(query: string, input: SearchInput): SearchHits {
   const q = query.trim()
   const empty: SearchHits = { operations: [], containers: [], goals: [], loans: [], members: [], settings: [] }
@@ -65,6 +83,6 @@ export function searchRecords(query: string, input: SearchInput): SearchHits {
     goals: some(input.goals, (g) => named(ws, amount, [g.name, g.note], [g.target])),
     loans: some(input.loans, (l) => named(ws, amount, [l.name, l.counterparty, l.note], [l.amount])),
     members: some(input.members, (m) => named(ws, null, [m.name, ...m.bankNames])),
-    settings: amount != null && !ws.some((w) => /\p{L}/u.test(w)) ? [] : some(input.settings, (s) => named(ws, null, [s.label, s.words]))
+    settings: amount != null && !ws.some((w) => /\p{L}/u.test(w)) ? [] : byWords(q, input.settings).slice(0, SEARCH_LIMITS.others)
   }
 }

@@ -41,13 +41,15 @@ export interface Toast {
   text: string
   /** A button in the toast (e.g. "Cofnij"); it closes the toast. */
   action?: { label: string; run: () => void }
+  /** Another one after it („Otwórz” and „Pokaż w folderze”); closes the toast too. */
+  more?: { label: string; run: () => void }
 }
 
 /**
  * Records the palette opens on their screens (F19); 'settlements' – a member's block in Radar (UX-82), 'all' – the panel;
- * 'conflict' – a card of Synchronizacja (the banner's „Porównaj”).
+ * 'conflict' – a card of Synchronizacja (the banner's „Porównaj”); 'place' – a panel or a field itself (`focusPlace`).
  */
-export type FocusKind = 'container' | 'goal' | 'loan' | 'member' | 'buoy' | 'settlements' | 'conflict'
+export type FocusKind = 'container' | 'goal' | 'loan' | 'member' | 'buoy' | 'settlements' | 'conflict' | 'place'
 
 interface UiState {
   route: Route
@@ -74,6 +76,14 @@ export const useUi = create<UiState>(() => ({
 export function focusRecord(kind: FocusKind, id: string, route: Route): void {
   navigate(route)
   useUi.setState({ focus: { kind, id } })
+}
+
+/** Where Ctrl+K leads (O3): a panel by its key (`panelKey`), or a field by its `data-testid`; `label` – its name, for the word when it is not there. */
+export type PlaceTarget = { label: string } & ({ panel: string } | { field: string })
+
+/** A panel or a field shown on its screen: scrolled to, marked, the field ready for typing (`components/focus.ts` `useFocusPlace`). */
+export function focusPlace(target: PlaceTarget, route: Route): void {
+  focusRecord('place', JSON.stringify(target), route)
 }
 
 /**
@@ -149,13 +159,13 @@ function startToastTimer(id: number, ms: number): void {
  * `ms` – a longer time than the default of the kind and length (never a shorter one: a long error stays long enough to
  * read, UX-10); with an `action` at least `UNDO_MIN_MS`.
  */
-export function toast(text: string, kind: Toast['kind'] = 'info', ms?: number, action?: Toast['action']): void {
+export function toast(text: string, kind: Toast['kind'] = 'info', ms?: number, action?: Toast['action'], more?: Toast['more']): void {
   const id = ++toastSeq
   let time = Math.max(ms ?? 0, toastMs(text, kind))
   if (action) time = Math.max(time, UNDO_MIN_MS)
   // The same text again replaces the one shown (its timer goes with it).
   for (const t of useUi.getState().toasts) if (t.text === text) closeToast(t.id)
-  useUi.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, kind, text, ...(action ? { action } : {}) }] }))
+  useUi.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, kind, text, ...(action ? { action } : {}), ...(more ? { more } : {}) }] }))
   startToastTimer(id, time)
 }
 

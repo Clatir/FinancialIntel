@@ -755,7 +755,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
   }, [decision, editingLoot, brief.month, otherKey])
   usePlusFanfare(brief)
   return (
-    <Panel title={`Podsumowanie miesiąca – ${monthLabel(brief.month)}${brief.month !== shown ? ' (ostatni zamknięty miesiąc)' : ''}`} testId="month-debrief">
+    <Panel title={`Podsumowanie miesiąca – ${monthLabel(brief.month)}${brief.month !== shown ? ' (ostatni zamknięty miesiąc)' : ''}`} name="Podsumowanie miesiąca" testId="month-debrief">
       <div className="flex flex-col gap-2 text-[12px]">
         {/* The month shown is another one (AP-24, PM sp. 4): this month's or a month ahead's plan beside the last month closed. */}
         {brief.month !== shown && (

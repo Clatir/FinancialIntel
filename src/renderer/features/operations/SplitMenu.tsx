@@ -14,7 +14,20 @@ export interface SplitItem {
  * member – no second item). The menu's first item has the focus once it is open; arrows move, Esc closes and gives the
  * focus back to the button.
  */
-export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: string }) {
+export function SplitMenu({
+  items,
+  testId,
+  label = 'Podziel…',
+  title = 'Podziel zakup: na kategorie (paragon) albo na osoby (wspólny zakup)',
+  buttonClassName = 'btn shrink-0'
+}: {
+  items: SplitItem[]
+  testId: string
+  /** Another button with such a menu („Zapisz jako…” of the exports). */
+  label?: string
+  title?: string
+  buttonClassName?: string
+}) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const listId = useId()
@@ -38,11 +51,11 @@ export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: strin
       <button
         ref={button}
         type="button"
-        className="btn shrink-0"
+        className={buttonClassName}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        title="Podziel zakup: na kategorie (paragon) albo na osoby (wspólny zakup)"
+        title={title}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && !open) {
@@ -52,7 +65,7 @@ export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: strin
         }}
         data-testid={testId}
       >
-        Podziel…
+        {label}
       </button>
       {open && (
         <AnchoredList
@@ -60,7 +73,7 @@ export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: strin
           id={listId}
           role="menu"
           minWidth={190}
-          label="Podziel"
+          label={label.replace('…', '')}
           testId={`${testId}-list`}
         >
           <div
@@ -88,7 +101,7 @@ export function SplitMenu({ items, testId }: { items: SplitItem[]; testId: strin
                 key={it.testId}
                 type="button"
                 role="menuitem"
-                title={it.hint}
+                title={it.hint || undefined}
                 className="flex h-8 w-full items-center px-2 text-left text-fg outline-none hover:bg-hover focus:bg-hover"
                 onClick={() => {
                   close(false)

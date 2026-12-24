@@ -37,7 +37,7 @@ export function Field({
       </div>
     )
   return (
-    <div className={cx('grid items-center gap-x-2 gap-y-0.5', className)} style={{ gridTemplateColumns: `${labelWidth}px minmax(0,1fr)` }}>
+    <div className={cx('grid items-center gap-x-2 gap-y-0.5', className)} data-field-row="" style={{ gridTemplateColumns: `${labelWidth}px minmax(0,1fr)` }}>
       <span className={cx('text-[11.5px] text-muted', wrapLabel ? 'self-start pt-1 leading-snug break-words' : 'truncate')}>{label}</span>
       <div className="min-w-0">{children}</div>
       {hint && <div className="col-start-2 text-[11px] text-muted">{hint}</div>}

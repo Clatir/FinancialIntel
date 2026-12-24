@@ -12,6 +12,7 @@ import { ChangeList, HistoryButton, useDictNames } from '../history/HistoryDialo
 import { restoreVersion } from '../history/actions'
 import { api, errorMessage, isConflictBinError } from '../../lib/api'
 import { saveFirst, useData, useFolderLocked } from '../../store/data'
+import { useMachine } from '../../store/machine'
 import { navigate, toast } from '../../store/ui'
 import { IconFolder, IconSync, IconTrash } from '../../components/icons'
 import { ConfirmButton } from '../../components/ConfirmButton'
@@ -423,24 +424,52 @@ export function ProblemRow({ p, locked }: { p: Problem; locked: boolean }) {
 
 type Deleted = HistoryEntry & { id: string; record: unknown; kind: Collection }
 
-/** Records deleted on any computer whose last version is kept in the history: each can be brought back. */
+/** How many of the newest deleted ones are shown at once (O4). */
+const RECENT_DELETED = 10
+
+/**
+ * Records deleted on any computer whose last version is kept in the history: each can be brought back. The newest ten are
+ * there at once (only they are read – the history on OneDrive may be large), the rest on request.
+ */
 function DeletedRecords() {
-  const [items, setItems] = useState<Deleted[] | null>(null)
+  // `total` – all the deleted in the history; `all` – every one read, not only the newest.
+  const [view, setView] = useState<{ items: Deleted[]; total: number; all: boolean } | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // A search over the titles, who deleted them and when – the dates as shown and as rrrr-mm-dd.
   const [query, setQuery] = useState('')
   const readOnly = useFolderLocked()
-  const parts = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const dataDir = useData((s) => s.status?.dataDir ?? null)
+  // The titles carry amounts: hidden and shown with the rest of the window.
+  useMachine((s) => s.prefs.hideAmounts)
+  const items = view?.items ?? null
+  const all = view != null && (view.all || view.total === view.items.length)
+  const parts = all ? query.trim().toLowerCase().split(/\s+/).filter(Boolean) : []
   const shown = items?.filter((d) => {
     if (!parts.length) return true
     const hay = deletedSearchText(d.kind, d.record, d.savedAt, d.savedBy ?? null)
     return parts.every((p) => hay.includes(p))
   })
+  useEffect(() => {
+    let left = false
+    setView(null)
+    setFailed(null)
+    void api.historyRecentDeleted(RECENT_DELETED).then(
+      // „Pokaż wszystkie” clicked meanwhile keeps its list.
+      (r) => !left && setView((v) => v ?? { ...r, all: false }),
+      (e: unknown) => !left && setFailed(errorMessage(e))
+    )
+    return () => {
+      left = true
+    }
+  }, [dataDir])
   const load = async () => {
     setBusy(true)
     try {
       const lists = await Promise.all(COLLECTIONS.map(async (kind) => (await api.historyDeleted(kind)).map((d) => ({ ...d, kind }))))
-      setItems(lists.flat().sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1)))
+      const found = lists.flat().sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))
+      setView({ items: found, total: found.length, all: true })
+      setFailed(null)
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -452,18 +481,20 @@ function DeletedRecords() {
       title="Usunięte wpisy"
       actions={
         <span className="flex items-center gap-1">
-          {items && items.length > 0 && (
+          {all && items && items.length > 0 && (
             <input className="input w-[180px]" placeholder="Szukaj…" value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-testid="deleted-search" />
           )}
           <button className="btn" disabled={busy} onClick={() => void load()} data-testid="deleted-load">
-            {items ? 'Odśwież' : 'Pokaż'}
+            {all ? 'Odśwież' : view ? `Pokaż wszystkie (${view.total})` : 'Pokaż wszystkie'}
           </button>
         </span>
       }
     >
-      {!items ? (
-        <div className="text-[12px] text-muted">Usunięte wpisy można przywrócić z historii (folder .history w folderze danych).</div>
-      ) : items.length === 0 ? (
+      {!view || !items ? (
+        <div className="text-[12px] text-muted" data-testid="deleted-state" data-state={failed ? 'failed' : 'loading'}>
+          {failed ? `Nie udało się wczytać ostatnio usuniętych wpisów: ${failed}. Spróbuj ponownie przyciskiem „Pokaż wszystkie”.` : 'Wczytywanie ostatnio usuniętych wpisów…'}
+        </div>
+      ) : view.total === 0 ? (
         <div className="text-[12px] text-muted">Brak usuniętych wpisów w historii.</div>
       ) : (
         <div className="flex flex-col" data-testid="deleted-list">
@@ -478,7 +509,7 @@ function DeletedRecords() {
                 className="btn"
                 disabled={readOnly}
                 onClick={async () => {
-                  if (await restoreVersion(d.kind, d.id, d.file, recordTitle(d.kind, d.record))) setItems((xs) => xs?.filter((x) => x !== d) ?? null)
+                  if (await restoreVersion(d.kind, d.id, d.file, recordTitle(d.kind, d.record))) setView((v) => v && { ...v, items: v.items.filter((x) => x !== d), total: v.total - 1 })
                 }}
                 data-testid="deleted-restore"
               >
@@ -486,6 +517,11 @@ function DeletedRecords() {
               </button>
             </div>
           ))}
+          {!all && (
+            <div className="pt-1.5 text-[12px] text-muted" data-testid="deleted-more">
+              Widać {items.length} z {view.total} usuniętych – resztę pokaże „Pokaż wszystkie”.
+            </div>
+          )}
         </div>
       )}
     </Panel>
