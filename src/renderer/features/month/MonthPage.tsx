@@ -4,7 +4,7 @@ import { coverSources } from '@shared/calc/cover'
 import { glossaryOf } from '@shared/glossary'
 import type { FleetState } from '@shared/calc/fleet'
 import { capNote } from '@shared/calc/why'
-import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeEnvelopes, proposeSalary, ratesOf, ratesShortOf, ratesShortText, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
+import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeSalary, ratesOf, ratesShortOf, ratesShortText, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
 import { memberName } from '@shared/calc/household'
 import { fuelSummary, rateText } from '@shared/calc/fuel'
 import { categoryIndex } from '@shared/calc/operations'
@@ -12,7 +12,7 @@ import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { useMembers } from '../household/actions'
 import { MonthSankey, type SankeyView } from '../reports/MonthSankey'
 import { envelopeKind, type EnvelopeKind, type MonthPlan } from '@shared/schema'
-import { tooNewMonths, useData, useFolderLocked } from '../../store/data'
+import { useData, useFolderLocked } from '../../store/data'
 import { NewerNote } from '../../components/NewerNote'
 import { clearDraft, useDraft } from '../../store/drafts'
 import { useFleet } from '../../store/fleet'
@@ -29,7 +29,8 @@ import { dayLabel, monthGenLabel, monthLabel, plDate } from '../../lib/format'
 import { revealField } from '../../lib/reveal'
 import { openFirstDocking, useDeliveries } from '../dock/state'
 import { useCategories } from '../operations/pickers'
-import { decideLoot, setEnvelope, setProposedEnvelopes, setProposedSalary, setSalary, usePlans } from './actions'
+import { decideLoot, setEnvelope, setProposedEnvelopes, setProposedSalary, setSalary, usePlanNewer, usePlans } from './actions'
+import { averageEnvelopes } from './averages'
 import { CoverDialog } from './CoverDialog'
 import { LootChoice, useLootOptions } from './LootChoice'
 import { LootForm, lootDraftKey, lootOtherKey, useLootDraft } from './LootForm'
@@ -72,8 +73,7 @@ export function MonthPage() {
   const containers = useRecordList('containers')
   const categories = useData((s) => s.fi?.settings.categories)
   const folderLocked = useFolderLocked()
-  // The month's own plan a newer version of the app wrote – or its file, unreadable here (B67): looked at, not changed.
-  const planNewer = useData((s) => Object.values(s.records.months ?? {}).some((e) => e.record.month === month && e.readOnly) || tooNewMonths(s.problems, 'months').has(month))
+  const planNewer = usePlanNewer(month)
   const readOnly = folderLocked || planNewer
   const plan = planFor(plans, month)
   const own = plans.find((p) => p.month === month) ?? null
@@ -276,15 +276,10 @@ export function MonthPage() {
   )
 
   function applyProposals(m: string) {
-    // The engine's history months (B23): a month ahead never averages the current one.
-    const p = proposeEnvelopes(transactions, categories!, m, containers, fleet?.historyMonths)
-    const limits = Object.fromEntries(p.envelopes.filter((e) => e.limit > 0).map((e) => [e.categoryId, e.limit]))
-    if (!Object.keys(limits).length) {
-      toast(p.months.length ? 'Brak wydatków w kategoriach z kopertą w pełnych miesiącach historii – nic do zaproponowania.' : 'Za mało historii: koperty ze średnich po pierwszym pełnym miesiącu z danymi.', 'info', 5000)
-      return
-    }
+    const { limits, nothing, text } = averageEnvelopes(transactions, categories!, m, containers, fleet?.historyMonths)
+    if (nothing) toast(nothing, 'info', 5000)
     // „Cofnij” sets the limits from before back (UX-7) – hand-set ones are never lost by a click.
-    setProposedEnvelopes(m, limits, `Koperty ze średnich z ${p.months.length} mies. (${p.months.map((x) => monthLabel(x)).join(', ')}).`)
+    else setProposedEnvelopes(m, limits, text)
   }
 }
 
