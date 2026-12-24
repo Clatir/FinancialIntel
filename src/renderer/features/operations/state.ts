@@ -15,7 +15,7 @@ import { stripDeletedCovers } from '@shared/calc/repayments'
 import { deepEqual, sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, TX_KIND_LABEL, TX_KINDS, transactionSchema, type OperationView, type Share, type Transaction, type TxKind } from '@shared/schema'
 import { addRecord, canWrite, deleteRecords, discardDraft, listOf, replaceRecords, updateRecord, updateSettings, useData, type RecordMaps } from '../../store/data'
-import { askGuard } from '../../store/guard'
+import { askGuard, dropAsks } from '../../store/guard'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { deliveriesFor, deliveriesOfLists } from '../../store/deliveries'
 import { useIctj } from '../../store/ictj'
@@ -593,10 +593,13 @@ export async function deleteOperation(t: Transaction, label: string): Promise<vo
 
 /**
  * One operation deleted at once (P5, T1042): the editor's bin, the key Delete, the menu of one – „Cofnij” takes it back.
- * Asked first only when it changes a confirmed balance: the same question as an edit of the amount (F12).
+ * Asked first only when it changes a confirmed balance: the same question as an edit of the amount (F12). `label` – its name,
+ * or how to write it: the editor's field typed in gives its value first.
  */
-export function removeOperation(id: string, label: string): void {
+export function removeOperation(id: string, label: string | ((t: Transaction) => string)): void {
   if (!canWrite()) return
+  // The phone's bin takes no focus from the field: left under the question, it would put its own over it.
+  commitActiveField()
   const { records } = useData.getState()
   const t = records.transactions[id]?.record
   if (!t) return
@@ -606,7 +609,8 @@ export function removeOperation(id: string, label: string): void {
     if (!cur) return
     // Not ticked when „Cofnij” brings it back.
     tickOperations([id], false)
-    void deleteOperation(cur, label)
+    dropAsks(id)
+    void deleteOperation(cur, typeof label === 'string' ? label : label(cur))
   }
   const changes = confirmedChanges([[t, null]], listOf(records.balances ?? {}))
   if (changes.length) askGuard({ id, run, changes, bankAmount: null, deletes: true })

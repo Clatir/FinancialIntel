@@ -19,15 +19,12 @@ import { showPanel } from '../../store/layout'
 import { useRecordList } from '../../store/records'
 import { useMembers } from '../household/actions'
 import { CategoryField, useAccounts, useCategories } from './pickers'
-import { canTakeBack, chooseWithToast, isGuess, rowDetail, rowHints, takeBackCategory, takesHint, type RowHint } from './queue'
+import { canTakeBack, chooseWithToast, isGuess, QUEUE_CLICKS, rowDetail, rowHints, takeBackCategory, takesHint, type RowHint } from './queue'
 import { focusCategory, focusRow, rowEvents } from './rowEvents'
 import { RowTick } from './RowTick'
 import { operationRowText } from './rowText'
 import { SameShopAction } from './SameShopAction'
 import { selectOperation, useOperationsUi } from './state'
-
-/** One guard for the whole list: the second click of a double click never lands on what came under the pointer. */
-export const QUEUE_CLICKS = 'operations-queue'
 
 /** The details pane can be hidden like a panel: the list takes its width. */
 export const DETAILS_KEY = 'operations:Szczegóły'
