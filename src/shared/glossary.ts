@@ -27,7 +27,7 @@ export const GLOSSARY = [
   { term: 'Udział stałych kosztów', meaning: 'Stałe koszty miesiąca jako % pensji; powyżej limitu stałych kosztów stałe opłaty zjadają za dużo pensji.' },
   { term: 'Do podziału', meaning: 'Wypłaty i dopłaty z ICTTJ sparowane z bankiem, a jeszcze niezatwierdzone w podziale wpływu.' },
   { term: 'Ocena dnia', meaning: 'Dzień w jednym słowie: dobry – budżet na dziś co najmniej podstawowy i koperty planowe w planie; trudny – budżet na dziś poniżej połowy podstawowego albo bufor poniżej minimum; w innym razie spokojny.' },
-  { term: 'Plan czy impuls', meaning: 'Oznaczenie zakupu od progu: zaplanowany czy zrobiony pod wpływem chwili; Analizy liczą, jak często plan się sprawdza.' },
+  { term: 'Plan czy impuls', meaning: 'Oznaczenie zakupu: zaplanowany czy zrobiony pod wpływem chwili. Aplikacja pyta tylko o zakup od progu w nowym sklepie albo wyraźnie droższy niż zwykle; Analizy liczą, jak często plan się sprawdza.' },
   { term: 'Zakup impulsowy', meaning: 'Zakup oznaczony jako impuls – bez planu.' },
   { term: 'Zwrot towaru', meaning: 'Pieniądze oczekiwane ze zwrotu zakupu: wracają i zamykają się z wpływem od tej samej marki.' },
   { term: 'Dopłata do konta maklerskiego', meaning: 'Dopłata z budżetu do konta maklerskiego (wpis w ICTTJ); sprawdza ją limit „firewall”.' },

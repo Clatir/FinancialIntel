@@ -20,6 +20,7 @@ import { formatPln, rangeText } from '@shared/format'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
+import { useUnusual } from '../../store/shops'
 import { toast } from '../../store/ui'
 import { api, errorMessage } from '../../lib/api'
 import { orderRange, swappedText } from '../../lib/guards'
@@ -232,9 +233,10 @@ function useDebrief(month: string) {
   const plans = useRecordList('months')
   const containers = useRecordList('containers')
   const loans = useRecordList('loans')
+  const unusual = useUnusual()
   return useMemo(() => {
     const brief = debriefing(month, { transactions, categories: settings.categories, plans, log: fleet.log, alarms: fleet.alarms, containers, today: fleet.today })
-    const log = logAccuracy(transactions, settings.orders, [month], fleet.today)[0]!
+    const log = logAccuracy(transactions, settings.orders, [month], fleet.today, unusual)[0]!
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, fleet.today)
     // AP-46 (T490): the month's flows from these numbers – the operations the debriefing reads (up to the budget's day).
     const ops = monthToDate(transactions, month, fleet.today)
@@ -247,7 +249,7 @@ function useDebrief(month: string) {
       flows: { money, energy: energyFlows(brief) },
       plan: planFor(plans, month)
     }
-  }, [month, fleet, settings, transactions, plans, containers])
+  }, [month, fleet, settings, transactions, plans, containers, unusual])
 }
 
 function DebriefReport() {
@@ -320,7 +322,7 @@ function DebriefReport() {
       lines: [
         ['Plan', `${d.log.plan.count} · ${money(d.log.plan.amount)}`],
         ['Impuls', `${d.log.impulse.count} · ${money(d.log.impulse.amount)}`],
-        ['Bez oznaczenia (od progu)', String(d.log.unmarked)],
+        ['Bez oznaczenia (nietypowe od progu)', String(d.log.unmarked)],
         // As the Wywiad counts it (N26): planned among the marked.
         ['Trafność (plan wśród oznaczonych)', d.log.plan.count + d.log.impulse.count ? `${Math.round((d.log.plan.count / (d.log.plan.count + d.log.impulse.count)) * 100)}%` : '—']
       ]

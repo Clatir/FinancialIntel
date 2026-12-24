@@ -4,7 +4,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID } from '../../src/shared/schema/budget'
 import { launch } from './app'
@@ -21,13 +21,6 @@ const WAITING = id(4)
 const pl = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
 
 type Op = { id: string; kind: string; amount: number; memberId: string | null; accountId: string; title: string; covers: string[] }
-
-async function typeAmount(page: Page, text: string): Promise<void> {
-  const field = page.getByTestId('operation-amount')
-  await field.click()
-  await field.fill(text)
-  await field.press('Enter')
-}
 
 test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz zwrot”, „Pokaż w Operacjach”, „Oddał(a) gotówką…”, przejścia z Mostka i Meldunków', async () => {
   const { date: today, month } = warsawNow()
@@ -108,7 +101,13 @@ test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz 
     await expect(page.getByTestId('operation-payer')).toHaveValue(OLA)
     await expect(page.getByTestId('operation-account')).toHaveValue(CASH_ACCOUNT_ID)
     expect(await operations()).toHaveLength(4)
-    await typeAmount(page, '65')
+    // The empty amount („0,00”) is selected: clicked first and typed, it is 65 – not 0,0065 or 650 (D167).
+    const amount = page.getByTestId('operation-amount')
+    await expect(amount).toBeFocused()
+    await amount.click()
+    await page.keyboard.type('65')
+    await expect(amount).toHaveValue('65')
+    await amount.press('Enter')
     await expect
       .poll(async () => (await operations()).filter((t) => t.kind === 'income' && t.accountId === CASH_ACCOUNT_ID).map((t) => [t.amount, t.memberId, t.title]))
       .toEqual([[zl(65), OLA, 'Zwrot gotówką: Ola']])

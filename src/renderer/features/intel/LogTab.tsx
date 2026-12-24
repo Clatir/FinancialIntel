@@ -11,6 +11,7 @@ import { plnText } from '../../components/fields'
 import { Panel } from '../../components/ui'
 import { monthLabel, plDate } from '../../lib/format'
 import { useRecordList } from '../../store/records'
+import { useUnusual } from '../../store/shops'
 import { openOperation } from '../operations/state'
 import { periodMonths, type Period } from './tabs'
 
@@ -23,7 +24,8 @@ export function LogTab({ fleet, settings, period }: { fleet: FleetState; setting
   const { today, month } = fleet
   const months = useMemo(() => periodMonths(month, period), [month, period])
   // The month in progress up to today (AP-36), as the notes below.
-  const log = useMemo(() => logAccuracy(transactions, settings.orders, months, today), [transactions, settings.orders, months, today])
+  const unusual = useUnusual()
+  const log = useMemo(() => logAccuracy(transactions, settings.orders, months, today, unusual), [transactions, settings.orders, months, today, unusual])
   const logWritten = useMemo(() => (months.length ? logEntries(transactions, `${months[0]}-01`, today, LOG_SHOWN) : { entries: [], total: 0 }), [transactions, months, today])
   return (
     <div className="max-w-[964px] px-8 pb-6">

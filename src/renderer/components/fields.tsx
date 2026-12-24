@@ -3,7 +3,7 @@
  * draft and applied on leaving the field or Enter – an intermediate value is never saved; a value that cannot be read
  * goes back to the saved one with a message.
  */
-import { forwardRef, useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { formatPln } from '@shared/format'
 import { monthLabel, parseAmountInput, parseClockInput, parseDateInput, parseMonthInput, plDate } from '../lib/format'
 import { toast } from '../store/ui'
@@ -41,12 +41,17 @@ export function amountRefusal(text: string): string {
   return 'Kwota nie może być ujemna – zostaje poprzednia.'
 }
 
-/** An amount in złoty: grosze in and out (decision T3); `null` = empty. */
+/**
+ * An amount in złoty: grosze in and out (decision T3); `null` = empty. Entered whole selected – the first click in it too,
+ * the second one sets the cursor (a click in a selected amount put the new digits beside the old ones: 480 → 4 800).
+ */
 export const AmountField = forwardRef<
   HTMLInputElement,
   {
     value: number | null
     onChange: (grosze: number | null) => void
+    /** The amount being typed, as far as it can be read (nothing is saved by it); undefined – the field was left. */
+    onDraft?: (grosze: number | null | undefined) => void
     allowNegative?: boolean
     allowEmpty?: boolean
     placeholder?: string
@@ -56,8 +61,23 @@ export const AmountField = forwardRef<
     'aria-label'?: string
     'data-testid'?: string
   }
->(function AmountField({ value, onChange, allowNegative, allowEmpty, placeholder, className, autoFocus, disabled, ...rest }, ref) {
+>(function AmountField({ value, onChange, onDraft, allowNegative, allowEmpty, placeholder, className, autoFocus, disabled, ...rest }, ref) {
   const [draft, setDraft] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  useImperativeHandle(ref, () => input.current!, [])
+  // Since the focus came: the clicks in the field, whether anything was typed.
+  const clicks = useRef(0)
+  const typed = useRef(false)
+  // Selected as soon as the draft is in – a digit typed at once replaces the amount.
+  const [entered, setEntered] = useState(0)
+  useLayoutEffect(() => {
+    if (entered) selectWhole()
+  }, [entered])
+  /** Only while the field has the focus (`select()` would pull it, and the next field's typing, back) and nothing is typed yet. */
+  const selectWhole = () => {
+    const el = input.current
+    if (el && document.activeElement === el && !typed.current) el.select()
+  }
   // Escape: the blur it causes runs with this render's draft – it must not save it.
   const cancelled = useRef(false)
   const parse = (t: string): number | null | undefined => {
@@ -71,7 +91,7 @@ export const AmountField = forwardRef<
   return (
     <input
       data-field="amount"
-      ref={ref}
+      ref={input}
       className={cx('input num text-right', className)}
       inputMode="decimal"
       spellCheck={false}
@@ -82,24 +102,41 @@ export const AmountField = forwardRef<
       aria-invalid={invalid}
       aria-label={rest['aria-label']}
       data-testid={rest['data-testid']}
-      onFocus={(e) => {
+      onFocus={() => {
         setDraft(value == null ? '' : formatPln(value, false))
-        const el = e.currentTarget
-        // Selected once the draft is in – only while the field still has the focus: `select()` focuses it, so a late
-        // frame (a throttled window) would pull the focus, and the next field's typing, back into this one.
-        requestAnimationFrame(() => {
-          if (document.activeElement === el) el.select()
-        })
+        clicks.current = 0
+        typed.current = false
+        setEntered((n) => n + 1)
+        // Again after the press that entered it: the browser sets the cursor under it.
+        requestAnimationFrame(selectWhole)
       }}
-      onChange={(e) => setDraft(e.currentTarget.value)}
+      onMouseDown={(e) => {
+        // The first press in the selected amount leaves it selected – the browser would set the cursor when it is released.
+        if (document.activeElement === e.currentTarget && !clicks.current && !typed.current && e.button === 0) e.preventDefault()
+      }}
+      onClick={(e) => {
+        if (++clicks.current > 1 || typed.current) return
+        // A part marked by dragging stays; the phone sets its cursor after the click, hence the next frame.
+        if (e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) return
+        selectWhole()
+        requestAnimationFrame(selectWhole)
+      }}
+      onChange={(e) => {
+        typed.current = true
+        setDraft(e.currentTarget.value)
+        const v = parse(e.currentTarget.value)
+        if (v !== undefined) onDraft?.(v)
+      }}
       onBlur={() => {
         if (draft != null && !cancelled.current) {
           const v = parse(draft)
           if (v === undefined) toast(amountRefusal(draft), 'error')
-          else if (v !== value) onChange(v)
+          // `value` may already be the amount as typed (`onDraft`): what was typed is always taken then.
+          else if (v !== value || (onDraft && typed.current)) onChange(v)
         }
         cancelled.current = false
         setDraft(null)
+        onDraft?.(undefined)
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()

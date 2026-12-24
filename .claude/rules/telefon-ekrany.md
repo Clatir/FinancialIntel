@@ -47,7 +47,7 @@ paths:
 ## Testy ekranów
 - E2E `tests/e2e-mobile/*`: Chromium na Linuksie (job `e2e-mobile`), WebKit w jobie `ios`; bez ponowień – niestabilny
   test telefonu to błąd do naprawy, nie do powtórzenia.
-- Ustalony zegar (godzina, dzień tygodnia), nie „jutro” z kalendarza; w ciszy nocnej szybki wpis pyta (`testy.md`).
+- Ustalony zegar (godzina, dzień tygodnia), nie „jutro” z kalendarza; w ciszy nocnej nowy wpis nie ma godziny (`testy.md`).
 - Wzorce RD przy nowych ekranach: `phone-screens.test.ts` (jsdom), `touch.ts` (`touchHeight`), `przegladPhone.ts`
   (bogate dane, `viewport`, `insets`, `hour`), zrzuty 390×844 i 375×667.
 - Ekrany komputera na telefonie (iD, iE; T580–T595, T585): reguły dotyku są **jedne dla całego okna** – `html[data-phone]`

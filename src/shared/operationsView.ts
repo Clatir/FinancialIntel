@@ -97,8 +97,8 @@ export function marksOf(t: Transaction, orders: Pick<Orders, 'quietHours'>, flag
   return out
 }
 
-/** The captain's log still waits for an answer: a purchase from the threshold without „plan / impuls”. */
-export const needsLog = (t: Transaction, orders: Pick<Orders, 'impulseThreshold'>) => asksImpulse(t, orders) && !t.impulse
+/** The captain's log still waits for an answer: an unusual purchase from the threshold (`asksImpulse`) without „plan / impuls”. */
+export const needsLog = (t: Transaction, orders: Pick<Orders, 'impulseThreshold'>, unusual: (t: Transaction) => boolean) => !t.impulse && asksImpulse(t, orders, unusual)
 
 export type PeriodFilter = { kind: 'month'; month: string } | { kind: 'all' } | { kind: 'range'; from: string | null; to: string | null }
 

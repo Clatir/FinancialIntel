@@ -95,6 +95,9 @@ test('rytm – wieczór, noc, poranki (D1 21.12.2026)', async () => {
       await q.getByTestId('quick-amount').fill(c.amount)
       await q.getByTestId('quick-counterparty').fill(c.name)
       await pickCategory(q, 'quick-category', c.category)
+      // An entry opened at night has no hour (D167 P1): only one typed is asked about.
+      await q.getByTestId('quick-time').fill('23:30')
+      await q.getByTestId('quick-time').press('Tab')
       await q.waitForTimeout(500)
       const log = await q.getByTestId('quick-log').innerText().catch(() => '(brak)')
       // Enter without the confirmation first: refused?

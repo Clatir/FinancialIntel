@@ -1,6 +1,9 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { newId } from '@shared/ids'
-import { asksImpulse, isNight, isTwoSided, nightVerdict, sum } from '@shared/calc/operations'
+import { asksImpulse, isNight, isTwoSided, nightVerdict, offersImpulse, sum } from '@shared/calc/operations'
+import { withRest } from '@shared/calc/quick'
+import { SHOP_SOURCE_LABEL } from '@shared/calc/shops'
 import { DEFAULT_SIGN } from '@shared/calc/kinds'
 import { confirmedChanges, confirmedPeriodOf, type OperationEdit } from '@shared/calc/balances'
 import { shareComplete, shareOf, startShare, withAmount, withShare } from '@shared/calc/share'
@@ -24,13 +27,15 @@ import { DeleteButton } from '../history/DeleteButton'
 import { AccountSelect, CategoryField, useAccounts } from './pickers'
 import { CounterpartyField } from './CounterpartyField'
 import { SplitMenu } from './SplitMenu'
+import { RestMark } from './RestMark'
 import { counterpartyHistory } from './pick'
-import { changeKind as changeOperationKind, deleteOperation, DOCKED_KIND_REFUSAL, dockedIn, openOperation, newOperation, rememberAccount, showBrand, updateOperation } from './state'
+import { changeKind as changeOperationKind, deleteOperation, DOCKED_KIND_REFUSAL, dockedIn, markEntry, openOperation, newOperation, rememberAccount, showBrand, updateOperation, updateShopOf, useOperationsUi } from './state'
 import { addOtherSide, joinTransfers, transferEdits, transferIssuesOf, type JoinIssue } from './transfers'
 import { bankNameOf, rememberCategory, ruleFor } from '../import/rules'
 import { hintChanges, hintedOf, manualRuleHint, OFFICER_SOURCE_LABEL, officerHint, ruleHintText, type RuleHint } from '@shared/import/officer'
 import { memberName } from '@shared/calc/household'
 import { officerNow } from '../../store/officer'
+import { useUnusual } from '../../store/shops'
 import { useCategories } from './pickers'
 import { FinancedNote, FinancerSelect, MemberIncome } from '../household/MemberPickers'
 import { PurchaseRepaid, RepaymentPicker } from '../household/Repayments'
@@ -43,6 +48,7 @@ import { lastCurrencyOf } from '@shared/foreign'
 import { TagsField } from '../../components/TagsField'
 import { useKnownTags } from '../tags/state'
 import { BrandYearLine } from '../intel/Drill'
+import { NIGHT_WHY, nightAsk } from '../quick/nightWords'
 import { tagGoalMatch, withTags } from '@shared/calc/tags'
 
 /** The kinds on the first row of the editor; the rest under „inne”. */
@@ -100,6 +106,13 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
   const lastCurrency = useData((s) => lastCurrencyOf(listOf(s.records.transactions)))
   // A docked one keeps its kind (T657, D112 Q3 – as a bulk change, T265): the other kinds off, the reason beside them.
   const docked = useData((s) => dockedIn(s.records.dockings, id))
+  // A new entry (D1): its category and account follow the shop until chosen by hand – where they come from is said beside them.
+  const filled = useOperationsUi((s) => (s.entryFill?.id === id ? s.entryFill.fill : null))
+  const root = useRef<HTMLDivElement>(null)
+  const focusPart = (i: number) => root.current?.querySelectorAll<HTMLInputElement>('[data-testid="split-amount"]')[i]?.focus()
+  // The part of a new split that takes the rest (D2) – known while the window is open, no field of the record.
+  const [restLine, setRestLine] = useDraft<string | null>(`operation-rest:${id}`, () => null)
+  const unusual = useUnusual()
   if (!entry || !orders) return <Empty>Wybierz operację z listy albo dodaj nową (Ctrl+N).</Empty>
   const t = entry.record
   const readOnly = folderReadOnly || entry.readOnly
@@ -116,6 +129,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
   const update = (fn: (r: Transaction) => Transaction): boolean => updateOperation(id, fn, isDraft)
   const confirmed = confirmedPeriodOf(t, balances)
   const patch = (p: Partial<Transaction>) => update((r) => ({ ...r, ...p }))
+  const shopPatch = (p: Partial<Transaction>) => updateShopOf(id, (r) => ({ ...r, ...p }), isDraft)
   // Another kind (N-PC-4, T362): an unlinked goal or container said once the change is written, with „Cofnij”.
   const changeKind = (k: TxKind) => {
     setZeroSign(null)
@@ -140,7 +154,8 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
         )
       : null
   const ruleHint = hint && hintChanges(hintedOf(t), hint) ? hint : null
-  const takeHint = (h: RuleHint) =>
+  const takeHint = (h: RuleHint) => {
+    if (h.categoryId) markEntry(id, { category: 'manual' })
     update((r) => {
       const categoryId = h.categoryId ?? r.categoryId
       if (!h.pays) return shareOf(r) ? withShare({ ...r, categoryId }, r.share!) : { ...r, categoryId }
@@ -148,6 +163,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
       const plain = shareOf(r) ? withShare(r, null) : r
       return { ...plain, categoryId, refundable: h.refundable, memberId: h.refundable ? h.memberId : null, gift: h.refundable && h.gift ? true : undefined }
     })
+  }
   const abs = Math.abs(t.amount)
   const sign: 1 | -1 = t.amount < 0 ? -1 : t.amount > 0 ? 1 : t.kind === 'income' ? 1 : (zeroSign ?? DEFAULT_SIGN[t.kind])
   const setDirection = (s: 1 | -1) => {
@@ -173,7 +189,9 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
   const directions = DIRECTIONS[t.kind]
   const outgoing = sign < 0
   const night = isNight(t, orders)
-  const showLog = asksImpulse(t, orders) || t.impulse != null || night || !!t.logNote
+  // From the threshold „plan / impuls” stays at hand; the question only at an unusual purchase (P3).
+  const showLog = offersImpulse(t, orders) || t.impulse != null || night || !!t.logNote
+  const asks = !t.impulse && asksImpulse(t, orders, unusual)
   const account = accounts.find((a) => a.id === t.accountId)
   // An expense: the amount, the counterparty and the category first (AP-34, OP sp. 8 – from the amount to the category in
   // two Tabs, not seven); the day, the account and the title after them. Other kinds as before.
@@ -203,18 +221,24 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
           onChange={(accountId) => {
             if (!accountId) return
             rememberAccount(accountId)
+            markEntry(id, { account: 'hand' })
             // The other side's account made this one: a transfer outside the budget (its other side's bank row goes).
             patch(t.counterAccountId === accountId ? { accountId, counterAccountId: null, counterBank: undefined, counterDate: undefined } : { accountId })
           }}
           data-testid="operation-account"
         />
+        {filled?.account === 'history' && (
+          <span className="mt-0.5 block text-[12px] text-muted" data-testid="operation-account-source">
+            jak ostatnio
+          </span>
+        )}
       </Field>
     </>
   )
   const titleField = (
     <Field label="Tytuł">
       <div className="flex flex-col gap-1.5">
-        <TextField commit value={t.title} onChange={(title) => patch({ title })} placeholder="np. przelew, zwrot, opis…" maxLength={1000} data-testid="operation-title" />
+        <TextField commit value={t.title} onChange={(title) => shopPatch({ title })} placeholder="np. przelew, zwrot, opis…" maxLength={1000} data-testid="operation-title" />
         <TitleRuleAction t={t} patch={patch} />
       </div>
     </Field>
@@ -223,6 +247,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
   return (
     <div
       // shrink-0: in a short window the panel beside the list scrolls; its rows never squeeze (the direction to a line, T777).
+      ref={root}
       className="flex shrink-0 flex-col gap-2.5 p-3 text-[12px]"
       data-testid="operation-editor"
       // Ctrl+Enter (UX-73, as in the quick entry): the field in focus is saved and a new entry begins.
@@ -315,7 +340,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
               className={cx('w-[140px]', t.amount > 0 && 'text-up')}
               value={abs}
               // The lines follow the sign chosen before the total was typed; a shared purchase's are made again (D83).
-              onChange={(v) => update((r) => withAmount(r, sign * (v ?? 0)))}
+              onChange={(v) => updateShopOf(id, (r) => restOf(withAmount(r, sign * (v ?? 0)), restLine), isDraft)}
               autoFocus={isDraft}
               aria-label="Kwota"
               data-testid="operation-amount"
@@ -349,16 +374,18 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
               commit
               className="min-w-0 flex-1"
               value={t.counterparty}
-              onChange={(counterparty) => patch({ counterparty })}
-              // A name taken from the history brings the category last used with it – only into an empty category field.
-              onPick={(s) =>
+              onChange={(counterparty) => shopPatch({ counterparty })}
+              // A name taken from the history brings the category last used with it – into an empty category field; of a new
+              // entry – as the name typed (D1).
+              onPick={(s) => {
+                if (filled) return void updateShopOf(id, (r) => ({ ...r, counterparty: s.name }), isDraft, s.categoryId)
                 update((r) => {
                   const named = { ...r, counterparty: s.name }
                   const category = s.categoryId
                   if (r.kind !== 'expense' || r.categoryId || !(r.splits.length === 0 || shareOf(r)) || !category || !cats.byId.get(category) || cats.byId.get(category)!.archived) return named
                   return shareOf(r) ? withShare({ ...named, categoryId: category }, r.share!) : { ...named, categoryId: category }
                 })
-              }
+              }}
               history={history}
               placeholder={t.kind === 'expense' ? 'sklep, usługa…' : 'kto'}
               maxLength={300}
@@ -389,7 +416,10 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                     className="min-w-0 flex-1"
                     value={t.categoryId}
                     // A shared purchase's lines take the category with it (one category, D83).
-                    onChange={(categoryId) => update((r) => (shareOf(r) ? withShare({ ...r, categoryId }, r.share!) : { ...r, categoryId }))}
+                    onChange={(categoryId) => {
+                      markEntry(id, { category: 'hand' })
+                      update((r) => (shareOf(r) ? withShare({ ...r, categoryId }, r.share!) : { ...r, categoryId }))
+                    }}
                     data-testid="operation-category"
                   />
                   {!share && (
@@ -400,19 +430,27 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                           label: 'Na kategorie',
                           hint: 'Kilka kategorii albo część swoja i część domownika',
                           testId: 'operation-split',
-                          run: () =>
+                          run: () => {
                             // The operation's category and financing go to the first line (B76, B78): what the lines leave is
                             // a line of no category, financed by nobody – the editor says it, the marks and filters see it.
-                            patch({
-                              splits: [
-                                { id: newId(), amount: t.amount, categoryId: t.categoryId, refundable: t.refundable, memberId: t.refundable ? t.memberId : null, advance: false, ...(t.refundable && t.gift ? { gift: true } : {}), note: '' },
-                                { id: newId(), amount: 0, categoryId: null, refundable: false, memberId: null, advance: false, note: '' }
-                              ],
-                              categoryId: null,
-                              refundable: false,
-                              memberId: null,
-                              gift: undefined
+                            // It takes the rest (D2), the cursor goes to the second one – drawn at once, still in this click.
+                            const first = newId()
+                            markEntry(id, { category: 'hand' })
+                            flushSync(() => {
+                              setRestLine(first)
+                              patch({
+                                splits: [
+                                  { id: first, amount: t.amount, categoryId: t.categoryId, refundable: t.refundable, memberId: t.refundable ? t.memberId : null, advance: false, ...(t.refundable && t.gift ? { gift: true } : {}), note: '' },
+                                  { id: newId(), amount: 0, categoryId: null, refundable: false, memberId: null, advance: false, note: '' }
+                                ],
+                                categoryId: null,
+                                refundable: false,
+                                memberId: null,
+                                gift: undefined
+                              })
                             })
+                            focusPart(1)
+                          }
                         },
                         ...(firstMember
                           ? [
@@ -454,15 +492,23 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                     {ruleHintText(ruleHint, { category: (c) => cats.label(c), member: (m) => memberName(m, members) })}
                   </button>
                 )}
+                {t.categoryId && filled?.category && filled.category !== 'hand' && (
+                  <span className="text-[12px] text-muted" data-testid="operation-category-source">
+                    {SHOP_SOURCE_LABEL[filled.category]}
+                  </span>
+                )}
                 {officer && !ruleHint && (
                   <button
                     type="button"
                     className="self-start text-[13px] text-accent hover:underline"
-                    onClick={() => update((r) => (shareOf(r) ? withShare({ ...r, categoryId: officer.categoryId }, r.share!) : { ...r, categoryId: officer.categoryId }))}
-                    title={`Oficer: ${OFFICER_SOURCE_LABEL[officer.source]}`}
+                    onClick={() => {
+                      markEntry(id, { category: officer.source })
+                      update((r) => (shareOf(r) ? withShare({ ...r, categoryId: officer.categoryId }, r.share!) : { ...r, categoryId: officer.categoryId }))
+                    }}
+                    title={`Podpowiedź: ${OFFICER_SOURCE_LABEL[officer.source]}`}
                     data-testid="operation-officer"
                   >
-                    oficer: {cats.label(officer.categoryId)}
+                    podpowiedź: {cats.label(officer.categoryId)}
                   </button>
                 )}
                 {!t.containerId && !t.goalId && !t.refundable && !share && t.categoryId && cats.mainOf(t.categoryId) && envelopeKind(cats.mainOf(t.categoryId)!) === null && (
@@ -504,7 +550,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                     Cała operacja liczy się do stałych kosztów – kategorie części nie mają znaczenia.
                   </span>
                 )}
-                <SplitEditor t={t} sign={sign} update={update} />
+                <SplitEditor t={t} sign={sign} update={update} restLine={restLine} setRestLine={setRestLine} />
               </>
             )}
             <GoalSelect value={t.goalId} outgoing={outgoing} goals={fleet?.goals ?? []} onChange={(goalId) => patch({ goalId, containerId: goalId ? null : t.containerId })} />
@@ -603,6 +649,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
           <Section title="Plan czy impuls">
             <div className="flex items-center gap-2">
               <Segmented
+                className="shrink-0"
                 size="sm"
                 value={t.impulse}
                 onChange={(impulse) => patch({ impulse })}
@@ -617,20 +664,19 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                   wyczyść
                 </button>
               )}
-              {asksImpulse(t, orders) && !t.impulse && <span className="text-[13px] text-accent">od {plnText(orders.impulseThreshold)} zł: plan czy impuls?</span>}
+              {asks && (
+                <span className="text-[13px] text-accent" data-testid="operation-asks">
+                  nietypowy zakup od {plnText(orders.impulseThreshold)} zł
+                </span>
+              )}
             </div>
-            <TextArea
-              commit
-              value={t.logNote}
-              onChange={(logNote) => patch({ logNote })}
-              rows={2}
-              maxLength={2000}
-              placeholder={night ? 'Zakup w ciszy nocnej – krótko: dlaczego teraz?' : 'Krótko: skąd ten zakup?'}
-              data-testid="operation-log"
-            />
+            {/* The word of a purchase at night; one written before (P3) stays to read and change. */}
+            {(night || !!t.logNote) && (
+              <TextArea commit value={t.logNote} onChange={(logNote) => patch({ logNote })} rows={2} maxLength={2000} placeholder={night ? NIGHT_WHY : undefined} aria-label={night ? NIGHT_WHY : 'Notatka do zakupu'} data-testid="operation-log" />
+            )}
             {night && !t.logNote.trim() && (
               <p className="text-[13px] text-accent" data-testid="operation-night-confirm">
-                Godzina w ciszy nocnej ({orders.quietHours.from}–{orders.quietHours.to}): zakup o tej porze potwierdź krótkim wpisem wyżej. Dopisujesz zakup z dnia?{' '}
+                {nightAsk(orders.quietHours)} Zakup z dnia?{' '}
                 <button type="button" className="text-accent underline" onClick={() => patch({ time: null })} data-testid="operation-night-clear">
                   usuń godzinę
                 </button>
@@ -645,7 +691,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                   <span className="text-muted">Zakup domownika w ciszy nocnej – to nie Twój wydatek.</span>
                 ) : (
                   <>
-                    <span className="text-accent">Potwierdzony zakup w ciszy nocnej – zostaje oznaczony jako zakup w nocy.</span>
+                    <span className="text-accent">Potwierdzony zakup w ciszy nocnej – na liście ma znacznik „noc”.</span>
                     <button type="button" className="text-accent underline" onClick={() => patch({ impulse: 'plan' })} data-testid="operation-night-justify">
                       uzasadniony (plan)
                     </button>
@@ -783,8 +829,16 @@ function GoalSelect({ value, outgoing, goals, onChange }: { value: string | null
   )
 }
 
+/** A receipt with its line `restId` taking what the others leave of the amount (D2 – `withRest`); no such line – as it is. */
+function restOf(r: Transaction, restId: string | null): Transaction {
+  if (!restId || !r.splits.some((s) => s.id === restId)) return r
+  const sign = Math.sign(r.amount || sum(r.splits.map((s) => s.amount))) || -1
+  const amounts = withRest(r.splits.map((s) => ({ amount: sign * s.amount, rest: s.id === restId })), Math.abs(r.amount))
+  return { ...r, splits: r.splits.map((s, i) => (s.id === restId ? { ...s, amount: sign * amounts[i]!.amount || 0 } : s)) }
+}
+
 /** A split receipt: lines with their own category, a household member's part (D80), or their own goal / cargo container (N-PC-13); the lines sum to the amount. */
-function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update: (fn: (r: Transaction) => Transaction) => void }) {
+function SplitEditor({ t: saved, sign, update, restLine, setRestLine }: { t: Transaction; sign: 1 | -1; update: (fn: (r: Transaction) => Transaction) => void; restLine: string | null; setRestLine: (id: string | null) => void }) {
   const cats = useCategories()
   const knownTags = useKnownTags()
   const containers = useRecordList('containers')
@@ -796,12 +850,23 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
   // Lines whose tags field is open (F17): one with tags shows it always.
   const [tagLines, setTagLines] = useState<ReadonlySet<string>>(() => new Set())
   const compact = useContext(CompactContext)
+  // The amount being typed in a line: the rest follows it at once (D2), the record takes both when the field is left.
+  const [typing, setTyping] = useState<{ id: string; amount: number } | null>(null)
+  const t = useMemo(
+    () => (typing ? restOf({ ...saved, splits: saved.splits.map((s) => (s.id === typing.id ? { ...s, amount: typing.amount } : s)) }, typing.id === restLine ? null : restLine) : saved),
+    [saved, typing, restLine]
+  )
+  const root = useRef<HTMLDivElement>(null)
   const rest = useMemo(() => t.amount - sum(t.splits.map((s) => s.amount)), [t])
   const lastAmount = t.splits.at(-1)?.amount ?? 0
   // Lines changed by hand are a receipt of their own: no shared purchase's split is kept for them (D83).
-  const setLine = (id: string, p: Partial<Split>) => update((r) => ({ ...r, share: null, splits: r.splits.map((s) => (s.id === id ? { ...s, ...p } : s)) }))
+  const setLine = (id: string, p: Partial<Split>) => update((r) => restOf({ ...r, share: null, splits: r.splits.map((s) => (s.id === id ? { ...s, ...p } : s)) }, id === restLine && p.amount != null ? null : restLine))
+  const addLine = () => {
+    flushSync(() => update((r) => ({ ...r, splits: [...r.splits, { id: newId(), amount: Math.sign(rest) === sign ? rest : 0, categoryId: null, refundable: false, memberId: null, advance: false, note: '' }] })))
+    ;[...(root.current?.querySelectorAll<HTMLInputElement>('input[data-field="amount"]') ?? [])].at(-1)?.focus()
+  }
   return (
-    <div className="flex flex-col gap-1.5" data-testid="operation-splits">
+    <div ref={root} className="flex flex-col gap-1.5" data-testid="operation-splits">
       {t.splits.map((s, i) => {
         const shownContainers = containers.filter((c) => !c.archived || c.id === s.containerId)
         return (
@@ -809,10 +874,22 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
             key={s.id}
             // The phone (przegląd R1 P-2): the amount's track as wide as its field (`--amount-track`, `phone.css`), the category
             // beside it, who pays, tags and removal on a line of their own – five columns left the category a few px.
-            className={cx('grid items-center gap-1.5', compact ? 'grid-cols-[var(--amount-track,114px)_minmax(0,1fr)]' : 'grid-cols-[96px_minmax(0,1fr)_auto_auto_auto]')}
+            className={cx('grid items-center gap-1.5', compact ? 'grid-cols-[calc(var(--amount-track,114px)+24px)_minmax(0,1fr)]' : 'grid-cols-[108px_minmax(0,1fr)_auto_auto_auto]')}
             data-testid="split-line"
           >
-            <AmountField value={Math.abs(s.amount)} onChange={(v) => setLine(s.id, { amount: sign * (v ?? 0) })} aria-label={`Kwota części ${i + 1}`} data-testid="split-amount" />
+            <RestMark on={s.id === restLine && typing?.id !== restLine} amount={s.amount}>
+              <AmountField
+                value={Math.abs(s.amount)}
+                onDraft={(v) => setTyping(v === undefined ? null : { id: s.id, amount: sign * (v ?? 0) })}
+                onChange={(v) => {
+                  // Typed by hand, the part no longer takes the rest (D2).
+                  if (s.id === restLine) setRestLine(null)
+                  setLine(s.id, { amount: sign * (v ?? 0) })
+                }}
+                aria-label={`Kwota części ${i + 1}`}
+                data-testid="split-amount"
+              />
+            </RestMark>
             <CategoryField value={s.categoryId} onChange={(categoryId) => setLine(s.id, { categoryId })} data-testid="split-category" />
             <LineTools compact={compact}>
               <FinancerSelect refundable={s.refundable} memberId={s.memberId} gift={s.gift} onChange={(p) => setLine(s.id, p)} compact testId="split-financer" />
@@ -833,7 +910,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
                   update((r) => {
                     const splits = r.splits.filter((x) => x.id !== s.id)
                     // One line left: back to a plain operation of that line's category.
-                    if (splits.length > 1) return { ...r, share: null, splits }
+                    if (splits.length > 1) return restOf({ ...r, share: null, splits }, restLine)
                     const only = splits[0]
                     return {
                       ...r,
@@ -856,7 +933,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
               </button>
             </LineTools>
             {/* D89: what this line of the receipt is – the list shows it when the operation has no note of its own. */}
-            <div className={cx('col-span-full flex flex-wrap items-center gap-1.5', !compact && 'pl-[100px]')}>
+            <div className={cx('col-span-full flex flex-wrap items-center gap-1.5', !compact && 'pl-[114px]')}>
               <TextField commit className="min-w-[140px] flex-1 text-[13px]" value={s.note} onChange={(note) => setLine(s.id, { note })} placeholder="opis części – co to jest…" maxLength={500} aria-label={`Opis części ${i + 1}`} data-testid="split-note" />
               {t.kind === 'expense' && !s.refundable && (shownContainers.length > 0 || !!s.containerId) && (
                 <select
@@ -900,7 +977,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
               )}
             </div>
             {(!!s.tags?.length || tagLines.has(s.id)) && (
-              <div className={cx('col-span-full', !compact && 'pl-[100px]')}>
+              <div className={cx('col-span-full', !compact && 'pl-[114px]')}>
                 <TagsField value={s.tags ?? []} onChange={(tags) => setLine(s.id, { tags: tags.length ? tags : undefined })} known={knownTags} compact placeholder="tag tej części…" testId="split-tags" />
               </div>
             )}
@@ -908,7 +985,7 @@ function SplitEditor({ t, sign, update }: { t: Transaction; sign: 1 | -1; update
         )
       })}
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <button type="button" className="btn" onClick={() => update((r) => ({ ...r, splits: [...r.splits, { id: newId(), amount: Math.sign(rest) === sign ? rest : 0, categoryId: null, refundable: false, memberId: null, advance: false, note: '' }] }))} data-testid="split-add">
+        <button type="button" className="btn" onClick={() => addLine()} data-testid="split-add">
           <IconPlus size={12} /> część
         </button>
         {rest === 0 ? (

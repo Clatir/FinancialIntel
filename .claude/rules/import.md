@@ -113,7 +113,7 @@ paths:
   pole reguły (zawsze I). Każde wywołanie `findRule` z wiersza / operacji podaje kwotę i konto – bez nich warunek kwoty
   i konta nie jest spełniony. „O tytule” – `decidedByTitle`, nigdy `mode === 'keyword'` wprost. **Pułapka:** zmiana
   dopasowania reguł jednego warunku – `rules-ap45-golden` (wynik sprzed 1.16.0) musi przejść bez zapisu od nowa.
-  Wpisy ręczne: tylko reguły `manual`, podpowiedź do kliknięcia (`manualRuleHint`, `hintChanges` z `hintedOf`).
+  Wpisy ręczne: tylko reguły `manual` – kategoria sama (`shopHint`, `ui.md`), kto płaci na klik (`manualRuleHint`, `hintChanges`).
   Wzorzec „/…/” (T670–T672): sprawdzany na `nameText` / `titleText` (`patternText` – te same słowa, z których robi go
   `regexFromRow`) i dalej na kluczach; flagi `g` / `y` pomijane (`lastIndex`); edytor ostrzega (`patternWarning`).
   **Pułapka:** klucze nazwy nie mają spacji – wzorca nie sprawdzaj tylko na nich; nowe pole `RuleTarget` – też w `matchRule`.

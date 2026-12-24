@@ -171,4 +171,23 @@ describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który s
     expect(keptDay(opened, null)).toBeNull()
     // Both places of new data of the same opening keep it: `evening-late-sources.test.ts`.
   })
+
+  it('szybki wpis w ciszy nocnej ma pustą godzinę; „Dopisz” i dzień – jak dotąd (1.29.0, D167 P1)', () => {
+    open('21:00')
+    const data = { ...quick.quickData()!, quietHours: { from: '23:00', to: '05:00' } }
+    // 23:30 Warsaw: today, without an hour – nothing to ask about.
+    vi.setSystemTime(new Date('2026-10-14T21:30:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-14', time: null })
+    vi.setSystemTime(new Date('2026-10-15T02:59:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-15', time: null })
+    // 05:00 and the evening before 23:00 – now, as before; no window before the folder is read.
+    vi.setSystemTime(new Date('2026-10-15T03:00:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-15', time: '05:00' })
+    vi.setSystemTime(new Date('2026-10-14T20:59:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-14', time: '22:59' })
+    expect(blank({ ...data, draftDay: '2026-10-13' })).toMatchObject({ date: '2026-10-13', time: null })
+    // No quiet hours set (00:00–00:00): the hour, whatever it is.
+    vi.setSystemTime(new Date('2026-10-14T21:30:00.000Z'))
+    expect(blank({ ...data, quietHours: { from: '00:00', to: '00:00' } })).toMatchObject({ time: '23:30' })
+  })
 })

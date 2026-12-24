@@ -36,6 +36,7 @@ import { CategoryField, useAccounts, useCategories } from './pickers'
 import { anchorTick, categorizeTicked, clearTicked, clickTickRow, extendTickFromCursor, financeTicked, followCurrentMonth, resetFilter, selectOperation, setFilter, showStoredFilter, tickAllVisible, tickOnly, tickOperations, tickRow, useOperationsUi } from './state'
 import { useMembers } from '../household/actions'
 import { useRecordList } from '../../store/records'
+import { useUnusual } from '../../store/shops'
 import { SHARE_MODES } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
 import { ShareEditor, shareNames } from '../household/ShareEditor'
@@ -262,6 +263,7 @@ function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock 
   const accounts = useAccounts()
   const orders = useData((s) => s.fi?.settings.orders)
   const draft = useData((s) => !!s.drafts[t.id])
+  const unusual = useUnusual()
   const marks = orders ? marksOf(t, orders, flags) : []
   const tone = amountTone(t)
   const members = useMembers()
@@ -413,8 +415,8 @@ function Row({ t, selected, tabbable, top, view, flags, columns, getOrder, dock 
               {foreignText(t.foreign, plnText)}
             </Badge>
           )}
-          {orders && needsLog(t, orders) && (
-            <Badge tone="warn" title="Od progu: plan czy impuls?">
+          {orders && needsLog(t, orders, unusual) && (
+            <Badge tone="warn" title="Nietypowy zakup od progu: plan czy impuls?" data-testid="operation-row-asks">
               ?
             </Badge>
           )}

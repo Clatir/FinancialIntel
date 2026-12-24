@@ -493,14 +493,14 @@ export function WizardPage() {
       <Field label="Limit stałych kosztów (% pensji)" labelWidth={190} wrapLabel>
         <NumberField className="w-[70px]" value={orders.cargoLimitPct} decimals={0} step={5} range={[1, 100]} isValid={(v) => v != null && v >= 1 && v <= 100} onChange={(v) => v != null && setOrders({ cargoLimitPct: v })} />
       </Field>
-      <Field label="Cisza nocna" labelWidth={190} wrapLabel hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu. Ta sama godzina „od” i „do” wyłącza ciszę.">
+      <Field label="Cisza nocna" labelWidth={190} wrapLabel hint="Zakup z wpisaną godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu. Ta sama godzina „od” i „do” wyłącza ciszę.">
         <div className="flex items-center gap-2">
           <TimeField className="w-[70px]" value={orders.quietHours.from} onChange={(from) => from && setOrders({ quietHours: { ...orders.quietHours, from } })} aria-label="Cisza od" data-testid="wizard-quiet-from" />
           –
           <TimeField className="w-[70px]" value={orders.quietHours.to} onChange={(to) => to && setOrders({ quietHours: { ...orders.quietHours, to } })} aria-label="Cisza do" data-testid="wizard-quiet-to" />
         </div>
       </Field>
-      <Field label="Dziennik od kwoty" labelWidth={190} wrapLabel hint="0 albo puste – dziennik nie pyta.">
+      <Field label="Dziennik od kwoty" labelWidth={190} wrapLabel hint="Od niej nowy sklep albo zakup wyraźnie droższy niż zwykle pyta: plan czy impuls. 0 albo puste – bez pytania.">
         <AmountField className="w-[110px]" value={orders.impulseThreshold} onChange={(v) => setOrders({ impulseThreshold: v ?? 0 })} aria-label="Próg dziennika" />
       </Field>
       <Toggle checked={orders.firewall} onChange={(firewall) => setOrders({ firewall })} label="Firewall: dopłaty do XTB tylko z „wolnego do decyzji”" />
