@@ -22,6 +22,7 @@ import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
 import { CompactContext, Empty, Panel, cx, usePanelFill } from '../../components/ui'
 import { countLabel, dayLabel, plDate } from '../../lib/format'
+import { useRowsMoved } from '../../lib/oneClick'
 import { usePolishVoice } from '../../lib/voice'
 import { useAccounts, useCategories } from '../operations/pickers'
 import { openRefundables, selectOperation, showFilter } from '../operations/state'
@@ -32,6 +33,8 @@ import { startWizard } from '../wizard/state'
 import { DockPanel } from '../dock/DockPanel'
 import { CashRepay } from '../household/CashRepay'
 import { CashStartOffer } from './CashStartOffer'
+import { NewMonthCard } from './NewMonthCard'
+import { useNewMonth } from './newMonthState'
 import { useDeliveries } from '../dock/state'
 import { openMatter } from '../inbox/matterActions'
 import { MatterLeads, MatterList, type MatterPlace } from '../inbox/MatterRow'
@@ -383,6 +386,8 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
   const docking = !ictjOff || deliveries.length > 0
   // The 10 newest in one pass (W29): the bridge renders every minute – never a sort of the whole history.
   const recent = useMemo(() => newestOperations(transactions, 10), [transactions])
+  // „Nowy miesiąc” gone or shorter by a row: the second click of a double click never lands on what moved up under it.
+  const moved = useRowsMoved(useNewMonth()?.keys.join('\n') ?? '')
   if (!fleet || !fi || !view || !specs) return <Empty>Wczytywanie…</Empty>
   // A household member's purchase or money (D80) says whose it is instead of the category.
   const noteOf = (t: (typeof recent)[number]): string => {
@@ -454,10 +459,11 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
   // operations; the state of the budget, the accounts and the rest under them – one column of cards.
   if (single)
     return (
-      <div className="flex min-w-0 flex-col" data-testid="bridge-panels">
+      <div className="flex min-w-0 flex-col" onClickCapture={moved} data-testid="bridge-panels">
         {/* A one-time proposal of the budget's start (D143): over the panels, on the phone too. */}
         <CashStartOffer />
         {fleet.started && <div className="px-4 pb-4">{strip}</div>}
+        <NewMonthCard />
         {monthBar}
         {envelopesPanel}
         {briefingPanel}
@@ -471,11 +477,12 @@ export function BridgePanels({ single = false }: { single?: boolean }) {
       </div>
     )
   return (
-    <div className="flex min-w-0 flex-col gap-6 px-0">
+    <div className="flex min-w-0 flex-col gap-6 px-0" onClickCapture={moved}>
       <CashStartOffer />
       {fleet.started && <div className="px-8">{strip}</div>}
       <Columns id="bridge" tracks={['minmax(0,2fr)', 'minmax(0,1fr)']} className="grid items-start">
         <div className="flex min-w-0 flex-col">
+          <NewMonthCard />
           {monthBar}
           {envelopesPanel}
           {recentPanel}

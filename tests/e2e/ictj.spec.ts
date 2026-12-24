@@ -77,7 +77,8 @@ test('ICTTJ: podpowiedź folderu, dokowanie z mBanku i na Portfel XTB, pula Cele
   seedFolder(dataDir, {
     // Assumed costs: the hull has a target, so the withdrawal from „Bieżące” stays in the shields (8 000 / 12 000 zł after
     // two salaries) – the goals get only the pool Cele.
-    settings: (s) => ({ ...s, budget: { ...s.budget, start }, layers: { ...s.layers, assumedCosts: zl(3000) } }),
+    // The month approved: on days 1–7 „Nowy miesiąc” would ask about the paired inflow instead of the list.
+    settings: (s) => ({ ...s, budget: { ...s.budget, start, monthApproved: month }, layers: { ...s.layers, assumedCosts: zl(3000) } }),
     records: {
       balances: [{ date: start, accountId: MBANK, kind: 'opening', amount: zl(20000) }],
       months: [{ month: addMonths(month, -1), salary: zl(4000), envelopes: {} }],

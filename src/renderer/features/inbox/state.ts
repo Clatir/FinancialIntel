@@ -28,6 +28,7 @@ import { publishInboxCount, stageInboxCount } from '../../store/inboxCount'
 import { useMachine } from '../../store/machine'
 import { toast } from '../../store/ui'
 import { asLeft, leftNow, undoable } from '../../store/undo'
+import { useNewMonthKeys } from '../bridge/newMonthState'
 import { useCargoDays, useCargoPlanned, useCargoStatuses, useCargoWatch } from '../cargo/status'
 import { useDeliveries } from '../dock/state'
 import { duplicateBlocked, useFirstDuplicateCount, useKnownDuplicates } from '../import/DuplicatesPanel'
@@ -232,9 +233,8 @@ export function useMatters(): Matters {
   const groups = useKnownDuplicates()
   const phone = useContext(CompactContext)
   const hideAmounts = useMachine((s) => s.prefs.hideAmounts)
-  // The matters another card of Pulpit asks about now, by their keys (`loot:<miesiąc>`, `dock:<dostawa>`): neither listed
-  // nor counted anywhere. Give the same Set while its keys are the same. No such card yet.
-  const hidden: ReadonlySet<string> | undefined = undefined
+  // The matters Pulpit's card „Nowy miesiąc” asks about now (W6): neither listed nor counted anywhere.
+  const hidden = useNewMonthKeys()
   if (!fleet || !fi) return NO_MATTERS
   return mattersOf({
     fleet,
