@@ -136,8 +136,12 @@ paths:
 - Toasty (T537): czas domyślny `toastMs` (długość tekstu, błąd dłużej), mysz nad toastem go wstrzymuje; podane `ms` to
   minimum. Kilka toastów z „Cofnij” naraz – E2E szuka właściwego po tekście (`getByTestId('toast').filter(…)`).
 - Zakładki pamiętane na komputerze (`localStorage` z `try/catch`): grupy Ustawień – `settings/settingsNav.ts`
-  (`SETTINGS_GROUPS`, `fi.settings.tab`, T543), zakładki Wywiadu – `intel/tabs.ts` (`INTEL_TABS`, `fi.intel.tab`, T539).
+  (`SETTINGS_GROUPS`, `fi.settings.tab`, T543), zakładka i okres Analiz – `intel/tabs.ts` (`useIntelUi`, T539, D167).
   Trasa Ustawień w historii trzyma zakładkę po nazwie (`resolveRoute` w `navigate`, T553).
+- **Ctrl+K (D167):** panel, lista albo zakładka – wiersz w `palette/places.ts`, ustawienie – `settingsItems.ts` (`panel` / `field`);
+  Enter prowadzi `focusPlace`. Panel z miesiącem albo liczbą w tytule ma stałe `name`. Z listy (`toggles.ts`) przełącza się tylko
+  to, co jest w prefs komputera; budżet, kwoty i usuwanie – zawsze pole albo okno.
+- Eksport CSV / Excel / PDF – tylko `runExport` (`lib/exportFile.ts`; main: `export/saveExport.ts` – folder zapamiętany, „ (2)”).
 - Pieniądze oddane do ręki przez domownika – `CashRepay`: prosty dług (`cashDebtOf`) zapisuje wprost, z „Cofnij” (całość
   jednym kliknięciem albo „Inna kwota…”), nieprosty – szkic `newOperation` w edytorze (T547, T1023). Liczby rozliczeń tylko
   z `calc/`. Panel i każdy link do niego („rozlicz na Radarze”) – tylko według `settlementsShown` (`radar/settlements.ts`).

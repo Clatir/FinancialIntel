@@ -23,14 +23,18 @@ export function Toasts() {
           data-testid="toast"
           data-kind={t.kind}
           className={cx(
-            'pointer-events-auto max-w-[460px] animate-slide-up cursor-pointer rounded-lg border bg-raised px-3.5 py-2 text-[13px]',
+            'pointer-events-auto max-w-[460px] animate-slide-up cursor-pointer rounded-lg border bg-raised px-3.5 py-2 text-[13px] [overflow-wrap:anywhere]',
             t.kind === 'error' ? 'border-down text-fg-strong' : t.kind === 'success' ? 'border-accent text-fg-strong' : 'border-line-strong text-fg'
           )}
         >
           {t.kind === 'error' && <span className="mr-2 font-semibold text-down">Błąd</span>}
           {t.text}
-          {t.action && <ToastButton id={t.id} action={t.action} testId="toast-action" />}
-          {t.more && <ToastButton id={t.id} action={t.more} testId="toast-more" />}
+          {t.action && (
+            <span className="inline-block whitespace-nowrap">
+              <ToastButton id={t.id} action={t.action} testId="toast-action" />
+              {t.more && <ToastButton id={t.id} action={t.more} testId="toast-more" />}
+            </span>
+          )}
         </div>
       ))}
     </div>

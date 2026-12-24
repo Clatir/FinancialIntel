@@ -88,7 +88,7 @@ export const PLACES: readonly Place[] = [
 
   analysis('structure', 'wealth', 'Krzywa majątku', 'Krzywa majątku', 'rezerwy historia majątek wykres'),
   analysis('structure', 'balance', 'Bilans miesiąca', 'Bilans miesiąca', 'przychody koszty stopa oszczędności nadwyżka'),
-  analysis('structure', 'cushion', 'Bufor i fundusz – historia', 'Bufor i fundusz – 12 miesięcy', 'rezerwy 12 miesięcy'),
+  analysis('structure', 'cushion', 'Bufor i fundusz – 12 miesięcy', 'Bufor i fundusz – 12 miesięcy', 'rezerwy historia'),
   analysis('spending', 'spending', 'Wydatki w czasie', 'Wydatki w czasie', 'historia kategorie miesiące trendy'),
   analysis('spending', 'when', 'Kiedy wydajesz najwięcej', 'Kiedy wydajesz najwięcej', 'godziny dni tygodnia pora'),
   analysis('spending', 'plan', 'Plan a wykonanie', 'Plan a wykonanie', 'koperty limit'),
@@ -123,7 +123,7 @@ export const PLACES: readonly Place[] = [
   radar('loans', 'Pożyczki i długi', 'Pożyczki', 'dług kredyt rata spłata pożyczka'),
   radar('payoff', 'Plan spłaty pożyczek', 'Plan spłaty', 'dług nadpłata'),
   radar('planned', 'Pozycje planowane', 'Pozycje planowane', 'przypomnienie termin zaplanuj'),
-  radar('accounts', 'Prognoza sald kont', 'Salda kont', 'saldo dni za mało na koncie'),
+  radar('accounts', 'Prognoza sald kont', 'Salda kont', 'za mało na koncie zabraknie'),
   radar('returns', 'Zwroty w drodze', 'Zwroty w drodze', 'zwrot pieniędzy reklamacja'),
   radar('pit38', 'PIT-38', 'PIT-38', 'podatek rozliczenie roczne'),
   // The rule of the link on Pulpit (`settlementsShown`) is the palette's: no panel – no row.

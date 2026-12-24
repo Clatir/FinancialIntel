@@ -77,7 +77,7 @@ const THEME_NAME: Readonly<Record<ThemePref, string>> = { system: 'Tryb systemow
 export const PALETTE_THEMES: ReadonlyArray<{ id: string; label: string; words: string; theme: ThemePref }> = THEME_PREFS.map((theme) => ({
   id: `theme-${theme}`,
   label: THEME_NAME[theme],
-  words: `wygląd motyw kolory ${theme === 'system' ? 'jak w windows jasny ciemny' : theme === 'dark' ? 'noc' : 'dzień'}`,
+  words: `wygląd motyw kolory ${theme === 'system' ? 'jak w windows' : theme === 'dark' ? 'noc' : 'dzień'}`,
   theme
 }))
 

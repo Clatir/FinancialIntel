@@ -54,18 +54,21 @@ function named(ws: readonly string[], amount: number | null, texts: ReadonlyArra
 }
 
 /**
- * What is named so (O3): every word of the query in the label – first those where each begins a word („pit” – PIT-38 before
- * Pulpit) –, then those with the words they are found by as well; each in its order.
+ * What is named so (O3): every word of the query in the label – first the labels that begin with it, then those where each
+ * begins a word („pit” – PIT-38 before Pulpit), then the rest –, last those found by their `words`, where a word is begun
+ * by what is typed („ola” is no „dolar”). Each in its order.
  */
 export function byWords<T extends { label: string; words?: string }>(query: string, list: readonly T[]): T[] {
   const ws = words(query)
+  const begins = (text: string, w: string): boolean => text.startsWith(w) || text.split(/[^\p{L}\p{N}]+/u).some((part) => part.startsWith(w))
   const rank = (x: T): number => {
     const label = fold(x.label)
-    if (hasAll(label, ws)) return ws.every((w) => label.split(/[^\p{L}\p{N}]+/u).some((part) => part.startsWith(w)) || label.startsWith(w)) ? 0 : 1
-    return named(ws, null, [x.label, x.words]) ? 2 : 3
+    if (hasAll(label, ws)) return label.startsWith(ws.join(' ')) ? 0 : ws.every((w) => begins(label, w)) ? 1 : 2
+    const more = fold(x.words ?? '')
+    return ws.every((w) => label.includes(w) || begins(more, w)) ? 3 : 4
   }
   const ranks = list.map(rank)
-  return [0, 1, 2].flatMap((r) => list.filter((_, i) => ranks[i] === r))
+  return [0, 1, 2, 3].flatMap((r) => list.filter((_, i) => ranks[i] === r))
 }
 
 export function searchRecords(query: string, input: SearchInput): SearchHits {

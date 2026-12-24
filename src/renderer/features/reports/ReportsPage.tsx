@@ -610,7 +610,7 @@ function ExportPanel() {
             <SplitMenu
               label="Zapisz jako…"
               title="Wybierz miejsce i nazwę pliku – ten folder zostanie zapamiętany"
-              items={files.map((f) => ({ label: f.label, hint: f.hint ?? '', testId: `export-as-${f.key}`, run: () => f.run(true) }))}
+              items={files.map((f) => ({ label: f.key === 'xlsx' ? 'Excel – wszystko w jednym' : f.label, hint: f.hint ?? '', testId: `export-as-${f.key}`, run: () => f.run(true) }))}
               testId="export-as"
             />
             <button

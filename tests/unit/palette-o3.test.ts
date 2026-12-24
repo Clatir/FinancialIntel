@@ -74,6 +74,11 @@ describe('Ctrl+K znajduje to, co się wpisuje (O3)', () => {
     expect(find('wieczorne').slice(0, 1)).toEqual(['notify-evening'])
     expect(find('usuniete')[0]).toBe('place-deleted')
     // A word begun by what is typed before one that only holds it.
+    expect(find('historia')[0]).toBe('place-deleted')
+    expect(find('eksport')[0]).toBe('place-report-export')
+    expect(find('saldo')[0]).toBe('opening')
+    // A name of a member or a shop is not hidden under a piece of another word („dolar”).
+    expect(find('ola')).toEqual([])
     expect(byWords('pit', [{ label: 'Pulpit' }, { label: 'PIT-38' }]).map((x) => x.label)).toEqual(['PIT-38', 'Pulpit'])
   })
 

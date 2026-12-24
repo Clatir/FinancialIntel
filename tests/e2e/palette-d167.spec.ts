@@ -83,7 +83,7 @@ test('Ctrl+K: panele, listy i pola ekranów – przewinięte i podświetlone; pr
       ['podsumowanie dnia', 'Podsumowanie dnia', 'reports:Podsumowanie dnia'],
       ['raport tygodnia', 'Raport tygodnia', 'reports:Raport tygodnia'],
       ['krzywa', 'Krzywa majątku', 'intel:Krzywa majątku'],
-      ['bufor i fundusz', 'Bufor i fundusz – historia', 'intel:Bufor i fundusz – miesięcy'],
+      ['bufor i fundusz', 'Bufor i fundusz – 12 miesięcy', 'intel:Bufor i fundusz – miesięcy'],
       ['wydatki w czasie', 'Wydatki w czasie', 'intel:Wydatki w czasie'],
       ['kiedy wydajesz', 'Kiedy wydajesz najwięcej', 'intel:Kiedy wydajesz najwięcej'],
       ['plan a wykonanie', 'Plan a wykonanie', 'intel:Plan a wykonanie'],

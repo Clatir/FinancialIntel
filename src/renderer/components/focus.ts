@@ -70,10 +70,13 @@ export function useFocusPlace(): void {
   useEffect(() => {
     if (!asked) return
     const target = JSON.parse(asked) as PlaceTarget
+    const page = useUi.getState().route.page
     let cancelled = false
     let tries = 0
     const look = () => {
       if (cancelled) return
+      // Another screen opened meanwhile: nothing to look for there.
+      if (useUi.getState().route.page !== page) return useUi.setState({ focus: null })
       const panels = [...document.querySelectorAll<HTMLElement>('[data-panel]')]
       const shut = 'panel' in target ? panels.filter((p) => p.dataset.panel === target.panel) : panels
       const el = 'panel' in target ? shut.find((p) => !p.dataset.collapsed && !p.dataset.hidden) : document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(target.field)}"]`)
