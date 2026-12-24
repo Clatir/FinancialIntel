@@ -19,7 +19,8 @@ import { EnterHint } from '../../components/EnterHint'
 import { Meter } from '../../components/meters'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
-import { useClickGuard, useTapGuard, useTapOnce } from '../../lib/useTapGuard'
+import { useOneClick } from '../../lib/oneClick'
+import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
 import { useEnterSave } from '../../lib/enterSave'
 import { revealField } from '../../lib/reveal'
 import { Columns } from '../../components/layout'
@@ -105,7 +106,7 @@ export function CargoPage() {
   const compact = useContext(CompactContext)
   const once = useTapGuard()
   // A proposal added leaves its list, the next one comes under the pointer: a double click adds one.
-  const onceInRow = useClickGuard()
+  const onceInRow = useOneClick('cargo-proposals')
   const fleet = useFleet()
   const containers = useRecordList('containers')
   const transactions = useRecordList('transactions')

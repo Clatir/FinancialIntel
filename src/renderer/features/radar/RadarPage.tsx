@@ -26,7 +26,7 @@ import { Columns } from '../../components/layout'
 import { IconPlus } from '../../components/icons'
 import { useEnterSave } from '../../lib/enterSave'
 import { revealField } from '../../lib/reveal'
-import { useClickGuard } from '../../lib/useTapGuard'
+import { useOneClick } from '../../lib/oneClick'
 import { Badge, CompactContext, Empty, Field, LimitHint, NumberField, Panel, Segmented, Toggle, cx } from '../../components/ui'
 import { countLabel, monthLabel, plDate } from '../../lib/format'
 import { AccountSelect } from '../operations/pickers'
@@ -426,7 +426,7 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
   const [fromShields, setFromShields] = useState(false)
   // What is due now: the next installment's rest, else the whole open amount.
   const due = s.next?.amount ?? s.open
-  const twice = useClickGuard()
+  const twice = useOneClick(`loan:${s.loan.id}`)
   const pay = () => {
     if (!amount || amount <= 0) return toast('Podaj kwotę.', 'error')
     if (recordPayment(s, amount, date, { fromShields })) setPaying(false)
