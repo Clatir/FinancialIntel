@@ -187,7 +187,7 @@ kwota „na dziś” jest aktualna także bez komputera pod ręką – wydatek d
 - Przy wpisanej kwocie wybór sklepu z kafla zapisuje wpis od razu, chyba że aplikacja ma pytanie. Po zapisie „Popraw”
   i „Cofnij”.
 - Konto: ostatnie w tym sklepie, w nieznanym – ostatniego wpisu. Kategoria sama, według sklepu; wybór ręczny zostaje.
-  Godzina domyślnie teraz, w ciszy nocnej pusta.
+  Godzina domyślnie teraz; pusta w ciszy nocnej, przy wpisie z wieczornego przypomnienia i z „Dopisz”.
 - Podgląd kwoty „na dziś” po operacji, zanim zapiszesz.
 - Podział paragonu na kilka kategorii albo na część swoją i domowników (każda część z osobą); pierwsza część to reszta
   i liczy się sama.
@@ -198,7 +198,8 @@ kwota „na dziś” jest aktualna także bez komputera pod ręką – wydatek d
 - Skrót można zmienić, gdy koliduje z platformą tradingową.
 
 **Wieczorne dopisanie** – przypomnienie o ustalonej godzinie (domyślnie 21:00), tylko w dniu bez żadnego wydatku i bez
-pytania, na które trzeba odpowiedzieć.
+pytania, na które trzeba odpowiedzieć. Powiadomienie otwiera szybki wpis na dzień tego wieczoru, z pustą godziną;
+„Przypomnij za 30 min” jest u góry wpisu.
 
 **Import z mBanku (co 2–3 dni)**
 1. Wybór pliku CSV z historii rachunku.
@@ -422,7 +423,9 @@ budżetu i powiadomienia lokalne, od 1.24.0 także podział wpływów z folderu 
 komputerze zostają: start budżetu, import z mBanku, raporty, kopie zapasowe i pełna Synchronizacja.
 
 Wygląd 6a (D116): jasny i ciemny tryb według systemu (D114), duży tytuł ekranu, karty, pasek u góry z przyciskiem
-„+” (szybki wpis). Dolne zakładki: Pulpit, Operacje, Plan, Cele, Więcej (reszta ekranów, w tym Powiadomienia z licznikiem).
+„+” (szybki wpis). Szybki wpis otwiera też adres `financialintel://wpis` (ekran blokady, przycisk czynności, stuknięcie
+w tył telefonu), który niczego nie zapisuje. Pod „+” jest „Ze zrzutu ekranu”. W „Telefon” są instrukcje skrótu
+i odnawiania podpisu AltStore. Dolne zakładki: Pulpit, Operacje, Plan, Cele, Więcej (reszta ekranów, w tym Powiadomienia z licznikiem).
 Szczegóły: `docs/iphone.md`, decyzje D92, D108–D110, D112.
 
 ## Dane i synchronizacja
