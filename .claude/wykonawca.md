@@ -13,7 +13,7 @@ pełne testy, `/code-review`, git, dokumenty, PR, CI, wydanie.
 
 ## Rejestry decyzji (Grep po numerze, nie całość)
 - D (użytkownika): `docs/decyzje.md`. T (techniczne): `docs/decyzje-techniczne*.md` – nowe T w `docs/decyzje-techniczne.md`,
-  starsze w plikach zakresów (`-T1-T249`, `-T250-T399`, `-T400-T561`).
+  starsze w plikach zakresów (`-T1-T249`, `-T250-T399`, `-T400-T561`, `-T562-T990`).
 - Specyfikacja `docs/specyfikacja.md`: Grep, potem Read z `offset`/`limit`. Pliki > 30 KB nigdy w całości; Read bez
   `limit` na `docs/**/*.md` i `CHANGELOG.md` > 100 KB odrzuca hook `read-guard` (T563).
 - Reguły modułów: `.claude/rules/*.md` (ładują się same przy pracy na plikach modułu); popraw regułę, gdy zmieniasz
