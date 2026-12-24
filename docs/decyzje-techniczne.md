@@ -82,3 +82,43 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T1031** (O2) Pasek konfliktu z czystego `conflictNotice`, wybór przez `newestPair` / `newestOnShown`; „Cofnij” = `putVersions` starszej wersji, gdy wpis
   jest `asLeft`.
 - **T1032** (O2) Wiersze „Dziennika zmian” o identycznych kopiach w `localStorage` (`fi.sync.same:<folder>`, 31 dni, najwyżej 200).
+- **T1033** (W2) Kafel sklepu przy wpisanej kwocie zapisuje od razu, chyba że `question()` ma o co zapytać (cisza nocna odmawia w `save`); Alt+1…5 tylko
+  uzupełnia.
+- **T1034** (W2) `completeName` (dopisanie nazwy na szaro) od 3 liter, tylko po pojedynczym `insertText` na końcu pola; nazwa z historii wpisana w całości
+  zapisuje się pisownią historii.
+- **T1035** (P5) Wpisy szybkiego wpisu pamięta `savedEntries` (do zamknięcia aplikacji, nic w folderze); „Popraw” i „Cofnij” działają tylko, gdy rekord jest
+  jak po zapisie. Zmiana ruszająca saldo potwierdzone po zapisie – odmowa, też przy cofnięciu poprawki.
+- **T1036** (P5) Poprawka to ten sam rekord (`QuickDraft.editOf`), dane okna liczone bez niego (`fleetWithout`), szkic sprzed poprawki czeka i wraca.
+- **T1037** (W2) Wysokość okna z formularza (`fi:quickFit`): w obrębie jednego układu tylko rośnie, nigdy przy wciśniętym przycisku.
+- **T1038** Wszystko poza zapisem idzie jednym kanałem `quickAct` (`edit`, `undo`, `keep`, `full`) z odpowiedzią `QuickResult.act`; „Więcej pól” w `localStorage`
+  `fi.quick.more`.
+- **T1039** (D6) „Nowa operacja” ma jedno wejście `newEntry()`: szybki wpis nad ekranem, w Operacjach edytor.
+- **T1040** (W4) „Do uzupełnienia” to widok jednego obiektu filtra (`operations/queue.ts`): pamięta w oknie pokazane operacje i podpowiedzi policzone raz.
+  Załatwione zostają na liście, a liczby, eksport i „zaznacz wszystkie” biorą tylko czekające; zastępuje tu przechodzenie UX-15.
+- **T1042** (P5) Jedna operacja: `removeOperation` i `changeOne` zapisują od razu, z „Cofnij”; pytają tylko o potwierdzone saldo (`GuardAsk.deletes`).
+  `closedNow` / `useEchoGuard` pomijają drugi klik po zamknięciu edytora.
+- **T1043** Pasek zaznaczonych (`BulkBar`) jest częścią karty listy: jeden rząd i panel „Zmień inne…”; wybór w panelu przeżywa podgląd. Obszar listy min.
+  260 px (było 200).
+- **T1044** (O4) „wcześniej” = od startu budżetu do dnia przed wybranym miesiącem. „Pokaż tylko” zdejmuje inne filtry, okres zostaje; kategoria to główna
+  z podkategoriami, sklep to marka.
+- **T1045** Jeden strażnik kliknięć `useOneClick(grupa)`: komputer – tylko pierwszy klik dwukliku; telefon – 900 ms na grupę.
+- **T1047** (W3) Krótka lista importu to czysty model `todoOf` (`import/todo.ts`): opłaty → wątpliwe pary → sklepy według pierwszego dnia → pary połączone
+  przez aplikację; ekran tylko zmienia `choices`, zapis dopiero przy „Importuj”.
+- **T1048** (W3) Pełny podgląd otwiera jeden powód z `fullReason()` (`deleted`, `account`, `again`, `skipped`, `first`, `big` ≥ 150 operacji); nowy powód
+  w trakcie otwiera szczegóły, żaden ich nie zamyka.
+- **T1049** (A4) Pytanie o odbiorcę opłaty (`payeeAsks`, `import/feePayee.ts`): dokładna kwota, okno niezapłaconego terminu, wiersz nieprzypisany do niczego;
+  każda opłata i każdy odbiorca najwyżej w jednym pytaniu.
+- **T1050** (A4) „Nie” to klucz `feePayee:<opłata>:<odbiorca>` w istniejącym `settings.import.notDuplicates`.
+- **T1051** (A4) Paczka importu ma addytywne `feePayees` (przed / po) i `feeRefusals`; cofnięcie zmienia odbiorcę tylko, gdy jest taki, jak zostawił go
+  import. Starsza wersja pomija te pola.
+- **T1052** `BriefingItem.note` – druga linia pod tekstem sprawy (plik i folder nowego pliku z banku).
+- **T1063** (O3) Wiersze Ctrl+K poza komendami: `palette/places.ts` (panele, listy, zakładki) i `settingsItems.ts` (`panel` albo `field`); prowadzi `focusPlace`
+  i jeden `useFocusPlace` w oknie, rozwinięcie panelu bez zapisu układu.
+- **T1064** (O3) Kolejność wyników `byWords` (`shared/search.ts`): początek nazwy, początek słowa, środek słowa, słowa pomocnicze.
+- **T1065** (O3) `palette/toggles.ts`: z palety przełączane są tylko prefs komputera, dopasowane do bieżącego tekstu; „Cofnij” tylko, gdy wartość jest jak
+  po przełączeniu.
+- **T1066** (O4) `main/export/saveExport.ts`: nazwa zajmowana plikiem `wx`, potem zapis atomowy w istniejącym folderze (nigdy nie tworzony od nowa); błąd
+  folderu → okno, błąd treści → błąd. `exportDir` w config.json; nigdy folder danych FI ani ICTTJ.
+- **T1067** (O4) `openSaved` otwiera wyłącznie pliki zapisane eksportem od startu aplikacji.
+- **T1068** (O4) `historyRecentDeleted(limit)`: kolejność z nazw plików historii, czytane tylko najnowsze; nieczytelna pominięta, ale policzona. Import nadal
+  używa ścisłego `historyDeleted`.
