@@ -19,6 +19,8 @@ const SEP = ' · '
  * „Ostatnie” – the categories of the newest operations – above the whole tree; „bez kategorii” is its first choice.
  * Arrows move, Enter takes the highlighted one (nothing else – the window it stands in does not save by that Enter),
  * Esc closes the list (and only it), leaving the field takes nothing. `value` is also in `data-value` (empty = none).
+ * Enter with the list closed opens it – with `enterOpens` false (the quick entry) it is the window's: it saves, and the
+ * list opens with an arrow, typing or a click.
  */
 export function CategoryCombobox({
   choices,
@@ -26,6 +28,7 @@ export function CategoryCombobox({
   value,
   onChange,
   emptyLabel = '— bez kategorii —',
+  enterOpens = true,
   className,
   ...rest
 }: {
@@ -36,6 +39,7 @@ export function CategoryCombobox({
   value: string | null
   onChange: (id: string | null) => void
   emptyLabel?: string
+  enterOpens?: boolean
   className?: string
   'aria-label'?: string
   'data-testid'?: string
@@ -119,7 +123,7 @@ export function CategoryCombobox({
             e.preventDefault()
             if (!open) openList()
             else setActive((i) => Math.max(0, Math.min(entries.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
-          } else if (e.key === 'Enter' && !e.shiftKey) {
+          } else if (e.key === 'Enter' && !e.shiftKey && (open || enterOpens)) {
             // The Enter of a list is its own: it takes the highlighted choice (or opens the list) and saves nothing.
             e.preventDefault()
             e.stopPropagation()

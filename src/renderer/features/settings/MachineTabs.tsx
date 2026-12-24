@@ -199,7 +199,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
       <Field label="Limit stałych kosztów (% pensji)" labelWidth={labelWidth} hint="Stałe koszty ponad ten udział w pensji – ostrzeżenie.">
         <NumberField className="w-[80px]" value={orders.cargoLimitPct} decimals={0} step={5} commitOnBlur isValid={(v) => v != null && v >= 1 && v <= 100} onChange={(v) => v != null && setOrders({ cargoLimitPct: v })} aria-label="Limit stałych kosztów" data-testid="orders-cargo" />
       </Field>
-      <Field label="Cisza nocna" labelWidth={labelWidth} hint="Zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu; w tym oknie nie ma też powiadomień.">
+      <Field label="Cisza nocna" labelWidth={labelWidth} hint="Zakup z wpisaną godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu; w tym oknie nie ma też powiadomień.">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <TimeField className="w-[70px]" value={orders.quietHours.from} onChange={(from) => from && setOrders({ quietHours: { ...orders.quietHours, from } })} aria-label="Cisza od" />
@@ -214,7 +214,7 @@ export function OrdersFields({ labelWidth }: { labelWidth: number }) {
           )}
         </div>
       </Field>
-      <Field label="„Plan czy impuls?” od kwoty" labelWidth={labelWidth} hint="Od tej kwoty zakup pyta: plan czy impuls; 0 albo puste – bez pytania.">
+      <Field label="„Plan czy impuls?” od kwoty" labelWidth={labelWidth} hint="Od tej kwoty pyta zakup nietypowy: w nowym sklepie albo wyraźnie droższy niż zwykle w tym sklepie. 0 albo puste – bez pytania.">
         <AmountField className="w-[120px]" value={orders.impulseThreshold} onChange={(v) => setOrders({ impulseThreshold: v ?? 0 })} aria-label="Próg dziennika" />
       </Field>
       <EnvelopeAlertField labelWidth={labelWidth} />

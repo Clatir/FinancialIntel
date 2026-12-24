@@ -271,7 +271,7 @@ export interface LogMonth {
   month: string
   plan: { count: number; amount: number }
   impulse: { count: number; amount: number }
-  /** Purchases from the threshold without a mark (imported). */
+  /** The purchases the log asks about (`asksImpulse`) without a mark. */
   unmarked: number
 }
 
@@ -279,9 +279,9 @@ export interface LogMonth {
  * „Plan czy impuls” month by month (spec): how many impulses, for how much – my own part of each purchase (R-17, D99 pkt 9
  * – T439: as „sfinansowane przez domowników” is apart; a household member's purchase is no impulse of mine, as in the
  * game). The month in progress up to `today` (AP-36, T421 – `upToDay`, as the notes beside it and „Wydatki w czasie”): a
- * purchase dated later is not bought yet (przegląd poprawności RAP-3).
+ * purchase dated later is not bought yet (przegląd poprawności RAP-3). `unusual` – as the list's „?” (`unusualIn`).
  */
-export function logAccuracy(transactions: readonly Transaction[], orders: Pick<Orders, 'impulseThreshold'>, months: readonly string[], today: string): LogMonth[] {
+export function logAccuracy(transactions: readonly Transaction[], orders: Pick<Orders, 'impulseThreshold'>, months: readonly string[], today: string, unusual: (t: Transaction) => boolean): LogMonth[] {
   const done = upToDay(transactions, today)
   return months.map((month) => {
     const out: LogMonth = { month, plan: { count: 0, amount: 0 }, impulse: { count: 0, amount: 0 }, unmarked: 0 }
@@ -296,7 +296,7 @@ export function logAccuracy(transactions: readonly Transaction[], orders: Pick<O
         if (!own) continue
         out.impulse.count++
         out.impulse.amount += own
-      } else if (asksImpulse(t, orders)) out.unmarked++
+      } else if (asksImpulse(t, orders, unusual)) out.unmarked++
     }
     return out
   })

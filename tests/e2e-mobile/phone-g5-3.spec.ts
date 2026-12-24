@@ -131,13 +131,24 @@ test.describe('375×667', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
-  test('X-2: cisza nocna – odmowa w całości, pole „Plan czy impuls” i potwierdzenie przewinięte do widoku', async ({ page }) => {
+  test('X-2: cisza nocna – wpis bez godziny zapisuje się bez pytania; godzina wpisana ręcznie: odmowa w całości, pole notatki i potwierdzenie przewinięte do widoku', async ({ page }) => {
     await connect(page, '01:00')
     await page.getByTestId('phone-nav-quick').click()
     const sheet = page.getByTestId('phone-quick-sheet')
     await expect(sheet).toHaveAttribute('data-open', '1')
+    // D167 P1: a purchase of the day written at night.
+    await expect(sheet.getByTestId('quick-time')).toHaveValue('')
+    await sheet.getByTestId('quick-amount').fill('11,20')
+    await sheet.getByTestId('quick-counterparty').fill('Piekarnia')
+    await sheet.getByTestId('quick-save').click()
+    await expect(sheet).not.toHaveAttribute('data-open', '1')
+    await expect.poll(() => driveTransactions().filter((t) => t.counterparty === 'Piekarnia').map((t) => [t.time, t.logNote]), { timeout: 20_000 }).toEqual([[null, '']])
+
+    await page.getByTestId('phone-nav-quick').click()
+    await expect(sheet).toHaveAttribute('data-open', '1')
     await sheet.getByTestId('quick-amount').fill('23,40')
     await sheet.getByTestId('quick-counterparty').fill('Żabka')
+    await sheet.getByTestId('quick-time').fill('00:50')
     await sheet.getByTestId('quick-save').click()
     const message = sheet.getByTestId('quick-message')
     await expect(message).toHaveAttribute('data-kind', 'refusal')

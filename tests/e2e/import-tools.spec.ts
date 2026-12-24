@@ -215,14 +215,18 @@ test('Oficer zna sieć i historię marki w edytorze; audyt reguł: niespójna op
     await importDone(page, userData)
     await expect.poll(async () => (await records(dataDir, 'transactions')).length, MASS).toBe(269)
 
-    // F8: „Dino” typed by hand, no category – the officer knows the chain from the bank's „DINO TESTOWO 4”.
+    // F8: „Dino” typed by hand – the chain is known from the bank's „DINO TESTOWO 4”: its category comes by itself (D167
+    // D1); taken off by hand, it is a click away.
     await page.keyboard.press('Control+2')
     await page.keyboard.press('Control+n')
     await page.getByTestId('operation-amount').fill('35')
     await page.getByTestId('operation-amount').press('Enter')
     await page.getByTestId('operation-counterparty').fill('Dino')
     await page.getByTestId('operation-counterparty').press('Enter')
-    await expect(page.getByTestId('operation-officer')).toContainText('oficer: Jedzenie · zakupy spożywcze')
+    await expect(page.getByTestId('operation-category')).toHaveAttribute('data-value', '01KDEFCAT00000000000000101')
+    await expect(page.getByTestId('operation-category-source')).toHaveText('jak ostatnio')
+    await pickCategory(page, 'operation-category', null)
+    await expect(page.getByTestId('operation-officer')).toHaveText('podpowiedź: Jedzenie · zakupy spożywcze')
     await page.getByTestId('operation-officer').click()
     await expect(page.getByTestId('operation-category')).toHaveAttribute('data-value', '01KDEFCAT00000000000000101')
 

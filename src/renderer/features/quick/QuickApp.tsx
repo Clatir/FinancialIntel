@@ -1,10 +1,14 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { QuickData, QuickResult, QuickTemplate } from '@shared/api'
 import { addDays, inClockWindow, warsawNow } from '@shared/calc/dates'
 import { energyAfter } from '@shared/calc/fleet'
 import { impulseAmount } from '@shared/calc/operations'
 import { dm } from '@shared/calc/briefing'
-import { hintChanges, manualRuleHint, OFFICER_SOURCE_LABEL, officerHint, ruleHintText, type OfficerSource, type RuleHint } from '@shared/import/officer'
+import { followShop, isUnusual, NO_HINT, noFill, SHOP_SOURCE_LABEL, shopHint, shopKey, type ShopFill, type ShopHint } from '@shared/calc/shops'
+import { hintChanges, manualRuleHint, ruleHintText, type RuleHint } from '@shared/import/officer'
+import { fold } from '@shared/fold'
+import { deepEqual } from '@shared/merge'
 import { newId } from '@shared/ids'
 import { HOUSE_MEMBER_ID, type Share } from '@shared/schema'
 import { shareAmounts, shareComplete, startShare } from '@shared/calc/share'
@@ -12,7 +16,7 @@ import { ShareEditor } from '../household/ShareEditor'
 import { financeLabel } from '../household/financeWords'
 import { TagsField } from '../../components/TagsField'
 import { hashTags, tagKey, withoutHashTags, withTags } from '@shared/calc/tags'
-import { quickPartLines, quickShareAs, quickSurplusInput, restToChoose, senderOwn } from '@shared/calc/quick'
+import { quickPartLines, quickShareAs, quickSurplusInput, restToChoose, senderOwn, withRest } from '@shared/calc/quick'
 import { debtShares, evenShares, surplusView, type SurplusAs, type SurplusShare, type SurplusView } from '@shared/calc/household'
 import { AMOUNT_MASK, AmountField, DateField, plnText, setAmountsHidden, TimeField } from '../../components/fields'
 import { CompactContext, LimitHint, Segmented, cx } from '../../components/ui'
@@ -22,12 +26,14 @@ import { api } from '../../lib/api'
 import type { QuickDraft } from '../../store/quickHost'
 import { useUi } from '../../store/ui'
 import { fieldWords } from './fieldWords'
+import { NIGHT_REFUSAL, NIGHT_WHY, nightConfirm } from './nightWords'
 import { quickHidden } from './sheet'
 import { ForeignField } from '../operations/ForeignField'
 import { CategoryCombobox } from '../operations/CategoryCombobox'
 import { SplitMenu } from '../operations/SplitMenu'
 import { CounterpartyField } from '../operations/CounterpartyField'
-import type { CategoryChoice } from '../operations/pick'
+import { RestMark } from '../operations/RestMark'
+import { suggestCounterparties, type CategoryChoice } from '../operations/pick'
 import { currencyRefusal, DEFAULT_CURRENCY } from '@shared/foreign'
 
 type Kind = QuickDraft['kind']
@@ -39,13 +45,24 @@ interface Line {
   memberId: string | null
   /** Their gift (D83): nobody owes it. */
   gift?: boolean
+  /** Takes what the others leave of the receipt (D2 – `withRest`), until its amount is typed. */
+  rest?: boolean
+  /** Its category is the draft's – the shop's guess it was split from (D1), until one is chosen. */
+  guess?: boolean
 }
 
-/** A fresh draft: today and now – or the opening's day without an hour (`QuickData.draftDay`, D142 – as „wczoraj”). */
+/** In the quiet hours („23:00”–„05:00”)? */
+const inNight = (time: string | null | undefined, data: Pick<QuickData, 'quietHours'> | null): boolean => !!time && !!data && inClockWindow(time, data.quietHours.from, data.quietHours.to)
+
+/**
+ * A fresh draft: today and now – or the opening's day without an hour (`QuickData.draftDay`, D142 – as „wczoraj”). In the
+ * quiet hours without an hour too (D167 P1): a purchase of the day written at night is no purchase at night – only an hour
+ * typed is asked about.
+ */
 export const blank = (data: QuickData | null): QuickDraft => {
   const now = warsawNow()
   const day = data?.draftDay ?? null
-  const [date, time] = day ? [day, null] : [now.date, now.time]
+  const [date, time] = day ? [day, null] : [now.date, inNight(now.time, data) ? null : now.time]
   return { id: newId(), kind: 'expense', amount: 0, categoryId: null, accountId: data?.accountId ?? '', date, time, counterparty: '', note: '', impulse: null, logNote: '', household: false, memberId: null, advance: false, gift: false, splits: [] }
 }
 
@@ -56,22 +73,64 @@ export const blank = (data: QuickData | null): QuickDraft => {
 export const keptDay = (prev: QuickData | null, fresh: QuickData | null): QuickData | null =>
   fresh && prev?.draftDay && fresh.draftDay === undefined ? { ...fresh, draftDay: prev.draftDay } : fresh
 
+/** The window's draft: what is sent (`QuickDraft`) and who filled its category and account – the shop or the user (D1). */
+type Draft = QuickDraft & { fill: ShopFill }
+
+const freshDraft = (data: QuickData | null, accountId?: string): Draft => {
+  const d = blank(data)
+  const account = accountId || d.accountId
+  return { ...d, accountId: account, fill: noFill(account) }
+}
+
+/** The shop of a draft: its name without the „#słowo” (F17). */
+const shopOf = (d: Pick<QuickDraft, 'counterparty'>, data: Pick<QuickData, 'aliases'>): string => shopKey(withoutHashTags(d.counterparty), data.aliases)
+
+/** What the shop of a purchase gives it (D1): the category (a rule „także dla wpisów ręcznych”, the last one there…), the account. */
+const hintOf = (d: Draft, data: QuickData): ShopHint =>
+  d.kind === 'income'
+    ? NO_HINT
+    : shopHint(
+        {
+          counterparty: withoutHashTags(d.counterparty),
+          title: withoutHashTags(d.note),
+          amount: d.amount,
+          accountId: d.fill.account === 'hand' ? d.accountId : d.fill.baseAccount,
+          accountByHand: d.fill.account === 'hand'
+        },
+        { lastByBrand: data.lastByBrand, accounts: data.shopAccounts ?? {}, rules: data.rules, aliases: data.aliases, members: data.members, usable: (id) => data.categories.some((c) => c.id === id) }
+      )
+
+/** The draft with its category and account following the shop, whatever changed in it (D1 – `followShop`). */
+const followed = (d: Draft, data: QuickData | null): Draft => (data ? { ...d, ...followShop(d, d.fill, hintOf(d, data), shopOf(d, data)) } : d)
+
 /** A draft closed unsaved (Esc, the tray, the shortcut) waits this long for the next opening (F7). */
 export const KEEP_DRAFT_MS = 30 * 60 * 1000
+
+/** The draft with accounts of the lists as they are now: one gone (closed, another folder) – the one the lists start on. */
+function withAccounts(d: Draft, data: QuickData): Draft {
+  const has = (id: string) => data.accounts.some((a) => a.id === id)
+  if (has(d.accountId) && has(d.fill.baseAccount)) return d
+  const baseAccount = has(d.fill.baseAccount) ? d.fill.baseAccount : data.accountId
+  return has(d.accountId) ? { ...d, fill: { ...d.fill, baseAccount } } : { ...d, accountId: baseAccount, fill: { ...d.fill, account: null, baseAccount } }
+}
 
 /** Something typed that would be lost by a fresh form. */
 const typedIn = (d: QuickDraft, lines: readonly Line[], share: Share | null) =>
   d.amount > 0 || !!d.counterparty.trim() || !!d.note.trim() || !!d.logNote.trim() || lines.length > 0 || share != null || !!d.tags?.length || !!d.foreign?.amount
 
-/** A template's or the last operation's fields over a fresh draft (F7): today, now, an account still in use. */
-function fromTemplate(t: QuickTemplate, data: QuickData, base: QuickDraft): QuickDraft {
+/**
+ * A template's or the last operation's fields over a fresh draft (F7): today, now, an account still in use. Its category
+ * and account stay until another shop is typed (`ShopFill.given`); one gone meanwhile – the shop's.
+ */
+function fromTemplate(t: QuickTemplate, data: QuickData, base: Draft): Draft {
+  const filled = followed({ ...base, kind: t.kind, amount: t.amount, counterparty: t.counterparty }, data)
+  const category = t.kind !== 'income' && !!t.categoryId && data.categories.some((c) => c.id === t.categoryId)
+  const account = data.accounts.some((a) => a.id === t.accountId)
   return {
-    ...base,
-    kind: t.kind,
-    amount: t.amount,
-    counterparty: t.counterparty,
-    categoryId: t.kind === 'income' ? null : t.categoryId,
-    accountId: data.accounts.some((a) => a.id === t.accountId) ? t.accountId : base.accountId,
+    ...filled,
+    ...(category ? { categoryId: t.categoryId } : {}),
+    ...(account ? { accountId: t.accountId } : {}),
+    fill: { ...filled.fill, ...(category ? { category: 'history' as const } : {}), ...(account ? { account: 'history' as const } : {}), given: shopOf(t, data) },
     // Whose money it was (D80): a member's purchase or gift, a member's income – the member still on the list.
     memberId: t.kind === 'refundable' ? (t.memberId ?? data.members[0]?.id ?? null) : t.kind === 'income' && data.members.some((m) => m.id === t.memberId) ? t.memberId : null,
     household: t.kind === 'income' && data.members.some((m) => m.id === t.memberId),
@@ -134,8 +193,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function QuickApp() {
   const compact = useContext(CompactContext)
   const [data, setData] = useState<QuickData | null>(null)
-  const [d, setD] = useState<QuickDraft>(() => blank(null))
+  const dataRef = useRef(data)
+  dataRef.current = data
+  const [d, setD] = useState<Draft>(() => freshDraft(null))
   const [lines, setLines] = useState<Line[]>([])
+  // The amount being typed in a receipt's part: the rest follows it at once (D2), the part takes it when left.
+  const [typing, setTyping] = useState<{ i: number; amount: number } | null>(null)
+  const linesRef = useRef<HTMLDivElement>(null)
   // A purchase financed by several people (D83, „Wspólnie”).
   const [share, setShare] = useState<Share | null>(null)
   // Others' money in a member's transfer (D81, „w tym za …”), by member.
@@ -170,15 +234,16 @@ export function QuickApp() {
   // What the fields said about values they took changed during the action that saves (an Enter, a click): said again with
   // its answer (T400, T413, T417 – never silently). A new key or click starts afresh: a word said before was in the footer.
   const [words] = useState(fieldWords)
-  const [officer, setOfficer] = useState<{ categoryId: string; source: OfficerSource } | null>(null)
   const amountRef = useRef<HTMLInputElement>(null)
+  // The field typed in: „Plan czy impuls?” waits until the shop is named (P3).
+  const [at, setAt] = useState<'amount' | 'name' | null>(null)
   const [opened, setOpened] = useState(0)
   // „Zapisz i następny” (F7, Ctrl+Enter): the window stays, the series counts.
   const [series, setSeries] = useState(0)
   const next = useRef(false)
   // The draft as typed and when it was last touched: closed unsaved, it waits for the next opening (F7).
-  const kept = useRef({ d, lines, share, shares, shareAs, at: 0 })
-  kept.current = { d, lines, share, shares, shareAs, at: kept.current.at }
+  const kept = useRef({ d, lines, share, shares, shareAs, loan, nightOk, at: 0 })
+  kept.current = { d, lines, share, shares, shareAs, loan, nightOk, at: kept.current.at }
   useEffect(() => {
     kept.current.at = Date.now()
   }, [d, lines, share, shares, shareAs])
@@ -191,6 +256,8 @@ export function QuickApp() {
     return () => document.removeEventListener('visibilitychange', onHidden)
   }, [])
   const [restored, setRestored] = useState(false)
+  // The draft as the last opening left it: another shop typed in it is another purchase (`nameLeft`).
+  const left = useRef<typeof kept.current | null>(null)
   useEffect(() => {
     if (opened) amountRef.current?.focus()
   }, [opened])
@@ -226,15 +293,16 @@ export function QuickApp() {
       // Closed unsaved within the last 30 minutes: it is still here (F7) – „Wyczyść” starts afresh.
       const keep = typedIn(k.d, k.lines, k.share) && Date.now() - k.at <= KEEP_DRAFT_MS
       if (!keep) {
-        setD(blank(fresh))
+        setD(freshDraft(fresh))
         setLines([])
         setShare(null)
         setShares({})
         setShareAs({})
         setLoan(null)
         setNightOk(false)
-        setOfficer(null)
-      } else if (fresh && !fresh.accounts.some((a) => a.id === k.d.accountId)) setD((x) => ({ ...x, accountId: fresh.accountId }))
+      } else if (fresh) setD((x) => withAccounts(x, fresh))
+      left.current = keep ? { ...k } : null
+      setTyping(null)
       setRestored(keep)
       setMsg(null)
       words.reset()
@@ -249,16 +317,17 @@ export function QuickApp() {
       const said = words.answer()
       setMsg({ ok: r.ok && !r.pending, text: [r.message, ...said].join(' ') })
       setRestored(false)
+      left.current = null
       if (r.ok && next.current) {
         // „Zapisz i następny” (F7): a fresh draft of the same account, day, kind and tags (a trip's receipts – F17), the
         // currency open with no amount (AP-48); the energy as it is now.
         next.current = false
         if (r.data) setData((x) => keptDay(x, r.data!))
         setD((x) => ({
-          ...blank(null),
-          accountId: x.accountId,
+          ...freshDraft(null, x.accountId),
           date: x.date,
-          time: x.time,
+          // An hour of the quiet hours was this purchase's (P1): the next one says its own, or none.
+          time: inNight(x.time, dataRef.current) ? null : x.time,
           kind: x.kind === 'income' ? 'income' : 'expense',
           ...(x.tags?.length ? { tags: x.tags } : {}),
           ...(x.foreign ? { foreign: { amount: 0, currency: x.foreign.currency } } : {})
@@ -269,7 +338,6 @@ export function QuickApp() {
         setShareAs({})
         setLoan(null)
         setNightOk(false)
-        setOfficer(null)
         kept.current.at = 0
         setSeries((n) => n + 1)
         sending.current = false
@@ -280,12 +348,13 @@ export function QuickApp() {
       next.current = false
       if (r.ok) {
         // Saved: a fresh draft (a new id) right away, the window stays locked until it opens again.
-        setD((x) => ({ ...blank(null), accountId: x.accountId }))
+        setD((x) => freshDraft(dataRef.current, x.accountId))
         setLines([])
         setShare(null)
         setShares({})
         setShareAs({})
         setLoan(null)
+        setNightOk(false)
         // One countdown: a second answer to the same draft (B51) must not leave an earlier one to hide the window
         // opened again meanwhile.
         if (closing.current) clearTimeout(closing.current)
@@ -314,9 +383,9 @@ export function QuickApp() {
       const account = !!k.d.accountId && !fresh.accounts.some((a) => a.id === k.d.accountId)
       const category = !has(k.d.categoryId) || k.lines.some((l) => !has(l.categoryId))
       const people = !member(k.d.memberId) || k.lines.some((l) => !member(l.memberId)) || !!k.share?.lines.some((l) => !member(l.memberId))
-      if (account) setD((x) => ({ ...x, accountId: fresh.accountId }))
+      setD((x) => withAccounts(x, fresh))
       if (category) {
-        setD((x) => (has(x.categoryId) ? x : { ...x, categoryId: null }))
+        setD((x) => (has(x.categoryId) ? x : { ...x, categoryId: null, fill: { ...x.fill, category: null } }))
         setLines((ls) => ls.map((l) => (has(l.categoryId) ? l : { ...l, categoryId: null })))
       }
       if (people) {
@@ -348,22 +417,44 @@ export function QuickApp() {
     }
   }, [])
 
-  const set = (p: Partial<QuickDraft>) => setD((x) => ({ ...x, ...p }))
+  // Whatever changes, the category and the account follow the shop (D1); `by` – the one the user chooses, theirs from now on.
+  const set = (p: Partial<Draft>, by?: 'category' | 'account') => setD((x) => followed({ ...x, ...p, ...(by ? { fill: { ...x.fill, [by]: 'hand' } } : {}) }, data))
+  // The shop's category not taken by the draft – another one was chosen: still a click away.
+  const hint = data ? hintOf(d, data) : NO_HINT
   const cats = useMemo(() => new Map((data?.categories ?? []).map((c) => [c.id, c])), [data])
   // The history's names for the counterparty field (Z7): the most used first, as the officer reads them.
   const counterpartyNames = useMemo(() => (data?.counterparties ?? []).map((name) => ({ name })), [data?.counterparties])
-  const night = d.kind !== 'income' && !!d.time && !!data && inClockWindow(d.time, data.quietHours.from, data.quietHours.to)
+  const night = d.kind !== 'income' && inNight(d.time, data)
+  // A receipt's parts as shown and saved: the first one takes the rest (D2) – also of an amount being typed in another part
+  // –, a part split from the shop's guess has its category (D1).
+  const partsNow = useMemo((): readonly Line[] => {
+    const now = lines.map((l, i) => ({ ...l, ...(typing?.i === i ? { amount: typing.amount, rest: false } : {}), ...(l.guess ? { categoryId: d.categoryId } : {}) }))
+    return withRest(now, d.amount)
+  }, [lines, typing, d.amount, d.categoryId])
   // The lines of the draft as saved: a shared purchase's people, a split receipt's parts, or the purchase itself.
   const parts = useMemo((): Line[] => {
     if (d.kind === 'income') return []
     return share
       ? shareAmounts(d.amount, share).map((amount, i) => ({ amount, categoryId: d.categoryId, refundable: share.lines[i]!.memberId != null, memberId: share.lines[i]!.memberId, gift: share.lines[i]!.gift }))
-      : lines.length > 1
-        ? lines
+      : partsNow.length > 1
+        ? [...partsNow]
         : [{ amount: d.amount, categoryId: d.categoryId, refundable: d.kind === 'refundable', memberId: d.kind === 'refundable' ? d.memberId : null, gift: d.kind === 'refundable' && !!d.gift }]
-  }, [d, lines, share])
-  // „Plan czy impuls?” of my own part only (AP-19): never a household member's purchase, never an ATM withdrawal.
-  const asks = d.kind !== 'income' && !!data && data.impulseThreshold > 0 && impulseAmount(parts.map((p) => ({ ...p, amount: -p.amount }))) >= data.impulseThreshold
+  }, [d, partsNow, share])
+  // From the threshold „plan / impuls” may be marked (Alt+P / Alt+I) – of my own part only (AP-19): never a household
+  // member's purchase, never an ATM withdrawal. Asked about an unusual purchase alone (P3 – `asksImpulse`): a shop not known
+  // yet, an amount well above the usual there. While the shop is being named it is not known which – no question comes and
+  // goes under the typing.
+  const marks = d.kind !== 'income' && !!data && data.impulseThreshold > 0 && impulseAmount(parts.map((p) => ({ ...p, amount: -p.amount }))) >= data.impulseThreshold
+  const asks = useMemo(() => {
+    if (!marks || !data) return false
+    if (d.impulse) return true
+    const name = withoutHashTags(d.counterparty).trim()
+    const shop = shopKey(name, data.aliases)
+    const known = !!shop && Object.hasOwn(data.shopAccounts ?? {}, shop)
+    if (at === 'amount' && !name) return false
+    if (at === 'name' && !known && (!name || suggestCounterparties(counterpartyNames, name).length > 0)) return false
+    return isUnusual(d.amount, shop && Object.hasOwn(data.usual ?? {}, shop) ? data.usual![shop]! : null)
+  }, [marks, data, d.impulse, d.counterparty, d.amount, at, counterpartyNames])
   // The part repaying a loan (D100): its loan of the list and its amount (`quickLoanPart`).
   const loanNow = useMemo(
     () => quickLoanPart(loan, data, { kind: d.kind, household: d.household, memberId: d.memberId, amount: d.amount }, shares),
@@ -558,7 +649,7 @@ export function QuickApp() {
     // AP-48: a code the field did not take never reaches here – a draft of another version might.
     const currency = d.foreign?.amount ? currencyRefusal(d.foreign.currency) : null
     if (currency) return refuse(currency)
-    if (d.kind !== 'income' && lines.length > 1 && lines.reduce((a, l) => a + l.amount, 0) !== d.amount) return refuse('Części paragonu nie sumują się do kwoty.')
+    if (d.kind !== 'income' && lines.length > 1 && partsNow.reduce((a, l) => a + l.amount, 0) !== d.amount) return refuse('Części paragonu nie sumują się do kwoty.')
     if (d.kind === 'refundable' && lines.length <= 1 && !share && !d.memberId) return refuse('Wybierz domownika, który finansuje zakup.')
     // A member „pytaj” (D80 b, AP-19): the rest beyond what they owe is chosen – never saved as income unasked.
     if (askRest > 0) return refuse(`Wybierz, czym jest reszta ${money(askRest)} ponad to, co ${payer!.name} ma oddać: przychód czy zaliczka.`)
@@ -570,7 +661,7 @@ export function QuickApp() {
     }
     if (share && !shareComplete(share, d.amount)) return refuse(share.mode === 'percent' ? 'Procenty osób muszą dać razem 100 %.' : 'Kwoty innych osób przekraczają całość.')
     if (night && (!nightOk || !d.logNote.trim())) {
-      refuse('Cisza nocna: potwierdź zakup i wpisz krótko, dlaczego teraz.')
+      refuse(NIGHT_REFUSAL)
       if (compact) setReveal({ note: !d.logNote.trim() })
       return
     }
@@ -585,10 +676,12 @@ export function QuickApp() {
     setBusy(true)
     setMsg(null)
     const loanPart = loanNow ? { loanId: loanNow.loan.id, amount: loanNow.amount } : null
-    // „Plan czy impuls” only where the log asks – of my own part (AP-19); Alt+P / Alt+I may be pressed before the amount
-    // is known (AP-20).
-    void api.quickAdd({ ...d, impulse: asks ? d.impulse : null, folder: data.folder ?? null, splits: d.kind !== 'income' && !share && lines.length > 1 ? lines : [], share: d.kind !== 'income' ? share : null, shares: parts, loanPart } satisfies QuickDraft)
-  }, [busy, data, d, lines, share, night, nightOk, shares, shareAs, through, askRest, payer, money, asks, loan, loanNow, compact])
+    // „Plan czy impuls” only from the threshold – of my own part (AP-19); Alt+P / Alt+I may be pressed before the amount
+    // is known (AP-20). The word of a purchase at night – only of one (P3: no other note of a purchase any more).
+    const { fill: _, ...draft } = d
+    const splits = d.kind !== 'income' && !share && lines.length > 1 ? partsNow.map(({ rest: _r, guess: _g, ...l }) => l) : []
+    void api.quickAdd({ ...draft, impulse: marks ? d.impulse : null, logNote: night ? d.logNote : '', folder: data.folder ?? null, splits, share: d.kind !== 'income' ? share : null, shares: parts, loanPart } satisfies QuickDraft)
+  }, [busy, data, d, lines, partsNow, share, night, nightOk, shares, shareAs, through, askRest, payer, money, marks, loan, loanNow, compact])
 
   // Enter blurs the field first (its value goes into the draft), then saves the draft as rendered after that.
   const saveRef = useRef(save)
@@ -666,33 +759,105 @@ export function QuickApp() {
     }, 0)
   }
 
-  /** A fresh form (F7: „Wyczyść” of a draft kept from the last opening). */
-  const clear = () => {
-    setD(blank(data))
+  /**
+   * `change` drawn at once and the cursor in the amount, still in the click that asked for it: the phone keeps its keyboard,
+   * a digit typed the same moment is not lost. The field typed in applies its value first – the amount left and entered
+   * again takes the new one.
+   */
+  const toAmount = (change: () => void) => {
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur()
+    flushSync(change)
+    amountRef.current?.focus()
+  }
+  const startOver = () => {
     setLines([])
     setShare(null)
     setShares({})
     setShareAs({})
     setLoan(null)
-    setNightOk(false)
-    setOfficer(null)
     setRestored(false)
-    setMsg(null)
-    // Focused once the fresh form is drawn (a focus now would take the old amount as its draft).
-    setOpened((n) => n + 1)
+    left.current = null
   }
-  /** „Powtórz ostatni” / a template (F7): its fields over a fresh form – a template without its amount. */
+  /** A fresh form (F7: „Wyczyść” of a draft kept from the last opening). */
+  const clear = () =>
+    toAmount(() => {
+      startOver()
+      setD(freshDraft(data))
+      setNightOk(false)
+      setMsg(null)
+    })
+  /** „Powtórz ostatni” / a shop's tile (F7, W2): its fields over a fresh form – a tile without its amount. */
   const fill = (t: QuickTemplate, withAmount: boolean) => {
     if (!data) return
-    setLines([])
-    setShare(null)
-    setShares({})
-    setShareAs({})
-    setLoan(null)
-    setOfficer(null)
+    toAmount(() => {
+      startOver()
+      setD((x) => fromTemplate(withAmount ? t : { ...t, amount: x.amount }, data, freshDraft(data, x.fill.baseAccount)))
+    })
+  }
+  /** Was the amount the active field when the kind was pressed? The cursor comes back to it. */
+  const fromAmount = useRef(false)
+  const changeKind = (kind: Kind) => {
+    const back = fromAmount.current || d.amount <= 0
+    fromAmount.current = false
+    const change = () => {
+      set({ kind, household: false, memberId: kind === 'refundable' ? (data?.members[0]?.id ?? null) : null, advance: false, advanceChosen: false })
+      // Money in has no receipt (B118): lines hidden for it never block its saving.
+      if (kind === 'income') setLines([])
+    }
+    if (back) toAmount(change)
+    else change()
+  }
+  /** The cursor in the amount of a receipt's part (D2) – drawn at once, as `toAmount`. */
+  const splitTo = (next: Line[], i: number) => {
+    flushSync(() => setLines(next))
+    linesRef.current?.querySelectorAll<HTMLInputElement>('input[data-field="amount"]')[i]?.focus()
+  }
+  /**
+   * The name left (D167 D1): a draft of the last opening given another shop is another purchase – what the draft said of the
+   * first one and nobody changed since goes (its category, note, tags, person, split, the word of its night), said when it
+   * was typed by hand. A name written on („casto” → „castorama”) is the same one.
+   */
+  const nameLeft = () => {
+    const was = left.current
+    if (!was || !data) return
+    const now = kept.current
+    const [from, to] = [was.d, now.d].map((x) => fold(withoutHashTags(x.counterparty)).trim())
+    if (!from || !to || from.includes(to) || to.includes(from) || shopOf(was.d, data) === shopOf(now.d, data)) return
+    left.current = null
     setRestored(false)
-    setD((x) => fromTemplate(withAmount ? t : { ...t, amount: x.amount }, data, { ...blank(data), accountId: x.accountId || data.accountId }))
-    setOpened((n) => n + 1)
+    const x = now.d
+    const note = !!x.note && x.note === was.d.note
+    const tags = !!x.tags?.length && deepEqual(x.tags, was.d.tags)
+    const person = !!x.memberId && x.memberId === was.d.memberId && x.kind === was.d.kind
+    const joint = !!now.share && now.share === was.share
+    const split = now.lines.length > 0 && now.lines === was.lines
+    if (joint) setShare(null)
+    if (split) setLines([])
+    if (person) {
+      setShares({})
+      setShareAs({})
+    }
+    if (now.loan && now.loan === was.loan) setLoan(null)
+    if (now.nightOk && was.nightOk) setNightOk(false)
+    setD((v) =>
+      followed(
+        {
+          ...v,
+          ...(note ? { note: '' } : {}),
+          ...(tags ? { tags: [] } : {}),
+          ...(person ? { kind: v.kind === 'refundable' ? 'expense' : v.kind, memberId: null, household: false, gift: false, advance: false, advanceChosen: false } : {}),
+          ...(v.logNote === was.d.logNote ? { logNote: '' } : {}),
+          ...(v.impulse === was.d.impulse ? { impulse: null } : {}),
+          fill: { ...v.fill, ...(v.categoryId === was.d.categoryId ? { category: null } : {}), ...(v.accountId === was.d.accountId ? { account: null } : {}) }
+        },
+        data
+      )
+    )
+    const gone = [note && 'notatka', tags && 'tagi', (person || joint) && 'domownik', split && 'podział'].filter((g): g is string => !!g)
+    if (!gone.length) return
+    const text = `Inny sklep niż w szkicu – usunięte ze szkicu: ${gone.join(', ')}.`
+    words.word(text)
+    setMsg({ ok: false, text, info: true })
   }
   /**
    * AP-45 (T470): the rule „także dla wpisów ręcznych” the name or the note fits – its decision (category, who pays)
@@ -711,22 +876,13 @@ export function QuickApp() {
       ? manualHint
       : null
   const takeHint = (h: RuleHint) => {
-    const categoryId = h.categoryId ?? d.categoryId
-    if (!h.pays) return set({ categoryId })
+    // Its category is the shop's again (`followed` gives the rule's one), a category the rule does not say stays.
+    const back = h.categoryId ? { fill: { ...d.fill, category: null, given: undefined } } : {}
+    if (!h.pays) return set(back)
     setShare(h.share)
-    if (h.share) set({ kind: 'expense', categoryId, memberId: null, gift: false })
-    else set({ kind: h.refundable ? 'refundable' : 'expense', categoryId, memberId: h.refundable ? h.memberId : null, gift: h.refundable && h.gift })
+    if (h.share) set({ ...back, kind: 'expense', memberId: null, gift: false })
+    else set({ ...back, kind: h.refundable ? 'refundable' : 'expense', memberId: h.refundable ? h.memberId : null, gift: h.refundable && h.gift })
   }
-  const onCounterparty = (counterparty: string) => {
-    set({ counterparty })
-    // F8: by the brand – what was used with it last, the import's rule, the chain's category.
-    // The brand is the name without its „#słowo” (F17). A rule for the entries typed by hand fitting it (AP-45) is
-    // proposed instead – no guess of the officer filled in beside it.
-    const hint = data ? officerHint({ counterparty: withoutHashTags(counterparty), amount: d.amount, accountId: d.accountId }, data, { rules: data.rules, aliases: data.aliases, usable: (id) => cats.has(id) }) : null
-    setOfficer(hint)
-    if (hint && !d.categoryId && !ruleHintOf({ ...d, counterparty })) set({ counterparty, categoryId: hint.categoryId })
-  }
-
   return (
     <div className="flex h-full flex-col rounded-lg border border-line-strong bg-panel text-[12px]" data-testid="quick-entry">
       <div className="flex h-[34px] shrink-0 items-center gap-2 border-b border-line px-3 [-webkit-app-region:drag]">
@@ -754,21 +910,20 @@ export function QuickApp() {
         <div className="flex flex-1 items-center justify-center p-6 text-center text-muted">Otwórz Financial Intel z folderem danych – szybki wpis zapisuje do niego.</div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-3">
-          <Segmented
-            size="sm"
-            value={d.kind}
-            onChange={(kind: Kind) => {
-              set({ kind, household: false, memberId: kind === 'refundable' ? (data.members[0]?.id ?? null) : null, advance: false, advanceChosen: false })
-              // Money in has no receipt (B118): lines hidden for it never block its saving.
-              if (kind === 'income') setLines([])
-            }}
-            options={[
-              { value: 'expense', label: 'Wydatek' },
-              { value: 'income', label: 'Wpływ' },
-              { value: 'refundable', label: 'Za domownika' }
-            ]}
-            aria-label="Rodzaj"
-          />
+          {/* shrink-0: the form scrolls in a short window (the phone's keyboard) – its switch never squeezes to a line. */}
+          <div className="flex shrink-0 flex-col" onPointerDownCapture={() => (fromAmount.current = document.activeElement === amountRef.current)}>
+            <Segmented
+              size="sm"
+              value={d.kind}
+              onChange={changeKind}
+              options={[
+                { value: 'expense', label: 'Wydatek' },
+                { value: 'income', label: 'Wpływ' },
+                { value: 'refundable', label: 'Za domownika' }
+              ]}
+              aria-label="Rodzaj"
+            />
+          </div>
           {(data.last || !!data.templates?.length) && (
             <div className="flex flex-wrap items-center gap-1" data-testid="quick-templates">
               {data.last && (
@@ -807,7 +962,7 @@ export function QuickApp() {
             </div>
           )}
           <Row label="Kwota">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" onFocus={(e) => e.target === amountRef.current && setAt('amount')} onBlur={() => setAt(null)}>
               <AmountField ref={amountRef} className="w-[130px] text-[14px]" value={d.amount || null} allowEmpty onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota" data-testid="quick-amount" />
               <span className="text-muted">zł</span>
               {/* AP-48 (T493): folded – a trip's purchase in its currency, information only. */}
@@ -831,13 +986,21 @@ export function QuickApp() {
             )}
           </Row>
           <Row label={d.kind === 'income' ? 'Od kogo' : 'Gdzie'}>
-            {/* The names of the history (Z7, UX-72); one taken goes the way a name typed does – it brings its brand's category into an empty field. */}
-            <CounterpartyField value={d.counterparty} onChange={onCounterparty} history={counterpartyNames} maxLength={300} placeholder="sklep, usługa, osoba" data-testid="quick-counterparty" />
+            {/* The names of the history (Z7, UX-72); one taken goes the way a name typed does – its shop's category and account follow (D1). */}
+            <div
+              onFocus={() => setAt('name')}
+              onBlur={() => {
+                setAt(null)
+                nameLeft()
+              }}
+            >
+              <CounterpartyField value={d.counterparty} onChange={(counterparty) => set({ counterparty })} history={counterpartyNames} maxLength={300} placeholder="sklep, usługa, osoba" data-testid="quick-counterparty" />
+            </div>
           </Row>
           {d.kind !== 'income' && lines.length <= 1 && (
             <Row label="Kategoria">
               <div className="flex items-center gap-1.5">
-                <CategoryPick data={data} value={d.categoryId} onChange={(categoryId) => set({ categoryId })} testId="quick-category" />
+                <CategoryPick data={data} value={d.categoryId} onChange={(categoryId) => set({ categoryId }, 'category')} testId="quick-category" />
                 {!share && (
                   <SplitMenu
                     testId="quick-split-menu"
@@ -847,10 +1010,13 @@ export function QuickApp() {
                         hint: 'Kilka kategorii albo część swoja i część domownika',
                         testId: 'quick-split',
                         run: () =>
-                          setLines([
-                            { amount: d.amount, categoryId: d.categoryId, refundable: d.kind === 'refundable' && !!d.memberId, memberId: d.kind === 'refundable' ? d.memberId : null, gift: d.kind === 'refundable' && !!d.gift },
-                            { amount: 0, categoryId: null, refundable: false, memberId: null }
-                          ])
+                          splitTo(
+                            [
+                              { amount: d.amount, rest: true, guess: d.fill.category !== 'hand', categoryId: d.categoryId, refundable: d.kind === 'refundable' && !!d.memberId, memberId: d.kind === 'refundable' ? d.memberId : null, gift: d.kind === 'refundable' && !!d.gift },
+                              { amount: 0, categoryId: null, refundable: false, memberId: null }
+                            ],
+                            1
+                          )
                       },
                       ...(data.members.length > 0
                         ? [
@@ -876,9 +1042,14 @@ export function QuickApp() {
                   {ruleHintText(ruleHint, { category: (id) => cats.get(id)?.label ?? '', member: (id) => data.members.find((m) => m.id === id)?.name ?? 'domownik' })}
                 </button>
               )}
-              {officer && !ruleHint && officer.categoryId !== d.categoryId && (
-                <button className="mt-0.5 text-[12px] text-accent hover:underline" onClick={() => set({ categoryId: officer.categoryId })} title={OFFICER_SOURCE_LABEL[officer.source]} data-testid="quick-officer">
-                  oficer: {cats.get(officer.categoryId)?.label}
+              {d.categoryId && d.fill.category && d.fill.category !== 'hand' && (
+                <div className="mt-0.5 text-[12px] text-muted" data-testid="quick-category-source">
+                  {SHOP_SOURCE_LABEL[d.fill.category]}
+                </div>
+              )}
+              {hint.category && !ruleHint && hint.category.id !== d.categoryId && (
+                <button className="mt-0.5 text-[12px] text-accent hover:underline" onClick={() => set({ fill: { ...d.fill, category: null, given: undefined } })} title={SHOP_SOURCE_LABEL[hint.category.source]} data-testid="quick-officer">
+                  podpowiedź: {cats.get(hint.category.id)?.label}
                 </button>
               )}
             </Row>
@@ -900,17 +1071,26 @@ export function QuickApp() {
             </Row>
           )}
           {d.kind !== 'income' && lines.length > 1 && (
-            <div className="flex flex-col gap-1 border-l-2 border-line-strong pl-2" data-testid="quick-lines">
-              {lines.map((l, i) => (
+            <div ref={linesRef} className="flex flex-col gap-1 border-l-2 border-line-strong pl-2" data-testid="quick-lines">
+              {partsNow.map((l, i) => (
                 <div
                   key={i}
                   // The phone (przegląd R2 P-2): the amount's track as wide as its field (`--amount-track`, `phone.css`), the category
                   // beside it, who pays on a line of its own – three columns at 130 % left the category a few px.
-                  className={cx('grid items-center gap-1.5', compact ? 'grid-cols-[var(--amount-track,114px)_minmax(0,1fr)]' : 'grid-cols-[92px_minmax(0,1fr)_auto]')}
+                  className={cx('grid items-center gap-1.5', compact ? 'grid-cols-[calc(var(--amount-track,114px)+24px)_minmax(0,1fr)]' : 'grid-cols-[108px_minmax(0,1fr)_auto]')}
                   data-testid="quick-line"
                 >
-                  <AmountField value={l.amount} onChange={(v) => setLines(lines.map((x, j) => (j === i ? { ...x, amount: v ?? 0 } : x)))} aria-label={`Część ${i + 1}`} />
-                  <CategoryPick data={data} value={l.categoryId} onChange={(categoryId) => setLines(lines.map((x, j) => (j === i ? { ...x, categoryId } : x)))} />
+                  <RestMark on={!!l.rest} amount={l.amount}>
+                    <AmountField
+                      value={l.amount || null}
+                      allowEmpty
+                      onDraft={(v) => setTyping(v === undefined ? null : { i, amount: v ?? 0 })}
+                      // Typed by hand, the part no longer takes the rest (D2).
+                      onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, amount: v ?? 0, rest: false } : x)))}
+                      aria-label={`Część ${i + 1}`}
+                    />
+                  </RestMark>
+                  <CategoryPick data={data} value={l.categoryId} onChange={(categoryId) => setLines(lines.map((x, j) => (j === i ? { ...x, categoryId, guess: false } : x)))} />
                   <div className={compact ? 'col-span-full' : 'contents'}>
                     <MemberPick
                       data={data}
@@ -924,24 +1104,35 @@ export function QuickApp() {
                 </div>
               ))}
               <div className="flex items-center gap-2 text-[12px]">
-                <button className="text-accent hover:underline" onClick={() => setLines([...lines, { amount: Math.max(0, d.amount - lines.reduce((a, l) => a + l.amount, 0)), categoryId: null, refundable: false, memberId: null }])}>
+                <button className="text-accent hover:underline" onClick={() => splitTo([...lines, { amount: Math.max(0, d.amount - partsNow.reduce((a, l) => a + l.amount, 0)), categoryId: null, refundable: false, memberId: null }], lines.length)}>
                   + część
                 </button>
                 <button className="text-dim hover:text-fg-strong" onClick={() => setLines([])}>
                   bez podziału
                 </button>
-                {lines.reduce((a, l) => a + l.amount, 0) !== d.amount && <span className="text-warn">nierozdzielone: {money(d.amount - lines.reduce((a, l) => a + l.amount, 0))}</span>}
+                {partsNow.reduce((a, l) => a + l.amount, 0) !== d.amount && (
+                  <span className="text-warn" data-testid="quick-split-left">
+                    nierozdzielone: {money(d.amount - partsNow.reduce((a, l) => a + l.amount, 0))}
+                  </span>
+                )}
               </div>
             </div>
           )}
           <Row label="Konto">
-            <select className="input" value={d.accountId} onChange={(e) => set({ accountId: e.currentTarget.value })} aria-label="Konto" data-testid="quick-account">
-              {data.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select className="input min-w-0 flex-1" value={d.accountId} onChange={(e) => set({ accountId: e.currentTarget.value }, 'account')} aria-label="Konto" data-testid="quick-account">
+                {data.accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              {d.fill.account === 'history' && (
+                <span className="shrink-0 text-[12px] text-muted" data-testid="quick-account-source">
+                  jak ostatnio
+                </span>
+              )}
+            </div>
           </Row>
           <Row label="Kiedy">
             <div className="flex items-center gap-2">
@@ -1111,7 +1302,6 @@ export function QuickApp() {
           </Row>
           {(asks || night) && (
             <div ref={logRef} className={cx('flex flex-col gap-1 border-l-2 pl-2', night ? 'border-warn' : 'border-line-strong')} data-testid="quick-log">
-              <span className="label">Notatka do zakupu</span>
               {asks && (
                 <div className="flex items-center gap-2" data-testid="quick-impulse" data-state={d.impulse ?? 'none'}>
                   <span className="text-[12px] text-fg">Plan czy impuls?</span>
@@ -1132,13 +1322,15 @@ export function QuickApp() {
                   )}
                 </div>
               )}
-              <input ref={logNoteRef} className="input" value={d.logNote} onChange={(e) => set({ logNote: e.currentTarget.value })} maxLength={500} placeholder={night ? 'Zakup w ciszy nocnej – dlaczego teraz?' : 'Krótko: skąd ten zakup?'} data-testid="quick-log-note" />
-              <LimitHint length={d.logNote.length} max={500} />
               {night && (
-                <label className="flex items-center gap-1.5 text-[12px] text-muted">
-                  <input type="checkbox" checked={nightOk} onChange={(e) => setNightOk(e.currentTarget.checked)} data-testid="quick-night-ok" />
-                  Potwierdzam zakup w ciszy nocnej ({data.quietHours.from}–{data.quietHours.to})
-                </label>
+                <>
+                  <input ref={logNoteRef} className="input" value={d.logNote} onChange={(e) => set({ logNote: e.currentTarget.value })} maxLength={500} placeholder={NIGHT_WHY} aria-label={NIGHT_WHY} data-testid="quick-log-note" />
+                  <LimitHint length={d.logNote.length} max={500} />
+                  <label className="flex items-center gap-1.5 text-[12px] text-muted">
+                    <input type="checkbox" checked={nightOk} onChange={(e) => setNightOk(e.currentTarget.checked)} data-testid="quick-night-ok" />
+                    {nightConfirm(data.quietHours)}
+                  </label>
+                </>
               )}
             </div>
           )}
@@ -1147,8 +1339,8 @@ export function QuickApp() {
       )}
       <div className={cx('flex shrink-0 items-center gap-2 border-t border-line px-3 py-2', compact && 'flex-wrap')}>
         {msg && (
-          // The phone: the whole sentence in its lines above the buttons (X-2 – a refusal cut at „dlac…”).
-          <span className={cx('min-w-0 text-[12px]', compact ? 'basis-full break-words leading-snug' : 'flex-1 truncate', msg.ok ? 'text-fg-strong' : msg.info ? 'text-fg' : 'text-warn')} data-testid="quick-message" data-kind={msg.ok ? 'ok' : msg.info ? 'info' : 'refusal'}>
+          // The whole sentence, in its lines (X-2 – a refusal cut at „dlac…”); the phone's above the buttons.
+          <span className={cx('min-w-0 text-[12px]', compact ? 'basis-full break-words leading-snug' : 'line-clamp-3 flex-1 break-words leading-snug', msg.ok ? 'text-fg-strong' : msg.info ? 'text-fg' : 'text-warn')} data-testid="quick-message" data-kind={msg.ok ? 'ok' : msg.info ? 'info' : 'refusal'}>
             {msg.text}
             {msg.ok && series > 0 && (
               <span className="text-muted" data-testid="quick-series">
@@ -1181,5 +1373,5 @@ function CategoryPick({ data, value, onChange, testId }: { data: QuickData; valu
     () => data.categories.filter((c) => c.mainId === c.id).flatMap((m) => [{ id: m.id, label: m.label, main: true }, ...data.categories.filter((c) => c.mainId === m.id && c.id !== m.id).map((c) => ({ id: c.id, label: c.label, main: false }))]),
     [data.categories]
   )
-  return <CategoryCombobox className="min-w-0 flex-1" choices={choices} recent={data.recentCategories} value={value} onChange={onChange} data-testid={testId} />
+  return <CategoryCombobox className="min-w-0 flex-1" enterOpens={false} choices={choices} recent={data.recentCategories} value={value} onChange={onChange} data-testid={testId} />
 }

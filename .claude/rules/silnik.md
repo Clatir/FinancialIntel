@@ -176,7 +176,7 @@ z domownikami), `repayments.ts` (zwroty przypisane do zakupów), `share.ts` (wsp
 miesięcy), `yearPlan.ts` (plan roczny), `cargoStatus.ts` / `cargoWatch.ts` (opłaty, ceny, ciche kontenery), `anomalies.ts`, `returns.ts` (zwroty
 w drodze), `tags.ts` (tagi i wyprawy), `drill.ts`, `fuel.ts` (bilans paliwa), `netWorth.ts`, `inflation.ts`, `why.ts`
 („skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje – w oknie wyłączone, T729), `intel.ts` (analizy ICT), `inbox.ts` (meldunki), `quick.ts`
-(szablony szybkiego wpisu), `effect.ts` (skutek zmiany zbiorczej), `sankey.ts` (Sankey miesiąca – tylko liczby
+(kafle szybkiego wpisu, reszta podziału), `shops.ts` (sklep: zwykła kwota, ostatnie konto i kategoria wpisu – D167), `effect.ts` (skutek zmiany zbiorczej), `sankey.ts` (Sankey miesiąca – tylko liczby
 debriefingu, Bilansu paliwa i części operacji, każdy węzeł zbilansowany – T490; nowy przepływ z liczby, którą już mają).
 
 Szczegóły funkcji i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i

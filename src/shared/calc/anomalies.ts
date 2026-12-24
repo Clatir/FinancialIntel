@@ -8,18 +8,14 @@
 import type { Orders } from '../schema/budget'
 import type { Transaction } from '../schema/records'
 import type { BrandAliases } from '../import/aliases'
-import { brandKeyOf } from '../operationsView'
 import { addDays, addMonths, daysBetween, firstDayOf, monthOf } from './dates'
 import type { CategoryIndex } from './operations'
-import { monthSpending, monthToDate, percentile } from './plan'
+import { monthSpending, monthToDate } from './plan'
+import { isUnusual, shopIndex, usualBefore } from './shops'
 import { dm } from '../format'
 
 /** The days of operations looked at (older ones were seen already). */
 export const ANOMALY_DAYS = 60
-/** An expense this many times over the brand's 90th percentile of the year before is unusual (F31 a). */
-export const BRAND_FACTOR = 1.5
-/** The brand's purchases a year before needed for its usual amount. */
-export const BRAND_MIN_HISTORY = 5
 /** A category this many times over its average of the 3 months before (F31 b), from this average on. */
 export const CATEGORY_FACTOR = 2
 export const CATEGORY_MIN_AVERAGE = 50_00
@@ -59,10 +55,6 @@ export interface AnomalyInput {
   containerIds?: ReadonlySet<string>
 }
 
-/** An expense of mine to look at: a purchase (no member's whole purchase, no payment of a goal), its cost positive. */
-const isPurchase = (t: Transaction) => t.kind === 'expense' && t.amount < 0 && !t.goalId && !t.memberId
-
-
 /** The same row of the bank – its key, or a key of it in the other format (B5) – in two operations. */
 function sameBankRow(a: NonNullable<Transaction['bank']>, b: NonNullable<Transaction['bank']>): boolean {
   const keys = new Set([a.key, ...(a.altKeys ?? [])])
@@ -76,37 +68,21 @@ export function anomalies(o: AnomalyInput): Anomaly[] {
   const ok = o.ok ?? new Set<string>()
   const cargo = o.containerIds ?? new Set<string>()
   const out: Anomaly[] = []
-  // The brands: their purchases and their first day ever (any expense).
-  const byBrand = new Map<string, Transaction[]>()
-  const firstSeen = new Map<string, string>()
-  let historyFrom: string | null = null
-  for (const t of o.transactions) {
-    if (!historyFrom || t.date < historyFrom) historyFrom = t.date
-    if (t.kind !== 'expense' || t.date > o.today) continue
-    const key = brandKeyOf(t, o.aliases)
-    if (!key) continue
-    const seen = firstSeen.get(key)
-    if (!seen || t.date < seen) firstSeen.set(key, t.date)
-    if (!isPurchase(t)) continue
-    const list = byBrand.get(key)
-    if (list) list.push(t)
-    else byBrand.set(key, [t])
-  }
+  // The brands: their purchases and their first day ever (any expense); one dated after today is planned – no signal yet.
+  const { purchases, firstSeen, historyFrom } = shopIndex(o.transactions, o.aliases)
   const name = (t: Transaction) => t.counterparty || t.title || 'operacja'
   // The purchase's category (AP-16): the briefing says its signal with that envelope's alarm – one line per matter.
   const cat = (t: Transaction) => (t.categoryId ? { categoryId: t.categoryId } : {})
-  for (const [key, list] of byBrand) {
-    list.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  for (const [key, list] of purchases) {
     for (let i = 0; i < list.length; i++) {
       const t = list[i]!
+      if (t.date > o.today) break
       if (t.date < from) continue
       const cost = -t.amount
       // (a) Well above the usual at the brand: its purchases of the year before.
       if (!cargo.has(t.containerId ?? '')) {
-        const yearFrom = addDays(t.date, -365)
-        const before = list.slice(0, i).filter((x) => x.date >= yearFrom && x.date < t.date).map((x) => -x.amount)
-        const usual = before.length >= BRAND_MIN_HISTORY ? percentile(before, 0.9) : null
-        if (usual != null && cost > usual * BRAND_FACTOR) out.push({ kind: 'brand', key: `brand:${t.id}`, txIds: [t.id], date: t.date, amount: cost, usual, name: name(t), ...cat(t) })
+        const usual = usualBefore(list, t.date)
+        if (usual != null && isUnusual(cost, usual)) out.push({ kind: 'brand', key: `brand:${t.id}`, txIds: [t.id], date: t.date, amount: cost, usual, name: name(t), ...cat(t) })
         // (c) A new payee from the log's threshold – with a history of 90 days before it (not the first import's).
         const threshold = o.orders.impulseThreshold
         if (threshold > 0 && cost >= threshold && firstSeen.get(key) === t.date && historyFrom != null && historyFrom <= addDays(t.date, -NEW_PAYEE_HISTORY_DAYS) && list.findIndex((x) => x.date === t.date) === i)
@@ -116,7 +92,7 @@ export function anomalies(o: AnomalyInput): Anomaly[] {
       if (!t.bank || t.bank.pending) continue
       for (let j = i + 1; j < list.length; j++) {
         const u = list[j]!
-        if (daysBetween(t.date, u.date) > 1) break
+        if (u.date > o.today || daysBetween(t.date, u.date) > 1) break
         if (!u.bank || u.bank.pending || u.amount !== t.amount) continue
         // One row of the bank saved twice is a duplicate to merge (the duplicates' panel), never two charges (AP-34, ME.8).
         if (sameBankRow(t.bank, u.bank)) continue

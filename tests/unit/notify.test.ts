@@ -128,36 +128,27 @@ describe('wieczorny raport wachty (1.6.0, F13)', () => {
 })
 
 describe('szablony szybkiego wpisu (1.6.0, F7)', () => {
-  it('ostatni wpis ręczny i 5 ostatnich par kontrahent + kategoria – bez importu, paragonów i powtórzeń pary', () => {
+  it('ostatni wpis ręczny – z pieniędzmi, których był; sklepy: raz na listę, dzień i połączone nazwy (kafle – shops.test.ts)', () => {
     const op = (createdAt: string, counterparty: string, categoryId: string | null, over: Record<string, unknown> = {}) =>
       transactionSchema.parse({ ...base(), date: '2026-10-14', createdAt, accountId: MBANK_ACCOUNT_ID, amount: -zl(10), counterparty, categoryId, ...over })
+    const TODAY = '2026-10-15'
     const list = [
       op('2026-10-10T10:00:00.000Z', 'Kawiarnia', FOOD),
-      op('2026-10-11T10:00:00.000Z', 'KAWIARNIA', FOOD),
-      op('2026-10-12T10:00:00.000Z', 'Stacja', AUTO),
       op('2026-10-13T10:00:00.000Z', 'Bank', FOOD, { bank: { format: 'mbank', key: 'k', description: '', counterparty: 'Bank', operation: '', category: '', pending: false, importedAt: AT } }),
-      op('2026-10-14T10:00:00.000Z', 'Paragon', FOOD, { splits: [{ id: base().id, amount: -zl(10), categoryId: FOOD, refundable: false, memberId: null, advance: false, note: '' }] }),
-      op('2026-10-14T11:00:00.000Z', 'Bez kategorii', null),
-      op('2026-10-14T12:00:00.000Z', 'Pensja', null, { kind: 'income', amount: zl(5000) })
+      op('2026-10-14T12:00:00.000Z', 'Pensja', null, { kind: 'income', amount: zl(5000) }),
+      op('2026-10-14T13:00:00.000Z', 'Paragon', FOOD, { splits: [{ id: base().id, amount: -zl(10), categoryId: FOOD, refundable: false, memberId: null, advance: false, note: '' }] })
     ]
-    const { last, templates } = quickTemplates(list)
-    expect(last).toMatchObject({ kind: 'income', counterparty: 'Pensja', amount: zl(5000), categoryId: null })
-    expect(templates.map((t) => [t.counterparty, t.categoryId])).toEqual([
-      ['Stacja', AUTO],
-      ['KAWIARNIA', FOOD]
-    ])
-    // The same list: the same answer (once per list of the store).
-    expect(quickTemplates(list).templates).toBe(templates)
-    // At most 5 pairs, the newest; the order of the list does not matter.
-    const many = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => op(`2026-10-0${i + 1}T10:00:00.000Z`, `Sklep ${n}`, FOOD)).reverse()
-    expect(quickTemplates(many).templates.map((t) => t.counterparty)).toEqual(['Sklep G', 'Sklep F', 'Sklep E', 'Sklep D', 'Sklep C'])
-    expect(quickTemplates(many).last?.counterparty).toBe('Sklep G')
+    const found = quickTemplates(list, TODAY)
+    expect(found.last).toMatchObject({ kind: 'income', counterparty: 'Pensja', amount: zl(5000), categoryId: null })
+    // The same list and day: the same answer (once per list of the store).
+    expect(quickTemplates(list, TODAY)).toBe(found)
+    expect(quickTemplates(list, '2027-01-15').templates).toEqual([])
     // Whose money it was goes with „Powtórz ostatni”: a member's gift, a member's income kept as their advance.
     const member = '01K3000000000000000000MEM1'
     const gift = op('2026-10-15T10:00:00.000Z', 'Prezent', FOOD, { refundable: true, memberId: member, gift: true })
-    expect(quickTemplates([gift]).last).toMatchObject({ kind: 'refundable', memberId: member, gift: true, advance: false })
+    expect(quickTemplates([gift], TODAY).last).toMatchObject({ kind: 'refundable', memberId: member, gift: true, advance: false })
     const money = op('2026-10-15T10:00:00.000Z', 'Babcia', null, { kind: 'income', amount: zl(200), memberId: member, advance: true })
-    expect(quickTemplates([money]).last).toMatchObject({ kind: 'income', memberId: member, advance: true, gift: false })
-    expect(quickTemplates([op('2026-10-15T10:00:00.000Z', 'Pensja', null, { kind: 'income', amount: zl(5000) })]).last).toMatchObject({ memberId: null, advance: false })
+    expect(quickTemplates([money], TODAY).last).toMatchObject({ kind: 'income', memberId: member, advance: true, gift: false })
+    expect(quickTemplates([op('2026-10-15T10:00:00.000Z', 'Pensja', null, { kind: 'income', amount: zl(5000) })], TODAY).last).toMatchObject({ memberId: null, advance: false })
   })
 })

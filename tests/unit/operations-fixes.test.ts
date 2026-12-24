@@ -88,9 +88,9 @@ describe('oznaczenia: w grupie dowolne, między grupami wszystkie (1.6.4, N51)',
 describe('dziennik zakupów, wieczór, kwota (1.6.4)', () => {
   it('próg 0 – dziennik nie pyta nigdzie (N32)', () => {
     const t = tx(-10000)
-    expect(asksImpulse(t, { impulseThreshold: 0 })).toBe(false)
-    expect(asksImpulse(t, { impulseThreshold: 5000 })).toBe(true)
-    expect(asksImpulse(tx(-4999), { impulseThreshold: 5000 })).toBe(false)
+    expect(asksImpulse(t, { impulseThreshold: 0 }, () => true)).toBe(false)
+    expect(asksImpulse(t, { impulseThreshold: 5000 }, () => true)).toBe(true)
+    expect(asksImpulse(tx(-4999), { impulseThreshold: 5000 }, () => true)).toBe(false)
   })
 
   it('przypomnienie w ciszy nocnej przychodzi minutę przed nią (N104)', () => {

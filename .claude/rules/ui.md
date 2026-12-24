@@ -102,12 +102,21 @@ paths:
   to `CategoryField` / `CategoryCombobox` (`role="combobox"`, lista `listbox` w portalu `AnchoredList`, `data-value` =
   id), nie `<select>` (import, Ładownia i boje zostają przy `CategorySelect` – setki pól, W17); dane i szukanie –
   czyste `operations/pick.ts`. Lista otwarta ma własny Enter (wybór, nic nie zapisuje) i własny Esc (`ownsEscape`:
-  `Modal` i Esc szybkiego wpisu go pomijają). Kontrahent – `CounterpartyField` (podpowiedzi z historii, maks. 8, Enter
+  `Modal` i Esc szybkiego wpisu go pomijają); Enter przy zamkniętej otwiera ją, w szybkim wpisie zapisuje
+  (`enterOpens={false}`). Kontrahent – `CounterpartyField` (podpowiedzi z historii, maks. 8, Enter
   tylko po strzałce). „Podziel…” – jeden przycisk z menu (`SplitMenu`), także w szybkim wpisie (`quick-split-menu`).
   Menu PPM Operacji szuka kategorii własnym polem (`search` w `operationsMenuModel.ts`, `categoryQuery`; T554).
   Lista w portalu ustawia `aria-controls` na polu – `Popover` ignoruje klik tylko w listę swojego pola (`inOwnList`, T553).
   Słowa finansowania domownika w komunikatach – tylko `financeLabel` / `financeLabelInline` (`@shared/financeWords`,
   T552); lista finansujących (`financersText`) zostaje przy słowie pola „finansuje:”.
+- **Nowy wpis za sklepem (D167, od 1.29.0):** kategoria i konto szybkiego wpisu i nowej operacji zmieniają się razem ze
+  sklepem, dopóki nie wybrano ich ręcznie – jedna reguła `shopHint` + `followShop` (`calc/shops.ts`), stan `ShopFill`
+  (okno: `Draft.fill`; edytor: `entryFill`, zmiany nazwy, tytułu i kwoty przez `updateShopOf`, wybór – `markEntry`), nigdy
+  „wstaw, gdy puste”. Pytanie „Plan czy impuls” i „?” – `asksImpulse` z `unusual` (`useUnusual`), same przyciski od progu –
+  `offersImpulse`. „reszta” podziału – `withRest`.
+- **Pole kwoty (`AmountField`, D167):** pierwszy klik w podświetloną kwotę jej nie rusza, drugi stawia kursor. Kursor
+  w kwocie po kliknięciu – w tym samym kliknięciu (`flushSync` + `focus`), nie w efekcie: ginie cyfra, a iPhone chowa
+  klawiaturę. **Pułapka:** przy `onDraft` (wartość na żywo) `value` jest już wpisaną kwotą – porównanie z nim gubiło zapis.
 - Zapis zablokowany przy folderze tylko do odczytu albo w trakcie przełączania (`canWrite`, `useFolderLocked`);
   zapisy zwracają boolean.
 - `data-testid` w kebab-case z prefiksem ekranu (`operation-…`, `import-…`, `quick-…`, `phone-…`); stan w `data-*`

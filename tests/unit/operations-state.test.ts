@@ -717,3 +717,115 @@ describe('podgląd zmiany zbiorczej: operacje zmienione od jego otwarcia zostaj�
     api.deleteRecords.mockReset()
   })
 })
+
+describe('nowa operacja: kategoria i konto idą za sklepem, dopóki nie wybrano ich ręcznie (1.29.0, D167 D1)', () => {
+  const day = warsawNow().date
+  const history = () => [
+    tx({ date: '2026-10-03', counterparty: 'Orlen', categoryId: FUN, accountId: XTB_WALLET_ACCOUNT_ID }),
+    tx({ date: '2026-10-04', counterparty: 'Żabka', categoryId: FOOD })
+  ]
+  const entry = (over: Partial<Transaction> = {}) => {
+    const id = ops.newOperation({ date: day, amount: -5000, ...over })
+    // As the editor: a name typed, the amount, a choice by hand.
+    return {
+      id,
+      name: (counterparty: string, last?: string) => ops.updateShopOf(id, (r) => ({ ...r, counterparty }), false, last),
+      filled: () => ops.useOperationsUi.getState().entryFill?.fill,
+      now: () => {
+        const { categoryId, accountId } = current(id)
+        return { categoryId, accountId }
+      }
+    }
+  }
+
+  it('sklep podstawia kategorię i konto ostatniej płatności; inny sklep – swoje; nieznany – puste i konto wpisu', () => {
+    load(history())
+    const e = entry()
+    const own = current(e.id).accountId
+    e.name('Orlen')
+    expect(e.now()).toEqual({ categoryId: FUN, accountId: XTB_WALLET_ACCOUNT_ID })
+    expect(e.filled()).toMatchObject({ category: 'history', account: 'history' })
+    e.name('Żabka')
+    expect(e.now()).toEqual({ categoryId: FOOD, accountId: MBANK_ACCOUNT_ID })
+    // Nothing of the shop before stays under an unknown name (the defect of „castorama” → „żabka”, the editor's side).
+    e.name('Zupełnie nowy sklep')
+    expect(e.now()).toEqual({ categoryId: null, accountId: own })
+    expect(e.filled()).toMatchObject({ category: null, account: null })
+  })
+
+  it('wybór ręczny zostaje przy każdej zmianie sklepu – kategoria i konto osobno', () => {
+    load(history())
+    const e = entry()
+    e.name('Orlen')
+    ops.markEntry(e.id, { category: 'hand' })
+    ops.updateOperation(e.id, (r) => ({ ...r, categoryId: defaultCategoryId(1, 1) }), false)
+    e.name('Żabka')
+    expect(e.now()).toEqual({ categoryId: defaultCategoryId(1, 1), accountId: MBANK_ACCOUNT_ID })
+    ops.markEntry(e.id, { account: 'hand' })
+    e.name('Orlen')
+    expect(e.now()).toEqual({ categoryId: defaultCategoryId(1, 1), accountId: MBANK_ACCOUNT_ID })
+    // The account and the category a screen opened the entry with are chosen already.
+    const from = entry({ accountId: MBANK_ACCOUNT_ID, categoryId: FOOD })
+    from.name('Orlen')
+    expect(from.now()).toEqual({ categoryId: FOOD, accountId: MBANK_ACCOUNT_ID })
+  })
+
+  it('operacja z listy i nowa otwarta ponownie: nazwa nie rusza kategorii ani konta', () => {
+    load(history())
+    const [orlen] = Object.values(data.useData.getState().records.transactions).map((e) => e.record)
+    ops.selectOperation(orlen!.id)
+    expect(ops.updateShopOf(orlen!.id, (r) => ({ ...r, counterparty: 'Żabka' }), false)).toBe(true)
+    expect(current(orlen!.id)).toMatchObject({ counterparty: 'Żabka', categoryId: FUN, accountId: XTB_WALLET_ACCOUNT_ID })
+    const e = entry()
+    e.name('Żabka')
+    ops.selectOperation(orlen!.id)
+    ops.selectOperation(e.id)
+    ops.updateShopOf(e.id, (r) => ({ ...r, counterparty: 'Nieznany' }), false)
+    expect(e.now().categoryId).toBe(FOOD)
+  })
+
+  it('wpływ: sklep nic nie podstawia; wydatek zmieniony na wpływ wraca na swoje konto', () => {
+    load(history())
+    const e = entry()
+    const own = current(e.id).accountId
+    e.name('Orlen')
+    ops.updateShopOf(e.id, (r) => ({ ...r, kind: 'income', amount: 5000 }), false)
+    expect(e.now().accountId).toBe(own)
+    e.name('Żabka')
+    expect(current(e.id)).toMatchObject({ accountId: own, counterparty: 'Żabka' })
+  })
+
+  it('reguła „także dla wpisów ręcznych” podstawia kategorię od razu (zmiana T470)', () => {
+    const rule = { id: nextId(), match: 'zabka', mode: 'exact', direction: 'out', label: 'Żabka', kind: 'expense', categoryId: FUN, refundable: false, household: false, memberId: null, counterAccountId: null, learned: true, manual: true, hits: 0, updatedAt: '2026-10-01T10:00:00.000Z' } as unknown as ImportRule
+    load(history(), [rule])
+    const e = entry()
+    e.name('Żabka')
+    expect(e.now().categoryId).toBe(FUN)
+    expect(e.filled()?.category).toBe('manual')
+  })
+
+  it('kategoria nazwy wziętej z listy, gdy sklep nie ma swojej – do innego sklepu', () => {
+    load(history())
+    const e = entry()
+    e.name('Kwiaty u Basi', FUN)
+    expect(e.now().categoryId).toBe(FUN)
+    // The amount typed after it leaves it there; another name takes it off.
+    ops.updateShopOf(e.id, (r) => ({ ...r, amount: -7000 }), false)
+    expect(e.now().categoryId).toBe(FUN)
+    e.name('Zupełnie nowy sklep')
+    expect(e.now().categoryId).toBeNull()
+  })
+
+  it('potwierdzone saldo: konto wpisane do niego nie zmienia się samo, bez pytania', () => {
+    load(history())
+    const s = data.useData.getState()
+    const balance = (accountId: string) => ({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z', date: day, accountId, kind: 'confirmation' as const, amount: 100000, note: '' })
+    const wallet = balance(XTB_WALLET_ACCOUNT_ID)
+    data.useData.setState({ records: { ...s.records, balances: { [wallet.id]: { record: wallet, relPath: 'b.json', readOnly: false } } } } as never)
+    const e = entry()
+    const own = current(e.id).accountId
+    expect(e.name('Orlen')).toBe(true)
+    expect(e.now()).toEqual({ categoryId: FUN, accountId: own })
+    expect(current(e.id).counterparty).toBe('Orlen')
+  })
+})

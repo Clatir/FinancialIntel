@@ -5,6 +5,7 @@ import { pendingPairsOf } from '@shared/calc/dock'
 import { budgetStartOf, computeFleet } from '@shared/calc/fleet'
 import { kindUndone, unlinkedBy, withKind } from '@shared/calc/kinds'
 import { entryAccount } from '@shared/calc/quick'
+import { followShop, noFill, shopHint, shopKey, type ShopFill, type ShopKnowledge } from '@shared/calc/shops'
 import { confirmedChanges } from '@shared/calc/balances'
 import { newId } from '@shared/ids'
 import { brandKeyOf, emptyFilter, filterOf, inPeriod, LIST_KEYS, narrows, noNarrowing, OPERATION_MARKS, refundablesFilter, showsView, viewFilter, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
@@ -18,6 +19,7 @@ import { askGuard } from '../../store/guard'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { deliveriesFor, deliveriesOfLists } from '../../store/deliveries'
 import { useIctj } from '../../store/ictj'
+import { shopKnowledge, shopsNow } from '../../store/shops'
 import { plural } from '../../lib/format'
 import { commitActiveField, navigate, toast } from '../../store/ui'
 import { deleteManyWithUndo, deleteWithUndo, restoreDeleted } from '../history/actions'
@@ -73,6 +75,11 @@ interface OperationsUi {
    * new entry not hidden by it once written. Another filter lets it go.
    */
   keptId: string | null
+  /**
+   * The new entry in the editor (D1): who filled its category and account – its shop or the user –, the shops as they were
+   * when it began (its own record is no history of its shop). null – another operation is shown.
+   */
+  entryFill: { id: string; fill: ShopFill; shops: Pick<ShopKnowledge, 'lastByBrand' | 'accounts'> } | null
 }
 
 /** The month the list's default period was last set to (B81): the app lives in the tray for weeks. */
@@ -87,7 +94,8 @@ export const useOperationsUi = create<OperationsUi>(() => ({
   ticked: {},
   tickAnchor: null,
   shown: false,
-  keptId: null
+  keptId: null,
+  entryFill: null
 }))
 
 export function setFilter(patch: Partial<OperationsFilter>): void {
@@ -361,7 +369,7 @@ export function selectOperation(id: string | null): void {
   commitActiveField()
   const prev = useOperationsUi.getState().selectedId
   if (prev && prev !== id && useData.getState().drafts[prev]) discardDraft('transactions', prev)
-  useOperationsUi.setState({ selectedId: id })
+  useOperationsUi.setState((s) => ({ selectedId: id, entryFill: s.entryFill?.id === id ? s.entryFill : null }))
 }
 
 const lastAccount = (): string | null => {
@@ -396,6 +404,7 @@ export function newOperation(over: Partial<Transaction> = {}): string {
   const quiet = fi?.settings.orders.quietHours
   const time = quiet && inClockWindow(clock, quiet.from, quiet.to) ? null : clock
   const record = transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, date, time, accountId: account, amount: 0, ...over })
+  const { lastByBrand, accounts: shopAccounts } = shopsNow()
   addRecord('transactions', record, { draft: true })
   navigate({ page: 'operations' })
   // A new entry is always visible: its month when the period does not hold its day (B77 – a range too), without filters
@@ -406,7 +415,57 @@ export function newOperation(over: Partial<Transaction> = {}): string {
   if (narrows(f)) showFilter({ ...noNarrowing(), query: f.query })
   useOperationsUi.setState({ keptId: record.id })
   selectOperation(record.id)
+  // What the entry was opened with is as chosen by hand (the shop never changes it).
+  useOperationsUi.setState({
+    entryFill: {
+      id: record.id,
+      fill: { ...noFill(record.accountId), ...(over.categoryId !== undefined ? { category: 'hand' as const } : {}), ...(over.accountId ? { account: 'hand' as const } : {}) },
+      shops: { lastByBrand, accounts: shopAccounts }
+    }
+  })
   return record.id
+}
+
+/** The category or the account of the new entry chosen by the user ('hand' – the shop leaves it from now on) or taken from a hint. */
+export function markEntry(id: string, by: Partial<Pick<ShopFill, 'category' | 'account'>>): void {
+  useOperationsUi.setState((s) => (s.entryFill?.id === id ? { entryFill: { ...s.entryFill, fill: { ...s.entryFill.fill, ...by } } } : s))
+}
+
+/**
+ * An edit of what a shop is known by (the name, the title, the amount) in the editor (D1): a new entry's category and
+ * account follow the shop in the same write (`followShop`), one of a rule „także dla wpisów ręcznych” too; any other
+ * operation – the edit alone (`updateOperation`). `lastCategory` – the category last used with a name taken from the
+ * list, when the shop says none. An account whose balance is confirmed is never changed unasked: it stays.
+ */
+export function updateShopOf(id: string, fn: (r: Transaction) => Transaction, direct: boolean, lastCategory?: string | null): boolean {
+  const entry = useOperationsUi.getState().entryFill
+  if (entry?.id !== id) return updateOperation(id, fn, direct)
+  const know = shopKnowledge(entry.shops)
+  let filled = entry.fill
+  const follow = (t: Transaction): Transaction => {
+    const r = fn(t)
+    // Another kind has no shop: the account a shop gave goes back to the one the entry began on.
+    if (r.kind !== 'expense' || r.bank) {
+      if (entry.fill.account !== 'history') return r
+      filled = { ...entry.fill, account: null }
+      return { ...r, accountId: entry.fill.baseAccount }
+    }
+    const share = shareOf(r)
+    const byHand = entry.fill.account === 'hand'
+    const shop = shopKey(r.counterparty, know.aliases)
+    let hint = shopHint({ counterparty: r.counterparty, title: r.title, amount: r.amount, accountId: byHand ? r.accountId : entry.fill.baseAccount, accountByHand: byHand, direction: r.amount > 0 ? 'in' : 'out' }, know)
+    const remembered = !hint.category && !!lastCategory && know.usable(lastCategory)
+    if (remembered) hint = { ...hint, category: { id: lastCategory!, source: 'history' } }
+    let next = followShop(r, entry.fill, hint, shop)
+    if (!direct && next.accountId !== r.accountId && confirmedChanges([[r, { ...r, accountId: next.accountId }]], listOf(useData.getState().records.balances ?? {})).length)
+      next = { ...next, accountId: r.accountId, fill: { ...next.fill, account: entry.fill.account } }
+    filled = remembered ? { ...next.fill, given: shop } : next.fill
+    // A receipt's lines have their own categories; a shared purchase's take the operation's.
+    if (r.splits.length && !share) return { ...r, accountId: next.accountId }
+    const made = { ...r, categoryId: next.categoryId, accountId: next.accountId }
+    return share ? withShare(made, share) : made
+  }
+  return updateOperation(id, follow, direct, () => useOperationsUi.setState((s) => (s.entryFill?.id === id ? { entryFill: { ...s.entryFill, fill: filled } } : s)))
 }
 
 /**

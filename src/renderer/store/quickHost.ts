@@ -21,6 +21,7 @@ import { addRecord, listOf, unsavedOf, useData, writeNow } from './data'
 import { recentCategoryIds } from '../features/operations/pick'
 import { officerNow } from './officer'
 import { fleetNow } from './fleet'
+import { shopsNow } from './shops'
 import { useMachine } from './machine'
 import { toast } from './ui'
 
@@ -47,7 +48,8 @@ export function quickData(): QuickData | null {
     })
   const accounts = fi.settings.accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name }))
   const fleet = fleetNow()
-  const { lastByBrand, counterparties } = officerNow()
+  const { counterparties } = officerNow()
+  const shops = shopsNow()
   return {
     categories,
     accounts,
@@ -70,8 +72,10 @@ export function quickData(): QuickData | null {
       : null,
     quietHours: fi.settings.orders.quietHours,
     impulseThreshold: fi.settings.orders.impulseThreshold,
-    lastByBrand,
+    lastByBrand: shops.lastByBrand,
     counterparties,
+    shopAccounts: shops.accounts,
+    usual: shops.usual,
     recentCategories: recentCategoryIds(listOf(s.records.transactions)).slice(0, 20),
     rules: fi.settings.import.rules,
     aliases: fi.settings.import.aliases,
@@ -89,7 +93,7 @@ export function quickData(): QuickData | null {
     readOnlyReason: s.switching ? QUICK_SWITCHING : (s.status?.readOnlyReason ?? null),
     // The folder the lists are of (AF-75): a draft made with another folder's lists is not saved into this one.
     folder: s.status?.dataDir ?? null,
-    ...quickTemplates(listOf(s.records.transactions)),
+    ...quickTemplates(listOf(s.records.transactions), warsawNow().date, fi.settings.import.aliases, shops.index),
     knownTags: knownTagsOf(listOf(s.records.transactions)),
     lastTag: lastTagOf(listOf(s.records.transactions), warsawNow().date),
     lastCurrency: lastCurrencyOf(listOf(s.records.transactions))

@@ -91,6 +91,9 @@ const BANNED: Word[] = [
   word('Misja', 'misj(?:a|e|i|ę|ą)'),
   stem('osiągnięcie', 'osiągnięci'),
   word('Plan kampanii', 'kampanii'),
+  // Left after D113 in the hints of the entries (D167).
+  word('oficer', 'oficer(?:a|owi|em|ze|ów|owie)?'),
+  word('Rozpoznanie celu', 'rozpoznani(?:e|a|u|em) celu'),
   word('Alarm żółty/czerwony', 'alarm(?:u|em|y|ów|ie)? (?:żółt|czerwon)\\p{L}*'),
   // The ICT language (D117).
   word('Daily Bias', 'daily bias'),
@@ -349,6 +352,14 @@ describe('B5 (D113, D117): w tekstach interfejsu nie ma metafor gry ani języka 
       }
     }
     expect(found).toEqual([])
+  })
+
+  it('„oficer: {kategoria}” i „Rozpoznanie celu: …” – także w tekście JSX z wstawką, którego skaner słów nie czyta (D167)', () => {
+    const left = /(?<!\p{L})(?:oficer|rozpoznani[eau]m? celu)/iu
+    const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ')
+    expect(left.test(code('<button>\n  oficer: {label}\n</button>'))).toBe(true)
+    expect(left.test(code('// the officer: „oficer”\n<b>podpowiedź: {label}</b>'))).toBe(false)
+    expect(scanned().filter((f) => left.test(code(readFileSync(join(ROOT, f), 'utf8'))))).toEqual([])
   })
 
   it('lista plików w toku nie trzyma plików, które już są czyste', () => {

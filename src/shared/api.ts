@@ -595,6 +595,12 @@ export interface QuickData {
    */
   lastByBrand: Record<string, string>
   counterparties: string[]
+  /**
+   * The shops (D167, `shopFacts`) by the key of a name typed: the account paid with last there (D1), what is usual there
+   * today (P3 – a shop not in it is not known yet: a purchase from the threshold is asked about).
+   */
+  shopAccounts?: Record<string, string>
+  usual?: Record<string, number>
   /** The categories of the newest expenses, the newest first (Z7: the category field's „Ostatnie” section). */
   recentCategories?: string[]
   rules: ImportRule[]
@@ -615,7 +621,7 @@ export interface QuickData {
   folder?: string | null
   /** „Powtórz ostatni” (F7): the last operation typed by hand (one line). */
   last?: QuickTemplate | null
-  /** The templates (F7): the latest counterparty + category pairs typed by hand, at most 5, newest first. */
+  /** The shops bought at most often in the last 60 days (D167 W2), at most 5, a chain once. */
   templates?: QuickTemplate[]
   /** The tags of the history (F17 – suggested) and the one used within the last days (offered with one click). */
   knownTags?: string[]
@@ -632,7 +638,7 @@ export interface QuickData {
 /** What a template or „Powtórz ostatni” fills in the quick entry (F7). */
 export interface QuickTemplate {
   kind: 'expense' | 'income' | 'refundable'
-  /** Grosze (a template of a pair: the last amount with it). */
+  /** Grosze (a shop: its latest purchase). */
   amount: number
   counterparty: string
   categoryId: string | null

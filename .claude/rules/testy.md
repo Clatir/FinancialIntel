@@ -45,9 +45,9 @@ paths:
 - **Pułapka (01.12.2026):** daty względne też bywają bombą – przy końcu i początku miesiąca. `addDays(today, 3)` bywa
   w następnym miesiącu (energia „ahead” jest tylko w bieżącym – `radar-calendar.spec.ts`), a „1. poprzedniego miesiąca”
   to czasem tylko 28–30 dni temu (meldunek salda > 30 dni – `phone-ib.spec.ts`). Przy progach dni licz datę od progu.
-- **Pułapka (04.11.2026):** w ciszy nocnej (23:00–05:00) szybki wpis wymaga notatki (`quick-log-note`) i potwierdzenia
-  (`quick-night-ok`) – pomocnik E2E zapisujący szybki wpis musi to obsłużyć i poczekać na pytanie (`quickExpense`
-  w `tests/e2e-mobile/phone.spec.ts`), inaczej CI w nocy pada.
+- **Pułapka (od 1.29.0):** w ciszy nocnej (23:00–05:00) nowy wpis ma pustą godzinę i zapisuje się bez pytania – test,
+  który liczy na godzinę „teraz”, ustawia zegar okna (`page.clock`); notatki (`quick-log-note`) i potwierdzenia
+  (`quick-night-ok`) wymaga tylko godzina nocna wpisana ręcznie.
 - **Lokalnie na komputerze użytkownika:** `folder-speed` ZIP64 (ok. 20 s) przekracza 60 s, gdy obok idą E2E – powtórz osobno.
   Systemowy Node 20 nie przejdzie `check-node.mjs` – testy i build z `.tools\node-v24.21.0-win-x64` na początku `PATH`.
 - **Pułapka (05.11.2026):** Windows CI ma ekran 1024×768 – długie etykiety (np. Sankey) są tam ucięte „…”, choć lokalnie
