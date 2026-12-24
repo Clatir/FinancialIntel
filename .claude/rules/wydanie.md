@@ -52,6 +52,13 @@ paths:
   `windows-build`, `.ipa`, werdykt i wydanie (ok. 6 min). PR i bieg ręczny nigdy nie pomijają.
 - Aktualizacje: wzór ICTTJ (GitHub Releases, SHA-256, portable i instalator); repozytorium publiczne (D61), token GitHub
   per komputer w `safeStorage` tylko na wypadek prywatnego.
+- **Instalacja przy starcie z Windows (T1027):** start z `--hidden` i sprawdzoną wersją → `installedAtStart` (`main/index.ts`)
+  przed oknem, folderem i szybkim wpisem; w ciągu dnia nic samo się nie instaluje. Bez okien pomocnika; nowa wersja wraca
+  schowana: portable z `--hidden`, instalator zna tylko `--updated` (uruchamia przez powłokę – bez zmiennych i argumentów
+  starej), więc znak `updates.quietReturn` w `config.json`, zużywany przy każdym starcie. Jedna próba na wersję
+  (`quietTried`, zapisana **przed** próbą; bez zapisu nie próbuje), potem zwykły baner. Instalacja dla wszystkich
+  użytkowników (folder bez zapisu) – nigdy sama: zgoda administratora. Teksty „kiedy się zainstaluje” tylko z
+  `installWhen` (`store/tray.ts`). Naprawdę sprawdza to tylko `windows-update` w CI.
 - **Deinstalator (SY.24, T902):** `resources/installer.nsh` (`nsis.include`) – makro `customUnInstall` tylko pod
   `${ifNot} ${isUpdated}` (instalator nowej wersji uruchamia deinstalator starej – autostart musi przetrwać aktualizację)
   usuwa `HKCU\…\Run` i `…\Explorer\StartupApproved\Run` „Financial Intel” (`loginItemName(false)` w `main/loginItem.ts`),
