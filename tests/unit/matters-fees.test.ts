@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lateFees } from '@shared/calc/briefing'
-import { cargoStatuses, feesToPay, type CargoInput } from '@shared/calc/cargoStatus'
+import { cargoStatuses, feeDayOf, feesToPay, paidDuesOf, paymentsIndex, type CargoInput } from '@shared/calc/cargoStatus'
+import { addDays } from '@shared/calc/dates'
 import { containerSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Container, type Transaction } from '@shared/schema'
 
 /**
@@ -130,5 +131,101 @@ describe('k10: niepołączony wydatek o tej samej kwocie w oknie terminu – po�
     const bank = op({ date: '2026-12-16' })
     const p = plan(input([a, b], [...paidTo(a, '2026-11'), ...paidTo(b, '2026-11'), bank]))
     expect([...p.values()].map((x) => x.found.length)).toEqual([1, 0])
+  })
+})
+
+/** The dues of the fee paid (their months) as its state counts them: its payment day from its payments too. */
+const paidMonths = (c: Container, o: CargoInput) => {
+  const linked = (paymentsIndex(o.transactions).byContainer.get(c.id) ?? []).filter((p) => p.date <= o.today)
+  const month = o.today.slice(0, 7)
+  return paidDuesOf(c, linked, feeDayOf(c, linked, month), { start: o.start ?? null, month })
+}
+/** The state once „Połącz” wrote what the row shows. */
+const linkedIn = (c: Container, o: CargoInput, ids: readonly string[]): CargoInput => ({ ...o, transactions: o.transactions.map((t) => (ids.includes(t.id) ? { ...t, containerId: c.id } : t)) })
+const shown = (o: CargoInput) => cargoStatuses(o).map((s) => `${s.due} ${s.state}`)
+
+describe('połączony wydatek zmienia dzień płatności opłaty – proponowany jest tylko ten, którego termin zostaje zapłacony', () => {
+  const rent = (over: Partial<Container> = {}) => container({ name: 'Czynsz', amount: zl(850), dueMonth: '2026-10', dueDay: 25, ...over })
+  const cost = (date: string) => op({ date, amount: -zl(850), counterparty: 'WSPÓLNOTA' })
+
+  it('opłata 25. dnia, wydatki z 3.11 i 27.11: ten z 3.11 zostawiłby październik zaległy, a zapłacił grudzień', () => {
+    const c = rent()
+    const [a, b] = [cost('2026-11-03'), cost('2026-11-27')]
+    const o = input([c], [a, b], { start: '2026-10-01', today: '2026-12-10' })
+    expect(shown(o)).toEqual(['2026-10-25 overdue', '2026-11-25 overdue', '2026-12-25 waiting'])
+    // Both linked, the fee is paid on the 3rd: what the row must never promise.
+    expect(shown(linkedIn(c, o, [a.id, b.id]))).toEqual(['2026-10-03 overdue', '2026-12-03 paid'])
+    const p = plan(o).get(c.id)!
+    expect(p.found.map((x) => [x.due, x.date])).toEqual([['2026-11-25', '2026-11-27']])
+    expect(shown(linkedIn(c, o, p.found.map((x) => x.id)))).toEqual(['2026-10-27 overdue', '2026-12-27 waiting'])
+  })
+
+  it('termin zapłacony wcześniej nie otwiera się przez połączenie – takiego wydatku wiersz nie podaje', () => {
+    const c = rent({ dueMonth: '2026-08', dueDay: 14 })
+    const linked = ['2026-08-16', '2026-11-12', '2026-12-12'].map((d) => pay(c, d))
+    const sep = cost('2026-09-15')
+    const o = input([c], [...linked, sep], { start: '2026-08-01', today: '2026-12-20' })
+    expect(late(o)[0]!.dues.map((d) => d.due)).toEqual(['2026-09-12', '2026-10-12'])
+    // With it the fee is paid on the 15th: the payment of 12.11 becomes October's, the one of 12.12 November's.
+    expect(late(linkedIn(c, o, [sep.id]))[0]!.dues.map((d) => d.due)).toEqual(['2026-12-15'])
+    expect(plan(o).get(c.id)!.found).toEqual([])
+  })
+
+  it('wydatki, które razem płacą swoje terminy, są podane razem, choć pierwszy sam przesunąłby dzień', () => {
+    const c = rent({ dueMonth: '2026-09' })
+    const [oct, nov] = [cost('2026-11-03'), cost('2026-11-27')]
+    const o = input([c], [pay(c, '2026-09-25'), oct, nov], { start: '2026-09-01', today: '2026-12-10' })
+    expect(paidMonths(c, linkedIn(c, o, [oct.id]))).not.toContain('2026-10')
+    const p = plan(o).get(c.id)!
+    expect(p.found.map((x) => [x.due, x.date])).toEqual([
+      ['2026-10-25', '2026-11-03'],
+      ['2026-11-25', '2026-11-27']
+    ])
+    expect(shown(linkedIn(c, o, p.found.map((x) => x.id)))).toEqual(['2026-12-25 waiting'])
+  })
+
+  it('„Zapłacone dziś” nie zmienia dnia płatności: oba terminy zapłacone, grudzień dalej czeka', () => {
+    const c = rent()
+    const o = input([c], [cost('2026-11-03'), cost('2026-11-27')], { start: '2026-10-01', today: '2026-12-10' })
+    const p = plan(o).get(c.id)!
+    expect(p.today).toEqual([
+      { due: '2026-10-25', amount: zl(850) },
+      { due: '2026-11-25', amount: zl(850) }
+    ])
+    expect(shown({ ...o, transactions: [...o.transactions, ...p.today!.map((x) => op({ date: o.today, amount: -x.amount, containerId: c.id }))] })).toEqual(['2026-12-25 waiting'])
+  })
+
+  it('losowe opłaty: „Połącz” płaci dokładnie podane terminy, „Zapłacone dziś” wszystkie zaległe – żaden inny się nie zmienia', () => {
+    let x = 20261224
+    const rnd = (n: number) => Math.floor(((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648) * n)
+    const start = '2026-08-01'
+    let [found, moved, today] = [0, 0, 0]
+    for (let n = 0; n < 500; n++) {
+      const now = addDays('2026-10-01', rnd(100))
+      const days = (count: number) => Array.from({ length: count }, () => addDays(start, rnd(150))).filter((d) => d <= now)
+      const c = rent({ dueMonth: '2026-08', dueDay: 1 + rnd(28) })
+      const o = input([c], [...days(rnd(4)).map((d) => pay(c, d)), ...days(1 + rnd(4)).map(cost)], { start, today: now })
+      const p = plan(o).get(c.id)
+      if (!p) continue
+      const before = paidMonths(c, o)
+      // A second payment of one due may pay another one in windows moved: it is money of its own.
+      const spare = o.transactions.filter((t) => t.containerId).length - before.size
+      if (p.found.length) {
+        const then = linkedIn(c, o, p.found.map((f) => f.id))
+        const after = paidMonths(c, then)
+        found++
+        if (feeDayOf(c, paymentsIndex(then.transactions).byContainer.get(c.id)!, now.slice(0, 7)) !== feeDayOf(c, paymentsIndex(o.transactions).byContainer.get(c.id) ?? [], now.slice(0, 7))) moved++
+        expect([...after]).toEqual(expect.arrayContaining([...before, ...p.found.map((f) => f.due.slice(0, 7))]))
+        expect(after.size - before.size - p.found.length).toBeLessThanOrEqual(spare)
+      }
+      if (p.today) {
+        today++
+        const then = { ...o, transactions: [...o.transactions, ...p.today.map((d) => op({ date: now, amount: -d.amount, containerId: c.id }))] }
+        expect(late(then)).toEqual([])
+        expect([...paidMonths(c, then)].sort()).toEqual([...before, ...p.today.map((d) => d.due.slice(0, 7))].sort())
+      }
+    }
+    // The cases it is about are really there.
+    expect(Math.min(found, moved, today)).toBeGreaterThan(100)
   })
 })

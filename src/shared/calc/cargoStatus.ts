@@ -440,6 +440,22 @@ function closedBy(c: FeeDuesOf, f: FeeToday, payments: readonly Linked[], today:
 }
 
 /**
+ * The dues `payments`, not the fee's yet, close once they are linked to it – by month, each with its day then; null – they
+ * would leave a due paid before unpaid. Counted anew with them: linked, they are the history the payment day comes from
+ * (`paymentDay`), so an expense of the 3rd moves the windows of a fee of the 25th – it may leave the due it was found for
+ * unpaid and a later one paid, which nobody paid. (Payments of this month move nothing: `closedBy` says as much of them.)
+ */
+export function closedOnceLinked(c: FeeDuesOf & Pick<Container, 'dueDay'>, all: readonly Linked[], payments: readonly Linked[], o: Pick<CargoInput, 'today' | 'start'>): Map<string, string> | null {
+  const start = o.start && o.start <= o.today ? o.start : null
+  const was = feeToday(c, all, o.today, start)
+  const now = feeToday(c, [...all, ...payments].sort(byPaymentDay), o.today, start)
+  const before = closedOf(was.dues, was.planned)
+  const after = closedOf(now.dues, now.planned)
+  if (was.dues.some((d) => d.payments.length && !after.has(d.month))) return null
+  return new Map(now.dues.flatMap((d) => (after.has(d.month) && !before.has(d.month) ? [[d.month, d.date] as const] : [])))
+}
+
+/**
  * The due a payment on `today` of the fee's amount closes (T375 – „Zapłacone (kwota, dziś)”; T398): the oldest one neither
  * paid nor planned that it leaves paid or planned; null – none.
  */
@@ -552,12 +568,21 @@ export interface FeeToPay {
 /** The expenses tried for a due at most – the closest to it. */
 const FOUND_TRIED = 12
 
+/** An expense that would pay the due of `month`. */
+interface Payer {
+  t: Transaction
+  due: string
+  month: string
+  payment: Linked
+}
+
 /**
  * How the fees' overdue dues can be closed from the list of matters, by container: „Zapłacone dziś” for all of a fee's
  * dues at once, and the expenses of exactly the due's amount linked to no fee – in its window, by the state's own rule
- * (`closedBy`): what is linked is what the due then shows paid. A receipt's lines and a household member's purchase are
- * left alone. `late` – the dues overdue (`lateFees`), of fees not archived; `refused` – a payee said not to be the fee's
- * (the import's „Nie”): its expenses are not proposed.
+ * (`closedBy`): what is linked is what the due then shows paid, the fee's payment day counted with it too
+ * (`closedOnceLinked`). A receipt's lines and a household member's purchase are left alone. `late` – the dues overdue
+ * (`lateFees`), of fees not archived; `refused` – a payee said not to be the fee's (the import's „Nie”): its expenses are
+ * not proposed.
  */
 export function feesToPay(
   late: ReadonlyArray<{ containerId: string; dues: ReadonlyArray<Pick<CargoStatus, 'due' | 'amount'>> }>,
@@ -587,29 +612,40 @@ export function feesToPay(
     const months = dues.map((d) => monthOf(d.due))
     const today = dues.map((d) => ({ due: d.due, amount: d.amount }))
     const closed = closedBy(c, f, today.map((p) => ({ id: '', date: o.today, amount: p.amount, accountId: '' })), o.today)
-    const found: FeeFound[] = []
-    const paid: Linked[] = []
-    for (const [i, d] of dues.entries()) {
-      const from = f.dues.find((x) => x.month === months[i])?.from
-      if (!from) continue
-      // Its own category or none first, then the closest day.
-      const strange = (t: Transaction) => Number(!!t.categoryId && t.categoryId !== c.categoryId)
-      const apart = (t: Transaction) => Math.abs(daysBetween(d.due, t.date))
-      const refused = (t: Transaction) => !!o.refused && [t.bank?.counterparty, t.counterparty, t.title].some((name) => !!name && o.refused!(c.id, name))
-      const tried = (free.get(-d.amount) ?? [])
-        .filter((t) => t.date >= from && !taken.has(t.id) && !refused(t))
-        .sort((a, b) => strange(a) - strange(b) || apart(a) - apart(b) || byPaymentDay(a, b))
-        .slice(0, FOUND_TRIED)
-      for (const t of tried) {
-        const p: Linked = { id: t.id, date: t.date, amount: -t.amount, accountId: t.accountId }
-        if (!closedBy(c, f, [...paid, p], o.today).includes(months[i]!)) continue
-        paid.push(p)
-        taken.add(t.id)
-        found.push({ due: d.due, id: t.id, date: t.date, accountId: t.accountId, name: t.counterparty.trim() || t.title.trim() || 'wydatek bez nazwy' })
-        break
+    /** An expense for each due: the first one `closes` says yes to, beside the ones found for the dues before (it is the last). */
+    const pick = (closes: (found: readonly Payer[]) => boolean): Payer[] => {
+      const found: Payer[] = []
+      for (const [i, d] of dues.entries()) {
+        const month = months[i]!
+        const from = f.dues.find((x) => x.month === month)?.from
+        if (!from) continue
+        // Its own category or none first, then the closest day.
+        const strange = (t: Transaction) => Number(!!t.categoryId && t.categoryId !== c.categoryId)
+        const apart = (t: Transaction) => Math.abs(daysBetween(d.due, t.date))
+        const refused = (t: Transaction) => !!o.refused && [t.bank?.counterparty, t.counterparty, t.title].some((name) => !!name && o.refused!(c.id, name))
+        const payer = (free.get(-d.amount) ?? [])
+          .filter((t) => t.date >= from && !taken.has(t.id) && !found.some((x) => x.t === t) && !refused(t))
+          .sort((a, b) => strange(a) - strange(b) || apart(a) - apart(b) || byPaymentDay(a, b))
+          .slice(0, FOUND_TRIED)
+          .map((t): Payer => ({ t, due: d.due, month, payment: { id: t.id, date: t.date, amount: -t.amount, accountId: t.accountId } }))
+          .find((x) => closes([...found, x]))
+        if (payer) found.push(payer)
       }
+      return found
     }
-    out.set(containerId, { today: months.every((m) => closed.includes(m)) ? today : null, found })
+    const stay = (found: readonly Payer[]) => {
+      const closes = closedOnceLinked(c, f.all, found.map((x) => x.payment), o)
+      return !!closes && found.every((x) => closes.has(x.month))
+    }
+    // By the windows as they stand; when linking them all would move those and leave a due shown unpaid – anew, each only
+    // while the dues of all of them stay paid.
+    let found = pick((xs) => closedBy(c, f, xs.map((x) => x.payment), o.today).includes(xs.at(-1)!.month))
+    if (!stay(found)) found = pick(stay)
+    for (const x of found) taken.add(x.t.id)
+    out.set(containerId, {
+      today: months.every((m) => closed.includes(m)) ? today : null,
+      found: found.map(({ t, due }) => ({ due, id: t.id, date: t.date, accountId: t.accountId, name: t.counterparty.trim() || t.title.trim() || 'wydatek bez nazwy' }))
+    })
   }
   return out
 }

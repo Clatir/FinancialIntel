@@ -4,6 +4,7 @@
  * „Cofnij import” takes both back. Never a guess: one question per fee and per payee, the nearest due.
  */
 import { describe, expect, it } from 'vitest'
+import { cargoStatuses } from '@shared/calc/cargoStatus'
 import { categoryIndex } from '@shared/calc/operations'
 import { createDefaultSettings } from '@shared/defaults'
 import { planFor, type PlanSource } from '@shared/import/analyze'
@@ -96,6 +97,30 @@ describe('payeeAsks: o kogo zapytać (A4)', () => {
   it('dwa terminy w jednym pliku – jedno pytanie o obie płatności', () => {
     const gym = fee({ dueMonth: '2026-11', createdAt: '2026-11-01T09:00:00.000Z' })
     expect(pairs(asks(planned([row('2026-11-20'), row('2026-12-19')], [gym]), [gym]))).toEqual([['Siłownia', 'CALYPSO', '2026-11-20', 2]])
+  })
+
+  describe('połączona płatność zmienia dzień płatności opłaty – „Tak” ma zapłacić termin z pytania', () => {
+    const rent = (over: Partial<Container> = {}) => fee({ name: 'Czynsz', amount: 85000, dueDay: 25, dueMonth: '2026-10', createdAt: '2026-10-01T09:00:00.000Z', ...over })
+    const paid = (date: string) => row(date, { counterparty: 'WSPÓLNOTA', description: `WSPÓLNOTA ${date}`, amount: -85000 })
+    const at = (c: Container, dates: string[], today: string, transactions: Transaction[] = []) => {
+      const plan = planned(dates.map(paid), [c], transactions)
+      const list = payeeAsks({ plan, fees: { containers: [c], start: '2026-10-01' }, transactions, today })
+      // „Tak” to all of them: the fee's state after the import.
+      const linked = list.flatMap((a) => a.keys).map((key) => tx({ date: plan.rows.find((r) => r.key === key)!.row.date, amount: -85000, containerId: c.id }))
+      const after = cargoStatuses({ containers: [c], transactions: [...transactions, ...linked], today, coveredTo: {}, start: '2026-10-01' }).map((s) => `${s.due} ${s.state}`)
+      return { asked: list.map((a) => [a.due, linked.map((t) => t.date)]), after }
+    }
+
+    it('opłata 25. dnia, płatności z 3.11 i 27.11: pytanie tylko o tę, która płaci swój termin', () => {
+      expect(at(rent(), ['2026-11-03', '2026-11-27'], '2026-12-10')).toEqual({ asked: [['2026-11-25', ['2026-11-27']]], after: ['2026-10-27 overdue', '2026-12-27 waiting'] })
+    })
+
+    it('opłata płacona naprawdę 3. dnia: pytanie zostaje i mówi termin, który ta płatność zapłaci', () => {
+      // Of the previous month: the fee's day becomes the 3rd, the payment is November's – never „termin 25.10”.
+      expect(at(rent(), ['2026-11-03'], '2026-12-02')).toEqual({ asked: [['2026-11-03', ['2026-11-03']]], after: ['2026-10-03 overdue', '2026-12-03 waiting'] })
+      // Of this month: the day stays, and a payment before November's day pays October first.
+      expect(at(rent(), ['2026-11-20'], '2026-11-28')).toEqual({ asked: [['2026-10-25', ['2026-11-20']]], after: ['2026-11-25 overdue'] })
+    })
   })
 
   it('„Nie” powiedziane wcześniej – o tę parę już nie pyta, o innego odbiorcę tak', () => {
