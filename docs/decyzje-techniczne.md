@@ -141,6 +141,17 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T1067** (O4) `openSaved` otwiera wyłącznie pliki zapisane eksportem od startu aplikacji.
 - **T1068** (O4) `historyRecentDeleted(limit)`: kolejność z nazw plików historii, czytane tylko najnowsze; nieczytelna pominięta, ale policzona. Import nadal
   używa ścisłego `historyDeleted`.
+- **T1069** (W6) Kwoty karty „Nowy miesiąc” to stan silnika policzony z rekordami, które zapisze „Zatwierdź miesiąc” (`withApproval`, `approvedAmounts`
+  w `calc/newMonth.ts`), nigdy własna suma. Przy kliknięciu liczone jeszcze raz: inne niż pokazane – nic nie zapisane, karta pokazuje nowe, a drugie
+  dotknięcie ich nie zatwierdza.
+- **T1070** (W6) `settings.budget.monthApproved` (`RRRR-MM`, addytywnie; nieczytelna wartość = brak) – wspólne; „Ukryj do jutra” w `localStorage`
+  (`fi.newMonth.putOff`: folder → dzień). „Cofnij” działa tylko w folderze, w którym zapisano.
+- **T1071** (W6) `writeLoot`, `writeDocking` zapisują bez toastu i oddają `state()` i `back()`; zapis staje na pierwszej odmowie, znacznik miesiąca
+  dopiero po wszystkich zapisach. Szkice zużyte przez działanie oddaje `takeDrafts` (`store/drafts.ts`) – chyba że wpisano je od nowa.
+- **T1072** (W6) Sprawy, o które pyta karta, znikają z listy przez `hidden` w `useMatters` (`bridge/newMonthState.ts`, ten sam obiekt Set).
+- **T1073** (W6) Test, który w dniach 1–7 liczy na wiersz nadwyżki albo pewnego wpływu, ustawia `monthApproved`; test karty ustawia zegar
+  (`tests/e2e/k12-fixture.ts`). Formularz z kilkoma polami kwot i własnym przyciskiem – `useRefusedAmount` (`lib/refusedAmount.ts`): kwota nieprzyjęta
+  zatrzymuje zapis; przycisk pod polem, którego wyjście zmienia wysokość wiersza, nie zabiera fokusu przy naciśnięciu (`onMouseDown`).
 - **T1074** (T2) Adres `financialintel://wpis` (`src/mobile/openUrl.ts`) tylko otwiera szybki wpis: bez parametrów, reszta ignorowana, `auth` należy do
   logowania. Bez App Intent.
 - **T1075** (T2) Adres startu bierze się raz na przebieg aplikacji (znacznik w `sessionStorage`), bo iOS powtarza `getLaunchUrl` po przeładowaniu strony.

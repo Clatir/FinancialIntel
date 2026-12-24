@@ -285,7 +285,10 @@ Kosztów tradingu nie zakładamy.
   bufora. „Do bufora” i „Jak ostatnio” (udziały ostatniej decyzji) dzielą ją jednym kliknięciem; gdy bufor jest poniżej
   minimum, całość trafia do bufora.
 - Miesiąc, w którym koszty netto nie przekroczyły pensji, kończy ekran „Miesiąc zamknięty na plus”.
-- Plan następnego miesiąca: kreator proponuje koperty ze średnich, użytkownik poprawia.
+- W dniach 1–7 pyta o nią karta „Nowy miesiąc” na Pulpicie: jeden zapis nadwyżki i pewnych wpływów z XTB, jedno „Cofnij”,
+  bez zmiany pensji i kopert. Zatwierdzony miesiąc pamiętają wszystkie urządzenia, „Ukryj do jutra” tylko to jedno.
+- Plan następnego miesiąca: kreator proponuje koperty ze średnich, użytkownik poprawia; „Porównaj ze średnimi” na karcie
+  „Nowy miesiąc” pokazuje różnice kopert przed zapisem.
 
 ## Limity i ostrzeżenia
 
@@ -321,7 +324,7 @@ i synchronizacja”.
 
 | Ekran | Co zawiera | Etap |
 | --- | --- | --- |
-| Pulpit | pas „Na dziś zostało”, pasek miesiąca, koperty jako kafle (reszta z limitu, „+X zł ponad tempo”), kolumna „Do zrobienia” (ocena dnia, pierwsze sprawy listy z przyciskami), stan budżetu (bufor, fundusz, depozyt domowników, zasięg, udział stałych kosztów), konta, krzywa majątku z ostatnich 26 tygodni (całość w Analizach), rozliczenia z domownikami, przychody, ostatnie operacje | E4, 1.3.0, 1.4.0, 1.6.6, 1.25.0, 1.29.0 |
+| Pulpit | pas „Na dziś zostało”, w dniach 1–7 karta „Nowy miesiąc” (nadwyżka, pewne wpływy z XTB, pensja i koperty; „Zatwierdź miesiąc”, „Później”), pasek miesiąca, koperty jako kafle (reszta z limitu, „+X zł ponad tempo”), kolumna „Do zrobienia” (ocena dnia, pierwsze sprawy listy z przyciskami), stan budżetu (bufor, fundusz, depozyt domowników, zasięg, udział stałych kosztów), konta, krzywa majątku z ostatnich 26 tygodni (całość w Analizach), rozliczenia z domownikami, przychody, ostatnie operacje | E4, 1.3.0, 1.4.0, 1.6.6, 1.25.0, 1.29.0 |
 | Operacje | cztery liczby, lista z filtrami i wyszukiwaniem, przełącznik „Wszystkie / Do uzupełnienia” (z liczbą zaległych z wcześniejszych miesięcy; kategoria z trzech podpowiedzi w wierszu), usuwanie jednej operacji od razu z „Cofnij”, „Pokaż tylko” kategorię albo sklep, edycja z historią zmian, podział paragonu, kto finansuje, oznaczenia (domownik, plan lub impuls, noc) | E1, 1.3.0, 1.25.0 |
 | Import | CSV z mBanku: krótka lista do decyzji, szczegóły pliku (podgląd, dopasowania, kategoryzacja grupowa), „Importuj” | E2, 1.29.0 |
 | Plan miesiąca | pensja, przychody (średnie i mediana), podział na stałe koszty, odkładki i koperty, dzienny przydział, podsumowanie miesiąca i nadwyżka | E3, 1.4.0 |
