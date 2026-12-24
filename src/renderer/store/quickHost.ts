@@ -385,11 +385,28 @@ function correct(id: string): void {
   void api.quickOpen()
 }
 
+/** The entries whose „Cofnij” has not answered yet. */
+const undoing = new Set<string>()
+
+/**
+ * „Cofnij” once per answer: asked for again before it (a double click) it would take back what stands under it – after the
+ * correction the entry itself, unseen. null – nothing done, the first one answers.
+ */
+async function undoOnce(id: string): Promise<QuickResult | null> {
+  if (undoing.has(id)) return null
+  undoing.add(id)
+  try {
+    return await undoEntry(id)
+  } finally {
+    undoing.delete(id)
+  }
+}
+
 /**
  * „Cofnij” of an entry saved here (P5): its correction taken back – the entry as it was before it –, else the entry goes
  * (its own „Cofnij” brings it back). Only while it is still as it was saved: a change made since stays.
  */
-export async function undoEntry(id: string): Promise<QuickResult> {
+async function undoEntry(id: string): Promise<QuickResult> {
   const why = folderRefusal()
   if (why) return { ok: false, message: why }
   const e = savedEntries.get(id)
@@ -419,14 +436,17 @@ export async function undoEntry(id: string): Promise<QuickResult> {
 /** The toast's „Cofnij”: a deletion says itself (with its own „Cofnij”), the rest is said here. */
 async function undoSaid(id: string): Promise<void> {
   const correction = !!savedEntries.get(id)?.before
-  const r = await undoEntry(id)
-  if (!r.ok || correction) toast(r.message, r.ok ? 'success' : 'info', 7000)
+  const r = await undoOnce(id)
+  if (r && (!r.ok || correction)) toast(r.message, r.ok ? 'success' : 'info', 7000)
 }
 
 /** Something else than a save asked for in the quick window (`QuickAction`). */
 async function quickAct(action: QuickAction): Promise<void> {
   const answer = (r: QuickResult) => void api.quickResult({ ...r, act: action.do, data: quickData() })
-  if (action.do === 'undo') return answer(await undoEntry(action.id))
+  if (action.do === 'undo') {
+    const r = await undoOnce(action.id)
+    return r ? answer(r) : undefined
+  }
   if (action.do === 'keep') {
     editing = null
     return answer({ ok: true, message: '' })

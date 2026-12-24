@@ -1,5 +1,6 @@
 // adapted from ICTTJ src/renderer/components/Toasts.tsx @ 84a8339
 import { closeToast, pauseToast, resumeToast, useUi, type Toast } from '../store/ui'
+import { useOneClick } from '../lib/oneClick'
 import { cx } from './ui'
 
 /** A click in the toast's text closes it (UX-10) – not when the text is being selected to copy it. */
@@ -10,6 +11,7 @@ function closeUnlessSelecting(id: number): void {
 
 export function Toasts() {
   const toasts = useUi((s) => s.toasts)
+  const once = useOneClick(TOAST_CLICKS)
   return (
     <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-2" data-toasts="">
       {toasts.map((t) => (
@@ -19,7 +21,7 @@ export function Toasts() {
           // The mouse over a toast stops its time (UX-10): a long message can be read to the end.
           onMouseEnter={() => pauseToast(t.id)}
           onMouseLeave={() => resumeToast(t.id)}
-          onClick={() => closeUnlessSelecting(t.id)}
+          onClick={(e) => once(e, () => closeUnlessSelecting(t.id))}
           data-testid="toast"
           data-kind={t.kind}
           className={cx(
@@ -41,14 +43,20 @@ export function Toasts() {
   )
 }
 
+/** A toast answered goes and the next one takes its place (after „Cofnij” of a new entry – „Usunięto: …” with its own „Cofnij”). */
+const TOAST_CLICKS = 'toasts'
+
 function ToastButton({ id, action, testId }: { id: number; action: NonNullable<Toast['action']>; testId: string }) {
+  const once = useOneClick(TOAST_CLICKS)
   return (
     <button
       className="ml-3 font-semibold text-accent hover:underline"
       onClick={(e) => {
         e.stopPropagation()
-        closeToast(id)
-        action.run()
+        once(e, () => {
+          closeToast(id)
+          action.run()
+        })
       }}
       data-testid={testId}
     >

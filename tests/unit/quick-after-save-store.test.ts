@@ -131,6 +131,37 @@ describe('po zapisie: „Popraw” i „Cofnij” (P5)', () => {
     expect(all()).toEqual([])
   })
 
+  it('drugie „Cofnij” tego samego wpisu przed odpowiedzią na pierwsze nic nie robi: po poprawce wpis zostaje – z okna i z komunikatu', async () => {
+    open()
+    const d = draft()
+    await quick.quickAdd(d)
+    await quick.quickAdd({ ...d, editOf: d.id, amount: zl(68.4) })
+    api.quickResult.mockClear()
+    // The double click of „Ostatnio: …”: both asked for before the first one is on the disk.
+    heard.act!({ do: 'undo', id: d.id! })
+    heard.act!({ do: 'undo', id: d.id! })
+    await vi.waitFor(() => expect(answer()?.act).toBe('undo'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(all()).toEqual([expect.objectContaining({ id: d.id, amount: -zl(86.4) })])
+    // Answered once: the series of the window goes back by one entry at most.
+    expect(api.quickResult.mock.calls.map(([r]) => r.message)).toEqual(['Cofnięto poprawkę: Lidl 86,40 zł.'])
+    // Answered – the next one is another decision.
+    api.quickResult.mockClear()
+    expect(await act({ do: 'undo', id: d.id! })).toMatchObject({ ok: true, message: 'Cofnięto: Lidl 86,40 zł.' })
+    expect(all()).toEqual([])
+
+    // The same in the message of the main window.
+    const other = draft({ counterparty: 'Żabka' })
+    await quick.quickAdd(other)
+    await quick.quickAdd({ ...other, editOf: other.id, amount: zl(9) })
+    const undo = useUi.getState().toasts.at(-1)!.action!
+    undo.run()
+    undo.run()
+    await vi.waitFor(() => expect(useUi.getState().toasts.at(-1)?.text).toMatch(/^Cofnięto poprawkę: Żabka/))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(all()).toEqual([expect.objectContaining({ id: other.id, amount: -zl(86.4) })])
+  })
+
   it('kwota na dziś przy poprawce nie liczy poprawianego wpisu drugi raz', async () => {
     open([tx({ kind: 'income', amount: zl(5000), date: `${MONTH}-01`, counterparty: 'Pensja' })], { food: zl(1000) })
     const before = quick.quickData()!.energyLeft

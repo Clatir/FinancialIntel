@@ -20,7 +20,9 @@ import { AMOUNT_MASK, AmountField, DateField, plnText, setAmountsHidden, TimeFie
 import { CompactContext, LimitHint, Segmented, cx } from '../../components/ui'
 import { ownsEscape } from '../../components/AnchoredList'
 import { IconClose, IconImage } from '../../components/icons'
+import { closedNow, useEchoGuard } from '../../lib/afterClose'
 import { api } from '../../lib/api'
+import { useOneClick } from '../../lib/oneClick'
 import type { QuickDraft } from '../../store/quickHost'
 import { useUi } from '../../store/ui'
 import { completeName } from './complete'
@@ -124,9 +126,11 @@ interface Form {
   /** The part repaying a loan given (D100, T359 – whoever sent it). */
   loan: QuickLoan | null
   nightOk: boolean
+  /** The amount is the last opening's, not typed since: a tile takes the shop, „Zapisz” alone saves it (W2). */
+  oldAmount: boolean
 }
 
-const formOf = (d: Draft, rest: Partial<Omit<Form, 'd'>> = {}): Form => ({ d, lines: [], share: null, shares: {}, shareAs: {}, loan: null, nightOk: false, ...rest })
+const formOf = (d: Draft, rest: Partial<Omit<Form, 'd'>> = {}): Form => ({ d, lines: [], share: null, shares: {}, shareAs: {}, loan: null, nightOk: false, oldAmount: false, ...rest })
 
 /** A saved entry to correct (P5): as it was typed – its category and account stay until its shop is another one (D1). */
 function savedForm(draft: QuickDraft, data: QuickData): Form {
@@ -267,10 +271,16 @@ const activeField = (): HTMLInputElement | null => (document.activeElement insta
  * category. The account, the day and the rarer fields („Więcej pól”) are a click away; beside the amount what today's one
  * will be. Enter saves, Esc closes. On the phone (a sheet – `CompactContext`, U-3 / X-3, D112 Q9): no words of keys,
  * „Zapisz i następny” a button of the footer, everything above the keyboard; `onScreenshot` – its „Ze zrzutu ekranu”
- * (1.29.0, T3: the photos open over the entry, the draft stays).
+ * (1.29.0, T3: the photos open over the entry, the draft stays); `reading` – a photo is being chosen or read: it closes the
+ * sheet when it comes, so nothing is taken here until then.
  */
-export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
+export function QuickApp({ onScreenshot, reading = false }: { onScreenshot?: () => void; reading?: boolean } = {}) {
   const compact = useContext(CompactContext)
+  // The second click of a double click: each button puts something else in its place – the next form, the next entry.
+  const [tileOnce, lastOnce, saveOnce] = [useOneClick('quick-tiles'), useOneClick('quick-last'), useOneClick('quick-save')]
+  // „Wyczyść”, „Anuluj” and a hint go with their line and what stood under it comes in its place – the kinds, the chips of
+  // the account and the day: the same double click chooses none of them (`closedNow` in each).
+  const echo = useEchoGuard()
   const [data, setData] = useState<QuickData | null>(null)
   const dataRef = useRef(data)
   dataRef.current = data
@@ -289,6 +299,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   const loanRef = useRef(loan)
   loanRef.current = loan
   const [nightOk, setNightOk] = useState(false)
+  const [oldAmount, setOldAmount] = useState(false)
   // X-2 (T690): the quiet hours' refusal on the phone shows the log – its block scrolled into sight, the note focused
   // when empty (the form's end was under a small iPhone's screen, the save looked dead).
   const logRef = useRef<HTMLDivElement>(null)
@@ -329,10 +340,10 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   const moreRef = useRef<HTMLDivElement>(null)
   const used = useRef(new Set<Rare>())
   // The draft as typed and when it was last touched: closed unsaved, it waits for the next opening (F7).
-  const kept = useRef<Form & { at: number }>({ d, lines, share, shares, shareAs, loan, nightOk, at: 0 })
+  const kept = useRef<Form & { at: number }>({ d, lines, share, shares, shareAs, loan, nightOk, oldAmount, at: 0 })
   // Closed by „Przypomnij za 30 min”: longer by this.
   const longer = useRef(0)
-  kept.current = { d, lines, share, shares, shareAs, loan, nightOk, at: kept.current.at }
+  kept.current = { d, lines, share, shares, shareAs, loan, nightOk, oldAmount, at: kept.current.at }
   useEffect(() => {
     kept.current.at = Date.now()
   }, [d, lines, share, shares, shareAs])
@@ -362,6 +373,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
     setShareAs(f.shareAs)
     setLoan(f.loan)
     setNightOk(f.nightOk)
+    setOldAmount(f.oldAmount)
     setTyped(null)
     setTyping(null)
     setWhenOpen(false)
@@ -436,7 +448,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
         if (e) void api.quickAct({ do: 'keep' })
         const old = keep ? { ...k } : k.d.editOf && recent ? parked.current : null
         parked.current = null
-        put(old ?? formOf(freshDraft(fresh)))
+        put(old ? { ...old, oldAmount: old.d.amount > 0 } : formOf(freshDraft(fresh)))
         if (old && fresh) setD((x) => withAccounts(x, fresh))
         left.current = old
         setRestored(!!old)
@@ -715,7 +727,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   }
 
   const save = (andNext = false) => {
-    if (busy || sending.current || !data) return
+    if (busy || reading || sending.current || !data) return
     // Not saved: why – with the fields' words of this action (they would be gone under it).
     const refuse = (text: string) => setMsg({ ok: false, text: [text, ...words.now()].join(' ') })
     if (data.readOnly) return refuse(data.readOnlyReason ?? 'Folder jest tylko do odczytu.')
@@ -785,8 +797,10 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
     flushSync(() => undefined)
     return !refused.current
   })
-  const [submit] = useState(() => (andNext = false) => {
+  /** false – not sent: the next click is a new try. */
+  const [submit] = useState(() => (andNext = false): boolean => {
     if (settle()) nowRef.current.save(andNext)
+    return sending.current
   })
   const tileRef = useRef<(n: number) => void>(() => undefined)
   useEffect(() => {
@@ -893,13 +907,18 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
     })
   /** „Powtórz ostatni” (F7): its fields and its amount over a fresh form. */
   const repeat = (t: QuickTemplate) => data && toAmount(() => start({ ...formOf(fromTemplate(t, data, freshDraft(data, d.fill.baseAccount))), nightOk }))
+  /** No parts any more – nor the amount being typed in one: its field goes without being left (the phone's tap leaves none). */
+  const dropLines = () => {
+    setLines([])
+    setTyping(null)
+  }
   const changeKind = (kind: Kind, memberId: string | null) => {
     const back = from.current === amountRef.current || d.amount <= 0
     from.current = null
     const change = () => {
       set({ kind, household: false, memberId, advance: false, advanceChosen: false })
       // Money in has no receipt (B118): lines hidden for it never block its saving. A purchase for somebody – all of it.
-      if (kind === 'income') setLines([])
+      if (kind === 'income') dropLines()
       else setLines((ls) => ls.map((l) => (kind === 'refundable' ? { ...l, refundable: true, memberId } : wholeFor(ls) ? { ...l, refundable: false, memberId: null, gift: false } : l)))
       if (kind === 'refundable') setShare(null)
     }
@@ -931,7 +950,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
     const joint = !!now.share && now.share === was.share
     const split = now.lines.length > 0 && now.lines === was.lines
     if (joint) setShare(null)
-    if (split) setLines([])
+    if (split) dropLines()
     if (person) {
       setShares({})
       setShareAs({})
@@ -961,19 +980,17 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   /**
    * A shop's tile (W2): the shop into the draft and, with an amount typed, saved at once – `now` false (Alt+1…5) leaves the
    * saving to Enter. Without an amount the cursor goes to it; with something to ask about the purchase, or an amount of
-   * the draft kept from the last opening, the form stays to be looked at.
+   * the draft kept from the last opening, the form stays to be looked at. false – only the shop was taken.
    */
-  const takeShop = (t: QuickTemplate, now: boolean) => {
-    if (!data || sending.current || !settle()) return
-    const old = left.current
-    const oldAmount = !!old && old.d.amount > 0 && old.d.amount === kept.current.d.amount
+  const takeShop = (t: QuickTemplate, now: boolean): boolean | void => {
+    if (!data || reading || sending.current || !settle()) return false
     flushSync(() => setD((x) => withShop(t, data, x)))
-    if (old) flushSync(nameLeft)
+    if (left.current) flushSync(nameLeft)
     if (!now || kept.current.d.amount <= 0) {
       amountRef.current?.focus()
-      return
+      return false
     }
-    const why = oldAmount ? 'Kwota jest ze szkicu – sprawdź ją i zapisz.' : nowRef.current.question()
+    const why = kept.current.oldAmount ? 'Kwota jest ze szkicu – sprawdź ją i zapisz.' : nowRef.current.question()
     if (!why) return nowRef.current.save()
     setMsg({ ok: false, text: [why, ...words.now()].join(' '), info: true })
     setReveal({ note: false })
@@ -989,6 +1006,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
       setShares({})
       setShareAs({})
       setLoan(null)
+      setOldAmount(false)
       set({ amount: m.back!, household: true, memberId: m.id, advance: m.inflow === 'advance', advanceChosen: false })
     }
     if (!hide) return toAmount(change)
@@ -998,6 +1016,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
     saveButton.current?.focus()
   }
   const takeHint = (h: RuleHint) => {
+    closedNow()
     // Its category is the shop's again (`followed` gives the rule's one), a category the rule does not say stays.
     const back = h.categoryId ? { fill: { ...d.fill, category: null, given: undefined } } : {}
     if (!h.pays) return set(back)
@@ -1007,7 +1026,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   }
   /** Something else than a save (`QuickAction`): the window closing after a save stays. */
   const ask = (action: QuickAction) => {
-    if (sending.current && !closing.current) return
+    if (reading || (sending.current && !closing.current)) return
     if (closing.current) clearTimeout(closing.current)
     closing.current = null
     sending.current = false
@@ -1016,7 +1035,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
   }
   /** „Przypomnij za 30 min” (T2): once – the form waits for the answer, which closes the window. */
   const snooze = () => {
-    if (sending.current || !data?.draftDay) return
+    if (reading || sending.current || !data?.draftDay) return
     settle()
     sending.current = true
     setBusy(true)
@@ -1136,13 +1155,13 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
       <div className={cx('@container flex shrink-0 items-center border-b border-line [-webkit-app-region:drag]', compact ? 'h-[45px] pl-1' : 'h-[37px] gap-3 pr-1.5 pl-3')} data-testid="quick-bar">
         {!(compact && later) && <span className={cx('text-[14px] font-semibold whitespace-nowrap text-fg-strong', compact && 'pl-2')}>Szybki wpis</span>}
         {compact && later && (
-          <button type="button" className="shrink-0 px-2 text-[14px] whitespace-nowrap text-accent disabled:opacity-45" disabled={busy} onClick={snooze} data-testid="quick-snooze">
+          <button type="button" className="shrink-0 px-2 text-[14px] whitespace-nowrap text-accent disabled:opacity-45" disabled={busy || reading} onClick={snooze} data-testid="quick-snooze">
             Przypomnij za 30 min
           </button>
         )}
         <span className="flex-1" />
         {compact && onScreenshot && !d.editOf && (
-          <button type="button" className="flex shrink-0 items-center justify-center gap-1.5 px-2 text-[14px] whitespace-nowrap text-accent disabled:opacity-45" disabled={busy} aria-label="Ze zrzutu ekranu" onClick={fromScreenshot} data-testid="quick-screenshot">
+          <button type="button" className="flex shrink-0 items-center justify-center gap-1.5 px-2 text-[14px] whitespace-nowrap text-accent disabled:opacity-45" disabled={busy || reading} aria-label="Ze zrzutu ekranu" onClick={fromScreenshot} data-testid="quick-screenshot">
             <IconImage size={16} />
             {/* Bigger text (130 %) beside the evening's button: the icon alone. */}
             <span className={later ? 'hidden @[350px]:inline' : undefined}>Ze zrzutu ekranu</span>
@@ -1175,7 +1194,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
       {!data ? (
         <div className="flex flex-1 items-center justify-center p-6 text-center text-muted">Otwórz Financial Intel z folderem danych – szybki wpis zapisuje do niego.</div>
       ) : (
-        <div ref={body} className="@container min-h-0 flex-1 overflow-auto">
+        <div ref={body} className={cx('@container min-h-0 flex-1 overflow-auto', reading && 'opacity-45')} inert={reading}>
           {/* A column of its own height: a short window (the phone's keyboard) scrolls it, nothing in it is squeezed. */}
           <div ref={inner} className={cx('flex flex-col px-3', compact ? 'gap-2 pt-2 pb-1.5' : 'gap-2.5 py-3')}>
             {d.editOf && (
@@ -1188,7 +1207,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
                 Szkic z poprzedniego otwarcia.
               </Note>
             )}
-            <div className="flex shrink-0 flex-col" onPointerDownCapture={pressed}>
+            <div className="flex shrink-0 flex-col" onPointerDownCapture={pressed} {...echo}>
               <KindSwitch kind={d.kind === 'income' ? 'income' : lines.length > 1 ? (wholeFor(lines) ? 'refundable' : 'expense') : share ? 'expense' : d.kind} memberId={lines.length > 1 ? wholeFor(lines) : d.memberId} members={data.members} onChange={changeKind} />
             </div>
             {/* Bigger text on the phone (130 % – 288 px): today's amount goes on a line of its own, the amount stays whole. */}
@@ -1205,7 +1224,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
                   nameField()!.focus()
                 }}
               >
-                <AmountField ref={amountRef} className="h-[44px] pr-[38px] text-[22px] font-semibold" value={d.amount || null} allowEmpty onDraft={(v) => setTyped(v === undefined ? null : (v ?? 0))} onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota" data-testid="quick-amount" />
+                <AmountField ref={amountRef} className="h-[44px] pr-[38px] text-[22px] font-semibold" value={d.amount || null} allowEmpty onDraft={(v) => setTyped(v === undefined ? null : (v ?? 0))} onChange={(v) => { setOldAmount(false); set({ amount: v ?? 0 }) }} aria-label="Kwota" data-testid="quick-amount" />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[15px] text-muted">zł</span>
               </div>
               {preview?.today && (
@@ -1258,7 +1277,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
                         className={choice(!!shopName && shopOf(d, data) === shopOf(t, data))}
                         title={[t.counterparty, cats.get(t.categoryId ?? '')?.label].filter(Boolean).join(' · ')}
                         aria-keyshortcuts={compact ? undefined : `Alt+${i + 1}`}
-                        onClick={() => takeShop(t, true)}
+                        onClick={(e) => tileOnce(e, () => takeShop(t, true))}
                         data-testid="quick-template"
                         data-name={t.counterparty}
                       >
@@ -1357,7 +1376,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
                   </button>
                 )}
                 {hint.category && !ruleHint && hint.category.id !== d.categoryId && (
-                  <button type="button" className="mt-0.5 text-left text-[12px] text-accent hover:underline" onClick={() => set({ fill: { ...d.fill, category: null, given: undefined } })} title={SHOP_SOURCE_LABEL[hint.category.source]} data-testid="quick-officer">
+                  <button type="button" className="mt-0.5 text-left text-[12px] text-accent hover:underline" onClick={() => (closedNow(), set({ fill: { ...d.fill, category: null, given: undefined } }))} title={SHOP_SOURCE_LABEL[hint.category.source]} data-testid="quick-officer">
                     podpowiedź: {cats.get(hint.category.id)?.label}
                   </button>
                 )}
@@ -1410,7 +1429,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
                     className="text-muted hover:text-fg-strong"
                     onClick={() => {
                       const whole = wholeFor(lines)
-                      setLines([])
+                      dropLines()
                       set({ kind: whole ? 'refundable' : 'expense', memberId: whole })
                     }}
                   >
@@ -1519,7 +1538,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
                 )
               })}
             <div className="flex flex-col gap-1" onPointerDownCapture={pressed}>
-              <div className={compact ? 'flex flex-wrap gap-2' : 'grid grid-cols-4 gap-1.5'} data-testid="quick-chips">
+              <div className={compact ? 'flex flex-wrap gap-2' : 'grid grid-cols-4 gap-1.5'} {...echo} data-testid="quick-chips">
                 {/* The account's own list under a button as the others (the system's one – the phone's wheel). */}
                 <span className={cx('btn relative min-w-0 justify-center has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-accent', compact && 'max-w-[45%] flex-auto')} title={`Konto: ${data.accounts.find((a) => a.id === d.accountId)?.name ?? 'nie wybrano'}`}>
                   <span className="truncate">{data.accounts.find((a) => a.id === d.accountId)?.name ?? 'Konto…'}</span>
@@ -1743,16 +1762,23 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
               </span>
               {inRow && message}
             </span>
-            <button type="button" className="shrink-0 text-accent hover:underline" onClick={() => ask({ do: 'edit', id: last.id })} data-testid="quick-last-edit">
+            {/* The amount begun for the next entry goes to its draft first – the phone's tap leaves the field typed in. */}
+            <button type="button" className="shrink-0 text-accent enabled:hover:underline disabled:opacity-45" disabled={reading} onClick={(e) => lastOnce(e, () => settle() && ask({ do: 'edit', id: last.id }))} data-testid="quick-last-edit">
               Popraw
             </button>
-            <button type="button" className="shrink-0 text-accent hover:underline" onClick={() => ask({ do: 'undo', id: last.id })} data-testid="quick-last-undo">
+            <button type="button" className="shrink-0 text-accent enabled:hover:underline disabled:opacity-45" disabled={reading} onClick={(e) => lastOnce(e, () => ask({ do: 'undo', id: last.id }))} data-testid="quick-last-undo">
               Cofnij
             </button>
           </div>
         )}
         <div className={cx('flex items-center gap-2', compact && 'flex-wrap justify-end')}>
-          {!inRow && message}
+          {reading ? (
+            <span className="min-w-0 basis-full text-[13px] leading-snug text-fg" role="status" data-testid="quick-reading">
+              Wczytywanie zdjęcia…
+            </span>
+          ) : (
+            !inRow && message
+          )}
           {!msg && !compact && (
             <span className="flex-1 text-[12px] leading-[18px] text-muted" data-testid="quick-keys">
               Enter: zapisz, Ctrl+Enter: zapisz i następny
@@ -1766,11 +1792,11 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
           )}
           {/* The phone has no Ctrl+Enter (D112 Q9, T692): the series of receipts (F7) from a button – saved, the sheet stays. */}
           {compact && (
-            <button type="button" className="btn" disabled={!data || busy} onClick={() => submit(true)} data-testid="quick-save-next">
+            <button type="button" className="btn" disabled={!data || busy || reading} onClick={(e) => saveOnce(e, () => submit(true))} data-testid="quick-save-next">
               Zapisz i następny
             </button>
           )}
-          <button ref={saveButton} type="button" className="btn btn-accent" disabled={!data || busy} onClick={() => submit()} data-testid="quick-save">
+          <button ref={saveButton} type="button" className="btn btn-accent" disabled={!data || busy || reading} onClick={() => submit()} data-testid="quick-save">
             Zapisz
           </button>
         </div>
@@ -1793,7 +1819,7 @@ function Note({ children, action, onAction, testId, actionId }: { children: Reac
   return (
     <div className="flex min-w-0 items-center gap-3 rounded-lg border border-line bg-tint px-2.5 py-1.5 text-fg" data-testid={testId}>
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <button type="button" className="shrink-0 text-accent hover:underline" onClick={onAction} data-testid={actionId}>
+      <button type="button" className="shrink-0 text-accent hover:underline" onClick={() => (closedNow(), onAction())} data-testid={actionId}>
         {action}
       </button>
     </div>

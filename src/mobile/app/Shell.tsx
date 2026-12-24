@@ -304,7 +304,8 @@ function windowTitle(tab: PhoneTab, page: string): string | null {
  *
  * Opened from outside the app (T2) it may meet a dialog open (at the page's end, the same layer): it goes over it then, and the
  * dialog waits under it as it was. „Ze zrzutu ekranu” (T3): the photos over the sheet – closed without a choice, the entry is
- * still there; an image chosen is read on its screen, the entry's draft waits.
+ * still there; an image chosen is read on its screen, the entry's draft waits. Until the image comes (iOS closes the photos
+ * first, a big one takes a moment) the sheet says so and takes no entry – it would vanish with the sheet.
  */
 function QuickSheet() {
   const [open, setOpen] = useState(false)
@@ -319,6 +320,8 @@ function QuickSheet() {
   )
   const box = useRef<HTMLDivElement>(null)
   const shot = useImagePick((f) => {
+    // The draft waits with the value of the field typed in.
+    commitActiveField()
     void api.quickClose()
     setPhoneTab('screenshot')
     void openScreenFile(f)
@@ -344,7 +347,7 @@ function QuickSheet() {
       data-open={open ? '1' : undefined}
     >
       {open && <SheetTrap box={box} />}
-      <QuickApp onScreenshot={fromScreenshot} />
+      <QuickApp onScreenshot={fromScreenshot} reading={shot.picking} />
       {shot.field}
     </div>
   )
