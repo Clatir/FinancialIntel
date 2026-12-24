@@ -95,7 +95,7 @@ const duplicatesIn = remembered((groups: readonly DuplicateGroup[], transactions
         .map((id) => transactions[id]!.record)
         .sort((a, b) => Number(!!a.bank) - Number(!!b.bank))
         .map((t) => ({ name: t.counterparty || t.bank?.counterparty || t.title || 'bez nazwy', amount: t.amount, date: t.date, bank: !!t.bank })),
-      ...(g.conflict || g.accountUnsure || duplicateBlocked(g, transactions) ? { check: true } : {})
+      ...(g.conflict || g.ask || g.accountUnsure || duplicateBlocked(g, transactions) ? { check: true } : {})
     }))
   }
 })

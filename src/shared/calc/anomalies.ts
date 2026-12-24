@@ -39,7 +39,7 @@ export interface Anomaly {
   usual: number | null
   /** Who or what: the counterparty, the category's id. */
   name: string
-  /** The category's (kind 'category'); a purchase's own category, when it has one (AP-16). */
+  /** The main category: the category's (kind 'category'); a purchase's, when it has one (AP-16). */
   categoryId?: string
 }
 
@@ -72,8 +72,11 @@ export function anomalies(o: AnomalyInput): Anomaly[] {
   // The brands: their purchases and their first day ever (any expense); one dated after today is planned – no signal yet.
   const { purchases, firstSeen, historyFrom } = shopIndex(o.transactions, o.aliases)
   const name = (t: Transaction) => t.counterparty || t.title || 'operacja'
-  // The purchase's category (AP-16): the briefing says its signal with that envelope's alarm – one line per matter.
-  const cat = (t: Transaction) => (t.categoryId ? { categoryId: t.categoryId } : {})
+  // The purchase's main category (AP-16): the signal of a category is of a main one – `signalsOf` tells the two as one matter.
+  const cat = (t: Transaction) => {
+    const main = o.categories.mainOf(t.categoryId)
+    return main ? { categoryId: main.id } : {}
+  }
   for (const [key, list] of purchases) {
     for (let i = 0; i < list.length; i++) {
       const t = list[i]!

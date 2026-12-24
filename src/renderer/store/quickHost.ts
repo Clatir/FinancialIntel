@@ -4,7 +4,6 @@
  * owns the data folder's records.
  */
 import type { QuickAction, QuickData, QuickLast, QuickResult } from '@shared/api'
-import { confirmedChanges } from '@shared/calc/balances'
 import { entryAccount, quickTemplates } from '@shared/calc/quick'
 import { hashTags, withoutHashTags, withTags } from '@shared/calc/tags'
 import { knownTagsOf, lastTagOf } from '../features/tags/state'
@@ -33,7 +32,7 @@ import { shopsNow } from './shops'
 import { useMachine } from './machine'
 import { eveningDayNow, eveningNow, snoozeFromEntry } from '../features/evening/state'
 import { closeToast, toast, useUi } from './ui'
-import { asLeft, leftNow } from './undo'
+import { asLeft, leftNow, movesConfirmed } from './undo'
 
 const ACCOUNT_KEY = 'fi.operations.account'
 
@@ -300,16 +299,6 @@ function folderRefusal(): string | null {
 }
 
 const CONFIRMED = 'Saldo konta z tego dnia jest już potwierdzone – popraw ten wpis w Operacjach.'
-
-/**
- * Does the change move a balance confirmed since the entry was saved? That one has the entry in: the change goes through
- * the editor, which asks (F12). One confirmed before does not – a new entry of that day is not asked about either.
- */
-const movesConfirmed = (was: Transaction, next: Transaction | null): boolean =>
-  confirmedChanges(
-    [[was, next]],
-    listOf(useData.getState().records.balances).filter((b) => b.kind !== 'confirmation' || (b.confirmedAt ?? b.createdAt) > was.createdAt)
-  ).length > 0
 
 /** Why an entry cannot be corrected here: changed since it was saved, or a payout divided on it meanwhile. */
 function correctionRefusal(id: string): string | null {

@@ -7,11 +7,11 @@ import { warsawNow } from '@shared/calc/dates'
 import { installmentAmounts, monthlySchedule, type LoanState } from '@shared/calc/loans'
 import { sameContentAs } from '@shared/merge'
 import { percentText } from '@shared/format'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { containerSchema, loanSchema, SCHEMA_VERSION, transactionSchema, type Container, type Loan, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, deleteRecord, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
-import { asLeft } from '../../store/undo'
+import { asLeft, keptConfirmed } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { countLabel } from '../../lib/format'
@@ -145,6 +145,7 @@ async function takeBackLoan(loan: Loan, operation: Transaction | null, container
   )
   const still = asLeft('loans', loan.id, loan) && (!operation || asLeft('transactions', operation.id, operation)) && (!container || asLeft('containers', container.id, container))
   if (others || !still) return undoChanged()
+  if (operation && keptConfirmed([operation])) return
   // The loan last: a file the disk refused (said) leaves it whole – what went before it comes back.
   if (operation && !(await deleteOrSay('transactions', operation.id))) return
   if (container && !(await deleteOrSay('containers', container.id))) {
@@ -224,9 +225,12 @@ export function recordPayment(s: LoanState, amount: number, date: string, opts: 
   const accountId = loan.accountId ?? fi.fi?.settings.accounts[0]?.id
   if (!accountId) return null
   const taken = loan.direction === 'taken'
+  // What is due (the installment, all that are late, the whole rest) is paid once, whatever day and device; another
+  // amount is a payment of its own: two parts of one installment are two.
+  const due = amount === (s.next?.amount ?? s.open) || amount === s.overdue?.amount
   const t = transactionSchema.parse({
     ...stamp(),
-    id: newId(),
+    id: answerId(`installment:${loan.id}${due ? '' : `:${date}:${amount}`}`, s.next?.date ?? loan.date, fi.records.transactions),
     date,
     accountId,
     kind: taken && container ? 'expense' : 'loan',
@@ -244,7 +248,7 @@ export function recordPayment(s: LoanState, amount: number, date: string, opts: 
     run: () => {
       const cur = useData.getState().records.transactions[t.id]?.record
       if (!cur || !sameContentAs(cur, t)) return undoChanged()
-      void deleteOrSay('transactions', t.id)
+      if (!keptConfirmed([t])) void deleteOrSay('transactions', t.id)
     }
   })
   return t
@@ -351,7 +355,7 @@ export function planTransfer(a: AccountAhead): void {
     run: () => {
       const cur = useData.getState().records.transactions[t.id]?.record
       if (!cur || !sameContentAs(cur, t)) return undoChanged()
-      void deleteOrSay('transactions', t.id)
+      if (!keptConfirmed([t])) void deleteOrSay('transactions', t.id)
     }
   })
 }

@@ -79,6 +79,12 @@ const baseOf = (rel: string, bytes: Uint8Array): string | null => (isDataFile(re
  */
 export const MAX_SENT = 8
 
+/**
+ * A removal made here on its way, among the uploads not confirmed (p1): its answer lost and the file written here again
+ * („Cofnij” of a payment, then another click – the same id), the removal seen there is this phone's own (`dropRemote`).
+ */
+const REMOVAL = 'removal'
+
 /** The uploads of a file not confirmed (a single hash of a build before the list – as a list of it). */
 function sentOf(e: StoredEntry | undefined): readonly string[] {
   const sent = e?.sent as readonly string[] | string | null | undefined
@@ -548,7 +554,8 @@ export class SyncEngine {
       if (e.meta) await memoryFirst(this.d.vfs.setMeta(abs, null))
       return
     }
-    if (e.dirty > 0 && e.data && !isDataFile(rel)) {
+    // The phone's own file, or a record it removed there itself (`REMOVAL`) and has again: it goes up as a new one.
+    if (e.dirty > 0 && e.data && (!isDataFile(rel) || sentOf(e).includes(REMOVAL))) {
       if (e.meta) this.byId.delete(e.meta.id)
       return memoryFirst(this.d.vfs.setMeta(abs, null))
     }
@@ -1043,8 +1050,12 @@ export class SyncEngine {
     }
     let remote: DriveItem | null
     if (e.meta) {
+      // Known before it goes, as an upload is – refused, it never landed.
+      const mark = (sent: readonly string[]) => void memoryFirst(this.d.vfs.setSent(abs, sent)).catch(() => undefined)
+      if (isDataFile(rel)) mark([...sentOf(e).filter((h) => h !== REMOVAL), REMOVAL])
       const r = await this.d.graph.remove(e.meta.id, e.meta.eTag || null)
       if (r === 'ok' || r === 'gone') return removed(e.meta.id)
+      mark(sentOf(e).filter((h) => h !== REMOVAL))
       remote = await this.d.graph.itemUnder(this.rootId, rel)
       if (!remote) return removed(e.meta.id)
     } else {

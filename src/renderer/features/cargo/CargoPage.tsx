@@ -1120,7 +1120,7 @@ function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {s.payToday && (
-              <button type="button" className="btn" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount) !== null)} data-testid="container-late-paid">
+              <button type="button" className="btn" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount, s.due) !== null)} data-testid="container-late-paid">
                 Zapłacone ({zl(s.amount)}, dziś)
               </button>
             )}
@@ -1183,7 +1183,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
         // Paid today counts for this due only from its window on – earlier it is the previous due's; before this due's
         // day the oldest one still unpaid takes it first (T375, T393). One written ahead pays it already (T398).
         (s.payToday ? (
-          <button type="button" className="btn self-start" onClick={() => once(() => payContainer(c, s.amount) !== null)} data-testid="container-paid">
+          <button type="button" className="btn self-start" onClick={() => once(() => payContainer(c, s.amount, s.due) !== null)} data-testid="container-paid">
             Zapłacone ({zl(s.amount)}, dziś)
           </button>
         ) : (

@@ -145,10 +145,11 @@ export async function mergeDuplicateGroup(key: string): Promise<boolean> {
     toast('Te operacje zmieniły się przed chwilą i nie wyglądają już na duplikat – nic nie scalono.', 'info', 6000)
     return false
   }
-  // Another decision in the copy since the list counted it, an account unsure: looked at in the panel first – the count
-  // above gives the row „Sprawdź” instead.
-  if (g.conflict || g.accountUnsure) {
-    toast('Te operacje różnią się teraz kategorią albo innymi danymi – nic nie scalono. Porównaj je przyciskiem „Sprawdź”.', 'info', 8000)
+  // Another decision in the copy since the list counted it, a pair the panel only asks about: looked at there first – the
+  // count above gives the row „Sprawdź” instead.
+  if (g.conflict || g.accountUnsure || g.ask) {
+    const why = g.conflict || g.accountUnsure ? 'Te operacje różnią się teraz kategorią albo innymi danymi' : 'Nie ma pewności, że to ta sama operacja'
+    toast(`${why} – nic nie scalono. Porównaj je przyciskiem „Sprawdź”.`, 'info', 8000)
     return false
   }
   try {

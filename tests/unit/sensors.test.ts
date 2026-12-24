@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anomalies, anomalousIds, anomalyText, type AnomalyInput } from '@shared/calc/anomalies'
+import { anomalies, anomalousIds, anomalyText, signalsOf, type AnomalyInput } from '@shared/calc/anomalies'
 import { briefing } from '@shared/calc/briefing'
 import { addDays } from '@shared/calc/dates'
 import { computeFleet } from '@shared/calc/fleet'
@@ -87,6 +87,18 @@ describe('radar anomalii (1.9.0, F31)', () => {
     // An average under 50 zł: 3 × 30 zł before, 100 zł now – no signal.
     const small = months.map((m) => tx(`${m}-10`, -zl(30), `STACJA ${m}`))
     expect(anomalies(input([start, ...small, tx('2026-10-05', -zl(100), 'STACJA A')])).filter((a) => a.kind === 'category')).toEqual([])
+  })
+
+  it('duży zakup z podkategorią: jeden wiersz na liście spraw, jak z kategorią główną – jego kategoria idzie z nim', () => {
+    const start = tx('2026-06-01', -zl(5), 'KIOSK', { categoryId: FOOD })
+    const before = ['2026-07', '2026-08', '2026-09'].map((m) => tx(`${m}-10`, -zl(300), `STACJA ${m}`))
+    for (const categoryId of [FUEL, defaultCategoryId(3, 2)]) {
+      const big = tx('2026-10-15', -zl(700), 'SALON OPON', { categoryId })
+      const list = anomalies(input([start, ...before, big]))
+      expect(list.map((a) => a.key).sort()).toEqual([`category:${FUEL}:2026-10`, `new:${big.id}`])
+      const signals = signalsOf(list, { today: '2026-10-20', envelopes: [], alarmed: new Set() })
+      expect(signals.map((s) => [s.key, s.also.map((a) => a.key)])).toEqual([[`new:${big.id}`, [`category:${FUEL}:2026-10`]]])
+    }
   })
 
   it('znacznik „nietypowa” w Operacjach (filtr) i odprawa z kluczem; powiadomienie z własnym przełącznikiem', () => {

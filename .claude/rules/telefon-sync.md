@@ -171,9 +171,9 @@ paths:
   pobrania nowego `fi.json` (`refused` – tekst z powodem odmowy zamiast „nie ma pliku”); wybór innego folderu przy
   czekającym `fi.json` (`settingsWaitingIn`) – odmowa mówi, że zmiany czekają na `fi.json` komputera (`unsentText`).
   Pułapka: każde usunięcie z OneDrive w silniku przez `dropRemote(rel, copies)` i kopie podane magazynowi
-  (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik); każde `setMeta(null)`
-  po zniknięciu pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera
-  plik wysłany na nowo).
+  (`write(copies…)`), nigdy `setMeta(null)` zmienionego rekordu (to wskrzesza rekord jako nowy plik) – poza usuniętym przez sam
+  telefon i zapisanym znowu, gdy odpowiedź zginęła (`REMOVAL` w `sent` – idzie jako nowy); każde `setMeta(null)` po zniknięciu
+  pliku najpierw usuwa stare id z `byId` (inaczej usunięcie starego elementu w następnej delcie zabiera plik wysłany na nowo).
 
 ## Przerwy po porażkach i `Retry-After` (1.24.5, T686–T687)
 

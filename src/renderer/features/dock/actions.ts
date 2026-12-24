@@ -12,7 +12,7 @@ import { newId } from '@shared/ids'
 import { dockingSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast, undoKept } from '../../store/ui'
-import { asLeft, leftNow, undoable } from '../../store/undo'
+import { asLeft, leftNow, movesConfirmed, undoable } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { plDate } from '../../lib/format'
@@ -88,8 +88,10 @@ export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'openin
 export interface WrittenDocking {
   /** „Podzielono 2 500,00 zł.” */
   text: string
-  state: () => 'left' | 'changed'
-  back: () => void
+  /** 'confirmed' – its operation on Portfel XTB is in a balance confirmed since: it stays, as one changed. */
+  state: () => 'left' | 'changed' | 'confirmed'
+  /** Take it back (only in the state 'left'); `done` – once all of it is back. */
+  back: (done?: () => void) => void
 }
 
 /**
@@ -135,13 +137,25 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
   const leftCreated = created ? leftNow('transactions', created.id) : null
   return {
     text: dockedText(d, tx, !!created, (g) => `${plnText(g)} zł`),
-    state: () => (asLeft('dockings', docking.id, leftDocking) && (!created || asLeft('transactions', created.id, leftCreated)) ? 'left' : 'changed'),
-    back: () => {
-      if (before) updateRecord('dockings', before.id, () => before)
-      else deleteOrSay('dockings', docking.id)
-      if (created) deleteOrSay('transactions', created.id)
+    state: () => {
+      if (!asLeft('dockings', docking.id, leftDocking) || (created && !asLeft('transactions', created.id, leftCreated))) return 'changed'
+      return created && movesConfirmed(created, null) ? 'confirmed' : 'left'
+    },
+    back: async (done) => {
+      // Each file after the one before it: a docking the disk refused to delete (said) keeps its operation, and an
+      // operation refused gets its docking back. Split again before the disk's answer (the same ids): that one stays whole.
+      const again = () => !before && !!leftNow('dockings', docking.id)
+      if (!(before ? updateRecord('dockings', before.id, () => before) : await deleteOrSay('dockings', docking.id)) || again()) return
+      const kept = created && !(await deleteOrSay('transactions', created.id))
+      if (again()) return
+      if (kept) {
+        if (before) updateRecord('dockings', before.id, () => docking)
+        else addRecord('dockings', docking)
+        return
+      }
       if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
       for (const o of orphans) addRecord('dockings', o)
+      done?.()
     }
   }
 }
@@ -154,7 +168,9 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return
-      if (written.state() === 'changed') return undoKept(0, 1)
+      const state = written.state()
+      if (state === 'changed') return undoKept(0, 1)
+      if (state === 'confirmed') return toast('Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).', 'info', 7000)
       written.back()
     }
   })

@@ -81,7 +81,8 @@ describe('UX-81: zbiorcze dodanie propozycji Ładowni', () => {
     undo().action!.run()
     await vi.waitFor(() => expect(containers().map((c) => c.id)).toEqual([b]))
     expect(data.useData.getState().records.containers[a!]).toBeUndefined()
-    expect(data.useData.getState().records.transactions['01KZ10000000000000000000B1']!.record.containerId ?? null).toBeNull()
+    // Its payment lets go after the disk took the fee.
+    await vi.waitFor(() => expect(data.useData.getState().records.transactions['01KZ10000000000000000000B1']!.record.containerId ?? null).toBeNull())
     expect(toasts().some((t) => t.text.includes('zmienione od tego czasu zostają'))).toBe(true)
   })
 

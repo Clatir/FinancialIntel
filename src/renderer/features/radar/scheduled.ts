@@ -4,12 +4,12 @@
  * the bank's operation the radar matched (and „to nie ta” when it is not).
  */
 import { warsawNow } from '@shared/calc/dates'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, scheduledSchema, SCHEMA_VERSION, transactionSchema, type Scheduled, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
-import { asLeft, leftNow } from '../../store/undo'
+import { asLeft, keptConfirmed, leftNow } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { deleteWithUndo } from '../history/actions'
@@ -127,7 +127,7 @@ export function executeDay(s: Scheduled, date: string, stay = false): Transactio
   const now = new Date().toISOString()
   const t = transactionSchema.parse({
     schemaVersion: SCHEMA_VERSION,
-    id: newId(),
+    id: answerId(`planned:${s.id}`, date, useData.getState().records.transactions),
     createdAt: now,
     updatedAt: now,
     date: warsawNow().date,
@@ -151,8 +151,12 @@ export function executeDay(s: Scheduled, date: string, stay = false): Transactio
       const curTx = useData.getState().records.transactions[t.id]?.record
       const curSched = useData.getState().records.scheduled[s.id]?.record
       if (!curTx || !sameContentAs(curTx, t) || !curSched || !afterSched || !sameContentAs(curSched, afterSched)) return undoChanged()
-      void deleteOrSay('transactions', t.id)
-      patchScheduled(s.id, { done: before })
+      if (keptConfirmed([t])) return
+      // Its day stays done by the operation the disk refused to delete (said), and as another click left it before the
+      // disk's answer: executed again (the same id) or ticked off.
+      void deleteOrSay('transactions', t.id).then((gone) => {
+        if (gone && !leftNow('transactions', t.id) && asLeft('scheduled', s.id, afterSched)) patchScheduled(s.id, { done: before })
+      })
     }
   })
   return t

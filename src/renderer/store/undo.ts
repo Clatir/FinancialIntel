@@ -2,11 +2,13 @@
  * „Cofnij” never writes over a change made since its action (T418, T642): it takes back only what is still as the action
  * left it – the rest stays as it is and is said (`undoKept`).
  */
+import { confirmedChanges } from '@shared/calc/balances'
 import type { Collection } from '@shared/paths'
 import { sameContentAs } from '@shared/merge'
-import { useData } from './data'
+import type { Transaction } from '@shared/schema'
+import { listOf, useData } from './data'
 import { useRemote } from './remote'
-import { undoKept } from './ui'
+import { toast, undoKept } from './ui'
 
 /**
  * A record (or the settings – 'fi') still as an action left it (`left` – as the store held it right after the action, or
@@ -34,4 +36,24 @@ export function undoable<P>(parts: readonly P[], still: (p: P) => boolean, what?
   const back = parts.filter(still)
   undoKept(back.length, parts.length - back.length, what)
   return back
+}
+
+/**
+ * Does the change move a balance confirmed since the operation was saved? That one has it in: the change goes through the
+ * editor, which asks (F12). One confirmed before does not – a new entry of that day is not asked about either.
+ */
+export const movesConfirmed = (was: Transaction, next: Transaction | null): boolean =>
+  confirmedChanges(
+    [[was, next]],
+    listOf(useData.getState().records.balances ?? {}).filter((b) => b.kind !== 'confirmation' || (b.confirmedAt ?? b.createdAt) > was.createdAt)
+  ).length > 0
+
+/**
+ * The operations an action added are in a balance confirmed since (one of them is enough): without them it would be off in
+ * silence – their „Cofnij” takes nothing back, said now.
+ */
+export function keptConfirmed(added: readonly Transaction[]): boolean {
+  if (!added.some((t) => movesConfirmed(t, null))) return false
+  toast(`Nic nie cofnięto – saldo konta z tego dnia jest już potwierdzone. Popraw ${added.length > 1 ? 'te wpisy' : 'ten wpis'} w Operacjach.`, 'info', 7000)
+  return true
 }

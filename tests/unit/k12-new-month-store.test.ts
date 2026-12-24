@@ -21,7 +21,7 @@ const api = {
   saveRecord: vi.fn(async (_c: string, record: { id: string }) => ({ record, relPath: `${record.id}.json`, readOnly: false })),
   saveRecords: vi.fn(async (_c: string, list: Array<{ id: string }>) => list.map((record) => ({ id: record.id, entry: { record, relPath: `${record.id}.json`, readOnly: false } }))),
   saveSettings: vi.fn(async (f: SettingsFile) => f),
-  deleteRecord: vi.fn(async () => undefined),
+  deleteRecord: vi.fn(async (_c: string): Promise<void> => undefined),
   deleteRecords: vi.fn(async (_c: string, ids: readonly string[]) => ids.map((id) => ({ id }))),
   historyKeep: vi.fn(async () => undefined)
 }
@@ -404,6 +404,34 @@ describe('jeden zapis i jedno „Cofnij”', () => {
     await settle()
     expect(said()).toBe('Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.')
     expect(approved()).toBe('2027-01')
+  })
+
+  it('dysk odmówił cofnięcia: co zostało zapisane, zostaje; karta wraca tylko, gdy coś się cofnęło', async () => {
+    const refuse = (collection: string) =>
+      api.deleteRecord.mockImplementation(async (c: string) => {
+        if (c === collection) throw new Error('Plik jest używany przez inny program.')
+      })
+    try {
+      // The inflow alone: nothing went back – the month stays approved, never a card without anything to approve.
+      open({ spentAll: true, inflows: [XTB] })
+      approve()
+      refuse('dockings')
+      undo()
+      await settle()
+      expect(records('dockings')).toHaveLength(1)
+      expect(approved()).toBe('2027-01')
+      expect(said()).toBe('Plik jest używany przez inny program.')
+      // With the surplus: it is back on the card, the inflow stays split.
+      open({ inflows: [XTB] })
+      approve()
+      undo()
+      await settle()
+      expect(records('months').find((p) => p.month === '2026-12')!.loot ?? null).toBeNull()
+      expect(records('dockings')).toHaveLength(1)
+      expect(card()).toMatchObject({ loot: zl(1500), inflows: [] })
+    } finally {
+      api.deleteRecord.mockImplementation(async () => undefined)
+    }
   })
 
   it('wpływu nie dało się zapisać: toast mówi, co zapisano, miesiąc niezatwierdzony; „Cofnij” cofa zapisane', async () => {

@@ -10,11 +10,11 @@ import { restToChoose } from '@shared/calc/quick'
 import { balanceOf, bankNameHolder, CASH_REPAY_TITLE, memberName, sameBankName, skippedDebtsOf, skippedKey } from '@shared/calc/household'
 import { CASH_ACCOUNT_ID, cashAccountOf, inflowOf, MAX_BANK_NAMES, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type MemberInflow, type MemberOpening, type Transaction } from '@shared/schema'
 import { formatPln } from '@shared/format'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { plnText } from '../../components/fields'
 import { addRecord, canWrite, deleteOrSay, replaceRecords, updateRecord, updateSettings, useData, writesInBackground } from '../../store/data'
-import { asLeft, leftNow } from '../../store/undo'
+import { asLeft, keptConfirmed, leftNow } from '../../store/undo'
 import { fleetInputNow } from '../../store/fleet'
 import { timed } from '../../lib/timing'
 import { countLabel, plDate } from '../../lib/format'
@@ -187,8 +187,13 @@ function cashRepayment(memberId: string, accountId: string, amount: number, what
   })
 }
 
-/** Written, said (with what of it is not a purchase's), with „Cofnij” – only while still as it wrote it; its id, null – a read-only folder. */
-function addCashRepayment(record: Transaction): string | null {
+/**
+ * Written, said (with what of it is not a purchase's), with „Cofnij” – only while still as it wrote it; its id, null – a
+ * read-only folder. The same money of the day for the same purchases is one entry on every device (`answerId`).
+ */
+function addCashRepayment(draft: Transaction): string | null {
+  const pays = [...draft.covers].sort().join() + (draft.coversOpening ? '+opening' : '')
+  const record = { ...draft, id: answerId(`cash:${draft.memberId}:${draft.amount}:${pays}`, draft.date, useData.getState().records.transactions) }
   if (!addRecord('transactions', record)) return null
   const left = leftNow('transactions', record.id)
   toast(`Oddane gotówką (${record.counterparty}): ${plnText(record.amount)} zł${restOfRepayment(record)}.`, 'success', 6000, {
@@ -196,7 +201,7 @@ function addCashRepayment(record: Transaction): string | null {
     run: () => {
       if (!leftNow('transactions', record.id)) return
       if (!asLeft('transactions', record.id, left)) return undoKept(0, 1)
-      if (canWrite()) void deleteOrSay('transactions', record.id)
+      if (canWrite() && !keptConfirmed([record])) void deleteOrSay('transactions', record.id)
     }
   })
   return record.id

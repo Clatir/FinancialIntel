@@ -54,7 +54,9 @@ paths:
   paragon) – dlatego `withBankAmount` przebudowuje tylko wspólne zakupy.
 - Nowe pole kwoty w groszach dopisz do `AMOUNT_FIELDS` (`shared/merge.ts`) – inaczej historia, konflikty i zmiany z
   drugiego komputera pokażą surowe grosze i zignorują ukrycie kwot.
-- Rekordy pochodne ze stałym id (`fixedId`, `derivedId`, `monthPlanId`, `gameMonthId`).
+- Rekordy pochodne ze stałym id (`fixedId`, `derivedId`, `monthPlanId`, `gameMonthId`, `answerId` – `dane.md`).
+  **Pułapka:** płatności opłaty z jednego dnia płacą terminy w kolejności id (`byPaymentDay`) – id płatności `paymentIds`
+  rosną z terminem i stoją przed losowymi z dziś; przy innej kwocie tej opłaty wpisanej dziś – id zwykłe.
 - Gra wyłączona (1.25.0, D113, T715, T729): okno i telefon nie oceniają ani nie zamrażają dni, nie piszą `game/*.json`
   ani `settings.game.start` (`store/game.ts` usunięty); pliki gry zostają w folderze – czytane, synchronizowane, w kopiach.
   `calc/game.ts` z testami zostaje (silnik); ekrany biorą z niego tylko `WEEKDAY_NAME`, `costOn`, `killzoneNote`.
@@ -109,7 +111,8 @@ paths:
   startu; „Zapłacone (dziś)” (`payToday`) – płatność dziś policzona tą regułą; niezapłacony termin wcześniejszego
   miesiąca zostaje (`CargoStatus.carried`) do zapłaty – konsument mapujący stan po kontenerze filtruje `!carried`.
   Zaległe po kontenerze (T540: jeden wiersz „Do zrobienia”, z pytaniem „anulowana?”; „Zapłacone dziś” wszystkich terminów
-  i połączenie wydatku o innej nazwie – `feesToPay`, sprawdza tą samą regułą; T548: wiersz listy Radaru –
+  i połączenie wydatku o innej nazwie – `feesToPay`, sprawdza tą samą regułą – połączenie razem z dniem płatności, który
+  zmienią same połączone (`closedOnceLinked`); T548: wiersz listy Radaru –
   `radar/rows.ts`, kalendarz bez zmian; „osłony po” – bieżąca suma według linii osłon, T551) – `lateFees` / `lateFeeText` / `lateFeeSpan` nad tym stanem, nigdy własna
   reguła; powiadomienia dalej raz na termin.
   Terminy naprzód na dniu z historii (`cargoDays` → `payDays`, `nextDueOf`), nigdy wprost z `dueDay`; `dueAt` – dzień

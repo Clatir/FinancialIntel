@@ -59,8 +59,9 @@ export interface DuplicatePair {
   key: string
   operations: ReadonlyArray<{ name: string; amount: number; date: string; bank: boolean }>
   /**
-   * The panel does not tick it either, for a reason one row cannot show: another decision in a copy, one bank row on two
-   * accounts, a record of a newer version. The row leads to the panel and merges nothing.
+   * The panel does not tick it either, for a reason one row cannot show: a pair only asked about (another name or amount,
+   * a fee's other due), another decision in a copy, one bank row on two accounts, a record of a newer version. The row
+   * leads to the panel and merges nothing.
    */
   check?: boolean
 }
