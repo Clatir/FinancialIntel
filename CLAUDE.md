@@ -50,7 +50,7 @@ i stos, inny wygląd.
 - **Duże dokumenty czytaj Grepem po identyfikatorze** (`D84`, `T17`, `B12`, `AP-17`, wersja), nie w całości – Read bez
   `limit` pliku `docs/**/*.md` albo `CHANGELOG.md` > 100 KB odrzuca hook `.claude/hooks/read-guard.mjs` (T563).
 - Wiedza o modułach jest w `.claude/rules/` i ładuje się sama przy pracy na plikach modułu: `silnik.md`, `import.md`,
-  `dane.md` (układ folderu i konwencje rekordów), `folder-danych.md`, `ictj.md`, `telefon.md` (+ `telefon-sync.md`, `telefon-ekrany.md`), `ui.md` (także wygląd),
+  `dane.md` (układ folderu i konwencje rekordów), `folder-danych.md`, `ictj.md`, `telefon.md` (+ `telefon-sync.md`, `telefon-ekrany.md`), `ui.md` (także wygląd), `operacje.md`, `szybki-wpis.md`,
   `testy.md`, `wydanie.md` (build, CI, aktualizacje, Node).
 - `docs/archiwum/` – zamknięte zapisy (nieaktualizowane – prawdą jest kod; Grepem, gdy potrzebny powód): dawny CLAUDE.md
   z mapą kodu 0.1.0–1.15.4, dawne dzienniki postępu, przegląd po 1.4.1 (`archiwum/przeglad/`, B…, W…, N…, F…) i audyt

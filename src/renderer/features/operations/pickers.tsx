@@ -121,6 +121,8 @@ export function CategoryField({
   onChange: (id: string | null) => void
   className?: string
   emptyLabel?: string
+  autoOpen?: boolean
+  onClose?: () => void
   'aria-label'?: string
   'data-testid'?: string
 }) {

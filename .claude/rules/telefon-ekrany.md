@@ -58,7 +58,7 @@ paths:
   `Field` na telefonie zawsze z etykietą nad polem; dotknięcie elementu z `title` pokazuje podpowiedź (`PhoneTip` w
   `Shell`); szkic formularza w arkuszu: „×” zostawia go, „Anuluj” kasuje; akcja piszące pieniądze (płatność,
   przeniesienie, nowy rekord) – `useTapGuard`, a lista przycisków pod jednym hookiem – `useTapOnce(klucz)` (oba z
-  `lib/useTapGuard.ts` nad `lib/tapGuard.ts`, jeden czas 900 ms), nie goły `onClick`; bez słów o klawiszach i
+  `lib/useTapGuard.ts` nad `lib/tapGuard.ts`, jeden czas 900 ms; lista, z której wiersz znika – `useOneClick`), nie goły `onClick`; bez słów o klawiszach i
   przeciąganiu (`NO_KEYS` w E2E). Zrzuty dla użytkownika: `FI_PHONE_SHOTS=1` + `phone-*-shots.spec.ts` (poza repo).
 - **Komponent zamontowany na stałe pod `Shell` (arkusz szybkiego wpisu – U-1, T620):** nasłuch na `window` (klawisze,
   toasty) działa tylko przy widocznym widoku – `QuickApp` pyta `quickHidden(document)` (`features/quick/sheet.ts`).

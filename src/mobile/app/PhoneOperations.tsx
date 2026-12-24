@@ -8,7 +8,8 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { addMonths, warsawNow } from '@shared/calc/dates'
-import { MARK_LABEL, OPERATION_MARKS, amountTone, inPeriod, isUncategorized, marksOf, matchesFilter, narrows, noNarrowing, sortOperations, sumOperations, type OperationsFilter } from '@shared/operationsView'
+import { budgetStartOf } from '@shared/calc/fleet'
+import { MARK_LABEL, OPERATION_MARKS, amountTone, isUncategorized, marksOf, matchesFilter, narrows, noNarrowing, sortOperations, sumOperations, type OperationsFilter } from '@shared/operationsView'
 import type { Transaction } from '@shared/schema'
 import { foreignText } from '@shared/foreign'
 import { listOf, useData } from '@renderer/store/data'
@@ -25,14 +26,18 @@ import { IconBack, IconNext, IconSearch } from '@renderer/components/icons'
 import { useMarkFlags } from '@renderer/features/sensors/state'
 import { useMembers } from '@renderer/features/household/actions'
 import { OperationEditor } from '@renderer/features/operations/OperationEditor'
-import { BulkBar } from '@renderer/features/operations/OperationsPage'
+import { BulkBar } from '@renderer/features/operations/BulkBar'
 import { BulkPreviewHost } from '@renderer/features/operations/BulkChange'
+import { CompleteSwitch } from '@renderer/features/operations/CompleteSwitch'
 import { ExportVisible, ViewsBar, viewable } from '@renderer/features/operations/ListTools'
+import { countWaiting, earlierPeriod, isQueue, keepShown, leaveQueue, shownIn } from '@renderer/features/operations/queue'
 import { operationRowText } from '@renderer/features/operations/rowText'
 import { useAccounts, useCategories } from '@renderer/features/operations/pickers'
 import { EveningReport } from '@renderer/features/evening/EveningReport'
-import { clearTicked, followCurrentMonth, newOperation, resetFilter, selectOperation, setFilter, showStoredFilter, tickOperations, useOperationsUi } from '@renderer/features/operations/state'
+import { clearTicked, followCurrentMonth, newOperation, resetFilter, selectOperation, setFilter, showFilter, showStoredFilter, tickOperations, useOperationsUi } from '@renderer/features/operations/state'
+import { useEchoGuard } from '@renderer/lib/afterClose'
 import { dayEdges, dayHeading, type DayEdge } from './opsDays'
+import { PhoneQueue } from './PhoneQueue'
 
 const CARD = 58
 /** A day's header over its first row and the room after its card's last one (6a, T768). */
@@ -49,9 +54,15 @@ const otherFilters = (f: OperationsFilter): boolean => narrows({ ...f, accounts:
 /** The list, or the operation open over it (leaving Operacje closes it – `Shell.tsx`). */
 export function PhoneOperations() {
   const selectedId = useOperationsUi((s) => s.selectedId)
+  // Settled in „Do uzupełnienia”: on the list while Operacje are on the screen (an operation opened over it too).
+  useEffect(() => leaveQueue, [])
+  // The bin closed the editor (P5): the second tap of a double tap would take the month's arrow or a card.
+  const echo = useEchoGuard()
   return (
     <>
-      {selectedId ? <EditorSheet id={selectedId} /> : <OperationsList />}
+      <div className="contents" {...echo}>
+        {selectedId ? <EditorSheet id={selectedId} /> : <OperationsList />}
+      </div>
       {/* The one preview of the screen (T535): the bar's changes and the editor's title rule open it. */}
       <BulkPreviewHost />
     </>
@@ -92,19 +103,28 @@ function OperationsList() {
   const flags = useMarkFlags()
   const deferred = useDeferredValue(filter)
   const all = useMemo(() => listOf(records), [records])
+  // „Do uzupełnienia” (W4): cards of its own; the ones it has shown stay once they have a category.
+  const queue = isQueue(deferred)
   const rows = useMemo(() => {
     if (!fi) return []
+    const kept = queue ? shownIn(deferred) : null
     const ctx = { categories: cats, accounts, orders: fi.settings.orders, aliases: fi.settings.import.aliases, flags }
     return sortOperations(
-      all.filter((t) => drafts[t.id] || matchesFilter(t, deferred, ctx)),
+      all.filter((t) => drafts[t.id] || kept?.has(t.id) || matchesFilter(t, deferred, ctx)),
       deferred.sort
     )
-  }, [all, deferred, cats, accounts, fi, drafts, flags])
+  }, [all, deferred, queue, cats, accounts, fi, drafts, flags])
+  useLayoutEffect(() => {
+    if (queue) keepShown(deferred, rows.filter((t) => !drafts[t.id]).map((t) => t.id))
+  }, [queue, deferred, rows, drafts])
   const sums = useMemo(() => sumOperations(rows), [rows])
   // „Do uzupełnienia” (6a): the expenses of the period without a category – the computer's count and switch (the mark of the
   // filter „bez kategorii”, N50), whatever the other filters say.
+  // „wcześniej” (O4) – the months before the list's one, from the budget's start.
   const period = deferred.period
-  const toComplete = useMemo(() => all.filter((t) => !drafts[t.id] && inPeriod(t.date, period) && isUncategorized(t)).length, [all, drafts, period])
+  const balances = useRecordList('balances')
+  const start = useMemo(() => (fi ? budgetStartOf(fi.settings, balances) : null), [fi, balances])
+  const { now: toComplete, earlier } = useMemo(() => countWaiting(all, drafts, period, start), [all, drafts, period, start])
   // 6a (T768): grouped by days while the list goes by the date – the header in the first row of its day.
   const today = warsawNow(new Date(minute)).date
   const grouped = deferred.sort === 'date'
@@ -127,12 +147,14 @@ function OperationsList() {
     return () => watch.disconnect()
   }, [])
   const sizeOf = (i: number) => CARD + (edges[i]?.head ? DAY_HEAD : 0) + (edges[i]?.last ? DAY_GAP : 0)
-  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: sizeOf, overscan: 12, scrollMargin: listTop })
+  const virtualizer = useVirtualizer({ count: queue ? 0 : rows.length, getScrollElement: () => scrollRef.current, estimateSize: sizeOf, overscan: 12, scrollMargin: listTop })
   // The rows' sizes follow the days (a header, a card's end): measured again when the grouping changes.
   useLayoutEffect(() => virtualizer.measure(), [edges, virtualizer])
   const [filters, setFilters] = useState(false)
   // Ticking (F11 on the phone): a tap ticks instead of opening; the computer's bar of changes under the list.
-  const [picking, setPicking] = useState(false)
+  const [picks, setPicking] = useState(false)
+  // The cards of „Do uzupełnienia” are not ticked: „Wszystkie” has it.
+  const picking = picks && !queue
   // „wszystkie / żadna” of what the list shows (a new entry being written is no operation yet), as the computer's box.
   const tickable = useMemo(() => rows.filter((t) => !drafts[t.id]).map((t) => t.id), [rows, drafts])
   const allTicked = useOperationsUi((s) => tickable.length > 0 && tickable.every((id) => s.ticked[id]))
@@ -146,7 +168,14 @@ function OperationsList() {
   const month = filter.period.kind === 'month' ? filter.period.month : null
   const active = filter.accounts.length + filter.categories.length + filter.marks.length + (otherFilters(filter) ? 1 : 0)
   const completing = filter.marks.includes('uncategorized')
-  const showToComplete = () => setFilter({ marks: completing ? filter.marks : [...filter.marks, 'uncategorized'] })
+  const showToComplete = () => {
+    pick(false)
+    setFilter({ marks: completing ? filter.marks : [...filter.marks, 'uncategorized'] })
+  }
+  const showEarlier = () => {
+    const before = earlierPeriod(filter.period, start)
+    if (before) showFilter({ period: before, ...noNarrowing(), marks: ['uncategorized'] })
+  }
   const showAll = () => setFilter({ marks: filter.marks.filter((m) => m !== 'uncategorized') })
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-operations">
@@ -188,15 +217,22 @@ function OperationsList() {
         </div>
         <div ref={headRef}>
           <div className="flex flex-col gap-3 px-4 pt-1 pb-3" data-testid="operations-tools">
-            {/* The switch of 6a (the computer's): all, or the expenses without a category only. */}
-            <div role="group" aria-label="Pokaż" className="grid grid-cols-2 gap-0.5 rounded-lg border border-line bg-side p-0.5" data-testid="operations-complete-switch">
-              <button type="button" aria-pressed={!completing} className={cx('rounded-md px-2 text-[14px]', !completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg')} onClick={showAll} data-testid="operations-show-all">
+            {/* The switch of 6a (the computer's): all, or the expenses without a category only. With the ones from before it is
+                longer: on the narrowest screen its right half goes under the left one. */}
+            <div role="group" aria-label="Pokaż" className={cx('gap-0.5 rounded-lg border border-line bg-side p-0.5', earlier > 0 ? 'flex flex-wrap' : 'grid grid-cols-2')} data-testid="operations-complete-switch">
+              <button type="button" aria-pressed={!completing} className={cx('grow rounded-md px-2 text-[14px]', !completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg')} onClick={showAll} data-testid="operations-show-all">
                 Wszystkie
               </button>
-              <button type="button" aria-pressed={completing} className={cx('rounded-md px-2 text-[14px]', completing ? 'bg-panel font-semibold text-fg-strong' : 'text-fg')} onClick={showToComplete} data-testid="operations-show-complete">
-                Do uzupełnienia ({toComplete})
-              </button>
+              <CompleteSwitch on={completing} now={toComplete} earlier={earlier} onShow={showToComplete} onEarlier={showEarlier} />
             </div>
+            {/* „Do uzupełnienia” (W4): its cards start right under the switch – no figures, no ticking, no export. */}
+            {queue && shown && (
+              <button className="self-start px-1 text-left text-[13px] text-accent underline-offset-2 hover:underline" onClick={showStoredFilter} data-testid="operations-stored-filter">
+                mój filtr
+              </button>
+            )}
+            {!queue && (
+            <>
             <div className="flex flex-wrap items-start gap-x-6 gap-y-2 px-1" data-testid="operations-sums">
               <Figure label="Wpływy">
                 <span className="num text-up">{signedPln(sums.inflow)} zł</span>
@@ -232,13 +268,17 @@ function OperationsList() {
                 </>
               )}
             </div>
+            </>
+            )}
           </div>
           {/* The evening's report (F13): „Dopisz”, „Przypomnij” – the evening notice's tap leads here. */}
           <EveningReport />
         </div>
         <div ref={listRef}>
           {rows.length === 0 ? (
-            <Empty>{all.length ? 'Brak operacji dla wybranych filtrów.' : 'Brak operacji – dodaj szybkim wpisem albo „+ Nowa”.'}</Empty>
+            <Empty>{queue ? 'Tu nie ma nic do uzupełnienia.' : all.length ? 'Brak operacji dla wybranych filtrów.' : 'Brak operacji – dodaj szybkim wpisem albo „+ Nowa”.'}</Empty>
+          ) : queue ? (
+            <PhoneQueue rows={rows} filter={deferred} scrollRef={scrollRef} listTop={listTop} today={today} view={view} />
           ) : (
             <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
               {virtualizer.getVirtualItems().map((v) => {

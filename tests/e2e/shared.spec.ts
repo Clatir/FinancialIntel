@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { moreFields, pickCategory, splitOperation, splitQuick, ROW_DATE } from './forms'
+import { moreFields, openBulkMore, pickCategory, splitOperation, splitQuick, ROW_DATE } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -178,6 +178,7 @@ test('Wspólne finansowanie (D83): kilka osób równo i procentami, prezent babc
 
     // Ticked at once: Rossmann and Apteka – with Mama, equally.
     for (const name of ['Rossmann', 'Apteka']) await page.locator('[data-testid="operation-row"]', { hasText: name }).getByTestId('operation-tick').check()
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-financer').selectOption('share')
     const bulk = page.getByTestId('operations-bulk-share')
     await bulk.getByTestId('operations-bulk-share-person').nth(1).selectOption({ label: 'Mama' })

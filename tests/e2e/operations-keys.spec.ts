@@ -67,10 +67,10 @@ test('klawiatura listy: fokus na wierszu, strzałki, Enter do kwoty, Ctrl+Enter 
     await rows(page).nth(1).click({ position: ROW_DATE })
     await expect(rows(page)).toHaveCount(3)
 
-    // Delete: the menu's delete (its preview), then „Cofnij”.
+    // Delete: this one operation at once (P5) – no preview, the focus on the next row; then „Cofnij”.
     await rows(page).nth(2).focus()
     await page.keyboard.press('Delete')
-    await page.getByTestId('operations-bulk-confirm').click()
+    await expect(page.getByTestId('operations-bulk-dialog')).toHaveCount(0)
     await expect(rows(page)).toHaveCount(2)
     await page.getByRole('button', { name: 'Cofnij', exact: true }).last().click()
     await expect(rows(page)).toHaveCount(3)

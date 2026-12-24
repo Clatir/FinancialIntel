@@ -22,6 +22,7 @@ import { useIctj } from '../../store/ictj'
 import { shopKnowledge, shopsNow } from '../../store/shops'
 import { plural } from '../../lib/format'
 import { commitActiveField, navigate, toast } from '../../store/ui'
+import { closedNow } from '../../lib/afterClose'
 import { deleteManyWithUndo, deleteWithUndo, restoreDeleted } from '../history/actions'
 import { rememberBrands, saveKeywordRule, undoRules } from '../import/rules'
 import { clickTick, extendTick, pruneTicked, tickAll, type Modifiers } from './rangeSelect'
@@ -191,10 +192,10 @@ export function clickTickRow(order: readonly string[], id: string, mods: Modifie
   useOperationsUi.setState({ ticked: next.ticked as Record<string, true>, tickAnchor: next.anchor })
 }
 
-/** Shift+arrow: the cursor (the selected row) moves one row and the rows it left and reached are ticked; returns the new cursor. */
-export function extendTickFromCursor(order: readonly string[], dir: 1 | -1): string | null {
-  const { ticked, tickAnchor, selectedId } = useOperationsUi.getState()
-  const next = extendTick({ ticked, anchor: tickAnchor }, order, selectedId, dir)
+/** Shift+arrow: the cursor (the selected row, the queue's own) moves one row and the rows it left and reached are ticked; returns the new cursor. */
+export function extendTickFromCursor(order: readonly string[], dir: 1 | -1, from = useOperationsUi.getState().selectedId): string | null {
+  const { ticked, tickAnchor } = useOperationsUi.getState()
+  const next = extendTick({ ticked, anchor: tickAnchor }, order, from, dir)
   useOperationsUi.setState({ ticked: next.ticked as Record<string, true>, tickAnchor: next.anchor })
   return next.cursor
 }
@@ -552,7 +553,11 @@ export function changeKind(id: string, kind: TxKind, direct: boolean): boolean {
 }
 
 export async function deleteOperation(t: Transaction, label: string): Promise<void> {
-  if (useOperationsUi.getState().selectedId === t.id) useOperationsUi.setState({ selectedId: null })
+  if (useOperationsUi.getState().selectedId === t.id) {
+    // The list comes in the editor's place, under the click that deleted it.
+    closedNow()
+    useOperationsUi.setState({ selectedId: null })
+  }
   const state = useData.getState()
   // Its dockings go with it (B15): the ICTTJ payout docked on it docks again – with another operation, or Portfel XTB;
   // „Cofnij” brings them back too, along with any `covers` links from repayments (N-PC-14).
@@ -562,9 +567,13 @@ export async function deleteOperation(t: Transaction, label: string): Promise<vo
     .map((d) => d.id)
   const stripped = stripDeletedCovers(listOf(state.records.transactions), new Set([t.id]))
   const undoMore =
-    dockings.length || stripped.length
+    dockings.length || stripped.length || t.covers.length
       ? async () => {
           if (dockings.length) await restoreDeleted('dockings', dockings)
+          // A purchase it paid back deleted since: not named by the payment that came back (T642).
+          const came = useData.getState().records.transactions
+          const cur = came[t.id]?.record
+          if (cur?.covers.some((c) => !came[c])) replaceRecords('transactions', [{ ...cur, covers: cur.covers.filter((c) => came[c]) }])
           if (stripped.length) {
             const now = useData.getState().records.transactions
             const back = stripped.flatMap(({ before, after }) => {
@@ -580,6 +589,48 @@ export async function deleteOperation(t: Transaction, label: string): Promise<vo
     if (dockings.length) await deleteRecords('dockings', dockings)
     if (stripped.length) replaceRecords('transactions', stripped.map((s) => s.after))
   }
+}
+
+/**
+ * One operation deleted at once (P5, T1042): the editor's bin, the key Delete, the menu of one – „Cofnij” takes it back.
+ * Asked first only when it changes a confirmed balance: the same question as an edit of the amount (F12).
+ */
+export function removeOperation(id: string, label: string): void {
+  if (!canWrite()) return
+  const { records } = useData.getState()
+  const t = records.transactions[id]?.record
+  if (!t) return
+  const run = () => {
+    // As it is at the answer: a sync may have changed or taken it meanwhile.
+    const cur = useData.getState().records.transactions[id]?.record
+    if (!cur) return
+    // Not ticked when „Cofnij” brings it back.
+    tickOperations([id], false)
+    void deleteOperation(cur, label)
+  }
+  const changes = confirmedChanges([[t, null]], listOf(records.balances ?? {}))
+  if (changes.length) askGuard({ id, run, changes, bankAmount: null, deletes: true })
+  else run()
+}
+
+/**
+ * A change of the menu for one operation (P5, T1042): written at once, with the bulk change's „Cofnij” – no preview; the
+ * question when it changes a confirmed balance. false – it does not fit the operation (the preview says why).
+ */
+export function changeOne(id: string, change: BulkChange, what: string, label: string): boolean {
+  if (!canWrite()) return true
+  const plan = bulkPlanOf([id], change)
+  const [before] = plan.before
+  if (!before) return false
+  if (change.kind === 'delete') {
+    removeOperation(id, label)
+    return true
+  }
+  const changes = confirmedChanges([[before, plan.after[0] ?? null]], listOf(useData.getState().records.balances ?? {}))
+  const run = () => void applyBulk(plan, what)
+  if (changes.length) askGuard({ id, run, changes, bankAmount: null })
+  else run()
+  return true
 }
 
 /** One operation open in Operacje: its month, no filters hiding it (the bank's balances – F5, the rules – F22). */

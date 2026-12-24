@@ -95,18 +95,23 @@ test('okno 1024 px: edytor jako panel nad listą pełnej szerokości; od 1200 px
     expect(at.y).toBeGreaterThanOrEqual(shown.y - 40)
     await page.getByTestId('operation-close').click()
 
-    // A short window (Windows CI: 1024 × 690) with the filters in rows and the bar of the ticked over the list: the
+    // A short window (Windows CI: 1024 × 690) with the filters in rows and the bar of the ticked at the list's foot: the
     // editor keeps a height to work in, its top under the filters; the column scrolls further.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1024, 690))
     await expect.poll(() => page.evaluate<string>('`${window.innerWidth}x${window.innerHeight}`')).toBe('1024x690')
+    const before = await box(page.getByTestId('operations-list'))
     await page.getByTestId('operation-tick').first().check()
+    // The list keeps its place and rows to look at; the bar stands under it.
+    const list = await box(page.getByTestId('operations-list'))
+    expect(Math.round(list.y)).toBe(Math.round(before.y))
+    expect(list.height).toBeGreaterThanOrEqual(90)
+    expect((await box(page.getByTestId('operations-bulk'))).y).toBeGreaterThanOrEqual(list.y + list.height - 1)
     await page.getByTestId('operation-row').filter({ hasText: 'Mokka' }).click({ position: ROW_DATE })
     await expect(editor).toBeVisible()
     // Polled: after a resize the media queries' styles settle a frame later.
     await expect.poll(async () => (await box(page.getByTestId('operations-details'))).height).toBeGreaterThanOrEqual(440)
     const short = await box(page.getByTestId('operations-details'))
     expect(Math.round(short.y)).toBe(Math.round((await box(page.getByTestId('operations-area'))).y))
-    expect(short.y).toBeGreaterThanOrEqual((await box(page.getByTestId('operations-bulk'))).y + (await box(page.getByTestId('operations-bulk'))).height)
     for (const id of ['operations-sums', 'operations-period-menu', 'operations-columns']) await page.getByTestId(id).click({ trial: true })
     // Its lowest field is reached by scrolling.
     await page.getByTestId('operation-note').scrollIntoViewIfNeeded()

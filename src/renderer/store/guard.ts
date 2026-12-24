@@ -3,7 +3,7 @@ import type { ConfirmedChange } from '@shared/calc/balances'
 
 /**
  * An edit of an operation that changes a confirmed balance or a bank's amount (F12), typed and waiting for „Zmień mimo
- * to” (AP-8, AF-3). It lives here, not in its editor: leaving the editor (another screen, another operation) shows the
+ * to” (AP-8, AF-3) – or its deletion (T1042). It lives here, not in its editor: leaving the editor (another screen, another operation) shows the
  * question still, and the window's close, a folder switch and „zapisz przed…” count it as a change not saved yet.
  */
 export interface GuardAsk {
@@ -16,6 +16,8 @@ export interface GuardAsk {
   bankAmount: number | null
   /** Makes the edit. */
   run: () => void
+  /** The operation is deleted, not changed – the question says so. */
+  deletes?: boolean
 }
 
 interface GuardState {

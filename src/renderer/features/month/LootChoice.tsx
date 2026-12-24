@@ -3,7 +3,7 @@ import { lootAgain, lootAgainText, lootNoteText, type LootNames, type LootSplitC
 import { debriefing, type Debriefing } from '@shared/calc/plan'
 import { plnText } from '../../components/fields'
 import { cx } from '../../components/ui'
-import { useClickGuard } from '../../lib/useTapGuard'
+import { useOneClick } from '../../lib/oneClick'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
@@ -103,7 +103,7 @@ export const saveLoot = (o: LootOptions, id: LootOption['id'], onUndo?: () => vo
  * same options in lines of text over one row of buttons.
  */
 export function LootChoice({ options, readOnly, compact = false, onOther, onUndo }: { options: LootOptions; readOnly: boolean; compact?: boolean; onOther: () => void; onUndo?: () => void }) {
-  const once = useClickGuard()
+  const once = useOneClick(`loot:${options.month}`)
   const ready = [options.shields, ...(options.again ? [options.again] : [])]
   const button = (o: LootOption, className?: string) => (
     <button

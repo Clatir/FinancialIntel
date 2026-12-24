@@ -18,18 +18,17 @@ import { useRecordList } from '../../store/records'
 import { commitActiveField } from '../../store/ui'
 import { AmountField, DateField, plnText, signedPln, TimeField } from '../../components/fields'
 import { Badge, Empty, Field, Segmented, TextArea, TextField, cx } from '../../components/ui'
-import { IconClose, IconPlus } from '../../components/icons'
+import { IconClose, IconPlus, IconTrash } from '../../components/icons'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
 import { plDate, plDateTime } from '../../lib/format'
 import { HistoryButton } from '../history/HistoryDialog'
-import { DeleteButton } from '../history/DeleteButton'
 import { AccountSelect, CategoryField, useAccounts } from './pickers'
 import { CounterpartyField } from './CounterpartyField'
 import { SplitMenu } from './SplitMenu'
 import { RestMark } from './RestMark'
 import { counterpartyHistory } from './pick'
-import { changeKind as changeOperationKind, deleteOperation, DOCKED_KIND_REFUSAL, dockedIn, markEntry, openOperation, newOperation, rememberAccount, showBrand, updateOperation, updateShopOf, useOperationsUi } from './state'
+import { changeKind as changeOperationKind, DOCKED_KIND_REFUSAL, dockedIn, markEntry, openOperation, newOperation, rememberAccount, removeOperation, showBrand, updateOperation, updateShopOf, useOperationsUi } from './state'
 import { addOtherSide, joinTransfers, transferEdits, transferIssuesOf, type JoinIssue } from './transfers'
 import { bankNameOf, rememberCategory, ruleFor } from '../import/rules'
 import { hintChanges, hintedOf, manualRuleHint, OFFICER_SOURCE_LABEL, officerHint, ruleHintText, type RuleHint } from '@shared/import/officer'
@@ -277,7 +276,12 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
         <span className="flex-1" />
         {/* The history stays at hand in a read-only folder too – to look at (N18). */}
         {!isDraft && <HistoryButton kind="transactions" id={t.id} current={t} small />}
-        {!isDraft && !readOnly && <DeleteButton title="Usuń operację" onConfirm={() => void deleteOperation(t, operationLabel(t))} testId="operation-delete" />}
+        {/* At once, with „Cofnij” in the message (P5); asked only when it changes a confirmed balance. */}
+        {!isDraft && !readOnly && (
+          <button type="button" className="btn btn-ghost justify-center px-1.5 hover:text-down" onClick={() => removeOperation(id, operationLabel(t))} title="Usuń operację" aria-label="Usuń operację" data-testid="operation-delete">
+            <IconTrash size={13} />
+          </button>
+        )}
         {/* The panel over the list (a window below 1200 px) closes here or with Esc. */}
         {onClose && (
           <button type="button" className="btn btn-ghost h-[28px] px-1.5 text-muted min-[1200px]:hidden" onClick={onClose} title="Zamknij szczegóły (Esc)" aria-label="Zamknij szczegóły" data-testid="operation-close">
@@ -750,7 +754,7 @@ export function GuardDialog() {
   if (!ask) return null
   return (
     <Modal
-      title="Zmienić operację?"
+      title={ask.deletes ? 'Usunąć operację?' : 'Zmienić operację?'}
       width={500}
       onClose={() => answerGuard(ask.seq, false)}
       testId="operation-guard"
@@ -760,7 +764,7 @@ export function GuardDialog() {
             Anuluj
           </button>
           <button type="button" className="btn btn-accent" onClick={() => answerGuard(ask.seq, true)} data-testid="operation-guard-confirm">
-            Zmień mimo to
+            {ask.deletes ? 'Usuń mimo to' : 'Zmień mimo to'}
           </button>
         </>
       }

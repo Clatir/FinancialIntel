@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { importDone, launch } from './app'
 import { records } from './files'
-import { pickCategory, ROW_DATE } from './forms'
+import { openBulkMore, pickCategory, ROW_DATE } from './forms'
 
 const FIXTURE = resolve('tests', 'fixtures', 'mbank', 'lista_operacji.csv')
 
@@ -182,7 +182,6 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.getByTestId('operations-search').fill('sklep remontowy')
     await page.getByTestId('operation-row').first().click({ position: ROW_DATE })
     await page.getByTestId('operation-delete').click()
-    await page.getByTestId('operation-delete-confirm').click()
     await expect.poll(async () => (await operations(dataDir)).length).toBe(265)
     await page.getByTestId('operations-search').fill('')
 
@@ -228,6 +227,7 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.getByTestId('operations-tick-all').check()
     await expect(page.getByTestId('operations-bulk-count')).toContainText('9 operacji')
     await pickCategory(page, 'operations-bulk-category', 'Osobiste · ubrania')
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-remember').selectOption('brands')
     await page.getByTestId('operations-bulk-apply').click()
     const allegro = async () => new Set((await operations(dataDir)).filter((t) => /allegro/i.test(t.counterparty as string)).map((t) => t.categoryId))
