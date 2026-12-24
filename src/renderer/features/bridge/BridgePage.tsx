@@ -32,6 +32,7 @@ import { IncomePanel } from '../month/IncomePanel'
 import { topUpHull, usePlans } from '../month/actions'
 import { startWizard } from '../wizard/state'
 import { DockPanel } from '../dock/DockPanel'
+import { accountOfLine, BalanceCheck } from '../balances/BalanceCheck'
 import { CashStartOffer } from './CashStartOffer'
 import { openDocking, useDeliveries } from '../dock/state'
 import { useCargoDays, useCargoPlanned, useCargoStatuses, useCargoWatch } from '../cargo/status'
@@ -652,6 +653,10 @@ function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet:
   const [all, setAll] = useState(false)
   const view = useMemo(() => arrangeBriefing(items, fleet.today), [items, fleet.today])
   const total = view.shown.length + view.rest.length
+  // The balances to compare with the bank (W8): confirmed in their rows, under one heading – never in the detached window
+  // (`energy`), which has no data of the folder: its line opens Ustawienia → Konta in the main one.
+  const balances = energy ? [] : [...view.shown, ...view.rest].flatMap((i) => (i.kind === 'balances' && accountOfLine(i.key) ? [i.key] : []))
+  const balanceOf = (i: BriefingRow) => (balances.includes(i.key) ? { accountId: accountOfLine(i.key)!, first: i.key === balances[0] } : undefined)
   return (
     <div className="flex flex-col gap-2 text-[14px]">
       {fleet.started && energy && (
@@ -698,11 +703,11 @@ function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet:
       <div className="flex flex-col" data-testid="briefing-items">
         {fleet.started && !total && <span className="text-muted">Bez ostrzeżeń – wszystko w normie.</span>}
         {view.shown.map((i) => (
-          <BriefingLine key={i.key} row={i} onOpen={onOpen} />
+          <BriefingLine key={i.key} row={i} onOpen={onOpen} balance={balanceOf(i)} />
         ))}
         {/* The folded rest stays in the page, hidden – „Pokaż wszystkie” only shows it. */}
         {view.rest.map((i) => (
-          <BriefingLine key={i.key} row={i} onOpen={onOpen} hidden={!all} />
+          <BriefingLine key={i.key} row={i} onOpen={onOpen} hidden={!all} balance={balanceOf(i)} />
         ))}
         {view.rest.length > 0 && (
           <button type="button" className="self-start py-1 text-[13px] font-semibold text-accent hover:underline" onClick={() => setAll(!all)} aria-expanded={all} data-testid="briefing-all" data-count={total}>
@@ -720,11 +725,23 @@ function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet:
   )
 }
 
-/** A line of the briefing (AP-16): its level's mark; the same matter's other lines under it. */
-function BriefingLine({ row, onOpen, hidden = false }: { row: BriefingRow; onOpen: (t: BridgeTarget, key?: string) => void; hidden?: boolean }) {
+/** The level's dot of a briefing's line. */
+const LevelDot = ({ level, className }: { level: BriefingRow['level']; className?: string }) => (
+  <span className={cx('h-[6px] w-[6px] shrink-0 rounded-full', className, level === 'red' ? 'bg-down' : level === 'yellow' ? 'bg-warn' : 'bg-line-strong')} />
+)
+
+/** A line of the briefing (AP-16): its level's mark; the same matter's other lines under it; an account's balance – its own row. */
+function BriefingLine({ row, onOpen, hidden = false, balance }: { row: BriefingRow; onOpen: (t: BridgeTarget, key?: string) => void; hidden?: boolean; balance?: { accountId: string; first: boolean } }) {
   // The phone (6a, T767): a row of a list – a finger's height, a chevron at the right.
   const compact = useContext(CompactContext)
   if (row.kind === 'start') return null
+  if (balance)
+    return (
+      <div className={cx(hidden ? 'hidden' : 'flex', 'flex-col gap-2 border-t border-line py-2.5 first:border-t-0')} data-testid="briefing-item" data-kind={row.kind} data-tier={row.tier} data-level={row.level}>
+        {balance.first && <span className="text-[13px] text-muted">Sprawdź salda z bankiem</span>}
+        <BalanceCheck accountId={balance.accountId} testId="bridge-balance" mark={<LevelDot level={row.level} />} />
+      </div>
+    )
   return (
     <button
       className={cx(hidden ? 'hidden' : 'flex', 'gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong', compact ? 'min-h-[52px] items-center' : 'items-start')}
@@ -734,7 +751,7 @@ function BriefingLine({ row, onOpen, hidden = false }: { row: BriefingRow; onOpe
       data-tier={row.tier}
       data-level={row.level}
     >
-      <span className={cx('h-[6px] w-[6px] shrink-0 rounded-full', !compact && 'mt-[7px]', row.level === 'red' ? 'bg-down' : row.level === 'yellow' ? 'bg-warn' : 'bg-line-strong')} />
+      <LevelDot level={row.level} className={compact ? undefined : 'mt-[7px]'} />
       <span className={cx('flex min-w-0 flex-col', compact && 'flex-1')}>
         <span className={cx(row.level === 'red' ? 'text-down' : 'text-fg')}>{row.text}</span>
         {row.also.map((t) => (

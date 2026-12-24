@@ -189,12 +189,11 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
 
     // The balance from the bank: a difference becomes a correction to explain.
     const row = page.locator('[data-testid="balance-row"][data-name="mBank"]')
-    await row.getByTestId('balance-input').fill('1000')
-    await row.getByTestId('balance-input').press('Enter')
-    await row.getByTestId('balance-confirm').click()
+    await row.getByTestId('balance-amount').fill('1000')
+    await row.getByTestId('balance-amount').press('Enter')
     await expect.poll(async () => (await fs.readdir(join(dataDir, 'balances'), { recursive: true })).filter((f) => String(f).endsWith('.json')).length).toBe(1)
-    await row.getByTestId('balance-input').fill('900')
-    await row.getByTestId('balance-input').press('Enter')
+    await row.getByTestId('balance-other').click()
+    await row.getByTestId('balance-amount').fill('900')
     await row.getByTestId('balance-confirm').click()
     // Asked first whether today's operations are written (B83).
     await row.getByTestId('confirm-ask-yes').click()

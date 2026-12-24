@@ -36,7 +36,8 @@ test('folder tylko do odczytu (1.5.3, N2): pola i przyciski zmian wyłączone, h
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-accounts').click()
     await expect(page.getByTestId('settings-read-only')).toContainText('Folder jest tylko do odczytu')
-    await expect(page.getByTestId('account-confirm-amount').first()).toBeDisabled()
+    await expect(page.getByTestId('account-bank-match').first()).toBeDisabled()
+    await expect(page.getByTestId('account-bank-other').first()).toBeDisabled()
     // Every tab says it (AP-28, US.31) – Import z banku and ICTTJ hold budget settings too; this computer's ones are marked.
     for (const tab of ['import', 'ictj', 'notify', 'system']) {
       await page.getByTestId(`settings-tab-${tab}`).click()
