@@ -84,18 +84,30 @@ export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'openin
   return why === 'opening' ? 'Ten wpis jest sprzed salda otwarcia konta – te pieniądze są już w tym saldzie, FI ich nie dzieli.' : 'Ten wpis jest sprzed startu budżetu – te pieniądze są już w saldach otwarcia, FI ich nie dzieli.'
 }
 
-export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
-  if (!canWrite()) return false
+/** What a docking wrote, and its way back (`Written` of the month's decision, the same shape). */
+export interface WrittenDocking {
+  /** „Podzielono 2 500,00 zł.” */
+  text: string
+  state: () => 'left' | 'changed'
+  back: () => void
+}
+
+/**
+ * A delivery docked, without a word of success (`dockDelivery` says it, the card „Nowy miesiąc” says all it saved at once);
+ * null = nothing written (why – said).
+ */
+export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDocking | null {
+  if (!canWrite()) return null
   // Before the start or its account's opening balance (DOK-3): never a split of money in that balance.
   const refused = splitRefusal(d)
   if (refused) {
     toast(refused, 'error', 6000)
-    return false
+    return null
   }
   // A docked delivery whose operation is not here (not synced yet, deleted): never a second operation for it.
   if (!d.transaction && d.state === 'docked') {
     toast('Operacji tego podziału nie ma w folderze (może jeszcze się synchronizuje) – podział zostaje bez zmian.', 'error', 6000)
-    return false
+    return null
   }
   const now = new Date().toISOString()
   const records = useData.getState().records
@@ -118,21 +130,32 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
   // Dockings of this payout whose operation is gone (B15): they dock nothing – out of the folder.
   const orphans = d.orphans.filter((o) => o.id !== docking.id)
   for (const o of orphans) deleteOrSay('dockings', o.id)
-  playSound('docking')
   // As this left them: „Cofnij” takes the split back only while nothing of it changed since (T418).
   const leftDocking = leftNow('dockings', docking.id)
   const leftCreated = created ? leftNow('transactions', created.id) : null
-  toast(dockedText(d, tx, !!created, (g) => `${plnText(g)} zł`), 'success', 6000, {
-    label: 'Cofnij',
-    run: () => {
-      if (!canWrite()) return
-      const still = asLeft('dockings', docking.id, leftDocking) && (!created || asLeft('transactions', created.id, leftCreated))
-      if (!still) return undoKept(0, 1)
+  return {
+    text: dockedText(d, tx, !!created, (g) => `${plnText(g)} zł`),
+    state: () => (asLeft('dockings', docking.id, leftDocking) && (!created || asLeft('transactions', created.id, leftCreated)) ? 'left' : 'changed'),
+    back: () => {
       if (before) updateRecord('dockings', before.id, () => before)
       else deleteOrSay('dockings', docking.id)
       if (created) deleteOrSay('transactions', created.id)
       if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
       for (const o of orphans) addRecord('dockings', o)
+    }
+  }
+}
+
+export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
+  const written = writeDocking(d, split)
+  if (!written) return false
+  playSound('docking')
+  toast(written.text, 'success', 6000, {
+    label: 'Cofnij',
+    run: () => {
+      if (!canWrite()) return
+      if (written.state() === 'changed') return undoKept(0, 1)
+      written.back()
     }
   })
   return true

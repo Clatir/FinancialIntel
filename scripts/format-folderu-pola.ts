@@ -135,6 +135,7 @@ export const FIELD_WORDS: Record<string, string> = {
   'fi:settings.budget.initial.goals': 'Cele na starcie: identyfikator celu → kwota.',
   'fi:settings.budget.initial.tanks': 'Zbiorniki opłat okresowych na starcie: identyfikator kontenera → kwota.',
   'fi:settings.budget.cashStart': 'Salda kont na start: `wizard` – ustawione przez kreator startu (zapisywane razem z `start`), `set` – ustawione 0 zł z jednorazowej propozycji „saldo na start: 0 zł” (budżet uruchomiony bez sald otwarcia niektórych kont, np. Gotówki albo konta zarchiwizowanego), `kept` – propozycja odrzucona; brak – budżet uruchomiony wcześniej, bez odpowiedzi. Jedna odpowiedź dla wszystkich tych kont; każda wartość – propozycja się nie pokazuje.',
+  'fi:settings.budget.monthApproved': 'Ostatni miesiąc zatwierdzony w karcie „Nowy miesiąc” (`RRRR-MM`) – w tym miesiącu karta nie pokazuje się na żadnym urządzeniu; brak – żadnego jeszcze nie zatwierdzono. Samych pieniędzy to pole nie zmienia: podział nadwyżki jest w `months/`, podział wpływu w `dockings/`.',
   'fi:settings.import': 'Import z banku.',
   'fi:settings.import.ownNames': 'Moje nazwy, jak pisze je bank – przelewy do i od nich to przelewy własne.',
   'fi:settings.import.rules': 'Reguły importu: operacja tego kontrahenta staje się…',

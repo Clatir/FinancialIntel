@@ -46,6 +46,8 @@ paths:
 - **Pułapka (01.12.2026):** daty względne też bywają bombą – przy końcu i początku miesiąca. `addDays(today, 3)` bywa
   w następnym miesiącu (energia „ahead” jest tylko w bieżącym – `radar-calendar.spec.ts`), a „1. poprzedniego miesiąca”
   to czasem tylko 28–30 dni temu (dług domownika na liście dopiero po 30 dniach – `z13-settlements.spec.ts`). Przy progach dni licz datę od progu.
+  W dniach 1–7 karta „Nowy miesiąc” zabiera z „Do zrobienia” nadwyżkę i pewny wpływ z XTB: test wiersza listy z taką
+  parą ustawia `settings.budget.monthApproved` na bieżący miesiąc, test karty – zegar (`k12-fixture.ts`).
 - **Pułapka (od 1.29.0):** w ciszy nocnej (23:00–05:00) nowy wpis ma pustą godzinę i zapisuje się bez pytania – test,
   który liczy na godzinę „teraz”, ustawia zegar okna (`page.clock`); notatki (`quick-log-note`) i potwierdzenia
   (`quick-night-ok`) wymaga tylko godzina nocna wpisana ręcznie.

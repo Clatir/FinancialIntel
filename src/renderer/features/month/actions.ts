@@ -22,6 +22,10 @@ export function usePlans(): MonthPlan[] {
   return useMemo(() => plansOf(map), [map])
 }
 
+/** The plan of `month` is written by a newer version of the app – or its file unreadable here (B67): looked at, not changed. */
+export const usePlanNewer = (month: string): boolean =>
+  useData((s) => Object.values(s.records.months ?? {}).some((e) => e.record.month === month && e.readOnly) || tooNewMonths(s.problems, 'months').has(month))
+
 const allPlans = () => plansOf(useData.getState().records.months ?? NO_PLANS)
 
 /** A month's own plan from the plan in force (its salary and envelopes – never another month's loot decision). */
@@ -240,41 +244,75 @@ export function lootSplitText(split: { goals: number; envelopes: number; nextMon
 
 const sum = (r: Record<string, number> | undefined) => Object.values(r ?? {}).reduce((a, b) => a + b, 0)
 
+/** What a decision is made of: the next month, the goals, the envelopes kept – the rest to the shields. */
+type LootChoiceGiven = Parameters<typeof lootDecision>[1]
+
+/** What an action wrote, ready to be taken back (one „Cofnij” may take back several). */
+export interface Written {
+  /** 'left' – still as written; 'gone' – nothing of it left, or back as it was before; 'changed' – changed since, it stays. */
+  state: () => 'left' | 'gone' | 'changed'
+  /** Take it back (only in the state 'left'); `done` – once it is back. */
+  back: (done?: () => void) => void
+}
+
+export interface WrittenLoot extends Written {
+  decision: NonNullable<MonthPlan['loot']>
+}
+
 /**
- * The loot split of `month` (D18): next month's daily envelopes and goals; the rest to the shields. „Cofnij” (UX-8) gives
- * the month's plan back as it was before – its decision from before (none, or the one changed); a plan of its own the
- * decision made (a copy of the plan in force – T46) goes while it is still just that (as „Dopełnij kadłub”). A decision
- * changed since stays, said (`undoKept`). `onUndo` – after a decision taken back (the screen's draft of the split back).
- * false = nothing written (no toast).
+ * The loot's decision of `month` in its plan, without a word (`decideLoot` says it, the card „Nowy miesiąc” says all it saved
+ * at once); null = nothing written. Taking it back gives the plan's decision from before (none, or the one changed); a plan
+ * of its own the decision made (a copy of the plan in force – T46) goes while it is still just that (as „Dopełnij kadłub”).
  */
-export function decideLoot(month: string, loot: number, choice: { nextMonth: number; goals: Record<string, number>; envelopes?: Record<string, number> }, onUndo?: () => void): boolean {
-  if (!canWrite()) return false
+export function writeLoot(month: string, loot: number, choice: LootChoiceGiven): WrittenLoot | null {
+  if (!canWrite()) return null
   const decision = lootDecision(loot, choice, new Date().toISOString())
   const before = allPlans().find((p) => p.month === month)
   const was = before?.loot ?? null
-  if (!editPlan(month, (p) => ({ ...p, loot: decision }))) return false
+  if (!editPlan(month, (p) => ({ ...p, loot: decision }))) return null
   // The plan as the decision made it (its own copy of the plan in force): the whole file goes back only while it is that.
   const wrote = before ? undefined : allPlans().find((p) => p.month === month)
+  return {
+    decision,
+    state: () => {
+      const own = allPlans().find((p) => p.month === month)
+      // The plan gone meanwhile (another computer): nothing to take back – never a plan made anew (T46 would pin the
+      // month to a copy). Its decision as before already (taken back there) – nothing either; another one – it stays.
+      if (!own) return 'gone'
+      return deepEqual(own.loot, decision) ? 'left' : deepEqual(own.loot, was) ? 'gone' : 'changed'
+    },
+    back: (done) => {
+      const back = () => editPlan(month, (p) => ({ ...p, loot: was }))
+      // Gone, as it came – only when nothing changed it since, to the last field (as `topUpHull`, przegląd 2 N3). Its
+      // deletion refused (said by `deleteOrSay`): the decision taken back in the plan that stays (T550). `done` only once the
+      // decision is gone.
+      const untouched = asWritten(month, wrote)
+      if (untouched)
+        return void deleteOrSay('months', untouched.id).then((gone) => {
+          if (gone || back()) done?.()
+        })
+      if (back()) done?.()
+    }
+  }
+}
+
+/**
+ * The loot split of `month` (D18): next month's daily envelopes and goals; the rest to the shields. „Cofnij” (UX-8) gives
+ * the month's plan back as it was before (`writeLoot`); a decision changed since stays, said (`undoKept`). `onUndo` – after a
+ * decision taken back (the screen's draft of the split back). false = nothing written (no toast).
+ */
+export function decideLoot(month: string, loot: number, choice: LootChoiceGiven, onUndo?: () => void): boolean {
+  const written = writeLoot(month, loot, choice)
+  if (!written) return false
+  const { decision } = written
   const text = lootSplitText({ goals: sum(decision.goals), envelopes: sum(decision.envelopes), nextMonth: decision.nextMonth, shields: decision.shields })
   toast(`Podział nadwyżki zatwierdzony: ${text}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return
-      const own = allPlans().find((p) => p.month === month)
-      // The plan gone meanwhile (another computer): nothing to take back – never a plan made anew (T46 would pin the
-      // month to a copy). Its decision as before already (taken back there) – nothing either; another one – it stays.
-      if (!own) return
-      if (!deepEqual(own.loot, decision)) return deepEqual(own.loot, was) ? undefined : undoKept(0, 1)
-      const back = () => editPlan(month, (p) => ({ ...p, loot: was }))
-      // Gone, as it came – only when nothing changed it since, to the last field (as `topUpHull`, przegląd 2 N3). Its
-      // deletion refused (said by `deleteOrSay`): the decision taken back in the plan that stays (T550). The screen's draft
-      // back only once the decision is gone.
-      const untouched = asWritten(month, wrote)
-      if (untouched)
-        return void deleteOrSay('months', untouched.id).then((gone) => {
-          if (gone || back()) onUndo?.()
-        })
-      if (back()) onUndo?.()
+      const state = written.state()
+      if (state === 'changed') undoKept(0, 1)
+      else if (state === 'left') written.back(onUndo)
     }
   })
   return true

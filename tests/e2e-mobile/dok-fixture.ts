@@ -39,7 +39,8 @@ export function seedBudget(drive: FakeDrive, o: { forecast?: boolean } = {}): vo
     settings: (s) => ({
       ...s,
       shipName: 'Sokół',
-      budget: { ...s.budget, start },
+      // The month approved: on days 1–7 „Nowy miesiąc” would ask about the paired inflow instead of the list.
+      budget: { ...s.budget, start, monthApproved: month },
       layers: { ...s.layers, assumedCosts: zl(3000) },
       ictj: { ...s.ictj, forecastId: o.forecast ? PLAN : null }
     }),
