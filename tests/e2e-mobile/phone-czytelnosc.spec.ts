@@ -1,5 +1,5 @@
 // The phone's readability (G5-4, X-4…X-9, D112 Q12): one count of the reports from one source (Mostek, the menu,
-// Meldunki); the headers of Plan miesiąca and Operacje scroll away with the content (the title, the arrows and the
+// „Do zrobienia”); the headers of Plan miesiąca and Operacje scroll away with the content (the title, the arrows and the
 // search stay); the dimmed texts at least 4.5 : 1; the top bar's pill and „zł” taken by a finger in 44 pt (their look the
 // same); the tables of Wywiad opened at the newest month with a sign that they scroll; the charts' words at least 11 px,
 // the Killzones cells 44 pt, the first label of the wealth curve's axis whole.
@@ -89,21 +89,26 @@ async function tinySvgTexts(page: Page, root: string): Promise<string[]> {
   }, root)
 }
 
-test('X-4: Mostek, menu i Meldunki mówią tę samą liczbę meldunków – dokowanie na komputerze osobno na końcu ekranu', async ({ page }) => {
+test('X-4: Pulpit, menu i „Do zrobienia” mówią tę samą liczbę spraw – podział wpływu na komputerze osobno, bez licznika', async ({ page }) => {
   await connect(page)
-  // The count on „Więcej” (6a, T765) and on its row Powiadomienia.
+  // The count on „Więcej” (6a, T765) and on its row „Do zrobienia”.
   const badge = page.getByTestId('phone-nav-more')
   await expect(badge).toHaveAttribute('data-badge', /\d+/)
   const n = Number(await badge.getAttribute('data-badge'))
-  await expect(page.getByTestId('briefing-reports')).toHaveAttribute('data-count', String(n))
+  const card = page.getByTestId('bridge-briefing')
+  await expect(card).toContainText(`Do zrobienia (${n})`)
   await badge.click()
   await expect(page.getByTestId('phone-nav-inbox')).toHaveAttribute('data-badge', String(n))
   await page.getByTestId('phone-nav-inbox').click()
-  await expect(page.getByTestId('inbox-count')).toHaveText(new RegExp(`^${n} `))
-  await expect(page.getByTestId('inbox-item')).toHaveCount(n)
-  await expect(page.getByTestId('inbox-elsewhere')).toContainText('Na komputerze: 1 powiadomienie (podział wpływu)')
+  await expect(page.getByTestId('inbox-count')).toHaveText(new RegExp(`^${n} spraw`))
+  await expect(page.locator('[data-testid="inbox-item"][data-group="todo"]')).toHaveCount(n)
+  // The split without ICTTJ's folder: said, without a button, not counted.
+  const elsewhere = page.getByTestId('inbox-info').locator('[data-kind="dock"]')
+  await expect(elsewhere).toHaveCount(1)
+  await expect(elsewhere).toContainText('na komputerze')
+  await expect(elsewhere.getByRole('button')).toHaveCount(0)
   await page.getByTestId('phone-nav-bridge').click()
-  await expect(page.getByTestId('briefing-reports')).toHaveAttribute('data-count', String(n))
+  await expect(card).toContainText(`Do zrobienia (${n})`)
 })
 
 test('X-7: „zsynchronizowano” i „zł” w pasku u góry – pole dotyku 44 pt, wygląd bez zmian', async ({ page }) => {

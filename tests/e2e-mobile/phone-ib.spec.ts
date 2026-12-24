@@ -1,9 +1,9 @@
 // The phone's watch (iB, IP3–IP7): Operacje – the list with the search and the month, an operation edited and sent to
-// OneDrive; Meldunki – without a category to Operacje, a balance confirmed in its report, the counter in the menu;
+// OneDrive; „Do zrobienia” – without a category to Operacje, a balance confirmed in its row, the counter in the menu;
 // Plan miesiąca and Radar on the phone.
 import type { Page } from '@playwright/test'
 import { expect, test } from './page-errors'
-import { addDays, addMonths, daysBetween, warsawNow } from '../../src/shared/calc/dates'
+import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { startPhoneServer, seedDrive, zl, type PhoneServer } from './server'
 import { pickCategory } from '../e2e/forms'
 
@@ -21,19 +21,16 @@ let month: string
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
   ;({ date: today, month } = warsawNow())
-  // The opening balance is unconfirmed for over 30 days (a report in Meldunki): the first of the last month, unless
-  // that is 30 days ago or less (the 1st after a 30-day month, after February the 1st–3rd, in a leap year the 1st–2nd)
-  // – then a month earlier.
-  // The grocery stays on the first of the last month (Operacje's month before).
+  // The opening balance, never confirmed, is a matter from the 7th day on; the grocery of that day – Operacje's month before.
   const lastMonth = `${addMonths(month, -1)}-01`
-  const start = daysBetween(lastMonth, today) > 30 ? lastMonth : `${addMonths(month, -2)}-01`
+  const start = lastMonth
   const due = addDays(today, 3)
   seedDrive(srv.drive, FOLDER, {
     settings: (s) => ({ ...s, shipName: 'Sokół', budget: { ...s.budget, start } }),
     records: {
       balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(20000) }],
-      // The last month's loot already split (to the shields): days 1–7 of a month would add the report „Łupy z
-      // poprzedniego miesiąca” to Meldunki – their count must not depend on the day of the month.
+      // The last month's loot already split (to the shields): days 1–7 of a month would add its row to „Do zrobienia” –
+      // the count must not depend on the day of the month.
       months: [{ month: addMonths(month, -1), salary: zl(4000), envelopes: { [FOOD]: zl(1500), [AUTO]: zl(300) }, loot: { decidedAt: new Date().toISOString() } }],
       containers: [{ name: 'OC auta', amount: zl(1240), cycleMonths: 12, dueMonth: due.slice(0, 7), dueDay: Number(due.slice(8, 10)), categoryId: AUTO }],
       transactions: [
@@ -114,17 +111,20 @@ test('Operacje: miesiąc, wyszukiwanie, edycja kategorii i kwoty idzie na OneDri
   await expect(rows).toHaveCount(2)
 })
 
-test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, licznik w menu', async ({ page }) => {
+test('„Do zrobienia”: bez kategorii do Operacji, saldo potwierdzone w wierszu, licznik w menu', async ({ page }) => {
   await connect(page)
   // The count on „Więcej” (6a, T765), the screen its row.
   const more = page.getByTestId('phone-nav-more')
   const nav = page.getByTestId('phone-nav-inbox')
-  // Without a category (the kiosk) and the balance unconfirmed since the opening (more than 30 days).
-  await expect(more).toHaveAttribute('data-badge', '2')
+  // Without a category (the kiosk), the mBank's file (its import is on a computer), the balances of both accounts – the
+  // same number as on Pulpit.
+  await expect(page.getByTestId('bridge-briefing')).toContainText('Do zrobienia (4)')
+  await expect(more).toHaveAttribute('data-badge', '4')
   await more.click()
-  await expect(nav).toHaveAttribute('data-badge', '2')
+  await expect(nav).toHaveAttribute('data-badge', '4')
   await nav.click()
-  await expect(page.getByTestId('inbox-item')).toHaveCount(2)
+  const todo = page.locator('[data-testid="inbox-item"][data-group="todo"]')
+  await expect(todo).toHaveCount(4)
   await page.locator('[data-testid="inbox-item"][data-kind="uncategorized"]').getByTestId('inbox-open').click()
   await expect(page.getByTestId('page-operations')).toBeVisible()
   await expect(page.getByTestId('operation-row')).toHaveCount(1)
@@ -133,7 +133,7 @@ test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, liczni
   // The bank's balance: a difference asks first; the balance of the operations confirms at once.
   await more.click()
   await nav.click()
-  const balance = page.locator('[data-testid="inbox-item"][data-kind="balances"]')
+  const balance = page.locator('[data-testid="inbox-item"][data-kind="balances"]').filter({ hasText: 'mBank' })
   await balance.getByTestId('inbox-balance-other').click()
   await balance.getByTestId('inbox-balance-amount').fill('23 900')
   await balance.getByTestId('inbox-balance-confirm').click()
@@ -142,8 +142,9 @@ test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, liczni
   await balance.getByTestId('inbox-balance-amount').fill('23 939,50')
   await expect(balance.getByTestId('confirm-ask')).toHaveCount(0)
   await balance.getByTestId('inbox-balance-confirm').click()
-  await expect(page.locator('[data-testid="inbox-item"][data-kind="balances"]')).toHaveCount(0)
-  await expect(more).toHaveAttribute('data-badge', '1')
+  await expect(balance).toHaveCount(0)
+  await expect(todo).toHaveCount(3)
+  await expect(more).toHaveAttribute('data-badge', '3')
   await expect.poll(() => driveRecords('balances').filter((b) => b.kind === 'confirmation').map((b) => b.amount), { timeout: 20_000 }).toEqual([zl(23939.5)])
   // Sunday's summary with balances to check (1.29.0, D167): Pulpit – where their lines are from the 7th day.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fi:notice-tap', { detail: 'balances' })))
@@ -153,7 +154,7 @@ test('Meldunki: bez kategorii do Operacji, saldo potwierdzone w meldunku, liczni
 test('Plan miesiąca i Radar – miesiące do przejrzenia, płatność kontenera na osi', async ({ page }) => {
   await connect(page)
   // The briefing's reminder of the import from mBank: the import stays on a computer (no duplicates here to merge).
-  await page.locator('[data-testid="briefing-item"][data-kind="import"]').first().click()
+  await page.locator('[data-testid="briefing-item"][data-kind="import"]').first().getByTestId('briefing-open').click()
   await expect(page.getByTestId('phone-not-here')).toHaveAttribute('data-page', 'import')
   await expect(page.getByTestId('phone-not-here')).toContainText('jest tylko na komputerze.')
   await page.getByTestId('phone-nav-month').click()

@@ -139,7 +139,7 @@ export function matterButtons(m: Matter): MatterButtons {
       if (!key) return { shown: [open('Pokaż i scal')], more: [] }
       const different: MatterButton = { id: 'dismiss', label: 'Dwie różne', hint: 'Obie operacje zostają, ta para nie będzie zgłaszana', writes: true, run: () => dismissDuplicate(key) }
       if (m.check) return { shown: [open('Sprawdź'), different], more: [] }
-      return { shown: [{ id: 'merge', label: 'Ta sama, scal', hint: 'Zostaje jedna operacja, z danymi z obu', main: true, writes: true, run: () => mergeDuplicateGroup(key) }, different], more: [open('Pokaż na ekranie Import')] }
+      return { shown: [{ id: 'merge', label: 'Ta sama, scal', hint: 'Zostaje jedna operacja, z danymi z obu', main: true, writes: true, run: () => mergeDuplicateGroup(key) }, different], more: [open('Wszystkie możliwe duplikaty')] }
     }
     case 'returned':
       return {

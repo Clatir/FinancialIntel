@@ -427,7 +427,7 @@ describe('korekty, plan, raty, duplikaty, zwroty', () => {
     useDuplicatesKnown.setState({ groups, dir: data.useData.getState().status!.dataDir })
     const m = row('duplicates')
     expect([m.name, m.detail, m.also]).toEqual(['Możliwy duplikat: Lidl', '18.12, wpis ręczny', ['LIDL WARSZAWA 156,70 zł, 18.12, z banku']])
-    expect(labels(m)).toEqual([['Ta sama, scal', 'Dwie różne'], ['Pokaż na ekranie Import']])
+    expect(labels(m)).toEqual([['Ta sama, scal', 'Dwie różne'], ['Wszystkie możliwe duplikaty']])
     click(m, 'Dwie różne')
     expect(list().rows).toEqual([])
     undo()

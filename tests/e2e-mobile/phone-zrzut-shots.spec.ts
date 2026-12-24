@@ -19,7 +19,7 @@ let srv: PhoneServer
 
 test.beforeEach(async ({ page }) => {
   srv = await startPhoneServer()
-  // A running budget (its reports – Powiadomienia – are on): the note after the write points there.
+  // A running budget („Do zrobienia” is on): the note after the write points there.
   seedDrive(srv.drive, FOLDER, { settings: (s) => ({ ...s, shipName: 'Dom', budget: { ...s.budget, start: '2026-11-01' } }) })
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg

@@ -37,7 +37,7 @@ async function open(page: Page): Promise<void> {
 
 const shot = (page: Page, name: string) => page.screenshot({ animations: 'disabled', path: join(DIR, name) })
 
-test('Dokowanie: Mostek z panelem, arkusz z podziałem, Portfel XTB, Meldunki, Telefon → folder ICTTJ', async ({ page }) => {
+test('Dokowanie: Pulpit z panelem, arkusz z podziałem, Portfel XTB, „Do zrobienia”, Telefon → folder ICTTJ', async ({ page }) => {
   seedBudget(srv.drive, { forecast: true })
   seedIctjDock(srv.drive)
   await open(page)
@@ -66,7 +66,7 @@ test('Dokowanie: Mostek z panelem, arkusz z podziałem, Portfel XTB, Meldunki, T
   await page.getByTestId('phone-nav-more').click()
 
   await page.getByTestId('phone-nav-inbox').click()
-  await expect(page.getByTestId('inbox-dock')).toBeVisible()
+  await expect(page.locator('[data-testid="inbox-item"][data-kind="dock"]').first()).toBeVisible()
   await shot(page, '4-meldunki-dokowanie.png')
 
   await page.getByTestId('phone-nav-more').click()
