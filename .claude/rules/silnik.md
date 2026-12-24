@@ -166,7 +166,8 @@ paths:
 
 ## Mapa `calc/`
 `fleet.ts` (warstwy, dokowanie, pensja, koperty, przydział, odkładki, zasięg, klasa), `plan.ts` / `start.ts` (plan
-miesiąca, debriefing, łupy, kreator), `briefing.ts` (odprawa, Daily Bias), `dock.ts` (dostawy z ICTTJ), `goals.ts`
+miesiąca, debriefing, łupy, kreator), `lootAgain.ts` (nadwyżka „jak ostatnio” – udziały ostatniej decyzji), `cover.ts`
+(skąd pokryć kopertę), `briefing.ts` (odprawa, Daily Bias), `dock.ts` (dostawy z ICTTJ), `goals.ts`
 (cele, ETA, tempo), `loans.ts` (pożyczki), `payoff.ts` (plan spłaty pożyczek), `household.ts` (rozliczenia
 z domownikami), `repayments.ts` (zwroty przypisane do zakupów), `share.ts` (wspólne finansowanie), `income.ts`
 (przychody), `history.ts` (zakres historii do średnich), `balances.ts` (salda otwarcia, potwierdzenia), `operations.ts`

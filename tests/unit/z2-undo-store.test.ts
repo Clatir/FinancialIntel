@@ -184,6 +184,80 @@ describe('UX-7: „Koperty ze średnich” z „Cofnij” – limity sprzed prop
   })
 })
 
+// 1.29.0 (D167, k4): „przyjmij …” beside the salary wrote it without a word – now a toast with „Cofnij”, as the envelopes'.
+describe('„przyjmij …” – pensja ze średnich kosztów z komunikatem i „Cofnij”', () => {
+  const NEXT = addMonths(NOW.month, 1)
+  const TEXT = nb('Pensja na grudzień: 3 100,00 zł zamiast 5 600,00 zł.')
+
+  it('miesiąc na wcześniejszym planie: komunikat mówi miesiąc i kwotę sprzed, „Cofnij” usuwa założony przy okazji plan', async () => {
+    open([plan(EARLIER, { salary: zl(5600), envelopes: { [FOOD]: zl(500) } })])
+    expect(month.setProposedSalary(NEXT, zl(3100))).toBe(true)
+    expect(own(NEXT)).toMatchObject({ salary: zl(3100), envelopes: { [FOOD]: zl(500) } })
+    expect(toastOf(TEXT)?.action?.label).toBe('Cofnij')
+    await data.writeNow('months', monthPlanId(NEXT))
+    undo(TEXT)
+    expect(own(NEXT)).toBeUndefined()
+    await vi.waitFor(() => expect(api.deleteRecord).toHaveBeenCalledWith('months', monthPlanId(NEXT)))
+  })
+
+  it('własny plan miesiąca: wraca tylko pensja, koperty zmienione od tego czasu zostają', () => {
+    open([plan(EARLIER), plan(NOW.month, { salary: zl(5600), envelopes: { [FOOD]: zl(300) } })])
+    month.setProposedSalary(NOW.month, zl(3100))
+    month.setEnvelope(NOW.month, FOOD, zl(900))
+    undo(nb('Pensja na listopad: 3 100,00 zł zamiast 5 600,00 zł.'))
+    expect(own(NOW.month)).toMatchObject({ salary: zl(5600), envelopes: { [FOOD]: zl(900) } })
+  })
+
+  it('założony plan z kopertą zmienioną od tego czasu – zostaje, z pensją sprzed propozycji', () => {
+    open([plan(EARLIER, { salary: zl(5600), envelopes: { [FOOD]: zl(500) } })])
+    month.setProposedSalary(NEXT, zl(3100))
+    month.setEnvelope(NEXT, FUN, zl(100))
+    undo(TEXT)
+    expect(own(NEXT)).toMatchObject({ salary: zl(5600), envelopes: { [FOOD]: zl(500), [FUN]: zl(100) } })
+    expect(api.deleteRecord).not.toHaveBeenCalled()
+  })
+
+  it('pensja zmieniona ręcznie po propozycji zostaje – ze słowem', () => {
+    open([plan(EARLIER), plan(NOW.month, { salary: zl(5600) })])
+    month.setProposedSalary(NOW.month, zl(3100))
+    month.setSalary(NOW.month, zl(4200))
+    undo(nb('Pensja na listopad: 3 100,00 zł zamiast 5 600,00 zł.'))
+    expect(own(NOW.month)!.salary).toBe(zl(4200))
+    expect(toasts().at(-1)!.text).toBe('Nic nie cofnięto – zmieniło się od tego czasu i zostaje, jak jest.')
+  })
+
+  it('założony plan usunięty w tym czasie (drugi komputer) – „Cofnij” nie zakłada go od nowa', async () => {
+    open([plan(EARLIER, { salary: zl(5600) })])
+    month.setProposedSalary(NEXT, zl(3100))
+    await data.writeNow('months', monthPlanId(NEXT))
+    data.applyChange({ upserts: [], removals: [{ collection: 'months', id: monthPlanId(NEXT) }], fi: null, problems: [], conflicts: [], status: data.useData.getState().status!, origin: 'external' })
+    undo(TEXT)
+    expect(own(NEXT)).toBeUndefined()
+    expect(data.hasUnsaved()).toBe(false)
+  })
+
+  it('miniony miesiąc: „Cofnij” usuwa też kopię planu następnego miesiąca z tej samej zmiany (B11)', async () => {
+    open([plan(EARLIER, { salary: zl(5600) })])
+    month.setProposedSalary(BEFORE, zl(3100))
+    expect(own(NOW.month)!.salary).toBe(zl(5600))
+    await data.writeNow('months', monthPlanId(BEFORE))
+    await data.writeNow('months', monthPlanId(NOW.month))
+    undo(nb('Pensja na październik: 3 100,00 zł zamiast 5 600,00 zł.'))
+    expect(own(BEFORE)).toBeUndefined()
+    await vi.waitFor(() => expect(own(NOW.month)).toBeUndefined())
+  })
+
+  it('bez pensji przedtem – bez „zamiast”; „Cofnij” zostawia miesiąc bez planu; tylko do odczytu – nic', () => {
+    open([])
+    expect(month.setProposedSalary(NOW.month, zl(3100))).toBe(true)
+    undo(nb('Pensja na listopad: 3 100,00 zł.'))
+    expect(own(NOW.month)).toBeUndefined()
+    open([plan(EARLIER)], { readOnly: true })
+    expect(month.setProposedSalary(NOW.month, zl(3100))).toBe(false)
+    expect(toastOf('Pensja')).toBeUndefined()
+  })
+})
+
 // U1 (1.21.1, T550): in a month gone by `editPlan` gives the next month its own copy of the plan in force (B11) – „Cofnij”
 // takes that copy back too, while it is just that and its going changes nothing of the next month; a deletion refused by
 // the folder is said, and the limits from before set back in the plan that stays.
