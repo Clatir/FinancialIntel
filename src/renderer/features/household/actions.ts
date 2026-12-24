@@ -5,13 +5,16 @@
 import { useEffect } from 'react'
 import { addDays, warsawNow } from '@shared/calc/dates'
 import { householdOf, openingIdsOf, rebaseOpenings } from '@shared/calc/fleet'
-import { linkRepayments, repayingAdvancesOf, withNamed, type CoverFields } from '@shared/calc/repayments'
+import { cashDebtOf, linkRepayments, repayingAdvancesOf, withNamed, type CoverFields } from '@shared/calc/repayments'
+import { restToChoose } from '@shared/calc/quick'
 import { balanceOf, bankNameHolder, CASH_REPAY_TITLE, memberName, sameBankName, skippedDebtsOf, skippedKey } from '@shared/calc/household'
-import { CASH_ACCOUNT_ID, inflowOf, MAX_BANK_NAMES, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type MemberInflow, type MemberOpening, type Transaction } from '@shared/schema'
+import { CASH_ACCOUNT_ID, cashAccountOf, inflowOf, MAX_BANK_NAMES, SCHEMA_VERSION, transactionSchema, type HouseholdMember, type MemberInflow, type MemberOpening, type Transaction } from '@shared/schema'
 import { formatPln } from '@shared/format'
 import { newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
-import { addRecord, canWrite, deleteRecords, replaceRecords, updateRecord, updateSettings, useData, writesInBackground } from '../../store/data'
+import { plnText } from '../../components/fields'
+import { addRecord, canWrite, deleteOrSay, replaceRecords, updateRecord, updateSettings, useData, writesInBackground } from '../../store/data'
+import { asLeft, leftNow } from '../../store/undo'
 import { fleetInputNow } from '../../store/fleet'
 import { timed } from '../../lib/timing'
 import { countLabel, plDate } from '../../lib/format'
@@ -37,6 +40,27 @@ export function sureCoversOf(t: Transaction): CoverFields | null {
   if (!input) return null
   const transactions = [...input.transactions.filter((x) => x.id !== t.id), t]
   return linkRepayments({ ...input, transactions }, new Set([t.id]), warsawNow().date).get(t.id) ?? null
+}
+
+const NO_COVERS = { covers: [], coversOpening: undefined, coversOpeningMembers: undefined }
+/** Does `a` name every purchase `b` does (the opening balance's debt too)? */
+const namesAllOf = (a: CoverFields, b: CoverFields): boolean => b.covers.every((id) => a.covers.includes(id)) && (!b.coversOpening || !!a.coversOpening)
+
+/**
+ * A member's repayment with its amount typed in the editor (`before` → `next`): it names the purchases it surely pays back,
+ * as the import and the quick entry do (D91 b). Named already: only when they are the ones the amount before named by
+ * itself, or the new match takes them all in – others were chosen by hand and stay. A split transfer, an explicit income
+ * or advance – as it is.
+ */
+export function repaymentWithAmount(before: Transaction, next: Transaction): Transaction {
+  if (next.kind !== 'income' || !next.memberId || next.splits.length || (next.inflowKind ?? 'repay') !== 'repay' || before.amount === next.amount) return next
+  const sure = sureCoversOf({ ...next, ...NO_COVERS })
+  if (!sure) return next
+  const byItself = () => {
+    const own = sureCoversOf({ ...before, ...NO_COVERS })
+    return !!own && namesAllOf(own, before) && namesAllOf(before, own)
+  }
+  return namesAllOf(sure, before) || byItself() ? { ...next, ...NO_COVERS, ...sure } : next
 }
 
 /**
@@ -131,7 +155,6 @@ export function repayInCash(purchase: Pick<Transaction, 'id' | 'date' | 'counter
   if (amount <= 0 || !canWrite()) return null
   const fi = useData.getState().fi
   if (!fi) return null
-  const who = memberName(memberId, fi.settings.household.members)
   const cashAcc = fi.settings.accounts.find((a) => a.kind === 'cash' && !a.archived) ?? fi.settings.accounts.find((a) => a.id === CASH_ACCOUNT_ID)
   const accountId = cashAcc?.id ?? CASH_ACCOUNT_ID
   if (cashAcc?.archived) {
@@ -140,9 +163,14 @@ export function repayInCash(purchase: Pick<Transaction, 'id' | 'date' | 'counter
       settings: { ...f.settings, accounts: f.settings.accounts.map((a) => (a.id === cashAcc.id ? { ...a, archived: false } : a)) }
     }))
   }
+  return addCashRepayment(cashRepayment(memberId, accountId, amount, purchase.counterparty || 'zakup', { covers: [purchase.id] }))
+}
+
+/** A member's money handed over now, as an inflow on the cash account; `what` – the end of its title. */
+function cashRepayment(memberId: string, accountId: string, amount: number, what: string, over: Partial<Transaction>): Transaction {
   const now = new Date().toISOString()
   const { date, time } = warsawNow()
-  const record = transactionSchema.parse({
+  return transactionSchema.parse({
     schemaVersion: SCHEMA_VERSION,
     id: newId(),
     createdAt: now,
@@ -153,22 +181,82 @@ export function repayInCash(purchase: Pick<Transaction, 'id' | 'date' | 'counter
     kind: 'income',
     amount,
     memberId,
-    counterparty: who,
-    title: `${CASH_REPAY_TITLE}${purchase.counterparty || 'zakup'}`,
-    covers: [purchase.id]
+    counterparty: memberName(memberId, membersNow()),
+    title: `${CASH_REPAY_TITLE}${what}`,
+    ...over
   })
+}
+
+/** Written, said (with what of it is not a purchase's), with „Cofnij” – only while still as it wrote it; its id, null – a read-only folder. */
+function addCashRepayment(record: Transaction): string | null {
   if (!addRecord('transactions', record)) return null
-  toast(`Oddane gotówką (${who}): ${formatPln(amount)} zł.`, 'success', 6000, {
+  const left = leftNow('transactions', record.id)
+  toast(`Oddane gotówką (${record.counterparty}): ${plnText(record.amount)} zł${restOfRepayment(record)}.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => {
-      // Deleted only while as it wrote it (an edit since stays – review 3 of N4).
-      const now = useData.getState().records.transactions[record.id]?.record
-      if (!now) return
-      if (!sameContentAs(now, record)) return undoKept(0, 1)
-      void deleteRecords('transactions', [record.id])
+      if (!leftNow('transactions', record.id)) return
+      if (!asLeft('transactions', record.id, left)) return undoKept(0, 1)
+      if (canWrite()) void deleteOrSay('transactions', record.id)
     }
   })
   return record.id
+}
+
+/** What of a repayment just written pays no purchase, for its message; '' – all of it does. */
+function restOfRepayment(t: Transaction): string {
+  const input = fleetInputNow()
+  const f = input ? householdOf(input, warsawNow().date).byTx.get(t.id)?.find((x) => x.memberId === t.memberId) : undefined
+  if (!f) return ''
+  // Held for a purchase it names (a later one of today) – that purchase's, no free advance.
+  const free = f.advance - Math.max(0, f.paidFor.reduce((a, r) => a + r.amount, 0) - f.repaid)
+  const parts = [
+    f.unassigned > 0 ? `zwrot do przypisania: ${plnText(f.unassigned)} zł` : '',
+    free > 0 ? `w tym zaliczka ${plnText(free)} zł` : '',
+    f.income > 0 ? `w tym przychód ${plnText(f.income)} zł` : ''
+  ].filter(Boolean)
+  return parts.length ? ` – ${parts.join(', ')}` : ''
+}
+
+/** The debt a member may give back in cash at once (`cashDebtOf`), as the ledger has it now, and the account it comes on. */
+function cashDebtNow(memberId: string): { accountId: string; debt: ReturnType<typeof cashDebtOf> } | null {
+  const input = canWrite() ? fleetInputNow() : null
+  const fi = useData.getState().fi
+  const cash = fi && cashAccountOf(fi.settings.accounts)
+  if (!input || !cash) return null
+  return { accountId: cash.id, debt: cashDebtOf(householdOf(input, warsawNow().date), memberId, fi.settings.import.notDuplicates) }
+}
+
+/** The fields of money a member gives back by hand – as the editor sets them when they are chosen (`repaymentDraft`). */
+const repaying = (memberId: string): Partial<Transaction> => ({ inflowKind: 'repay', advance: inflowOf(membersNow().find((m) => m.id === memberId)) === 'advance' })
+
+/**
+ * „Oddał(a) 480,00 zł gotówką” (A5): the member's whole debt given back by hand – one inflow on the cash account naming
+ * every purchase open now, with „Cofnij”. `shown` – the amount on the button: another one by now – nothing written, said.
+ */
+export function repayDebtInCash(memberId: string, shown: number): string | null {
+  const now = cashDebtNow(memberId)
+  if (!now) return null
+  if (now.debt?.amount !== shown) {
+    toast(`${memberName(memberId, membersNow())}: rozliczenie zmieniło się przed chwilą – nic nie zapisano. Sprawdź kwotę przy osobie.`, 'info', 7000)
+    return null
+  }
+  const who = memberName(memberId, membersNow())
+  return addCashRepayment(cashRepayment(memberId, now.accountId, shown, who, { ...repaying(memberId), ...now.debt.covers }))
+}
+
+/**
+ * „Inna kwota…” (A5): the amount given back by hand – at least the whole debt pays all of it, another one the purchases it
+ * surely pays back (D91 b), else it waits to be assigned. `ask` – money beyond the debt of a member „pytaj” (D80 b): the
+ * operation's editor asks whether it is an advance or income.
+ */
+export function repayPartInCash(memberId: string, amount: number): { id: string; ask: boolean } | null {
+  const now = amount > 0 ? cashDebtNow(memberId) : null
+  if (!now) return null
+  const member = membersNow().find((m) => m.id === memberId)
+  const record = cashRepayment(memberId, now.accountId, amount, memberName(memberId, membersNow()), repaying(memberId))
+  const covers = now.debt && amount >= now.debt.amount ? now.debt.covers : sureCoversOf(record)
+  const id = addCashRepayment({ ...record, ...covers })
+  return id ? { id, ask: !!now.debt && restToChoose(amount, { owed: now.debt.amount, inflow: inflowOf(member) }, false) > 0 } : null
 }
 
 /** A name of the bank („KOWALSKA ANNA MARIA”) as a member's first name: its first word, capitalized („Kowalska”). */

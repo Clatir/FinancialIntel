@@ -35,7 +35,7 @@ import { useCategories } from './pickers'
 import { FinancedNote, FinancerSelect, MemberIncome } from '../household/MemberPickers'
 import { PurchaseRepaid, RepaymentPicker } from '../household/Repayments'
 import { ShareEditor } from '../household/ShareEditor'
-import { useMembers } from '../household/actions'
+import { repaymentWithAmount, useMembers } from '../household/actions'
 import { AnomalyNote, AwaitReturnBox } from '../sensors/EditorBoxes'
 import { TitleRuleAction } from './TitleRuleAction'
 import { ForeignField } from './ForeignField'
@@ -315,7 +315,8 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
               className={cx('w-[140px]', t.amount > 0 && 'text-up')}
               value={abs}
               // The lines follow the sign chosen before the total was typed; a shared purchase's are made again (D83).
-              onChange={(v) => update((r) => withAmount(r, sign * (v ?? 0)))}
+              // A member's repayment names what it surely pays back once its amount is known (D91 b).
+              onChange={(v) => update((r) => repaymentWithAmount(r, withAmount(r, sign * (v ?? 0))))}
               autoFocus={isDraft}
               aria-label="Kwota"
               data-testid="operation-amount"

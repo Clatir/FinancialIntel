@@ -1,10 +1,10 @@
 // Z13 (1.21.0, UX-82, D106 pkt 11): „Rozliczenia z domownikami” in Radar – one place per member: the balance, the open
 // purchases (their part, what is left), the money to assign (D91) with „Przypisz zwrot”, „Pokaż w Operacjach”, „Oddał(a)
-// gotówką…” (a draft of their inflow in the editor – written on its first change); links from Mostek and Meldunki.
+// 65,00 zł gotówką” (one click – 1.29.0, A5); links from Mostek and Meldunki.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { CASH_ACCOUNT_ID, MBANK_ACCOUNT_ID } from '../../src/shared/schema/budget'
 import { launch } from './app'
@@ -22,14 +22,7 @@ const pl = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
 
 type Op = { id: string; kind: string; amount: number; memberId: string | null; accountId: string; title: string; covers: string[] }
 
-async function typeAmount(page: Page, text: string): Promise<void> {
-  const field = page.getByTestId('operation-amount')
-  await field.click()
-  await field.fill(text)
-  await field.press('Enter')
-}
-
-test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz zwrot”, „Pokaż w Operacjach”, „Oddał(a) gotówką…”, przejścia z Mostka i Meldunków', async () => {
+test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz zwrot”, „Pokaż w Operacjach”, „Oddał(a) … gotówką”, przejścia z Mostka i Meldunków', async () => {
   const { date: today, month } = warsawNow()
   const start = `${addMonths(month, -1)}-01`
   const day = (n: number) => addDays(today, -n)
@@ -72,6 +65,9 @@ test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz 
     await expect(purchases.nth(0).getByTestId('radar-member-left')).toHaveText('50,00 zł')
     await expect(purchases.nth(1).getByTestId('radar-member-left')).toHaveText('40,00 zł')
     await expect(ola.getByTestId('radar-member-unassigned')).toContainText(`zwrot do przypisania: 25,00 zł z ${pl(day(1))}`)
+    // Money of hers waits: cash given back by hand goes through the editor (A5).
+    await expect(ola.getByTestId('radar-member-repay')).toHaveText('Oddał(a) gotówką…')
+    await expect(ola.getByTestId('radar-member-cash')).toHaveCount(0)
 
     // „Przypisz zwrot”: the waiting repayment's editor – it pays Apteka.
     await ola.getByTestId('radar-member-assign').click()
@@ -101,25 +97,15 @@ test('UX-82: rozliczenia z domownikiem w Radarze – saldo, zakupy, „Przypisz 
     await expect(page.getByTestId('page-radar')).toBeVisible()
     await expect(ola).toHaveClass(/focus-mark/)
 
-    // „Oddał(a) gotówką…”: a new inflow of hers in the editor – on the cash, nothing written until the amount is typed.
-    await ola.getByTestId('radar-member-repay').click()
-    await expect(page.getByTestId('page-operations')).toBeVisible()
-    await expect(page.getByTestId('operation-editor-title')).toHaveText('Nowa operacja')
-    await expect(page.getByTestId('operation-payer')).toHaveValue(OLA)
-    await expect(page.getByTestId('operation-account')).toHaveValue(CASH_ACCOUNT_ID)
-    expect(await operations()).toHaveLength(4)
-    await typeAmount(page, '65')
+    // „Oddał(a) 65,00 zł gotówką” (A5): one click – an inflow of hers on the cash that pays both purchases back.
+    await expect(ola.getByTestId('radar-member-cash')).toHaveText('Oddał(a) 65,00 zł gotówką')
+    await ola.getByTestId('radar-member-cash').click()
     await expect
-      .poll(async () => (await operations()).filter((t) => t.kind === 'income' && t.accountId === CASH_ACCOUNT_ID).map((t) => [t.amount, t.memberId, t.title]))
-      .toEqual([[zl(65), OLA, 'Zwrot gotówką: Ola']])
-    // All she owes – the editor's sure match (D91 b): both purchases.
-    await page.getByTestId('repayment-offer').filter({ hasText: 'Pasuje' }).click()
-    await expect
-      .poll(async () => (await operations()).find((t) => t.kind === 'income' && t.accountId === CASH_ACCOUNT_ID)?.covers.slice().sort())
-      .toEqual([BIEDRONKA, APTEKA].sort())
+      .poll(async () => (await operations()).filter((t) => t.kind === 'income' && t.accountId === CASH_ACCOUNT_ID).map((t) => [t.amount, t.memberId, t.title, t.covers.slice().sort()]))
+      .toEqual([[zl(65), OLA, 'Zwrot gotówką: Ola', [BIEDRONKA, APTEKA].sort()]])
 
     // Settled: nobody left in the panel.
-    await page.keyboard.press('Control+7')
+    await expect(page.getByTestId('page-radar')).toBeVisible()
     await expect(panel.getByTestId('radar-member')).toHaveCount(0)
     await expect(panel).toContainText('Wszyscy rozliczeni')
     expect(errors).toEqual([])

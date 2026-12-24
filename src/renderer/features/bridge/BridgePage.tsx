@@ -33,6 +33,7 @@ import { topUpHull, usePlans } from '../month/actions'
 import { startWizard } from '../wizard/state'
 import { DockPanel } from '../dock/DockPanel'
 import { accountOfLine, BalanceCheck } from '../balances/BalanceCheck'
+import { CashRepay } from '../household/CashRepay'
 import { CashStartOffer } from './CashStartOffer'
 import { openDocking, useDeliveries } from '../dock/state'
 import { useCargoDays, useCargoPlanned, useCargoStatuses, useCargoWatch } from '../cargo/status'
@@ -1032,6 +1033,12 @@ function Receivables({ fleet }: { fleet: FleetState }) {
                 </span>
               )}
             </span>
+            {/* Given back by hand (A5): with a debt only – an advance alone waits for purchases. */}
+            {m.owed > 0 && (
+              <div className="basis-full py-1.5 empty:hidden">
+                <CashRepay memberId={m.memberId} testId="bridge-member" />
+              </div>
+            )}
           </div>
         ))}
         <div className="flex items-baseline gap-2 border-t border-line/60 pt-1">
