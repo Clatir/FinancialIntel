@@ -243,6 +243,32 @@ describe('zmiana czekająca na „Zmień mimo to” i odpowiedzi kreatora (AP-8)
     expect(guard.guardsWaiting()).toBe(0)
   })
 
+  it('pytanie o usunięcie i pytanie o zmianę tej samej operacji nie zastępują się: usunięcie stoi pierwsze, potwierdzone zabiera zmianę', () => {
+    load()
+    const [change, remove] = [vi.fn(), vi.fn()]
+    const asks = () => guard.useGuard.getState().asks.map((a) => !!a.deletes)
+    const ask = (id: string, deletes: boolean) => guard.askGuard({ id, changes: [], bankAmount: null, run: deletes ? remove : change, ...(deletes ? { deletes } : {}) })
+    const answer = (yes: boolean) => guard.answerGuard(guard.useGuard.getState().asks[0]!.seq, yes)
+    // The bin with an amount half typed (the phone): the question under the finger stays the one that was read.
+    ask(ID, true)
+    ask(ID, false)
+    expect(asks()).toEqual([true, false])
+    answer(true)
+    expect(asks()).toEqual([])
+    expect([remove.mock.calls.length, change.mock.calls.length]).toEqual([1, 0])
+    // The change first: the bin pressed after it is what is asked; not deleted – the change still waits.
+    ask(ID, false)
+    ask(ID, true)
+    expect(asks()).toEqual([true, false])
+    answer(false)
+    expect(asks()).toEqual([false])
+    // Its newest typing is what was meant; another operation's question waits its turn.
+    ask('01KTESTTXN0000000000000009', true)
+    ask(ID, false)
+    expect(guard.useGuard.getState().asks.map((a) => a.id)).toEqual(['01KTESTTXN0000000000000009', ID])
+    guard.clearGuards()
+  })
+
   it('kreator: powrót banerem albo paletą zachowuje odpowiedzi; po restarcie wraca z nimi; przerwany – szkic znika (AF-11)', () => {
     load()
     wizard.startWizard()

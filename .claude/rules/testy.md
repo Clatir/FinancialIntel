@@ -48,6 +48,9 @@ paths:
   to czasem tylko 28–30 dni temu (dług domownika na liście dopiero po 30 dniach – `z13-settlements.spec.ts`). Przy progach dni licz datę od progu.
   W dniach 1–7 karta „Nowy miesiąc” zabiera z „Do zrobienia” nadwyżkę i pewny wpływ z XTB: test wiersza listy z taką
   parą ustawia `settings.budget.monthApproved` na bieżący miesiąc, test karty – zegar (`k12-fixture.ts`).
+  W tych dniach też: `addDays(today, -3)` jest w zeszłym miesiącu, a korekta salda pyta o wyjaśnienie tylko w swoim (T57);
+  opłata z dniem np. 10. przed tym dniem przyjmuje płatność jako spóźnioną za zeszły miesiąc („Zapłacone dziś” jest).
+  Próba na innym dniu przesuwa zegar testu, main i okna razem – samo okno daje fałszywe porażki (`conflicts-d167`).
 - **Pułapka (od 1.29.0):** w ciszy nocnej (23:00–05:00) nowy wpis ma pustą godzinę i zapisuje się bez pytania – test,
   który liczy na godzinę „teraz”, ustawia zegar okna (`page.clock`); notatki (`quick-log-note`) i potwierdzenia
   (`quick-night-ok`) wymaga tylko godzina nocna wpisana ręcznie.

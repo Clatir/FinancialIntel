@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
-import { records } from './files'
+import { json, records } from './files'
 import { openBulkMore, pickCategory, ROW_DATE } from './forms'
 import { seedFolder, zl } from './seed'
 
@@ -352,6 +352,67 @@ test('„Do uzupełnienia”: kwoty ukryte Ctrl+$ zostają ukryte, wybór dział
     await page.getByTestId('operation-row-hint').first().click()
     await expect.poll(() => categoryOf(dir, 11)).toBe(GROCERIES)
     await expect(page.getByTestId('operation-amount-cell')).toContainText('•••')
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('dwuklik kategorii nie rozdaje jej innym operacjom sklepu ani nie zapamiętuje reguły – w wierszu i w szczegółach', async () => {
+  const bank = { format: 'mbank', key: 'mbank:e2e00000000000c1:0', description: 'SKLEP ALFA', counterparty: 'SKLEP ALFA', operation: '', category: '', pending: false, importedAt: `${before}-20T09:00:00.000Z`, source: 'lista' }
+  const dataDir = budget([...history(), spent('Sklep Alfa', 11), spent('Sklep Alfa', 12), spent('Sklep Alfa', 13, { bank })])
+  const { app, page, dataDir: dir, errors } = await launch({ dataDir })
+  const rules = async () => ((await json(join(dir, 'fi.json'))).settings.import.rules as unknown[]).length
+  /** What stands at the point: the nearest element with a test id. */
+  const under = (x: number, y: number) => page.evaluate<string>(`document.elementFromPoint(${x}, ${y})?.closest('[data-testid]')?.dataset.testid ?? ''`)
+  try {
+    await size(app, page, 1440, 900)
+    await openList(page)
+    const was = await rules()
+    await page.getByTestId('operations-show-complete').click()
+    const alfa = row(page, 'Sklep Alfa').filter({ hasText: '−11,00' })
+    // Where „Ustaw też w 2 innych” comes once the row is settled – under one of its buttons.
+    await alfa.getByTestId('operation-row-hint').first().click()
+    const offer = await box(alfa.getByTestId('operation-row-same-shop'))
+    await alfa.getByTestId('operation-row-undo').click()
+    await expect(alfa.getByTestId('operation-row-hint')).toHaveCount(3)
+    const y = offer.y + offer.height / 2
+    let x = offer.x + 4
+    while (x < offer.x + offer.width && (await under(x, y)) !== 'operation-row-hint') x += 6
+    expect(await under(x, y)).toBe('operation-row-hint')
+    await page.waitForTimeout(1000)
+    await page.mouse.dblclick(x, y)
+    await expect(alfa.getByTestId('operation-row-same-shop')).toContainText('Ustaw też w 2 innych')
+    await page.waitForTimeout(500)
+    expect(await categoryOf(dir, 11)).not.toBeNull()
+    expect([await categoryOf(dir, 12), await categoryOf(dir, 13)]).toEqual([null, null])
+    // A click of its own does it.
+    await alfa.getByTestId('operation-row-undo').click()
+
+    // The editor: the list of the categories lies over the actions under the field.
+    await page.getByTestId('operations-show-all').click()
+    await row(page, 'Sklep Alfa').filter({ hasText: '−13,00' }).click({ position: ROW_DATE })
+    for (const id of ['operation-same-shop', 'operation-remember']) {
+      await pickCategory(page, 'operation-category', FUEL)
+      const at = await box(page.getByTestId(id))
+      const [cx, cy] = [at.x + 20, at.y + at.height / 2]
+      await pickCategory(page, 'operation-category', '')
+      await page.waitForTimeout(1000)
+      await page.getByTestId('operation-category').click()
+      const list = page.getByTestId('operation-category-list')
+      await expect(list).toBeVisible()
+      await list.evaluate((el) => (el.scrollTop = 200))
+      expect(await under(cx, cy)).toBe('operation-category-option')
+      await page.mouse.dblclick(cx, cy)
+      await expect(list).toHaveCount(0)
+      await expect(page.getByTestId(id)).toBeVisible()
+      await page.waitForTimeout(500)
+      expect([await categoryOf(dir, 11), await categoryOf(dir, 12)], id).toEqual([null, null])
+      expect(await rules(), id).toBe(was)
+    }
+    await page.waitForTimeout(1000)
+    await page.getByTestId('operation-same-shop').click()
+    await expect.poll(async () => [await categoryOf(dir, 11), await categoryOf(dir, 12)].filter(Boolean).length).toBe(2)
     expect(errors).toEqual([])
   } finally {
     await app.close()

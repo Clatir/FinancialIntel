@@ -163,3 +163,63 @@ test('„wcześniej” otwiera zaległe z wcześniejszych miesięcy; kosz usuwa 
   await page.getByTestId('toast').getByRole('button', { name: 'Cofnij', exact: true }).tap()
   await expect(page.getByTestId('operation-row').filter({ hasText: 'Bar Beta' })).toHaveCount(1)
 })
+
+test('dwa dotknięcia kategorii: karta składa się pod palcem, „Ustaw też w innych” się nie wykonuje; w edytorze tak samo', async ({ page }) => {
+  // Two more of the shop beside the one of „11,00”.
+  const { date: today, month } = warsawNow()
+  seedDrive(srv.drive, FOLDER, { settings: (s) => ({ ...s, budget: { ...s.budget, start: `${addMonths(month, -1)}-01` } }), records: { transactions: [42, 43].map((n) => ({ date: today, accountId: MBANK, amount: -zl(n), counterparty: 'Sklep Alfa' })) } })
+  await openOperations(page)
+  await page.getByTestId('operations-show-complete').click()
+  const alfa = card(page, '11,00')
+  // Where the line of the folded card comes: under a button of the open one.
+  await alfa.getByTestId('operation-row-hint').first().tap()
+  const offer = await box(alfa.getByTestId('operation-row-same-shop'))
+  await page.waitForTimeout(LOOKED)
+  await alfa.getByTestId('operation-row-undo').tap()
+  await expect(alfa.getByTestId('operation-row-hint')).toHaveCount(3)
+  const hint = await box(alfa.getByTestId('operation-row-hint').first())
+  const y = Math.max(hint.y, offer.y) + 2
+  expect(y).toBeLessThan(Math.min(hint.y + hint.height, offer.y + offer.height))
+  await page.waitForTimeout(LOOKED)
+  await page.touchscreen.tap(hint.x + 20, y)
+  await page.waitForTimeout(120)
+  await page.touchscreen.tap(hint.x + 20, y)
+  await expect(alfa.getByTestId('operation-row-same-shop')).toContainText('Ustaw też w 2 innych')
+  await page.waitForTimeout(LOOKED)
+  await expect(alfa.getByTestId('operation-row-same-shop')).toContainText('Ustaw też w 2 innych')
+  expect([categoryOf(42), categoryOf(43)]).toEqual([null, null])
+
+  // The editor: a category of the list, then a tap on what came under it.
+  await card(page, '42,00').getByTestId('operation-row').tap()
+  await page.getByTestId('operation-category').tap()
+  await page.getByTestId('operation-category-list').locator(`[data-id="${FUEL}"]`).first().evaluate((el: HTMLElement) => el.click())
+  const same = page.getByTestId('operation-same-shop')
+  await same.tap()
+  await page.waitForTimeout(LOOKED)
+  expect(categoryOf(43)).toBeNull()
+  // Looked at – it does what it says.
+  await same.tap()
+  await expect.poll(() => categoryOf(43), { timeout: 20_000 }).toBe(FUEL)
+})
+
+test('kosz przy niezatwierdzonej kwocie: pytanie „Usunąć operację?” zostaje sobą, po „Usuń mimo to” nic już nie pyta', async ({ page }) => {
+  await openOperations(page)
+  await page.getByTestId('operations-show-earlier').tap()
+  const kiosk = card(page, 'Kiosk Gamma')
+  await kiosk.getByTestId('operation-row').tap()
+  // An amount typed and not left: on iOS the bin takes no focus from it.
+  const amount = page.getByTestId('operation-amount')
+  await amount.tap()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('19')
+  await page.getByTestId('operation-delete').evaluate((el: HTMLElement) => el.click())
+  const guard = page.getByTestId('operation-guard')
+  await expect(guard).toBeVisible()
+  await page.waitForTimeout(LOOKED)
+  await expect(guard).toContainText('Usunąć operację?')
+  await page.getByTestId('operation-guard-confirm').tap()
+  await expect(guard).toHaveCount(0)
+  await expect(page.getByTestId('phone-operation')).toHaveCount(0)
+  const kiosks = () => srv.drive.files(FOLDER).filter((f) => f.startsWith('transactions/') && srv.drive.read(`${FOLDER}/${f}`)!.includes('Kiosk Gamma')).length
+  await expect.poll(kiosks, { timeout: 20_000 }).toBe(0)
+})

@@ -18,7 +18,7 @@ import { cx } from '@renderer/components/ui'
 import { useMembers } from '@renderer/features/household/actions'
 import { categoryChoices, RECENT_CATEGORIES, recentCategoryIds } from '@renderer/features/operations/pick'
 import { useAccounts, useCategories } from '@renderer/features/operations/pickers'
-import { canTakeBack, chooseCategory, rowDetail, rowHints, takeBackCategory, takesHint } from '@renderer/features/operations/queue'
+import { canTakeBack, chooseCategory, QUEUE_CLICKS, rowDetail, rowHints, takeBackCategory, takesHint } from '@renderer/features/operations/queue'
 import { operationRowText } from '@renderer/features/operations/rowText'
 import { SameShopAction } from '@renderer/features/operations/SameShopAction'
 import { selectOperation } from '@renderer/features/operations/state'
@@ -40,7 +40,7 @@ export function PhoneQueue({ rows, filter, scrollRef, listTop, today, view }: { 
   })
   // The operation whose „Inna…” is open.
   const [picking, setPicking] = useState<string | null>(null)
-  const once = useOneClick('operations-queue')
+  const once = useOneClick(QUEUE_CLICKS)
   const picked = picking ? rows.find((t) => t.id === picking && takesHint(t)) : undefined
   return (
     <>

@@ -22,6 +22,7 @@ import { IconClose, IconPlus, IconTrash } from '../../components/icons'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
 import { plDate, plDateTime } from '../../lib/format'
+import { useRowsMoved } from '../../lib/oneClick'
 import { HistoryButton } from '../history/HistoryDialog'
 import { AccountSelect, CategoryField, useAccounts } from './pickers'
 import { CounterpartyField } from './CounterpartyField'
@@ -113,6 +114,8 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
   // The part of a new split that takes the rest (D2) – known while the window is open, no field of the record.
   const [restLine, setRestLine] = useDraft<string | null>(`operation-rest:${id}`, () => null)
   const unusual = useUnusual()
+  // The actions under the category come where its list was: the second click of a choice there is not theirs.
+  const moved = useRowsMoved(`${id}|${entry?.record.categoryId ?? ''}`)
   if (!entry || !orders) return <Empty>Wybierz operację z listy albo dodaj nową (Ctrl+N).</Empty>
   const t = entry.record
   const readOnly = folderReadOnly || entry.readOnly
@@ -278,7 +281,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
         {!isDraft && <HistoryButton kind="transactions" id={t.id} current={t} small />}
         {/* At once, with „Cofnij” in the message (P5); asked only when it changes a confirmed balance. */}
         {!isDraft && !readOnly && (
-          <button type="button" className="btn btn-ghost justify-center px-1.5 hover:text-down" onClick={() => removeOperation(id, operationLabel(t))} title="Usuń operację" aria-label="Usuń operację" data-testid="operation-delete">
+          <button type="button" className="btn btn-ghost justify-center px-1.5 hover:text-down" onClick={() => removeOperation(id, operationLabel)} title="Usuń operację" aria-label="Usuń operację" data-testid="operation-delete">
             <IconTrash size={13} />
           </button>
         )}
@@ -479,6 +482,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                   <button
                     type="button"
                     className="self-start text-[13px] text-accent hover:underline"
+                    onClickCapture={moved}
                     onClick={() => rememberCategory(t, cats.label(t.categoryId))}
                     title="Kolejne importy z banku dadzą temu kontrahentowi tę kategorię – po nazwie, którą pisze bank"
                     data-testid="operation-remember"
@@ -487,11 +491,14 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                     Zapamiętaj: „{bankNameOf(t)}”{t.counterparty && t.counterparty !== bankNameOf(t) ? ` (${t.counterparty})` : ''} → {cats.label(t.categoryId)}
                   </button>
                 )}
-                <SameShopAction id={id} />
+                <span className="contents" onClickCapture={moved}>
+                  <SameShopAction id={id} />
+                </span>
                 {ruleHint && (
                   <button
                     type="button"
                     className="self-start text-left text-[13px] text-accent hover:underline"
+                    onClickCapture={moved}
                     onClick={() => takeHint(ruleHint)}
                     title="Reguła importu „także dla wpisów ręcznych” – kliknij, by przyjąć"
                     data-testid="operation-rule-hint"
@@ -508,6 +515,7 @@ export function OperationEditor({ id, onClose }: { id: string; onClose?: () => v
                   <button
                     type="button"
                     className="self-start text-[13px] text-accent hover:underline"
+                    onClickCapture={moved}
                     onClick={() => {
                       markEntry(id, { category: officer.source })
                       update((r) => (shareOf(r) ? withShare({ ...r, categoryId: officer.categoryId }, r.share!) : { ...r, categoryId: officer.categoryId }))

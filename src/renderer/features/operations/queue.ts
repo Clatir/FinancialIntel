@@ -22,6 +22,9 @@ import { dayLabel } from '../../lib/format'
 /** The list is the queue: the switch „Do uzupełnienia”, the inbox's and the import's view (the mark „bez kategorii”). */
 export const isQueue = (f: OperationsFilter): boolean => f.marks.includes('uncategorized')
 
+/** One guard for the whole list: the second click of a double click never lands on what came under the pointer. */
+export const QUEUE_CLICKS = 'operations-queue'
+
 // ------------------------------------------------------------------ what the view has shown
 
 /** Memory of one view (its filter object): the rows it has shown, their hints, the history they were counted from. */
