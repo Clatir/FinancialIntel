@@ -37,11 +37,9 @@ function warsawAt(date: string, hhmm: string): Date {
 
 const config = () => ({ graphBase: `${srv.url}/v1.0`, authority: `${srv.url}/v1.0`, version: '1.29.0-test' })
 
-test.beforeEach(async ({ page }) => {
-  srv = await startPhoneServer()
-  const { month, date } = warsawNow()
-  today = date
-  const start = `${addMonths(month, -1)}-01`
+/** Four divided purchases at Lidl, the first `ago` days ago: an evening needs a day without an expense. */
+function seed(ago: number): void {
+  const start = `${addMonths(today.slice(0, 7), -1)}-01`
   seedDrive(srv.drive, FOLDER, {
     settings: (s) => ({
       ...s,
@@ -52,11 +50,25 @@ test.beforeEach(async ({ page }) => {
     }),
     records: {
       balances: [{ date: start, accountId: MBANK, kind: 'opening', amount: zl(5000) }],
-      months: [{ month: addMonths(month, -1), salary: zl(3000), envelopes: { '01KDEFCAT00000000000000100': zl(1500) } }],
+      months: [{ month: start.slice(0, 7), salary: zl(3000), envelopes: { '01KDEFCAT00000000000000100': zl(1500) } }],
       containers: [{ name: 'Czynsz', amount: zl(2000), cycleMonths: 1, dueMonth: start.slice(0, 7), dueDay: 10, categoryId: GROCERIES, accountId: MBANK }],
-      transactions: Array.from({ length: 4 }, (_, i) => ({ date: addDays(today, -2 - i), accountId: MBANK, amount: -zl(60), counterparty: 'Lidl', tags: ['zakupy'], foreign: { amount: 1500, currency: 'EUR' }, splits: [{ id: seedId(), categoryId: GROCERIES, amount: -zl(40) }, { id: seedId(), categoryId: FUEL, amount: -zl(20) }] }))
+      transactions: Array.from({ length: 4 }, (_, i) => ({
+        date: addDays(today, -ago - i),
+        accountId: MBANK,
+        amount: -zl(60),
+        counterparty: 'Lidl',
+        tags: ['zakupy'],
+        foreign: { amount: 1500, currency: 'EUR' },
+        splits: [{ id: seedId(), categoryId: GROCERIES, amount: -zl(40) }, { id: seedId(), categoryId: FUEL, amount: -zl(20) }]
+      }))
     }
   })
+}
+
+test.beforeEach(async ({ page }) => {
+  srv = await startPhoneServer()
+  today = warsawNow().date
+  seed(2)
   await page.addInitScript((cfg) => {
     window.__FI_PHONE_TEST__ = cfg
   }, config())
@@ -148,9 +160,17 @@ test('T2: adres otwiera szybki wpis nad otwartym ekranem i oknem; szkic zostaje,
   await openUrl(page, 'financialintel://wpis')
   await expect(sheet).toHaveAttribute('data-open', '1')
   await expect(amount).toHaveValue('12,50')
+  await expect(amount).toBeFocused()
+  await page.keyboard.type('13')
+  await expect(amount).toHaveValue('13')
   expect(await onTop(amount)).toBe(true)
   expect(await onTop(sheet.getByTestId('quick-save'))).toBe(true)
+  // A list of the entry's opens over both.
+  await sheet.getByTestId('quick-category').click()
+  expect(await onTop(page.getByTestId('quick-category-list').getByRole('option').nth(1))).toBe(true)
+  await page.keyboard.press('Escape')
   await sheet.getByTestId('quick-close').click()
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
   await expect(page.getByTestId('cargo-new').getByTestId('container-name')).toHaveValue('Basen')
   expect(await onTop(page.getByTestId('cargo-new').getByTestId('container-name'))).toBe(true)
 
@@ -364,6 +384,8 @@ const offCentre = (page: Page) =>
   })
 
 test('przyciski z samą ikoną (kosz, „×”, ‹ ›): ikona na środku', async ({ page }) => {
+  // One of today: in Operacje on the first days of a month too.
+  seed(0)
   await connect(page)
   const off: Record<string, string[]> = {}
   const look = async (where: string) => {
@@ -379,7 +401,7 @@ test('przyciski z samą ikoną (kosz, „×”, ‹ ›): ikona na środku', asy
   // The fee's sheet: its bin, and „×” of its question.
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-more-cargo').click()
-  await page.locator('[data-testid="cargo-row"][data-name="Czynsz"]').click()
+  await page.locator('[data-testid="cargo-row"][data-name="Czynsz"]').first().click()
   const editor = page.getByTestId('cargo-editor')
   await expect(editor.getByTestId('container-delete')).toBeVisible()
   await look('Stałe koszty – opłata')
