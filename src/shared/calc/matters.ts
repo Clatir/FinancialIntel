@@ -194,7 +194,12 @@ export function matters(o: MattersInput): Matters {
   const docked = new Map((o.deliveries ?? []).flatMap((d) => (d.state === 'pending' && d.transaction ? [[d.transaction.id, d.key] as const] : [])))
   for (const i of briefing(o)) {
     // A delivery to split is told by its report (the same key).
-    if (REPORTED.has(i.kind) || byReport.has(i.key)) continue
+    if (REPORTED.has(i.kind) || byReport.has(i.key)) {
+      // The briefing's sentence of a debt says more: whom the money comes through, what waits to be assigned (D81, D91).
+      const debt = i.kind === 'house' ? byReport.get(`refunds:${i.ref}`) : undefined
+      if (debt) debt.said = i.text
+      continue
+    }
     // A top-up of XTB against the firewall waiting for its confirmation (its own report, or the delivery's): one red row.
     const told = i.alarm === 'firewall' ? (byReport.get(`firewall:${i.ref}`) ?? byReport.get(`dock:${docked.get(i.ref ?? '')}`)) : undefined
     if (told) {
@@ -233,6 +238,10 @@ function reportRow(r: InboxItem, o: MattersInput, zl: (grosze: number) => string
     if (p) m.pay = p
     // The money may be in the budget already, under another name: the row says which expense it would link.
     if (p?.found.length) m.also = p.found.map((x) => `w budżecie jest ${x.name}, ${dm(x.date)}, ta sama kwota`)
+  }
+  if (r.kind === 'refunds') {
+    const via = o.members?.find((x) => x.id === r.ref)?.via
+    if (via) m.also = [`przekazuje przez: ${memberName(via, o.members)}`]
   }
   if (r.kind === 'dock') {
     const d = o.deliveries?.find((x) => x.key === r.ref)

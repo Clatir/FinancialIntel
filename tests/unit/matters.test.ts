@@ -448,6 +448,16 @@ describe('Każda sprawa raz: ostrzeżenie i pytanie o to samo', () => {
     ])
   })
 
+  it('dług domownika mówi dalej, przez kogo idą pieniądze (D81) – pod wierszem i w całym zdaniu', () => {
+    const MAMA = `01KMEM${'0'.repeat(19)}2`
+    const debt = [op('2026-11-21', -480, { refundable: true, memberId: TATA, categoryId: PLANNED[0]! })]
+    const through = listOf({ settings: (s) => ({ ...s, household: { ...s.household, members: [{ id: TATA, name: 'Tata', via: MAMA }, { id: MAMA, name: 'Mama' }] as never } }), transactions: debt, anomalies: [] })
+    expect(through.m.rows.map((r) => [...words(r), r.also])).toEqual([['Tata', 480, 'do oddania, zakup z 21.11 (32 dni)', ['przekazuje przez: Mama']]])
+    expect(through.m.rows[0]!.said).toBe('Tata: do oddania 480,00 zł – najstarszy zakup z 21.11 (32 dni) – przekazuje przez: Mama.')
+    // Straight from them: no line of its own.
+    expect(listOf({ transactions: debt, anomalies: [] }).m.rows[0]!.also).toEqual([])
+  })
+
   it('kilka możliwych duplikatów: wiersz na parę z obiema operacjami; więcej niż 3 – jeden wiersz', () => {
     const pair = (n: number) => ({ key: `k${n}`, operations: [{ name: 'Lidl', amount: -zl(156.7), date: '2026-12-18', bank: false }, { name: 'LIDL WARSZAWA', amount: -zl(156.7), date: '2026-12-18', bank: true }] })
     const one = listOf({ over: { duplicates: 1, pairs: [pair(1)] } }).m
