@@ -3,7 +3,8 @@
  * balance after the file's last day against the budget's that day: the same = the balance confirmed by itself
  * („Telemetria z banku – kadłub zgodny z odczytem”); another = where the difference comes from, the earliest day first –
  * a row of the bank missing in the budget, an operation of the budget the bank has not, another amount, a difference
- * from before the file, a gap in the file's own chain of balances (a filtered or incomplete list).
+ * from before the file, a gap in the file's own chain of balances (a filtered or incomplete list). A difference only of
+ * what the bank has not booked yet (`waitingOf`, T997) is none to correct: the last day before it is confirmed.
  *
  * The budget dates an operation by the day it was made (the bank's „Data operacji”), the bank's balances follow the
  * booking: the budget's balance at the end of a day = the balance before the file's first booking + the file's rows made
@@ -174,4 +175,46 @@ export function statementCheck(st: Statement, input: { transactions: readonly Tr
   const days = [...missing.map((m) => m.date), ...extra.map((e) => e.date), ...amounts.map((a) => a.date), ...gaps.map((g) => g.from)].sort()
   const firstDay = diff === 0 ? null : before !== 0 ? '' : (days[0] ?? null)
   return { bank: { date: last, balance: st.end.balance }, fi, diff, from, before, missing, extra, amounts, gaps, other: diff - explained, firstDay }
+}
+
+/** Days an entry may wait for its booking (a card payment before a long weekend); older, it is a difference to explain. */
+export const BOOKING_DAYS = 7
+
+/** The entries the bank has not booked yet, when they are the whole difference (T997). */
+export interface Waiting {
+  entries: StatementCheck['extra']
+  /** The last day before them on which the balances agree, with the bank's; null – none from the opening balance on. */
+  agreed: { date: string; balance: number } | null
+}
+
+/**
+ * Is the whole difference of `check` only what waits for its booking (T997): entries of the last days before `today`
+ * without a row of the bank – typed by hand or pending, no correction? A correction of it would be a difference itself
+ * once they are booked. null – no difference, or one to explain.
+ */
+export function waitingOf(st: Statement, check: StatementCheck, input: Parameters<typeof statementCheck>[1] & { today: string }): Waiting | null {
+  const acc = st.accountId
+  const opening = openingOf(acc, input.balances)
+  if (!opening || check.diff === 0 || check.before !== 0 || check.other !== 0 || check.missing.length || check.amounts.length || check.gaps.length) return null
+  const entries = check.extra.filter((e) => e.amount !== 0)
+  const since = addDays(input.today, -BOOKING_DAYS)
+  const unbooked = (id: string): boolean => {
+    const t = input.tx(id)
+    const bank = t?.accountId === acc ? t.bank : t?.counterBank
+    return !!t && t.kind !== 'correction' && (!bank || bank.pending)
+  }
+  if (!entries.length || !entries.every((e) => e.date >= since && unbooked(e.id))) return null
+  // Each row's operation is there with its amount: up to a day before the entries the balances differ only by the ones
+  // the user moved over that day.
+  const moved = st.rows.flatMap((r) => {
+    const own = r.date >= check.from ? dateOn(input.tx(r.txId!)!, acc) : r.date
+    return own === r.date ? [] : [{ bank: r.date, own, amount: r.amount }]
+  })
+  const agrees = (day: string): boolean => moved.reduce((s, m) => s + (m.own <= day ? m.amount : 0) - (m.bank <= day ? m.amount : 0), 0) === 0
+  const oldest = opening.date === check.from ? check.from : addDays(check.from, -1)
+  let day = addDays(entries[0]!.date, -1)
+  while (day >= oldest && !agrees(day)) day = addDays(day, -1)
+  if (day < oldest) return { entries, agreed: null }
+  const balance = st.start + st.rows.reduce((s, r) => s + (r.date <= day ? r.amount : 0), 0) + st.gaps.reduce((s, g) => s + (g.to <= day ? g.amount : 0), 0)
+  return { entries, agreed: { date: day, balance } }
 }

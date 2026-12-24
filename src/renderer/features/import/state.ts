@@ -44,7 +44,7 @@ import { deepEqual } from '@shared/merge'
 import { batchesToDrop, importBatch, type BatchFacts } from '@shared/import/batch'
 import { accountNumberOf } from '@shared/import/mbank'
 import { memberRests } from '@shared/import/rests'
-import { statementCheck, statementOf, type Statement } from '@shared/import/statement'
+import { statementCheck, statementOf, waitingOf, type Statement } from '@shared/import/statement'
 import { countLabel } from '../../lib/format'
 import { openingOf } from '@shared/calc/balances'
 import { balanceSchema, HOUSE_MEMBER_ID, MBANK_ACCOUNT_ID, SCHEMA_VERSION, type Balance, type CsvMapping, type HouseholdMember, type ImportBatchSettings, type ImportSettings, type Share, type Transaction } from '@shared/schema'
@@ -1573,19 +1573,21 @@ export function inflowVotes(groups: readonly ImportGroup[], c: ImportChoices): A
 /**
  * The balance the bank's file says, confirmed when the budget is the same at the end of its last day (F5): a confirmation
  * of that day – none when the account has no opening balance yet (the wizard sets it) or the day is confirmed so already.
+ * Apart only by entries the bank has not booked yet (T997) – of the last day before them, unless a later one is confirmed.
  */
 function confirmFromStatement(st: Statement, format: MbankFile['format']): Balance | null {
   const s = useData.getState()
-  const txs = listOf(s.records.transactions)
-  const balances = listOf(s.records.balances)
+  const input = { transactions: listOf(s.records.transactions), balances: listOf(s.records.balances), tx: (id: string) => s.records.transactions[id]?.record }
+  const { balances } = input
   const opening = openingOf(st.accountId, balances)
   if (!opening || st.end.date < opening.date) return null
-  const check = statementCheck(st, { transactions: txs, balances, tx: (id) => s.records.transactions[id]?.record })
-  if (check.diff !== 0) return null
-  if (balances.some((b) => b.kind === 'confirmation' && b.accountId === st.accountId && b.date === st.end.date && b.amount === st.end.balance)) return null
+  const check = statementCheck(st, input)
+  const at = check.diff === 0 ? st.end : waitingOf(st, check, { ...input, today: warsawNow().date })?.agreed
+  if (!at) return null
+  if (balances.some((b) => b.kind === 'confirmation' && b.accountId === st.accountId && ((b.date === at.date && b.amount === at.balance) || (check.diff !== 0 && b.date > at.date)))) return null
   const now = new Date().toISOString()
   // Its moment of confirming (T383): „Inwentaryzacja” counts the day of the import, not the file's last day.
-  const record = balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, confirmedAt: now, date: st.end.date, accountId: st.accountId, kind: 'confirmation', amount: st.end.balance, correctionId: null, note: format === 'csv' ? 'Saldo z pliku banku (CSV)' : 'Saldo z pliku banku (historia rachunku)' })
+  const record = balanceSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, confirmedAt: now, date: at.date, accountId: st.accountId, kind: 'confirmation', amount: at.balance, correctionId: null, note: format === 'csv' ? 'Saldo z pliku banku (CSV)' : 'Saldo z pliku banku (historia rachunku)' })
   // The folder not taking it (T636): no confirmation – never one shown that is not there.
   return addRecord('balances', record) ? record : null
 }
