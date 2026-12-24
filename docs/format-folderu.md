@@ -59,8 +59,9 @@ Zostaje najwyżej 40 wersji jednego rekordu. Historia nie jest stanem – bież�
 
 Gdy dwa komputery zmienią ten sam plik, OneDrive zostawia obok kopię z dopiskiem w nazwie (np.
 `fi-KOMPUTER.json`, `2026-11-05_01K…-KOMPUTER.json`). Taka kopia **nie jest rekordem** – nazwa nie pasuje do układu
-wyżej. Aplikacja wykrywa ją i scala zmiany (pole po polu) albo pyta, co zostawić. Narzędzie czytające powinno brać tylko
-pliki o kanonicznej nazwie, inaczej policzy rekord dwa razy.
+wyżej. Aplikacja wykrywa ją i scala zmiany (pole po polu) albo pyta, co zostawić; kopię o tej samej treści (różne tylko
+`updatedAt` / `updatedBy`) sama odkłada do Kosza, z wersją w `.history/`. Narzędzie czytające powinno brać tylko pliki
+o kanonicznej nazwie, inaczej policzy rekord dwa razy.
 
 ## Pola rekordów
 
