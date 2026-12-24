@@ -800,3 +800,23 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   - **U1** Naprawa 29 usterek z przeglądu, każda z testem.
   **Nie (8), zostaje jak dziś:** W5 przegląd tygodnia, W7 „wszystkie albo tylko ważne”, A3 nowa cena sama, A6 mniej wpisów
   ręcznych, T1 zapis płatności telefonem, T5 operacje prosto z banku, O5 jedno pytanie na nowym komputerze, O6 karta po przerwie.
+- **D168** (24.12.2026, wg profilu R2 (FI D76, D105), R7 (AP-17), R8 (RD D946), R17 (RD D441) – do przejrzenia) Szybki wpis po D167: „Powtórz ostatni”
+  tylko wypełnia formularz; „Popraw” w komunikacie tylko na telefonie (na komputerze w oknie wpisu); poprawka po potwierdzeniu salda odsyła do
+  Operacji; szkic przy innym sklepie zostaje, a to, co należało do poprzedniego, znika ze słowem; „Ze zrzutu ekranu” to przycisk w pasku wpisu;
+  wieczorne powiadomienie na komputerze otwiera samo okno szybkiego wpisu; nazwa z historii zapisuje się pisownią historii.
+- **D169** (24.12.2026, wg profilu R1 (FI D17), R9 (D77, D112 Q5), R20 (D106 (4)–(8)) – do przejrzenia) Import i Operacje po D167: pełny podgląd od
+  razu od 150 operacji do zapisania; po jednej poprawce kategorii w sieci sklepów następny import raz pyta; „sport?” w „Wszystkie” otwiera listę
+  zamiast zapisywać; po uzupełnieniu w otwartym edytorze przejście do następnej operacji; na telefonie widok „Do uzupełnienia” bez zaznaczania.
+- **D170** (24.12.2026, wg profilu R4 (D84 C7, D102 (6)), R8 (RD D946, ICTTJ KC28), R12 (D89 c) – do przejrzenia) „Do zrobienia” po D167: tekst wiersza
+  prowadzi do pełnego ekranu; „Do wiadomości” bez licznika obejmuje też wypłatę czekającą na bank, „Firewall wyłączony”, koniec opłaty i PIT-38;
+  konflikty folderu na telefonie są tylko do wiadomości; więcej niż 3 możliwe duplikaty to jeden wiersz; opis w AltStore mówi „Nadchodzące i Do
+  zrobienia” (zmienia nazwę przytoczoną w D124).
+- **D171** (24.12.2026, wg profilu R7 (AP-17), R10 (D84 C7), R2 – do przejrzenia) Karta „Nowy miesiąc”: lewa kolumna nad „Ten miesiąc”; gdy kwoty zmieniły
+  się od pokazania, nic się nie zapisuje i karta pokazuje nowe; „Później” mówi, gdzie są sprawy, z „Cofnij”; „×” także na telefonie; „do X zł” pod
+  nazwą koperty także w Planie miesiąca na telefonie.
+- **D172** (24.12.2026, wg profilu R2, R8, R10, R15 (D113) – do przejrzenia) Plan, opłaty, powiadomienia: „Jak ostatnio” ukryte, gdy ostatnio wszystko
+  poszło do bufora; opłata z dniem, który już minął, liczy się od następnego miesiąca; „Cofnij” po spłacie 8 s; pod kwotą dnia „mBank: wczytano do …”;
+  odłożony wieczór zostaje na pasku jako „odłożone do …” z „Wznów”.
+- **D173** (24.12.2026, wg profilu R12 (D114), R19 (D70, D105), R23 (D71) – do przejrzenia) Komputer: instalacja dla wszystkich użytkowników nie instaluje
+  się sama przy starcie (Windows pytałby o zgodę); tryb jasny / ciemny / systemowy w Ctrl+K to wybór, nie przełącznik; dźwięki tylko w ustawieniach;
+  kilka kopii jednego wpisu to jeden konflikt.

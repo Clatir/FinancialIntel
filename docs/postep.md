@@ -8,7 +8,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 ## Teraz
 
 - **Wersja:** wydana **1.28.0** (PR #102 / #103); w toku **1.29.0** „Mniej kliknięć” (D167) – sekcja grupy niżej.
-- **Następne numery:** D168, T1081 (pule grupy – tabela niżej; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+- **Następne numery:** D174, T1088 (pule grupy – tabela niżej; w puli zostały T999, T1018, T1019, T1026, T1041, T1046; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
 - **Dalej:** fale 1–3, scalenie, testy, `/code-review`, PR, wydanie 1.29.0.
 - **Czeka na użytkownika:**
@@ -20,7 +20,22 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
 ## Do przejrzenia (profil decyzji, D121)
-Pusto – D151–D160 przejrzane 23.12.2026: „zostaw wszystkie” (D164; D151 i D154 jawnie).
+Po 1.29.0 (D168–D173); co zobaczysz · alternatywa. Bez odpowiedzi do startu następnej grupy – „zostaw”. Każdą zmienia jedna stała albo jeden warunek.
+1. Pełny podgląd importu otwiera się sam od 150 operacji · inny próg (D169).
+2. Po jednej poprawce kategorii w sieci sklepów następny import raz pyta · od razu bierze ostatnią (D169).
+3. „sport?” w „Wszystkie” otwiera listę kategorii · zapis od razu (D169).
+4. „Powtórz ostatni” w szybkim wpisie tylko wypełnia · zapis od razu (D168).
+5. „Popraw” w komunikacie po zapisie tylko na telefonie · wszędzie (D168).
+6. „Ze zrzutu ekranu” to przycisk w pasku szybkiego wpisu · przytrzymanie „+” (D168).
+7. Wieczorne powiadomienie na komputerze otwiera samo okno szybkiego wpisu · całą aplikację (D168).
+8. Tekst wiersza w „Do zrobienia” prowadzi do pełnego ekranu · wiersz bez kliknięcia (D170).
+9. „Do wiadomości” (bez licznika): „Firewall wyłączony”, koniec opłaty, PIT-38, konflikty folderu na telefonie · w liczniku (D170).
+10. Karta „Nowy miesiąc” w lewej kolumnie nad „Ten miesiąc” · na całą szerokość (D171).
+11. Gdy kwoty karty zmieniły się przed kliknięciem, nic się nie zapisuje · zapis z nowymi (D171).
+12. „Jak ostatnio” ukryte, gdy ostatnio wszystko poszło do bufora · zawsze dwa przyciski (D172).
+13. Pod kwotą dnia „mBank: wczytano do 20.12” · „mBank wczytany do 20.12” (D172).
+14. Aplikacja zainstalowana dla wszystkich użytkowników nie aktualizuje się sama przy starcie · z pytaniem Windows o zgodę (D173).
+15. Tryb jasny / ciemny w Ctrl+K to wybór z trzech · przełącznik (D173).
 
 ## Pytania (klasa c)
 Pusto – odpowiedzi 23.12.2026 (D161–D164) zrobione w 1.28.0.
