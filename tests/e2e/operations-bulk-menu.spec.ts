@@ -175,14 +175,16 @@ test('menu jednej operacji: data z kalendarza od razu (P5); pasek zaznaczonych �
   try {
     await openList(page)
     const target = addDays(today, -1)
+    // Read before the click: the change is on the disk within a moment.
+    const dateOf = async () => (await records(dir, 'transactions')).find((t) => t.counterparty === 'Sklep Beta')?.date
+    const was = await dateOf()
+    expect(was).not.toBe(target)
     await menuOn(page, 'Sklep Beta')
     await page.getByTestId('operations-menu-date').hover()
     await expect(page.getByTestId('operations-menu-date-calendar')).toBeVisible()
     // The calendar opens on the operation's month; „today” is marked.
     await page.getByTestId(`operations-menu-date-day-${target}`).click()
     // One operation (P5): written at once, no preview; „Cofnij” in the message.
-    const dateOf = async () => (await records(dir, 'transactions')).find((t) => t.counterparty === 'Sklep Beta')?.date
-    const was = await dateOf()
     await expect.poll(dateOf).toBe(target)
     await expect(page.getByTestId('operations-bulk-dialog')).toHaveCount(0)
     await page.getByRole('button', { name: 'Cofnij', exact: true }).last().click()
