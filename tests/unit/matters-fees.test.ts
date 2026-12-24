@@ -57,6 +57,21 @@ describe('k10: „Zapłacone dziś” zamyka wszystkie terminy po terminie', () 
     expect(plan(o).get(c.id)!.today).toBeNull()
   })
 
+  it('opłata zakończona w grudniu, bez płatności: do jej dnia w styczniu płatność dziś jest spóźnionym grudniem, potem już nie', () => {
+    const c = container({ dueDay: 10, until: '2026-12' })
+    const o = (today: string) => input([c], paidTo(c, '2026-10'), { today })
+    for (const today of ['2027-01-01', '2027-01-03', '2027-01-09']) {
+      expect(late(o(today)).map((f) => f.dues.map((d) => d.due))).toEqual([['2026-11-10', '2026-12-10']])
+      const p = plan(o(today)).get(c.id)!
+      expect(p.today!.map((x) => x.due)).toEqual(['2026-11-10', '2026-12-10'])
+      expect(late(input([c], [...o(today).transactions, ...p.today!.map((x) => op({ date: today, amount: -x.amount, containerId: c.id }))], { today }))).toEqual([])
+    }
+    for (const today of ['2027-01-10', '2027-01-24']) {
+      expect(late(o(today)).map((f) => f.dues.map((d) => d.due))).toEqual([['2026-11-10', '2026-12-10']])
+      expect(plan(o(today)).get(c.id)!.today).toBeNull()
+    }
+  })
+
   it('bez zaległych opłat nie czyta operacji wcale', () => {
     const c = container({})
     const guarded = new Proxy([] as Transaction[], { get: () => { throw new Error('czytane') } })

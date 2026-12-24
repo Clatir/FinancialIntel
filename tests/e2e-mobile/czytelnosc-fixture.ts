@@ -35,7 +35,8 @@ export function seedReadability(drive: FakeDrive): void {
   }
   transactions.push({ id: INFLOW, date: today, accountId: MBANK, kind: 'trading', amount: zl(1000), counterparty: 'XTB S.A.' })
   seedDrive(drive, FOLDER, {
-    settings: (s) => ({ ...s, shipName: 'Sokół', budget: { ...s.budget, start }, layers: { ...s.layers, assumedCosts: zl(3000) } }),
+    // The month approved: on days 1–7 „Nowy miesiąc” would tell of the inflow instead of the list.
+    settings: (s) => ({ ...s, shipName: 'Sokół', budget: { ...s.budget, start, monthApproved: month }, layers: { ...s.layers, assumedCosts: zl(3000) } }),
     records: {
       balances: [{ date: start, accountId: MBANK, kind: 'opening', amount: zl(20000) }],
       // One plan, of the first month: this month inherits it („Ten miesiąc korzysta z planu…”).

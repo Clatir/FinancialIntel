@@ -25,9 +25,10 @@ const RENT = '01K9Z6000000000000000000C1'
 test('Pulpit i „Do zrobienia”: zaległe opłaty jednym wierszem w obu miejscach, pasek miesiąca, koperty do operacji, puste panele schowane', async () => {
   const { date: today, month } = warsawNow()
   const start = `${addMonths(month, -3)}-01`
-  // The rent's life ended last month: its three dues unpaid – all of earlier months, whatever day the test runs.
-  const first = `${addMonths(month, -3)}-10`
-  const last = `${addMonths(month, -1)}-10`
+  // The rent's life ended last month: its three dues unpaid – all of earlier months, whatever day the test runs. Due on
+  // the 1st: up to a fee's day a payment is still the last month's late one, so with the 10th days 1–9 offer „Zapłacone dziś”.
+  const first = `${addMonths(month, -3)}-01`
+  const last = `${addMonths(month, -1)}-01`
   const years = first.slice(0, 4) !== last.slice(0, 4) || last.slice(0, 4) !== today.slice(0, 4)
   const mon = (d: string) => `${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]}${years ? ` ${d.slice(0, 4)}` : ''}`
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-bridge-z6-')), 'FinancialIntel')
@@ -36,7 +37,7 @@ test('Pulpit i „Do zrobienia”: zaległe opłaty jednym wierszem w obu miejsc
     records: {
       balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(20000) }],
       months: [{ month: start.slice(0, 7), salary: zl(6000), envelopes: { [FOOD]: zl(1500), [GIFTS]: zl(100) } }],
-      containers: [{ id: RENT, name: 'Czynsz', amount: zl(2000), cycleMonths: 1, dueMonth: start.slice(0, 7), dueDay: 10, until: addMonths(month, -1), accountId: ACC, counterparty: 'Spółdzielnia' }],
+      containers: [{ id: RENT, name: 'Czynsz', amount: zl(2000), cycleMonths: 1, dueMonth: start.slice(0, 7), dueDay: 1, until: addMonths(month, -1), accountId: ACC, counterparty: 'Spółdzielnia' }],
       transactions: [
         ...[3, 2, 1].map((k) => ({ date: `${addMonths(month, -k)}-01`, accountId: ACC, kind: 'income', amount: zl(6000), categoryId: null, counterparty: 'Pracodawca' })),
         { date: today, accountId: ACC, amount: -zl(35), categoryId: GROCERIES, counterparty: 'Biedronka' },

@@ -82,14 +82,16 @@ test('„Do zrobienia” (1.6.0, F6; W1): licznik w menu, na Pulpicie i na ekran
 test('podwójna korekta salda z dwóch komputerów (1.6.2, B129): jeden wiersz, „Pokaż korektę”, „To nie powtórzenie” na stałe, „Wyjaśniona” z „Cofnij”', async () => {
   const { date: today, month } = warsawNow()
   const start = `${addMonths(month, -1)}-01`
+  // Both of this month: a correction asks to be explained in its own month (T57), on its first days too.
+  const daysAgo = (n: number) => [addDays(today, -n), `${month}-01`].sort()[1]!
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-corrections-')), 'FinancialIntel')
   seedFolder(dataDir, {
     settings: (s) => ({ ...s, budget: { ...s.budget, start } }),
     records: {
       balances: [{ date: start, accountId: MBANK, kind: 'opening', amount: zl(5000) }],
       transactions: [
-        { date: addDays(today, -3), accountId: MBANK, amount: zl(50), kind: 'correction', updatedBy: 'LAPTOP' },
-        { date: addDays(today, -2), accountId: MBANK, amount: zl(50), kind: 'correction', updatedBy: 'PC' }
+        { date: daysAgo(3), accountId: MBANK, amount: zl(50), kind: 'correction', updatedBy: 'LAPTOP' },
+        { date: daysAgo(2), accountId: MBANK, amount: zl(50), kind: 'correction', updatedBy: 'PC' }
       ]
     }
   })
@@ -99,7 +101,7 @@ test('podwójna korekta salda z dwóch komputerów (1.6.2, B129): jeden wiersz, 
     await page.keyboard.press('Control+Shift+M')
     const item = page.locator('[data-testid="inbox-item"][data-kind="corrections"]')
     await expect(item).toContainText('Powtórzona korekta salda +50,00 zł')
-    await expect(item).toContainText(`mBank, ${dm(addDays(today, -2))}, taka sama z ${dm(addDays(today, -3))}`)
+    await expect(item).toContainText(`mBank, ${dm(daysAgo(2))}, taka sama z ${dm(daysAgo(3))}`)
     await expect(item.getByTestId('inbox-lead')).toHaveAttribute('title', /wygląda na powtórzoną .*\(LAPTOP\)/)
     // The later one is told once – „Wyjaśniona” is there too; the earlier one asks for itself.
     const corrections = page.locator('[data-testid="inbox-item"][data-kind="correction"]')

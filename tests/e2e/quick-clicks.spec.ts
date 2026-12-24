@@ -60,6 +60,8 @@ async function corrected(quick: Page, next: string): Promise<Locator> {
   await quick.keyboard.press('Alt+1')
   await quick.keyboard.press('Control+Enter')
   await expect(quick.getByTestId('quick-last')).toContainText('Ostatnio: Lidl 86,40 zł')
+  // The row may come a moment before the save's answer, which empties the fields.
+  await expect(quick.getByTestId('quick-amount')).toHaveValue('')
   await quick.keyboard.type(next)
   await quick.getByTestId('quick-last-edit').click()
   await expect(quick.getByTestId('quick-amount')).toHaveValue('86,40')
