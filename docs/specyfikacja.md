@@ -63,12 +63,12 @@ plików nie zmieniły się (T715) – zmieniły się tylko teksty widoczne dla u
 | Podział wpływu | rozłożenie wpływu między bufor, fundusz, cele i resztę; „Podziel”, „Cofnij podział”, „Do podziału” |
 | Dopłata do konta maklerskiego | wpis w ICTTJ o dopłacie z budżetu do konta maklerskiego; sprawdza go firewall |
 | Nadwyżka z konta maklerskiego | nazwa puli nadwyżek w ICTTJ; wpisy czytane bez zmian |
-| Podsumowanie dnia | poranny ekran: Ocena dnia, kwota na dziś, ostrzeżenia |
+| Podsumowanie dnia | poranny ekran: Ocena dnia, kwota na dziś; sprawy pokazuje „Do zrobienia” |
 | Podsumowanie tygodnia | niedzielny raport: tydzień w liczbach i plan kopert na tydzień |
 | Podsumowanie miesiąca | od 1. dnia miesiąca: plan a wykonanie, podział nadwyżki, „miesiąc na plus” |
 | Nadwyżka miesiąca | niewydane pieniądze z kopert, dzielone na bufor, cel albo następny miesiąc |
 | Wieczorne dopisanie | wieczorne przypomnienie (domyślnie 21:00) o dopisaniu dzisiejszych wydatków |
-| Powiadomienia | skrzynka zdarzeń i przypomnień aplikacji |
+| Do zrobienia | jedna lista spraw: co wymaga odpowiedzi (z licznikiem), ostrzeżenia i „Do wiadomości” |
 | Ostrzeżenie, alert | dwa poziomy komunikatu: ostrzeżenie (uwaga), alert (pilne, wymaga reakcji) |
 | Limity i ostrzeżenia | ustawienia limitów budżetu (Ustawienia → „Rezerwy i limity”) |
 | Analizy | wykresy i zestawienia własnych pieniędzy |
@@ -229,8 +229,8 @@ w obie strony: ma oddać (zapłaciłem za jego zakup) albo zaliczkę (przelał z
   wszystkie jej zakupy; „Inna kwota…” – jedno pole, pewny zakup wiąże się sam. Gdy pieniądze tej osoby czekają na
   przypisanie – edytor operacji.
 - Import rozpoznaje wpłatę po nazwie nadawcy i podpowiada dopisanie nowej osoby; reguła może oznaczać, kto finansuje.
-- Salda osób na Pulpicie i w Nadchodzących; przypomnienie po 30 dniach od najstarszego nieoddanego zakupu (podsumowanie
-  dnia i powiadomienie); sfinansowane wydatki osobno w podsumowaniu miesiąca i w Raportach.
+- Salda osób na Pulpicie i w Nadchodzących; na liście „Do zrobienia” i w powiadomieniu dług po 30 dniach od
+  najstarszego nieoddanego zakupu; sfinansowane wydatki osobno w podsumowaniu miesiąca i w Raportach.
 - Zakupy oznaczone przed 1.3.0 „do zwrotu” należą do pierwszej osoby z listy („Dom”).
 - Rozliczenia od wybranego dnia (1.4.0, D81 – pierwszy raz: od dziś, z dotychczasowymi saldami jako saldo na start
   osoby); przelewy domowników sprzed tej daty nie są przychodem.
@@ -314,14 +314,14 @@ Nawigacja to menu boczne (D44, wygląd 6a – D116). Panele mają nagłówek, mo
 i odłączać na drugi monitor, a układy się zapisują. Jest paleta poleceń (Ctrl+K) i skróty klawiszowe.
 
 **Menu komputera** (224 px): Pulpit, Operacje, Plan miesiąca, Stałe koszty, Cele, Nadchodzące, Analizy, Raporty; pod
-kreską Import, Powiadomienia, Synchronizacja, Ustawienia i „Otwórz ICTTJ”; na dole stan zapisu i menu „Folder
+kreską Import, Do zrobienia, Synchronizacja, Ustawienia i „Otwórz ICTTJ”; na dole stan zapisu i menu „Folder
 i synchronizacja”.
 
 **Pasek górny:** tytuł ekranu z datą i „dzień N z M”, przełącznik ‹ miesiąc ›, szukaj z Ctrl+K, „Nowa operacja”.
 
 | Ekran | Co zawiera | Etap |
 | --- | --- | --- |
-| Pulpit | pas „Na dziś zostało”, pasek miesiąca, koperty jako kafle (reszta z limitu, „+X zł ponad tempo”), kolumna „Do zrobienia” (podsumowanie dnia, wpływy do podziału), stan budżetu (bufor, fundusz, depozyt domowników, zasięg, udział stałych kosztów), konta, krzywa majątku z ostatnich 26 tygodni (całość w Analizach), rozliczenia z domownikami, przychody, ostatnie operacje | E4, 1.3.0, 1.4.0, 1.6.6, 1.25.0 |
+| Pulpit | pas „Na dziś zostało”, pasek miesiąca, koperty jako kafle (reszta z limitu, „+X zł ponad tempo”), kolumna „Do zrobienia” (ocena dnia, pierwsze sprawy listy z przyciskami), stan budżetu (bufor, fundusz, depozyt domowników, zasięg, udział stałych kosztów), konta, krzywa majątku z ostatnich 26 tygodni (całość w Analizach), rozliczenia z domownikami, przychody, ostatnie operacje | E4, 1.3.0, 1.4.0, 1.6.6, 1.25.0, 1.29.0 |
 | Operacje | cztery liczby, lista z filtrami i wyszukiwaniem, przełącznik „Wszystkie / Do uzupełnienia” (z liczbą zaległych z wcześniejszych miesięcy; kategoria z trzech podpowiedzi w wierszu), usuwanie jednej operacji od razu z „Cofnij”, „Pokaż tylko” kategorię albo sklep, edycja z historią zmian, podział paragonu, kto finansuje, oznaczenia (domownik, plan lub impuls, noc) | E1, 1.3.0, 1.25.0 |
 | Import | CSV z mBanku: krótka lista do decyzji, szczegóły pliku (podgląd, dopasowania, kategoryzacja grupowa), „Importuj” | E2, 1.29.0 |
 | Plan miesiąca | pensja, przychody (średnie i mediana), podział na stałe koszty, odkładki i koperty, dzienny przydział, podsumowanie miesiąca i nadwyżka | E3, 1.4.0 |
@@ -330,7 +330,7 @@ i synchronizacja”.
 | Nadchodzące | 90 dni: pensje, opłaty okresowe, spodziewane wpłaty, przypomnienie o PIT-38; należności – salda domowników i pożyczki | E6, 1.3.0 |
 | Analizy | wykresy i zestawienia (lista niżej) | E8 |
 | Raporty | podsumowanie dnia, tygodnia i miesiąca, przegląd roczny, eksport | E8 |
-| Powiadomienia | skrzynka zdarzeń i przypomnień | – |
+| Do zrobienia | ta sama lista na całym ekranie: odpowiedź w wierszu z „Cofnij”, „Do wiadomości” bez licznika | 1.29.0 |
 | Ustawienia | folder, konta, kategorie, rezerwy i limity, domownicy, powiadomienia, dźwięki, wygląd (Systemowy / Jasny / Ciemny), skróty, ICTTJ, import, kopie, aktualizacje | E0–E5, 1.3.0, 1.25.0 |
 
 **Okna i zasobnik**
@@ -368,7 +368,7 @@ Podstawowy przydział to suma kopert codziennych podzielona przez liczbę dni mi
 
 | Podsumowanie | Kiedy | Treść |
 | --- | --- | --- |
-| Podsumowanie dnia | przy pierwszym otwarciu okna danego dnia (po ciszy nocnej) | Ocena dnia, przydział dnia, ostrzeżenia (opłaty okresowe, rozbieżności, zaległy import); odsłuch polskim głosem Windows przyciskiem (bez polskiego głosu – podpowiedź, T7) |
+| Podsumowanie dnia | przy pierwszym otwarciu okna danego dnia (po ciszy nocnej) | Ocena dnia, przydział dnia, ostrzeżenia i sprawy z „Do zrobienia”; odsłuch polskim głosem Windows przyciskiem (bez polskiego głosu – podpowiedź, T7) |
 | Podsumowanie tygodnia | w niedzielę | tydzień w liczbach, kiedy wydajesz najwięcej, plan kopert na tydzień |
 | Podsumowanie miesiąca | od 1. dnia miesiąca | wynik wobec planu (Plan a wykonanie), przekroczenia, trafność „plan czy impuls”, podział nadwyżki, „miesiąc na plus” (plan następnego miesiąca – w Planie miesiąca, T214) |
 | Przegląd roczny | w styczniu | rok w liczbach, majątek, zasięg, cele, przypomnienie o PIT-38 |
@@ -418,14 +418,14 @@ tego kopie ręczne (5) – `src/main/datastore/backup.ts`.
 Aplikacja Capacitor nad tym samym rendererem i silnikiem co komputer, instalowana przez AltStore (bez App Store);
 czyta i zapisuje ten sam folder danych na OneDrive przez Microsoft Graph i jest dla niego kolejnym komputerem (kopia
 folderu w telefonie, bez sieci działa na niej; zmiana z obu stron – obie wersje, wybór na komputerze). Na telefonie:
-Pulpit, szybki wpis, Operacje, Powiadomienia, Plan miesiąca, Nadchodzące, Stałe koszty, Cele, Analizy, Ustawienia
+Pulpit, szybki wpis, Operacje, Do zrobienia, Plan miesiąca, Nadchodzące, Stałe koszty, Cele, Analizy, Ustawienia
 budżetu i powiadomienia lokalne, od 1.24.0 także podział wpływów z folderu ICTTJ (tylko odczyt) i zapisy w tle. Na
 komputerze zostają: start budżetu, import z mBanku, raporty, kopie zapasowe i pełna Synchronizacja.
 
 Wygląd 6a (D116): jasny i ciemny tryb według systemu (D114), duży tytuł ekranu, karty, pasek u góry z przyciskiem
 „+” (szybki wpis). Szybki wpis otwiera też adres `financialintel://wpis` (ekran blokady, przycisk czynności, stuknięcie
 w tył telefonu), który niczego nie zapisuje. Pod „+” jest „Ze zrzutu ekranu”. W „Telefon” są instrukcje skrótu
-i odnawiania podpisu AltStore. Dolne zakładki: Pulpit, Operacje, Plan, Cele, Więcej (reszta ekranów, w tym Powiadomienia z licznikiem).
+i odnawiania podpisu AltStore. Dolne zakładki: Pulpit, Operacje, Plan, Cele, Więcej (reszta ekranów, w tym „Do zrobienia” z licznikiem).
 Szczegóły: `docs/iphone.md`, decyzje D92, D108–D110, D112.
 
 ## Dane i synchronizacja

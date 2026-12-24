@@ -24,9 +24,10 @@ każdym ekranem.
 - **Nadchodzące** (Więcej) – 90 dni naprzód, pożyczki i spłaty, pozycje planowane, salda kont z „Zaplanuj przelew
   własny”.
 - **Analizy** (Więcej) – krzywa majątku, wydatki, prognozy.
-- **Powiadomienia** (Więcej; licznik na „Więcej”) – wydatki bez kategorii, nadwyżka miesiąca, zaległe opłaty, możliwe
-  duplikaty, przelewy między kontami, nietypowe operacje, zwroty w drodze, salda kont, stałe koszty i – gdy telefon
-  czyta folder ICTTJ – podział wpływu. Konflikty folderu rozstrzygasz na komputerze.
+- **Do zrobienia** (Więcej; licznik na „Więcej”) – ta sama lista spraw co na Pulpicie i na komputerze, z tymi samymi
+  przyciskami w wierszu i „Cofnij”: zaległe opłaty, wydatki bez kategorii, nadwyżka miesiąca, możliwe duplikaty, przelewy
+  między kontami, nietypowe operacje, zwroty w drodze, salda kont i – gdy telefon czyta folder ICTTJ – podział wpływu.
+  Konflikty folderu rozstrzygasz na komputerze.
 - **Dodaj ze zrzutu ekranu** (Więcej albo „+”) – sekcja niżej.
 - **Ustawienia** (Więcej) – nazwa, konta, kategorie, rezerwy i limity, domownicy.
 - **Telefon** (Więcej) – synchronizacja, konto i folder, folder ICT Trade Journal, nazwa telefonu, ukrywanie kwot, rozmiar
@@ -80,8 +81,8 @@ ginie: „Ze zrzutu ekranu” najpierw ją pokazuje. Zaczęty szybki wpis czeka 
 - **Tylko odczyt**: telefon pobiera z niego wypłaty i zwroty (`payouts`) i scenariusze prognozy (`forecasts`) – nic tam
   nie zapisuje (ani obecności, ani kopii konfliktu). Czyta go przy synchronizacji: co 2 minuty, gdy aplikacja jest
   otwarta, i zaraz po jej otwarciu; pobiera tylko pliki zmienione od ostatniego odczytu.
-- **Podział jak na komputerze**: ten sam silnik i te same liczby – panel „Podział wpływu” na Pulpicie, to samo w
-  Powiadomieniach i okno podziału jako arkusz (bufor płynności, fundusz awaryjny, cele, podatek; wypłata bez pary w
+- **Podział jak na komputerze**: ten sam silnik i te same liczby – panel „Podział wpływu” na Pulpicie, to samo na
+  liście „Do zrobienia” i okno podziału jako arkusz (bufor płynności, fundusz awaryjny, cele, podatek; wypłata bez pary w
   mBanku po 3 dniach roboczych – „Podziel na Portfelu XTB”). Dwa szybkie dotknięcia „Podziel” zapisują raz; „Cofnij” jest
   w komunikacie.
 - **Bez folderu ICTTJ** (nie znaleziony, „Nie używaj”): Pulpit pisze „Podział wpływu na komputerze”, a wpływ czeka na

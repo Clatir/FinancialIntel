@@ -112,6 +112,25 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T1051** (A4) Paczka importu ma addytywne `feePayees` (przed / po) i `feeRefusals`; cofnięcie zmienia odbiorcę tylko, gdy jest taki, jak zostawił go
   import. Starsza wersja pomija te pola.
 - **T1052** `BriefingItem.note` – druga linia pod tekstem sprawy (plik i folder nowego pliku z banku).
+- **T1053** (W1) Jedna lista spraw `matters()` (`calc/matters.ts`) z `briefing` i `inboxItems`: grupy `todo` (liczone), `warn`, `info`; kolejność `ORDER`, karta
+  `cardOf` (8 / 5 wierszy, czerwone zawsze). Progi i klucze zostają w źródłach.
+- **T1054** (W1) Krótkie słowa wiersza to `MatterWords` (nazwa, kwota, szczegół). Zdania i klucze powiadomień systemowych bez zmian.
+  Opis aplikacji w AltStore (D124) mówi „Do zrobienia” zamiast „Powiadomienia”.
+- **T1055** (P6) `signalsOf` skleja sygnały tylko dla listy; `anomalies()` i znacznik w Operacjach bez zmian. Kategoria idzie ze swoim zakupem niezależnie
+  od jego wieku.
+- **T1056** (W1) `feesToPay` sprawdza „Zapłacone dziś” symulacją według reguły stanu opłaty (`closedBy`); `today: null`, gdy płatność z dziś zamknęłaby inny
+  termin. „Połącz”: ta sama kwota, okno terminu, wydatek bez opłaty, linii i domownika, bez odbiorców odmówionych w imporcie (T1050).
+- **T1057** (A2) `surePair` i `splitOf`: pewna para i jeden odczyt podziału z logu silnika, wspólny dla wiersza i okna. „Cofnij” podziału działa tylko na
+  niezmienionym.
+- **T1058** (W1) `useMatters` pamięta ostatni wynik dla wszystkich ekranów. Pierwsze liczenie duplikatów (10 s po otwarciu folderu) i odczyt usuniętych
+  uruchamia tylko gospodarz licznika.
+- **T1059** (W1) Odłączone okno dostaje gotowe wiersze i odsyła sam klucz sprawy; główne okno szuka jej w `lastMatters()`.
+- **T1060** (W1) `hidden` – klucze spraw pokazanych w innej karcie; `elsewhere` – rodzaje do decyzji na innym urządzeniu („na komputerze”, bez licznika).
+  Zmienia brzmienie T694.
+- **T1061** (W1) Jeden wiersz na firewall z podziałem i na korektę z powtórzeniem. Przed kreatorem startu tylko sprawy folderu i to, co Pulpit mówił dotąd
+  (AP-25).
+- **T1062** (W1) `useRowsMoved`: 0,9 s po zmianie wierszy drugi klik dwukliku, a na telefonie każde dotknięcie, nic nie robi. `MenuButton` – wspólny
+  przycisk z menu.
 - **T1063** (O3) Wiersze Ctrl+K poza komendami: `palette/places.ts` (panele, listy, zakładki) i `settingsItems.ts` (`panel` albo `field`); prowadzi `focusPlace`
   i jeden `useFocusPlace` w oknie, rozwinięcie panelu bez zapisu układu.
 - **T1064** (O3) Kolejność wyników `byWords` (`shared/search.ts`): początek nazwy, początek słowa, środek słowa, słowa pomocnicze.
