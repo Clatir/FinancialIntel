@@ -19,7 +19,7 @@ type World = Parameters<typeof seedFolder>[1]
 const spent = (date: string, amount: number, counterparty: string, categoryId: string) => ({ date, accountId: MBANK, kind: 'expense', amount: -zl(amount), counterparty, categoryId })
 
 /** October–December alike: 4 000 zł of the salary spent 1 500 zł – 2 500 zł left; the averages: Jedzenie 1 200, Dom 300. */
-export function january(o: { again?: boolean; approved?: string } = {}): World {
+export function january(o: { again?: boolean; approved?: string; inflow?: { date: string; time: string } } = {}): World {
   const plan = { salary: zl(4000), envelopes: { [FOOD]: zl(1500), [HOME]: zl(500) } }
   return {
     settings: (s) => ({
@@ -40,7 +40,7 @@ export function january(o: { again?: boolean; approved?: string } = {}): World {
       ],
       transactions: [
         ...['2026-10', '2026-11', '2026-12'].flatMap((m) => [spent(`${m}-08`, 1200, 'Biedronka', defaultCategoryId(1, 1)), spent(`${m}-15`, 300, 'Castorama', HOME)]),
-        { id: INFLOW, date: '2027-01-02', accountId: MBANK, kind: 'trading', amount: zl(2500), counterparty: 'XTB S.A.' }
+        { id: INFLOW, date: '2027-01-02', accountId: MBANK, kind: 'trading', amount: zl(2500), counterparty: 'XTB S.A.', ...o.inflow }
       ]
     }
   }

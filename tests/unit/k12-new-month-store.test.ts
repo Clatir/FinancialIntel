@@ -52,8 +52,10 @@ const { useIctj } = await import('../../src/renderer/store/ictj')
 const { CompactContext } = await import('../../src/renderer/components/ui')
 const { useMatters } = await import('../../src/renderer/features/inbox/state')
 const { useNewMonth, useNewMonthKeys, putOffNewMonth } = await import('../../src/renderer/features/bridge/newMonthState')
-const { approveMonth, dailyBaseWith, inflowRowText, laterNewMonth, lootRowText, newMonthPreview } = await import('../../src/renderer/features/bridge/newMonthActions')
+const { approveMonth, dailyBaseWith, inflowRowText, laterNewMonth, lootRowText, newMonthDraftKey, newMonthPreview } = await import('../../src/renderer/features/bridge/newMonthActions')
 const { useLootOptions } = await import('../../src/renderer/features/month/LootChoice')
+const { lootDraftKey, lootOtherKey } = await import('../../src/renderer/features/month/LootForm')
+const { setDraft, useDraft } = await import('../../src/renderer/store/drafts')
 const { envelopeChanges } = await import('../../src/renderer/features/month/averages')
 
 const START = '2026-10-01'
@@ -139,7 +141,7 @@ function approve(choice: LootSplitChoice = ALL) {
   const c = card()!
   const picked = c.loot > 0 ? choice : null
   const shown = newMonthPreview(c, picked)!
-  return { card: c, shown, done: approveMonth({ card: c, choice: picked, shown, names, draft: {}, typed: null }) }
+  return { card: c, shown, done: approveMonth({ card: c, choice: picked, shown, names }) }
 }
 const records = <C extends 'transactions' | 'dockings' | 'months'>(c: C) => Object.values(data.useData.getState().records[c]).map((e) => e.record)
 const approved = () => data.useData.getState().fi!.settings.budget.monthApproved
@@ -289,7 +291,7 @@ describe('kwoty na karcie to kwoty po zapisie, co do grosza', () => {
     data.addRecord('transactions', op('2027-01-03', 1000, { kind: 'income', counterparty: 'Premia' }))
     const now = content()
     expect(now).not.toBe(before)
-    expect(approveMonth({ card: c, choice: ALL, shown, names, draft: {}, typed: null })).toBe('stale')
+    expect(approveMonth({ card: c, choice: ALL, shown, names })).toBe('stale')
     expect(content()).toBe(now)
     expect(approved()).toBeUndefined()
     expect(said()).toBe('Kwoty na karcie zmieniły się przed chwilą – nic nie zapisano. Sprawdź je i zatwierdź jeszcze raz.')
@@ -333,6 +335,47 @@ describe('jeden zapis i jedno „Cofnij”', () => {
     expect(card()).toMatchObject({ loot: zl(1500), inflows: [{ amount: zl(2500) }] })
   })
 
+  it('„Cofnij” oddaje też wybór na karcie i wpisany podział z Planu miesiąca; wpisany od nowa zostaje', () => {
+    const split = { next: zl(100), goals: { [BIKE]: zl(400) }, envelopes: {} }
+    const drafts = () => [newMonthDraftKey('2027-01'), lootDraftKey('2026-12'), lootOtherKey('2026-12')].map((k) => read(() => useDraft<unknown>(k, () => null))[0])
+    open()
+    setDraft(newMonthDraftKey('2027-01'), { pick: 'shields', open: 'loot' })
+    setDraft(lootDraftKey('2026-12'), split)
+    setDraft(lootOtherKey('2026-12'), true)
+    approve()
+    expect(drafts()).toEqual([null, null, null])
+    undo()
+    expect(drafts()).toEqual([{ pick: 'shields', open: 'loot' }, split, true])
+
+    ui.useUi.setState({ toasts: [] })
+    approve()
+    setDraft(lootDraftKey('2026-12'), { ...split, next: zl(200) })
+    undo()
+    expect(drafts()).toEqual([{ pick: 'shields', open: 'loot' }, { ...split, next: zl(200) }, true])
+  })
+
+  it('„Cofnij” po otwarciu innego folderu niczego w nim nie rusza; po „Później” oddaje kartę w swoim', () => {
+    open({ inflows: [XTB], dir: '/dane-a' })
+    approve()
+    const cofnij = toasts().at(-1)!.action!
+    open({ inflows: [XTB], dir: '/dane-b', approved: '2027-01' })
+    const other = content()
+    cofnij.run()
+    expect(said()).toBe('Nic nie cofnięto – otwarty jest inny folder danych.')
+    expect(approved()).toBe('2027-01')
+    expect(content()).toBe(other)
+
+    open({ dir: '/dane-a' })
+    laterNewMonth(card()!, '2027-01-03')
+    const later = toasts().at(-1)!.action!
+    open({ dir: '/dane-b' })
+    putOffNewMonth(true)
+    later.run()
+    expect(card()).toBeNull()
+    open({ dir: '/dane-a' })
+    expect(card()).not.toBeNull()
+  })
+
   it('podzielona nadwyżka i dwa wpływy w toaście', () => {
     open({ inflows: [XTB, { date: '2027-01-01', amount: 100 }] })
     approve({ nextMonth: 0, goals: { [BIKE]: zl(750) }, envelopes: {} })
@@ -370,7 +413,7 @@ describe('jeden zapis i jedno „Cofnij”', () => {
     const c = card()!
     const shown = newMonthPreview(c, ALL)!
     const broken = { ...c, inflows: c.inflows.map((d) => ({ ...d, state: 'before-start' as const })) }
-    expect(approveMonth({ card: broken, choice: ALL, shown, names, draft: {}, typed: null })).toBe('failed')
+    expect(approveMonth({ card: broken, choice: ALL, shown, names })).toBe('failed')
     expect(said()).toBe('Nie zatwierdzono całego miesiąca. Zapisano: nadwyżka 1500,00 zł do bufora. Bez zapisu: wpływ z XTB 2500,00 zł.')
     expect(approved()).toBeUndefined()
     expect(records('dockings')).toEqual([])

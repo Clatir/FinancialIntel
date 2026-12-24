@@ -13,13 +13,13 @@ import { plnText } from '../../components/fields'
 import { monthGenName, monthName, plural } from '../../lib/format'
 import { playSound } from '../../lib/sounds'
 import { canWrite, updateSettings, useData } from '../../store/data'
-import { clearDraft, setDraft } from '../../store/drafts'
+import { takeDrafts } from '../../store/drafts'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { toast } from '../../store/ui'
 import { undoable } from '../../store/undo'
 import { dockingOf, writeDocking } from '../dock/actions'
 import { plannedOf, writeLoot } from '../month/actions'
-import { lootDraftKey, lootOtherKey, type LootDraft } from '../month/LootForm'
+import { lootDraftKey, lootOtherKey } from '../month/LootForm'
 import { putOffNewMonth } from './newMonthState'
 
 const zl = (grosze: number) => `${plnText(grosze)} zł`
@@ -92,6 +92,8 @@ const inflowsSaid = (amounts: readonly number[], done = true): string => {
 
 const amountOf = (d: NewMonth['inflows'][number]) => Math.abs(d.transaction?.amount ?? d.amount)
 
+const dataDir = () => useData.getState().status?.dataDir
+
 const markApproved = (month: string | undefined): boolean =>
   updateSettings((f) => {
     const { monthApproved: _was, ...budget } = f.settings.budget
@@ -104,9 +106,6 @@ export interface Approval {
   /** The amounts the card shows. */
   shown: ApprovedAmounts
   names: Names
-  /** What is picked in the card: „Cofnij” gives it back. */
-  draft: NewMonthDraft
-  typed: LootDraft | null
 }
 
 /**
@@ -114,7 +113,7 @@ export interface Approval {
  * now (a purchase with a later hour of today counted meanwhile): nothing written, the card counts them again. A write
  * refused stops the rest: the toast says what was saved and what was not, the month stays unapproved.
  */
-export function approveMonth({ card, choice, shown, names, draft, typed }: Approval): 'saved' | 'stale' | 'failed' {
+export function approveMonth({ card, choice, shown, names }: Approval): 'saved' | 'stale' | 'failed' {
   if (!canWrite()) return 'failed'
   if (!deepEqual(newMonthPreview(card, choice), shown)) {
     toast('Kwoty na karcie zmieniły się przed chwilą – nic nie zapisano. Sprawdź je i zatwierdź jeszcze raz.', 'info', 7000)
@@ -145,20 +144,21 @@ export function approveMonth({ card, choice, shown, names, draft, typed }: Appro
   }
   const said = [...written.map((w) => w.said).filter(Boolean), ...(docked.length ? [inflowsSaid(docked)] : [])]
   if (docked.length) playSound('docking')
-  if (!failed) {
-    markApproved(card.month)
-    for (const key of [newMonthDraftKey(card.month), lootDraftKey(card.prev), lootOtherKey(card.prev)]) clearDraft(key)
-  }
+  if (!failed) markApproved(card.month)
+  // What was picked in the card and typed in the form of the split (Plan miesiąca has the same one) – back with „Cofnij”.
+  const drafts = failed ? null : takeDrafts([newMonthDraftKey(card.month), lootDraftKey(card.prev), lootOtherKey(card.prev)])
+  const dir = dataDir()
   const undo = {
     label: 'Cofnij',
     run: () => {
+      // Another folder open since: its month and its drafts are not this approval's.
+      if (dataDir() !== dir) return toast('Nic nie cofnięto – otwarty jest inny folder danych.', 'info')
       if (!canWrite()) return
       const there = written.filter((w) => w.state() !== 'gone')
       const back = undoable(there, (w) => w.state() === 'left', 'zapisy')
       // The card again, as it was – unless all of it changed since: then the month stays decided.
       if (!failed && (back.length || !there.length)) {
-        setDraft(newMonthDraftKey(card.month), draft)
-        if (typed) setDraft(lootDraftKey(card.prev), typed)
+        drafts?.()
         if (useData.getState().fi?.settings.budget.monthApproved === card.month) markApproved(undefined)
       }
       for (const w of back) w.back()
@@ -176,11 +176,12 @@ export function approveMonth({ card, choice, shown, names, draft, typed }: Appro
 
 /** „Później” and „×”: the card back tomorrow, its matters on the list until then. The 7th is its last day. */
 export function laterNewMonth(card: NewMonth, today: string): void {
+  const dir = dataDir()
   putOffNewMonth(true)
   const last = today.endsWith('-07')
   const what = [...(card.loot > 0 ? ['nadwyżka'] : []), ...(card.inflows.length ? [plural(card.inflows.length, 'wpływ z XTB', 'wpływy z XTB', 'wpływy z XTB')] : [])]
   const when = last ? (card.loot > 0 ? 'Bez decyzji dziś nadwyżka trafi do bufora.' : 'To ostatni dzień tej karty.') : 'Karta wróci jutro.'
-  toast(`${capital(what.join(' i '))} ${what.length > 1 || card.inflows.length > 1 ? 'czekają' : 'czeka'} w „Do zrobienia”. ${when}`, 'info', 6000, { label: 'Cofnij', run: () => putOffNewMonth(false) })
+  toast(`${capital(what.join(' i '))} ${what.length > 1 || card.inflows.length > 1 ? 'czekają' : 'czeka'} w „Do zrobienia”. ${when}`, 'info', 6000, { label: 'Cofnij', run: () => putOffNewMonth(false, dir) })
 }
 
 /** The basic daily allowance with these limits in the month's plan – the engine's own number; null – none to compare. */

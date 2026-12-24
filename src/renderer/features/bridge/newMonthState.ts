@@ -29,9 +29,8 @@ function stored(): Record<string, string> {
 /** „Ukryj do jutra”: folder → the day the card was put off in it. This device's; the storage is only its copy. */
 const usePutOff = create<Record<string, string>>(() => stored())
 
-/** Put the card off until tomorrow in the folder open now – or bring it back. */
-export function putOffNewMonth(on: boolean): void {
-  const dir = useData.getState().status?.dataDir
+/** Put the card off until tomorrow in the folder open now – or bring it back (`dir` – „Cofnij” of another folder's). */
+export function putOffNewMonth(on: boolean, dir = useData.getState().status?.dataDir): void {
   if (!dir) return
   const today = warsawNow().date
   // Only today's: a day gone by puts nothing off.

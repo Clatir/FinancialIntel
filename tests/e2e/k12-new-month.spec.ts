@@ -151,6 +151,43 @@ test('„Zmień”: „Jak ostatnio” i własne kwoty w karcie, za duże blokuj
   }
 })
 
+test('Kwota nie do odczytania zatrzymuje „Zatwierdź miesiąc”: nic nie zapisano, fokus wraca do pola; Esc i drugie kliknięcie – zapis', async () => {
+  const { app, page, dataDir, errors } = await open()
+  try {
+    await card(page).getByTestId('bridge-new-month-loot-change').click()
+    await card(page).getByTestId('bridge-new-month-pick-other').check()
+    const goal = card(page).getByRole('textbox', { name: 'Cel Rower' })
+    const next = card(page).getByRole('textbox', { name: 'Na następny miesiąc' })
+    const approve = card(page).getByTestId('bridge-new-month-approve')
+    await goal.fill('400')
+    await page.keyboard.press('Tab')
+    // A double click: the second one saves nothing either.
+    await goal.fill('4oo')
+    await approve.dblclick()
+    await expect(toast(page, 'Nieprawidłowa kwota – zostaje poprzednia')).toBeVisible()
+    await expect(goal).toBeFocused()
+    await expect(goal).toHaveValue('400,00')
+    // The next field typed in meanwhile does not clear it – the amount before was never looked at. Its amount makes the
+    // surplus' row a line taller: the click still lands on the button.
+    await goal.fill('')
+    await next.click()
+    await next.fill('100')
+    await approve.click()
+    await expect(goal).toBeFocused()
+    expect([await loot(dataDir), await approved(dataDir)]).toEqual([null, null])
+    // Left with Esc: the amount before, asked for.
+    await goal.fill('4o')
+    await page.keyboard.press('Escape')
+    await expect(goal).toHaveValue('400,00')
+    await approve.click()
+    await expect.poll(() => loot(dataDir)).toMatchObject({ nextMonth: zl(100), goals: { [BIKE]: zl(400) } })
+    await expect.poll(() => approved(dataDir)).toBe('2027-01')
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
 test('„Później” i „×”: sprawy wracają na listę i do licznika do jutra; po ponownym otwarciu okna też', async () => {
   const { app, page, dataDir, errors } = await open()
   try {

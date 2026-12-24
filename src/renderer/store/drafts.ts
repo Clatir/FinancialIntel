@@ -55,6 +55,17 @@ export function clearDraft(key: string): void {
   }, true)
 }
 
+/**
+ * Drops these drafts and gives the way back („Cofnij” of the action that used them up): each as it was, unless its form was
+ * typed in anew since.
+ */
+export function takeDrafts(keys: readonly string[]): () => void {
+  const now = useDrafts.getState()
+  const kept = Object.fromEntries(keys.filter((k) => k in now).map((k) => [k, now[k]]))
+  for (const k of keys) clearDraft(k)
+  return () => useDrafts.setState((s) => ({ ...kept, ...s }))
+}
+
 /** Another folder (its accounts, goals, months): the drafts of the previous one go. */
 useData.subscribe((s, prev) => {
   if (prev.status && s.status && s.status.dataDir !== prev.status.dataDir) useDrafts.setState({}, true)

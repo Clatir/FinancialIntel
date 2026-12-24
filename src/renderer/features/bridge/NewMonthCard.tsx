@@ -17,6 +17,7 @@ import { IconClose } from '../../components/icons'
 import { cx } from '../../components/ui'
 import { countLabel, dayLabel, monthGenName, monthLabel, monthLocName, monthName, plural } from '../../lib/format'
 import { useOneClick } from '../../lib/oneClick'
+import { useRefusedAmount } from '../../lib/refusedAmount'
 import { revealField } from '../../lib/reveal'
 import { NEWER_RECORD_MESSAGE, useData, useLockedReason } from '../../store/data'
 import { useDraft } from '../../store/drafts'
@@ -74,20 +75,24 @@ function Card({ card, fleet }: { card: NewMonth; fleet: FleetState }) {
   const planNewer = usePlanNewer(prev)
   const reason = locked ?? (card.loot > 0 && planNewer ? NEWER_RECORD_MESSAGE : null)
   const ready = !reason && !over && !!amounts
-  const root = useRef<HTMLElement>(null)
   const latest = useRef<{ ready: boolean; approval: Approval | null }>({ ready, approval: null })
-  latest.current = { ready, approval: amounts && { card, choice, shown: amounts, names, draft, typed: pick === 'other' ? typed : null } }
+  latest.current = { ready, approval: amounts && { card, choice, shown: amounts, names } }
+  const fields = useRefusedAmount()
   const once = useOneClick('new-month')
+  // `false` only when nothing changed on the card: the second tap of a double tap never saves the amounts the first one has
+  // just brought (counted again, the field's amount before, what is left after a part refused).
   const approve = (): boolean => {
     // The amount typed and not left yet (on the phone a tap on a button keeps the field's focus): counted first.
     flushSync(() => commitActiveField())
-    const refused = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
-    if (refused) refused.focus()
+    const refused = fields.refused()
+    if (refused) {
+      refused.focus()
+      return true
+    }
     const now = latest.current
-    if (refused || !now.ready || !now.approval) return false
-    const done = approveMonth(now.approval)
-    if (done === 'stale') setAgain((n) => n + 1)
-    return done === 'saved'
+    if (!now.ready || !now.approval) return false
+    if (approveMonth(now.approval) === 'stale') setAgain((n) => n + 1)
+    return true
   }
   const later = () => laterNewMonth(card, fleet.today)
   const hide = fleet.today < lootDeadline(prev) ? 'Ukryj do jutra' : 'Ukryj'
@@ -108,7 +113,7 @@ function Card({ card, fleet }: { card: NewMonth; fleet: FleetState }) {
   )
 
   return (
-    <section ref={root} aria-label="Nowy miesiąc" className={cx('flex min-w-0 flex-col rounded-lg border border-line bg-panel', compact ? 'mx-4 mb-4' : 'mb-6')} data-testid="bridge-new-month" data-month={month}>
+    <section {...fields.on} aria-label="Nowy miesiąc" className={cx('flex min-w-0 flex-col rounded-lg border border-line bg-panel', compact ? 'mx-4 mb-4' : 'mb-6')} data-testid="bridge-new-month" data-month={month}>
       <div className="flex items-start gap-3 px-4 pt-3 pb-[11px]">
         <div className="min-w-0 flex-1">
           <h2 className="text-[16px] leading-6 font-semibold text-fg-strong">Nowy miesiąc: {monthLabel(month)}</h2>
@@ -210,6 +215,9 @@ function Card({ card, fleet }: { card: NewMonth; fleet: FleetState }) {
             type="button"
             className="btn btn-accent justify-center"
             disabled={!ready}
+            // The field keeps the focus until the click (as on the phone): left by the press, its amount may make the surplus' row
+            // a line taller – the button would move from under the pointer and the click be lost.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => once(e, approve)}
             title={compact ? undefined : 'Zapisuje podział nadwyżki i wpływów z XTB. Pensja i koperty zostają bez zmian.'}
             data-testid="bridge-new-month-approve"
