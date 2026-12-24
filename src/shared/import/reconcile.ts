@@ -933,6 +933,7 @@ export function planImport(
     return near
   }
   const feesTyped = ctx.fees ? existing.filter((t) => feeTyped(t) && !locked(t)) : []
+  const joined: Transaction[] = []
   // The cash is another account than the file's (AP-33): never a transfer onto itself. The file's account: a rule's
   // condition of it (AP-45).
   const classifyCtx: ClassifyContext = { ...ctx, accountId, ...(ctx.cash && ctx.cash.id === accountId ? { cash: null } : {}) }
@@ -986,18 +987,20 @@ export function planImport(
     for (const c of candidates) {
       if (!open(c.i, false) || used.has(c.tx.id)) continue
       used.add(c.tx.id)
+      joined.push(c.tx)
       take(c.i, { tx: c.tx })
     }
     const feeRows = (): BankPayment[] =>
       file.rows.flatMap((row, i) => (row.amount < 0 && open(i, false) ? [{ id: String(i), date: row.date, amount: row.amount, accountId, name: row.counterparty || row.title }] : []))
     const pairsOfFees = (unnamed?: (b: BankPayment, c: Container) => boolean): FeePair[] => {
       const typed = feesTyped.filter((t) => !used.has(t.id))
-      return ctx.fees && typed.length ? feePairs({ fees: ctx.fees, transactions: existing, typed, bank: feeRows(), unnamed }) : []
+      return ctx.fees && typed.length ? feePairs({ fees: ctx.fees, transactions: existing, typed, bank: feeRows(), joined, unnamed }) : []
     }
     const takeFee = (x: FeePair) => {
       const i = Number(x.bank.id)
       if (!open(i, false) || used.has(x.tx.id)) return
       used.add(x.tx.id)
+      joined.push(x.tx)
       take(i, { tx: x.tx, fee: x.fee, ...(x.fee.doubt ? { ask: true } : {}) })
     }
     const feeAsked = new Map<string, FeePair>()
@@ -1023,11 +1026,11 @@ export function planImport(
       const ofFee = ask ? feeAsked.get(c.tx.id) : undefined
       if (ofFee && open(Number(ofFee.bank.id), false)) continue
       used.add(c.tx.id)
+      joined.push(c.tx)
       take(c.i, { tx: c.tx, loose: c.exact ? 'name' : 'amount', ...(asked ? { ask } : {}) })
     }
     if (!asked) return
-    for (const x of feeAsked.values()) takeFee(x)
-    // The bank's name tells no fee („JANINA NOWAK” for the rent, „BLIK 77112”): asked, when nothing else is recognized in the row.
+    // Of the rows left now. The bank's name tells no fee („JANINA NOWAK” for the rent, „BLIK 77112”): asked, when nothing else is recognized in the row.
     for (const x of pairsOfFees((b, c) => {
       const d = classifyRow(file.rows[Number(b.id)]!, classifyCtx).decision
       return d.kind === 'expense' && !d.refundable && !d.share && !d.containerId && (!d.categoryId || d.categoryId === c.categoryId)

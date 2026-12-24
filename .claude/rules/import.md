@@ -44,10 +44,9 @@ paths:
   (T320, T324, T330–T332). **Pułapka:** czasów z różnych komputerów (`lastImport`, `importedAt`) nie porównuj „później
   niż” – zegary się różnią; porównuj, czy się zmieniły (`importsMark`, T332) – z dziennikiem `log` (klucz na import;
   scalenie `fi.json` zostawia przy koncie jeden czas) i tylko z tym, co jest w folderze, nigdy z czasem dopisanym tutaj.
-  **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main po ponowieniach (`withRetry`)
-  rzuca `HistoryUnreadableError` ze ścieżką `.history/…` przy folderze albo ostatniej wersji, której nie da się odczytać
-  (brak – ENOENT – to „nic”, plik nie-JSON dalej pominięty; pierwszy błąd zatrzymuje resztę odczytów),
-  `readDeletedBank` daje `unread`, sesja `deletedUnread` (ostrzeżenie w Podglądzie, `rereadDeletedBank`), `runImport` odmawia.
+  **Pułapka (T674):** historia nieczytelna to nigdy „brak usunięć” – `history.deleted` w main rzuca
+  `HistoryUnreadableError` (brak pliku – ENOENT – to „nic”, nie-JSON pominięty), `readDeletedBank` daje `unread`, sesja
+  `deletedUnread` (ostrzeżenie w Podglądzie, `rereadDeletedBank`), a `runImport` odmawia.
 - „Cofnij import” (`shared/import/batch.ts`, okno `features/import/batches.ts`): „zmienione później przez Ciebie” =
   treść inna niż odcisk z paczki (`createdHashes`, `contentHash`, T415). **Pułapka:** zmiany użytkownika nie rozpoznawaj
   po czasie (`updatedAt` kontra chwila paczki) – zapis w trakcie `flushSaves`, zapis bez paczki i zegary komputerów to
@@ -93,21 +92,22 @@ paths:
   Telefon (Z4, T800–T809, T819): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z listą przy każdej jej zmianie –
   `loadScreenFile(…, { quiet })` bez migawki N12, `planned = { sig, file, ids }`; „To inna operacja” w `useScreen.picks` po
   id wiersza listy, `syncPicks` na każdy plan; „Odrzuć” – `discardScreenImport`) → `screenPreview` (wiersz planu ↔ wiersz
-  listy po `row.line`) → `addScreen` = `runImport({
-  quiet })` z pustymi `choices` (propozycje jak „Importuj” bez decyzji, bez uczenia reguł), tylko z czymś nowym; na telefonie
-  (`importOnPhone` – `appInfo.platform === 'ios'`) bez `importBackup`, paczka do „Cofnij” zostaje. `runImport` zwraca
-  `ImportDone`, gdy operacje weszły (`partial` – czego folder potem nie przyjął, T812), albo null. **Pułapka:** plik planu z Workera to jego kopia – porównuj
-  `useImport.file` z zapamiętanym po wczytaniu, nigdy z obiektem wysłanym do `loadScreenFile`.
+  listy po `row.line`) → `addScreen` = `runImport({ quiet })` z pustymi `choices` (propozycje bez decyzji i uczenia reguł),
+  tylko z czymś nowym; na telefonie (`importOnPhone`) bez `importBackup`, paczka do „Cofnij” zostaje. `runImport` zwraca
+  `ImportDone`, gdy operacje weszły (`partial` – czego folder potem nie przyjął, T812), albo null. **Pułapka:** plik planu
+  z Workera to jego kopia – porównuj `useImport.file` z zapamiętanym po wczytaniu, nigdy z wysłanym do `loadScreenFile`.
 - Kwota w walucie (AP-48, T494): import jej nie pisze – znane pliki mBanku jej nie mają (wiersz w innej walucie pominięty);
   usuwana kopia oddaje ją zostającej operacji (`takeUserData`), jak notatkę.
 
 ## Rozpoznanie
 - Kolejność: reguła (`findRule`: marka → cała nazwa → „zawiera” → słowo użytkownika; tryb `amount` z `maxAmount`) →
-  pożyczka z Radaru → przelew własny → domownik → XTB → bankomat, zwrot towaru, opłata banku. Pożyczka tylko otwarta
-  i od dnia jej udzielenia – z regułą i bez (`loanFor`). Reguła innego rodzaju ustępuje pożyczce, domownikowi i XTB
-  (`ruleGivesWay`, T325); słowo z tytułu i przelew własny zostają regułą. Audyt reguł (`audit.ts`) zgłasza tylko to,
-  czemu reguła ustępuje teraz – ta sama `loanFor`; kategorii reguły zarchiwizowanej nie stosuje (`startAudit(…,
-  categories)`, jak `classifyRow` – N86, IMP-2).
+  pożyczka z Radaru → przelew własny → domownik → XTB → bankomat, zwrot towaru → „jak ostatnio” → opłata banku, sieć,
+  słowo. Pożyczka tylko otwarta i od dnia jej udzielenia – z regułą i bez (`loanFor`). Reguła innego rodzaju ustępuje
+  pożyczce, domownikowi i XTB (`ruleGivesWay`, T325); słowo z tytułu i przelew własny zostają regułą. Audyt reguł
+  (`audit.ts`) zgłasza tylko to, czemu reguła ustępuje teraz – ta sama `loanFor`; kategorii reguły zarchiwizowanej nie
+  stosuje (`startAudit(…, categories)`, jak `classifyRow` – N86, IMP-2).
+- „Jak ostatnio” (D3, T991–T993): `brandHistory` (`officer.ts`). Dwie różne ostatnie kategorie marki to pytanie, kategoria
+  samego słownika nie jest wyborem użytkownika (`own`), nazwa wielu sklepów („BLIK 48501”) nic nie mówi (`tellsWho`).
 - Reguły z warunkami (AP-45, T467–T471, `shared/import/conditions.ts`): tryb `conditions` (starsza wersja go pomija),
   „wszystkie” z ≥ 2 warunkami przed regułami jednego dopasowania, jeden warunek i „którykolwiek” po słowach; kierunek to
   pole reguły (zawsze I). Każde wywołanie `findRule` z wiersza / operacji podaje kwotę i konto – bez nich warunek kwoty
@@ -127,17 +127,17 @@ paths:
   `themeCommon`: decyzja pierwszej marki, nic nie sumowane): bez linii z kwotą zmiana tam to decyzja tematu; kilka marek
   z liniami ('brands') – linie zostają w markach, zmiana w temacie trafia do każdej marki (`chooseThemeRow`, T336).
   **Pułapka:** kwota tematu jest dla wszystkich jego wierszy razem, kwota marki – dla jej wierszy: nie składaj linii marek
-  w jedną decyzję tematu (przeglądy N1 2–4: raz o połowę mniej, raz więcej, raz zgubiona kwota). **Pułapka:** `sameChoice`
-  pomija linie 0 zł – do „czy wiersz ma własną decyzję” nie wystarcza (`rowSharesChoice`, T327).
-  Nadwyżka w „w tym za” i regułach (D102, T522–T526, od 1.19.0): reguła pamięta `alsoFor` i `surplusSplit` (`'even' |
-  'debts'`) bez stałych kwot PLN dla domowników (`each: true`, `amount: 0` – najpierw aktualny dług z `owedWithFile`, potem
-  wolna nadwyżka przez `surplusView` + `evenShares` / `debtShares`). Nadwyżka dla osoby z `inflow: 'ask'` (linia
-  `surplus: true` bez `inflowKind` albo spłata na wierszu > `owedLeftOfRow` bez `advanceChosen`) trzyma temat jako `'todo'`
-  (`hasUnansweredAskSurplus`); odpowiedź na linii reguły zostawia `each: true` (`advanceChosen: true`, `ask: undefined`) i
-  zapisuje głos w `inflowVotes`.
+  w jedną decyzję tematu. **Pułapka:** `sameChoice` pomija linie 0 zł – do „czy wiersz ma własną decyzję” nie wystarcza
+  (`rowSharesChoice`, T327). Nadwyżka w „w tym za” i regułach (D102, T522–T526, od 1.19.0): reguła pamięta `alsoFor` i
+  `surplusSplit` (`'even' | 'debts'`) bez stałych kwot PLN dla domowników (`each: true`, `amount: 0` – najpierw aktualny
+  dług z `owedWithFile`, potem wolna nadwyżka przez `surplusView` + `evenShares` / `debtShares`). Nadwyżka dla osoby z
+  `inflow: 'ask'` (linia `surplus: true` bez `inflowKind` albo spłata na wierszu > `owedLeftOfRow` bez `advanceChosen`)
+  trzyma temat jako `'todo'` (`hasUnansweredAskSurplus`); odpowiedź na linii reguły zostawia `each: true` (`advanceChosen:
+  true`, `ask: undefined`) i zapisuje głos w `inflowVotes`.
 - Wpłata domownika (AP-4, T351): opcje `household:<osoba>:income|advance|all-income|all-advance`, jedna nazwa wyboru
   (`MEMBER_MONEY_TEXT` – lista, temat, podgląd, reguła). „spłata, reszta jako …” = `inflowKind: 'repay'` + `advance`.
-  Cel inny niż spłata to inna grupa (`proposalSig` – `in:…`, T668).
+  Cel inny niż spłata to inna grupa (`proposalSig` – `in:…`, T668). Pytanie o resztę i jej kwota – tylko `restsAsked`
+  (T996: księga po zapisie pliku, nigdy „dług − suma” – przelew sprzed zakupu niczego nie spłaca).
   Reguła reszty nie zapamiętuje – „spłata” bierze ją z ustawienia osoby (D80 b, `restNotOfRule` w edytorze reguły).
   **Pułapka:** opcja „reszta jako zaliczka” nigdy `inflowKind: 'advance'` (AF-8 – reguła uczyła się omijać dług).
   **Pułapka:** zmiana w liście w obrębie tej samej osoby zostawia linie „w tym za” i części pożyczki (`listChoice` – cel
@@ -151,7 +151,7 @@ paths:
 - Rodzaje `PER_OPERATION_KINDS` (pożyczka, PIT-38, XTB) nigdy regułą – poza spłatą pożyczki z Radaru (T358: `loanId`,
   `loanAmount`; tylko otwarta od swojego dnia – `ruleLoanFor`; „zapamiętaj” domyślnie wyłączone – `remembersByDefault`
   w `groupsDecided`, jedynym księgowaniu decyzji grup).
-  Kategoria mBanku tylko jako podpowiedź (`hintFor`).
+  Kategoria mBanku tylko jako podpowiedź (`hintFor`); kilka kategorii do wyboru – `categoryHints` z `hintIndexNow`.
 - Bankomat (D100, AP-33, T422): przelew własny pliku → konto gotówki (`ClassifyContext.cash` z `cashAccountOf`, nigdy
   konto pliku), bez niego wydatek „Gotówka” i propozycja konta przy pliku (`features/import/cash.tsx`). **Pułapka:**
   reguła wydatku „Gotówka” na wypłacie ustępuje przelewowi (`isCashExpenseRule`) – dlatego „zapamiętaj” jej nie uczy
@@ -161,11 +161,14 @@ paths:
 - Słowo kluczowe z ekranu importu (propozycja słowa, pasek zaznaczonych) – tylko `addKeywordRule` (toast z „Cofnij”,
   T676), nigdy `saveKeywordRule` wprost. „Zastosuj do historii” – wiersz i podsumowanie z `historyChangeText` /
   `historyChangesText` (zmiana finansującego widoczna – `ruleChange`, T675).
-- Łączenie i duplikaty: `looseMatch` (kwota, ±3 dni, podobieństwo kontrahenta), także między kontami; decyzja
-  użytkownika („Nie łącz”, `notDuplicates`, `notSimilar`) zawsze wygrywa. **Pułapka:** `notDuplicates` trzyma też
-  „zostaw” innych meldunków (`back:`, `correction:`, `transfer:`, `transfer-lone:`, AP-4: `advanceRule:`, `advanceKept:`) –
-  pary panelu duplikatów tylko przez `isDuplicatePairKey`; klucz nowego meldunku – z przedrostkiem dopisanym do
-  `REPORT_KEY_PREFIXES` (`import/duplicates.ts`).
+- Łączenie i duplikaty: `looseMatch` (kwota, ±3 dni, podobieństwo kontrahenta), także między kontami; ręczna płatność
+  stałej opłaty – z wierszem tego samego terminu, choćby po tygodniach (`feePairs`, T994: jedna reguła planu i panelu).
+  Połączony wpis bez kategorii bierze ją z pliku (`categoryOfJoined`, T995). Decyzja użytkownika („Nie łącz”,
+  `notDuplicates`, `notSimilar`) zawsze wygrywa. **Pułapka:** `notDuplicates` trzyma też „zostaw” innych meldunków
+  (`back:`, `correction:`, `transfer:`, `transfer-lone:`, AP-4: `advanceRule:`, `advanceKept:`) – pary panelu duplikatów
+  tylko przez `isDuplicatePairKey`; klucz nowego meldunku – z przedrostkiem w `REPORT_KEY_PREFIXES` (`duplicates.ts`).
+- Saldo z „historii rachunku” (`statement.ts`): różnica z samych świeżych wpisów bez wiersza banku to nie korekta –
+  `waitingOf` (T997); każde miejsce, które po imporcie proponuje korektę, pyta najpierw o to.
 - Tożsamość wiersza między formatami (B5) to miara, nie klucz – stosuj ją wszędzie, gdzie działa klucz: przy usuniętych
   (T320), na kontach tego samego numeru rachunku (T321), przy rozliczeniu (stary klucz w `altKeys`, T323). Kolejność
   przejść planu ma znaczenie: B5 tutaj bierze też wiersze `elsewhere` z B35 (kopia → `RowCopy`, „usuń duplikat”), a

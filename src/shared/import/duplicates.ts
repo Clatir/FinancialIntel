@@ -51,9 +51,6 @@ export interface DuplicateGroup {
   fee?: FeeMatch
 }
 
-/** How far from a fee's entry (T994) an operation of the bank not linked to the fee is looked for: a month's due and its early payments. */
-const UNLINKED_DAYS = 45
-
 /** The key of a hand-typed operation and its copy (the two ids, sorted). */
 export const duplicateKey = (ids: readonly string[]): string => [...ids].sort().join('|')
 /** The key of a row of the bank imported more than once (whatever the number of copies). */
@@ -206,29 +203,27 @@ export function findDuplicates(
   }
 
   // A fixed fee's payment typed by hand and the bank's of the same due (T994, `feePairs`) – as the import joins them, the
-  // ones already in the budget: the bank's linked to the fee, or not linked to any, of the entry's amount and account.
+  // ones already in the budget: the bank's all linked to the fee, or linked to none.
   const typed = fees ? manual.filter((t) => feeTyped(t) && !used.has(t.id)) : []
   if (fees && typed.length) {
     const byId = new Map(txs.map((t) => [t.id, t]))
-    const free = (t: Transaction) => !used.has(t.id) && !inRowGroups.has(t.id)
-    const bank = new Map<string, BankPayment>()
-    const add = (t: Transaction, containerId: string | null) => bank.set(t.id, { id: t.id, date: t.date, amount: t.amount, accountId: t.accountId, name: t.bank!.counterparty || t.title, containerId })
+    const bank: BankPayment[] = []
+    const add = (t: Transaction, containerId: string | null) => {
+      if (!used.has(t.id) && !inRowGroups.has(t.id)) bank.push({ id: t.id, date: t.date, amount: t.amount, accountId: t.accountId, name: t.bank!.counterparty || t.title, containerId })
+    }
     const index = paymentsIndex(txs).byContainer
     for (const id of new Set(typed.map((t) => feeTyped(t)!)))
       for (const p of index.get(id) ?? []) {
         const t = byId.get(p.id)!
-        if (t.bank && free(t) && p.amount === -t.amount) add(t, id)
+        if (t.bank && p.amount === -t.amount) add(t, id)
       }
-    for (const own of typed)
-      for (let d = -UNLINKED_DAYS; d <= UNLINKED_DAYS; d++)
-        for (const t of banked.get(`${own.accountId}|${addDays(own.date, d)}`) ?? [])
-          if (t.amount === own.amount && free(t) && t.kind === 'expense' && !t.containerId && !t.splits.length && !t.refundable) add(t, null)
+    for (const t of txs) if (t.bank && t.kind === 'expense' && t.amount < 0 && !t.containerId && !t.splits.length && !t.refundable) add(t, null)
     const pairs = feePairs({
       fees,
       transactions: txs,
       typed,
-      bank: [...bank.values()],
-      // The bank's payments that came after the entry was written: the app did not count them then – what the entry was for.
+      bank,
+      joined: out.filter((g) => g.kind === 'manual').map((g) => byId.get(g.keep)!),
       known: (id, own) => !byId.get(id)?.bank || byId.get(id)!.createdAt < own.createdAt,
       unnamed: (b, c) => {
         const { categoryId } = byId.get(b.id)!
@@ -247,7 +242,7 @@ export function findDuplicates(
         remove: [copy.id],
         conflict: conflicting(own, [copy]),
         blocked: blockedOf(own, [copy]),
-        differs: fee.doubt === 'amount' || fee.doubt === 'name' ? fee.doubt : '',
+        differs: copy.amount !== own.amount ? 'amount' : fee.doubt === 'name' ? 'name' : '',
         ...(fee.doubt ? { ask: true } : {}),
         fee
       })

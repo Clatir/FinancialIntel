@@ -91,6 +91,18 @@ const after = (before: Transaction[], r: ReturnType<typeof write>): Transaction[
   return [...out.values()]
 }
 
+/** The bank's operation in the budget linked to no fee: its name is not written as the fee's payee. */
+const inBudget = (date: string, amount: number, name: string, over: Partial<Transaction> = {}): Transaction =>
+  paidByBank(RENT_FEE, date, {
+    amount,
+    counterparty: name,
+    containerId: null,
+    categoryId: null,
+    bank: { format: 'mbank', key: `mbank:${++seq}`, description: name, counterparty: name, operation: ORDER, category: '', pending: false, importedAt: `${date}T20:00:00.000Z`, source: 'lista' },
+    ...over
+  })
+const panel = (all: Transaction[], containers: Container[]) => findDuplicates(all, [], {}, {}, { containers, start: START })
+
 describe('opłata oznaczona „Zapłacone” nie liczy się drugi raz po imporcie (T994)', () => {
   it('dowód W1: wpis z 23.12 i wiersz banku z 05.12, 19.12 i 20.12 to jedna płatność – bez pytania, z datą i wierszem banku', () => {
     for (const date of ['2026-12-05', '2026-12-19', '2026-12-20']) {
@@ -227,7 +239,30 @@ describe('opłata oznaczona „Zapłacone” nie liczy się drugi raz po imporci
   it('opłata roczna: jej termin ma rok, wpis po miesiącu od pobrania dalej jest tą samą płatnością', () => {
     const insurance = fee({ name: 'Ubezpieczenie', amount: 96000, cycleMonths: 12, dueMonth: '2026-11', dueDay: 10, counterparty: 'PZU', categoryId: BILLS })
     const own = paidByHand(insurance)
-    expect(joined(planned([row('2026-11-12', { counterparty: 'PZU SA', description: 'PZU', title: 'POLISA', amount: -96000 })], [own], [insurance]))).toEqual([[own.id, null, false]])
+    const bank = row('2026-11-12', { counterparty: 'PZU SA', description: 'PZU', title: 'POLISA', amount: -96000 })
+    expect(joined(planned([bank], [own], [insurance]))).toEqual([[own.id, null, false]])
+    // Marked paid five weeks before the bank took it: asked, not a second payment said nowhere.
+    const early = paidByHand(insurance, { date: '2026-10-08' })
+    expect(joined(planned([bank], [early], [insurance]))).toEqual([[early.id, 'due', true]])
+  })
+
+  it('opłata w wybranych miesiącach: wiersz listopadowej raty nie łączy się po cichu z wpisem wrześniowej', () => {
+    const tax = fee({ name: 'Podatek od nieruchomości', amount: 21000, cycleMonths: 12, schedule: [3, 5, 9, 11], dueMonth: '2026-09', dueDay: 15, counterparty: 'URZĄD GMINY TESTOWO', categoryId: BILLS })
+    const own = paidByHand(tax, { date: '2026-09-20' })
+    const bank = (date: string) => row(date, { counterparty: 'URZĄD GMINY TESTOWO', description: `URZĄD GMINY ${date}`, title: 'RATA', amount: -21000 })
+    expect(joined(planned([bank('2026-11-12')], [own], [tax]))).toEqual([[own.id, 'due', true]])
+    expect(joined(planned([bank('2026-09-14')], [own], [tax]))).toEqual([[own.id, null, false]])
+  })
+
+  it('ta sama kwota z sąsiedniego terminu przed inną kwotą z tego samego (druga umowa jednego odbiorcy)', () => {
+    const net = fee({ name: 'Internet', amount: 7900, dueDay: 12, counterparty: 'Orange Światłowód', categoryId: BILLS })
+    const linked = ['2026-09-12', '2026-10-12'].map((d) => paidByBank(net, d))
+    const late = inBudget('2026-11-25', -7900, 'ORANGE POLSKA S.A.', { createdAt: NOW })
+    const phone = inBudget('2026-12-10', -4500, 'ORANGE POLSKA S.A.', { createdAt: NOW })
+    const own = paidByHand(net, { date: '2026-12-14' })
+    expect(panel([...linked, late, phone, own], [net])).toMatchObject([{ keep: own.id, remove: [late.id], ask: true, fee: { doubt: 'due' } }])
+    // Alone, the other contract's is asked about.
+    expect(panel([...linked, phone, own], [net])).toMatchObject([{ keep: own.id, remove: [phone.id], ask: true, differs: 'amount' }])
   })
 
   it('wpis z nowszej wersji aplikacji, podzielony, zwykły bez opłaty: nie łączy', () => {
@@ -261,6 +296,138 @@ describe('opłata oznaczona „Zapłacone” nie liczy się drugi raz po imporci
     expect(g!.ask).toBeUndefined()
     // Without the fees (an older caller) – as before.
     expect(findDuplicates([...paidBefore(RENT_FEE), late, early], [])).toEqual([])
+  })
+
+  it('inna kwota zostawiona w imporcie jest w duplikatach także, gdy wiersz banku nie wszedł jako płatność opłaty', () => {
+    // „TAURON SPRZEDAZ” is not written as the fee's payee: the import does not link it to the fee.
+    const power = fee({ name: 'Prąd', amount: 18000, dueDay: 20, counterparty: 'Tauron', categoryId: BILLS, variable: true })
+    const own = paidByHand(power)
+    const before = [...['2026-09-20', '2026-10-20', '2026-11-20'].map((d) => paidByBank(power, d)), own]
+    const plan = planned([row('2026-12-12', { counterparty: 'TAURON SPRZEDAZ', description: 'TAURON SPRZEDAZ', title: '', amount: -16342 })], before, [power])
+    expect(joined(plan)).toEqual([[own.id, 'amount', true]])
+    const apart = write(plan)
+    expect(apart.create[0]!.containerId ?? null).toBeNull()
+    const [g, ...more] = panel(after(before, apart), [power])
+    expect(more).toEqual([])
+    expect(g).toMatchObject({ kind: 'manual', keep: own.id, remove: [apart.create[0]!.id], differs: 'amount', ask: true, fee: { name: 'Prąd', due: '2026-12-20', doubt: 'amount' } })
+  })
+
+  it('„Zapłacone” po imporcie wiersza, którego nic nie podpięło do opłaty: możliwy duplikat, nie druga płatność po cichu', () => {
+    const net = fee({ name: 'Internet', amount: 7900, dueDay: 12, counterparty: 'Orange Światłowód', categoryId: BILLS })
+    const linked = ['2026-09-12', '2026-10-12', '2026-11-12'].map((d) => paidByBank(net, d))
+    // In the budget since 13.12 as an expense of no fee – the fee looked unpaid, so it was marked paid on 23.12.
+    const bank = inBudget('2026-12-12', -7900, 'ORANGE POLSKA S.A.')
+    const own = paidByHand(net)
+    expect(panel([...linked, bank, own], [net])).toMatchObject([{ keep: own.id, remove: [bank.id], ask: true, differs: '', fee: { name: 'Internet', due: '2026-12-12', doubt: 'late' } }])
+    // Written before the bank's came: surely one.
+    const [sure] = panel([...linked, { ...bank, createdAt: NOW }, own], [net])
+    expect(sure).toMatchObject({ keep: own.id, remove: [bank.id], fee: { doubt: null } })
+    expect(sure!.ask).toBeUndefined()
+    // Another shop of the amount says nothing.
+    expect(panel([...linked, inBudget('2026-12-12', -7900, 'KSIĘGARNIA TESTOWA', { categoryId: FOOD }), own], [net])).toEqual([])
+  })
+
+  it('kilka zaległych terminów oznaczonych jednego dnia po imporcie historii: każdy ze swoim wierszem, choćby sprzed miesięcy', () => {
+    const net = fee({ name: 'Internet', amount: 7900, dueDay: 12, counterparty: 'Orange Światłowód', categoryId: BILLS })
+    const bank = ['2026-09-12', '2026-10-12', '2026-11-12', '2026-12-12'].map((d) => inBudget(d, -7900, 'ORANGE POLSKA S.A.', { createdAt: '2026-12-20T18:00:00.000Z' }))
+    const typed = bank.map(() => paidByHand(net))
+    const groups = panel([...bank, ...typed], [net])
+    expect(groups.map((g) => g.fee?.due).sort()).toEqual(['2026-09-12', '2026-10-12', '2026-11-12', '2026-12-12'])
+    expect(new Set(groups.flatMap((g) => [g.keep, ...g.remove]))).toEqual(new Set([...bank, ...typed].map((t) => t.id)))
+    expect(groups.every((g) => g.ask && g.fee?.doubt === 'late')).toBe(true)
+  })
+
+  it('termin już zapłacony wierszem banku i wpis z telefonu, który tego importu jeszcze nie miał: pyta – inna kwota i następny termin to osobne płatności', () => {
+    const december = paidByBank(RENT_FEE, '2026-12-05')
+    const phone = paidByHand(RENT_FEE, { date: '2026-12-10', createdAt: '2026-12-10T18:00:00.000Z' })
+    const paid = [...paidBefore(RENT_FEE), december]
+    expect(panel([...paid, phone], [RENT_FEE])).toMatchObject([{ keep: phone.id, remove: [december.id], ask: true, fee: { due: '2026-12-05', doubt: 'late' } }])
+    expect(panel([...paid, { ...phone, amount: -100000 }], [RENT_FEE])).toEqual([])
+    expect(panel([...paid, { ...phone, date: '2026-12-23' }], [RENT_FEE])).toEqual([])
+  })
+
+  it('nazwa, która nic nie mówi: dwa wpisy i dwa wiersze – oba w parach, choć bliższy dniem jest cudzy wiersz', () => {
+    const garage = fee({ name: 'Garaż', amount: 20000, dueDay: 10, counterparty: '', categoryId: BILLS })
+    const bank = [inBudget('2026-10-15', -20000, 'JANINA TESTOWA', { createdAt: NOW }), inBudget('2026-11-07', -20000, 'JANINA TESTOWA', { createdAt: NOW })]
+    const typed = ['2026-10-30', '2026-11-18'].map((date) => paidByHand(garage, { date }))
+    const groups = panel([paidByBank(garage, '2026-09-10'), ...bank, ...typed], [garage])
+    expect(groups).toHaveLength(2)
+    expect(groups.every((g) => g.ask && g.fee?.doubt === 'name')).toBe(true)
+  })
+
+  it('zaległe terminy oznaczone jednego dnia, dwa dni po ostatnim wierszu: żaden wiersz nie wchodzi drugi raz', () => {
+    const days = ['2026-09-05', '2026-10-05', '2026-11-05', '2026-12-05']
+    const typed = days.map(() => paidByHand(RENT_FEE, { date: '2026-12-07', createdAt: '2026-12-07T18:00:00.000Z' }))
+    const plan = planned(days.map((d) => row(d)), typed, [RENT_FEE])
+    // The nearest row takes an entry by ±3 days – the other three keep the dues left.
+    expect(plan.rows.map((p) => p.status)).toEqual(['merge', 'merge', 'merge', 'merge'])
+    expect(plan.rows.some((p) => p.status === 'merge' && p.ask)).toBe(false)
+    expect(write(plan).create).toEqual([])
+    // Imported before the entries were written: the panel has them all.
+    const bank = days.map((d) => paidByBank(RENT_FEE, d, { containerId: null, createdAt: '2026-12-06T09:00:00.000Z' }))
+    const groups = panel([...bank, ...typed], [RENT_FEE])
+    expect(new Set(groups.flatMap((g) => [g.keep, ...g.remove]))).toEqual(new Set([...bank, ...typed].map((t) => t.id)))
+    // The same with bills of varying amounts: the pairs of another amount are asked – and in the panel, when left apart.
+    const power = fee({ name: 'Prąd', amount: 18000, dueDay: 5, counterparty: 'TAURON', categoryId: BILLS, variable: true })
+    const bills = days.map(() => paidByHand(power, { date: '2026-12-07', createdAt: '2026-12-07T18:00:00.000Z' }))
+    const some = planned(days.map((d, i) => row(d, { counterparty: 'TAURON', description: `TAURON ${d}`, title: '', amount: -17500 - i * 100 })), bills, [power])
+    expect(some.rows.map((p) => p.status)).toEqual(['merge', 'merge', 'merge', 'merge'])
+    const apart = write(some)
+    const left = panel(after(bills, apart), [power])
+    expect(left).toHaveLength(apart.create.length)
+  })
+
+  it('wiersz banku tygodnie po wpisie płaci następny termin: nie łączy po cichu', () => {
+    // November's rent typed on 10.11 (paid some other way) – the row of 2.12 pays December's.
+    const paid = paidBefore(RENT_FEE).slice(0, 2)
+    const own = paidByHand(RENT_FEE, { date: '2026-11-10', createdAt: '2026-11-10T18:00:00.000Z' })
+    const plan = planned([row('2026-12-02')], [...paid, own], [RENT_FEE])
+    expect(joined(plan)).toEqual([[own.id, 'due', true]])
+    expect(write(plan).create).toHaveLength(1)
+    expect(joined(planned([row('2026-12-09')], [...paid, own], [RENT_FEE]))).toEqual(['new'])
+    // A payment written ahead for the next due (5.02 and 5.03): nothing to ask.
+    const ahead = paidByHand(RENT_FEE, { date: '2027-03-05', createdAt: '2027-02-01T18:00:00.000Z' })
+    const winter = [...paidBefore(RENT_FEE), paidByBank(RENT_FEE, '2026-12-05'), paidByBank(RENT_FEE, '2027-01-05')]
+    expect(joined(planned([row('2027-02-05')], [...winter, ahead], [RENT_FEE]))).toEqual(['new'])
+    // Taken a few days after the entry – the same payment.
+    expect(joined(planned([row('2026-11-18')], [...paid, own], [RENT_FEE]))).toEqual([[own.id, null, false]])
+  })
+
+  it('płatność zaplanowana z góry nie znika pod wierszem, który bank pobrał, zanim ją wpisano', () => {
+    // January's rent planned on 23.12 for 3.01, December's not marked paid – the file brings it.
+    const plan = paidByHand(RENT_FEE, { date: '2027-01-03' })
+    expect(joined(planned([row('2026-12-05')], [...paidBefore(RENT_FEE), plan], [RENT_FEE]))).toEqual(['new'])
+    // Nor is it asked about when the days are few.
+    expect(joined(planned([row('2026-12-15')], [...paidBefore(RENT_FEE), plan], [RENT_FEE]))).toEqual(['new'])
+    // Planned on 8.12 for 20.12: taken in between, or a day before it was planned – one payment of December's due.
+    const near = paidByHand(RENT_FEE, { date: '2026-12-20', createdAt: '2026-12-08T18:00:00.000Z' })
+    for (const day of ['2026-12-10', '2026-12-07'])
+      expect(joined(planned([row(day)], [...paidBefore(RENT_FEE), near], [RENT_FEE])), day).toEqual([[near.id, null, false]])
+  })
+
+  it('inna kwota przy wpisie liczonym do innego terminu: też pyta, gdy dzieli je mniej niż miesiąc', () => {
+    // November's due not paid: the row of 12.12 pays it, the entry of 23.12 – December's; both may be one bill.
+    const power = fee({ name: 'Prąd', amount: 18000, dueDay: 20, counterparty: 'TAURON', categoryId: BILLS, variable: true })
+    const paid = ['2026-09-20', '2026-10-20'].map((d) => paidByBank(power, d, { counterparty: 'TAURON' }))
+    const own = paidByHand(power)
+    const bank = (date: string) => row(date, { counterparty: 'TAURON', description: `TAURON ${date}`, title: 'PRĄD', amount: -16342 })
+    expect(joined(planned([bank('2026-12-12')], [...paid, own], [power]))).toEqual([[own.id, 'amount', true]])
+    expect(joined(planned([bank('2026-11-18')], [...paid, own], [power]))).toEqual(['new'])
+  })
+
+  it('dwa wiersze jednego terminu, jeden sprzed wpisu: pyta; pewna para nie ustępuje wątpliwej', () => {
+    const net = fee({ name: 'Internet', amount: 7900, dueDay: 12, counterparty: 'Orange Światłowód', categoryId: BILLS })
+    const linked = ['2026-09-12', '2026-10-12', '2026-11-12'].map((d) => paidByBank(net, d))
+    const before = inBudget('2026-12-12', -7900, 'ORANGE POLSKA S.A.')
+    const later = inBudget('2026-12-16', -7900, 'ORANGE POLSKA S.A.', { createdAt: NOW })
+    const own = paidByHand(net)
+    expect(panel([...linked, before, later, own], [net])).toMatchObject([{ keep: own.id, remove: [later.id], ask: true, fee: { doubt: 'two' } }])
+    // The entry of 20.12 is the row of 12.12 for sure – not left to the one of another amount, though it could take November's.
+    const sure = paidByHand(net, { date: '2026-12-20' })
+    const other = paidByHand(net, { date: '2026-12-28', amount: -8200 })
+    const [bank, november] = ['2026-12-12', '2026-11-25'].map((d) => inBudget(d, -7900, 'ORANGE POLSKA S.A.', { createdAt: NOW }))
+    const groups = panel([...linked, bank!, november!, sure, other], [net])
+    expect(groups).toMatchObject([{ keep: sure.id, remove: [bank!.id], fee: { doubt: null } }])
   })
 
   it('„Cofnij import” przywraca wpis sprzed: datę, konto, brak wiersza banku', () => {

@@ -5,9 +5,9 @@
  * finds the pairs already in the budget (`findDuplicates`). Which due a payment pays is the hold's one rule (`feeDuesOf`,
  * T393): the typed one beside the payments there without the bank's, the bank's beside them without the typed ones. Pure.
  */
-import { byPaymentDay, feeDayOf, feeDuesOf, paymentsIndex, type FeeDue, type Linked } from '../calc/cargoStatus'
-import { daysBetween, monthOf } from '../calc/dates'
-import { amountIn } from '../calc/fleet'
+import { byPaymentDay, EARLY_DAYS, feeDayOf, feeDuesOf, paymentsIndex, type FeeDue, type Linked } from '../calc/cargoStatus'
+import { addDays, daysBetween, monthOf, warsawNow } from '../calc/dates'
+import { amountIn, cyclePosition } from '../calc/fleet'
 import { containerPaymentsOf } from '../calc/operations'
 import { plDate } from '../format'
 import type { Container, Transaction } from '../schema/records'
@@ -18,11 +18,12 @@ import { counterpartyKey } from './names'
 import { counterpartySimilarity, joinable } from './reconcile'
 
 /**
- * Why a pair is only asked about, never joined by itself: more payments of the amount in the due, the entry on another
- * account than the bank's, another amount (a bill of a varying one), another due of the fee (an older one is unpaid – one
- * of the two may pay it), a name of the bank's that does not tell the fee. The likeliest first.
+ * Why a pair is only asked about, never joined by itself: more payments of the amount in the due, an entry written when
+ * the bank's payment was in the budget already, maybe another due of the fee (an older one is unpaid – one of the two may
+ * pay it), the entry on another account than the bank's, another amount (a bill of a varying one), a name of the bank's
+ * that does not tell the fee. The likeliest first.
  */
-const DOUBTS = ['two', 'account', 'amount', 'due', 'name'] as const
+const DOUBTS = ['two', 'late', 'due', 'account', 'amount', 'name'] as const
 export type FeeDoubt = (typeof DOUBTS)[number]
 
 /** The fee and the due the bank's payment is of ('' – none known); `doubt` null – surely one payment, of one due. */
@@ -38,9 +39,10 @@ export const feeMatchText = (m: FeeMatch): string => `stała opłata „${m.name
 /** Why it is only asked about (the amounts – the screen's own: they may be hidden). */
 export const FEE_DOUBT_TEXT: Readonly<Record<FeeDoubt, string>> = {
   two: 'kilka płatności tej kwoty w tym terminie',
+  late: 'wpis dodany już po imporcie',
+  due: 'wpis może być za inny termin',
   account: 'wpis na innym koncie',
   amount: 'inna kwota',
-  due: 'wpis liczy się do innego terminu',
   name: 'inna nazwa'
 }
 
@@ -78,151 +80,254 @@ export function feeTyped(t: Transaction): string | null {
 /** Another amount of one bill: the smaller at least a third of the other – a top-up of 50 zł beside a rent is no copy of it. */
 const oneBill = (a: number, b: number): boolean => Math.min(Math.abs(a), Math.abs(b)) * 3 >= Math.max(Math.abs(a), Math.abs(b))
 
-/** Payments of two dues this many days apart at most may still be one („due”): fewer than between two dues. */
-const NEAR_DAYS = 28
+/** Payments counted to two dues may still be one („due”) this many days apart at most: fewer than between two dues (5.02 and 5.03). */
+const NEAR_DAYS = 27
 
 interface Candidate extends FeePair {
   days: number
+  oneDue: boolean
 }
 
-/**
- * The pairs of the typed payments and the bank's (each side once): of one fee, in one due. Surely one payment (`doubt`
- * null) – the same amount on the same account, the bank's name telling the fee, and no other payment of it in the due on
- * either side; every other pair is only a possible duplicate (`DOUBTS`). The sure ones first, then by the doubt, the
- * closest amount and day.
- */
-export function feePairs(o: {
+export interface FeePairsInput {
   fees: Fees
   /** The budget's operations: the payments of each fee (`paymentsIndex`). */
   transactions: readonly Transaction[]
   /** The typed payments without the bank's row (`feeTyped`). */
   typed: readonly Transaction[]
-  /** The bank's payments not taken yet – the operations of the bank linked to a fee are in `transactions` too. */
+  /** The bank's payments not taken yet: the ones linked to a fee are in `transactions` too, the others are read by their name. */
   bank: readonly BankPayment[]
-  /**
-   * Was a payment in the budget when the typed one was written – the entry is another payment then? None given – all the
-   * budget's (a file's rows are not there yet).
-   */
+  /** The entries joined already (with a row of the file, with a copy in the budget). */
+  joined?: readonly Transaction[]
+  /** Was a payment in the budget when the typed one was written? None given – all the budget's were, a file's rows not. */
   known?: (paymentId: string, typed: Transaction) => boolean
   /** May the bank's payment of a name that tells no fee be this one's (nothing else recognized in it)? None – such ones are left out. */
   unnamed?: (b: BankPayment, c: Container) => boolean
   /** A pair the user said is none. */
   dismissed?: (typed: Transaction, b: BankPayment) => boolean
-}): FeePair[] {
-  const byFee = new Map<string, Transaction[]>()
+}
+
+/** A fee with entries waiting for the bank's payment. */
+interface Waiting {
+  c: Container
+  /** Its payments in the budget. */
+  linked: readonly Linked[]
+  typed: readonly Transaction[]
+  joined: readonly Transaction[]
+  /** The due each entry was counted to when it was written, the ones joined already too. */
+  dueOf: Map<string, FeeDue | null>
+  /** The bank's payments that may be theirs: telling the fee – and the ones of its amount only. */
+  told: BankPayment[]
+  others: BankPayment[]
+}
+
+/**
+ * The pairs of the typed payments and the bank's (each side once): of one fee, in one due. Surely one payment (`doubt`
+ * null) – the same amount on the same account, the bank's name telling the fee, and no other payment of it in the due on
+ * either side; every other pair is only a possible duplicate (`DOUBTS`).
+ */
+export function feePairs(o: FeePairsInput): FeePair[] {
+  if (!o.bank.length) return []
+  const typedOf = new Map<string, Transaction[]>()
   for (const t of o.typed) {
     const id = feeTyped(t)
     if (!id) continue
-    const list = byFee.get(id)
+    const list = typedOf.get(id)
     if (list) list.push(t)
-    else byFee.set(id, [t])
+    else typedOf.set(id, [t])
   }
-  if (!byFee.size || !o.bank.length) return []
-  const { containers, start } = o.fees
-  const index = paymentsIndex(o.transactions).byContainer
-  const found: Candidate[] = []
-  for (const [id, typed] of byFee) {
-    const c = containers.find((x) => x.id === id)
-    if (!c) continue
-    const amounts = new Set(typed.map((t) => t.amount))
-    const names = typed.map((t) => t.counterparty)
-    const told = o.bank.filter((b) => tells(b, c, names) && (amounts.has(b.amount) || nearestFee(b, c, containers)))
-    const unnamed = o.unnamed
-    const others = unnamed ? o.bank.filter((b) => amounts.has(b.amount) && !b.containerId && !told.includes(b) && unnamed(b, c)) : []
-    if (!told.length && !others.length) continue
-    const linked = index.get(id) ?? []
-    const mine = new Set(typed.map((t) => t.id))
-    // The bank's payments beside the ones there – without the typed ones, which may be the same payments.
-    const rest = linked.filter((p) => !mine.has(p.id))
-    const there = new Map(rest.map((p) => [p.id, p]))
-    const payment = (b: BankPayment): Linked => there.get(b.id) ?? { id: b.id, date: b.date, amount: -b.amount, accountId: b.accountId }
-    const toldPayments = told.map((b) => ({ b, p: payment(b) }))
-    const beside = [...rest, ...toldPayments.filter((x) => !there.has(x.b.id)).map((x) => x.p)].sort(byPaymentDay)
-    const dueIn = duesOf(c, beside, start)
-    const sides = [
-      ...toldPayments.map(({ b, p }) => ({ b, told: true, due: dueIn(p) })),
-      ...others.map((b) => {
-        const p = payment(b)
-        return { b, told: false, due: duesOf(c, [...beside, p].sort(byPaymentDay), start)(p) }
-      })
-    ]
-    const dueInAll = o.known ? null : duesOf(c, linked, start)
-    for (const t of typed) {
-      const p = linked.find((x) => x.id === t.id)
-      if (!p) continue
-      const own = (dueInAll ?? duesOf(c, linked.filter((x) => mine.has(x.id) || o.known!(x.id, t)), start))(p)
-      for (const s of sides) {
-        if (o.known?.(s.b.id, t) || o.dismissed?.(t, s.b)) continue
-        const days = Math.abs(daysBetween(t.date, s.b.date))
-        const doubt = doubtOf(t, s.b, s.told, !!own && own.month === s.due?.month, days)
-        if (doubt !== undefined) found.push({ tx: t, bank: s.b, fee: { name: c.name, due: s.due?.date ?? '', doubt }, days })
-      }
+  const fees = o.fees.containers.flatMap((c) => (typedOf.has(c.id) ? [entriesOf(o, c, typedOf.get(c.id)!)] : []))
+  if (!fees.length) return []
+  readBank(o, fees)
+  return matched(fees.flatMap((w) => candidatesOf(o, w)))
+}
+
+function entriesOf(o: FeePairsInput, c: Container, typed: readonly Transaction[]): Waiting {
+  const linked = paymentsIndex(o.transactions).byContainer.get(c.id) ?? []
+  const joined = (o.joined ?? []).filter((t) => feeTyped(t) === c.id)
+  const mine = new Set(typed.map((t) => t.id))
+  const all = o.known ? null : duesOf(c, linked, o.fees.start)
+  const countedTo = (t: Transaction): FeeDue | null => {
+    const p = linked.find((x) => x.id === t.id)
+    return p ? (all ?? duesOf(c, linked.filter((x) => mine.has(x.id) || o.known!(x.id, t)), o.fees.start))(p, plannedOn(t) != null) : null
+  }
+  return { c, linked, typed, joined, dueOf: new Map([...typed, ...joined].map((t) => [t.id, countedTo(t)])), told: [], others: [] }
+}
+
+/** Each payment of the bank to the fees it may pay: by its link, else by its name – each name read once (a history repeats them). */
+function readBank(o: FeePairsInput, fees: readonly Waiting[]): void {
+  const named = new Map<string, BankPayment[]>()
+  for (const b of o.bank) {
+    if (b.containerId) fees.find((w) => w.c.id === b.containerId)?.told.push(b)
+    else {
+      const list = named.get(b.name)
+      if (list) list.push(b)
+      else named.set(b.name, [b])
     }
   }
-  // More payments of the amount in the due – two rows for an entry, or two entries for a row: which one is it?
-  const count = (key: (c: Candidate) => string) => {
-    const n = new Map<string, number>()
-    for (const c of found) if (!c.fee.doubt) n.set(key(c), (n.get(key(c)) ?? 0) + 1)
-    return n
+  const asked = fees.map((w) => ({ w, amounts: new Set(w.typed.map((t) => t.amount)), names: namesOf(w.c, w.typed), fits: fitsOf(w) }))
+  for (const [name, list] of named)
+    for (const { w, amounts, names, fits } of asked) {
+      // A name is read only when one of its payments may be an entry's – by the amount, the day and the account.
+      if (!list.some((b) => amounts.has(b.amount) || fits(b))) continue
+      if (tells(name, w.c, names)) {
+        // Of more fees of one payee (two contracts of one operator) another amount is the one's whose is the closest.
+        const rivals = o.fees.containers.filter((x) => x.id !== w.c.id && !x.archived && tells(name, x, namesOf(x)))
+        w.told.push(...list.filter((b) => amounts.has(b.amount) || rivals.every((x) => offBy(b, w.c) <= offBy(b, x))))
+      } else if (o.unnamed) w.others.push(...list.filter((b) => amounts.has(b.amount) && o.unnamed!(b, w.c)))
+    }
+}
+
+/** May a payment of another amount be an entry's: on an account of theirs, a bill like theirs, from the first of their dues on? */
+function fitsOf({ typed, joined, dueOf }: Waiting): (b: BankPayment) => boolean {
+  const accounts = new Set(typed.map((t) => t.accountId))
+  const amounts = typed.map((t) => t.amount).sort((x, y) => x - y)
+  const from = [...typed, ...joined].flatMap((t) => [addDays(t.date, -NEAR_DAYS), dueOf.get(t.id)?.from ?? t.date]).sort()[0]!
+  return (b) => b.date >= from && accounts.has(b.accountId) && b.amount >= amounts[0]! * 3 && b.amount * 3 <= amounts.at(-1)!
+}
+
+/** The pairs of one fee: its entries and the bank's payments of one due, or less than a month apart. */
+function candidatesOf(o: FeePairsInput, { c, linked, typed, joined, dueOf, told, others }: Waiting): Candidate[] {
+  if (!told.length && !others.length) return []
+  const { start } = o.fees
+  // The bank's payments beside the ones there – without the typed ones, which may be the same payments.
+  const mine = new Set(typed.map((t) => t.id))
+  const rest = linked.filter((p) => !mine.has(p.id))
+  const there = new Map(rest.map((p) => [p.id, p]))
+  const payment = (b: BankPayment): Linked => there.get(b.id) ?? { id: b.id, date: b.date, amount: -b.amount, accountId: b.accountId }
+  const paid = told.map(payment)
+  const beside = [...rest, ...paid.filter((p) => !there.has(p.id))].sort(byPaymentDay)
+  const dueIn = duesOf(c, beside, start)
+  const sides = [
+    ...told.map((b, i) => ({ b, told: true, due: dueIn(paid[i]!) })),
+    ...others.map((b) => {
+      const p = payment(b)
+      return { b, told: false, due: duesOf(c, [...beside, p].sort(byPaymentDay), start)(p) }
+    })
+  ]
+  // Which of the entries pays which of their dues is only their order: one joined with the bank's payment of another due
+  // leaves its own to the entry of that one – else both stay (four dues marked paid on one day, the last row 2 days before).
+  for (const t of joined) {
+    const own = dueOf.get(t.id)
+    const p = there.get(t.id)
+    const due = p && dueIn(p)
+    const other = own && due && own.month !== due.month && typed.find((x) => dueOf.get(x.id)?.month === due.month)
+    if (other) dueOf.set(other.id, own)
   }
-  const ofTyped = count((c) => c.tx.id)
-  const ofBank = count((c) => c.bank.id)
-  const pairs = found.map((c): Candidate => (!c.fee.doubt && (ofTyped.get(c.tx.id)! > 1 || ofBank.get(c.bank.id)! > 1) ? { ...c, fee: { ...c.fee, doubt: 'two' } } : c))
-  const rank = (c: Candidate) => (c.fee.doubt ? DOUBTS.indexOf(c.fee.doubt) : -1)
-  const apart = (c: Candidate) => Math.abs(c.bank.amount - c.tx.amount)
-  pairs.sort((a, b) => rank(a) - rank(b) || apart(a) - apart(b) || a.days - b.days || byPaymentDay(a.tx, b.tx) || byPaymentDay(a.bank, b.bank))
-  const used = new Set<string>()
-  const out: FeePair[] = []
-  for (const { tx, bank, fee } of pairs) {
-    if (used.has(tx.id) || used.has(bank.id)) continue
-    used.add(tx.id)
-    used.add(bank.id)
-    out.push({ tx, bank, fee })
+  const out: Candidate[] = []
+  for (const t of typed) {
+    const planned = plannedOn(t)
+    for (const { b, told, due } of sides) {
+      const after = daysBetween(t.date, b.date)
+      const days = Math.abs(after)
+      const same = !!due && dueOf.get(t.id)?.month === due.month
+      // Planned for another due than the one the bank had taken before that.
+      if (!same && planned && b.date < planned) continue
+      // The bank takes the money days after the entry, not weeks: later than that it may pay the next due (asked).
+      const oneDue = same && after <= EARLY_DAYS
+      if (!oneDue && days > NEAR_DAYS && !(same && after <= EARLY_DAYS * cyclePosition(c, due.month).length)) continue
+      const doubt = doubtOf(t, b, { told, oneDue, late: !!o.known?.(b.id, t) })
+      if (doubt !== undefined && !o.dismissed?.(t, b)) out.push({ tx: t, bank: b, fee: { name: c.name, due: due?.date ?? '', doubt }, days, oneDue })
+    }
   }
   return out
 }
 
-/** Why an entry and a payment of the bank may be one payment only (null – surely one, unless there are more); undefined – they are two. */
-function doubtOf(t: Transaction, b: BankPayment, told: boolean, oneDue: boolean, days: number): FeeDoubt | null | undefined {
+/**
+ * Why an entry and a payment of the bank – of one due, or less than a month apart – may be one payment only: null –
+ * surely one, unless there are more of them; undefined – they are two.
+ */
+function doubtOf(t: Transaction, b: BankPayment, o: { told: boolean; oneDue: boolean; late: boolean }): FeeDoubt | null | undefined {
   const exact = b.amount === t.amount
   const account = b.accountId === t.accountId
-  // Under a name that tells nothing, on another account or of another due: only the same amount says it may be this one.
-  if (!told) return exact && account && (oneDue || days <= NEAR_DAYS) ? 'name' : undefined
-  if (!oneDue) return exact && account && days <= NEAR_DAYS ? 'due' : undefined
+  // The due was paid by the bank's when the entry was written: another payment – or the same one, typed on a device
+  // which did not have that import yet.
+  if (o.late && b.containerId) return exact && account && o.oneDue ? 'late' : undefined
+  // Under a name that tells nothing or on another account only the same amount says it may be this one.
+  if (!o.told) return exact && account ? 'name' : undefined
   if (!account) return exact ? 'account' : undefined
   if (!exact) return oneBill(b.amount, t.amount) ? 'amount' : undefined
-  return null
+  if (!o.oneDue) return 'due'
+  return o.late ? 'late' : null
 }
 
-/** The due each payment of the list pays, as Ładownia shows it in the month of its day (once per month of the list). */
-function duesOf(c: Container, payments: readonly Linked[], start: string | null): (p: Linked) => FeeDue | null {
+/** Each side once: the sure pairs, then the likeliest doubt, one due, the closest amount and day – as many pairs as can be. */
+function matched(found: readonly Candidate[]): FeePair[] {
+  // More payments of the amount in the due – two rows for an entry, or two entries for a row: which one is it?
+  const alike = (p: Candidate) => !p.fee.doubt || p.fee.doubt === 'late'
+  const count = (key: (p: Candidate) => string) => {
+    const n = new Map<string, number>()
+    for (const p of found) if (alike(p)) n.set(key(p), (n.get(key(p)) ?? 0) + 1)
+    return n
+  }
+  const ofTx = count((p) => p.tx.id)
+  const ofBank = count((p) => p.bank.id)
+  const pairs = found.map((p): Candidate => (alike(p) && (ofTx.get(p.tx.id)! > 1 || ofBank.get(p.bank.id)! > 1) ? { ...p, fee: { ...p.fee, doubt: 'two' } } : p))
+  const rank = (p: Candidate) => (p.fee.doubt ? DOUBTS.indexOf(p.fee.doubt) : -1)
+  const apart = (p: Candidate) => Math.abs(p.bank.amount - p.tx.amount)
+  pairs.sort((a, b) => rank(a) - rank(b) || Number(b.oneDue) - Number(a.oneDue) || apart(a) - apart(b) || a.days - b.days || byPaymentDay(a.tx, b.tx) || byPaymentDay(a.bank, b.bank))
+  const byTx = new Map<string, Candidate>()
+  const byBank = new Map<string, Candidate>()
+  const put = (p: Candidate) => {
+    byTx.set(p.tx.id, p)
+    byBank.set(p.bank.id, p)
+  }
+  const choices = new Map<string, Candidate[]>()
+  for (const p of pairs) {
+    if (!byTx.has(p.tx.id) && !byBank.has(p.bank.id)) put(p)
+    const list = choices.get(p.tx.id)
+    if (list) list.push(p)
+    else choices.set(p.tx.id, [p])
+  }
+  // An entry left over takes the bank's payment of one that has another to take – never of a sure pair.
+  const place = (txId: string, seen: Set<string>): boolean =>
+    choices.get(txId)!.some((p) => {
+      if (seen.has(p.bank.id)) return false
+      seen.add(p.bank.id)
+      const there = byBank.get(p.bank.id)
+      if (there && (!there.fee.doubt || !place(there.tx.id, seen))) return false
+      put(p)
+      return true
+    })
+  for (const id of choices.keys()) if (!byTx.has(id)) place(id, new Set())
+  return [...byTx.values()].map(({ tx, bank, fee }) => ({ tx, bank, fee }))
+}
+
+/** The day a payment dated ahead was planned on; null – written on its day or later. */
+function plannedOn(t: Transaction): string | null {
+  const written = warsawNow(t.createdAt).date
+  return t.date > written ? written : null
+}
+
+/**
+ * The due each payment of the list pays, as Ładownia shows it in the month of its day (once per month of the list); a
+ * planned one – the due its day is of: the one before, unpaid when it was planned, may only wait for the bank's file.
+ */
+function duesOf(c: Container, payments: readonly Linked[], start: string | null): (p: Linked, planned?: boolean) => FeeDue | null {
   const byMonth = new Map<string, FeeDue[]>()
-  return (p) => {
+  return (p, planned = false) => {
     const month = monthOf(p.date)
     let dues = byMonth.get(month)
     // The last due only bounds the one before.
     if (!dues) byMonth.set(month, (dues = feeDuesOf(c, payments, feeDayOf(c, payments, month), { start, month }).dues.slice(0, -1)))
-    return dues.find((d) => d.payments.includes(p)) ?? null
+    return (planned ? dues.filter((d) => d.from <= p.date).at(-1) : dues.find((d) => d.payments.includes(p))) ?? null
   }
 }
 
-/** Does the bank's name tell the fee: its payee (as the import links it), its name or the typed payments' one, beyond a common word? */
-function tells(b: BankPayment, c: Container, names: readonly string[]): boolean {
-  if (b.containerId) return b.containerId === c.id
-  const key = counterpartyKey(b.name)
+/** The names a fee's payment may go by: its payee, its own name, the payees its entries were written with. */
+const namesOf = (c: Container, typed: readonly Transaction[] = []): string[] => [...new Set([c.counterparty, c.name, ...typed.map((t) => t.counterparty)])]
+
+/** Does the bank's name tell the fee: its payee (as the import links it) or one of its names, beyond a common word? */
+function tells(name: string, c: Container, names: readonly string[]): boolean {
+  const key = counterpartyKey(name)
   if (!key) return false
   if (key === counterpartyKey(c.counterparty)) return true
   // „BLIK 77112” is no more the fee's than „BLIK 48501”.
-  if (!tellsWho({ counterparty: b.name }, brandOf(b.name))) return false
-  return [c.counterparty, c.name, ...names].some((n) => {
-    const how = counterpartySimilarity(n, b.name)
+  if (!tellsWho({ counterparty: name }, brandOf(name))) return false
+  return names.some((n) => {
+    const how = counterpartySimilarity(n, name)
     return how === 'key' || how === 'words'
   })
 }
 
-/** Of more fees of one payee (two contracts of one operator) a payment is the one's whose amount is the closest. */
-function nearestFee(b: BankPayment, c: Container, containers: readonly Container[]): boolean {
-  if (b.containerId) return b.containerId === c.id
-  const off = (x: Container) => Math.abs(amountIn(x, monthOf(b.date)) + b.amount)
-  return containers.every((x) => x.id === c.id || x.archived || !tells(b, x, []) || off(c) <= off(x))
-}
+/** How far a payment is from the fee's amount in its month. */
+const offBy = (b: BankPayment, c: Container): number => Math.abs(amountIn(c, monthOf(b.date)) + b.amount)
