@@ -16,3 +16,69 @@ starsze w plikach zakresów (T562, 30.11.2026, wzór RegulatedDay T535):
 600 B, szczegóły w kodzie i regułach `.claude/rules/`). Gdy ten plik zbliży się do 200 KB – wydziel kolejny zakres
 (`docs/decyzje-techniczne-T<od>-T<do>.md`, wiersz w tabeli wyżej); `scripts/check-context.mjs` pilnuje limitów i tego, że
 każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
+
+## 1.29.0 „Mniej kliknięć” (D167)
+
+- **T991** (D3) Kategoria „jak ostatnio” w imporcie: `brandHistory` z 2000 najnowszych operacji, po regule, pożyczce, domowniku i XTB, przed
+  siecią i słowami. Bez płatności opłat, paragonów z kilkoma kategoriami i nazw niczyich (`tellsWho`). Dwie ostatnie różne – pytanie z obiema;
+  kategoria samego słownika nie jest wyborem użytkownika.
+- **T992** (D3) Wpływ „jak ostatnio”, gdy dwa ostatnie od nadawcy mają ten sam rodzaj albo jedyny jest zdecydowany; nigdy domownik, pożyczka,
+  XTB ani wpływ z częściami innych osób.
+- **T993** `categoryHints` (jedno źródło podpowiedzi kategorii dla szybkiego wpisu, Operacji i importu): historia → reguła → sieć → słowo nazwy →
+  słowo tytułu → kategoria mBanku → najczęstsze z 60 dni według znaku kwoty. Indeks liczony raz na listę, aliasy i dzień.
+- **T994** Ręczna płatność opłaty i wiersz banku to jedna płatność (`import/fees.ts`, `feePairs`; import i panel duplikatów): po cichu tylko przy
+  tej samej kwocie, koncie, nazwie i terminie (T393), odczytanym tak samo w miesiącu wiersza i wpisu, wiersz najwyżej 14 dni po wpisie i przed
+  oknem następnego terminu. Reszta – możliwy duplikat z powodem (`FeeDoubt`: kilka płatności, wpis po imporcie, inny termin, konto, kwota do 3×,
+  nazwa).
+- **T995** Połączony wpis bez kategorii bierze ją z decyzji wiersza (`categoryOfJoined`); paragon z liniami, osoba, opłata i cel bez zmian.
+- **T996** Reszta wpłaty domownika w imporcie to wynik księgi po zapisie pliku (`memberRests`), nie „dług − suma”.
+- **T997** `waitingOf`: różnica salda złożona tylko z wpisów z ostatnich 7 dni bez wiersza banku to nie korekta – potwierdza się ostatni zgodny
+  dzień, a komunikat mówi, ile wpisów czeka na zaksięgowanie.
+- **T998** „Ustaw też w N innych: <sklep>” – zmiana zbiorcza `category` przez `bulkPlanOf` / `applyBulk`; N to dokładnie liczba zmienianych operacji.
+- **T1000** (D167 P2) `eveningState` zamyka wieczór przez `noSpend` albo dowolny wydatek z tą datą; okno nie zapisuje wieczorem niczego w folderze.
+- **T1001** (P4) `settings.import.remindDays` (1–366, domyślnie 7), addytywnie; klucz `import:<konto>:since:<dzień ostatniego importu | never>` –
+  jedno przypomnienie na okres.
+- **T1002** „Czy już przyszło” rozstrzyga `noticeSent` (także dzienne klucze starszych wersji z tego okresu); `heldKeys` odnawia klucz, żeby nie
+  wypadł po 60 dniach.
+- **T1003** Podsumowanie tygodnia używa klucza `watch:<niedziela>`; `NotifyPrefs.week` domyślnie `balances || watch`, oba stare pola tylko dla
+  starszej wersji.
+- **T1004** `ownerOfFile` zwraca `null` dla pliku z numerem rachunku innym niż znany – obcy plik nie ucisza przypomnienia.
+- **T1005** Napis „mBank: wczytano do …” (`bankLags`) bierze każde niezarchiwizowane konto z formatem importu; próg 3 dni do zamrażania dni gry jest
+  osobną stałą w `calc/game.ts`.
+- **T1006** `calc/shops.ts` – jeden indeks sklepów (marka, nazwy ręczne połączone z bankiem, 90. centyl z roku × 1,5) dla anomalii, pytania
+  „plan czy impuls”, kafli i podpowiedzi.
+- **T1007** (D1, zmienia T441 i T470) Konto i kategoria za sklepem tylko przez `shopHint` + `followShop` ze stanem `ShopFill`: konto ostatniego wpisu
+  tylko w nieznanym sklepie, kategoria z reguły wypełnia się sama; wybór ręczny zostaje.
+- **T1008** (D2) „reszta” pierwszej części to `withRest`, stan tylko w oknie; w danych zwykłe `splits`.
+- **T1009** (P1) Nowy szybki wpis w ciszy nocnej ma `time: null`; potwierdzenia wymaga tylko wpisana godzina (`nightWords.ts`).
+- **T1010** (P3) `offersImpulse` (przyciski od progu) osobno od `asksImpulse(…, unusual)` (pytanie, „?”, statystyka); wyliczane, nie zapisywane.
+- **T1011** `AmountField`: pierwszy klik w nietkniętą kwotę zostawia zaznaczenie, drugi stawia kursor; `onDraft` – kwota na żywo, przy wyjściu wpisana
+  kwota jest zawsze brana.
+- **T1012** Kafle szybkiego wpisu: 5 najczęstszych marek z 60 dni; kursor po kliknięciu kafla lub rodzaju – `flushSync` + `focus` w tym samym
+  kliknięciu.
+- **T1013** `setProposedSalary` i `setProposedEnvelopes` – wspólna droga powrotu `wayBack(month)`; plan założony przy okazji znika tylko niezmieniony.
+- **T1014** (A1) „Jak ostatnio” czyta proste udziały (1/2, 1/3, 1/4, pełne procenty) z tolerancją grosza (`calc/lootAgain.ts`); grosze z zaokrągleń do
+  bufora, a gdy ostatnio nic nie dostał – do ostatniej części.
+- **T1015** `coverSources` (`calc/cover.ts`) – jedyna kolejność źródeł pokrycia koperty: planowe z największym zapasem, codzienne na końcu.
+- **T1016** Enter w formularzach przez `useEnterSave`; pole wielowierszowe, `select` i otwarta lista mają własny Enter, odrzucona wartość niczego nie
+  zapisuje.
+- **T1017** Nowa opłata miesięczna z minionym dniem i bez płatności dostaje `from` = następny miesiąc (istniejące pole).
+- **T1020** (W8) Saldo porównywane z bankiem to zawsze `BalanceCheck`; „Zgadza się” zapisuje tylko pokazaną kwotę (`confirmShown`), po zmianie
+  z folderu klik w ciągu 5 s jest odmówiony. Drugi klik dwukliku nie działa na następny wiersz (`useOneClick`).
+- **T1021** (W8) „Cofnij” ma każde potwierdzenie salda, także saldo otwarcia z banku i z historii rachunku; usuwa wpis i dodaną przez niego korektę,
+  zmienione zostaje ze słowem (id bez zmian – B129).
+- **T1022** (W8) Niepotwierdzona kwota to jeden szkic konta (`account-bank:<id>`), wspólny dla ekranów.
+- **T1023** (A5, zmienia T547) „Oddał(a) X zł gotówką” zapisuje cały prosty dług (`cashDebtOf`) i wskazuje wszystkie otwarte zakupy; prosty = nic nie czeka
+  na przypisanie, żadna zaliczka nie pominęła długu (AP-4, chyba że „zostaw”), najwyżej `MAX_COVERS` zakupów.
+- **T1024** (A5) „Inna kwota…”: co najmniej cały dług spłaca wszystko, niższa według pewnego dopasowania (D91 b), inaczej „do przypisania”.
+- **T1025** Kwota zwrotu wpisana w edytorze wskazuje pewny zakup (`repaymentWithAmount`); wskazane ręcznie zostają.
+- **T1027** (O1) Start z `--hidden` i sprawdzoną wersją instaluje ją przed otwarciem czegokolwiek (`Updater.installAtStart`). `updates.quietTried` zapisywane
+  przed próbą (raz na wersję), `updates.quietReturn` = wróć schowana po `--updated`; folder bez zapisu – nigdy.
+- **T1028** (O1) „Zaktualizowano do wersji…” to toast przy pierwszym widocznym oknie; po pokazaniu `said: true` zamiast `null` – „Co nowego” zna
+  poprzednią wersję.
+- **T1029** (O1) Teksty „kiedy się zainstaluje” tylko z `installWhen` / `useInstallWhen`; `UpdateState.atStart` – czy pobrana wersja wejdzie przy starcie.
+- **T1030** (O2) Identyczną kopię odkłada `DataStore.discardSameCopies`: oba pliki czytane od nowa, historia, Kosz, oryginał nietknięty; po odmowie Kosza
+  zostaje zwykłym konfliktem.
+- **T1031** (O2) Pasek konfliktu z czystego `conflictNotice`, wybór przez `newestPair` / `newestOnShown`; „Cofnij” = `putVersions` starszej wersji, gdy wpis
+  jest `asLeft`.
+- **T1032** (O2) Wiersze „Dziennika zmian” o identycznych kopiach w `localStorage` (`fi.sync.same:<folder>`, 31 dni, najwyżej 200).
