@@ -14,7 +14,7 @@ import { newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { plnText } from '../../components/fields'
 import { addRecord, canWrite, deleteOrSay, replaceRecords, updateRecord, updateSettings, useData, writesInBackground } from '../../store/data'
-import { asLeft, leftNow } from '../../store/undo'
+import { asLeft, keptConfirmed, leftNow } from '../../store/undo'
 import { fleetInputNow } from '../../store/fleet'
 import { timed } from '../../lib/timing'
 import { countLabel, plDate } from '../../lib/format'
@@ -196,7 +196,7 @@ function addCashRepayment(record: Transaction): string | null {
     run: () => {
       if (!leftNow('transactions', record.id)) return
       if (!asLeft('transactions', record.id, left)) return undoKept(0, 1)
-      if (canWrite()) void deleteOrSay('transactions', record.id)
+      if (canWrite() && !keptConfirmed([record])) void deleteOrSay('transactions', record.id)
     }
   })
   return record.id

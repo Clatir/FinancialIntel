@@ -6,7 +6,7 @@ import { sameContentAs } from '@shared/merge'
 import { containerSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Container, type Transaction } from '@shared/schema'
 import { addRecord, addRecords, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast } from '../../store/ui'
-import { asLeft, leftNow, undoable } from '../../store/undo'
+import { asLeft, keptConfirmed, leftNow, undoable } from '../../store/undo'
 import { plnText } from '../../components/fields'
 import { countLabel, monthGenLabel, plDate } from '../../lib/format'
 import { deleteWithUndo } from '../history/actions'
@@ -407,7 +407,7 @@ export function payContainer(c: Container, amount: number = c.amount): string | 
     run: () => {
       const cur = useData.getState().records.transactions[record.id]?.record
       if (!cur || !sameContentAs(cur, record)) return undoChanged()
-      void deleteOrSay('transactions', record.id)
+      if (!keptConfirmed([record])) void deleteOrSay('transactions', record.id)
     }
   })
   return record.id
@@ -427,8 +427,9 @@ export function payDues(c: Container, dues: ReadonlyArray<{ amount: number }>): 
   toast(`Zapisano ${countLabel(records.length, 'płatność', 'płatności', 'płatności')}: ${c.name}, razem ${plnText(records.reduce((a, r) => a - r.amount, 0))} zł (dziś).`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
-      if (!canWrite()) return
-      for (const r of undoable(records, (x) => asLeft('transactions', x.id, x), 'płatności')) void deleteOrSay('transactions', r.id)
+      const left = records.filter((r) => asLeft('transactions', r.id, r))
+      if (!canWrite() || keptConfirmed(left)) return
+      for (const r of undoable(records, (x) => left.includes(x), 'płatności')) void deleteOrSay('transactions', r.id)
     }
   })
   return true

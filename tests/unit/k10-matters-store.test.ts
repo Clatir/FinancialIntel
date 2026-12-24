@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { FolderStatus, Snapshot } from '@shared/api'
+import { balanceAt } from '@shared/calc/balances'
 import type { Matter, Matters } from '@shared/calc/matters'
 import { createDefaultSettings } from '@shared/defaults'
 import { EMPTY_ICTJ, type IctjEntry } from '@shared/ictj'
@@ -58,8 +59,9 @@ vi.mock('zustand', async (importOriginal) => {
 })
 
 // The day of the approved mock-ups: Wednesday 23 December 2026, 10:00 in Warsaw.
+const NOW = new Date('2026-12-23T09:00:00.000Z')
 vi.useFakeTimers({ toFake: ['Date'] })
-vi.setSystemTime(new Date('2026-12-23T09:00:00.000Z'))
+vi.setSystemTime(NOW)
 afterAll(() => vi.useRealTimers())
 
 const data = await import('../../src/renderer/store/data')
@@ -72,6 +74,11 @@ const { setAmountsHidden } = await import('../../src/renderer/components/fields'
 const { useMatters } = await import('../../src/renderer/features/inbox/state')
 const { matterButtons } = await import('../../src/renderer/features/inbox/matterActions')
 const { mergeDuplicateGroup, useDuplicatesKnown } = await import('../../src/renderer/features/import/DuplicatesPanel')
+const { confirmShown } = await import('../../src/renderer/features/balances/actions')
+const { deliveriesNow } = await import('../../src/renderer/features/dock/state')
+const { dockDelivery } = await import('../../src/renderer/features/dock/actions')
+const household = await import('../../src/renderer/features/household/actions')
+const radar = await import('../../src/renderer/features/radar/actions')
 const { findDuplicates } = await import('@shared/import/duplicates')
 
 const TODAY = '2026-12-23'
@@ -164,7 +171,7 @@ const toasts = () => ui.useUi.getState().toasts
 const plain = (text: string) => text.replace(/(\d)\s(?=\d{3})/g, '$1')
 const said = () => plain(toasts().at(-1)!.text)
 const undo = () => toasts().find((t) => t.action?.label === 'Cofnij')!.action!.run()
-const records = <C extends 'transactions' | 'containers' | 'dockings' | 'scheduled' | 'months'>(c: C) => Object.values(data.useData.getState().records[c]).map((e) => e.record)
+const records = <C extends 'transactions' | 'containers' | 'dockings' | 'scheduled' | 'months' | 'loans' | 'balances'>(c: C) => Object.values(data.useData.getState().records[c]).map((e) => e.record)
 const txOf = (id: string) => data.useData.getState().records.transactions[id]?.record
 /** Everything the user would lose or gain, to compare before and after. */
 const money = () => JSON.stringify([records('transactions'), records('dockings')].map((l) => l.map(({ updatedAt: _u, updatedBy: _b, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))))
@@ -177,6 +184,7 @@ function hideAmounts(on: boolean): void {
 }
 
 beforeEach(() => {
+  vi.setSystemTime(NOW)
   hideAmounts(false)
   windows.pairs.mockClear()
   windows.cover.mockClear()
@@ -576,5 +584,55 @@ describe('jeden wynik dla wszystkich ekranów', () => {
   it('wpływ na Portfel XTB bez wpisu w ICTTJ nie jest pewną parą (konto maklerskie zostaje w ICTTJ)', () => {
     open({ transactions: [op('2026-12-22', 2500, { kind: 'trading', counterparty: 'XTB', accountId: XTB_WALLET_ACCOUNT_ID })], entries: [] })
     for (const m of list().rows.filter((x) => x.kind === 'dock')) expect(m.split).toBeUndefined()
+  })
+})
+
+// The review of the group (p1): „Zapłacone dziś” 2 000 zł, then the balance confirmed with it, then „Cofnij” of the first
+// toast – the payment went and the confirmed balance was off by it without a word.
+describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta potwierdzono już z nią', () => {
+  const tata: HouseholdMember = { id: TATA, name: 'Tata', bankNames: [], inflow: 'income', archived: false, via: null, opening: { owed: 0, deposit: 0 } }
+  const [rent, phone] = [fee('Czynsz', 2000, 5), fee('Telefon', 45, 15)]
+  const plan = scheduledSchema.parse({ ...base(), name: 'Zaliczka dentysta', date: '2026-12-21', amount: -zl(80), yearly: false, accountId: MBANK_ACCOUNT_ID, categoryId: defaultCategoryId(1, 1), counterparty: '', remind: [], note: '' })
+  const loan = loanSchema.parse({ ...base(), name: 'Kredyt', direction: 'taken', amount: zl(100), date: '2026-12-01', accountId: MBANK_ACCOUNT_ID, schedule: [{ id: nextId(), date: '2026-12-15', amount: zl(100) }], note: '' })
+  const short = { accountId: MBANK_ACCOUNT_ID, name: 'mBank', balance: 0, low: { date: '2026-12-28', amount: -zl(100) }, short: { date: '2026-12-28', amount: zl(100), cause: 'Czynsz' }, source: { accountId: XTB_WALLET_ACCOUNT_ID, name: 'Portfel XTB' }, moves: [] }
+  const newLoan = { direction: 'taken' as const, name: 'Rower', counterparty: 'Marek', amount: zl(300), total: zl(300), date: TODAY, accountId: MBANK_ACCOUNT_ID, installments: 3, firstDue: '2027-01-15', withOperation: true }
+  const ONE = 'Nic nie cofnięto – saldo konta z tego dnia jest już potwierdzone. Popraw ten wpis w Operacjach.'
+  const later = (minutes: number) => vi.setSystemTime(new Date(NOW.getTime() + minutes * 60_000))
+  /** „Zgadza się” of the account as it is now. */
+  const confirm = (accountId: string) => expect(confirmShown(accountId, balanceAt(accountId, TODAY, records('transactions'), records('balances')), 'Konto')).toBe('done')
+  /** Everything the actions below write. */
+  const all = () => JSON.stringify((['transactions', 'dockings', 'scheduled', 'loans', 'containers'] as const).map((c) => (records(c) as { id: string; updatedAt: string }[]).map(({ updatedAt: _u, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1))))
+
+  const cases: Array<[string, World, () => unknown, string, string]> = [
+    ['„Zapłacone dziś”', { containers: [rent], transactions: paid(rent, '2026-11') }, () => click(row('fees'), 'Zapłacone dziś'), MBANK_ACCOUNT_ID, ONE],
+    ['„Zapłacone dziś” dwóch terminów', { containers: [phone], transactions: paid(phone, '2026-10') }, () => click(row('fees'), 'Zapłacone dziś'), MBANK_ACCOUNT_ID, ONE.replace('ten wpis', 'te wpisy')],
+    ['pieniądze oddane gotówką', { members: [tata], transactions: [op('2026-11-21', -480, { counterparty: 'IKEA', refundable: true, memberId: TATA })] }, () => household.repayDebtInCash(TATA, zl(480)), CASH_ACCOUNT_ID, ONE],
+    ['rata pożyczki', { loans: [loan] }, () => click(row('loan'), 'Wykonaj teraz'), MBANK_ACCOUNT_ID, ONE],
+    ['pozycja planowana', { scheduled: [plan] }, () => click(row('plan'), 'Wykonaj teraz'), MBANK_ACCOUNT_ID, ONE],
+    ['przelew na płatność, konto obciążone', {}, () => radar.planTransfer(short), XTB_WALLET_ACCOUNT_ID, ONE],
+    ['przelew na płatność, konto zasilone', {}, () => radar.planTransfer(short), MBANK_ACCOUNT_ID, ONE],
+    ['nowa pożyczka z operacją', {}, () => radar.addLoan(newLoan), MBANK_ACCOUNT_ID, ONE],
+    ['podział wypłaty z operacją na Portfelu XTB', { entries: [{ id: '01K9K10ICTJ000000000000003', kind: 'withdrawal', date: '2026-12-21', amount: zl(700), pool: 'current', note: '', updatedAt: null }] }, () => dockDelivery(deliveriesNow()[0]!, null), XTB_WALLET_ACCOUNT_ID, 'Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).']
+  ]
+  it.each(cases)('%s: potwierdzone po niej – zostaje ze słowem; potwierdzone przed nią – „Cofnij” jak zawsze', async (_name, world, act, accountId, words) => {
+    open(world)
+    const before = all()
+    confirm(accountId)
+    later(1)
+    expect(act()).not.toBe(false)
+    expect(all()).not.toBe(before)
+    toasts().at(-1)!.action!.run()
+    await vi.waitFor(() => expect(all()).toBe(before))
+
+    open(world)
+    expect(act()).not.toBe(false)
+    const back = toasts().at(-1)!.action!.run
+    later(2)
+    confirm(accountId)
+    const after = all()
+    back()
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    expect(all()).toBe(after)
+    expect(said()).toBe(words)
   })
 })

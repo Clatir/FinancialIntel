@@ -12,7 +12,7 @@ import { newId } from '@shared/ids'
 import { dockingSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast, undoKept } from '../../store/ui'
-import { asLeft, leftNow, undoable } from '../../store/undo'
+import { asLeft, leftNow, movesConfirmed, undoable } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { plDate } from '../../lib/format'
@@ -88,7 +88,8 @@ export function splitRefusal(d: Pick<Delivery, 'state' | 'transaction' | 'openin
 export interface WrittenDocking {
   /** „Podzielono 2 500,00 zł.” */
   text: string
-  state: () => 'left' | 'changed'
+  /** 'confirmed' – its operation on Portfel XTB is in a balance confirmed since: it stays, as one changed. */
+  state: () => 'left' | 'changed' | 'confirmed'
   back: () => void
 }
 
@@ -135,7 +136,10 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
   const leftCreated = created ? leftNow('transactions', created.id) : null
   return {
     text: dockedText(d, tx, !!created, (g) => `${plnText(g)} zł`),
-    state: () => (asLeft('dockings', docking.id, leftDocking) && (!created || asLeft('transactions', created.id, leftCreated)) ? 'left' : 'changed'),
+    state: () => {
+      if (!asLeft('dockings', docking.id, leftDocking) || (created && !asLeft('transactions', created.id, leftCreated))) return 'changed'
+      return created && movesConfirmed(created, null) ? 'confirmed' : 'left'
+    },
     back: () => {
       if (before) updateRecord('dockings', before.id, () => before)
       else deleteOrSay('dockings', docking.id)
@@ -154,7 +158,9 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return
-      if (written.state() === 'changed') return undoKept(0, 1)
+      const state = written.state()
+      if (state === 'changed') return undoKept(0, 1)
+      if (state === 'confirmed') return toast('Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).', 'info', 7000)
       written.back()
     }
   })

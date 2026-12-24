@@ -8,7 +8,7 @@ import { sameContentAs } from '@shared/merge'
 import type { Transaction } from '@shared/schema'
 import { listOf, useData } from './data'
 import { useRemote } from './remote'
-import { undoKept } from './ui'
+import { toast, undoKept } from './ui'
 
 /**
  * A record (or the settings – 'fi') still as an action left it (`left` – as the store held it right after the action, or
@@ -47,3 +47,13 @@ export const movesConfirmed = (was: Transaction, next: Transaction | null): bool
     [[was, next]],
     listOf(useData.getState().records.balances ?? {}).filter((b) => b.kind !== 'confirmation' || (b.confirmedAt ?? b.createdAt) > was.createdAt)
   ).length > 0
+
+/**
+ * The operations an action added are in a balance confirmed since (one of them is enough): without them it would be off in
+ * silence – their „Cofnij” takes nothing back, said now.
+ */
+export function keptConfirmed(added: readonly Transaction[]): boolean {
+  if (!added.some((t) => movesConfirmed(t, null))) return false
+  toast(`Nic nie cofnięto – saldo konta z tego dnia jest już potwierdzone. Popraw ${added.length > 1 ? 'te wpisy' : 'ten wpis'} w Operacjach.`, 'info', 7000)
+  return true
+}

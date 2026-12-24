@@ -122,7 +122,7 @@ export function approveMonth({ card, choice, shown, names, draft, typed }: Appro
   }
   interface Part {
     said: string
-    state: () => 'left' | 'gone' | 'changed'
+    state: () => 'left' | 'gone' | 'changed' | 'confirmed'
     back: () => void
   }
   const written: Part[] = []

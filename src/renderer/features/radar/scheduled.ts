@@ -9,7 +9,7 @@ import { sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, scheduledSchema, SCHEMA_VERSION, transactionSchema, type Scheduled, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
-import { asLeft, leftNow } from '../../store/undo'
+import { asLeft, keptConfirmed, leftNow } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { deleteWithUndo } from '../history/actions'
@@ -151,6 +151,7 @@ export function executeDay(s: Scheduled, date: string, stay = false): Transactio
       const curTx = useData.getState().records.transactions[t.id]?.record
       const curSched = useData.getState().records.scheduled[s.id]?.record
       if (!curTx || !sameContentAs(curTx, t) || !curSched || !afterSched || !sameContentAs(curSched, afterSched)) return undoChanged()
+      if (keptConfirmed([t])) return
       void deleteOrSay('transactions', t.id)
       patchScheduled(s.id, { done: before })
     }
