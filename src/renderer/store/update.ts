@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { UpdatePrefs, UpdateState } from '@shared/update'
 import { api, errorMessage } from '../lib/api'
 import { saveFirst } from './data'
-import { toast } from './ui'
+import { navigate, toast } from './ui'
 
 /** Update status pushed by the main process (null until the first answer). */
 export const useUpdate = create<{ state: UpdateState | null }>(() => ({ state: null }))
@@ -53,8 +53,21 @@ export async function setUpdateToken(token: string | null): Promise<boolean> {
   }
 }
 
-export async function dismissUpdateNotice(): Promise<void> {
-  setState(await api.dismissUpdateNotice())
+export const showUpdates = (): void => navigate({ page: 'settings', tab: 'updates' })
+
+/** The version already said in this window: the state with `said` comes back from main only after a moment. */
+let saidVersion: string | null = null
+
+/**
+ * „Zaktualizowano do wersji…” (T1028): a toast that goes away by itself, once a version. Main sends `justUpdated` only when
+ * the window is on the screen, so a version installed at the start with Windows is said when the window is first opened.
+ */
+export function sayUpdated(state: UpdateState | null): void {
+  const u = state?.justUpdated
+  if (!u || u.said || saidVersion === u.version) return
+  saidVersion = u.version
+  toast(`Zaktualizowano do wersji ${u.version}.`, 'success', undefined, { label: 'Co nowego', run: showUpdates })
+  void api.dismissUpdateNotice().then(setState, () => undefined)
 }
 
 /** Save everything, then quit, install and start the new version. */

@@ -43,13 +43,13 @@ export interface ReleaseInfo {
 export interface UpdatePrefs {
   /** Check GitHub at startup and every few hours. */
   autoCheck: boolean
-  /** Download a found update in the background; it is installed when the app closes. */
+  /** Download a found update in the background and install it by itself: at the start with Windows (T1027) or when the app quits. */
   autoDownload: boolean
 }
 
 export const DEFAULT_UPDATE_PREFS: UpdatePrefs = { autoCheck: true, autoDownload: true }
 
-/** A downloaded, verified update waiting to be installed when the app closes (persisted per machine). */
+/** A downloaded, verified update waiting to be installed – at the start with Windows or when the app quits (persisted per machine). */
 export interface PendingUpdate {
   version: string
   notes: string
@@ -70,9 +70,13 @@ export interface UpdateState {
   progress: { received: number; total: number } | null
   error: string | null
   lastCheckAt: string | null
-  /** Shown once after the app was updated. */
-  /** `from`: the version run before (AP-28 – „Co nowego” of every version between them, from CHANGELOG offline). */
-  justUpdated: { version: string; notes: string; from?: string } | null
+  /**
+   * The first run of a new version, said once (`said`) in a visible window. `from`: the version run before (AP-28 –
+   * „Co nowego” of every version between them, from CHANGELOG offline).
+   */
+  justUpdated: { version: string; notes: string; from?: string; said?: boolean } | null
+  /** A downloaded version installs by itself at the next start with Windows (T1027): the automat on, the one ready not tried yet. */
+  atStart?: boolean
   prefs: UpdatePrefs
   /** GitHub token of this computer (only for a private repository): never the token itself, only its end. */
   token: UpdateTokenState

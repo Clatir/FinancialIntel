@@ -6,7 +6,7 @@ import { api, errorMessage } from '../../lib/api'
 import { fmtBytes, plDateTime } from '../../lib/format'
 import { checkForUpdates, downloadUpdate, restartToUpdate, setUpdatePrefs, setUpdateToken, useUpdate } from '../../store/update'
 import { toast } from '../../store/ui'
-import { installWhen, useTray } from '../../store/tray'
+import { useInstallWhen, useTray } from '../../store/tray'
 import { IconExternal, IconSync } from '../../components/icons'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { Badge, Field, Panel, Toggle, cx } from '../../components/ui'
@@ -80,8 +80,8 @@ function TokenPanel({ s }: { s: UpdateState }) {
 }
 
 const MODE_TEXT: Record<UpdateState['mode'], string> = {
-  portable: 'wersja portable – nowy plik .exe zastępuje obecny po zamknięciu aplikacji, bez instalatora',
-  installer: 'wersja zainstalowana – nowa wersja instaluje się w tle po zamknięciu aplikacji, bez okien instalatora',
+  portable: 'wersja portable – nowy plik .exe zastępuje obecny, bez instalatora',
+  installer: 'wersja zainstalowana – nowa wersja instaluje się w tle, bez okien instalatora',
   manual: 'aktualizacja ręczna'
 }
 
@@ -126,7 +126,7 @@ export function ReleaseNotes({ text }: { text: string }) {
 
 function StatusLine({ s }: { s: UpdateState }) {
   const v = s.release?.version
-  const closeToTray = useTray((x) => x.prefs?.closeToTray)
+  const when = useInstallWhen(s.atStart)
   const pct = s.progress && s.progress.total ? Math.min(100, Math.round((s.progress.received / s.progress.total) * 100)) : null
   switch (s.phase) {
     case 'idle':
@@ -158,7 +158,7 @@ function StatusLine({ s }: { s: UpdateState }) {
     case 'ready':
       return (
         <span className="text-fg-strong">
-          Wersja {v} pobrana i sprawdzona (SHA-256). Zainstaluje się sama {installWhen(closeToTray)}.
+          Wersja {v} pobrana i sprawdzona (SHA-256). Zainstaluje się sama {when}.
           {/* A newer version that would not download (B122): this one stays ready. */}
           {s.error && <span className="block text-down">{s.error}</span>}
         </span>
@@ -166,6 +166,19 @@ function StatusLine({ s }: { s: UpdateState }) {
     case 'error':
       return <span className="text-down">{s.error}</span>
   }
+}
+
+/** When a new version installs itself – before one is downloaded; once it is, the status says it. „×” installs nothing. */
+function InstallNote({ s }: { s: UpdateState }) {
+  const hides = useTray((x) => x.prefs?.closeToTray !== false)
+  const when = useInstallWhen(s.atStart)
+  const how = s.phase === 'ready' ? '' : s.prefs.autoDownload ? `Pobrana wersja instaluje się ${when}.` : `Nową wersję pobierasz przyciskiem; potem instaluje się ${when}.`
+  const text = [how, hides ? 'Zamknięcie okna krzyżykiem tylko je chowa i niczego nie instaluje.' : ''].filter(Boolean).join(' ')
+  return text ? (
+    <p className="text-[12px] leading-relaxed text-muted" data-testid="update-install-note">
+      {text}
+    </p>
+  ) : null
 }
 
 /**
@@ -224,7 +237,7 @@ export function UpdatesTab() {
             )}
             {s.phase === 'ready' && (
               <button className="btn btn-accent" onClick={() => void restartToUpdate()} data-testid="restart-update">
-                Uruchom ponownie i zaktualizuj
+                Uruchom ponownie teraz
               </button>
             )}
             {s.release && (s.phase === 'available' || s.phase === 'up-to-date' || !canInstall) && (
@@ -247,10 +260,11 @@ export function UpdatesTab() {
               <Toggle
                 checked={s.prefs.autoDownload}
                 onChange={(autoDownload) => void setUpdatePrefs({ autoDownload })}
-                label="Pobieraj w tle i instaluj przy zamknięciu aplikacji"
+                label="Pobieraj w tle i instaluj automatycznie"
                 data-testid="toggle-auto-download"
               />
             )}
+            {canInstall && <InstallNote s={s} />}
           </div>
           <p className="text-[12px] leading-relaxed text-muted">
             Aplikacja łączy się tylko z api.github.com i github.com (repozytorium Clatir/FinancialIntel) i nie wysyła żadnych twoich

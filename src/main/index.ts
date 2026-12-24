@@ -13,7 +13,7 @@ import { SAVED, unsavedQuestion } from '@shared/unsaved'
 import { COLLECTIONS, SETTINGS_FILE, type Collection } from '@shared/paths'
 import type { AnyRecord } from '@shared/records'
 import type { SettingsFile } from '@shared/schema'
-import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateTokenState } from '@shared/update'
+import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateState, type UpdateTokenState } from '@shared/update'
 import { ConfigStore, backupDirsAfter, changeTray, earlierBackupDirsOf, lastBackupsAfter, publicConfig, type TrayPatch } from './config'
 import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
@@ -29,7 +29,7 @@ import { htmlToPdf } from './export/pdf'
 import { writeXlsx } from './export/xlsx'
 import type { XlsxSheet } from '@shared/export/xlsx'
 import { Updater } from './update/updater'
-import { startPortableSwap, startSilentInstaller } from './update/apply'
+import { folderWritable, startPortableSwap, startQuietInstaller, startSilentInstaller } from './update/apply'
 import { setupDetach } from './detach'
 import { AppTray, HIDDEN_ARG, applyLoginItem, loginState } from './tray'
 import { QuickEntry } from './quick'
@@ -162,6 +162,9 @@ function showMainWindow(): void {
   }
   mainWindow.show()
   mainWindow.focus()
+  if (windowSeen) return
+  windowSeen = true
+  if (updater) mainWindow.webContents.send('fi:update', updater.getState())
 }
 
 /** Quit for real from the tray or for an update: the window closes through the usual flush path. */
@@ -177,6 +180,15 @@ let trayStatus: string | null = null
 let inTray = false
 /** The update version a notification said is ready (N98). */
 let readyNoticed: string | null = null
+/**
+ * This start stays in the tray (`--hidden`: with the system – or the installer of a start with Windows, T1027). The app
+ * started again by hand meanwhile wants its window: false.
+ */
+let startInTray = process.argv.includes(HIDDEN_ARG)
+/** The main window was on the screen: only then „Zaktualizowano do wersji…”, which goes away by itself (T1028). */
+let windowSeen = false
+
+const updateForWindow = (state: UpdateState): UpdateState => (windowSeen ? state : { ...state, justUpdated: null })
 
 function appTray(): AppTray {
   if (tray) return tray
@@ -304,6 +316,8 @@ function createUpdater(): Updater {
     portableFile: portableFile ?? undefined,
     uninstallerExists: existsSync(uninstaller)
   })
+  // Asked with every state, tried once: an installation for all users needs the administrator's consent (T1027).
+  let writable: boolean | null = null
   return new Updater({
     currentVersion: app.getVersion(),
     mode,
@@ -323,18 +337,23 @@ function createUpdater(): Updater {
     saveLastRunVersion: (lastRunVersion) => config.updateUpdates({ lastRunVersion }).then(() => undefined),
     applyPortable: startPortableSwap,
     applyInstaller: startSilentInstaller,
+    quietTried: () => config.get().updates.quietTried,
+    saveQuietTry: (quietTried) => config.updateUpdates({ quietTried, quietReturn: true }).then(() => undefined),
+    applyInstallerQuietly: (setup, watch) => startQuietInstaller(setup, process.execPath, watch),
+    quietAllowed: () => mode !== 'installer' || (writable ??= folderWritable(dirname(process.execPath))),
     // The portable launcher (parent process) keeps its exe open until the app exits.
     waitPids: [process.pid, process.ppid],
     appProcess: parse(process.execPath).name,
     log,
     onState: (state) => {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fi:update', state)
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fi:update', updateForWindow(state))
       tray?.refresh()
       // Ready while the window lives in the tray (N98): closing it installs nothing – said once a version.
       const v = state.phase === 'ready' ? state.release?.version : undefined
       if (v && v !== readyNoticed && inTray) {
         readyNoticed = v
-        appNotify('Aktualizacja czeka', `Wersja ${v} jest pobrana – zainstaluje się po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.`, 'update')
+        const atStart = state.atStart && trayView().loginEntry ? 'przy najbliższym starcie Windows, ' : ''
+        appNotify('Aktualizacja czeka', `Wersja ${v} jest pobrana – zainstaluje się ${atStart}po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.`, 'update')
       }
     }
   })
@@ -1154,6 +1173,12 @@ function registerIpc(): void {
     const s = writableStore()
     await conflictDecision(s, () => s.discardCopy(id, conflictVersions(seen)))
   })
+  handle('discardSameCopies', async () => {
+    const s = writableStore()
+    const { discarded, changes } = await s.discardSameCopies()
+    for (const change of changes) sendFrom(s, change)
+    return discarded
+  })
   handle('trashProblemFile', async (rel: string) => {
     const s = writableStore()
     sendFrom(s, await s.trashFile(rel))
@@ -1374,7 +1399,7 @@ function registerIpc(): void {
   handle('showPath', async (abs: string) => {
     shell.showItemInFolder(abs)
   })
-  handle('updateState', () => requireUpdater().getState())
+  handle('updateState', () => updateForWindow(requireUpdater().getState()))
   handle('checkForUpdates', () => requireUpdater().check(true))
   handle('downloadUpdate', () => requireUpdater().download())
   handle('installUpdateNow', async () => {
@@ -1741,14 +1766,13 @@ function createWindow(): void {
   prepareWindow(win)
   // Started with the system: stay hidden in the tray (decision D46). A maximized window waits for its first show:
   // maximize() of a hidden window shows it on Windows.
-  const startHidden = process.argv.includes(HIDDEN_ARG)
   pendingMaximize = !!saved?.maximized
-  if (pendingMaximize && !startHidden) {
+  if (pendingMaximize && !startInTray) {
     pendingMaximize = false
     win.maximize()
   }
   win.once('ready-to-show', () => {
-    if (startHidden && appTray().ensure()) {
+    if (startInTray && appTray().ensure()) {
       inTray = true
       log('info', 'start w zasobniku (uruchomienie z systemem)')
     }
@@ -1875,7 +1899,9 @@ function createWindow(): void {
 
 // A second start with the system (an old autostart entry – B52) leaves the window in the tray; any other shows it.
 app.on('second-instance', (_e, argv) => {
-  if (!argv.includes(HIDDEN_ARG)) showMainWindow()
+  if (argv.includes(HIDDEN_ARG)) return
+  startInTray = false
+  showMainWindow()
 })
 
 // app.quit() from anywhere (the system, the updater): windows close for real, not to the tray.
@@ -1910,6 +1936,37 @@ function retryConfig(): void {
   timer.unref?.()
 }
 
+/** The argument of the installer's start of the new version (electron-builder's template), and `quietReturn` with it. */
+const UPDATED_ARG = '--updated'
+
+/**
+ * A start with Windows and a checked version waiting (T1027, D84 C6): installed now, before a window, the data folder or
+ * the quick entry are opened – `installing`: this process quits, the new version comes back hidden. `updatesRead` – the
+ * updates' state read here (read once a start); null = still to do.
+ */
+async function installedAtStart(u: Updater): Promise<{ installing: boolean; updatesRead: Promise<void> | null }> {
+  const goOn = { installing: false, updatesRead: null }
+  if (config.loadFailed) return goOn
+  const { quietReturn, pending } = config.get().updates
+  if (quietReturn) {
+    // The new version of such an install (the installer cannot pass `--hidden`); whatever came of it, the mark is used up.
+    if (process.argv.includes(UPDATED_ARG)) startInTray = true
+    await config.updateUpdates({ quietReturn: false }).catch(() => undefined)
+  }
+  if (!startInTray || !pending) return goOn
+  const updatesRead = u.init()
+  await updatesRead.catch(() => undefined)
+  // Started by hand in the meantime: the window, as asked.
+  if (!startInTray) return { installing: false, updatesRead }
+  if (!(await u.installAtStart())) {
+    // Not started: „Uruchom ponownie teraz” later today has to come back with its window.
+    if (config.get().updates.quietReturn) await config.updateUpdates({ quietReturn: false }).catch(() => undefined)
+    return { installing: false, updatesRead }
+  }
+  app.quit()
+  return { installing: true, updatesRead }
+}
+
 app.whenReady().then(async () => {
   if (!isPrimaryInstance) return
   Menu.setApplicationMenu(null)
@@ -1930,6 +1987,8 @@ app.whenReady().then(async () => {
   applyTheme()
   nativeTheme.on('updated', applyGrounds)
   updater = createUpdater()
+  const start = await installedAtStart(updater)
+  if (start.installing) return
   registerIpc()
   void ictjSource().setDir(ictjDirOf())
   watchBankFiles()
@@ -1970,7 +2029,7 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => releaseHeld())
   watchIdleAmounts()
   const u = updater
-  void u.init().then(
+  void (start.updatesRead ?? u.init()).then(
     () => u.startAuto(updateCheckDelayMs()),
     (e) => log('warn', 'update init failed', e)
   )

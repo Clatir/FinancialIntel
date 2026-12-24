@@ -10,6 +10,7 @@ import { FolderSetup } from '../features/setup/FolderSetup'
 import { OpenProgressPanel, useOpenProgress } from '../features/setup/OpenProgress'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { SyncPage } from '../features/sync/SyncPage'
+import { useSameCopiesGone } from '../features/sync/sameCopies'
 import { RemoteChangesDialog } from '../features/sync/RemoteChangesDialog'
 import { GuardDialog } from '../features/operations/OperationEditor'
 import { CommandPalette } from '../features/palette/CommandPalette'
@@ -354,12 +355,14 @@ function TrayStatus() {
 }
 
 /**
- * The work in the background (the ICTTJ goals, the household's start): its own component – a change of the records
- * renders it, never the whole window (W5). The game freezes no day any more (B3, T715, T729): its files stay as they are.
+ * The work in the background (the ICTTJ goals, the household's start, identical conflict copies): its own component – a
+ * change of the records renders it, never the whole window (W5). The game freezes no day any more (B3, T715, T729): its
+ * files stay as they are.
  */
 function Background() {
   useIctjGoalSync()
   useHouseholdSinceSeed()
+  useSameCopiesGone()
   return null
 }
 

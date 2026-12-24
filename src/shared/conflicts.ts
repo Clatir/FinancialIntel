@@ -66,6 +66,34 @@ export function newerSide(c: ConflictEntry): Keep | null {
   return d > 0 ? 'copy' : d < 0 ? 'canonical' : null
 }
 
+/** Both sides read, neither written by a newer version of the app: a version can be chosen here (B45). */
+export const decidable = (c: Pick<ConflictEntry, 'canonical' | 'copy'>): boolean => [c.canonical, c.copy].every((s) => s.record != null && s.readOnly !== true)
+
+/** A copy with its original's exact content, the save stamps aside (O2, T1030): it goes by itself – main looks at the files again. */
+export const identicalCopy = (c: ConflictEntry): boolean => c.type === 'copy' && decidable(c) && sameContentAs(c.canonical.record, c.copy.record)
+
+/** The conflicts of one original together (`newestResolutions` decides them so), in the list's order. */
+export function conflictGroups(conflicts: readonly ConflictEntry[]): ConflictEntry[][] {
+  const out = new Map<string, ConflictEntry[]>()
+  for (const c of conflicts) out.set(c.canonical.relPath, [...(out.get(c.canonical.relPath) ?? []), c])
+  return [...out.values()]
+}
+
+/**
+ * The version „Zaakceptuj nowszą” keeps of one original's conflicts (as `newestResolutions` chooses it) and the one it is
+ * told apart from, which „Cofnij” brings back: the original, or – the original kept – the newest of the copies. null – no
+ * version is plainly the newest (equally new, a side that cannot be decided here).
+ */
+export function newestPair(group: readonly ConflictEntry[]): { newer: ConflictSide; older: ConflictSide } | null {
+  if (!group.length || !group.every(decidable)) return null
+  const { canonical } = group[0]!
+  const copies = group.map((c) => c.copy).sort((a, b) => compareSides(b, a))
+  const [copy, next] = copies as [ConflictSide, ConflictSide | undefined]
+  const d = compareSides(copy, canonical)
+  if (d === 0 || (d > 0 && next && compareSides(copy, next) === 0)) return null
+  return d > 0 ? { newer: copy, older: canonical } : { newer: canonical, older: copy }
+}
+
 /**
  * Resolutions keeping the newest version, in the order to apply them. Conflicts of one file (several copies of the
  * same original) are decided together (`group`): the newest of the original and the chosen copies wins – when it is
