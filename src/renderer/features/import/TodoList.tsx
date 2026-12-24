@@ -81,16 +81,16 @@ function showInDetails(query: string): void {
 
 const LINK = 'text-[12px] text-muted hover:text-fg-strong hover:underline'
 
-/** A row of the list: the name, a line under it, the amount; under them what may be done – or what was decided. */
+/** A row of the list: the name and what it is of in one line (wrapped when long), the amount; under them what may be done – or what was decided. */
 function ItemRow({ item, name, meta, amount, children }: { item: Pick<TodoItem, 'kind' | 'id' | 'settled'>; name: ReactNode; meta: ReactNode; amount: number; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 border-t border-line px-4 py-3" data-testid={ITEM} data-kind={item.kind} data-id={item.id} data-settled={item.settled}>
       <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold break-words text-fg-strong" data-testid="import-todo-name">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <div className="min-w-0 text-[13px] font-semibold break-words text-fg-strong" data-testid="import-todo-name">
             {name}
           </div>
-          <div className="text-[12px] break-words text-muted" data-testid="import-todo-meta">
+          <div className="min-w-0 text-[12px] break-words text-muted" data-testid="import-todo-meta">
             {meta}
           </div>
         </div>
