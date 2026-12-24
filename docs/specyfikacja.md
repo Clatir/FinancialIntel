@@ -73,7 +73,7 @@ plików nie zmieniły się (T715) – zmieniły się tylko teksty widoczne dla u
 | Limity i ostrzeżenia | ustawienia limitów budżetu (Ustawienia → „Rezerwy i limity”) |
 | Analizy | wykresy i zestawienia własnych pieniędzy |
 | Ocena dnia | dobry, spokojny albo trudny – ocena dnia w podsumowaniu |
-| Plan czy impuls | pytanie przy dużym zakupie (od progu) i statystyka trafności odpowiedzi |
+| Plan czy impuls | pytanie przy nietypowym zakupie od progu (nowy sklep albo wyraźnie droższy niż zwykle) i statystyka trafności odpowiedzi |
 | Zakup impulsowy | zakup oznaczony jako impuls |
 | Symulator zmian | podgląd skutku dodania albo usunięcia stałej opłaty przed zapisem |
 
@@ -180,26 +180,40 @@ Dzień kończy się dopisaniem wydatków, a import z mBanku co 2–3 dni tylko j
 kwota „na dziś” jest aktualna także bez komputera pod ręką – wydatek dopisujesz z telefonu (od 1.13.0).
 
 **Szybki wpis (globalny skrót, domyślnie Ctrl+Alt+B)**
-- Rodzaj: wydatek, wpływ albo zakup za domownika (kto finansuje); wpływ – opcjonalnie od domownika (reszta ponad to,
-  co ma oddać: przychód albo zaliczka).
-- Pola: kwota, kategoria, konto (mBank albo Portfel XTB), godzina zakupu (domyślnie teraz, do poprawienia), notatka.
+- Rodzaj: wydatek, wpływ albo „Za: osoba” (kto finansuje); wpływ – opcjonalnie od domownika (reszta ponad to, co ma
+  oddać: przychód albo zaliczka), z przyciskiem „X oddaje …” na cały dług osoby.
+- Na wierzchu kwota, pięć najczęstszych sklepów z 60 dni i sklep; w wąskich wierszach kategoria, konto (mBank albo Portfel
+  XTB) i dzień; pozostałe pola pod „Więcej pól” (D167).
+- Przy wpisanej kwocie wybór sklepu z kafla zapisuje wpis od razu, chyba że aplikacja ma pytanie. Po zapisie „Popraw”
+  i „Cofnij”.
+- Konto: ostatnie w tym sklepie, w nieznanym – ostatniego wpisu. Kategoria sama, według sklepu; wybór ręczny zostaje.
+  Godzina domyślnie teraz, w ciszy nocnej pusta.
 - Podgląd kwoty „na dziś” po operacji, zanim zapiszesz.
-- Podział paragonu na kilka kategorii albo na część swoją i domowników (każda część z osobą).
-- Od progu (domyślnie 200 zł, w ustawieniach) pytanie „plan czy impuls?”.
-- Cisza nocna (domyślnie 23:00–5:00): zakup z godziną w tym oknie wymaga potwierdzenia i krótkiego wpisu.
+- Podział paragonu na kilka kategorii albo na część swoją i domowników (każda część z osobą); pierwsza część to reszta
+  i liczy się sama.
+- Od progu (domyślnie 200 zł, w ustawieniach) pytanie „plan czy impuls?” – tylko przy zakupie nietypowym, nigdy przy
+  zakupie z pieniędzy celu.
+- Cisza nocna (domyślnie 23:00–5:00): tylko godzina wpisana ręcznie w tym oknie wymaga potwierdzenia i krótkiego wpisu.
+- „Nowa operacja” i Ctrl+N otwierają szybki wpis nad bieżącym ekranem; w Operacjach – pełny formularz.
 - Skrót można zmienić, gdy koliduje z platformą tradingową.
 
-**Wieczorne dopisanie** – przypomnienie o ustalonej godzinie (domyślnie 21:00): „Wieczorne dopisanie: dopisz dzisiejsze
-wydatki”.
+**Wieczorne dopisanie** – przypomnienie o ustalonej godzinie (domyślnie 21:00), tylko w dniu bez żadnego wydatku i bez
+pytania, na które trzeba odpowiedzieć.
 
 **Import z mBanku (co 2–3 dni)**
 1. Wybór pliku CSV z historii rachunku.
 2. Łączenie wierszy z wpisami ręcznymi po kwocie, dacie ±3 dni i kontrahencie. Połączony wpis zachowuje kategorię
-   i godzinę użytkownika, a bierze dokładne dane banku.
-3. Nowe wiersze dostają kategorię z reguł, które uczą się z decyzji użytkownika. Historię kategoryzuje się grupami
-   po kontrahencie.
+   i godzinę użytkownika, a bierze dokładne dane banku; wpis bez kategorii dostaje rozpoznaną w pliku. Ręczna płatność
+   stałej opłaty łączy się z wierszem banku tego samego terminu bez względu na liczbę dni, a w razie wątpliwości para jest
+   możliwym duplikatem.
+3. Nowe wiersze dostają kategorię z reguł, które uczą się z decyzji użytkownika, potem kategorię ostatnio wybraną dla
+   sklepu („jak ostatnio”; dwie różne ostatnie – pytanie). Stały nadawca wpływu – rodzaj jak ostatnio. Po otwarciu pliku
+   widać krótką listę sklepów bez kategorii i możliwych duplikatów; grupowanie po kontrahencie jest w „Szczegółach pliku”
+   i od razu przy pierwszym, dużym imporcie. Przed „Importuj” nic się nie zapisuje.
 4. Rozpoznawanie przelewów własnych, przelewów z i do XTB oraz wpłat od domowników.
 5. Przed zapisem powstaje kopia zapasowa.
+6. Stała opłata bez odbiorcy: przy pierwszej pasującej płatności import pyta, czy to ona, i zapamiętuje odbiorcę.
+7. Różnica salda z samych wpisów z ostatnich 7 dni bez wiersza banku czeka na zaksięgowanie – bez korekty.
 
 CSV z mBanku nie ma godzin, więc import nie wpływa na ciszę nocną ani na analizę „Kiedy wydajesz najwięcej”.
 
@@ -208,7 +222,11 @@ w obie strony: ma oddać (zapłaciłem za jego zakup) albo zaliczkę (przelał z
 - Wydatek – cały albo część paragonu – „finansuje: osoba”: nie zjada kwoty „na dziś” ani kopert, nie jest moim
   kosztem; najpierw bierze z zaliczki tej osoby, resztę pożyczają bufor.
 - Wpłata domownika najpierw wyrównuje to, co ma oddać (wskazane zakupy, inaczej od najstarszych); reszta to zaliczka
-  (depozyt) albo przychód (do podziału) – pytanie raz, potem zapamiętane dla osoby.
+  (depozyt) albo przychód (do podziału) – pytanie raz, tylko gdy przelew przekracza dług, z kwotą reszty; potem
+  zapamiętane dla osoby.
+- Pieniądze oddane do ręki: „Oddał(a) X zł gotówką” przy osobie zapisuje wpływ na konto Gotówka na cały dług i spłaca
+  wszystkie jej zakupy; „Inna kwota…” – jedno pole, pewny zakup wiąże się sam. Gdy pieniądze tej osoby czekają na
+  przypisanie – edytor operacji.
 - Import rozpoznaje wpłatę po nazwie nadawcy i podpowiada dopisanie nowej osoby; reguła może oznaczać, kto finansuje.
 - Salda osób na Pulpicie i w Nadchodzących; przypomnienie po 30 dniach od najstarszego nieoddanego zakupu (podsumowanie
   dnia i powiadomienie); sfinansowane wydatki osobno w podsumowaniu miesiąca i w Raportach.
@@ -224,6 +242,8 @@ miesięcy i mediana, porównanie z pensją; te same liczby w ostrzeżeniu o pens
 
 **Potwierdzanie sald (raz w tygodniu)** – saldo mBanku i Portfela XTB. Różnica daje ostrzeżenie o rozbieżności sald
 i wpis korekty do wyjaśnienia.
+Przy koncie (Pulpit, Import, Ustawienia → Konta, na telefonie też lista spraw) stoi saldo z aplikacji i dwa przyciski:
+„Zgadza się” potwierdza pokazaną kwotę, „Inna kwota” otwiera pole na saldo z banku. Każde potwierdzenie ma „Cofnij”.
 
 ## Plan miesiąca i dzienny przydział
 
@@ -245,7 +265,8 @@ Które kategorie są codzienne, a które planowe, wybiera się w ustawieniach.
 
 **Stałe koszty i ich limit**
 - Udział stałych kosztów = stałe koszty jako % pensji. Limit stałych kosztów domyślnie 40%.
-- Nowa stała opłata ponad limit: ostrzeżenie i symulacja zasięgu przed zapisem.
+- Nowa stała opłata ponad limit: ostrzeżenie i symulacja zasięgu nad przyciskiem zapisu, bez drugiego pytania; zapis ma
+  „Cofnij”.
 - Stała opłata ma kwotę, cykl (co miesiąc, co N miesięcy, co rok), dzień płatności, konto i kategorię.
 
 **Kategorie startowe (z podkategoriami, do edycji)**
@@ -260,7 +281,8 @@ Kosztów tradingu nie zakładamy.
 
 **Podsumowanie miesiąca i nadwyżka miesiąca (od 1. dnia miesiąca)**
 - Niewydane pieniądze z kopert dzieli się: do bufora, na cel albo na następny miesiąc. Bez decyzji w 7 dni trafiają do
-  bufora.
+  bufora. „Do bufora” i „Jak ostatnio” (udziały ostatniej decyzji) dzielą ją jednym kliknięciem; gdy bufor jest poniżej
+  minimum, całość trafia do bufora.
 - Miesiąc, w którym koszty netto nie przekroczyły pensji, kończy ekran „Miesiąc zamknięty na plus”.
 - Plan następnego miesiąca: kreator proponuje koperty ze średnich, użytkownik poprawia.
 
@@ -274,7 +296,7 @@ pomagają w budżecie; ustawia się je w Ustawieniach → „Rezerwy i limity”
 - Dzienny przydział („na dziś”).
 - Minimalny bufor: 1 pensja.
 - Limit stałych kosztów: 40% pensji.
-- Cisza nocna: 23:00–5:00.
+- Cisza nocna: 23:00–5:00 (nowy szybki wpis bez godziny).
 - Firewall dopłat do XTB.
 - Alert koperty: koperta planowa ponad limit daje ostrzeżenie, a ponad limit o więcej niż N % – alert.
 
@@ -283,7 +305,7 @@ pomagają w budżecie; ustawia się je w Ustawieniach → „Rezerwy i limity”
 - Bufor poniżej minimum (z decyzji użytkownika, nie przez wypłatę pensji).
 - Dopłata do XTB przy niepełnym buforze lub funduszu.
 
-Zakup w nocy (potwierdzony w ciszy nocnej) to nie powiadomienie, tylko znacznik „noc” przy operacji i zdanie w edytorze.
+Zakup z wpisaną nocną godziną to nie powiadomienie, tylko znacznik „noc” przy operacji i zdanie w edytorze.
 
 ## Ekrany
 
@@ -299,8 +321,8 @@ i synchronizacja”.
 | Ekran | Co zawiera | Etap |
 | --- | --- | --- |
 | Pulpit | pas „Na dziś zostało”, pasek miesiąca, koperty jako kafle (reszta z limitu, „+X zł ponad tempo”), kolumna „Do zrobienia” (podsumowanie dnia, wpływy do podziału), stan budżetu (bufor, fundusz, depozyt domowników, zasięg, udział stałych kosztów), konta, krzywa majątku z ostatnich 26 tygodni (całość w Analizach), rozliczenia z domownikami, przychody, ostatnie operacje | E4, 1.3.0, 1.4.0, 1.6.6, 1.25.0 |
-| Operacje | cztery liczby, lista z filtrami i wyszukiwaniem, przełącznik „Wszystkie / Do uzupełnienia”, edycja z historią zmian, podział paragonu, kto finansuje, oznaczenia (domownik, plan lub impuls, noc) | E1, 1.3.0, 1.25.0 |
-| Import | kreator CSV z mBanku: podgląd, dopasowania, kategoryzacja grupowa, potwierdzenie | E2 |
+| Operacje | cztery liczby, lista z filtrami i wyszukiwaniem, przełącznik „Wszystkie / Do uzupełnienia” (z liczbą zaległych z wcześniejszych miesięcy; kategoria z trzech podpowiedzi w wierszu), usuwanie jednej operacji od razu z „Cofnij”, „Pokaż tylko” kategorię albo sklep, edycja z historią zmian, podział paragonu, kto finansuje, oznaczenia (domownik, plan lub impuls, noc) | E1, 1.3.0, 1.25.0 |
+| Import | CSV z mBanku: krótka lista do decyzji, szczegóły pliku (podgląd, dopasowania, kategoryzacja grupowa), „Importuj” | E2, 1.29.0 |
 | Plan miesiąca | pensja, przychody (średnie i mediana), podział na stałe koszty, odkładki i koperty, dzienny przydział, podsumowanie miesiąca i nadwyżka | E3, 1.4.0 |
 | Stałe koszty | stałe opłaty, odkładki, limit stałych kosztów, symulacja dodania i rezygnacji | E3 |
 | Cele | cele z prognozy ICTTJ i własne, priorytety, ETA | E5 |
@@ -351,6 +373,8 @@ Podstawowy przydział to suma kopert codziennych podzielona przez liczbę dni mi
 | Przegląd roczny | w styczniu | rok w liczbach, majątek, zasięg, cele, przypomnienie o PIT-38 |
 
 **Eksport:** CSV i Excel (operacje, miesiące), PDF (podsumowanie miesiąca, przegląd roczny), pełna kopia danych w ZIP.
+Pliki CSV, Excel i PDF trafiają bez okna do folderu zapamiętanego na komputerze (pierwszy raz i przy błędzie – okno);
+istniejący plik nie jest nadpisywany; „Zapisz jako…” zmienia folder.
 
 Bez asystenta AI (D74 – etap „Pierwszy oficer” wypadł).
 
@@ -363,13 +387,13 @@ w tle, bo FI startuje z Windows ukryty w zasobniku.
 | Powiadomienie | Domyślnie |
 | --- | --- |
 | Podsumowanie dnia | przy pierwszym uruchomieniu dnia |
-| Wieczorne dopisanie wydatków | 21:00 |
+| Wieczorne dopisanie wydatków | 21:00, tylko w dniu bez wydatku |
 | „Na dziś” poniżej 20% albo koperta powyżej 80% | włączone |
 | Przekroczenie przydziału albo koperty | włączone |
 | Opłata okresowa | 14 i 3 dni przed terminem |
-| Zaległy import z mBanku | po 3 dniach |
-| Potwierdzenie sald | w niedzielę |
-| Podsumowanie tygodnia i miesiąca | w niedzielę i 1. dnia miesiąca |
+| Zaległy import z mBanku | raz, po 7 dniach bez importu (do wyboru 3 / 7 / 14, wspólne dla budżetu) |
+| Podsumowanie tygodnia (z saldami do sprawdzenia) | w niedzielę od 18:00 |
+| Podsumowanie miesiąca | 1. dnia miesiąca |
 | Przegląd roczny | w styczniu, raz – za rok zamknięty |
 | Nowa wypłata w ICTTJ do podziału | włączone |
 
@@ -457,7 +481,8 @@ pisać od nowa. Decyzje techniczne podejmuje Claude, a użytkownik zatwierdza fu
   `Financial-Intel-portable.exe`).
 - CI: GitHub Actions tylko dla PR, gałęzi głównej i ręcznie (T531); Linux, Windows i iPhone ruszają razem, werdykt
   jednym jobem (`.claude/rules/wydanie.md`).
-- Aktualizacje: GitHub Releases z publicznego repozytorium (D61), bez tokena, sprawdzanie sumy SHA-256.
+- Aktualizacje: GitHub Releases z publicznego repozytorium (D61), bez tokena, sprawdzanie sumy SHA-256; pobrana wersja
+  instaluje się przy starcie z Windows (bez okien, powrót do zasobnika), po „Zakończ” albo po „Uruchom ponownie teraz”.
 
 **Moduły do przeniesienia z ICTTJ** (kopiowane i dostosowane, ścieżki względem `src/`; od 1.25.0 wygląd i tokeny są
 własne – D116, przenoszenie modułów bez zmian)
