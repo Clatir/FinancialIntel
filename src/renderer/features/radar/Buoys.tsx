@@ -7,15 +7,17 @@ import { useState, type ReactNode } from 'react'
 import { LAPSE_DAYS, nextDayOf, pastStates, type ScheduledDay } from '@shared/calc/scheduled'
 import { dm } from '@shared/calc/briefing'
 import type { Scheduled } from '@shared/schema'
+import { EnterHint } from '../../components/EnterHint'
 import { AmountField, DateField, plnText } from '../../components/fields'
 import { Badge, Empty, Field, LimitHint, Panel, Segmented, Toggle, cx } from '../../components/ui'
 import { useDraft } from '../../store/drafts'
 import { useRecordList } from '../../store/records'
 import { toast } from '../../store/ui'
+import { useEnterSave } from '../../lib/enterSave'
 import { plDate } from '../../lib/format'
 import { AccountSelect, CategorySelect } from '../operations/pickers'
 import { openOperation } from '../operations/state'
-import { addScheduled, deleteScheduled, executeDay, notThis, patchScheduled, signedOf, tickDay, type NewScheduled } from './scheduled'
+import { addScheduled, changeScheduled, deleteScheduled, executeDay, notThis, signedOf, tickDay, type NewScheduled } from './scheduled'
 
 const zl = (g: number) => `${plnText(g)} zł`
 
@@ -56,7 +58,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
   return (
     <Panel title={open.length ? `Pozycje planowane (${open.length})` : 'Pozycje planowane'} name="Pozycje planowane" testId="radar-buoys" actions={actions}>
       <div className="flex flex-col text-[12px]">
-        {!open.length && <Empty>Żadnej boi w najbliższych 90 dniach – dodaj zaplanowany wydatek, wpływ albo termin.</Empty>}
+        {!open.length && <Empty>Żadnej pozycji planowanej w najbliższych 90 dniach – dodaj zaplanowany wydatek, wpływ albo termin.</Empty>}
         {open.map((d) => (
           <div key={`${d.scheduled.id}:${d.date}`} className="flex flex-col border-b border-line/60 py-1 last:border-b-0" data-testid="buoy-day" data-name={d.scheduled.name} data-state={d.state} data-focus={`buoy:${d.scheduled.id}`}>
             <div className="flex items-baseline gap-2">
@@ -69,7 +71,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
             {!readOnly && (
               <div className="flex items-center gap-3 pl-[52px] text-[12px]">
                 {d.scheduled.amount != null && (
-                  <button className="text-accent hover:underline" onClick={() => executeDay(d.scheduled, d.date)} title="Zapisz operację z tej boi (dziś) i otwórz ją w Operacjach" data-testid="buoy-execute">
+                  <button className="text-accent hover:underline" onClick={() => executeDay(d.scheduled, d.date)} title="Zapisz operację z tej pozycji (dziś) i otwórz ją w Operacjach" data-testid="buoy-execute">
                     Wykonaj teraz
                   </button>
                 )}
@@ -91,7 +93,7 @@ export function BuoysPanel({ days, today, readOnly, actions }: { days: readonly 
               <div key={`${d.scheduled.id}:${d.date}`} className="flex items-baseline gap-2 py-0.5" data-testid="buoy-done" data-name={d.scheduled.name}>
                 <span className="num w-[44px] shrink-0 text-dim">{dm(d.date)}</span>
                 <span className="min-w-0 flex-1 truncate">{d.scheduled.name}</span>
-                <span className="text-dim">{d.txId ? (d.matched ? 'operacja dopasowana' : 'operacja z boi') : 'odhaczone'}</span>
+                <span className="text-dim">{d.txId ? (d.matched ? 'operacja dopasowana' : 'operacja z planu') : 'odhaczone'}</span>
                 {d.txId && (
                   <button className="text-accent hover:underline" onClick={() => openOperation({ id: d.txId!, date: d.date })}>
                     operacja ›
@@ -146,7 +148,7 @@ function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
   const save = () => {
     if (!o.name.trim()) return toast('Nazwij pozycję.', 'error')
     if (o.kind !== 'term' && !o.amount) return toast('Podaj kwotę albo wybierz „termin”.', 'error')
-    patchScheduled(s.id, {
+    changeScheduled(s, {
       name: o.name.trim().slice(0, 80),
       date: o.date,
       amount: o.kind === 'term' ? null : signedOf({ amount: o.amount, direction: o.kind }),
@@ -159,8 +161,9 @@ function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
     })
     onDone()
   }
+  const enter = useEnterSave({ save, missing: () => missingOf(o) })
   return (
-    <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-line bg-raised p-2" data-testid="buoy-editor">
+    <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-line bg-raised p-2" data-testid="buoy-editor" {...enter}>
       <BuoyFields o={o} set={(p) => setO((x) => ({ ...x, ...p }))} />
       <div className="flex items-center gap-2">
         <button className="btn btn-accent" onClick={save} data-testid="buoy-update">
@@ -180,6 +183,9 @@ function BuoyEditor({ s, onDone }: { s: Scheduled; onDone: () => void }) {
 
 type Form = NewScheduled & { kind: Direction }
 
+/** The first field a buoy still lacks (its `data-testid`) – Enter goes there instead of saving. */
+const missingOf = (o: Form): string | null => (!o.name.trim() ? 'buoy-name' : o.kind !== 'term' && !o.amount ? 'buoy-amount' : null)
+
 function BuoyFields({ o, set }: { o: Form; set: (p: Partial<Form>) => void }) {
   const [remind, setRemind] = useState(o.remind.join(', '))
   return (
@@ -192,7 +198,7 @@ function BuoyFields({ o, set }: { o: Form; set: (p: Partial<Form>) => void }) {
           { value: 'term', label: 'Termin bez kwoty' }
         ]}
         onChange={(kind) => set({ kind, direction: kind === 'in' ? 'in' : 'out' })}
-        aria-label="Rodzaj boi"
+        aria-label="Rodzaj pozycji planowanej"
       />
       <Field label="Nazwa" labelWidth={110}>
         <input className="input w-full" value={o.name} maxLength={80} onChange={(e) => set({ name: e.currentTarget.value })} placeholder={o.kind === 'term' ? 'np. Wymiana dowodu' : o.kind === 'in' ? 'np. Zwrot PIT-37' : 'np. Wesele Kasi'} data-testid="buoy-name" />
@@ -200,21 +206,21 @@ function BuoyFields({ o, set }: { o: Form; set: (p: Partial<Form>) => void }) {
       </Field>
       <Field label="Dzień" labelWidth={110}>
         <div className="flex items-center gap-3">
-          <DateField className="w-[100px]" value={o.date} onChange={(date) => set({ date })} aria-label="Dzień boi" data-testid="buoy-date" />
+          <DateField className="w-[100px]" value={o.date} onChange={(date) => set({ date })} aria-label="Dzień pozycji planowanej" data-testid="buoy-date" />
           <Toggle checked={o.yearly} onChange={(yearly) => set({ yearly })} label="co roku" data-testid="buoy-yearly" />
         </div>
       </Field>
       {o.kind !== 'term' && (
         <Field label="Kwota i konto" labelWidth={110}>
           <div className="flex gap-2">
-            <AmountField className="w-[110px]" value={o.amount} allowEmpty onChange={(amount) => set({ amount })} aria-label="Kwota boi" data-testid="buoy-amount" />
-            <AccountSelect value={o.accountId} none="konto dowolne" onChange={(accountId) => set({ accountId })} aria-label="Konto boi" data-testid="buoy-account" />
+            <AmountField className="w-[110px]" value={o.amount} allowEmpty onChange={(amount) => set({ amount })} aria-label="Kwota pozycji planowanej" data-testid="buoy-amount" />
+            <AccountSelect value={o.accountId} none="konto dowolne" onChange={(accountId) => set({ accountId })} aria-label="Konto pozycji planowanej" data-testid="buoy-account" />
           </div>
         </Field>
       )}
       {o.kind === 'out' && (
         <Field label="Kategoria" labelWidth={110}>
-          <CategorySelect className="w-full" value={o.categoryId} onChange={(categoryId) => set({ categoryId })} aria-label="Kategoria boi" />
+          <CategorySelect className="w-full" value={o.categoryId} onChange={(categoryId) => set({ categoryId })} aria-label="Kategoria pozycji planowanej" />
         </Field>
       )}
       {o.kind !== 'term' && (
@@ -257,13 +263,17 @@ export function NewBuoyPanel({ today: day, onDone }: { today: string; onDone: ()
       onDone()
     }
   }
+  const enter = useEnterSave({ save, missing: () => missingOf(o) })
   return (
     <Panel title="Nowa pozycja planowana" testId="radar-new-buoy">
-      <div className="flex flex-col gap-2 text-[12px]">
+      <div className="flex flex-col gap-2 text-[12px]" {...enter}>
         <BuoyFields o={o} set={(p) => setO((x) => ({ ...x, ...p }))} />
-        <button className="btn btn-accent self-start" onClick={save} data-testid="buoy-save">
-          Dodaj pozycję
-        </button>
+        <div className="flex items-center gap-3">
+          <button className="btn btn-accent" onClick={save} data-testid="buoy-save">
+            Dodaj pozycję
+          </button>
+          <EnterHint />
+        </div>
       </div>
     </Panel>
   )

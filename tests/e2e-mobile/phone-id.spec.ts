@@ -99,7 +99,10 @@ test('Ładownia: karty zamiast tabeli, nowy kontener i zmiana kwoty w arkuszach,
   await sheet.getByTestId('container-name').fill('Basen')
   await sheet.getByTestId('container-amount').click()
   await sheet.getByTestId('container-amount').fill('95')
-  await sheet.getByTestId('container-amount').press('Enter')
+  await sheet.getByTestId('container-amount').blur()
+  // Three fields, the rest folded (D167).
+  await expect(sheet.getByTestId('container-day')).toBeVisible()
+  await expect(sheet.getByTestId('container-cycle')).toBeHidden()
   expect(await smallTargets(page, '[data-testid="cargo-new"]')).toEqual([])
   expect(await sheet.innerText()).not.toMatch(NO_KEYS)
   await fitsWidth(page)
@@ -145,7 +148,7 @@ test('Ładownia: nowa cena zaktualizowana raz, propozycja z historii jako karta'
   const proposal = page.locator('[data-testid="cargo-proposal"][data-name="WODOCIĄGI"]')
   await expect(proposal).toBeVisible()
   expect(await smallTargets(page, '[data-testid="cargo-proposals"]')).toEqual([])
-  await proposal.getByTestId('cargo-proposal-add').click()
+  await proposal.getByTestId('cargo-proposal-edit').click()
   const sheet = page.getByTestId('cargo-new')
   await expect(sheet).toBeVisible()
   await expect(sheet.getByTestId('container-name')).toHaveValue('WODOCIĄGI')
@@ -224,7 +227,7 @@ test('Mapa gwiezdna: kolejność przyciskami ↑ ↓, nowy cel w arkuszu, archiw
   await expect(sheet.getByTestId('starmap-new-name')).toHaveValue('Aparat')
   await sheet.getByTestId('starmap-new-target').click()
   await sheet.getByTestId('starmap-new-target').fill('2500')
-  await sheet.getByTestId('starmap-new-target').press('Enter')
+  await sheet.getByTestId('starmap-new-target').blur()
   expect(await smallTargets(page, '[data-testid="starmap-new"]')).toEqual([])
   expect(await sheet.innerText()).not.toMatch(NO_KEYS)
   await sheet.getByTestId('starmap-new-add').click()
@@ -269,7 +272,7 @@ test('Meldunki: zaległe opłaty rozpatrywane na telefonie – prowadzą do Ład
   await expect(page.getByTestId('cargo-editor')).toContainText('Czynsz')
 })
 
-test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie – kosz i „Dodaj mimo przekroczenia…”', async ({ page }) => {
+test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie (kosz) i nie dodaje opłaty ponad limit dwa razy', async ({ page }) => {
   await connect(page)
   await openMore(page, 'cargo')
   // The bin: the question takes its place; the second tap of a double tap is not „Usuń na pewno”.
@@ -286,21 +289,22 @@ test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie – kosz
   await expect.poll(() => record('containers', RENT), { timeout: 20_000 }).toBeFalsy()
   await expect(editor).toHaveCount(0)
 
-  // A container over the load line: the second tap of the double tap is not „Tak, dodaj ponad linię”.
+  // A fee over the limit: said above the button, no second question – a double tap adds it once (D167).
   await page.getByTestId('cargo-add').click()
   const sheet = page.getByTestId('cargo-new')
   await sheet.getByTestId('container-name').fill('Kredyt')
   await sheet.getByTestId('container-amount').click()
   await sheet.getByTestId('container-amount').fill('5000')
-  await sheet.getByTestId('container-amount').press('Enter')
-  await sheet.getByTestId('cargo-new-save').click()
-  await sheet.getByTestId('cargo-new-confirm').click()
-  await expect(sheet.getByTestId('cargo-new-confirm')).toBeVisible()
-  await page.waitForTimeout(1500)
-  expect(driveRecords('containers').filter((c) => c.name === 'Kredyt')).toHaveLength(0)
-  await sheet.getByTestId('cargo-new-confirm').click()
+  await sheet.getByTestId('container-amount').blur()
+  await expect(sheet.getByTestId('cargo-over-warning')).toContainText('Ponad limit stałych kosztów')
+  await sheet.getByTestId('cargo-new-save').evaluate((el: HTMLElement) => {
+    el.click()
+    el.click()
+  })
   await expect(sheet).toHaveCount(0)
   await expect.poll(() => driveRecords('containers').filter((c) => c.name === 'Kredyt').length, { timeout: 20_000 }).toBe(1)
+  await page.waitForTimeout(1500)
+  expect(driveRecords('containers').filter((c) => c.name === 'Kredyt')).toHaveLength(1)
 })
 
 test('Ładownia: szkic ukryty „×” nie otwiera się sam po powrocie na ekran', async ({ page }) => {

@@ -178,7 +178,7 @@ test('Plan miesiąca i Radar – zmiany z telefonu idą na OneDrive', async ({ p
   await buoy.getByTestId('buoy-date').press('Enter')
   await buoy.getByTestId('buoy-amount').click()
   await buoy.getByTestId('buoy-amount').fill('250')
+  // Enter in the last field saves the form (A4, D167).
   await buoy.getByTestId('buoy-amount').press('Enter')
-  await buoy.getByTestId('buoy-save').click()
   await expect.poll(() => driveRecords('scheduled').map((b) => [b.name, b.amount]), { timeout: 20_000 }).toEqual([['Przegląd auta', -zl(250)]])
 })

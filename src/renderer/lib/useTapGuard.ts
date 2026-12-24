@@ -34,6 +34,18 @@ export function useTapOnce(): (key: string, run: () => unknown) => void {
 }
 
 /**
+ * For a button whose click puts another one under the pointer (a row leaves its list, the buttons give way to what was
+ * saved): the second click of a double click is dropped on a computer too – `detail` counts the clicks made in one
+ * place in a row – and on the phone a tap within the time.
+ */
+export function useClickGuard(ms = TAP_GUARD_MS): (e: { detail: number }, run: () => unknown) => void {
+  const once = useTapGuard(ms)
+  return (e, run) => {
+    if (e.detail <= 1) once(run)
+  }
+}
+
+/**
  * For a question that appears in the place of the button just tapped: `arm()` when it appears, `echo()` at the tap of
  * its confirming button – true (phone only) when that tap is the double tap's second one, to be ignored.
  */

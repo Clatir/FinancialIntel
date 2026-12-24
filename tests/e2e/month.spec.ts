@@ -137,19 +137,21 @@ test('Kreator startu: salda, historia, pensja ze średnich, ładownia i koperty,
     await expect(page.getByTestId('month-unallocated')).toContainText('przekracza')
     await expect(page.getByTestId('month-debrief')).toContainText('Pierwsze podsumowanie miesiąca')
 
-    // Ładownia: a yearly fee with its tank; over the load line it asks first.
+    // Ładownia: a yearly fee with its tank; over the load line it says so above the button, one click adds it (D167).
     await page.getByTestId('nav-cargo').click()
     await expect(page.locator('[data-testid="cargo-row"][data-name="WSPOLNOTA"]')).toBeVisible()
     await page.getByTestId('cargo-add').click()
     await page.getByTestId('container-name').fill('OC auta')
     await page.getByTestId('container-amount').fill('1240')
-    await page.getByTestId('container-amount').press('Enter')
+    await page.getByTestId('container-amount').press('Tab')
+    await page.getByTestId('cargo-new-more').locator('summary').click()
     await page.getByTestId('container-cycle').selectOption('12')
+    // Another cycle than a month: the whole date.
+    await expect(page.getByTestId('container-due')).toBeVisible()
     await expect(page.getByTestId('cargo-sim')).toContainText('Zasięg po dodaniu')
-    // Rent 1 500 + 103,33 a month = 64,1% of 2 500 zł: over the 40% line – a confirmation first.
+    // Rent 1 500 + 103,33 a month = 64,1% of 2 500 zł: over the 40% line.
     await expect(page.getByTestId('cargo-over-warning')).toBeVisible()
     await page.getByTestId('cargo-new-save').click()
-    await page.getByTestId('cargo-new-confirm').click()
     await expect(page.locator('[data-testid="cargo-row"][data-name="OC auta"]')).toBeVisible()
     await expect(page.locator('[data-testid="cargo-tank"][data-name="OC auta"]')).toBeVisible()
     await expect.poll(async () => (await records(dataDir, 'containers')).length).toBe(2)

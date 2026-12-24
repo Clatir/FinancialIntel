@@ -73,10 +73,17 @@ test('Radar: 90 dni (pensja, asteroida, raty), pożyczka udzielona ze spłatą, 
     await expect(item('repayment')).toHaveCount(2)
     await expect.poll(async () => (await records(dir, 'transactions')).filter((t) => t.kind === 'loan').map((t) => t.amount)).toEqual([-zl(600)])
 
-    // The first repayment came: the loan's open amount and the radar follow.
+    // The first repayment came: one click (A4, D167), „Cofnij” takes it back; „Inna kwota…” – the form, Enter saves.
+    await expect(ania.getByTestId('loan-pay-quick')).toHaveText('Oddał(a) 300,00 zł dziś')
+    await ania.getByTestId('loan-pay-quick').click()
+    await expect(ania.getByTestId('loan-open')).toHaveText('300,00 zł')
+    await page.getByRole('status').filter({ hasText: 'Spłata 300,00 zł zapisana.' }).getByTestId('toast-action').click()
+    await expect(ania.getByTestId('loan-open')).toHaveText('600,00 zł')
     await ania.getByTestId('loan-pay-open').click()
     await expect(ania.getByTestId('loan-pay-amount')).toHaveValue('300,00')
-    await ania.getByTestId('loan-pay').click()
+    await expect(ania.getByTestId('loan-pay-amount')).toBeFocused()
+    await ania.getByTestId('loan-pay-amount').press('Enter')
+    await expect(ania.getByTestId('loan-pay-amount')).toHaveCount(0)
     await expect(ania.getByTestId('loan-open')).toHaveText('300,00 zł')
     await expect(item('repayment')).toHaveCount(1)
 

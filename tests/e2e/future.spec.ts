@@ -105,7 +105,7 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
       .toEqual([[today, MBANK, -zl(3000), 'expense']])
     await page.keyboard.press('Control+7')
     await expect(day('Wesele Kasi')).toHaveCount(0)
-    await expect(page.locator('[data-testid="buoy-done"][data-name="Wesele Kasi"]')).toContainText('operacja z boi')
+    await expect(page.locator('[data-testid="buoy-done"][data-name="Wesele Kasi"]')).toContainText('operacja z planu')
     await page.screenshot({ path: join('test-results', 'screens', '30-buoys.png') })
     expect(errors).toEqual([])
   } finally {

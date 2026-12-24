@@ -3,8 +3,8 @@ import { addMonths, warsawNow } from '@shared/calc/dates'
 import { byPriority, changeGoal, renumber, transferGoal } from '@shared/calc/goals'
 import { newId } from '@shared/ids'
 import { goalSchema, SCHEMA_VERSION, type Goal } from '@shared/schema'
-import { addRecord, canWrite, replaceRecords, updateRecord, useData } from '../../store/data'
-import { toast } from '../../store/ui'
+import { addRecord, canWrite, deleteOrSay, replaceRecords, updateRecord, useData } from '../../store/data'
+import { toast, undoKept } from '../../store/ui'
 import { asLeft, leftNow, undoable } from '../../store/undo'
 
 const goalsNow = (): Goal[] => Object.values(useData.getState().records.goals).map((e) => e.record)
@@ -27,6 +27,22 @@ export function addGoal(o: { name: string; target: number; deadline: string | nu
   })
   addRecord('goals', goal)
   return goal
+}
+
+/**
+ * „Cofnij” of a new goal: it goes while it is still as it was added and nothing points to it (an operation, a split, the
+ * loot) – otherwise it stays, said.
+ */
+export function takeBackGoal(goal: Goal): void {
+  if (!canWrite()) return
+  const { transactions, dockings, months, goals } = useData.getState().records
+  const used =
+    Object.values(transactions).some((e) => e.record.goalId === goal.id || e.record.splits.some((x) => x.goalId === goal.id)) ||
+    Object.values(dockings).some((e) => (e.record.split?.goals[goal.id] ?? 0) > 0) ||
+    Object.values(months).some((e) => (e.record.loot?.goals[goal.id] ?? 0) > 0) ||
+    Object.values(goals).some((e) => e.record.transfers.some((x) => x.to === goal.id))
+  if (used || !asLeft('goals', goal.id, goal)) return undoKept(0, 1)
+  void deleteOrSay('goals', goal.id)
 }
 
 /** An own goal changed (ICTTJ's goals follow ICTTJ – read only); a new target counts from now on (C1). */

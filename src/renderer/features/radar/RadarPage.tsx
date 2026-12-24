@@ -20,10 +20,13 @@ import { NewerNote } from '../../components/NewerNote'
 import { useDraft } from '../../store/drafts'
 import { useFleet } from '../../store/fleet'
 import { focusRecord, toast } from '../../store/ui'
+import { EnterHint } from '../../components/EnterHint'
 import { AmountField, DateField, plnText } from '../../components/fields'
 import { Columns } from '../../components/layout'
 import { IconPlus } from '../../components/icons'
+import { useEnterSave } from '../../lib/enterSave'
 import { revealField } from '../../lib/reveal'
+import { useClickGuard } from '../../lib/useTapGuard'
 import { Badge, CompactContext, Empty, Field, LimitHint, NumberField, Panel, Segmented, Toggle, cx } from '../../components/ui'
 import { countLabel, monthLabel, plDate } from '../../lib/format'
 import { AccountSelect } from '../operations/pickers'
@@ -418,9 +421,17 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
   const taken = s.loan.direction === 'taken'
   const hasContainer = useData((st) => taken && Object.values(st.records.containers).some((e) => e.record.loanId === s.loan.id && !e.record.archived))
   const [paying, setPaying] = useState(false)
-  const [amount, setAmount] = useState<number | null>(s.next?.amount ?? s.open)
+  const [amount, setAmount] = useState<number | null>(null)
   const [date, setDate] = useState(today)
   const [fromShields, setFromShields] = useState(false)
+  // What is due now: the next installment's rest, else the whole open amount.
+  const due = s.next?.amount ?? s.open
+  const twice = useClickGuard()
+  const pay = () => {
+    if (!amount || amount <= 0) return toast('Podaj kwotę.', 'error')
+    if (recordPayment(s, amount, date, { fromShields })) setPaying(false)
+  }
+  const enter = useEnterSave({ save: pay, missing: () => (!amount || amount <= 0 ? 'loan-pay-amount' : null) })
   // Who paid (D100, T356): said when someone else than the borrower paid too – each payer with their sum.
   const members = useMembers()
   const payers = taken ? [] : loanPayers(s, members)
@@ -444,8 +455,37 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
           {s.loan.counterparty || '—'} · {taken ? 'spłacone' : 'oddane'} {zl(s.paid)} z {zl(s.total)}
           {s.next ? ` · następna ${plDate(s.next.date)}: ${zl(s.next.amount)}` : ''}
         </span>
-        {!readOnly && (
-          <>
+        <HistoryButton kind="loans" id={s.loan.id} current={s.loan} variant="link" />
+      </div>
+      {othersPaid && (
+        <div className="truncate text-[12px] text-dim" data-testid="loan-payers">
+          kto zapłacił: {payers.map((p) => `${p.name} ${zl(p.amount)}`).join(' · ')}
+        </div>
+      )}
+      <NewerNote show={newer} />
+      {!readOnly && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 text-[12px] text-muted">
+          {/* One click for what is due, today (A4, D167) – the form for another amount, day or source. */}
+          {due > 0 && (
+            <button type="button" className="btn font-semibold text-accent" onClick={(e) => twice(e, () => recordPayment(s, due, today) != null)} data-testid="loan-pay-quick">
+              {taken ? 'Zapłacone' : 'Oddał(a)'} {zl(due)} dziś
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setAmount(due > 0 ? due : null)
+              setDate(today)
+              setFromShields(false)
+              setPaying((v) => !v)
+            }}
+            aria-expanded={paying}
+            data-testid="loan-pay-open"
+          >
+            Inna kwota…
+          </button>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {taken && !hasContainer && (
               <button
                 type="button"
@@ -457,38 +497,18 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
                 do Stałych kosztów
               </button>
             )}
-            <button
-              className="text-accent hover:underline"
-              onClick={() => {
-                // What is due now (the next installment's rest, else the whole open amount), today.
-                setAmount(s.next?.amount ?? s.open)
-                setDate(today)
-                setFromShields(false)
-                setPaying((v) => !v)
-              }}
-              data-testid="loan-pay-open"
-            >
-              {taken ? 'zapłać ratę' : 'spłata otrzymana'}
-            </button>
-            <button className="hover:text-fg-strong" onClick={() => closeLoan(s.loan, true)} title="Zamknij pożyczkę (spłacona albo umorzona)" data-testid="loan-close">
+            <button type="button" className="hover:text-fg-strong" onClick={() => closeLoan(s.loan, true)} title="Zamknij pożyczkę (spłacona albo umorzona)" data-testid="loan-close">
               zamknij
             </button>
-            <button className="hover:text-fg-strong" onClick={() => void deleteLoan(s.loan)} title="Usuń (tylko bez operacji)">
+            <button type="button" className="hover:text-fg-strong" onClick={() => void deleteLoan(s.loan)} title="Usuń (tylko bez operacji)">
               usuń
             </button>
-          </>
-        )}
-        <HistoryButton kind="loans" id={s.loan.id} current={s.loan} variant="link" />
-      </div>
-      {othersPaid && (
-        <div className="truncate text-[12px] text-dim" data-testid="loan-payers">
-          kto zapłacił: {payers.map((p) => `${p.name} ${zl(p.amount)}`).join(' · ')}
+          </span>
         </div>
       )}
-      <NewerNote show={newer} />
       {paying && !readOnly && (
-        <div className="flex flex-wrap items-center gap-2">
-          <AmountField className="w-[110px]" value={amount} onChange={setAmount} aria-label="Kwota spłaty" data-testid="loan-pay-amount" />
+        <div className="flex flex-wrap items-center gap-2 pt-1" {...enter}>
+          <AmountField className="w-[110px]" value={amount} allowEmpty autoFocus onChange={setAmount} aria-label="Kwota spłaty" data-testid="loan-pay-amount" />
           <DateField className="w-[100px]" value={date} onChange={setDate} aria-label="Data spłaty" />
           {taken && hasContainer && (
             <select
@@ -502,14 +522,7 @@ function LoanRow({ s, today, readOnly: folderLocked }: { s: LoanState; today: st
               <option value="shields">z bufora (nadpłata)</option>
             </select>
           )}
-          <button
-            className="btn btn-accent"
-            onClick={() => {
-              if (!amount || amount <= 0) return toast('Podaj kwotę.', 'error')
-              if (recordPayment(s, amount, date, { fromShields })) setPaying(false)
-            }}
-            data-testid="loan-pay"
-          >
+          <button type="button" className="btn btn-accent" onClick={pay} data-testid="loan-pay">
             Zapisz
           </button>
         </div>
@@ -555,9 +568,10 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
     clearO()
     onDone()
   }
+  const enter = useEnterSave({ save, missing: () => (!o.name.trim() ? 'loan-name' : o.amount <= 0 ? 'loan-amount' : null) })
   return (
     <Panel title="Nowa pożyczka" testId="radar-new-loan">
-      <div className="flex flex-col gap-2 text-[12px]">
+      <div className="flex flex-col gap-2 text-[12px]" {...enter}>
         <Segmented
           value={o.direction}
           options={[
@@ -639,9 +653,12 @@ function NewLoanPanel({ today, onDone }: { today: string; onDone: () => void }) 
           />
         )}
         {taken && <p className="text-[12px] text-dim">{(o.withContainer ?? true) ? 'Raty trafią do Stałych kosztów jako stała opłata na czas spłaty; zasięg liczy bufor pomniejszony o dług.' : 'Spłaty pożyczki będą schodzić z bufora; zasięg liczy bufor pomniejszony o dług.'}</p>}
-        <button className="btn btn-accent self-start" onClick={save} data-testid="loan-save">
-          Zapisz pożyczkę
-        </button>
+        <div className="flex items-center gap-3">
+          <button className="btn btn-accent" onClick={save} data-testid="loan-save">
+            Zapisz pożyczkę
+          </button>
+          <EnterHint />
+        </div>
       </div>
     </Panel>
   )

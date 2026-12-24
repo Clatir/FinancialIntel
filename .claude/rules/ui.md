@@ -52,7 +52,8 @@ paths:
   liście) – E2E (Windows CI 1024 px) klika wiersz w dacie (`ROW_DATE`) i zamyka go przed tym, co pod nim (`closeDetails`,
   `tests/e2e/forms.ts`). Sankey: środkowy węzeł bez miejsca – krótka nazwa i kwota pod nią (`screenLabel`). **Plan miesiąca** –
   miesiąc w pasku przez `useHeaderMonth` (telefon, bez paska, zostaje przy własnym przełączniku `month-prev` / `month-next`),
-  podpowiedź `month-cover-hint` otwiera to samo okno „Pokryj…” co koperta. Kontrolki 32 px (bez `h-[22px]` / `h-[24px]` / `h-[26px]`),
+  podpowiedź `month-cover-hint` otwiera to samo okno „Pokryj…” co koperta, źródła w kolejności `coverSources` (`calc/cover.ts`:
+  planowe przed codziennymi – także każdy następny przycisk „Pokryj z …”). Kontrolki 32 px (bez `h-[22px]` / `h-[24px]` / `h-[26px]`),
   teksty 12 / 13 / 14 px, bez wersalików; ostrzeżenia w `warn`, przekroczenia w `down`.
 - Pozostałe ekrany (W4, T758–T763): bez własnego tytułu – narzędzia dawnego wiersza tytułu (zakładki, okres, „ostatni import”)
   w pasku treści `px-8 pb-4` pod nagłówkiem; elementy poza panelami `px-8`, siatki `Columns` bez własnego `px-4`; kontrolki
@@ -67,6 +68,10 @@ paths:
 - Pola kwot, dat, godzin, miesięcy i nazw zapisują po wyjściu z pola (`AmountField`, `DateField`, `TimeField`,
   `MonthField` – w spoczynku słownie „listopad 2026”, po fokusie RRRR-MM, `NameInput`; `DateField` z `allowEmpty` ma pusty koniec okresu); teksty przez `useTextDraft` (Enter / Ctrl+Enter zatwierdza, Esc cofa). Akcja czytająca
   formularz woła najpierw `commitActiveField` (`store/ui.ts`, T34).
+- Formularz nowego wpisu zapisuje Enter (D167): `useEnterSave({ save, missing })` (`lib/enterSave.ts`) na elemencie wokół pól,
+  `save` ten sam co przycisk (z „Cofnij”), obok `EnterHint`; pole wielowierszowe, `select` i otwarta lista mają własny Enter.
+  **Pułapka:** E2E po wpisaniu ostatniego pola daje `Tab` / `blur()`, nie Enter – Enter już zapisał. Przekroczony limit to
+  zdanie nad przyciskiem, nigdy drugie pytanie. Przycisk, po którym pod kursor wchodzi następny – `useClickGuard`.
 - Szkice formularzy w pamięci okna (`store/drafts.ts` `useDraft`); zmiana folderu je czyści. **Pułapka (AP-8):** wpisana
   wartość w `useState` komponentu ginie przy zmianie ekranu – pole, które coś wpisuje, to szkic; pytanie przed zmianą
   („Zmień mimo to”) nie żyje w komponencie, tylko w sklepie i liczy się jako niezapisane (`store/guard.ts`, T319);
