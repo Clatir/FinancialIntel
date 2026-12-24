@@ -51,7 +51,7 @@ const source = {
       developerName: 'Financial Intel',
       subtitle: 'Ten sam budżet co na komputerze (OneDrive)',
       localizedDescription:
-        'Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele, Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.',
+        'Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele, Nadchodzące i Do zrobienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.',
       iconURL: `https://raw.githubusercontent.com/${repo}/main/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`,
       tintColor: 'e8a33d',
       category: 'utilities',
