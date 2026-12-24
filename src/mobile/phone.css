@@ -93,6 +93,19 @@ html[data-kb] [data-testid='phone-connect'] {
   padding-bottom: calc(var(--kb-inset, 0px) + 2rem);
 }
 
+/*
+ * A screen's main button at its bottom whatever the content's length (1.29.0, T3 – „Dodaj N operacji” under a long list), over what
+ * scrolls. The keyboard up: at the content's end – what is left of the screen is the field's.
+ */
+html[data-phone] .phone-pinned {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+}
+html[data-kb] .phone-pinned {
+  position: static;
+}
+
 /* The quick entry (W2): its amount is the screen's main figure; the toasts – a saved entry's „Cofnij” – wait under the open sheet. */
 html[data-phone] input[data-testid='quick-amount'] {
   --field-min: 0px;
@@ -108,6 +121,20 @@ html[data-phone] input[data-testid='quick-amount']::placeholder {
 }
 html[data-phone]:has([data-testid='phone-quick-sheet'][data-open]) [data-toasts] {
   display: none;
+}
+
+/*
+ * Made as wide as a finger, a button's „×”, bin or short word stands in its middle – `.btn` alone lays its content from the left, an
+ * icon alone in a plain button is a block at its left edge. In the layer of `.btn` itself: a button whose own class says otherwise
+ * (`justify-start`, a list's row) stays so.
+ */
+@layer components {
+  html[data-phone] .btn {
+    justify-content: center;
+  }
+  html[data-phone] button:not(.btn, .flex, .inline-flex, .grid) > svg {
+    margin-inline: auto;
+  }
 }
 
 /*

@@ -1,8 +1,9 @@
 /**
  * The phone's own settings (T307): the account and the folder, the sync (what waits, when it last went, a run now), the
  * ICT Trade Journal's folder on OneDrive (1.24.0, IP15 – found by the phone, read only; another chosen here), this phone's
- * name for the computers, the hidden amounts and the notifications planned ahead (IP0.4). The sign-in expired: the banner
- * „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a second button here.
+ * name for the computers, the hidden amounts and the notifications planned ahead (IP0.4), what is set once outside the app
+ * (`PhoneGuides`, 1.29.0). The sign-in expired: the banner „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a
+ * second button here.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData } from '@renderer/store/data'
@@ -17,6 +18,7 @@ import { changeFolder, phoneIctj, phoneVersion, syncNow, syncNowText, usePhone }
 import { usePhoneIctj } from '../ictj/phoneIctj'
 import { phoneHost } from '../hostRef'
 import { SignOutButton } from './SignOut'
+import { EntryGuide, SignatureGuide } from './PhoneGuides'
 import { setTextSize, TEXT_SIZES, textSizeOf, useTextSize } from '../textSize'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -333,6 +335,8 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
           iPhone nie uruchamia aplikacji w tle: powiadomienia na najbliższy tydzień są planowane przy każdym otwarciu (dni z Nadchodzących o 9:00), reszta przychodzi, gdy aplikacja jest otwarta. W ciszy nocnej nic.
         </p>
       </Panel>
+      <EntryGuide />
+      <SignatureGuide />
       <div className="px-3 py-4 text-[12px] text-muted" data-testid="phone-version">
         Financial Intel {phoneVersion()} na telefonie · nowe wersje instaluje AltStore
       </div>

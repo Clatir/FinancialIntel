@@ -15,6 +15,7 @@ import type { PlannedNotice } from '@shared/notifyPlan'
 import type { KeyValue, Notifications, PhoneNotice } from './host/host'
 import { AUTHORITY, REDIRECT_URI } from './sync/auth'
 import { fiNative } from './native'
+import { listenUrls } from './openUrl'
 import { GRAPH_BASE } from './sync/graph'
 import { capacitorHttp, fetchHttp, type Http } from './sync/http'
 
@@ -26,6 +27,8 @@ export interface PhoneTestConfig {
   code?: string
   clientId?: string
   version?: string
+  /** The address the app was started by (`financialintel://…`). */
+  launchUrl?: string
 }
 
 /** A file given to the sharing in the browser (tests read them). */
@@ -71,6 +74,8 @@ export interface Platform {
   /** Microsoft's sign-in page shown; resolves with the redirect (`financialintel://auth?…`). */
   signIn(url: string): Promise<string>
   onForeground(cb: (front: boolean) => void): void
+  /** Every address the app is opened with (`financialintel://…`), the one that started it too (`openUrl.ts` says which means what). */
+  onOpenUrl(cb: (url: string) => void): void
   /** The client id built into the app (`VITE_FI_CLIENT_ID`), else the one the user types. */
   builtInClientId: string
 }
@@ -183,6 +188,7 @@ function nativePlatform(version: string): Platform {
     onForeground: (cb) => {
       void App.addListener('appStateChange', ({ isActive }) => cb(isActive))
     },
+    onOpenUrl: (cb) => listenUrls(App, cb),
     builtInClientId: import.meta.env.VITE_FI_CLIENT_ID ?? ''
   }
 }
@@ -230,6 +236,11 @@ function webPlatform(cfg: PhoneTestConfig, version: string): Platform {
       return `${REDIRECT_URI}?code=${encodeURIComponent(cfg.code ?? 'code-1')}&state=${encodeURIComponent(state)}`
     },
     onForeground: (cb) => document.addEventListener('visibilitychange', () => cb(document.visibilityState === 'visible')),
+    // The tests open the app with an address: running – by an event, started by it – in the settings.
+    onOpenUrl: (cb) => {
+      window.addEventListener('fi:open-url', (e) => cb((e as CustomEvent<string>).detail))
+      if (cfg.launchUrl) cb(cfg.launchUrl)
+    },
     builtInClientId: cfg.clientId ?? import.meta.env.VITE_FI_CLIENT_ID ?? ''
   }
 }

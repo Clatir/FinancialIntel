@@ -24,6 +24,7 @@ import { DEFAULT_UPDATE_PREFS, NO_UPDATE_TOKEN, type UpdateState } from '@shared
 import type { Collection } from '@shared/paths'
 import { ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError } from '../../main/datastore/store'
 import { plainError } from '@shared/plainError'
+import { eveningTagDay } from '@shared/notify'
 import { IN_USE_MS, readOtherMachines, writePresence } from '../../main/datastore/presence'
 import { MIRROR } from '../sync/engine'
 import { xlsxParts, type XlsxSheet } from '@shared/export/xlsx'
@@ -97,16 +98,22 @@ class Emitter<A extends unknown[]> {
 }
 
 /**
- * The notifications' screens the phone has (iB: Mostek, Operacje – the evening's, a sensor's operation –, Plan miesiąca,
- * Radar; 1.24.0: a delivery's docking window on Mostek – IP15); a tap on any other – the balances to check, the week – leads
- * to Mostek, whose briefing lists it.
+ * The notifications' screens the phone has (iB: Pulpit, Operacje – a sensor's operation –, Plan miesiąca, Nadchodzące;
+ * 1.24.0: a delivery's docking window on Pulpit – IP15; 1.29.0: the evening's – the quick entry on its day); a tap on any
+ * other – the balances to check, the week – leads to Pulpit, whose briefing lists it.
  */
 const PHONE_TAGS: ReadonlySet<string> = new Set(['briefing', 'evening', 'low', 'overrun', 'debriefing', 'radar', 'dock'])
 const PHONE_TAG_PREFIXES = ['anomaly:', 'return:', 'dock:']
 
 export function phoneTapTag(tag: string): string {
-  return PHONE_TAGS.has(tag) || PHONE_TAG_PREFIXES.some((p) => tag.startsWith(p)) ? tag : 'briefing'
+  return PHONE_TAGS.has(tag) || eveningTagDay(tag) || PHONE_TAG_PREFIXES.some((p) => tag.startsWith(p)) ? tag : 'briefing'
 }
+
+/** What opens the quick entry (T2): the address – the notifier's `openTag('quick')` – and the evening reminder. */
+const ENTRY_TAG = 'quick'
+const opensEntry = (tag: string): boolean => tag === ENTRY_TAG || tag === 'evening' || eveningTagDay(tag) != null
+/** One asked for before the window listens waits this long: after a sign-in or a choice of the folder it would come out of nowhere. */
+const ENTRY_WAIT_MS = 60_000
 
 /** The notifier's notices shown in the app (key → day): the plan for iOS leaves them out. */
 const SHOWN_KEY = 'fi.phone.shown'
@@ -166,8 +173,8 @@ export class PhoneHost {
   private revealTimer: ReturnType<typeof setTimeout> | null = null
   private flusher: (() => Promise<FlushResult>) | null = null
   private quickVisible = false
-  /** A notification tapped before the window listened (the app started by the tap). */
-  private pendingTap: string | null = null
+  /** A notification tapped (or the entry's address opened) before the window listened – the app started by it. */
+  private pendingTap: { tag: string; at: number } | null = null
   private shown: Record<string, number> = {}
   /** Signed out (H-4, T681 – review R2 of G5): the window's notifier shows nothing more before the reload. */
   private silenced = false
@@ -209,11 +216,7 @@ export class PhoneHost {
 
   constructor(private readonly d: HostDeps) {
     this.now = d.now ?? Date.now
-    d.notifications.onTap((tag) => {
-      const target = phoneTapTag(tag)
-      if (this.taps.size) this.taps.emit(target)
-      else this.pendingTap = target
-    })
+    d.notifications.onTap((tag) => this.tapped(phoneTapTag(tag)))
     this.api = this.buildApi()
   }
 
@@ -486,6 +489,17 @@ export class PhoneHost {
     return this.savePrefs({ ...this.prefs, hideAmounts: false })
   }
 
+  /** To the window – or kept for it while it does not listen yet. */
+  private tapped(tag: string): void {
+    if (this.taps.size) this.taps.emit(tag)
+    else this.pendingTap = { tag, at: this.now() }
+  }
+
+  /** The app opened by the quick entry's address (`openUrl.ts`): the entry over whatever is on screen – nothing else, nothing saved. */
+  openEntry(): void {
+    this.tapped(ENTRY_TAG)
+  }
+
   // ------------------------------------------------------------------ the quick entry (one window: a sheet)
 
   openQuick(): void {
@@ -748,13 +762,13 @@ export class PhoneHost {
       onNotificationClick: (cb) => {
         let listening = true
         const off = this.taps.on(cb)
-        const tag = this.pendingTap
+        const kept = this.pendingTap
         this.pendingTap = null
-        if (tag)
+        if (kept && !(opensEntry(kept.tag) && this.now() - kept.at > ENTRY_WAIT_MS))
           queueMicrotask(() => {
-            if (listening) cb(tag)
-            else if (this.taps.size) this.taps.emit(tag)
-            else this.pendingTap = tag
+            if (listening) cb(kept.tag)
+            else if (this.taps.size) this.taps.emit(kept.tag)
+            else this.pendingTap = kept
           })
         return () => {
           listening = false

@@ -6,14 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const startPhone = vi.fn<() => Promise<void>>()
 const setState = vi.fn()
 const mount = vi.fn()
+const openEntry = vi.fn()
+/** The app opened with an address (the platform's listener). */
+let opened: (url: string) => void = () => undefined
 
 vi.mock('../../src/mobile/platform', () => ({
-  createPlatform: () => ({ version: 't', kv: { get: async () => null, set: async () => undefined, remove: async () => undefined }, notifications: {}, openUrl: async () => undefined, shareFile: async () => true })
+  createPlatform: () => ({ version: 't', kv: { get: async () => null, set: async () => undefined, remove: async () => undefined }, notifications: {}, openUrl: async () => undefined, shareFile: async () => true, onOpenUrl: (cb: (url: string) => void) => void (opened = cb) })
 }))
 vi.mock('../../src/mobile/keyboard', () => ({ startKeyboard: () => undefined }))
 vi.mock('../../src/mobile/host/host', () => ({
   PhoneHost: class {
     api = {}
+    openEntry = openEntry
   }
 }))
 vi.mock('../../src/mobile/hostRef', () => ({ setPhoneHost: () => undefined }))
@@ -26,6 +30,7 @@ beforeEach(() => {
   startPhone.mockReset()
   setState.mockReset()
   mount.mockReset()
+  openEntry.mockReset()
   vi.stubGlobal('window', {})
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
@@ -57,5 +62,16 @@ describe('H-1: ekrany telefonu montowane obok startu', () => {
     await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1))
     await expect(mount.mock.calls[0]![0]).resolves.toBeUndefined()
     expect(setState).toHaveBeenCalledWith({ phase: 'signin', message: 'pamięć zablokowana' })
+  })
+})
+
+describe('adres szybkiego wpisu (1.29.0, T2)', () => {
+  it('nasłuch od początku startu, jeszcze przed końcem startu; tylko adres wpisu go otwiera – powrót z logowania i obce adresy nic nie robią', async () => {
+    startPhone.mockReturnValue(new Promise<void>(() => undefined))
+    await import('../../src/mobile/main')
+    for (const url of ['financialintel://auth?code=1&state=2', 'financialintel://auth', 'financialintel://wpis?kwota=100', 'financialintel://wpis/lidl', 'financialintel://', 'https://wpis', 'financialintel://wpisy']) opened(url)
+    expect(openEntry).not.toHaveBeenCalled()
+    for (const url of ['financialintel://wpis', 'financialintel://wpis/', 'FinancialIntel://WPIS']) opened(url)
+    expect(openEntry).toHaveBeenCalledTimes(3)
   })
 })

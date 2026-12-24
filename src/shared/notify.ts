@@ -36,6 +36,9 @@ export interface EveningState {
   snooze: { until: string; n: number } | null
 }
 
+/** The key of a day's evening reminder: put off – again under a new one. */
+export const eveningKey = (day: string, snooze: EveningState['snooze']): string => `evening:${day}${snooze ? `:${snooze.n}` : ''}`
+
 /**
  * When the evening reminder comes (N104): its hour – or, when that falls in the quiet hours (nothing is shown then, and
  * after them it is another day), the minute before they start. After midnight – the day before's (`LATE_EVENING_UNTIL`).
@@ -75,10 +78,21 @@ export function eveningState(transactions: readonly Transaction[], today: string
   return { done: !!noSpend[today] || transactions.some((t) => t.date === today && t.kind === 'expense' && t.amount < 0), snooze }
 }
 
+/**
+ * Where the evening reminder's click leads (1.29.0, T2): the quick entry of its evening's day – carried in the tag, so one
+ * tapped after midnight is still that day's. „evening” alone – a reminder planned by an earlier version.
+ */
+export const eveningTag = (day: string): string => `evening:${day}`
+/** The day of an evening reminder's tag; null – the tag has none (another notice's, „evening”, the tray's „evening:snooze”). */
+export function eveningTagDay(tag: string): string | null {
+  const day = /^evening:(\d{4}-\d{2}-\d{2})$/.exec(tag)?.[1]
+  return day && DateTime.fromISO(day).isValid ? day : null
+}
+
 /** The evening reminder's text (F13): it comes only on a day without an expense, and waits for no answer (D167, P2). */
 export const EVENING_TEXT = 'Dziś nie dopisano jeszcze żadnego wydatku – gdy nic nie kupiono, nie trzeba nic robić.'
 /** The same planned ahead on the phone: what the day will have is not known yet. */
-export const EVENING_AHEAD_TEXT = 'Dopisz dzisiejsze wydatki – szybki wpis albo Operacje.'
+export const EVENING_AHEAD_TEXT = 'Dopisz dzisiejsze wydatki – dotknij, żeby otworzyć szybki wpis.'
 
 /** A week's costs and its categories by cost (`weekNumbers` – „Raport tygodnia”). */
 export type WeekCosts = Pick<WeekNumbers, 'costs' | 'categories'>
@@ -178,9 +192,10 @@ export function dueNotices(o: NotifyInput): Notice[] {
   // (D142) it is the day before's – up to `LATE_EVENING_UNTIL`, under that day's key.
   const ev = o.evening
   const evAt = eveningAt(o.prefs.eveningTime, o.quietHours)
+  const evDay = eveningDay(today, o.time, evAt)
   const evening: Notice | null =
     p.evening && eveningDue(o.time, evAt) && !ev?.done && (!ev?.snooze || o.time >= ev.snooze.until)
-      ? { key: `evening:${eveningDay(today, o.time, evAt)}${ev?.snooze ? `:${ev.snooze.n}` : ''}`, tag: 'evening', title: 'Wieczorne dopisanie', body: EVENING_TEXT }
+      ? { key: eveningKey(evDay, ev?.snooze ?? null), tag: 'evening', title: 'Wieczorne dopisanie', body: EVENING_TEXT, target: eveningTag(evDay) }
       : null
   // The briefing first (AP-16, RY sp. 4): not shown yet today and not due now – the others wait for it (to its hour, at
   // most noon; to `BRIEFING_HOLD_UNTIL` when it waits for the window's opening). The evening of the day before (D142) is

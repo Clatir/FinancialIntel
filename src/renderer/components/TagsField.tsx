@@ -55,7 +55,7 @@ export function TagsField({
           {!disabled && (
             <button
               type="button"
-              className={cx('-my-px -mr-1 ml-0.5 flex items-center self-stretch border-l border-line-strong px-1 text-muted hover:bg-hover hover:text-fg-strong', compact ? 'text-[12px]' : 'text-[13px]')}
+              className={cx('-my-px -mr-1 ml-0.5 flex items-center justify-center self-stretch border-l border-line-strong px-1 text-muted hover:bg-hover hover:text-fg-strong', compact ? 'text-[12px]' : 'text-[13px]')}
               onClick={() => remove(tag)}
               title={`Usuń tag #${tag}`}
               aria-label={`Usuń tag ${tag}`}

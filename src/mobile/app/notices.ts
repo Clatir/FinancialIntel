@@ -4,7 +4,7 @@
  * the plan the notifier of the open app does not show again: the planned keys due are kept as sent (`fi.notify.sent`)
  * a moment before their time – also the ones shown while the app was closed.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { warsawNow } from '@shared/calc/dates'
 import { keepPlanned, plannedDue, plannedNotices } from '@shared/notifyPlan'
 import type { PlannedNotice } from '@shared/notifyPlan'
@@ -12,7 +12,7 @@ import { useData } from '@renderer/store/data'
 import { useFleet } from '@renderer/store/fleet'
 import { useMachine } from '@renderer/store/machine'
 import { useFuture } from '@renderer/features/radar/future'
-import { eveningNow } from '@renderer/features/evening/state'
+import { eveningNow, useSnoozes } from '@renderer/features/evening/state'
 import { plnText } from '@renderer/components/fields'
 import { NOTICE_PLANNED_KEY, NOTICE_SENT_KEY, planNotifications } from '../phone'
 import { phoneHost } from '../hostRef'
@@ -25,6 +25,8 @@ const PLANNED_KEY = NOTICE_PLANNED_KEY
 /** The notifier checks every minute: the keys due within two are its as sent already. */
 const DUE_AHEAD_MS = 120_000
 const DUE_EVERY_MS = 30_000
+/** Planned this long after a change (a burst of them is one plan). */
+const PLAN_AFTER_MS = 1500
 /** Planned again this often while the app is open (a new day, a day confirmed without expenses). */
 const REPLAN_EVERY_MS = 10 * 60_000
 
@@ -105,6 +107,9 @@ export function NoticePlanner(): null {
   const quiet = useData((s) => s.fi?.settings.orders.quietHours)
   const transactions = useData((s) => s.records.transactions)
   const noSpend = useData((s) => s.fi?.settings.game.noSpend)
+  // The evening's reminder put off (T2): planned at once – the phone is put away right after it, and only iOS brings it then.
+  const snoozes = useSnoozes((s) => s.n)
+  const planned = useRef(snoozes)
   // Again at a return to the app and every 10 minutes.
   const [tick, setTick] = useState(0)
   useEffect(() => {
@@ -121,7 +126,9 @@ export function NoticePlanner(): null {
   }, [])
   useEffect(() => {
     if (!fleet || !quiet) return
+    const wait = planned.current === snoozes ? PLAN_AFTER_MS : 0
     const timer = setTimeout(() => {
+      planned.current = snoozes
       const now = warsawNow()
       const list = plannedNotices({
         today: now.date,
@@ -137,8 +144,8 @@ export function NoticePlanner(): null {
         // Shown in the app already (an early opening's briefing): not again from iOS.
       }).filter((n) => !phoneHost().wasShown(n.key))
       void planAhead(list)
-    }, 1500)
+    }, wait)
     return () => clearTimeout(timer)
-  }, [fleet, future, prefs, hidden, quiet, transactions, noSpend, tick])
+  }, [fleet, future, prefs, hidden, quiet, transactions, noSpend, tick, snoozes])
   return null
 }

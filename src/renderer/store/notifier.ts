@@ -6,7 +6,7 @@ import { openWatchReport, openYearReview } from '../features/reports/state'
 import { mondayOf, warsawNow } from '@shared/calc/dates'
 import { weekNumbers } from '@shared/calc/intel'
 import { categoryIndex } from '@shared/calc/operations'
-import { bundleNotices, dueNotices, heldKeys, morningTouch, noticeSent, type Notice } from '@shared/notify'
+import { bundleNotices, dueNotices, eveningTagDay, heldKeys, morningTouch, noticeSent, type Notice } from '@shared/notify'
 import { noNarrowing } from '@shared/operationsView'
 import { confirmationsOf, importsOf } from '@shared/calc/briefing'
 import { api } from '../lib/api'
@@ -25,7 +25,8 @@ import { futureNow } from '../features/radar/future'
 import { newBankFilesNow, openBankFile } from './bankFiles'
 import { openSensor } from '../features/sensors/open'
 import { anomaliesNow, returnsNow } from '../features/sensors/state'
-import { eveningDayNow, eveningNow, snoozeFromTray } from '../features/evening/state'
+import { eveningEntryDay, eveningNow, snoozeFromTray } from '../features/evening/state'
+import { quickOpenOn, quickOpenOutside } from './quickHost'
 
 const SENT_KEY = 'fi.notify.sent'
 
@@ -54,7 +55,7 @@ function remember(keys: string[], today: string): void {
 let clickedAt = 0
 const CLICK_KEEPS_MS = 5000
 
-/** Where a notification's click (or the tray's „Raport wachty dnia” – 'today') leads. */
+/** Where a notification's click (the tray's „Raport wachty dnia” – 'today', the phone's address – 'quick') leads. */
 export function openTag(tag: string): void {
   // „Przypomnij za 30 min” from the tray's menu (F13): done here, the window stays where it is.
   if (tag === 'evening:snooze') {
@@ -64,9 +65,12 @@ export function openTag(tag: string): void {
     return
   }
   clickedAt = Date.now()
-  // The evening reminder's day (D142: after midnight the day that ended).
-  const today = tag === 'evening' ? eveningDayNow() : warsawNow().date
-  if (tag === 'today' || tag === 'evening') {
+  // The quick entry over whatever is on screen (T2): the phone's address; the evening reminder – on the day of its evening.
+  if (tag === 'quick') return quickOpenOutside(() => quickOpenOn(null))
+  const evening = eveningTagDay(tag)
+  if (evening || tag === 'evening') return quickOpenOutside(() => quickOpenOn(eveningEntryDay(evening), true))
+  if (tag === 'today') {
+    const today = warsawNow().date
     showFilter({ period: { kind: 'range', from: today, to: today }, ...noNarrowing() })
     navigate({ page: 'operations' })
   } else if (tag === 'asteroid' || tag === 'cargo') navigate({ page: 'cargo' })

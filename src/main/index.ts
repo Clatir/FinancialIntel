@@ -39,7 +39,7 @@ import { THEME_TOKENS } from '@shared/theme'
 import { windowBounds } from '@shared/bounds'
 import { inClockWindow, warsawNow } from '@shared/calc/dates'
 import { BACKUP_STALE_DAYS, backupDays, backupStale, newestBackupMs } from '@shared/backupAge'
-import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, releaseNotices, type QuietHours, type SystemNotice } from '@shared/systemNotice'
+import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, noticeShowsWindow, releaseNotices, type QuietHours, type SystemNotice } from '@shared/systemNotice'
 import { IctjSource } from './ictj/source'
 import { BankFiles } from './bankFiles'
 import { findIctjExe, suggestIctjDir } from './ictj/locate'
@@ -1511,7 +1511,8 @@ function registerIpc(): void {
 }
 
 /**
- * A system notification; its click shows the window on what it is about (`tag`, the window's `openTag`). Shown at once –
+ * A system notification; its click shows the window on what it is about (`tag`, the window's `openTag`) – the evening
+ * reminder's the quick entry alone (`noticeShowsWindow`, 1.29.0). Shown at once –
  * the window's channel `notify` (the window keeps the quiet hours itself) and `releaseHeld`; the main process's own go
  * through `appNotify`. The text cut between words (T901).
  */
@@ -1519,7 +1520,7 @@ function systemNotify(title: string, body: string, tag: string, silent = false):
   if (!Notification.isSupported()) return
   const note = new Notification({ title: clipText(title, NOTICE_TITLE_MAX), body: clipText(body, NOTICE_BODY_MAX), silent })
   note.on('click', () => {
-    showMainWindow()
+    if (noticeShowsWindow(tag, !!store?.fi)) showMainWindow()
     mainWindow?.webContents.send('fi:notificationClick', tag)
   })
   note.on('close', () => notifications.delete(note))
