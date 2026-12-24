@@ -387,6 +387,7 @@ const LABELS: Record<string, string> = {
   'settings.budget.start': 'Start budżetu – dzień',
   'settings.budget.initial': 'Start budżetu – podział',
   'settings.budget.cashStart': 'Start budżetu – salda kont na start',
+  'settings.budget.monthApproved': 'Zatwierdzony miesiąc',
   'settings.game': 'Gra',
   'settings.game.start': 'Gra – start',
   'settings.game.promoteDays': 'Gra – dni do awansu',

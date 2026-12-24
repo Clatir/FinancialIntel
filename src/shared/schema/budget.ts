@@ -4,7 +4,7 @@
  * every folder and on every computer – so a folder created from an older fi.json gets them on read.
  */
 import { z } from 'zod'
-import { clockTime, grosze, isoDate, isoDateTime, tagListSchema, ulidSchema } from './common'
+import { clockTime, grosze, isoDate, isoDateTime, isoMonth, tagListSchema, ulidSchema } from './common'
 import { shareSchema, TX_KINDS } from './records'
 
 /** Fixed id of a default item: a valid ULID `01KDEF<kind><number>`. */
@@ -264,7 +264,9 @@ export const budgetStartSchema = z.looseObject({
    * `start` since 1.28.0 – never proposed); absent – a budget started before, not answered. Any value – never proposed
    * again (a newer version's value too).
    */
-  cashStart: openEnum(CASH_START_ANSWERS).optional().catch(undefined)
+  cashStart: openEnum(CASH_START_ANSWERS).optional().catch(undefined),
+  /** The last month approved in the card „Nowy miesiąc” (1.29.0, W6): on every device the card stays away in it. Absent – none yet. */
+  monthApproved: isoMonth.optional().catch(undefined)
 })
 export type BudgetStart = z.infer<typeof budgetStartSchema>
 
