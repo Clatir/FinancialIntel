@@ -452,6 +452,20 @@ describe('korekty, plan, raty, duplikaty, zwroty', () => {
     expect(await click(m, 'Ta sama, scal')).toBe(false)
   })
 
+  it('możliwy duplikat, w którym po policzeniu listy zmieniono kategorię: „Ta sama, scal” nic nie scala, wiersz prosi o sprawdzenie', async () => {
+    const hand = op('2026-12-18', -156.7, { counterparty: 'Lidl' })
+    const bank = op('2026-12-18', -156.7, { counterparty: 'LIDL WARSZAWA', categoryId: defaultCategoryId(1, 1), bank: { key: 'lidl-1812', source: 'lista', importedAt: '2026-12-22T10:00:00.000Z', counterparty: 'LIDL WARSZAWA', title: 'LIDL WARSZAWA' } as never })
+    open({ transactions: [hand, bank] })
+    useDuplicatesKnown.setState({ groups: findDuplicates(data.listOf(data.useData.getState().records.transactions), []), dir: data.useData.getState().status!.dataDir })
+    const m = row('duplicates')
+    expect(labels(m)[0]).toEqual(['Ta sama, scal', 'Dwie różne'])
+    data.updateRecord('transactions', hand.id, (t) => ({ ...t, categoryId: defaultCategoryId(2, 1) }))
+    expect(labels(row('duplicates'))[0]).toEqual(['Ta sama, scal', 'Dwie różne'])
+    expect(await click(m, 'Ta sama, scal')).toBe(false)
+    expect([txOf(hand.id)?.categoryId, txOf(bank.id)?.categoryId]).toEqual([defaultCategoryId(2, 1), defaultCategoryId(1, 1)])
+    await vi.waitFor(() => expect(labels(row('duplicates'))[0]).toEqual(['Sprawdź', 'Dwie różne']))
+  })
+
   it('folder tylko do odczytu: żaden przycisk nic nie zapisuje', () => {
     const rent = fee('Czynsz', 1450, 5)
     const c = op('2026-12-20', -3.2, { kind: 'correction' })

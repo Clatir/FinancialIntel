@@ -181,6 +181,21 @@ describe('po zapisie: „Popraw” i „Cofnij” (P5)', () => {
     expect(all()).toEqual([expect.objectContaining({ amount: -zl(50), note: 'chleb' })])
   })
 
+  it('„Cofnij” nowego wpisu: saldo potwierdzone po zapisie zostaje z odmową, potwierdzone przed zapisem nie przeszkadza', async () => {
+    const confirmed = (at: string) => balanceSchema.parse({ schemaVersion: 1, id: fixedId('BAK', ++n), createdAt: at, updatedAt: at, date: TODAY, accountId: MBANK_ACCOUNT_ID, kind: 'confirmation', amount: zl(100), confirmedAt: at })
+    open([], { balances: [confirmed(AT)] })
+    const first = draft()
+    await quick.quickAdd(first)
+    expect(await act({ do: 'undo', id: first.id! })).toMatchObject({ ok: true })
+    expect(all()).toEqual([])
+
+    const d = draft()
+    await quick.quickAdd(d)
+    data.addRecord('balances', confirmed(new Date(Date.now() + 60_000).toISOString()))
+    expect(await act({ do: 'undo', id: d.id! })).toMatchObject({ ok: false, message: 'Saldo konta z tego dnia jest już potwierdzone – popraw ten wpis w Operacjach.' })
+    expect(all()).toEqual([expect.objectContaining({ id: d.id })])
+  })
+
   it('ten sam wpis wysłany drugi raz nie zmienia tego, co cofa „Cofnij”; w folderze tylko do odczytu nic się nie dzieje', async () => {
     open()
     const d = draft()

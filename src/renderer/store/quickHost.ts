@@ -305,7 +305,7 @@ const CONFIRMED = 'Saldo konta z tego dnia jest już potwierdzone – popraw ten
  * Does the change move a balance confirmed since the entry was saved? That one has the entry in: the change goes through
  * the editor, which asks (F12). One confirmed before does not – a new entry of that day is not asked about either.
  */
-const movesConfirmed = (was: Transaction, next: Transaction): boolean =>
+const movesConfirmed = (was: Transaction, next: Transaction | null): boolean =>
   confirmedChanges(
     [[was, next]],
     listOf(useData.getState().records.balances).filter((b) => b.kind !== 'confirmation' || (b.confirmedAt ?? b.createdAt) > was.createdAt)
@@ -405,6 +405,7 @@ export async function undoEntry(id: string): Promise<QuickResult> {
     await writeNow('transactions', id)
     return { ok: true, message: `Cofnięto poprawkę: ${entryLabel(before)}.` }
   }
+  if (movesConfirmed(t, null)) return { ok: false, message: CONFIRMED }
   if (editing === id) editing = null
   unsay(id)
   await deleteOperation(t, label)
