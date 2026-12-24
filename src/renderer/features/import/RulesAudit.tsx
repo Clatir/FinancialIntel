@@ -285,7 +285,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
   return (
     <Panel title="Reguły importu">
       <p className="mb-2 text-[12px] text-muted">
-        Powstają z Twoich decyzji przy imporcie z mBanku („zapamiętaj”, „Przyjmij pewne”) i z przycisku „Zapamiętaj” w Operacjach – dla marki: sieć w każdym
+        Powstają z Twoich decyzji przy imporcie z mBanku (kategoria wybrana sklepowi, „zapamiętaj”) i z przycisku „Zapamiętaj” w Operacjach – dla marki: sieć w każdym
         mieście to jedna reguła. Kategoria mBanku nie tworzy reguł – jest tylko podpowiedzią. Liczba przy regule to operacje z banku, które łapie dziś. Własną regułę z kilkoma
         warunkami (kontrahent, tytuł, kwota, konto – wszystkie albo którykolwiek) dodasz przyciskiem „Nowa reguła z warunkami”.
       </p>

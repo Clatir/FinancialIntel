@@ -137,6 +137,14 @@ export async function importDone(page: Page, userData: string): Promise<void> {
   })
 }
 
+/** The preview behind „Szczegóły pliku” (W3): closed for a file with nothing unusual, open for a first, big or doubtful one. */
+export async function importDetails(page: Page): Promise<void> {
+  const toggle = page.getByTestId('import-details-toggle')
+  await expect(toggle).toBeVisible(MASS)
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(page.getByTestId('import-details')).toBeVisible()
+}
+
 export type IntelTabId = 'structure' | 'spending' | 'forecasts' | 'log'
 
 /** Wywiad is in tabs (D106, T539): a panel is on the screen only on its tab – Struktura, Wydatki, Prognozy, Dziennik. */

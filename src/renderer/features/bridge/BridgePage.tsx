@@ -757,6 +757,7 @@ function BriefingLine({ row, onOpen, hidden = false, balance }: { row: BriefingR
   // The phone (6a, T767): a row of a list – a finger's height, a chevron at the right.
   const compact = useContext(CompactContext)
   if (row.kind === 'start') return null
+  const file = row.kind === 'import' && row.key.startsWith('bankfile:')
   if (balance)
     return (
       <div className={cx(hidden ? 'hidden' : 'flex', 'flex-col gap-2 border-t border-line py-2.5 first:border-t-0')} data-testid="briefing-item" data-kind={row.kind} data-tier={row.tier} data-level={row.level}>
@@ -766,7 +767,7 @@ function BriefingLine({ row, onOpen, hidden = false, balance }: { row: BriefingR
     )
   return (
     <button
-      className={cx(hidden ? 'hidden' : 'flex', 'gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong', compact ? 'min-h-[52px] items-center' : 'items-start')}
+      className={cx(hidden ? 'hidden' : 'flex', 'gap-2.5 border-t border-line py-2.5 text-left first:border-t-0 hover:text-fg-strong', compact ? 'min-h-[52px] items-center' : 'items-start', file && 'flex-wrap')}
       onClick={() => onOpen(row.kind, row.key)}
       data-testid="briefing-item"
       data-kind={row.kind}
@@ -774,7 +775,7 @@ function BriefingLine({ row, onOpen, hidden = false, balance }: { row: BriefingR
       data-level={row.level}
     >
       <LevelDot level={row.level} className={compact ? undefined : 'mt-[7px]'} />
-      <span className={cx('flex min-w-0 flex-col', compact && 'flex-1')}>
+      <span className={cx('flex min-w-0 flex-col', compact && 'flex-1', file && 'grow basis-[150px]')}>
         <span className={cx(row.level === 'red' ? 'text-down' : 'text-fg')}>{row.text}</span>
         {row.also.map((t) => (
           <span key={t} className="text-[13px] text-muted" data-testid="briefing-item-also">
@@ -782,6 +783,8 @@ function BriefingLine({ row, onOpen, hidden = false, balance }: { row: BriefingR
           </span>
         ))}
       </span>
+      {/* A bank's new file (W3): the row says what its click does. */}
+      {file && <span className="btn ml-4 shrink-0 self-center">Otwórz plik</span>}
       {compact && <IconChevronRight size={16} className="shrink-0 self-center text-muted" />}
     </button>
   )

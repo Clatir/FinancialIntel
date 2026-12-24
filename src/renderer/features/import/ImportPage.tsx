@@ -2,9 +2,8 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type Drag
 import { useShallow } from 'zustand/shallow'
 import type { DecisionSource } from '@shared/import/classify'
 import { categoryOfJoined, formatsOf, importThemes, joins, learnable, movesHere, realOf, reimportQuestion, removesCopy, rowDecision, searchGroups, type Choice, type ImportGroup, type ImportPlan, type ImportTheme, type NewRow, type OpKind, type RowPlan } from '@shared/import/reconcile'
-import { TX_KIND_LABEL, type HouseholdMember, type Share, type TxKind } from '@shared/schema'
+import type { HouseholdMember, Share, TxKind } from '@shared/schema'
 import { shareComplete, startShare } from '@shared/calc/share'
-import { memberName } from '@shared/calc/household'
 import { keywordMatcher } from '@shared/import/brands'
 import { noNarrowing } from '@shared/operationsView'
 import { listOf, useData, useFolderLocked, useLockedReason } from '../../store/data'
@@ -14,12 +13,11 @@ import { navigate, toast } from '../../store/ui'
 import { plnText, signedPln } from '../../components/fields'
 import { IconChevronDown, IconChevronRight, IconImport, IconSearch } from '../../components/icons'
 import { Columns } from '../../components/layout'
-import { ConfirmButton } from '../../components/ConfirmButton'
 import { Modal } from '../../components/Modal'
 import { Badge, Panel, ShowMore, cx } from '../../components/ui'
 import { BalanceCheck } from '../balances/BalanceCheck'
 import { AccountSelect, CategorySelect, useAccounts, useCategories } from '../operations/pickers'
-import { accountNumberOf, accountNumberText } from '@shared/import/mbank'
+import { accountMismatch, accountNumberText } from '@shared/import/mbank'
 import { FEE_DOUBT_TEXT, feeMatchText } from '@shared/import/fees'
 import { DecisionFields, IMPORT_SHARE_MODES, RowLoanPart, RowShares, rowPartsOf } from './DecisionFields'
 import { DuplicatesNote, DuplicatesPanel } from './DuplicatesPanel'
@@ -31,21 +29,21 @@ import { UndoImportButton } from './RecentImports'
 import { KeywordRules } from './KeywordRules'
 import { mergeSelectedNames, namesToMerge, RuleProposal, SimilarPanel } from './Learning'
 import { addKeywordRule, keywordOfSearch } from './rules'
-import { bulkOptions, bulkResultText, fits, hasCategory, MEMBER_MONEY_TEXT, memberMoneyOf, offersNewMember, type LoanPick, type Option } from './options'
-import { countLabel, plDateTime, plural } from '../../lib/format'
-import { addMemberFromBank, useMembers } from '../household/actions'
+import { bulkOptions, bulkResultText, fits, hasCategory, MEMBER_MONEY_TEXT, type LoanPick, type Option } from './options'
+import { countLabel, plDateTime } from '../../lib/format'
+import { useMembers } from '../household/actions'
 import { showFilter } from '../operations/state'
 import { CashOffer } from './cash'
 import { CsvSetupPanel } from './CsvSetup'
-import { imageOfPaste, openDroppedFile, openScreenFile } from './screen'
+import { imageOfPaste, openDroppedFile, openScreenFile, useScreen } from './screen'
 import { ScreenProgress, ScreenReview } from './ScreenReview'
-import { ShareEditor, shareNames } from '../household/ShareEditor'
-import { financeLabelInline } from '../household/financeWords'
+import { FileSentence, TodoCard } from './TodoList'
+import { NewMember } from './NewMember'
+import { choiceText, day, fullDay, nothing, operations, SOURCE_LABEL, useAmountsSwitch } from './words'
+import { ShareEditor } from '../household/ShareEditor'
 import {
-  acceptable,
   acceptGroupHint,
   acceptHints,
-  acceptSure,
   cancelReimport,
   chooseRow,
   chooseSelected,
@@ -57,8 +55,8 @@ import {
   copyNotes,
   decideGroup,
   deletedUnreadWarning,
-  decideNewMember,
   editCsvMapping,
+  feeLinksOf,
   hintable,
   IMPORT_BUSY,
   pickImportFile,
@@ -69,6 +67,7 @@ import {
   runImport,
   selectImport,
   selectedRowKeys,
+  setDetails,
   setImportAccount,
   setImportQuery,
   setMoveHere,
@@ -85,25 +84,16 @@ import {
   themeSharesFrom,
   themeShows,
   themeStatus,
-  ownNamesWith,
   trashImportFile,
   useImport,
   useImportGroups,
+  usePayeeAsks,
   type ThemeStatus
 } from './state'
 import { filePeriodText } from '@shared/import/bankFiles'
 import { openBankFile, useNewBankFiles } from '../../store/bankFiles'
 import { useMachine } from '../../store/machine'
 
-const day = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
-const fullDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
-
-const NO_NAMES: readonly string[] = []
-
-/** The mask of the amounts (Ctrl+$) is read while a row renders – a row in `memo` follows the switch by itself. */
-const useAmountsSwitch = () => useMachine((s) => s.prefs.hideAmounts)
-
-const SOURCE_LABEL: Record<DecisionSource, string> = { rule: 'reguła', builtin: 'rozpoznane', history: 'jak ostatnio', brand: 'sieć', keyword: 'słowo kluczowe', none: 'do decyzji' }
 const THEME_SOURCE: Record<DecisionSource, string> = { rule: 'Twoje reguły', builtin: 'rozpoznane', history: 'jak ostatnio', brand: 'sieci', keyword: 'słowa kluczowe', none: 'do decyzji' }
 const OP_LABEL: Record<'in' | 'out', Record<OpKind, string>> = {
   out: { card: 'Zakupy bez rozpoznania', transfer: 'Przelewy wychodzące', fee: 'Opłaty banku', other: 'Inne wydatki' },
@@ -172,9 +162,6 @@ function LoadingBar() {
   )
 }
 
-const count = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`
-const operations = (n: number) => count(n, 'operacja', 'operacje', 'operacji')
-
 /**
  * The file's bank account against the one the budget's account had (F4): a file of another account is said before the
  * import – the import goes on when the user wants it (a new account at the bank).
@@ -182,12 +169,10 @@ const operations = (n: number) => count(n, 'operacja', 'operacje', 'operacji')
 function AccountWarning({ account, accountId }: { account: string | null; accountId: string }) {
   const numbers = useData((s) => s.fi?.settings.import.accountNumbers)
   const accounts = useAccounts()
-  const number = accountNumberOf(account)
-  if (!number || !numbers) return null
+  const warning = numbers ? accountMismatch(account, accountId, numbers) : null
+  if (!warning) return null
+  const { number, other, mine } = warning
   const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? 'inne konto'
-  const other = Object.entries(numbers).find(([id, n]) => n === number && id !== accountId)?.[0]
-  const mine = numbers[accountId]
-  if (!other && (!mine || mine === number)) return null
   return (
     <div className="rounded-lg border border-warn/50 px-2 py-1.5 text-[12px] text-warn" data-testid="import-account-warning">
       {other
@@ -247,11 +232,6 @@ function FilePanel() {
             }}
           />
           <span className="text-muted">albo upuść go tutaj, albo wklej obraz (Ctrl+V)</span>
-          {file && (
-            <button className="btn" disabled={busy} onClick={closeImport} data-testid="import-close">
-              Zamknij plik
-            </button>
-          )}
         </div>
         <p className="text-[12px] text-dim">
           mBank → Historia → lista operacji → „Eksportuj” CSV (albo historia rachunku CSV). Plik innego banku (CSV): przy pierwszym wskażesz kolumny –
@@ -737,73 +717,6 @@ function themeLabel(t: ImportTheme, catLabel: (id: string | null) => string, con
   return choiceText(b.choice, t.direction, catLabel, members, loans, true)
 }
 
-/** What a decision is, in a few words (a theme's name – `title` capitalized; a matched row's preview). */
-export function choiceText(c: Choice, direction: 'in' | 'out', catLabel: (id: string | null) => string, members: readonly Pick<HouseholdMember, 'id' | 'name'>[], loans: readonly LoanPick[], title = false): string {
-  if (c.kind === 'expense') {
-    const cat = catLabel(c.categoryId) || 'bez kategorii'
-    // Who (D80, D83): a member, their gift, several people; a product return – for whom (B40).
-    const who = c.refundable ? (direction === 'in' ? `dla: ${memberName(c.memberId, members)}` : financeLabelInline(!!c.gift, memberName(c.memberId, members))) : c.share ? `wspólnie: ${shareNames(c.share, members)}` : ''
-    if (direction === 'in') return `${title ? 'Zwroty' : 'zwrot towaru'}${who ? ` ${who}` : ''} · ${cat}`
-    return who ? `${title ? who.charAt(0).toUpperCase() + who.slice(1) : who} · ${cat}` : cat
-  }
-  const text = (() => {
-    if (c.kind === 'income') {
-      const shares = c.household ? (c.shares ?? []).filter((s) => s.amount > 0 && !s.loanId) : []
-      const via = shares.length ? ` (w tym za: ${shares.map((s) => `${memberName(s.memberId, members)} ${plnText(s.amount)} zł`).join(', ')})` : ''
-      // Its parts repaying a loan (D100), of any income.
-      const toLoans = (c.shares ?? []).filter((s) => s.amount > 0 && s.loanId)
-      const loanText = toLoans.length ? ` (w tym spłata pożyczki: ${toLoans.map((s) => `${loans.find((l) => l.id === s.loanId)?.name ?? 'pożyczka'} ${plnText(s.amount)} zł`).join(', ')})` : ''
-      // The list's name of the choice (AP-4: one name in the import).
-      return `${c.household ? `od domownika: ${memberName(c.memberId, members)} – ${MEMBER_MONEY_TEXT[memberMoneyOf(c)]}${via}` : title ? 'wpływy (przychód)' : 'wpływ (przychód)'}${loanText}`
-    }
-    if (c.kind === 'transfer') {
-      // To / from another account of the budget (F10): its name.
-      const account = c.counterAccountId ? (useData.getState().fi?.settings.accounts.find((a) => a.id === c.counterAccountId)?.name ?? 'konto spoza listy') : null
-      const own = title ? 'przelewy własne' : 'przelew własny'
-      return account ? `${own} ${direction === 'out' ? '→' : '←'} ${account}` : own
-    }
-    if (c.kind === 'trading') return direction === 'out' ? 'XTB – dopłata do konta tradingowego' : 'XTB – wypłata z konta tradingowego'
-    if (c.kind === 'loan') {
-      const loan = c.loanId ? loans.find((l) => l.id === c.loanId) : undefined
-      return loan ? `${direction === 'in' ? 'zwrot pożyczki' : 'pożyczka'}: ${loan.name}` : title ? 'pożyczki' : 'pożyczka'
-    }
-    if (c.kind === 'tax') return 'podatek PIT-38'
-    return TX_KIND_LABEL[c.kind as TxKind] ?? c.kind
-  })()
-  return title ? text.charAt(0).toUpperCase() + text.slice(1) : text
-}
-
-const nothing = (direction: 'in' | 'out'): Choice => ({ kind: direction === 'out' ? 'expense' : 'income', categoryId: null, refundable: false, household: false, memberId: null, advance: false, counterAccountId: null })
-
-/**
- * Money in from a person not of the household (D80 a): „+ domownik” adds them (their name in the bank) and makes the
- * group their money – the rest beyond their debt as income for now, the question „zaliczka czy przychód?” still open
- * (N85: never remembered for the person until the user answers).
- */
-function NewMember({ g, choice }: { g: ImportGroup; choice: Choice }) {
-  const members = useMembers()
-  const readOnly = useFolderLocked()
-  const settingsNames = useData((s) => s.fi?.settings.import.ownNames ?? NO_NAMES)
-  const file = useImport((s) => s.file)
-  const name = g.names[0] ?? g.label
-  // A person outside the household only (AF-62): not the holder's own transfer, XTB or a loan's repayment.
-  if (readOnly || !offersNewMember(g, choice, members, ownNamesWith(settingsNames, file))) return null
-  return (
-    <button
-      type="button"
-      className="text-[12px] text-accent hover:underline"
-      title="Dopisz nadawcę do domowników (Ustawienia → Domownicy): jego wpłaty najpierw wyrównają to, co ma oddać"
-      onClick={() => {
-        const id = addMemberFromBank(name)
-        if (id) decideNewMember(g.group, { ...nothing('in'), household: true, memberId: id })
-      }}
-      data-testid="import-group-new-member"
-    >
-      + domownik
-    </button>
-  )
-}
-
 /**
  * One operation of a group: its own choice, its skip and its tick read by its key (W17) – a decision, a skip or a tick of
  * another operation never renders it.
@@ -1029,7 +942,7 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
           <span className="font-semibold text-fg-strong">{label}</span>
           <span className="text-muted">
             {' '}
-            · {count(t.groups.length, 'marka', 'marki', 'marek')} · {operations(t.count)}
+            · {countLabel(t.groups.length, 'marka', 'marki', 'marek')} · {operations(t.count)}
           </span>
         </span>
         <span className={cx('num shrink-0 text-right', t.sum > 0 ? 'text-up' : 'text-fg-strong')}>{signedPln(t.sum)}</span>
@@ -1055,9 +968,7 @@ const ThemeRow = memo(function ThemeRow({ t, label, status, found, searching }: 
             ? restText(rest)
             : decided
               ? accepted
-                ? t.basis.kind === 'hint'
-                  ? 'podpowiedź mBanku'
-                  : 'przyjęte'
+                ? 'podpowiedź mBanku'
                 : 'Twoja decyzja'
               : groupsDecided === 'same' || groupsDecided === 'brands' || groupsDecided === 'mixed'
                 ? 'Twoje decyzje marek'
@@ -1156,7 +1067,7 @@ function BulkBar({ groups }: { groups: readonly ImportGroup[] }) {
   return (
     <div className="sticky top-0 z-10 mb-1 flex flex-wrap items-center gap-2 rounded-lg border border-line-strong bg-tint px-2 py-1.5 text-[12px]" data-testid="import-bulk">
       <span className="text-fg-strong" data-testid="import-bulk-count">
-        Zaznaczone: {nGroups ? `${count(nGroups, 'grupa', 'grupy', 'grup')}, ` : ''}
+        Zaznaczone: {nGroups ? `${countLabel(nGroups, 'grupa', 'grupy', 'grup')}, ` : ''}
         {operations(rows)}
       </span>
       <select
@@ -1247,9 +1158,8 @@ function ThemesPanel() {
   const status = new Map(themes.map((t) => [t.theme, themeStatus(t, choices)]))
   const searching = !!search.trim()
   const visible = themes.filter((t) => t.groups.some((g) => found.has(g.group)))
-  // In a search the bulk accepts take what is found only (N83) – as „Zaznacz znalezione”.
+  // In a search the bank's hints are taken for what is found only (N83) – as „Zaznacz znalezione”.
   const scope = searching ? visible : themes
-  const sure = scope.filter((t) => acceptable(t, choices, status.get(t.theme)))
   const hints = hintable(scope, choices)
   const visibleGroups = visible.flatMap((t) => t.groups.filter((g) => found.get(g.group) === 'all').map((g) => g.group))
   const visibleRows = visible.flatMap((t) => t.groups.flatMap((g) => {
@@ -1262,29 +1172,17 @@ function ThemesPanel() {
     <Panel
       title="Kategoryzacja"
       actions={
-        <div className="flex gap-1.5">
-          {sure.length > 0 && (
-            <button
-              className="btn"
-              onClick={() => acceptSure(sure)}
-              title="Sieci ze słownika, słowa kluczowe i rozpoznanie aplikacji jako Twoja decyzja – zapamiętane dla kolejnych importów (rozpoznane ze słowa w tytule przelewu – bez reguły)"
-              data-testid="import-accept-sure"
-            >
-              Przyjmij pewne ({searching ? `znalezione: ${sure.length}` : sure.length})
-            </button>
-          )}
-          {hints.length > 0 && (
-            <button className="btn" onClick={() => acceptHints(hints)} title="Kategoria mBanku jako decyzja tego importu, bez zapamiętania – sprawdź, bywa nietrafiona (np. XTB jako „Ubezpieczenia”)" data-testid="import-accept-hints">
-              Przyjmij podpowiedzi mBanku ({searching ? `znalezione: ${hints.length}` : hints.length})
-            </button>
-          )}
-        </div>
+        hints.length > 0 && (
+          <button className="btn" onClick={() => acceptHints(hints)} title="Kategoria mBanku jako decyzja tego importu, bez zapamiętania – sprawdź, bywa nietrafiona (np. XTB jako „Ubezpieczenia”)" data-testid="import-accept-hints">
+            Przyjmij podpowiedzi mBanku ({searching ? `znalezione: ${hints.length}` : hints.length})
+          </button>
+        )
       }
     >
       <p className="mb-1.5 text-[12px] text-muted" data-testid="import-themes-summary">
         {groups.length === 0
           ? 'Brak nowych operacji do kategoryzacji.'
-          : `Nowe operacje: ${count(groups.length, 'grupa', 'grupy', 'grup')} w ${count(themes.length, 'temacie', 'tematach', 'tematach')} – do decyzji ${counts.todo}, do sprawdzenia ${counts.check}, gotowe ${counts.done}. Kategorie mBanku są tylko podpowiedzią.`}
+          : `Nowe operacje: ${countLabel(groups.length, 'grupa', 'grupy', 'grup')} w ${countLabel(themes.length, 'temacie', 'tematach', 'tematach')} – do decyzji ${counts.todo}, do sprawdzenia ${counts.check}, gotowe ${counts.done}. Kategorie mBanku są tylko podpowiedzią.`}
       </p>
       {groups.length > 0 && (
         <p className="mb-1.5 text-[12px] text-dim" data-testid="import-themes-intro">
@@ -1299,7 +1197,7 @@ function ThemesPanel() {
           </div>
           {searching && (
             <span className="text-[12px] text-muted" data-testid="import-search-count">
-              znaleziono: {count(visibleGroups.length, 'grupa', 'grupy', 'grup')}
+              znaleziono: {countLabel(visibleGroups.length, 'grupa', 'grupy', 'grup')}
               {visibleRows.length ? ` + ${operations(visibleRows.length)}` : ''}
             </span>
           )}
@@ -1390,15 +1288,9 @@ function TrashFile() {
   return (
     <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted" data-testid="import-trash">
       <span>Plik „{name}” zawiera numer konta i operacje – po imporcie nie jest potrzebny.</span>
-      <ConfirmButton
-        className="btn"
-        confirmLabel="Przenieś do Kosza"
-        message={`„${name}” trafi do Kosza Windows – z aplikacji nie wrócisz go.`}
-        onConfirm={() => void trashImportFile()}
-        testId="import-trash-file"
-      >
+      <button type="button" className="btn" onClick={() => void trashImportFile()} data-testid="import-trash-file">
         Przenieś plik do Kosza
-      </ConfirmButton>
+      </button>
     </div>
   )
 }
@@ -1472,20 +1364,32 @@ function ImportBar() {
   const readOnly = useFolderLocked()
   const groups = useImportGroups()
   const counts = useMemo(() => (plan ? previewCounts(plan, choices) : null), [plan, choices])
-  const left = useMemo(() => (plan ? uncategorizedIn(plan, choices, groups) : 0), [plan, choices, groups])
+  const asks = usePayeeAsks()
+  const left = useMemo(() => (plan ? uncategorizedIn(plan, choices, groups, feeLinksOf(plan, choices)) : 0), [plan, choices, groups, asks])
   if (!plan || !counts) return null
-  // The first list of themes still to decide: opened if it is closed, the search cleared (it may hide them).
+  // The first row of the list still to decide (the list opened when it is closed); none there – what comes in without a
+  // category is in the details: a theme, a joined entry (T995).
   const show = () => {
+    const toggle = document.querySelector<HTMLElement>('[data-testid="import-todo-toggle"]')
+    if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click()
     setImportQuery('')
     setTimeout(() => {
-      const toggle = document.querySelector<HTMLElement>('[data-testid="import-section-todo-toggle"]')
-      if (toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click()
-      // None to decide there: the joined entry the file gave no category (T995).
-      const target =
-        document.querySelector<HTMLElement>('[data-testid="import-section-todo"]') ??
-        document.querySelector<HTMLElement>('[data-testid="import-merge-category"][data-missing]')?.closest<HTMLElement>('[data-testid="import-merge"]') ??
-        document.querySelector<HTMLElement>('[data-testid="import-groups"]')
-      target?.scrollIntoView({ block: 'start' })
+      const row = document.querySelector<HTMLElement>('[data-testid="import-todo-item"][data-settled="false"]')
+      if (row) {
+        row.scrollIntoView({ block: 'center' })
+        row.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true })
+        return
+      }
+      setDetails(true)
+      setTimeout(() => {
+        const theme = document.querySelector<HTMLElement>('[data-testid="import-section-todo-toggle"]')
+        if (theme?.getAttribute('aria-expanded') === 'false') theme.click()
+        const target =
+          document.querySelector<HTMLElement>('[data-testid="import-section-todo"]') ??
+          document.querySelector<HTMLElement>('[data-testid="import-merge-category"][data-missing]')?.closest<HTMLElement>('[data-testid="import-merge"]') ??
+          document.querySelector<HTMLElement>('[data-testid="import-groups"]')
+        target?.scrollIntoView({ block: 'start' })
+      }, 0)
     }, 0)
   }
   return (
@@ -1506,16 +1410,13 @@ function ImportBar() {
       </button>
       {deletedUnread && (
         <span className="text-warn" data-testid="import-bar-deleted-unread">
-          import wstrzymany – historia usuniętych operacji nieodczytana (Podgląd)
+          import wstrzymany – historia usuniętych operacji nieodczytana (Szczegóły pliku)
         </span>
       )}
-      <span className={left > 0 ? 'text-warn' : 'text-muted'} data-testid="import-bar-undecided">
-        bez decyzji: <b className="num">{left}</b>
-      </span>
       {left > 0 && (
         <>
-          <span className="text-muted" data-testid="import-bar-warning">
-            {left} {plural(left, 'operacja wejdzie', 'operacje wejdą', 'operacji wejdzie')} bez kategorii
+          <span className="text-muted" data-testid="import-bar-undecided">
+            Sklepy bez decyzji wejdą bez kategorii ({operations(left)})
           </span>
           <button type="button" className="text-accent hover:underline" onClick={show} data-testid="import-bar-show">
             Pokaż
@@ -1575,6 +1476,8 @@ function ReimportDialog() {
   )
 }
 
+export { choiceText }
+
 export function ImportPage() {
   const plan = useImport((s) => s.plan)
   // While the import is written (B93): no decision, account or file changes – what was chosen is what goes in.
@@ -1606,6 +1509,12 @@ export function ImportPage() {
     return () => document.removeEventListener('paste', onPaste)
   }, [])
   const done = useImport((s) => s.done)
+  // A question about the file itself – its columns, a screenshot to check, a file not read – stands in its details.
+  const reviewing = useScreen((s) => s.session.phase === 'review')
+  const asking = useImport((s) => !!s.csvSetup || !!s.error)
+  const needed = asking || reviewing
+  const opened = useImport((s) => s.details)
+  const details = opened || needed
   const lastImport = useData((s) => s.fi?.settings.import.lastImport ?? null)
   const accounts = useAccounts()
   const last = Object.entries(lastImport ?? {})
@@ -1615,7 +1524,12 @@ export function ImportPage() {
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="page-import">
       <div className="flex shrink-0 items-center gap-3 px-8 pb-4">
-        <span className="text-[13px] text-muted">CSV z mBanku i innych banków</span>
+        {plan ? <FileSentence /> : <span className="text-[13px] text-muted">CSV z mBanku i innych banków</span>}
+        {plan && (
+          <button className="btn" disabled={busy} onClick={closeImport} data-testid="import-close">
+            Zamknij plik
+          </button>
+        )}
         <span className="flex-1" />
         {last && <span className="text-[13px] text-dim">ostatni import – {last}</span>}
         {wizard && (
@@ -1625,33 +1539,48 @@ export function ImportPage() {
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <Columns id="main" tracks={['minmax(320px, 1fr)', 'minmax(420px, 2fr)']} className="grid min-h-full items-start">
-          <fieldset disabled={busy} className="flex min-w-0 flex-col" data-testid="import-left">
-            <FilePanel />
-            <Summary />
-            {plan && (
-              <Panel title="Słowa kluczowe">
-                <KeywordRules />
-              </Panel>
+        {plan && (
+          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3 px-8 pb-4" data-testid="import-short">
+            {!details && (
+              <>
+                <LoadingBar />
+                <ScreenProgress />
+              </>
             )}
-            <DonePanel />
-            {done?.statement && <BankTelemetry statement={done.statement} confirmed={done.confirmed} />}
-            {!plan && <DuplicatesPanel />}
-            {plan && <DuplicatesNote />}
-            {(done || !plan) && <BalancesPanel />}
+            <TodoCard details={details} locked={needed} />
           </fieldset>
-          <fieldset disabled={busy} className="flex min-w-0 flex-col" data-testid="import-right">
-            <ScreenReview />
-            <MatchesPanel />
-            {plan && <SimilarPanel />}
-            <ThemesPanel />
-            {!plan && (
-              <Panel title="Kategoryzacja">
-                <div className="p-4 text-center text-[12px] text-dim">Wybierz plik CSV z banku albo zrzut ekranu – operacje pojawią się tu w tematach (kategoriach) i grupach marek.</div>
-              </Panel>
-            )}
-          </fieldset>
-        </Columns>
+        )}
+        {(!plan || details) && (
+          <Columns id="main" tracks={['minmax(300px, 1fr)', 'minmax(400px, 2fr)']} className="grid min-h-full items-start" testId={plan ? 'import-details' : undefined}>
+            <fieldset disabled={busy} className="flex min-w-0 flex-col" data-testid="import-left">
+              <DonePanel />
+              <FilePanel />
+              <Summary />
+              {plan && (
+                <Panel title="Słowa kluczowe">
+                  <KeywordRules />
+                </Panel>
+              )}
+              {done?.statement && <BankTelemetry statement={done.statement} confirmed={done.confirmed} />}
+              {!plan && <DuplicatesPanel />}
+              {plan && <DuplicatesNote />}
+              {!plan && !done && <BalancesPanel />}
+            </fieldset>
+            <fieldset disabled={busy} className="flex min-w-0 flex-col" data-testid="import-right">
+              <ScreenReview />
+              <MatchesPanel />
+              {plan && <SimilarPanel />}
+              <ThemesPanel />
+              {/* Beside what was imported (W3): the accounts to compare with the bank. */}
+              {done && <BalancesPanel />}
+              {!plan && !done && (
+                <Panel title="Kategoryzacja">
+                  <div className="p-4 text-center text-[12px] text-dim">Wybierz plik CSV z banku albo zrzut ekranu – zobaczysz sklepy do opisania i operacje już rozpoznane.</div>
+                </Panel>
+              )}
+            </fieldset>
+          </Columns>
+        )}
       </div>
       <ImportBar />
       <ReimportDialog />

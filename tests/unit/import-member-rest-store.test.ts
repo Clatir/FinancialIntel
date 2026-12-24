@@ -176,13 +176,9 @@ describe('„zaliczka czy przychód?” tylko przy nadwyżce (T996)', () => {
     expect(rest()).toBe(10000)
   })
 
-  it('„Przyjmij pewne” nie odpowiada za użytkownika: temat bez reszty zostaje rozpoznany, żadnej reguły ani zapamiętanej odpowiedzi', async () => {
+  it('wpłata bez reszty nie odpowiada za użytkownika: zostaje rozpoznana, żadnej reguły ani zapamiętanej odpowiedzi', async () => {
     open([bought('2026-10-02', 320)])
     await read([from('2026-10-10', 100)], [{ date: '2026-10-08', amount: 60, name: 'BIEDRONKA 1 WARSZAWA' }])
-    const themes = importThemes(groups())
-    expect(themes.filter((t) => state.acceptable(t, s().choices)).map((t) => t.groups[0]!.label)).toEqual(['Biedronka'])
-    expect(state.acceptSure(themes)).toBe(1)
-    expect(s().choices.themes[themeOf('ALEKSANDRA TESTOWA').theme]).toBeUndefined()
     expect(status()).toBe('check')
     await state.runImport()
     expect(inflow()).toBe('ask')

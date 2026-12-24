@@ -194,9 +194,10 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const news = page.locator('[data-testid="briefing-item"][data-kind="import"]').filter({ hasText: 'Nowy plik z mBanku' })
     await expect(news).toHaveCount(1)
-    await expect(news).toContainText(`Nowy plik z mBanku (${dm(addDays(today, -3))}–${dm(addDays(today, -1))}): historia.csv w folderze Pobrane – importuj.`)
+    await expect(news).toContainText(`Nowy plik z mBanku, ${dm(addDays(today, -3))}–${dm(addDays(today, -1))}, 3 operacje`)
+    await expect(news).toContainText('historia.csv w folderze Pobrane')
     // One click: the file opened in Import.
-    await news.click()
+    await news.getByText('Otwórz plik', { exact: true }).click()
     await expect(page.getByTestId('page-import')).toBeVisible()
     await expect(page.getByTestId('import-file')).toBeVisible()
     await expect(page.getByTestId('import-count-new')).toHaveText('3')
@@ -209,15 +210,10 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
         ;(globalThis as { trashed?: string[] }).trashed!.push(path)
       }) as typeof shell.trashItem
     })
+    // One click (D5): nothing asked, the message says where the file is.
     await page.getByTestId('import-trash-file').click()
-    // The Recycle Bin from the app is asked about first (AP-22); Esc withdraws it, nothing moved.
-    await expect(page.getByTestId('import-trash-file-confirm')).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId('import-trash-file')).toBeVisible()
-    expect(await app.evaluate(() => (globalThis as { trashed?: string[] }).trashed)).toEqual([])
-    await page.getByTestId('import-trash-file').click()
-    await page.getByTestId('import-trash-file-confirm').click()
     await expect(page.getByTestId('import-trash')).toHaveCount(0)
+    await expect(page.getByTestId('toast').filter({ hasText: 'historia.csv' })).toContainText('Koszu')
     expect(await app.evaluate(() => (globalThis as { trashed?: string[] }).trashed)).toEqual([first])
 
     // Imported: not announced again; the next file of the bank – noticed while the app runs.

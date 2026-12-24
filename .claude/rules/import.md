@@ -39,6 +39,10 @@ paths:
   nie zaczyna się, gdy zmiana folderu już trwa. Po każdym `await` `stay()` (ten sam `dataDir`, bez `switching`) i wynik
   każdego zapisu – „Zaimportowano” tylko po przyjętych, inaczej komunikat, czego nie ma; zmiana folderu w trakcie zamyka
   sesję pliku w `finally` (T636, T235). **Pułapka:** nowe `await` w `runImport` – zaraz po nim `stay()`.
+- Krótka lista (W3, T1047–T1052): `todo.ts` (`todoOf`, czysty: opłaty, wątpliwe pary, sklepy – jeden sklep to jeden
+  wiersz) → `TodoList.tsx`; klik zmienia tylko `choices`. Podgląd za „Szczegółami pliku” (`details`), sam otwarty tylko
+  z powodem (`fullReason`) – nowe zatrzymanie pliku dopisz tam. Odbiorca stałej opłaty (`feePayee.ts`): odpowiedź
+  w `choices.fees`, zapis przy imporcie, w paczce `feePayees` / `feeRefusals` – „Cofnij import” cofa oba.
 - Usunięte operacje z banku: `shared/import/deleted.ts` (`deletedBankRows` – klucze z `altKeys`, `DeletedRow` z formatem;
   `returnedOf` – meldunek „Wróciły po usunięciu”, tylko `madeByItsImport`), w oknie `features/import/returned.ts`
   (T320, T324, T330–T332). **Pułapka:** czasów z różnych komputerów (`lastImport`, `importedAt`) nie porównuj „później
@@ -86,8 +90,7 @@ paths:
   albo `join` (T818, `maybeJoins`: wpis ręczny / strona przelewu z drugiego przebiegu `joinWaiting`). Pokrycie zrzutu
   (`coverageOf`, T817): dni wierszy wziętych i puste dni między pierwszym a ostatnim; dzień tylko z niewziętymi
   (`notTakenDays` – `screenFile` dostaje całą listę z `take`) nie. Linia bez odczytanej kwoty z nazwą i znakiem wiersza
-  (kategoria mBanku, „Szczegóły”, komórka kwoty z walutą – `Read.unread`) to wiersz `amount: null`, `doubt: 'amount'`,
-  nie nagłówek dnia (IMP-1); nagłówek – sama data. Wpisy ręczne, duplikaty, płatności planowane –
+  (`Read.unread`) to wiersz `amount: null`, `doubt: 'amount'`, nie nagłówek dnia (IMP-1); nagłówek – sama data. Wpisy ręczne, duplikaty, płatności planowane –
   `alikeNames` / `looseMatch(…, screen)`; duplikaty nie grupują `scr:` między kontami (T814).
   Telefon (Z4, T800–T809, T819): `app/PhoneScreenshot.tsx` → `planScreen` (sesja importu z listą przy każdej jej zmianie –
   `loadScreenFile(…, { quiet })` bez migawki N12, `planned = { sig, file, ids }`; „To inna operacja” w `useScreen.picks` po
@@ -96,8 +99,7 @@ paths:
   tylko z czymś nowym; na telefonie (`importOnPhone`) bez `importBackup`, paczka do „Cofnij” zostaje. `runImport` zwraca
   `ImportDone`, gdy operacje weszły (`partial` – czego folder potem nie przyjął, T812), albo null. **Pułapka:** plik planu
   z Workera to jego kopia – porównuj `useImport.file` z zapamiętanym po wczytaniu, nigdy z wysłanym do `loadScreenFile`.
-- Kwota w walucie (AP-48, T494): import jej nie pisze – znane pliki mBanku jej nie mają (wiersz w innej walucie pominięty);
-  usuwana kopia oddaje ją zostającej operacji (`takeUserData`), jak notatkę.
+- Kwota w walucie (AP-48, T494): import jej nie pisze (wiersz w innej walucie pominięty); usuwana kopia ją oddaje.
 
 ## Rozpoznanie
 - Kolejność: reguła (`findRule`: marka → cała nazwa → „zawiera” → słowo użytkownika; tryb `amount` z `maxAmount`) →
@@ -165,7 +167,7 @@ paths:
   stałej opłaty – z wierszem tego samego terminu, choćby po tygodniach (`feePairs`, T994: jedna reguła planu i panelu).
   Połączony wpis bez kategorii bierze ją z pliku (`categoryOfJoined`, T995). Decyzja użytkownika („Nie łącz”,
   `notDuplicates`, `notSimilar`) zawsze wygrywa. **Pułapka:** `notDuplicates` trzyma też „zostaw” innych meldunków
-  (`back:`, `correction:`, `transfer:`, `transfer-lone:`, AP-4: `advanceRule:`, `advanceKept:`) – pary panelu duplikatów
+  (`back:`, `correction:`, `transfer:`, `transfer-lone:`, AP-4: `advanceRule:`, `advanceKept:`, A4: `feePayee:`) – pary panelu duplikatów
   tylko przez `isDuplicatePairKey`; klucz nowego meldunku – z przedrostkiem w `REPORT_KEY_PREFIXES` (`duplicates.ts`).
 - Saldo z „historii rachunku” (`statement.ts`): różnica z samych świeżych wpisów bez wiersza banku to nie korekta –
   `waitingOf` (T997); każde miejsce, które po imporcie proponuje korektę, pyta najpierw o to.
@@ -191,7 +193,6 @@ paths:
   mapy `notDuplicates` (przegląd N2 2.13–2.14).
 
 ## Dane testowe
-- `tests/fixtures/mbank/` – tylko pliki zanonimizowane (T44) albo syntetyczne; nigdy dane użytkownika. Zostają z CRLF
-  i BOM jak z banku (`.gitattributes`: `tests/fixtures/** -text`).
+- `tests/fixtures/mbank/` – tylko zanonimizowane (T44) albo syntetyczne; z CRLF i BOM jak z banku (`.gitattributes`).
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i `docs/decyzje-techniczne*.md` (T).
