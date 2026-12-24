@@ -14,6 +14,7 @@ vi.mock('../../src/mobile/platform', () => ({
   createPlatform: () => ({ version: 't', kv: { get: async () => null, set: async () => undefined, remove: async () => undefined }, notifications: {}, openUrl: async () => undefined, shareFile: async () => true, onOpenUrl: (cb: (url: string) => void) => void (opened = cb) })
 }))
 vi.mock('../../src/mobile/keyboard', () => ({ startKeyboard: () => undefined }))
+vi.mock('../../src/renderer/lib/heldEnter', () => ({ installHeldEnter: () => undefined }))
 vi.mock('../../src/mobile/host/host', () => ({
   PhoneHost: class {
     api = {}
