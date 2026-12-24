@@ -4,8 +4,11 @@
  * Import with one click.
  */
 import type { BankFile } from '../api'
+import { addDays } from '../calc/dates'
+import { MBANK_ACCOUNT_ID, type Account } from '../schema/budget'
 import type { ImportBatch } from '../schema/records'
-import { dm } from '../format'
+import type { Settings } from '../schema/settings'
+import { dm, plDate } from '../format'
 
 export interface BankFilesContext {
   /** The imports done (`imports/`): a file of the same name and period imported (not taken back) is done. */
@@ -26,6 +29,40 @@ export function accountOfFile(f: Pick<BankFile, 'account'>, o: Pick<BankFilesCon
   const found = number ? Object.entries(o.accountNumbers).find(([, n]) => digits(n) === number)?.[0] : undefined
   return found ?? o.fallbackAccount
 }
+
+/** The account of a file whose number is not known: the mBank account in use. */
+export const bankFallbackAccount = (accounts: readonly Pick<Account, 'id' | 'importFormat' | 'archived'>[]): string => accounts.find((a) => a.importFormat === 'mbank' && !a.archived)?.id ?? MBANK_ACCOUNT_ID
+
+/**
+ * The account a file is surely of; null – a file of a bank's account the budget does not know: its number differs from the
+ * one the mBank account's files had (`accountOfFile` would still give that account).
+ */
+export function ownerOfFile(f: Pick<BankFile, 'account'>, o: Pick<BankFilesContext, 'accountNumbers' | 'fallbackAccount'>): string | null {
+  const digits = (s: string | null | undefined) => (s ?? '').replace(/\D/g, '')
+  const account = accountOfFile(f, o)
+  const number = digits(f.account)
+  const known = digits(o.accountNumbers[account])
+  return number && known && number !== known ? null : account
+}
+
+/** An account whose files of the bank end before yesterday: the later days are not in the budget yet. */
+export interface BankLag {
+  name: string
+  /** The last day its files cover (`settings.import.coveredTo`). */
+  to: string
+}
+
+/** Up to which day the bank's files reach – only the accounts whose last day is older than yesterday (the note under „Na dziś”). */
+export function bankLags(settings: Pick<Settings, 'accounts' | 'import'>, today: string): BankLag[] {
+  const yesterday = addDays(today, -1)
+  return settings.accounts.flatMap((a) => {
+    const to = settings.import.coveredTo[a.id]
+    return !a.archived && a.importFormat && to && to < yesterday ? [{ name: a.name, to }] : []
+  })
+}
+
+/** „mBank: wczytano do 20.12” – the year said only when it is not `today`'s. */
+export const bankToText = (lags: readonly BankLag[], today: string): string => lags.map((l) => `${l.name}: wczytano do ${l.to.slice(0, 4) === today.slice(0, 4) ? dm(l.to) : plDate(l.to)}`).join(' · ')
 
 /**
  * The files not imported yet, the newest first: a file is done when an import of its name and period stands, or when

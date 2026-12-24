@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/shallow'
-import { arrangeBriefing, briefing, briefingSpeech, confirmationsOf, dailyBias, type BriefingItem, type BriefingRow, type DailyBias } from '@shared/calc/briefing'
+import { arrangeBriefing, briefing, briefingSpeech, confirmationsOf, dailyBias, importsOf, type BriefingItem, type BriefingRow, type DailyBias } from '@shared/calc/briefing'
 import { daysBetween } from '@shared/calc/dates'
 import { financersText, memberName, payerOf } from '@shared/calc/household'
 import { dockingsByTx, HULL_TOLERANCE_PCT, hullCountsFull, type FleetState } from '@shared/calc/fleet'
@@ -8,6 +8,7 @@ import { sum } from '@shared/calc/operations'
 import { amountTone, newestOperations, noNarrowing } from '@shared/operationsView'
 import { plural, rangeText } from '@shared/format'
 import type { DetachEvent } from '@shared/api'
+import { bankLags, bankToText, type BankLag } from '@shared/import/bankFiles'
 import { listOf, useData, useFolderLocked } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { useMachine } from '../../store/machine'
@@ -106,7 +107,7 @@ export const bridgeFleet = (f: FleetState, layers: { shieldSalaries: number; hul
 
 /** A detached panel of the bridge (`features/detach/DetachedApp.tsx`). */
 export type BridgeDetachProps =
-  | { panel: 'briefing'; fleet: BridgeFleet; items: BriefingItem[]; reports?: number }
+  | { panel: 'briefing'; fleet: BridgeFleet; items: BriefingItem[]; reports?: number; bank?: BankLag[] }
   | { panel: 'state'; fleet: BridgeFleet }
   | { panel: 'envelopes'; rows: BridgeFleet['envelopes']; labels: Record<string, string>; elapsed?: number; month?: string }
 
@@ -190,15 +191,16 @@ function useBridgeSpecs(fleet: FleetState | null, items: BriefingItem[], reports
   const docked = useDocked()
   const view = useMemo(() => (fleet ? bridgeFleet(fleet, layers, firewall, docked) : null), [fleet, layers, firewall, docked])
   const labels = useMemo(() => Object.fromEntries((fleet?.envelopes ?? []).map((e) => [e.categoryId, cats.label(e.categoryId)])), [fleet, cats])
+  const bank = useBankLags(fleet?.today)
   return useMemo(() => {
     if (!view) return null
     const spec = (title: string, props: BridgeDetachProps): DetachSpec => ({ kind: 'bridge', title, props, onEvent: onBridgeEvent, hosted: true })
     return {
-      briefing: spec(`Podsumowanie dnia – ${dayLabel(view.today)}`, { panel: 'briefing', fleet: view, items, reports }),
+      briefing: spec(`Podsumowanie dnia – ${dayLabel(view.today)}`, { panel: 'briefing', fleet: view, items, reports, bank }),
       state: spec('Stan budżetu', { panel: 'state', fleet: view }),
       envelopes: spec('Koperty', { panel: 'envelopes', rows: view.envelopes, labels, elapsed: monthElapsed(view.today), month: view.month })
     }
-  }, [view, items, labels, reports])
+  }, [view, items, labels, reports, bank])
 }
 
 /**
@@ -336,6 +338,22 @@ function StripStat({ label, value, note, testId }: { label: string; value: React
   )
 }
 
+/** The accounts whose bank's files end before yesterday (`bankLags`). */
+function useBankLags(today: string | undefined): BankLag[] {
+  const settings = useData((s) => s.fi?.settings)
+  return useMemo(() => (settings && today ? bankLags(settings, today) : []), [settings, today])
+}
+
+/** Up to which day the bank's files reach, under today's amount (D167): the purchases after it are not in the amount yet. */
+function BankTo({ bank, today }: { bank: readonly BankLag[]; today: string }) {
+  if (!bank.length) return null
+  return (
+    <span className="text-[13px] text-muted" title="Zakupy z późniejszych dni, których nie wpisano, nie są jeszcze odjęte od tej kwoty." data-testid="bridge-bank-to">
+      {bankToText(bank, today)}
+    </span>
+  )
+}
+
 /**
  * „Na dziś zostało” (6a): today's energy as the hero figure on the tint strip with the day's allowance, what is spent
  * today and the allowance from tomorrow – the engine's numbers (`daily`, `tomorrowAllowance`; on the month's last day the
@@ -349,6 +367,7 @@ function DayStrip({ fleet }: { fleet: BridgeFleet }) {
   const plans = usePlans()
   const containers = useRecordList('containers')
   const categories = useData((s) => s.fi?.settings.categories)
+  const bank = useBankLags(fleet.today)
   if (!fleet.started) return null
   const d = fleet.daily
   const tomorrow = tomorrowAllowance(fleet)
@@ -363,6 +382,7 @@ function DayStrip({ fleet }: { fleet: BridgeFleet }) {
           <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
             {d ? zl(d.energy) : '—'}
           </span>
+          <BankTo bank={bank} today={fleet.today} />
           {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
           {d?.cap && (
             <span className="text-[13px] text-warn" data-testid="bridge-energy-cap" data-why={d.cap.why}>
@@ -643,7 +663,7 @@ function BriefingPanel({ fleet, items, reports, detach }: { fleet: BridgeFleet; 
  * The briefing's lines. `energy` – today's energy block above them: only in the detached window (a second monitor); on
  * the page the day's strip (`DayStrip`) shows it.
  */
-function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet: BridgeFleet; items: BriefingItem[]; spoken: boolean; onOpen: (t: BridgeTarget, key?: string) => void; energy?: boolean }) {
+function BriefingBody({ fleet, items, spoken, onOpen, energy = false, bank = [] }: { fleet: BridgeFleet; items: BriefingItem[]; spoken: boolean; onOpen: (t: BridgeTarget, key?: string) => void; energy?: boolean; bank?: BankLag[] }) {
   const bias = dailyBias(fleet)
   const d = fleet.daily
   const compact = useContext(CompactContext)
@@ -660,6 +680,7 @@ function BriefingBody({ fleet, items, spoken, onOpen, energy = false }: { fleet:
           <span className={cx('num text-[32px] leading-10 font-semibold', d && d.energy < 0 ? 'text-down' : 'text-fg-strong')} data-testid="bridge-energy">
             {d ? zl(d.energy) : '—'}
           </span>
+          <BankTo bank={bank} today={fleet.today} />
           {/* Less than the daily pool says (AP-13, T371): the month's energy – and why it is short. */}
           {d?.cap && (
             <span className="text-[13px] text-warn" data-testid="bridge-energy-cap" data-why={d.cap.why}>
@@ -771,12 +792,11 @@ export function useBriefingItems(fleet: FleetState | null): BriefingItem[] {
   const future = useFuture()
   return useMemo(() => {
     if (!fleet || !fi) return []
-    const imports = fi.settings.accounts.filter((a) => !a.archived && a.importFormat === 'mbank').map((a) => ({ name: a.name, last: fi.settings.import.lastImport[a.id] ?? null }))
     const label = (id: string) => containers.find((c) => c.id === id)?.name ?? cats.label(id)
     return briefing({
       fleet,
       containers,
-      imports,
+      ...importsOf(fi.settings),
       confirmations: confirmationsOf(fi.settings.accounts, balances),
       label,
       money: zl,
@@ -807,7 +827,7 @@ function Envelopes({ rows, labels, elapsed, month, onOpen }: { rows: BridgeFleet
 export function BridgeDetached({ props }: { props: BridgeDetachProps }) {
   return (
     <div className="min-h-0 flex-1 overflow-auto" data-testid="detached-bridge" data-panel-kind={props.panel}>
-      {props.panel === 'briefing' && <DetachedBriefing fleet={props.fleet} items={props.items} reports={props.reports ?? 0} />}
+      {props.panel === 'briefing' && <DetachedBriefing fleet={props.fleet} items={props.items} reports={props.reports ?? 0} bank={props.bank ?? []} />}
       {props.panel === 'state' && <ShipState fleet={props.fleet} onOpen={emitTarget} />}
       {props.panel === 'envelopes' && (
         <Envelopes rows={props.rows} labels={props.labels} elapsed={props.elapsed} month={props.month} onOpen={props.month ? (id) => emitTarget('envelope', `${props.month}:${id}`) : undefined} />
@@ -816,7 +836,7 @@ export function BridgeDetached({ props }: { props: BridgeDetachProps }) {
   )
 }
 
-function DetachedBriefing({ fleet, items, reports }: { fleet: BridgeFleet; items: BriefingItem[]; reports: number }) {
+function DetachedBriefing({ fleet, items, reports, bank }: { fleet: BridgeFleet; items: BriefingItem[]; reports: number; bank: BankLag[] }) {
   const { spoken, say } = useSpeech(fleet, items)
   return (
     <div className="flex flex-col gap-2">
@@ -824,7 +844,7 @@ function DetachedBriefing({ fleet, items, reports }: { fleet: BridgeFleet; items
         <ReportsLink count={reports} onOpen={emitTarget} />
         <SpeakButton onClick={say} />
       </div>
-      <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={emitTarget} energy />
+      <BriefingBody fleet={fleet} items={items} spoken={spoken} onOpen={emitTarget} energy bank={bank} />
     </div>
   )
 }

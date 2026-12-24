@@ -1,24 +1,20 @@
 /**
- * The evening report (F13): „Dziś bez wydatków” (a day confirmed without expenses – the folder's, every computer knows
- * it) and „Przypomnij za 30 min” (this computer's). The notifier, the tray's menu and Operacje use them.
+ * The evening report (F13): is the day done, and „Przypomnij za 30 min” (this computer's). The notifier, the tray's menu,
+ * Pulpit and Operacje use them. Since 1.29.0 (D167, P2) nothing here writes to the folder: an expense of the day closes it.
  */
-import { addDays, warsawNow } from '@shared/calc/dates'
-import { costOn } from '@shared/calc/game'
+import { warsawNow } from '@shared/calc/dates'
 import { eveningAt, eveningDay, eveningState, LATE_EVENING_UNTIL, lateEvening, type EveningState } from '@shared/notify'
-import { listOf, updateSettings, useData } from '../../store/data'
+import { listOf, useData } from '../../store/data'
 import { useMachine } from '../../store/machine'
 import { toast } from '../../store/ui'
-import { plnText } from '../../components/fields'
 
 const SNOOZE_KEY = 'fi.evening.snooze'
 /** „Przypomnij za 30 min”. */
 export const SNOOZE_MINUTES = 30
-/** Confirmed days kept this long (the evening's answers of the days long past serve nothing). */
-const KEEP_DAYS = 400
 
 /**
  * The day whose evening it is now (D142 – `eveningDay`): with the reminder after midnight (this computer's hour, the
- * folder's quiet hours) up to 05:00 the day before – what „Dziś bez wydatków”, the snooze and the report are about.
+ * folder's quiet hours) up to 05:00 the day before – what the snooze and the report are about.
  */
 export function eveningDayNow(now: Date = new Date()): string {
   const { date, time } = warsawNow(now)
@@ -74,57 +70,25 @@ export function snoozeEvening(): string {
   return until
 }
 
-/** Reopen the evening's report (its day – `eveningDayNow`) after a premature „Dziś bez wydatków” or 30-min snooze (N-PC-20). */
-export function reopenEvening(): boolean {
-  const today = eveningDayNow()
+/** The evening's report back before the snooze ends (N-PC-20). */
+export function reopenEvening(): void {
   try {
     localStorage.removeItem(SNOOZE_KEY)
   } catch {
     /* storage unavailable */
   }
-  const s = useData.getState()
-  if (s.fi?.settings.game.noSpend[today]) {
-    updateSettings((f) => {
-      const { [today]: _, ...rest } = f.settings.game.noSpend
-      return { ...f, settings: { ...f.settings, game: { ...f.settings.game, noSpend: rest } } }
-    })
-  }
   toast('Wznowiono wieczorne dopisanie.', 'info', 3000)
-  return true
 }
 
-/**
- * The evening's day's expense (`eveningDayNow`) when „Dziś bez wydatków” is said over it (AP-30, RY sp. 1): the evening
- * report closes, but the day is no day without spending – said so, never a silent „na zero”. Null – the day has no expense.
- */
-export function noSpendWarning(): string | null {
-  const today = eveningDayNow()
-  const cost = costOn(listOf(useData.getState().records.transactions), today)
-  return cost > 0 ? `Wieczorne dopisanie zamknięte, ale dziś jest już wydatek ${plnText(cost)} zł – to nie jest dzień bez wydatków.` : null
-}
-
-/**
- * „Dziś bez wydatków”: the evening's day confirmed (`eveningDayNow` – after midnight with the reminder then, the day that
- * ended, D142; no evening reminder of it any more); „Cofnij” takes it back.
- */
-export function confirmNoSpend(): boolean {
-  const today = eveningDayNow()
-  const cut = addDays(today, -KEEP_DAYS)
-  const ok = updateSettings((f) => {
-    const kept = Object.fromEntries(Object.entries(f.settings.game.noSpend).filter(([d]) => d >= cut))
-    return { ...f, settings: { ...f.settings, game: { ...f.settings.game, noSpend: { ...kept, [today]: new Date().toISOString() } } } }
-  })
-  const warning = ok ? noSpendWarning() : null
-  if (ok)
-    toast(warning ?? 'Dziś bez wydatków – zapisane.', warning ? 'info' : 'success', warning ? 10_000 : 6000, {
-      label: 'Cofnij',
-      run: () =>
-        void updateSettings((f) => {
-          const { [today]: _, ...rest } = f.settings.game.noSpend
-          return { ...f, settings: { ...f.settings, game: { ...f.settings.game, noSpend: rest } } }
-        })
-    })
-  return ok
+/** The tray's „Przypomnij za 30 min”: put off – or, the evening done already, that no reminder comes at all; what was said. */
+export function snoozeFromTray(): string {
+  if (!eveningNow()?.done) {
+    snoozeEvening()
+    return 'Przypomnę za 30 minut.'
+  }
+  const text = 'Wieczorne dopisanie jest już zrobione – przypomnienie nie przyjdzie.'
+  toast(text, 'info', 5000)
+  return text
 }
 
 /** The evening's report as it is now – of the evening's day (`eveningDayNow`, D142; the notifier, outside React). */

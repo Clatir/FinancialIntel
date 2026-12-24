@@ -16,6 +16,7 @@ import { AmountField, plnText, TimeField } from '../../components/fields'
 import { ShortcutField } from '../../components/ShortcutField'
 import { cx, Field, NumberField, Panel, Segmented, Toggle } from '../../components/ui'
 import { navigate, toast, UNDO_MIN_MS } from '../../store/ui'
+import { ImportRemindDays } from './ImportRemind'
 import { MachineOnly } from './MachineOnly'
 import { NOTIFY_GROUPS, NOTIFY_KEYS, notifyCount, notifyRestore, notifySetAll, type NotifyKey } from './notifyGroups'
 
@@ -531,6 +532,11 @@ export function NotifyTab() {
                     {key === 'evening' && eveningShift && quiet && (
                       <span className="text-[12px] text-warn" data-testid="notify-evening-quiet">
                         w ciszy nocnej ({quiet.from}–{quiet.to}) – przyjdzie o {eveningShift}
+                      </span>
+                    )}
+                    {key === 'importOverdue' && (
+                      <span className="flex flex-wrap items-center gap-2 text-muted">
+                        po <ImportRemindDays testId="notify-import-days" /> dniach bez importu (wspólne dla budżetu, także w „Do zrobienia”)
                       </span>
                     )}
                   </div>

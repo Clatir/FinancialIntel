@@ -158,6 +158,13 @@ test('powiadomienia na najbliższe dni zaplanowane przy otwarciu; dotknięcie pr
   await openSettings(page)
   await page.getByTestId('phone-notify-evening').click()
   await expect.poll(() => page.evaluate(() => window.__FI_NOTICES__!.planned.some((n) => n.key.startsWith('evening:')))).toBe(false)
+  // Sunday's summary has its switch here too, and the budget's days of the import's reminder – sent to the folder (D167).
+  const week = page.getByTestId('phone-notify-week')
+  await expect(week).toHaveAttribute('aria-checked', 'true')
+  await week.click()
+  await expect(week).toHaveAttribute('aria-checked', 'false')
+  await page.getByTestId('phone-import-days').getByRole('radio', { name: '14', exact: true }).click()
+  await expect.poll(() => (JSON.parse(srv.drive.read(`${FOLDER}/fi.json`)!) as { settings: { import: { remindDays: number } } }).settings.import.remindDays, { timeout: 20_000 }).toBe(14)
   // A radar day's notice tapped: the Radar (its preview), also from the phone's settings; a screen the phone has not –
   // Mostek.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fi:notice-tap', { detail: 'radar' })))

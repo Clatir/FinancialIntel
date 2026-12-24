@@ -33,13 +33,15 @@ export interface NotifyPrefs {
   asteroid: boolean
   /** A fixed fee (a container) 3 days after its due without a payment (F1). */
   cargo: boolean
-  /** No import from mBank for 3 days. */
+  /** No import from mBank for the budget's number of days (`settings.import.remindDays`). */
   importOverdue: boolean
-  /** Confirm the balances on Sunday. */
+  /** Sunday from 18:00 (1.29.0, P4): the week's costs and the balances to check – in place of `balances` and `watch`. */
+  week: boolean
+  /** Before 1.29.0: confirm the balances on Sunday. Kept for an older version on this computer; only `week` is read. */
   balances: boolean
   /** The debriefing from the 1st of the month. */
   debriefing: boolean
-  /** The watch report on Sunday from 18:00 (E8). */
+  /** Before 1.29.0: the watch report on Sunday from 18:00 (E8). Kept as `balances`. */
   watch: boolean
   /** The year's review in January (1.15.9, AP-24 – spec „Rytuały”): once, for the year just closed. */
   yearReview: boolean
@@ -170,7 +172,7 @@ export const DEFAULT_MACHINE_PREFS: MachinePrefs = {
   highContrast: false,
   theme: 'system',
   bankFiles: true,
-  notify: { briefing: true, briefingTime: null, evening: true, eveningTime: '21:00', low: true, overrun: true, asteroid: true, cargo: true, importOverdue: true, balances: true, debriefing: true, watch: true, yearReview: true, ictj: true, loans: true, pit38: true, house: true, plans: true, accounts: true, cargoWatch: true, anomalies: true, returns: true },
+  notify: { briefing: true, briefingTime: null, evening: true, eveningTime: '21:00', low: true, overrun: true, asteroid: true, cargo: true, importOverdue: true, week: true, balances: true, debriefing: true, watch: true, yearReview: true, ictj: true, loans: true, pit38: true, house: true, plans: true, accounts: true, cargoWatch: true, anomalies: true, returns: true },
   // Sounds on and quiet (D70).
   sounds: { enabled: true, volume: 0.3, events: { entry: true, docking: true, alarm: true, promotion: true, plus: true } }
 }
@@ -208,6 +210,8 @@ export function machinePrefsFrom(raw: unknown): MachinePrefs {
       asteroid: bool(n.asteroid, d.notify.asteroid),
       cargo: bool(n.cargo, d.notify.cargo),
       importOverdue: bool(n.importOverdue, d.notify.importOverdue),
+      // One switch of the two former ones: on when either was (D167, P4).
+      week: bool(n.week, bool(n.balances, d.notify.balances) || bool(n.watch, d.notify.watch)),
       balances: bool(n.balances, d.notify.balances),
       debriefing: bool(n.debriefing, d.notify.debriefing),
       ictj: bool(n.ictj, d.notify.ictj),

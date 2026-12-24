@@ -8,7 +8,7 @@ import { DateTime } from 'luxon'
 import { addDays, inClockWindow, WARSAW } from './calc/dates'
 import type { RadarItem } from './calc/radar'
 import type { NotifyPrefs } from './machine'
-import { eveningAt, eveningDay, eveningText, lateEvening, type EveningState } from './notify'
+import { EVENING_AHEAD_TEXT, eveningAt, eveningDay, lateEvening, type EveningState } from './notify'
 
 export interface PlannedNotice {
   key: string
@@ -112,7 +112,7 @@ export function plannedNotices(o: PlanInput): PlannedNotice[] {
     const late = lateEvening(at)
     const now = eveningDay(o.today, o.time, at)
     for (let d = now; (late ? addDays(d, 1) : d) <= last; d = addDays(d, 1))
-      if (!(d === now && o.evening?.done)) add({ key: `evening:${d}`, date: late ? addDays(d, 1) : d, time: at, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(null) })
+      if (!(d === now && o.evening?.done)) add({ key: `evening:${d}`, date: late ? addDays(d, 1) : d, time: at, tag: 'evening', title: 'Wieczorne dopisanie', body: EVENING_AHEAD_TEXT })
   }
   const morning = morningAt(quiet, RADAR_FROM)
   for (const it of o.items) {

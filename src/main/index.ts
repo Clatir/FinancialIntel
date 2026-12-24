@@ -189,7 +189,7 @@ function appTray(): AppTray {
       mainWindow?.webContents.send('fi:notificationClick', 'today')
     },
     // Answered without showing the window (F13).
-    evening: (answer) => mainWindow?.webContents.send('fi:notificationClick', `evening:${answer}`),
+    snooze: () => mainWindow?.webContents.send('fi:notificationClick', 'evening:snooze'),
     quit: quitApp,
     updateReady: () => !!updater?.isReady,
     restartForUpdate: () => {

@@ -403,6 +403,7 @@ const LABELS: Record<string, string> = {
   'settings.import.notDuplicates': 'Pary „to nie duplikat”',
   'settings.import.lastImport': 'Ostatni import',
   'settings.import.coveredTo': 'Zasięg plików z banku',
+  'settings.import.remindDays': 'Przypomnienie o imporcie – po ilu dniach',
   'settings.import.accountNumbers': 'Numery rachunków',
   'settings.import.log': 'Dziennik importów',
   'settings.seeded': 'Ustawienia startowe',

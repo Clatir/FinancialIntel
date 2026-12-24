@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computeFleet } from '@shared/calc/fleet'
 import { createDefaultSettings } from '@shared/defaults'
 import { DEFAULT_MACHINE_PREFS, machinePrefsFrom, patchMachinePrefs, shortcutLabel } from '@shared/machine'
-import { dueNotices, eveningState, eveningText } from '@shared/notify'
+import { dueNotices, EVENING_TEXT, eveningState } from '@shared/notify'
 import { quickTemplates } from '@shared/calc/quick'
 import { balanceSchema, defaultCategoryId, MBANK_ACCOUNT_ID, monthPlanSchema, SCHEMA_VERSION, transactionSchema, type Settings } from '@shared/schema'
 
@@ -49,11 +49,12 @@ describe('powiadomienia (spec, D70)', () => {
     expect(dueNotices(input(f, '21:05', { prefs: { ...DEFAULT_MACHINE_PREFS.notify, evening: false } }))).toEqual([])
   })
 
-  it('raport wachty w niedzielę od 18:00, raz w tygodniu (E8)', () => {
+  it('podsumowanie tygodnia w niedzielę od 18:00, raz w tygodniu (E8; 1.29.0 – jedno z saldami, D167)', () => {
     const f = fleetAt('2026-10-18T08:00:00.000Z')
-    expect(dueNotices(input(f, '17:59')).map((n) => n.tag)).not.toContain('reports')
-    expect(dueNotices(input(f, '18:30')).filter((n) => n.tag === 'reports').map((n) => [n.key, n.title])).toEqual([['watch:2026-10-18', 'Raport tygodnia']])
-    expect(dueNotices(input(f, '18:30', { prefs: { ...DEFAULT_MACHINE_PREFS.notify, watch: false } })).map((n) => n.tag)).not.toContain('reports')
+    const week = () => ({ costs: zl(120), categories: [{ id: FOOD, cost: zl(120) }] })
+    expect(dueNotices(input(f, '17:59', { week })).map((n) => n.tag)).not.toContain('reports')
+    expect(dueNotices(input(f, '18:30', { week })).filter((n) => n.tag === 'reports').map((n) => [n.key, n.title])).toEqual([['watch:2026-10-18', 'Podsumowanie tygodnia']])
+    expect(dueNotices(input(f, '18:30', { week, prefs: { ...DEFAULT_MACHINE_PREFS.notify, week: false } })).map((n) => n.tag)).not.toContain('reports')
   })
 
   it('przekroczenie (dźwięk alarmu) i koperta ponad 80%, raz na miesiąc i kategorię', () => {
@@ -65,16 +66,17 @@ describe('powiadomienia (spec, D70)', () => {
     ])
   })
 
-  it('niedziela – salda, gdy nie potwierdzone w tym tygodniu; debriefing od 1. do 7. dnia; zaległy import', () => {
-    // 18.10.2026 is a Sunday: confirmed last Sunday – asked; confirmed on Saturday – not.
+  it('niedziela – salda w podsumowaniu tygodnia, gdy nie potwierdzone w tym tygodniu; debriefing od 1. do 7. dnia; zaległy import', () => {
+    // 18.10.2026 is a Sunday: confirmed last Sunday – asked (from 18:00, never in the morning); confirmed on Saturday – not.
     const sunday = fleetAt('2026-10-18T09:00:00.000Z')
-    expect(dueNotices(input(sunday, '10:00', { lastConfirmation: '2026-10-11' })).map((n) => n.tag)).toEqual(['balances'])
-    expect(dueNotices(input(sunday, '10:00', { lastConfirmation: '2026-10-17' }))).toEqual([])
-    // 1.11.2026 (a Sunday too): the import of 20.10 overdue, the balances, the debriefing of October.
+    const week = () => ({ costs: 0, categories: [] })
+    expect(dueNotices(input(sunday, '10:00', { week, lastConfirmation: '2026-10-11' }))).toEqual([])
+    expect(dueNotices(input(sunday, '18:00', { week, lastConfirmation: '2026-10-11' })).map((n) => n.tag)).toEqual(['balances'])
+    expect(dueNotices(input(sunday, '18:00', { week, lastConfirmation: '2026-10-17' })).map((n) => n.tag)).toEqual(['reports'])
+    // 1.11.2026 (a Sunday too): the import of 20.10 overdue, the debriefing of October.
     const first = fleetAt('2026-11-01T09:00:00.000Z')
     expect(dueNotices(input(first, '10:00', { imports: [{ name: 'mBank', last: '2026-10-20T08:00:00.000Z' }], lastConfirmation: '2026-10-25' })).map((n) => n.key)).toEqual([
-      'import:mBank:2026-11-01',
-      'balances:2026-11-01',
+      'import:mBank:since:2026-10-20',
       'debriefing:2026-11'
     ])
     // The computer off on the 1st: the debriefing at the first look until the 7th, then not.
@@ -105,28 +107,23 @@ describe('ustawienia komputera (config.json)', () => {
 
 describe('wieczorny raport wachty (1.6.0, F13)', () => {
   const typed = (date: string, time: string | null, createdAt: string, v = -zl(12)) => transactionSchema.parse({ ...base(), date, time, createdAt, accountId: MBANK_ACCOUNT_ID, amount: v })
-  it('ile dziś wpisano z godziną; dzień zamknięty – potwierdzony albo wydatek dopisany od 18:00', () => {
+  it('dzień zamknięty – każdy wydatek z tego dnia, o dowolnej porze, albo potwierdzony w dawnej wersji (1.29.0, D167)', () => {
     const today = '2026-10-14'
-    const morning = typed(today, '08:10', '2026-10-14T06:15:00.000Z')
-    expect(eveningState([morning], today, {})).toEqual({ written: 1, done: false, snooze: null })
+    expect(eveningState([], today, {})).toEqual({ done: false, snooze: null })
+    expect(eveningState([typed(today, '08:10', '2026-10-14T06:15:00.000Z')], today, {})).toEqual({ done: true, snooze: null })
     // Written at 19:30 Warsaw time without an hour (a purchase of the day written in the evening).
-    expect(eveningState([morning, typed(today, null, '2026-10-14T17:30:00.000Z')], today, {}).done).toBe(true)
+    expect(eveningState([typed(today, null, '2026-10-14T17:30:00.000Z')], today, {}).done).toBe(true)
     expect(eveningState([typed(today, '18:40', '2026-10-14T06:00:00.000Z')], today, {}).done).toBe(true)
-    expect(eveningState([], today, { [today]: '2026-10-14T19:00:00.000Z' })).toMatchObject({ written: 0, done: true })
-    expect(eveningText(0)).toContain('Dziś nic jeszcze nie dopisano')
-    expect(eveningText(1)).toContain('1 operację')
-    expect(eveningText(3)).toContain('3 operacje')
-    expect(eveningText(12)).toContain('12 operacji')
-    expect(eveningText(22)).toContain('22 operacje')
+    expect(eveningState([], today, { [today]: '2026-10-14T19:00:00.000Z' }).done).toBe(true)
   })
 
-  it('powiadomienie: tekst z liczbą, nie po zamknięciu dnia, odłożone – znowu od swojej godziny, pod nowym kluczem', () => {
+  it('powiadomienie: nie po zamknięciu dnia, odłożone – znowu od swojej godziny, pod nowym kluczem', () => {
     const f = fleetAt('2026-10-14T08:00:00.000Z')
     const at = (time: string, evening: Parameters<typeof dueNotices>[0]['evening']) => dueNotices(input(f, time, { evening })).filter((n) => n.tag === 'evening')
-    expect(at('21:05', { written: 2, done: false, snooze: null }).map((n) => [n.key, n.body])).toEqual([['evening:2026-10-14', eveningText(2)]])
-    expect(at('21:05', { written: 2, done: true, snooze: null })).toEqual([])
-    expect(at('21:20', { written: 0, done: false, snooze: { until: '21:35', n: 1 } })).toEqual([])
-    expect(at('21:35', { written: 0, done: false, snooze: { until: '21:35', n: 1 } }).map((n) => n.key)).toEqual(['evening:2026-10-14:1'])
+    expect(at('21:05', { done: false, snooze: null }).map((n) => [n.key, n.body])).toEqual([['evening:2026-10-14', EVENING_TEXT]])
+    expect(at('21:05', { done: true, snooze: null })).toEqual([])
+    expect(at('21:20', { done: false, snooze: { until: '21:35', n: 1 } })).toEqual([])
+    expect(at('21:35', { done: false, snooze: { until: '21:35', n: 1 } }).map((n) => n.key)).toEqual(['evening:2026-10-14:1'])
   })
 })
 

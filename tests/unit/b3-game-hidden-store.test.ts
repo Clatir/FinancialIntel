@@ -56,6 +56,7 @@ const { SETTINGS_TABS } = await import('../../src/renderer/features/settings/set
 const { SETTINGS_ITEMS } = await import('../../src/renderer/features/palette/settingsItems')
 const { LayersTab, NotifyTab } = await import('../../src/renderer/features/settings/MachineTabs')
 const evening = await import('../../src/renderer/features/evening/state')
+const { openTag } = await import('../../src/renderer/store/notifier')
 
 const zl = (v: number) => Math.round(v * 100)
 const AT = '2026-01-01T00:00:00.000Z'
@@ -151,23 +152,32 @@ describe('B3 (T730, T731): Ustawienia → Rezerwy i limity, rozkazy jako „Limi
   })
 })
 
-describe('AP-30 (z game-n3-store, B3): „Dziś bez wydatków” przy wydatku z dziś ostrzega – bez misji i dziennika wachty', () => {
+describe('1.29.0 (D167, P4): dokąd prowadzi podsumowanie tygodnia na komputerze', () => {
+  it('salda do sprawdzenia – Pulpit z ich wierszami (nie Ustawienia → Konta); bez nich – „Raport tygodnia” w Raportach', () => {
+    open()
+    ui.navigate({ page: 'settings', tab: 'accounts' })
+    openTag('balances')
+    expect(ui.useUi.getState().route).toEqual({ page: 'bridge' })
+    openTag('reports')
+    expect(ui.useUi.getState().route.page).toBe('reports')
+  })
+})
+
+describe('1.29.0 (D167, P2): „Przypomnij za 30 min” z zasobnika mówi prawdę, a wieczór nie zapisuje nic w folderze', () => {
   const lastToast = () => ui.useUi.getState().toasts.at(-1)
-  const TODAY = '2026-11-04'
   const withSpend = (date: string) => open([transactionSchema.parse({ ...base(), date, accountId: MBANK_ACCOUNT_ID, amount: -zl(12), counterparty: 'Mokka' })])
 
-  it('wydatek z dziś: zapisane (wieczorne dopisanie zamknięte), ale toast mówi, że to nie jest dzień bez wydatków', () => {
-    withSpend(TODAY)
-    expect(evening.confirmNoSpend()).toBe(true)
-    expect(data.useData.getState().fi!.settings.game.noSpend[TODAY]).toBeTruthy()
-    expect(lastToast()).toMatchObject({ kind: 'info', text: 'Wieczorne dopisanie zamknięte, ale dziś jest już wydatek 12,00 zł – to nie jest dzień bez wydatków.' })
-    expect(evening.noSpendWarning()).toBe(lastToast()!.text)
+  it('wydatek z dziś: przypomnienie nie przyjdzie – nic nie jest odkładane', () => {
+    withSpend('2026-11-04')
+    expect(evening.snoozeFromTray()).toBe('Wieczorne dopisanie jest już zrobione – przypomnienie nie przyjdzie.')
+    expect(lastToast()!.text).toBe('Wieczorne dopisanie jest już zrobione – przypomnienie nie przyjdzie.')
+    expect(evening.eveningNow()).toEqual({ done: true, snooze: null })
   })
 
-  it('bez wydatku z dziś (wczorajszy się nie liczy): zapisane, bez wzmianki o grze', () => {
+  it('bez wydatku z dziś (wczorajszy się nie liczy): odłożone; dni bez wydatków w danych nietknięte', () => {
     withSpend('2026-11-03')
-    expect(evening.confirmNoSpend()).toBe(true)
-    expect(lastToast()).toMatchObject({ kind: 'success', text: 'Dziś bez wydatków – zapisane.' })
-    expect(evening.noSpendWarning()).toBeNull()
+    expect(evening.snoozeFromTray()).toBe('Przypomnę za 30 minut.')
+    expect(evening.eveningNow()).toMatchObject({ done: false, snooze: { n: 1 } })
+    expect(data.useData.getState().fi!.settings.game.noSpend).toEqual({})
   })
 })

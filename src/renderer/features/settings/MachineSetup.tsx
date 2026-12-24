@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { shortcutLabel, type NotifyPrefs } from '@shared/machine'
+import { shortcutLabel } from '@shared/machine'
 import { useIctj } from '../../store/ictj'
 import { useMachine } from '../../store/machine'
 import { autostartOf, refreshTrayPrefs, setTrayPrefs, useTray } from '../../store/tray'
@@ -9,6 +9,7 @@ import { navigate, toast, type SettingsTab } from '../../store/ui'
 import { errorMessage } from '../../lib/api'
 import { Modal } from '../../components/Modal'
 import { Badge } from '../../components/ui'
+import { notifyCount } from './notifyGroups'
 
 /**
  * „Ustaw na tym komputerze” (AP-28, US.1, SW sp. 8): a budget opened on a new computer brings fi.json, never this
@@ -49,8 +50,6 @@ export function dismissMachineSetup(): void {
   useMachineSetup.setState({ pending: false, open: false })
 }
 
-const NOTIFY_KEYS = (n: NotifyPrefs) => Object.entries(n).filter(([, v]) => typeof v === 'boolean') as Array<[string, boolean]>
-
 function Row({ label, state, ok, children, testId }: { label: string; state: string; ok: boolean; children: ReactNode; testId: string }) {
   return (
     <div className="grid grid-cols-[200px_minmax(0,1fr)_auto] items-center gap-2 border-b border-line/60 py-1.5 text-[12px] last:border-b-0" data-testid={testId} data-state={ok ? 'set' : 'todo'}>
@@ -87,8 +86,7 @@ export function MachineSetupDialog() {
     </button>
   )
   const autostart = tray ? autostartOf(tray) : null
-  const on = NOTIFY_KEYS(notify).filter(([, v]) => v).length
-  const all = NOTIFY_KEYS(notify).length
+  const { on, all } = notifyCount(notify)
   return (
     <Modal
       title="Ustaw na tym komputerze"
