@@ -41,7 +41,7 @@ import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
 import { PhoneInbox, PhoneInboxWatcher } from './PhoneInbox'
 import { PhoneDuplicates } from './PhoneDuplicates'
-import { PhoneScreenshot } from './PhoneScreenshot'
+import { PhoneScreenshot, showEarlier } from './PhoneScreenshot'
 import { useImagePick } from './useImagePick'
 import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
@@ -330,6 +330,7 @@ function QuickSheet() {
     void api.quickClose()
     commitActiveField()
     usePhoneTab.setState({ tab: 'screenshot', focus: phase === 'review' ? 'earlier' : null })
+    if (phase === 'review') showEarlier()
   }
   // U-7 (T693): open, a dialog for a screen reader with the focus kept inside; closed, nothing of it (it stays mounted – T582).
   return (
@@ -354,6 +355,9 @@ function SheetTrap({ box }: { box: RefObject<HTMLDivElement | null> }) {
   useFocusTrap(box)
   return null
 }
+
+/** The list of an earlier image added or discarded: the note about it goes with it. */
+const earlierDone = () => usePhoneTab.setState({ focus: null })
 
 export function Shell() {
   const phase = useData((s) => s.phase)
@@ -401,7 +405,7 @@ export function Shell() {
     ) : tab === 'more' ? (
       <MoreScreen />
     ) : tab === 'screenshot' ? (
-      <PhoneScreenshot onOpen={goPage} earlier={focus === 'earlier'} />
+      <PhoneScreenshot onOpen={goPage} earlier={focus === 'earlier'} onEarlierDone={earlierDone} />
     ) : route.page === 'bridge' ? (
       <PhoneBridge />
     ) : route.page === 'operations' ? (

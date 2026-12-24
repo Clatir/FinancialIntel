@@ -14,7 +14,7 @@ paths:
 
 - Okno komputera (`?quick=1`) i arkusz telefonu to ten sam `QuickApp`; dane, zapis i „Cofnij” są tylko w oknie głównym
   (`store/quickHost.ts`): `quickAdd` → `QuickResult`, wszystko poza zapisem przez `quickAct` (`QuickAction`: `edit`, `undo`,
-  `keep`, `full`) z odpowiedzią `act`. Pasek, Ctrl+N, paleta i zasobnik wołają `newEntry` (nad ekranem szybki wpis,
+  `keep`, `full`, `snooze`) z odpowiedzią `act`. Pasek, Ctrl+N, paleta i zasobnik wołają `newEntry` (nad ekranem szybki wpis,
   w Operacjach edytor), nigdy wprost `newOperation`.
 - Cały stan formularza to `Form` – ustawia go tylko `put` (nowe pole stanu dopisz do `Form`, `kept` i `savedForm`).
   Działanie przycisku czyta formularz po `settle()` (pole oddaje wartość, `flushSync`; `false` – pole odmówiło) przez
@@ -30,3 +30,8 @@ paths:
   wciśniętym przycisku – inaczej „Zapisz” ucieka spod kursora.
 - Rzadsze pola („Więcej pól”, `fi.quick.more`) pokazują się też, gdy coś w nich jest (`used`). Telefon: 390 × 508 bez
   przewijania pilnuje `phone-quick-entry.spec.ts`.
+- **Otwarcie spoza aplikacji (T2, 1.29.0):** przypomnienie wieczorne (`eveningTag(dzień)`) i adres telefonu wołają
+  `quickOpenOutside` – przy zimnym starcie czeka na folder najwyżej 60 s, wygrywa ostatnie. Nigdy nic nie zapisuje; szkic
+  zostaje, a pole w trakcie pisania oddaje wartość, zanim przyjdą nowe dane.
+- Wpis z wieczoru (`quickOpenOn(dzień, true)` → `fromEvening`) ma pustą godzinę i „Przypomnij za 30 min” w pasku, dopóki
+  wieczór jest otwarty (`snoozable`). Odłożenie mówi godzinę w stopce, zamyka okno i przedłuża życie szkicu o 30 min.

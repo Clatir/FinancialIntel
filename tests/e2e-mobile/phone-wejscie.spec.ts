@@ -287,12 +287,14 @@ test.describe('375×667', () => {
     expect(await onTop(page.getByTestId('screen-discard'))).toBe(true)
     expect(await smallTargets(page, '[data-testid="phone-screenshot"]')).toEqual([])
 
-    // Another image asked for: the list not added yet is shown first, said why; the entry's draft is where it was.
+    // Another image asked for: the list not added yet is shown first, said why – in sight though the list was scrolled down; the
+    // entry's draft is where it was.
     await page.getByTestId('phone-nav-quick').click()
     await expect(sheet.getByTestId('quick-amount')).toHaveValue('15,00')
     await shot.click()
     await expect(sheet).not.toHaveAttribute('data-open', '1')
     await expect(page.getByTestId('phone-screenshot-earlier')).toHaveText('Ta lista z poprzedniego zrzutu nie jest jeszcze dodana. Dodaj ją albo odrzuć – potem wybierzesz nowy zrzut.')
+    await expect(page.getByTestId('phone-screenshot-earlier')).toBeInViewport({ ratio: 1 })
     await expect(list).toHaveCount(6)
     const before = transactions().length
     await add.click()
@@ -300,6 +302,11 @@ test.describe('375×667', () => {
     await expect.poll(() => transactions().length, { timeout: 20_000 }).toBe(before + 4)
     await page.getByTestId('phone-nav-quick').click()
     await expect(sheet.getByTestId('quick-amount')).toHaveValue('15,00')
+    await sheet.getByTestId('quick-close').click()
+    // The next image's list is not the earlier one.
+    await page.getByTestId('phone-screenshot-input').setInputFiles(IMAGE)
+    await expect(page.getByTestId('screen-review')).toBeVisible(READ)
+    await expect(page.getByTestId('phone-screenshot-earlier')).toHaveCount(0)
   })
 })
 

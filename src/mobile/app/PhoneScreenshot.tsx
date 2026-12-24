@@ -60,18 +60,29 @@ const FATE: Partial<Record<ScreenFate, string>> = {
   maybeMerged: 'Może już jest w budżecie – połączy się z Twoim wpisem ręcznym i uzupełni go danymi ze zrzutu'
 }
 
+/** The note of the earlier list in sight, wherever the list was scrolled to. */
+export function showEarlier(): void {
+  requestAnimationFrame(() => document.querySelector('[data-testid="phone-screenshot-earlier"]')?.scrollIntoView({ block: 'nearest' }))
+}
+
 /** Where the phone opens a screen of the budget (the shell's `goPage` – given, not imported: the shell imports this screen). */
 export type OpenPage = (page: 'inbox' | 'operations') => void
 
-/** `earlier` – „Ze zrzutu ekranu” of the quick entry met this list, not added yet (T3): said over it. */
-export function PhoneScreenshot({ onOpen, earlier = false }: { onOpen: OpenPage; earlier?: boolean }) {
+/**
+ * `earlier` – „Ze zrzutu ekranu” of the quick entry met this list, not added yet (T3): said over it, until the list is added or
+ * discarded (`onEarlierDone` – the next image's list is not „the earlier one”).
+ */
+export function PhoneScreenshot({ onOpen, earlier = false, onEarlierDone }: { onOpen: OpenPage; earlier?: boolean; onEarlierDone?: () => void }) {
   const phase = useScreen((s) => s.session.phase)
   const added = useScreen((s) => s.added)
+  useEffect(() => {
+    if (earlier && phase !== 'review') onEarlierDone?.()
+  }, [earlier, phase, onEarlierDone])
   return (
     <div className={cx('flex min-w-0 flex-col gap-3', phase !== 'review' && 'pb-4')} data-testid="phone-screenshot" data-phase={phase}>
       {added && <AddedNote added={added} onOpen={onOpen} />}
       {earlier && phase === 'review' && (
-        <p className="mx-4 rounded-lg border border-line bg-tint px-3 py-2 text-[14px] leading-snug text-fg" role="status" data-testid="phone-screenshot-earlier">
+        <p className="mx-4 scroll-mt-3 rounded-lg border border-line bg-tint px-3 py-2 text-[14px] leading-snug text-fg" role="status" data-testid="phone-screenshot-earlier">
           Ta lista z poprzedniego zrzutu nie jest jeszcze dodana. Dodaj ją albo odrzuć – potem wybierzesz nowy zrzut.
         </p>
       )}
@@ -373,7 +384,8 @@ const PhoneRow = memo(function PhoneRow({ row, problem, fate }: { row: ReviewRow
       </label>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <TextField className={cx('w-full min-w-0', dim)} value={row.name} onChange={(name) => editScreenRow(row.id, { name })} placeholder="Nazwa" aria-label="Nazwa" data-testid="screen-row-name" />
-        <div className="flex min-w-0 gap-2">
+        {/* Bigger text on a small phone: the amount under the day, never out of the card. */}
+        <div className="flex min-w-0 flex-wrap gap-2">
           <DateField allowEmpty className={cx('w-0 min-w-0 flex-1', dim)} value={row.date} onChange={(date) => editScreenRow(row.id, { date })} aria-label="Data" data-testid="screen-row-date" />
           <AmountField allowNegative allowEmpty className={cx('w-0 min-w-0 flex-1 text-right', dim)} value={row.amount} onChange={(amount) => editScreenRow(row.id, { amount })} aria-label="Kwota (wydatek z minusem)" data-testid="screen-row-amount" />
         </div>

@@ -1149,7 +1149,7 @@ export function QuickApp({ onScreenshot }: { onScreenshot?: () => void } = {}) {
           </button>
         )}
         {!compact && later && (
-          <button type="button" className="text-[13px] text-accent [-webkit-app-region:no-drag] hover:underline disabled:opacity-45" disabled={busy} onClick={snooze} data-testid="quick-snooze">
+          <button type="button" className="text-[13px] text-accent [-webkit-app-region:no-drag] enabled:hover:underline disabled:opacity-45" disabled={busy} onClick={snooze} data-testid="quick-snooze">
             Przypomnij za 30 min
           </button>
         )}

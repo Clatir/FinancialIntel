@@ -34,6 +34,9 @@ function Steps({ title, sub, children, testId }: { title: string; sub?: string; 
 
 const List = ({ children }: { children: ReactNode }) => <ol className="flex list-decimal flex-col gap-1.5 pl-5 marker:text-muted">{children}</ol>
 
+/** „Wi-Fi” never broken at its hyphen. */
+const Wifi = () => <span className="whitespace-nowrap">Wi-Fi</span>
+
 /** The name the steps give the shortcut. */
 const SHORTCUT = '„Szybki wpis”'
 
@@ -45,7 +48,7 @@ export function EntryGuide() {
     toast(ok ? 'Skopiowano adres.' : 'Nie udało się skopiować – przytrzymaj adres i wybierz „Kopiuj”.', ok ? 'success' : 'info', ok ? 3000 : 7000)
   }
   return (
-    <Panel title="Szybki wpis bez szukania aplikacji" testId="phone-entry-guide">
+    <Panel title="Skrót do wpisu" testId="phone-entry-guide">
       <p className="pb-1 text-[14px] leading-snug text-fg">
         Przycisk na ekranie blokady, przycisk czynności albo trzy stuknięcia w tył telefonu otwierają od razu szybki wpis. Najpierw raz dodaj skrót, potem wybierz, skąd ma się otwierać.
       </p>
@@ -96,14 +99,14 @@ export function EntryGuide() {
 
 export function SignatureGuide() {
   return (
-    <Panel title="Odnawianie podpisu (AltStore)" testId="phone-signature-guide">
+    <Panel title="Podpis AltStore" testId="phone-signature-guide">
       <p className="pb-1 text-[14px] leading-snug text-fg">
         Aplikacja z AltStore działa 7 dni od podpisania. Potem przestaje się otwierać, dopóki nie odnowisz podpisu – dane zostają. Odnawianie ustawiasz raz, w Skrótach.
       </p>
       <Steps title="Codzienne odnawianie w Skrótach" sub="iOS 17 i nowszy" testId="phone-signature-auto">
         <List>
           <li>Otwórz aplikację Skróty, kartę „Automatyzacja”, i dodaj nową automatyzację.</li>
-          <li>Wybierz porę dnia i „Codziennie” – godzinę, o której telefon zwykle jest w domu, w sieci Wi-Fi.</li>
+          <li>Wybierz porę dnia i „Codziennie” – godzinę, o której telefon zwykle jest w domu, w sieci <Wifi />.</li>
           <li>Wybierz uruchamianie bez pytania. W starszym iOS: wyłącz „Pytaj przed uruchomieniem”.</li>
           <li>Jako czynność dodaj „Refresh All Apps” aplikacji AltStore i dotknij „Gotowe”.</li>
         </List>
@@ -114,10 +117,10 @@ export function SignatureGuide() {
       </Steps>
       <Steps title="Czego potrzebuje odnowienie" sub="Wi-Fi i komputer albo jednorazowe przygotowanie" testId="phone-signature-needs">
         <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-muted">
-          <li>Z komputerem: włączony komputer z uruchomionym AltServerem, w tej samej sieci Wi-Fi co telefon.</li>
+          <li>Z komputerem: włączony komputer z uruchomionym AltServerem, w tej samej sieci <Wifi /> co telefon.</li>
           <li>
-            Bez komputera: AltStore 2.3 albo nowszy i iOS 17.4 albo nowszy. Raz, przy komputerze, przejdź w AltStore → Settings → „Set up Remote AltServer…” (parowanie i aplikacja LocalDevVPN). Potem do odnowienia wystarczy
-            Wi-Fi i włączone połączenie LocalDevVPN.
+            Bez komputera: AltStore 2.3 albo nowszy i iOS 17.4 albo nowszy. Raz, przy komputerze, przejdź w AltStore → Settings → „Set up Remote AltServer…” (parowanie i aplikacja LocalDevVPN). Potem do odnowienia
+            wystarczy <Wifi /> i włączone połączenie LocalDevVPN.
           </li>
         </ul>
         <p className="pt-2 text-[13px] leading-snug text-muted">Gdy o wybranej godzinie tych warunków nie ma, podpis się nie odnowi – następna próba dzień później.</p>
