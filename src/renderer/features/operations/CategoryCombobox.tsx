@@ -19,6 +19,9 @@ const SEP = ' · '
  * „Ostatnie” – the categories of the newest operations – above the whole tree; „bez kategorii” is its first choice.
  * Arrows move, Enter takes the highlighted one (nothing else – the window it stands in does not save by that Enter),
  * Esc closes the list (and only it), leaving the field takes nothing. `value` is also in `data-value` (empty = none).
+ * Enter with the list closed opens it – with `enterOpens` false (the quick entry) it is the window's: it saves, and the
+ * list opens with an arrow, typing or a click. `autoOpen` – a field put in the place of a button („Inna…”): the focus
+ * and its list at once, `onClose` when the list goes (chosen, Esc, the focus elsewhere).
  */
 export function CategoryCombobox({
   choices,
@@ -26,6 +29,10 @@ export function CategoryCombobox({
   value,
   onChange,
   emptyLabel = '— bez kategorii —',
+  placeholder = emptyLabel,
+  enterOpens = true,
+  autoOpen = false,
+  onClose,
   className,
   ...rest
 }: {
@@ -36,6 +43,11 @@ export function CategoryCombobox({
   value: string | null
   onChange: (id: string | null) => void
   emptyLabel?: string
+  /** Shown while no category is chosen; none given – `emptyLabel`. */
+  placeholder?: string
+  enterOpens?: boolean
+  autoOpen?: boolean
+  onClose?: () => void
   className?: string
   'aria-label'?: string
   'data-testid'?: string
@@ -76,12 +88,19 @@ export function CategoryCombobox({
   const close = () => {
     setOpen(false)
     setQuery(null)
+    onClose?.()
   }
   const choose = (e: Entry) => {
     if ((e.id || null) !== (value || null)) onChange(e.id || null)
     close()
   }
 
+  useEffect(() => {
+    if (!autoOpen) return
+    input.current?.focus({ preventScroll: true })
+    openList()
+    // Only when it appears.
+  }, [])
   useEffect(() => {
     if (open) document.getElementById(at(active))?.scrollIntoView({ block: 'nearest' })
   })
@@ -100,7 +119,7 @@ export function CategoryCombobox({
         aria-label={rest['aria-label'] ?? 'Kategoria'}
         autoComplete="off"
         spellCheck={false}
-        placeholder={emptyLabel}
+        placeholder={placeholder}
         value={query ?? current}
         data-testid={testId}
         data-value={value ?? ''}
@@ -119,7 +138,7 @@ export function CategoryCombobox({
             e.preventDefault()
             if (!open) openList()
             else setActive((i) => Math.max(0, Math.min(entries.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
-          } else if (e.key === 'Enter' && !e.shiftKey) {
+          } else if (e.key === 'Enter' && !e.shiftKey && (open || enterOpens)) {
             // The Enter of a list is its own: it takes the highlighted choice (or opens the list) and saves nothing.
             e.preventDefault()
             e.stopPropagation()

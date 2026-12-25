@@ -169,7 +169,6 @@ describe('AP-2 (AF-1): meldunek – operacje, które już wróciły (przed 1.15.
       duplicates: 0,
       members: [],
       memberName: () => '',
-      confirmations: [],
       loot: { month: null, amount: 0 } as never,
       accountName: () => 'mBank',
       returned: [{ id: back.id, accountId: back.accountId, date: back.date, amount: back.amount, name: 'ZABKA Z1234', deletedAt: T2, cameWith: 'lista' }]
@@ -179,8 +178,10 @@ describe('AP-2 (AF-1): meldunek – operacje, które już wróciły (przed 1.15.
         kind: 'returned',
         key: `returned:${back.id}`,
         ref: back.id,
-        text: 'mBank: „ZABKA Z1234” z 25.10.2026, 31,95 zł – usunięta przez Ciebie 27.10.2026, wróciła z importem listy operacji i znowu liczy się w saldzie.',
-        action: 'Usuń'
+        name: 'Wróciła po usunięciu: ZABKA Z1234',
+        amount: zl(31.95),
+        detail: 'mBank, 25.10, znowu liczy się w saldzie',
+        text: 'mBank: „ZABKA Z1234” z 25.10.2026, 31,95 zł – usunięta przez Ciebie 27.10.2026, wróciła z importem listy operacji i znowu liczy się w saldzie.'
       }
     ])
   })

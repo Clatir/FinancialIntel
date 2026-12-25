@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory } from './forms'
+import { moreFields, openBulkMore, pickCategory } from './forms'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -111,6 +111,7 @@ test('Domownicy (D80): osoba w ustawieniach, wydatek „finansuje”, wpłata z 
 
     // Rossmann was mine: ticked and set as Tata's – his money pays it.
     await page.locator('[data-testid="operation-row"]', { hasText: 'Rossmann' }).getByTestId('operation-tick').check()
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-financer').selectOption({ label: 'kupione dla: Tata (odda)' })
     await page.getByTestId('operations-bulk-finance').click()
     await expect.poll(async () => (await operations(dir)).filter((t) => t.counterparty === 'Rossmann').map((t) => [t.refundable, t.memberId])).toEqual([[true, TATA]])
@@ -118,16 +119,16 @@ test('Domownicy (D80): osoba w ustawieniach, wydatek „finansuje”, wpłata z 
 
     // The quick entry: a purchase for Mama – not today's energy, the shields lend it.
     const quick = await quickWindow(app, page)
-    await quick.getByRole('radio', { name: 'Za domownika' }).click()
+    await quick.getByRole('radio', { name: 'Za: Mama' }).click()
     await quick.getByTestId('quick-amount').fill('40')
     await quick.getByTestId('quick-amount').press('Tab')
     await quick.getByTestId('quick-counterparty').fill('Apteka')
     // Midday: not the quiet hours, whenever the test runs.
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
-    await quick.getByTestId('quick-financer').selectOption({ label: 'Mama' })
     await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Kupione dla: Mama (40,00 zł) – nie obciąża budżetu; pożycza bufor 40,00 zł, ma oddać.')
-    await expect(quick.getByTestId('quick-preview-energy')).toHaveCount(0)
+    await expect(quick.getByTestId('quick-today')).toContainText('bez zmian')
     await quick.getByTestId('quick-save').click()
     await expect.poll(async () => (await operations(dir)).filter((t) => t.amount === -zl(40)).map((t) => [t.date, t.refundable, t.memberId])).toEqual([[today, true, MAMA]])
 

@@ -6,7 +6,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { closeDetails, ROW_DATE } from './forms'
+import { closeDetails, openBulkMore, ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const WALLET = '01KDEFACC00000000000000002'
@@ -62,7 +62,7 @@ test('przelew jedną operacją (F10), zmiana zaznaczonych z podglądem (F11), os
     // F10: the two sides of the old transfer reported – the pairs listed first, „Połącz zaznaczone” makes the chosen one
     // operation, the balances stay; a pair no side names an account of is marked to check – left as it is.
     await page.keyboard.press('Control+Shift+M')
-    const pair = page.getByTestId('inbox-item').filter({ hasText: 'jako dwie osobne operacje' })
+    const pair = page.getByTestId('inbox-item').filter({ hasText: 'jako dwie operacje' })
     await expect(pair).toContainText('2 przelewy')
     await pair.getByTestId('inbox-open').click()
     const dialog = page.getByTestId('inbox-pairs')
@@ -118,6 +118,7 @@ test('przelew jedną operacją (F10), zmiana zaznaczonych z podglądem (F11), os
     await page.getByTestId('operations-period-menu').click()
     await page.getByTestId('operations-period-all').click()
     for (const name of ['Kawiarnia Alfa', 'Kawiarnia Beta']) await page.getByTestId('operation-row').filter({ hasText: name }).getByTestId('operation-tick').check()
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-change').selectOption('shift')
     await page.getByTestId('operations-bulk-days').fill('-1')
     await page.getByTestId('operations-bulk-preview').click()

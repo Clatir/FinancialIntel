@@ -5,9 +5,9 @@
  * execution of the envelopes, a month against its averages, the spending over time with the fixed costs (F20), the brands,
  * when one spends the most, the expeditions (F17), the personal inflation (F36); „Prognozy” – the range forecast, the
  * course and the simulator, the forecast for years (AP-44); „Plan czy impuls” – the plans against the impulses. The last
- * tab is kept on this computer.
+ * tab and period are kept on this device.
  */
-import { useContext, useState } from 'react'
+import { useContext } from 'react'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { CompactContext, Empty, Segmented, cx } from '../../components/ui'
@@ -15,7 +15,7 @@ import { ForecastsTab } from './ForecastsTab'
 import { LogTab } from './LogTab'
 import { SpendingTab } from './SpendingTab'
 import { StructureTab } from './StructureTab'
-import { INTEL_TABS, PERIODS, readIntelTab, storeIntelTab, tabReadsPeriod, type IntelTab, type Period } from './tabs'
+import { INTEL_TABS, PERIODS, setIntelPeriod, setIntelTab, tabReadsPeriod, useIntelUi, type IntelTab } from './tabs'
 
 /** What the 3 / 6 / 12 months switch reads on the tab – said beside it. */
 const PERIOD_NOTE: Partial<Record<IntelTab, string>> = {
@@ -26,14 +26,10 @@ const PERIOD_NOTE: Partial<Record<IntelTab, string>> = {
 export function IntelPage() {
   const fleet = useFleet()
   const settings = useData((s) => s.fi?.settings ?? null)
-  const [tab, setTabState] = useState<IntelTab>(readIntelTab)
-  const [period, setPeriod] = useState<Period>('6')
+  const tab = useIntelUi((s) => s.tab)
+  const period = useIntelUi((s) => s.period)
   // The phone: the tabs and the period over the full width, the whole screen scrolling as one.
   const compact = useContext(CompactContext)
-  const setTab = (t: IntelTab) => {
-    setTabState(t)
-    storeIntelTab(t)
-  }
   if (!fleet || !settings) return <Empty>Wczytywanie…</Empty>
   const tabs = (
     <div role="tablist" aria-label="Zakładki Analiz" className={cx('flex items-center gap-1 rounded-lg border border-line bg-selected p-0.5', compact && 'w-full')} data-testid="intel-tabs">
@@ -46,7 +42,7 @@ export function IntelPage() {
           aria-selected={tab === t.id}
           aria-controls="intel-tabpanel"
           title={compact ? undefined : t.title}
-          onClick={() => setTab(t.id)}
+          onClick={() => setIntelTab(t.id)}
           className={cx(
             'h-7 rounded-md border text-[13px] transition-colors duration-150',
             compact ? 'min-w-0 flex-1 px-1' : 'px-3',
@@ -66,7 +62,7 @@ export function IntelPage() {
       </span>
       <span className="flex items-center gap-2">
         <span className="text-[12px] text-muted">Okres</span>
-        <Segmented value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ ...p }))} aria-label="Okres analiz" data-testid="intel-period" className={compact ? 'w-full' : undefined} />
+        <Segmented value={period} onChange={setIntelPeriod} options={PERIODS.map((p) => ({ ...p }))} aria-label="Okres analiz" data-testid="intel-period" className={compact ? 'w-full' : undefined} />
       </span>
     </>
   )

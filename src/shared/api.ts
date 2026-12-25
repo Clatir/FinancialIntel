@@ -54,6 +54,14 @@ export interface ConflictEntry {
   copy: ConflictSide
 }
 
+/** A conflict copy with its original's exact content that went to the bin by itself (T1030): of which record, when, on which computer. */
+export interface SameCopy {
+  kind: FileKind
+  id: string
+  at: string
+  by: string
+}
+
 export interface FolderStatus {
   dataDir: string
   available: boolean
@@ -123,6 +131,12 @@ export interface HistoryEntry {
   updatedBy: string | null
 }
 
+/** `historyRecentDeleted`: the newest deleted records with their last version, and the number of all. */
+export interface RecentDeleted {
+  items: Array<HistoryEntry & { kind: Collection; id: string; record: unknown }>
+  total: number
+}
+
 export type HistoryKind = FileKind
 
 export interface BackupInfo {
@@ -179,6 +193,10 @@ export interface MachineConfig {
     /** GitHub token (only needed when the repository is private): encrypted with the system's protection when available. */
     token: string | null
     tokenEncrypted: boolean
+    /** The version a start with Windows already tried to install by itself (T1027): once a version, whatever came of it. */
+    quietTried: string | null
+    /** Such an install is under way: the new version, started by the installer (`--updated`), comes back hidden in the tray. */
+    quietReturn: boolean
   }
   tray: TrayPrefs
   /** The shortcut, notifications, sounds and the hiding of amounts of this computer (`shared/machine.ts`). */
@@ -187,6 +205,8 @@ export interface MachineConfig {
   ictj: { dir: string | null; exe: string | null }
   /** The folder a file of the import was last chosen from (F14): watched for new files of mBank besides Pobrane. */
   importDir: string | null
+  /** The folder the exports go to without a dialog (O4): the last one chosen in „Zapisz jako…”. */
+  exportDir?: string | null
 }
 
 /** A CSV of mBank found in the downloads (1.9.0, F14): announced once, imported with one click. */
@@ -361,6 +381,8 @@ export interface FiApi {
   historyRead(kind: HistoryKind, id: string, file: string): Promise<unknown>
   /** Deleted records of a collection that can be brought back. */
   historyDeleted(collection: Collection): Promise<Array<HistoryEntry & { id: string; record: unknown }>>
+  /** The newest deleted records of all collections (at most `limit`), with how many there are in all (O4). */
+  historyRecentDeleted(limit: number): Promise<RecentDeleted>
   /** Make a kept version the current one (the current version goes to the history first); restored settings are returned. */
   historyRestore(kind: HistoryKind, id: string, file: string): Promise<SettingsFile | null>
   /** Keep a version that is about to be dropped without being written (e.g. local edits discarded in a merge). */
@@ -383,6 +405,11 @@ export interface FiApi {
    * version to the history as a removal (restorable in „Usunięte wpisy”), the file to the bin. `seen` – as `resolveConflict`.
    */
   discardConflictCopy(conflictId: string, seen?: { canonical: number; copy: number }): Promise<void>
+  /**
+   * The copies holding exactly what their originals hold let go by themselves (O2, T1030): the version to the history, the
+   * file to the bin. Main looks at both files again; a real difference stays a conflict.
+   */
+  discardSameCopies(): Promise<SameCopy[]>
   trashProblemFile(relPath: string): Promise<void>
   showInFolder(relPath: string | null): Promise<void>
   /**
@@ -412,11 +439,16 @@ export interface FiApi {
   unlockReadOnlyFiles(): Promise<number>
   /** ZIP of the whole data folder (without backups). */
   exportZip(): Promise<string | null>
-  /** A text file (CSV) saved where the user says; its path, or null when cancelled (E8). */
-  saveTextFile(defaultName: string, content: string, filter: { name: string; extensions: string[] }): Promise<string | null>
-  saveXlsx(defaultName: string, sheets: XlsxSheet[]): Promise<string | null>
+  /**
+   * A text file (CSV) saved in the folder of exports remembered on this computer – never over a file there; the system's
+   * dialog when there is none yet, it does not take the file, or `as` („Zapisz jako…”). Its path; null – cancelled (E8, O4).
+   */
+  saveTextFile(defaultName: string, content: string, filter: { name: string; extensions: string[] }, as?: boolean): Promise<string | null>
+  saveXlsx(defaultName: string, sheets: XlsxSheet[], as?: boolean): Promise<string | null>
   /** A report's self-contained HTML printed to an A4 PDF. */
-  savePdf(defaultName: string, html: string): Promise<string | null>
+  savePdf(defaultName: string, html: string, as?: boolean): Promise<string | null>
+  /** An export saved since the start opened in its program; any other path is refused. */
+  openSaved(path: string): Promise<void>
   /**
    * `failure` – the last daily backup that did not come (B123), null when the last one did; its `file` – a data file that
    * could not be read failed it (OneDrive had not brought it), not the folder of backups.
@@ -510,6 +542,8 @@ export interface FiApi {
   /** Main window: an operation typed in the quick window to add – answer with `quickResult`. */
   onQuickAdd(cb: (draft: unknown) => void): () => void
   quickResult(result: QuickResult): Promise<void>
+  /** Main window: the quick window asks for something else than a save (`QuickAction`) – answered with `quickResult` (`act`). */
+  onQuickAct(cb: (action: QuickAction) => void): () => void
   /** Quick window: its data, adding an operation (the main window saves it), closing. */
   onQuickData(cb: (data: QuickData | null) => void): () => void
   /** Quick window: the data changed in the main window while open (B125) – the draft stays. */
@@ -518,6 +552,9 @@ export interface FiApi {
   /** Quick window: its renderer is ready – the data again (the first answer may have come before it listened). */
   quickRefresh(): Promise<void>
   onQuickResult(cb: (result: QuickResult) => void): () => void
+  quickAct(action: QuickAction): Promise<void>
+  /** Quick window: the height its content takes (CSS px, at 100 %) – the window follows it; the phone's sheet has its own. */
+  quickFit(height: number): Promise<void>
   quickClose(): Promise<void>
   /** The tray's tooltip: today's energy (null = only the app's name). */
   setTrayStatus(text: string | null): Promise<void>
@@ -578,16 +615,25 @@ export interface QuickData {
    */
   lastByBrand: Record<string, string>
   counterparties: string[]
+  /**
+   * The shops (D167, `shopFacts`) by the key of a name typed: the account paid with last there (D1), what is usual there
+   * today (P3 – a shop not in it is not known yet: a purchase from the threshold is asked about).
+   */
+  shopAccounts?: Record<string, string>
+  usual?: Record<string, number>
   /** The categories of the newest expenses, the newest first (Z7: the category field's „Ostatnie” section). */
   recentCategories?: string[]
+  /** The categories used most often in the last 60 days (W2: offered to a new shop). */
+  frequentCategories?: string[]
   rules: ImportRule[]
   aliases: BrandAliases
   /**
    * The household (D80): the active members, what each owes now (their money repays it first) and their advance (a
    * purchase they finance takes it first); `inflow` – what their money beyond their debt is by default; `via` – whom
-   * their money comes through (D81: „w tym za …” at that member's money).
+   * their money comes through (D81: „w tym za …” at that member's money); `back` – the whole debt when it is a simple one
+   * (`cashDebtOf`): „Tata oddaje 480,00 zł” in one tap (null – no button).
    */
-  members: Array<{ id: string; name: string; owed: number; deposit: number; inflow: 'ask' | 'advance' | 'income'; via: string | null }>
+  members: Array<{ id: string; name: string; owed: number; deposit: number; inflow: 'ask' | 'advance' | 'income'; via: string | null; back?: number | null }>
   /** The Radar's open loans given (D100): an inflow – whoever sent it – may repay one, whole or a part; `open` – what is left. */
   loans?: Array<{ id: string; name: string; open: number }>
   hideAmounts: boolean
@@ -598,7 +644,7 @@ export interface QuickData {
   folder?: string | null
   /** „Powtórz ostatni” (F7): the last operation typed by hand (one line). */
   last?: QuickTemplate | null
-  /** The templates (F7): the latest counterparty + category pairs typed by hand, at most 5, newest first. */
+  /** The shops bought at most often in the last 60 days (D167 W2), at most 5, a chain once. */
   templates?: QuickTemplate[]
   /** The tags of the history (F17 – suggested) and the one used within the last days (offered with one click). */
   knownTags?: string[]
@@ -606,16 +652,50 @@ export interface QuickData {
   /** The currency of the latest operation with an amount in one (AP-48): „+ w walucie” starts with it. */
   lastCurrency?: string
   /**
-   * The day a fresh draft of this opening is for, without an hour (D142 – the evening report's „Dopisz” after midnight: the
-   * day that ended, as the „wczoraj” button of the window gives it); none – today and now.
+   * The day a fresh draft of this opening is for, without an hour (D142 – the evening's: after midnight the day that ended,
+   * as the „wczoraj” button of the window gives it); none – today and now.
    */
   draftDay?: string | null
+  /** Opened from the evening reminder or its bar's „Dopisz” (1.29.0, T2): „Przypomnij za 30 min” may stand at its top. */
+  fromEvening?: boolean
+  /** The day of the evening still open – no expense of it, its reminder on; null – nothing to put off. */
+  evening?: string | null
+  /** The entry saved here last, still as saved (P5): „Ostatnio: Lidl 86,40 zł” with „Popraw” and „Cofnij”; none – null. */
+  lastEntry?: QuickLast | null
+  /** The saved entry being corrected (P5, „Popraw”): what it holds – the lists, the debts and today's amount are as without it. */
+  editing?: (QuickLast & { draft: unknown }) | null
+  /** Asked for by this opening (the phone's „Popraw” in the toast): the correction starts at once. */
+  editNow?: boolean
 }
+
+/** An entry the quick entry saved, as it names it: „Lidl 86,40 zł”. */
+export interface QuickLast {
+  id: string
+  /** The shop, else the person, else „wpływ” / „wydatek”. */
+  name: string
+  /** Grosze, > 0. */
+  amount: number
+  /** Its day when it was not the day it was saved on. */
+  day: string | null
+}
+
+/** What the quick window asks the main one for, beside a save. */
+export type QuickAction =
+  /** „Cofnij” of the entry saved last: it goes (or its correction does), only while it is still as saved. */
+  | { do: 'undo'; id: string }
+  /** „Popraw”: the entry saved last, to change the same record. */
+  | { do: 'edit'; id: string }
+  /** The correction given up. */
+  | { do: 'keep' }
+  /** „Przypomnij za 30 min” of an entry opened for the evening of `day` (T2). */
+  | { do: 'snooze'; day: string }
+  /** „Pełny formularz” (D6): what is typed goes to the editor in Operacje. */
+  | { do: 'full'; draft: unknown; fill: unknown }
 
 /** What a template or „Powtórz ostatni” fills in the quick entry (F7). */
 export interface QuickTemplate {
   kind: 'expense' | 'income' | 'refundable'
-  /** Grosze (a template of a pair: the last amount with it). */
+  /** Grosze (a shop: its latest purchase). */
   amount: number
   counterparty: string
   categoryId: string | null
@@ -634,6 +714,8 @@ export interface QuickResult {
   pending?: boolean
   /** The data after the save (F7): a series („Zapisz i następny”) shows the energy as it is now. */
   data?: QuickData | null
+  /** The answer to `quickAct`, not to a save: the draft in the window stays ('full' – it went to the editor). */
+  act?: QuickAction['do']
 }
 
 /** A panel shown in its own window: what to draw (a known kind) and its data (plain JSON, sent again on change). */

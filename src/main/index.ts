@@ -13,7 +13,7 @@ import { SAVED, unsavedQuestion } from '@shared/unsaved'
 import { COLLECTIONS, SETTINGS_FILE, type Collection } from '@shared/paths'
 import type { AnyRecord } from '@shared/records'
 import type { SettingsFile } from '@shared/schema'
-import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateTokenState } from '@shared/update'
+import { APP_TITLE, GITHUB_API, detectInstallMode, validUpdateToken, type UpdatePrefs, type UpdateState, type UpdateTokenState } from '@shared/update'
 import { ConfigStore, backupDirsAfter, changeTray, earlierBackupDirsOf, lastBackupsAfter, publicConfig, type TrayPatch } from './config'
 import { ConflictBinError, ConflictChangedError, ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError, type ConflictVersions } from './datastore/store'
 import { FolderWatcher, RefreshQueue } from './datastore/watch'
@@ -22,14 +22,15 @@ import { initLog, log } from './log'
 import { importBackup, listBackups, manualBackup, runBackups, staleNoticeDay, type DataSource } from './datastore/backup'
 import { unreadableFileOf } from './datastore/zip'
 import { readBackupZip, unpackBackup, type BackupData } from './datastore/restore'
-import { sleep, withRetry, writeFileAtomic } from './datastore/atomic'
+import { dataRootOf, sleep, withRetry } from './datastore/atomic'
 import { describeProgress, untilAborted } from './datastore/progress'
 import { moveToBin } from './datastore/trash'
 import { htmlToPdf } from './export/pdf'
-import { writeXlsx } from './export/xlsx'
+import { saveExport, type ExportPlace, type ExportRequest } from './export/saveExport'
+import { xlsxBuffer } from './export/xlsx'
 import type { XlsxSheet } from '@shared/export/xlsx'
 import { Updater } from './update/updater'
-import { startPortableSwap, startSilentInstaller } from './update/apply'
+import { folderWritable, startPortableSwap, startQuietInstaller, startSilentInstaller } from './update/apply'
 import { setupDetach } from './detach'
 import { AppTray, HIDDEN_ARG, applyLoginItem, loginState } from './tray'
 import { QuickEntry } from './quick'
@@ -38,7 +39,7 @@ import { THEME_TOKENS } from '@shared/theme'
 import { windowBounds } from '@shared/bounds'
 import { inClockWindow, warsawNow } from '@shared/calc/dates'
 import { BACKUP_STALE_DAYS, backupDays, backupStale, newestBackupMs } from '@shared/backupAge'
-import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, releaseNotices, type QuietHours, type SystemNotice } from '@shared/systemNotice'
+import { DEFAULT_QUIET_HOURS, NOTICE_BODY_MAX, NOTICE_TITLE_MAX, clipText, noticeShowsWindow, releaseNotices, type QuietHours, type SystemNotice } from '@shared/systemNotice'
 import { IctjSource } from './ictj/source'
 import { BankFiles } from './bankFiles'
 import { findIctjExe, suggestIctjDir } from './ictj/locate'
@@ -162,6 +163,9 @@ function showMainWindow(): void {
   }
   mainWindow.show()
   mainWindow.focus()
+  if (windowSeen) return
+  windowSeen = true
+  if (updater) mainWindow.webContents.send('fi:update', updater.getState())
 }
 
 /** Quit for real from the tray or for an update: the window closes through the usual flush path. */
@@ -177,6 +181,15 @@ let trayStatus: string | null = null
 let inTray = false
 /** The update version a notification said is ready (N98). */
 let readyNoticed: string | null = null
+/**
+ * This start stays in the tray (`--hidden`: with the system – or the installer of a start with Windows, T1027). The app
+ * started again by hand meanwhile wants its window: false.
+ */
+let startInTray = process.argv.includes(HIDDEN_ARG)
+/** The main window was on the screen: only then „Zaktualizowano do wersji…”, which goes away by itself (T1028). */
+let windowSeen = false
+
+const updateForWindow = (state: UpdateState): UpdateState => (windowSeen ? state : { ...state, justUpdated: null })
 
 function appTray(): AppTray {
   if (tray) return tray
@@ -189,7 +202,7 @@ function appTray(): AppTray {
       mainWindow?.webContents.send('fi:notificationClick', 'today')
     },
     // Answered without showing the window (F13).
-    evening: (answer) => mainWindow?.webContents.send('fi:notificationClick', `evening:${answer}`),
+    snooze: () => mainWindow?.webContents.send('fi:notificationClick', 'evening:snooze'),
     quit: quitApp,
     updateReady: () => !!updater?.isReady,
     restartForUpdate: () => {
@@ -304,6 +317,8 @@ function createUpdater(): Updater {
     portableFile: portableFile ?? undefined,
     uninstallerExists: existsSync(uninstaller)
   })
+  // Asked with every state, tried once: an installation for all users needs the administrator's consent (T1027).
+  let writable: boolean | null = null
   return new Updater({
     currentVersion: app.getVersion(),
     mode,
@@ -323,18 +338,23 @@ function createUpdater(): Updater {
     saveLastRunVersion: (lastRunVersion) => config.updateUpdates({ lastRunVersion }).then(() => undefined),
     applyPortable: startPortableSwap,
     applyInstaller: startSilentInstaller,
+    quietTried: () => config.get().updates.quietTried,
+    saveQuietTry: (quietTried) => config.updateUpdates({ quietTried, quietReturn: true }).then(() => undefined),
+    applyInstallerQuietly: (setup, watch) => startQuietInstaller(setup, process.execPath, watch),
+    quietAllowed: () => mode !== 'installer' || (writable ??= folderWritable(dirname(process.execPath))),
     // The portable launcher (parent process) keeps its exe open until the app exits.
     waitPids: [process.pid, process.ppid],
     appProcess: parse(process.execPath).name,
     log,
     onState: (state) => {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fi:update', state)
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fi:update', updateForWindow(state))
       tray?.refresh()
       // Ready while the window lives in the tray (N98): closing it installs nothing – said once a version.
       const v = state.phase === 'ready' ? state.release?.version : undefined
       if (v && v !== readyNoticed && inTray) {
         readyNoticed = v
-        appNotify('Aktualizacja czeka', `Wersja ${v} jest pobrana – zainstaluje się po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.`, 'update')
+        const atStart = state.atStart && trayView().loginEntry ? 'przy najbliższym starcie Windows, ' : ''
+        appNotify('Aktualizacja czeka', `Wersja ${v} jest pobrana – zainstaluje się ${atStart}po „Zakończ” albo „Uruchom ponownie i zaktualizuj” w menu ikony przy zegarze.`, 'update')
       }
     }
   })
@@ -1006,6 +1026,23 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
   })
 }
 
+/** The exports saved since the start – the only files „Otwórz” of their toast may open. */
+const savedExports = new Set<string>()
+
+/** Where the exports go (O4): the folder remembered here, never one of the data folder's or ICT Trade Journal's by itself. */
+const exportPlace: ExportPlace = {
+  remembered: () => config.get().exportDir ?? null,
+  remember: async (dir) => {
+    await config.update({ exportDir: dir }).catch((e) => log('warn', 'folder eksportu – zapis nie udał się', e))
+  },
+  allowed: async (dir) => !(store && dataRootOf(store.root, dir)) && (await ictjJournalOver(dir)) == null,
+  ask: async ({ title, defaultPath, filter }) => {
+    const res = await dialog.showSaveDialog(mainWindow!, { ...(title ? { title } : {}), defaultPath, filters: [filter] })
+    return res.canceled || !res.filePath ? null : res.filePath
+  },
+  failed: (dir, e) => log('warn', `eksport – zapamiętany folder nie przyjął pliku: ${dir}`, e)
+}
+
 function registerIpc(): void {
   registerRendererSteps()
   handle(
@@ -1121,6 +1158,7 @@ function registerIpc(): void {
   handle('historyList', (kind: HistoryKind, id: string) => requireStore().historyList(kind, id))
   handle('historyRead', (kind: HistoryKind, id: string, file: string) => requireStore().historyRead(kind, id, file))
   handle('historyDeleted', (collection: Collection) => requireStore().historyDeleted(collection))
+  handle('historyRecentDeleted', (limit: number) => requireStore().historyRecentDeleted(limit))
   handle('historyKeep', (kind: HistoryKind, record: unknown, reason: HistoryReason) => writableStore().historyKeep(kind, record, reason))
   handle('historyRestore', async (kind: HistoryKind, id: string, file: string) => {
     const s = writableStore()
@@ -1153,6 +1191,12 @@ function registerIpc(): void {
   handle('discardConflictCopy', async (id: string, seen?: unknown) => {
     const s = writableStore()
     await conflictDecision(s, () => s.discardCopy(id, conflictVersions(seen)))
+  })
+  handle('discardSameCopies', async () => {
+    const s = writableStore()
+    const { discarded, changes } = await s.discardSameCopies()
+    for (const change of changes) sendFrom(s, change)
+    return discarded
   })
   handle('trashProblemFile', async (rel: string) => {
     const s = writableStore()
@@ -1225,25 +1269,20 @@ function registerIpc(): void {
     await s.zipData(res.filePath, { history: true })
     return res.filePath
   })
-  // Exports (E8): a file the user names – CSV, Excel, PDF of a report (the window prints it, nothing else loads).
-  handle('saveTextFile', async (name: string, content: string, filter: { name: string; extensions: string[] }) => {
-    const res = await dialog.showSaveDialog(mainWindow!, { defaultPath: name, filters: [filter] })
-    if (res.canceled || !res.filePath) return null
-    // A file the user named in the dialog (its folder is there): no data folder's file.
-    await writeFileAtomic(res.filePath, content, null)
-    return res.filePath
-  })
-  handle('saveXlsx', async (name: string, sheets: XlsxSheet[]) => {
-    const res = await dialog.showSaveDialog(mainWindow!, { defaultPath: name, filters: [{ name: 'Excel', extensions: ['xlsx'] }] })
-    if (res.canceled || !res.filePath) return null
-    await writeXlsx(res.filePath, sheets)
-    return res.filePath
-  })
-  handle('savePdf', async (name: string, html: string) => {
-    const res = await dialog.showSaveDialog(mainWindow!, { defaultPath: name, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
-    if (res.canceled || !res.filePath) return null
-    await writeFileAtomic(res.filePath, await htmlToPdf(html), null)
-    return res.filePath
+  // Exports (E8, O4): CSV, Excel, PDF of a report (the window prints it, nothing else loads) – into the folder remembered here.
+  const saveFile = async (req: ExportRequest): Promise<string | null> => {
+    const path = await saveExport(req, exportPlace)
+    if (path) savedExports.add(path)
+    return path
+  }
+  handle('saveTextFile', (name: string, content: string, filter: { name: string; extensions: string[] }, as?: boolean) => saveFile({ name, filter, as, content: () => content }))
+  handle('saveXlsx', (name: string, sheets: XlsxSheet[], as?: boolean) => saveFile({ name, filter: { name: 'Excel', extensions: ['xlsx'] }, as, content: () => xlsxBuffer(sheets) }))
+  handle('savePdf', (name: string, html: string, as?: boolean) => saveFile({ name, filter: { name: 'PDF', extensions: ['pdf'] }, as, content: () => htmlToPdf(html) }))
+  handle('openSaved', async (path: unknown) => {
+    if (typeof path !== 'string' || !savedExports.has(path)) throw new Error('Można otworzyć tylko plik zapisany przed chwilą z aplikacji.')
+    if (!existsSync(path)) throw new Error('Tego pliku już tu nie ma – został przeniesiony albo usunięty.')
+    const refused = await shell.openPath(path)
+    if (refused) throw new Error(`Nie udało się otworzyć pliku – system nie ma programu do tego rodzaju plików. Plik jest zapisany: ${path}`, { cause: refused })
   })
   handle('listBackups', async () => {
     const s = requireStore()
@@ -1374,7 +1413,7 @@ function registerIpc(): void {
   handle('showPath', async (abs: string) => {
     shell.showItemInFolder(abs)
   })
-  handle('updateState', () => requireUpdater().getState())
+  handle('updateState', () => updateForWindow(requireUpdater().getState()))
   handle('checkForUpdates', () => requireUpdater().check(true))
   handle('downloadUpdate', () => requireUpdater().download())
   handle('installUpdateNow', async () => {
@@ -1472,7 +1511,8 @@ function registerIpc(): void {
 }
 
 /**
- * A system notification; its click shows the window on what it is about (`tag`, the window's `openTag`). Shown at once –
+ * A system notification; its click shows the window on what it is about (`tag`, the window's `openTag`) – the evening
+ * reminder's the quick entry alone (`noticeShowsWindow`, 1.29.0). Shown at once –
  * the window's channel `notify` (the window keeps the quiet hours itself) and `releaseHeld`; the main process's own go
  * through `appNotify`. The text cut between words (T901).
  */
@@ -1480,7 +1520,7 @@ function systemNotify(title: string, body: string, tag: string, silent = false):
   if (!Notification.isSupported()) return
   const note = new Notification({ title: clipText(title, NOTICE_TITLE_MAX), body: clipText(body, NOTICE_BODY_MAX), silent })
   note.on('click', () => {
-    showMainWindow()
+    if (noticeShowsWindow(tag, !!store?.fi)) showMainWindow()
     mainWindow?.webContents.send('fi:notificationClick', tag)
   })
   note.on('close', () => notifications.delete(note))
@@ -1741,14 +1781,13 @@ function createWindow(): void {
   prepareWindow(win)
   // Started with the system: stay hidden in the tray (decision D46). A maximized window waits for its first show:
   // maximize() of a hidden window shows it on Windows.
-  const startHidden = process.argv.includes(HIDDEN_ARG)
   pendingMaximize = !!saved?.maximized
-  if (pendingMaximize && !startHidden) {
+  if (pendingMaximize && !startInTray) {
     pendingMaximize = false
     win.maximize()
   }
   win.once('ready-to-show', () => {
-    if (startHidden && appTray().ensure()) {
+    if (startInTray && appTray().ensure()) {
       inTray = true
       log('info', 'start w zasobniku (uruchomienie z systemem)')
     }
@@ -1875,7 +1914,9 @@ function createWindow(): void {
 
 // A second start with the system (an old autostart entry – B52) leaves the window in the tray; any other shows it.
 app.on('second-instance', (_e, argv) => {
-  if (!argv.includes(HIDDEN_ARG)) showMainWindow()
+  if (argv.includes(HIDDEN_ARG)) return
+  startInTray = false
+  showMainWindow()
 })
 
 // app.quit() from anywhere (the system, the updater): windows close for real, not to the tray.
@@ -1910,6 +1951,37 @@ function retryConfig(): void {
   timer.unref?.()
 }
 
+/** The argument of the installer's start of the new version (electron-builder's template), and `quietReturn` with it. */
+const UPDATED_ARG = '--updated'
+
+/**
+ * A start with Windows and a checked version waiting (T1027, D84 C6): installed now, before a window, the data folder or
+ * the quick entry are opened – `installing`: this process quits, the new version comes back hidden. `updatesRead` – the
+ * updates' state read here (read once a start); null = still to do.
+ */
+async function installedAtStart(u: Updater): Promise<{ installing: boolean; updatesRead: Promise<void> | null }> {
+  const goOn = { installing: false, updatesRead: null }
+  if (config.loadFailed) return goOn
+  const { quietReturn, pending } = config.get().updates
+  if (quietReturn) {
+    // The new version of such an install (the installer cannot pass `--hidden`); whatever came of it, the mark is used up.
+    if (process.argv.includes(UPDATED_ARG)) startInTray = true
+    await config.updateUpdates({ quietReturn: false }).catch(() => undefined)
+  }
+  if (!startInTray || !pending) return goOn
+  const updatesRead = u.init()
+  await updatesRead.catch(() => undefined)
+  // Started by hand in the meantime: the window, as asked.
+  if (!startInTray) return { installing: false, updatesRead }
+  if (!(await u.installAtStart())) {
+    // Not started: „Uruchom ponownie teraz” later today has to come back with its window.
+    if (config.get().updates.quietReturn) await config.updateUpdates({ quietReturn: false }).catch(() => undefined)
+    return { installing: false, updatesRead }
+  }
+  app.quit()
+  return { installing: true, updatesRead }
+}
+
 app.whenReady().then(async () => {
   if (!isPrimaryInstance) return
   Menu.setApplicationMenu(null)
@@ -1930,6 +2002,8 @@ app.whenReady().then(async () => {
   applyTheme()
   nativeTheme.on('updated', applyGrounds)
   updater = createUpdater()
+  const start = await installedAtStart(updater)
+  if (start.installing) return
   registerIpc()
   void ictjSource().setDir(ictjDirOf())
   watchBankFiles()
@@ -1941,6 +2015,7 @@ app.whenReady().then(async () => {
   createWindow()
   quick = new QuickEntry({
     main: () => mainWindow,
+    showMain: showMainWindow,
     preload: join(__dirname, '../preload/index.js'),
     devUrl: process.env.ELECTRON_RENDERER_URL ?? null,
     load: (w) => {
@@ -1970,7 +2045,7 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => releaseHeld())
   watchIdleAmounts()
   const u = updater
-  void u.init().then(
+  void (start.updatesRead ?? u.init()).then(
     () => u.startAuto(updateCheckDelayMs()),
     (e) => log('warn', 'update init failed', e)
   )

@@ -29,9 +29,12 @@ test('opłaty stałe w miesiącu (1.6.0, F1): stan w Ładowni, „Kontener nieza
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    const alert = page.locator('[data-testid="briefing-item"][data-kind="cargo"]')
-    if (late) await expect(alert).toContainText('Stała opłata niezapłacona: Czynsz 2 000,00 zł')
-    else await expect(alert).toHaveCount(0)
+    const alert = page.locator('[data-testid="briefing-item"][data-kind="fees"]')
+    if (late) {
+      await expect(alert).toContainText('Czynsz')
+      await expect(alert).toContainText('2 000,00 zł')
+      await expect(alert).toContainText('termin minął')
+    } else await expect(alert).toHaveCount(0)
 
     await page.keyboard.press('Control+5')
     await expect(page.getByTestId('page-cargo')).toBeVisible()
@@ -43,6 +46,14 @@ test('opłaty stałe w miesiącu (1.6.0, F1): stan w Ładowni, „Kontener nieza
     await expect(row.getByTestId('cargo-state')).toHaveAttribute('data-state', 'paid')
     await expect(page.getByTestId('container-paid')).toHaveCount(0)
     await expect.poll(async () => (await records(dir, 'transactions')).map((t) => [t.amount, t.date, t.counterparty])).toEqual([[-zl(2000), today, 'SPÓŁDZIELNIA']])
+    // Taken back and clicked again: the same file, as the other device would write it before the sync (p1).
+    const files = async () => (await records(dir, 'transactions')).map((t) => t.id)
+    const first = await files()
+    await page.getByTestId('toast').filter({ hasText: 'Zapisano płatność: Czynsz' }).getByTestId('toast-action').click()
+    await expect.poll(files).toEqual([])
+    await page.getByTestId('container-paid').click()
+    await expect.poll(files).toEqual(first)
+    await expect(row.getByTestId('cargo-state')).toHaveAttribute('data-state', 'paid')
 
     // Paid: the alert is gone; the radar has the fee in the months ahead.
     await page.keyboard.press('Control+1')

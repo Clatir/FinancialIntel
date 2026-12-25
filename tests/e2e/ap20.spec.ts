@@ -5,6 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { warsawNow } from '../../src/shared/calc/dates'
 import { defaultCategoryId, MBANK_ACCOUNT_ID, XTB_WALLET_ACCOUNT_ID } from '../../src/shared/schema/budget'
 import { intelTab, launch, openIntel, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -70,6 +71,7 @@ test('AP-20: szybki wpis – „plan” klawiszem (ok. 12 klawiszy), tagi z „#
     // SW sp. 5: „#słowo” in the name or the note shown as a tag before saving; a tag's own clear „×”.
     quick = await quickWindow(app, page)
     await quick.getByTestId('quick-counterparty').fill('Konzum #wakacje')
+    await moreFields(quick)
     await quick.getByTestId('quick-note').fill('bilety #Remont')
     await expect(quick.getByTestId('quick-tag-hash')).toHaveCount(2)
     await expect(quick.getByTestId('quick-tag-hash').first()).toHaveText('#wakacje')

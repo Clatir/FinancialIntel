@@ -1536,3 +1536,51 @@ scalania i wydania). Baza: `claude/przeglad-poprawnosci-fi` @ 952f8cd. Pula T912
 - **Czas:** ok. 3 h (wykonawcy równolegle: g6 5 min, g1 18 + 6 + 2 min, g7 18 + 8 min, g2 30 + 9 + 9 + 2 min, g3 45 + 15
   + 26 + 10 min).
 - **Uwagi na później:** `docs/przeglad-poprawnosci/naprawy.md`, sekcja „Uwagi na później”.
+
+## Paczka 1.28.0 „Odpowiedzi 22.12” – kontrakt (D138–D149)
+
+Gałąź `claude/paczka-odpowiedzi-fi`, baza `claude/odpowiedzi-fi` @ 8e9243f. Wykonawcy równolegle w osobnych drzewach
+(`general-purpose` z modelem i effort z tabeli; agentów globalnych w chmurze brak). Każda poprawka z testem, który na
+starym kodzie pada; testy z `tests/audyt/<obszar>/` przenieś do `tests/unit|fs|mobile` jako zwykłe `it` (plik w audycie
+usuń). Wpisy do rejestrów, CHANGELOG, wersja – sesja główna; wykonawca podaje w raporcie T (z puli) i ewentualne
+decyzje klasy (b)/(c).
+
+| Krok | Zakres | Wykonawca · przegląd | T |
+| --- | --- | --- | --- |
+| w1 | Domownicy: DOM-1 (D138), DOM-2, DOM-3 (D139), DOM-4, DOM-5 (raport rozdz. „Szczegóły”), P1 wariant B (D144; `docs/silnik-poprawki-raport.md` rozdz. 5, test „W-H1b z kolejną wpłatą”) – `calc/repayments.ts`, `calc/household.ts`, `calc/fleet.ts` (`householdBefore`, `rebaseOpenings`) | opus max · max | T952–T957 |
+| w2 | Silnik drobne: P2 (D145, plan spłaty „—” > 100 mld zł), P3 (D146, „to nie ta para” dla pary „prawie tej kwoty” sprzed startu), P4 (D147, komunikat „Raty celów: 0,00 zł” z warstwą i brakiem), D143 (jednorazowa propozycja „Saldo Gotówki na start: 0 zł” z podglądem skutku i „Cofnij”, tylko gdy dotyczy – WAR-2 w działających budżetach) | opus max · max | T958–T963 |
+| w3 | Import i kopie: IMR-1 (D140), IMR-2 (D141), IMR-3, IMP-1, IMP-2, TEL-1 + POW-1 (D142) | opus xhigh · xhigh | T964–T971 |
+| w4 | Synchronizacja (D148, `docs/dryf/naprawy.md` „Pytania na później” 1–4): „Otwórz inny folder…” z „N niezapisanych zmian przepadnie – Otwórz mimo to / Anuluj” (wzór ICTTJ 1.38.0, tylko odczyt przez `gh api`), wyciszony wiersz nieczytelnego pliku (jak baner D125), zdanie w „Scal…”, „kolejność zmieniona” w Historii i karcie | opus xhigh · xhigh | T972–T975 |
+| w5 | Odbiór maszynowy (D149, `docs/odbior-maszynowy/raport.md` „Pytania na później” 1, 4–8, 11): panel wysuwany edytora Operacji < ok. 1200 px, krótkie nazwy węzłów Sankeya, szersza „Oznaczenia”, zdanie specyfikacji „Zakup w nocy”, jeden próg kopii ≥ 3 dni z wiekiem kopii, „Od jutra dziennie” ostatniego dnia z „nowy miesiąc”, „Bilans miesiąca”, linia o polskim głosie, `accent-color` (komputer i telefon) | sonnet high · high | T976–T984 |
+
+Miejsca styku: w3 (`notify.ts`) i w5 (Ustawienia → Powiadomienia); w4 i w5 (`src/main/index.ts` – ostrzeżenie o kopiach);
+w1 i w2 (`calc/fleet.ts`) – scalanie w sesji głównej.
+
+### Wpis 1.28.0
+- **Zakres:** wszystko z D138–D149 i odpowiedzi 23.12 (D161 – propozycja salda na start dla każdego konta, D162 –
+  „Pomiń wpis” zatrzymuje parę „prawie tej kwoty”; T985–T989) zrobione: DOM-1…5 i P1 (w1), P2, P3, P4, D143 (w2), IMR-1…3, IMP-1, IMP-2, TEL-1,
+  POW-1 (w3), synchronizacja D148 (w4), odbiór maszynowy D149 (w5). Testy z `tests/audyt/[A-Z]*` przeniesione jako zwykłe
+  `it` (audyt bez obszarów). Decyzje według profilu D151–D160 („Do przejrzenia”; D151, D154 – jawna odpowiedź), T952–T984.
+  `.claude/rules/silnik.md` przy limicie – rozliczenia z domownikami wydzielone do `silnik-domownicy.md`.
+- **iPhone:** zmiany w kodzie web telefonu (silnik, propozycja salda Gotówki, lustro `.history`, wieczór, wykresy);
+  część natywna (Capacitor) bez zmian.
+- **Testy (Linux, Node 22.24, po D161–D162):** typecheck, `npm test` 400 plików / 3928 zielonych (3 pominięte), build,
+  pełne E2E komputera 199/199, pełne E2E telefonu 68 + 11 pominiętych, `typecheck:audyt`, `test:wyrocznia` (46/46),
+  `check-context` – zielone. Gałąź nocna wieczoru (00:00–04:59) sprawdzona tylko testami jednostkowymi. Lint – brak skryptu.
+- **Przegląd:** w3 R1 xhigh: important 3, poprawione 3; R2: important 2, poprawione 2; R3: 0 · w4 R1 xhigh: important 1,
+  poprawione 1; R2: 0 · w1 R1 max: important 1, nit 3 – poprawione 3, na później 1; R2 max (w1+w2): important 3,
+  pre_existing 1, nit 2 – poprawione 5, do przejrzenia 1 (D151); R3 max w1: important 1, pre_existing 1, nit 1 –
+  poprawione 2, na później 1 · w2 R1 max: important 2, nit 2, poprawione 4; R3 max w2: important 1, nit 2, poprawione 3 ·
+  w5 R1 high: important 4, poprawione 4; R2: important 2, poprawione 2; R3: important 1, poprawione (sesja główna, z testem).
+  Poprawki po R3 bez 4. rundy – z testami.
+- **Czas:** ok. 4,5 h (wykonawcy równolegle; najdłużej w1 i w2 – ok. 55 min + trzy rundy poprawek).
+- **Przegląd D161–D162 (w2b):** R1 max: important 2, nit 5 – poprawione 5 (2 nit to CHANGELOG i rejestr – sesja główna); R2 max:
+  important 4, pre_existing 3, nit 2 – poprawione 9; R3 max: important 2, pre_existing 2, nit 3 – poprawione 6, na później 1.
+- **Uwagi na później:** zachłanne parowanie pominiętych wpisów z wolnymi operacjami (bez ścieżki powiększającej, jak DOK-1);
+  „Spłać” na jawnej zaliczce w przelewie wskazującym saldo innej osoby – pieniądze czekają
+  (dopasowanie po osobie jak `moreSureCovers`); `freeAdvance` w `repayments.ts:356` zawyża dostępne pieniądze operacji
+  z rezerwacją i czekającymi pieniędzmi (pre_existing); wyrocznia `tests/audyt/wyrocznia/lib/silnik.mjs` nie zna D138,
+  D144; TEL-1 – plik usunięcia, którego OneDrive nie oddał, nieznany telefonowi do ponowienia; panel < 1200 px przy
+  1024×768 zasłania też część paska zaznaczonych; strażnik `s === store` w `main` (kopie) bez testu; laboratorium
+  `tests/audyt/dw-10`, `dw-18`, `ry-3`, `ry-5` z dawną godziną wieczoru; commity wykonawcy w5 mają stopkę Sonnet,
+  tytuł jednego commita w4 bez polskich znaków (bez force-push).

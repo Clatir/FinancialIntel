@@ -6,6 +6,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
+import { openBulkMore } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -41,6 +42,7 @@ test('podgląd zmiany zbiorczej: łupy i koperta miesiąca, z którego operacja 
     await page.getByTestId('operations-period-menu').click()
     await page.getByTestId('operations-period-all').click()
     await page.getByTestId('operation-row').filter({ hasText: 'Obiad Omega' }).getByTestId('operation-tick').check()
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-change').selectOption('shift')
     await page.getByTestId('operations-bulk-days').fill('1')
     await page.getByTestId('operations-bulk-preview').click()
@@ -105,6 +107,7 @@ test('podgląd usunięcia: wypłata z ICTTJ straci parę w banku', async () => {
     await page.getByTestId('operations-period-menu').click()
     await page.getByTestId('operations-period-all').click()
     await page.getByTestId('operation-row').filter({ hasText: 'XTB S.A.' }).getByTestId('operation-tick').check()
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-change').selectOption('delete')
     await page.getByTestId('operations-bulk-preview').click()
     const plDay = `${before.slice(8, 10)}.${before.slice(5, 7)}.${before.slice(0, 4)}`

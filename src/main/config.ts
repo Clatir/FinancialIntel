@@ -13,13 +13,14 @@ const DEFAULTS: MachineConfig = {
   recentDirs: [],
   backupDirOverride: null,
   window: null,
-  updates: { prefs: { ...DEFAULT_UPDATE_PREFS }, pending: null, lastRunVersion: null, token: null, tokenEncrypted: false },
+  updates: { prefs: { ...DEFAULT_UPDATE_PREFS }, pending: null, lastRunVersion: null, token: null, tokenEncrypted: false, quietTried: null, quietReturn: false },
   // Closing hides to the tray (decision D64: notifications work in the background); start with Windows off until the
   // start wizard (E3) asks.
   tray: { closeToTray: true, launchAtLogin: false, notified: false },
   prefs: DEFAULT_MACHINE_PREFS,
   ictj: { dir: null, exe: null },
-  importDir: null
+  importDir: null,
+  exportDir: null
 }
 
 // adapted from ICTTJ src/main/config.ts @ 08f5ae5 (CONFIG_TEMP, parseConfig; BOM – f014105, 09aa5a3)
@@ -98,7 +99,9 @@ function loadUpdates(raw: unknown): MachineConfig['updates'] {
     pending: pendingOk ? ({ notes: '', ...p } as PendingUpdate) : null,
     lastRunVersion: typeof u.lastRunVersion === 'string' ? u.lastRunVersion : null,
     token: typeof u.token === 'string' && u.token ? u.token : null,
-    tokenEncrypted: u.tokenEncrypted === true
+    tokenEncrypted: u.tokenEncrypted === true,
+    quietTried: typeof u.quietTried === 'string' ? u.quietTried : null,
+    quietReturn: u.quietReturn === true
   }
 }
 
@@ -124,10 +127,11 @@ export function lastBackupsAfter(list: readonly LastBackup[], dir: string, mtime
  * The settings that count only once written (AP-28, T434): chosen in a dialog or a field and confirmed – the folder of
  * backups, ICT Trade Journal's folder and program, the GitHub token, the update checks. A refused write of config.json
  * takes them back in memory and says so (`ConfigNotSavedError`): the screen, the memory and the next start agree, the
- * user tries again. Every other setting works at once and is written later (US.33 – the tray and the start with
- * Windows, the preferences, the window, the folder of data and of mBank's files, a downloaded update).
+ * user tries again. The note of an install at the start with Windows too (T1027): not noted, not tried. Every other
+ * setting works at once and is written later (US.33 – the tray and the start with Windows, the preferences, the window,
+ * the folder of data and of mBank's files, a downloaded update).
  */
-const ONLY_ONCE_SAVED: ReadonlyArray<readonly string[]> = [['backupDirOverride'], ['backupDirsBefore'], ['ictj'], ['updates', 'token'], ['updates', 'tokenEncrypted'], ['updates', 'prefs']]
+const ONLY_ONCE_SAVED: ReadonlyArray<readonly string[]> = [['backupDirOverride'], ['backupDirsBefore'], ['ictj'], ['updates', 'token'], ['updates', 'tokenEncrypted'], ['updates', 'prefs'], ['updates', 'quietTried'], ['updates', 'quietReturn']]
 
 /** A change of `ONLY_ONCE_SAVED` refused by config.json and taken back: the window says it was not saved. */
 export class ConfigNotSavedError extends Error {
@@ -251,6 +255,7 @@ export class ConfigStore {
       prefs: machinePrefsFrom(raw.prefs),
       ictj: loadIctj(raw.ictj),
       importDir: typeof raw.importDir === 'string' && raw.importDir.length > 0 && raw.importDir.length < 1000 ? raw.importDir : null,
+      exportDir: typeof raw.exportDir === 'string' && raw.exportDir.length > 0 && raw.exportDir.length < 1000 ? raw.exportDir : null,
       backupDirsBefore: loadBackupDirsBefore(raw.backupDirsBefore),
       lastBackups: loadLastBackups(raw.lastBackups)
     }

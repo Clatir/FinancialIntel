@@ -6,7 +6,7 @@ import { addDays, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { ROW_DATE } from './forms'
+import { openBulkMore, ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const GROCERIES = '01KDEFCAT00000000000000101'
@@ -122,6 +122,7 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
 
     await page.keyboard.press('Control+a')
     // The bar's chosen change must survive the menu's switches (the ticks are never emptied on the way).
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-change').selectOption('shift')
     await menuOn(page, 'Sklep Alfa')
     await expect(page.getByTestId('operations-menu-header')).toHaveText('Zmień 4 operacje')
@@ -135,7 +136,6 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
     await expect(tag).toContainText('✓')
     await expect(menu).toBeVisible()
     await expect(ticked).toHaveCount(4)
-    await expect(page.getByTestId('operations-bulk-change')).toHaveValue('shift')
     await expect.poll(tagsOf).toEqual({ 'Sklep Alfa': 1, 'Sklep Beta': 1, 'Sklep Gamma': 1, 'Sklep Delta': 1 })
     // On all of them it takes the tag off – no operation has it now, so the history's list of tags no longer knows it.
     await tag.click()
@@ -143,10 +143,12 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
     await expect(menu).toBeVisible()
     await expect(ticked).toHaveCount(4)
     await expect.poll(tagsOf).toEqual({ 'Sklep Alfa': 0, 'Sklep Beta': 0, 'Sklep Gamma': 0, 'Sklep Delta': 0 })
-    // „Cofnij” of the last change brings the tag back to all four.
     await page.keyboard.press('Escape')
+    // „Cofnij” of the last change brings the tag back to all four – first: in a narrow window two toasts stand over the bar.
     await page.getByRole('button', { name: 'Cofnij', exact: true }).last().click()
     await expect.poll(tagsOf).toEqual({ 'Sklep Alfa': 1, 'Sklep Beta': 1, 'Sklep Gamma': 1, 'Sklep Delta': 1 })
+    await openBulkMore(page)
+    await expect(page.getByTestId('operations-bulk-change')).toHaveValue('shift')
 
     // The cargo goes through the preview.
     await menuOn(page, 'Sklep Alfa')
@@ -167,23 +169,30 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
   }
 })
 
-test('menu: data z kalendarza i konto przez wspólny podgląd; pasek zaznaczonych działa jak dotąd', async () => {
+test('menu jednej operacji: data z kalendarza od razu (P5); pasek zaznaczonych – przez podgląd', async () => {
   const { dataDir, today } = seed()
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
     await openList(page)
     const target = addDays(today, -1)
+    // Read before the click: the change is on the disk within a moment.
+    const dateOf = async () => (await records(dir, 'transactions')).find((t) => t.counterparty === 'Sklep Beta')?.date
+    const was = await dateOf()
+    expect(was).not.toBe(target)
     await menuOn(page, 'Sklep Beta')
     await page.getByTestId('operations-menu-date').hover()
     await expect(page.getByTestId('operations-menu-date-calendar')).toBeVisible()
     // The calendar opens on the operation's month; „today” is marked.
     await page.getByTestId(`operations-menu-date-day-${target}`).click()
-    await expect(page.getByTestId('operations-bulk-dialog')).toContainText('Zmień datę na ')
-    await page.getByTestId('operations-bulk-confirm').click()
-    await expect.poll(async () => (await records(dir, 'transactions')).find((t) => t.counterparty === 'Sklep Beta')?.date).toBe(target)
+    // One operation (P5): written at once, no preview; „Cofnij” in the message.
+    await expect.poll(dateOf).toBe(target)
+    await expect(page.getByTestId('operations-bulk-dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Cofnij', exact: true }).last().click()
+    await expect.poll(dateOf).toBe(was)
 
     // The bar's own change opens the very same preview.
     await row(page, 'Sklep Delta').getByTestId('operation-tick').check()
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-change').selectOption('shift')
     await page.getByTestId('operations-bulk-days').fill('1')
     await page.getByTestId('operations-bulk-preview').click()
@@ -297,6 +306,9 @@ test('menu: Enter na przyciskach widżetów działa jak klik; limit nazwy nowego
   const { app, page, errors } = await launch({ dataDir })
   try {
     await openList(page)
+    // Two operations: the shift goes through the preview (of one it is made at once – P5).
+    await row(page, 'Sklep Alfa').getByTestId('operation-tick').check()
+    await row(page, 'Sklep Beta').getByTestId('operation-tick').check()
     await menuOn(page, 'Sklep Beta')
     await page.getByTestId('operations-menu-date').hover()
     const month = page.getByTestId('operations-menu-date-month')

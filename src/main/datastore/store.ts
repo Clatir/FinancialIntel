@@ -1,7 +1,7 @@
 // adapted from ICTTJ src/main/datastore/store.ts @ 84a8339
 import { constants as fsConstants, promises as fs } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { CONFLICT_COPY_MESSAGE, FOLDER_UNAVAILABLE_MESSAGE, SLOW_FILE_MS, type BackupDiffItem, type BackupPreview, type ChangeSet, type ConflictEntry, type ConflictSide, type FolderStatus, type HistoryEntry, type HistoryKind, type HistoryReason, type Problem, type ProblemKind, type RecordEntry, type RecordLists, type Snapshot } from '@shared/api'
+import { CONFLICT_COPY_MESSAGE, FOLDER_UNAVAILABLE_MESSAGE, SLOW_FILE_MS, type BackupDiffItem, type BackupPreview, type ChangeSet, type ConflictEntry, type ConflictSide, type FolderStatus, type HistoryEntry, type HistoryKind, type HistoryReason, type Problem, type ProblemKind, type RecentDeleted, type RecordEntry, type RecordLists, type SameCopy, type Snapshot } from '@shared/api'
 import { createDefaultSettings } from '@shared/defaults'
 import { plainError } from '@shared/plainError'
 import {
@@ -2327,6 +2327,45 @@ export class DataStore {
     })
   }
 
+  /**
+   * The conflict copies holding exactly what their originals hold – only the save stamps differ (O2, T1030,
+   * `sameContent`) – let go by themselves, as the original kept would: the copy's version to the history, its file to the
+   * bin, the original not touched. Both files read again first; one changed since goes to the window instead. Never a copy
+   * without its original, an unreadable file or a newer version's (B45). One that cannot be kept in the history or that
+   * the bin refuses stays as an ordinary conflict. Done again, or on two computers at once: the copy is gone already.
+   */
+  discardSameCopies(): Promise<{ discarded: SameCopy[]; changes: ChangeSet[] }> {
+    return this.writing(async () => {
+      const discarded: SameCopy[] = []
+      const changes: ChangeSet[] = []
+      const beforeRefusal = () => {
+        const local = this.diff(this.buildViews(), false)
+        if (local) changes.push(local)
+      }
+      const same = (c: ConflictEntry): boolean =>
+        c.type === 'copy' && [c.canonical, c.copy].every((s) => s.record != null && !s.error && !s.readOnly) && sameContent(c.canonical.record, c.copy.record)
+      for (const seen of this.buildViews().conflicts.filter(same)) {
+        try {
+          await this.freshConflict(seen.id, { canonical: seen.canonical.mtimeMs, copy: seen.copy.mtimeMs }, { own: new Map(), beforeRefusal })
+          const c = this.buildViews().conflicts.find((x) => x.id === seen.id)
+          if (!c || !same(c)) continue
+          const record = c.copy.record as AnyRecord
+          if (!(await this.history.newestIs(c.kind, record)) && (await this.history.snapshot(c.kind, record, 'discarded')) == null) throw new Error(notKeptText('kopia o tej samej treści została w folderze'))
+          await this.opts.trash(this.abs(c.copy.relPath))
+          this.files.delete(c.copy.relPath)
+          discarded.push({ kind: c.kind, id: String(record.id ?? 'fi'), at: this.opts.now(), by: this.opts.machineName })
+          this.log?.('info', `konflikt: kopia o tej samej treści odłożona do Kosza (${c.copy.relPath})`)
+        } catch (e) {
+          if (e instanceof ConflictChangedError && e.change) changes.push(e.change)
+          else this.log?.('warn', `konflikt: kopia o tej samej treści została (${seen.id}: ${(e as Error).message})`)
+        }
+      }
+      const last = this.diff(this.buildViews(), false)
+      if (last) changes.push(last)
+      return { discarded, changes }
+    })
+  }
+
   /** A problem file or a conflict copy to the bin: the change from inside the queue, no rescan (W23). */
   trashFile(relPath: string): Promise<ChangeSet | null> {
     return this.writing(async () => {
@@ -2357,6 +2396,16 @@ export class DataStore {
     // The records there at one moment, under the lock; the history read outside it (W19) – no save waits for it.
     const existing = await this.mutex.run(async () => new Set(this.buildViews().records[c].keys()))
     return this.history.deleted(c, existing)
+  }
+
+  /** The newest deleted records of every collection (O4) – at most `limit` (1–100), only these read. */
+  async historyRecentDeleted(limit: number): Promise<RecentDeleted> {
+    const max = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.trunc(limit))) : 10
+    const existing = await this.mutex.run(async () => {
+      const { records } = this.buildViews()
+      return Object.fromEntries(COLLECTIONS.map((c) => [c, new Set(records[c].keys())])) as unknown as Record<Collection, ReadonlySet<string>>
+    })
+    return this.history.recentDeleted(existing, max)
   }
 
   /** Keep a version that is dropped without ever being written (local edits discarded when merging). */

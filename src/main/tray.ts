@@ -7,11 +7,10 @@
  */
 import { Menu, Notification, Tray, app, nativeImage } from 'electron'
 import type { TrayPrefs } from '@shared/api'
-import { loginEntryDisabled, loginEntryOf, loginItemName, loginItemWrites, loginReadPath } from './loginItem'
+import { HIDDEN_ARG, loginEntryDisabled, loginEntryOf, loginItemName, loginItemWrites, loginReadPath } from './loginItem'
 import icon from '../../resources/icon.png?asset'
 
-/** Argument of the login start: the window stays hidden (in the tray). */
-export const HIDDEN_ARG = '--hidden'
+export { HIDDEN_ARG }
 
 export interface TrayDeps {
   title: string
@@ -20,8 +19,8 @@ export interface TrayDeps {
   quick: (() => void) | null
   /** „Raport wachty dnia”: the window on today's operations. */
   today: () => void
-  /** The evening report's answers (F13): „Dziś bez wydatków”, „Przypomnij za 30 min” – the window does them. */
-  evening: (answer: 'nospend' | 'snooze') => void
+  /** „Przypomnij za 30 min” of the evening report (F13) – the window does it. */
+  snooze: () => void
   quit: () => void
   /** A downloaded update waits for the restart. */
   updateReady: () => boolean
@@ -77,8 +76,7 @@ export class AppTray {
         ...(quick ? [{ label: 'Szybki wpis', click: () => quick() }] : []),
         { label: 'Otwórz', click: () => this.d.show() },
         { label: 'Wieczorne dopisanie', click: () => this.d.today() },
-        { label: 'Dziś bez wydatków', click: () => this.d.evening('nospend') },
-        { label: 'Przypomnij za 30 min', click: () => this.d.evening('snooze') },
+        { label: 'Przypomnij za 30 min', click: () => this.d.snooze() },
         ...(ready ? [{ label: 'Uruchom ponownie i zaktualizuj', click: () => this.d.restartForUpdate() }] : []),
         { type: 'separator' },
         { label: 'Zakończ', click: () => this.d.quit() }

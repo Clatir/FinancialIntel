@@ -204,3 +204,25 @@ Do sprawdzenia przy okazji sesji „Zostaje dla Ciebie”. Werdykt jak wyżej.
     ostrzeżenie od 3 dni w powiadomieniu i Ustawieniach.
 14. **Ostatni dzień miesiąca:** Pulpit – „Od jutra dziennie” z kwotą i „nowy miesiąc”. **Ustawienia → Powiadomienia
     i dźwięki** bez polskiego głosu – wskazówka; pola wyboru zielone (komputer i iPhone).
+
+## 5. Nowe punkty po 1.29.0 (24.12.2026)
+„Mniej kliknięć”. Punkty 1–5 sprawdzisz tylko Ty (telefon, prawdziwy instalator), reszta – przy zwykłym używaniu.
+
+1. **Aktualizacja Windows (O1):** następna wersja po 1.29.0 – zamknij aplikację, uruchom ponownie komputer → instaluje się sama,
+   bez okien, aplikacja wraca przy zegarze; „Zaktualizowano do wersji…” znika samo.
+2. **iPhone, skrót do wpisu (T2):** AltStore → Update; Więcej → Telefon → „Skrót do wpisu” → „Kopiuj”, skrót w aplikacji Skróty, przycisk na
+   ekranie blokady (iOS 18), przycisk czynności albo trzy stuknięcia w tył → szybki wpis, także gdy aplikacja była zamknięta.
+3. **iPhone, zrzut ekranu (T3):** „+” → „Ze zrzutu ekranu” → od razu Zdjęcia, bez pytania o dostęp; „Dodaj” na dole ekranu.
+4. **iPhone, podpis (T4):** Więcej → Telefon → „Podpis AltStore” → codzienne odnawianie według instrukcji; po tygodniu termin podpisu się przesuwa.
+5. **iPhone, wieczór:** dotknięcie przypomnienia otwiera szybki wpis z pustą godziną i „Przypomnij za 30 min”.
+6. **„Do zrobienia” (W1):** ta sama lista na Pulpicie, na całym ekranie, w osobnym oknie i na telefonie; „Zapłacone dziś” przy opłacie
+   zaległej 2 miesiące → dwie płatności, „Cofnij” cofa obie.
+7. **Karta „Nowy miesiąc” (W6):** 1.–7. stycznia → kwoty, „Zatwierdź miesiąc”, bufor na Pulpicie taki jak na karcie, „Cofnij” oddaje kartę;
+   na drugim komputerze po synchronizacji karty nie ma.
+8. **Szybki wpis (W2):** kwota i klik w sklep → „Zapisano” z „Popraw” i „Cofnij”; trzy litery dopisują sklep, Alt+cyfra wybiera kafel.
+9. **Import (W3):** plik miesiąca → krótka lista, „Importuj”; „Cofnij import” cofa całość; plik z 150 operacjami otwiera pełny podgląd.
+10. **Operacje (W4):** „Do uzupełnienia” → 1 / 2 / 3 ustawia kategorię, „Ustaw też w N innych”, „Cofnij”.
+11. **Salda (W8):** „Zgadza się” na Pulpicie zapisuje pokazaną kwotę, „Inna kwota” → różnica i korekta; „Cofnij”.
+12. **Domownicy (A5):** „Oddał(a) … gotówką” → wpływ i zakupy spłacone; „Cofnij” oddaje dług.
+13. **Ctrl+K (O3):** „PDF”, „usunięte”, „dług” → właściwe miejsce podświetlone; „ciemny” przełącza tryb od razu.
+14. **Konflikt (O2):** ta sama operacja zmieniona na dwóch komputerach → pasek mówi, co jest inne; „Zaakceptuj nowszą” i „Cofnij”.

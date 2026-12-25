@@ -67,8 +67,8 @@ test('Plan miesiąca: „Koperty ze średnich” z „Cofnij” (UX-7); podział
     const debrief = page.getByTestId('month-debrief')
     const edit = debrief.getByTestId('debriefing-edit-loot')
     const next = debrief.getByTestId('loot-next')
-    // From the 8th the loot went to the shields – the split is changed by „Zmień podział łupów” (before: the form itself).
-    if (await edit.isVisible()) await edit.click()
+    // To the 7th „Inaczej…” opens the form (D167); from the 8th the loot went to the shields – „Zmień podział nadwyżki”.
+    await edit.or(debrief.getByTestId('loot-other')).click()
     await next.click()
     await next.fill('500')
     await next.press('Enter')

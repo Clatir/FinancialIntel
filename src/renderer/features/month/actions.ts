@@ -10,7 +10,7 @@ import { commitActiveField, toast, undoKept } from '../../store/ui'
 import { undoable } from '../../store/undo'
 import { newId } from '@shared/ids'
 import { plnText } from '../../components/fields'
-import { monthGenLabel } from '../../lib/format'
+import { monthGenLabel, monthName } from '../../lib/format'
 
 const NO_PLANS = {}
 
@@ -21,6 +21,10 @@ export function usePlans(): MonthPlan[] {
   const map = useData((s) => s.records.months ?? NO_PLANS)
   return useMemo(() => plansOf(map), [map])
 }
+
+/** The plan of `month` is written by a newer version of the app – or its file unreadable here (B67): looked at, not changed. */
+export const usePlanNewer = (month: string): boolean =>
+  useData((s) => Object.values(s.records.months ?? {}).some((e) => e.record.month === month && e.readOnly) || tooNewMonths(s.problems, 'months').has(month))
 
 const allPlans = () => plansOf(useData.getState().records.months ?? NO_PLANS)
 
@@ -87,32 +91,67 @@ function asWritten(month: string, wrote: MonthPlan | undefined): MonthPlan | nul
 }
 
 /**
+ * The way back of a proposal accepted in the plan of `month` (UX-7, T550; the salary's – T1013): call it before the
+ * write, what it returns right after – `gone`: the plan the proposal made is gone meanwhile (another computer): nothing to
+ * take back, never a plan made anew (T46 would pin the month to a copy); `run(back)`: a plan of its own the proposal made
+ * (a copy of the plan in force – T46) goes while it is still just that, as `decideLoot`'s; changed since – it stays and
+ * `back` sets what was before in it, as when its deletion was refused by the folder (said by `deleteOrSay`). In a month
+ * gone by `editPlan` gave the next month its own copy of the plan in force (B11): it goes too while it is just that and
+ * the next month, without it, follows the same salary and envelopes again (T550).
+ */
+function wayBack(month: string): () => { gone: () => boolean; run: (back: () => void) => void } {
+  const plans = allPlans()
+  const next = addMonths(month, 1)
+  const made = !plans.some((p) => p.month === month)
+  const nextMade = !plans.some((p) => p.month === next)
+  return () => {
+    // The plan as the proposal made it (its own copy of the plan in force): the whole file goes back only while it is that.
+    const wrote = made ? allPlans().find((p) => p.month === month) : undefined
+    // The next month's copy the same `editPlan` made (a month gone by – B11).
+    const wroteNext = nextMade ? allPlans().find((p) => p.month === next) : undefined
+    // The next month's copy goes only when, without it, the month follows the same salary and envelopes (the month gone by
+    // changed since – its new salary would reach the next month, B11): never a change of the next month by „Cofnij”.
+    const nextBack = () => {
+      const copy = asWritten(next, wroteNext)
+      if (!copy) return
+      const inForce = planFor(allPlans().filter((p) => p.month !== next), next)
+      if (inForce && inForce.salary === copy.salary && sameEnvelopes(inForce.envelopes, copy.envelopes)) void deleteOrSay('months', copy.id)
+    }
+    return {
+      gone: () => made && !allPlans().some((p) => p.month === month),
+      run: (back) => {
+        const untouched = asWritten(month, wrote)
+        if (untouched)
+          void deleteOrSay('months', untouched.id).then((gone) => {
+            if (!gone) back()
+            nextBack()
+          })
+        else {
+          back()
+          nextBack()
+        }
+      }
+    }
+  }
+}
+
+/**
  * „Koperty ze średnich” (UX-7): the proposed limits set in the month's plan – only those that differ (as `copyOnward`:
  * nothing to change, nothing written); the toast's `text` with „Cofnij” setting back each envelope's limit from before
- * (none – no envelope). A limit changed since stays, said (`undoKept`). A plan of its own the proposal made (a copy of the
- * plan in force – T46) goes while it is still just that, as `decideLoot`'s; changed since – it stays, with the limits from
- * before; gone meanwhile – never made anew; its deletion refused by the folder – said, and the limits from before set
- * back in it (T550). In a month gone by `editPlan` gave the next month its own copy of the plan in force (B11): it goes
- * too while it is just that and the next month, without it, follows the same salary and envelopes again (T550).
+ * (none – no envelope). A limit changed since stays, said (`undoKept`); the plans made on the way – `wayBack`.
  * false = nothing written (said by the store).
  */
 export function setProposedEnvelopes(month: string, limits: Record<string, number>, text: string): boolean {
   if (!canWrite()) return false
-  const plans = allPlans()
-  const before = planFor(plans, month)?.envelopes ?? {}
+  const before = planFor(allPlans(), month)?.envelopes ?? {}
   const changed = Object.keys(limits).filter((id) => before[id] !== limits[id])
   if (!changed.length) {
     toast(`${text.replace(/\.$/, '')} – limity bez zmian.`, 'info', 4000)
     return true
   }
-  const made = !plans.some((p) => p.month === month)
-  const next = addMonths(month, 1)
-  const nextMade = !plans.some((p) => p.month === next)
+  const written = wayBack(month)
   if (!setEnvelopes(month, Object.fromEntries(changed.map((id) => [id, limits[id]!])))) return false
-  // The plan as the proposal made it (its own copy of the plan in force): the whole file goes back only while it is that.
-  const wrote = made ? allPlans().find((p) => p.month === month) : undefined
-  // The next month's copy the same `editPlan` made (a month gone by – B11).
-  const wroteNext = nextMade ? allPlans().find((p) => p.month === next) : undefined
+  const way = written()
   const limitsBack = (back: readonly string[]) =>
     back.length > 0 &&
     editPlan(month, (p) => {
@@ -124,37 +163,37 @@ export function setProposedEnvelopes(month: string, limits: Record<string, numbe
       }
       return { ...p, envelopes }
     })
-  // The next month's copy goes only when, without it, the month follows the same salary and envelopes (the month gone by
-  // changed since – its new salary would reach the next month, B11): never a change of the next month by „Cofnij”.
-  const nextBack = () => {
-    const copy = asWritten(next, wroteNext)
-    if (!copy) return
-    const inForce = planFor(allPlans().filter((p) => p.month !== next), next)
-    if (inForce && inForce.salary === copy.salary && sameEnvelopes(inForce.envelopes, copy.envelopes)) void deleteOrSay('months', copy.id)
-  }
   toast(text, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
-      if (!canWrite()) return
-      const own = allPlans().find((p) => p.month === month)
-      // The plan it made gone meanwhile (another computer): nothing to take back – never a plan made anew (T46 would pin
-      // the month to a copy).
-      if (made && !own) return
+      if (!canWrite() || way.gone()) return
       const now = planFor(allPlans(), month)?.envelopes ?? {}
       const back = changed.filter((id) => now[id] === limits[id])
-      // Gone, as it came – only when nothing changed it since, to the last field.
-      const untouched = asWritten(month, wrote)
-      if (untouched)
-        void deleteOrSay('months', untouched.id).then((gone) => {
-          // Refused (the file held by another program – said by `deleteOrSay`): the plan is back – its limits from before.
-          if (!gone) limitsBack(back)
-          nextBack()
-        })
-      else {
-        limitsBack(back)
-        nextBack()
-      }
+      way.run(() => limitsBack(back))
       undoKept(back.length, changed.length - back.length, 'koperty')
+    }
+  })
+  return true
+}
+
+/**
+ * „przyjmij …” beside the salary (T1013): the salary from the average costs set in the month's plan, said with the one it
+ * replaces and „Cofnij” – the salary from before back while it is still the one accepted (changed since – it stays, said);
+ * the plans made on the way – `wayBack`. false = nothing written (said by the store).
+ */
+export function setProposedSalary(month: string, salary: number): boolean {
+  if (!canWrite()) return false
+  const before = planFor(allPlans(), month)?.salary ?? 0
+  if (before === salary) return true
+  const written = wayBack(month)
+  if (!setSalary(month, salary)) return false
+  const way = written()
+  toast(`Pensja na ${monthName(month)}: ${plnText(salary)} zł${before > 0 ? ` zamiast ${plnText(before)} zł` : ''}.`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => {
+      if (!canWrite() || way.gone()) return
+      if (planFor(allPlans(), month)?.salary !== salary) return undoKept(0, 1)
+      way.run(() => setSalary(month, before))
     }
   })
   return true
@@ -205,41 +244,75 @@ export function lootSplitText(split: { goals: number; envelopes: number; nextMon
 
 const sum = (r: Record<string, number> | undefined) => Object.values(r ?? {}).reduce((a, b) => a + b, 0)
 
+/** What a decision is made of: the next month, the goals, the envelopes kept – the rest to the shields. */
+type LootChoiceGiven = Parameters<typeof lootDecision>[1]
+
+/** What an action wrote, ready to be taken back (one „Cofnij” may take back several). */
+export interface Written {
+  /** 'left' – still as written; 'gone' – nothing of it left, or back as it was before; 'changed' – changed since, it stays. */
+  state: () => 'left' | 'gone' | 'changed'
+  /** Take it back (only in the state 'left'); `done` – once it is back. */
+  back: (done?: () => void) => void
+}
+
+export interface WrittenLoot extends Written {
+  decision: NonNullable<MonthPlan['loot']>
+}
+
 /**
- * The loot split of `month` (D18): next month's daily envelopes and goals; the rest to the shields. „Cofnij” (UX-8) gives
- * the month's plan back as it was before – its decision from before (none, or the one changed); a plan of its own the
- * decision made (a copy of the plan in force – T46) goes while it is still just that (as „Dopełnij kadłub”). A decision
- * changed since stays, said (`undoKept`). `onUndo` – after a decision taken back (the screen's draft of the split back).
- * false = nothing written (no toast).
+ * The loot's decision of `month` in its plan, without a word (`decideLoot` says it, the card „Nowy miesiąc” says all it saved
+ * at once); null = nothing written. Taking it back gives the plan's decision from before (none, or the one changed); a plan
+ * of its own the decision made (a copy of the plan in force – T46) goes while it is still just that (as „Dopełnij kadłub”).
  */
-export function decideLoot(month: string, loot: number, choice: { nextMonth: number; goals: Record<string, number>; envelopes?: Record<string, number> }, onUndo?: () => void): boolean {
-  if (!canWrite()) return false
+export function writeLoot(month: string, loot: number, choice: LootChoiceGiven): WrittenLoot | null {
+  if (!canWrite()) return null
   const decision = lootDecision(loot, choice, new Date().toISOString())
   const before = allPlans().find((p) => p.month === month)
   const was = before?.loot ?? null
-  if (!editPlan(month, (p) => ({ ...p, loot: decision }))) return false
+  if (!editPlan(month, (p) => ({ ...p, loot: decision }))) return null
   // The plan as the decision made it (its own copy of the plan in force): the whole file goes back only while it is that.
   const wrote = before ? undefined : allPlans().find((p) => p.month === month)
+  return {
+    decision,
+    state: () => {
+      const own = allPlans().find((p) => p.month === month)
+      // The plan gone meanwhile (another computer): nothing to take back – never a plan made anew (T46 would pin the
+      // month to a copy). Its decision as before already (taken back there) – nothing either; another one – it stays.
+      if (!own) return 'gone'
+      return deepEqual(own.loot, decision) ? 'left' : deepEqual(own.loot, was) ? 'gone' : 'changed'
+    },
+    back: (done) => {
+      const back = () => editPlan(month, (p) => ({ ...p, loot: was }))
+      // Gone, as it came – only when nothing changed it since, to the last field (as `topUpHull`, przegląd 2 N3). Its
+      // deletion refused (said by `deleteOrSay`): the decision taken back in the plan that stays (T550). `done` only once the
+      // decision is gone.
+      const untouched = asWritten(month, wrote)
+      if (untouched)
+        return void deleteOrSay('months', untouched.id).then((gone) => {
+          if (gone || back()) done?.()
+        })
+      if (back()) done?.()
+    }
+  }
+}
+
+/**
+ * The loot split of `month` (D18): next month's daily envelopes and goals; the rest to the shields. „Cofnij” (UX-8) gives
+ * the month's plan back as it was before (`writeLoot`); a decision changed since stays, said (`undoKept`). `onUndo` – after a
+ * decision taken back (the screen's draft of the split back). false = nothing written (no toast).
+ */
+export function decideLoot(month: string, loot: number, choice: LootChoiceGiven, onUndo?: () => void): boolean {
+  const written = writeLoot(month, loot, choice)
+  if (!written) return false
+  const { decision } = written
   const text = lootSplitText({ goals: sum(decision.goals), envelopes: sum(decision.envelopes), nextMonth: decision.nextMonth, shields: decision.shields })
   toast(`Podział nadwyżki zatwierdzony: ${text}.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       if (!canWrite()) return
-      const own = allPlans().find((p) => p.month === month)
-      // The plan gone meanwhile (another computer): nothing to take back – never a plan made anew (T46 would pin the
-      // month to a copy). Its decision as before already (taken back there) – nothing either; another one – it stays.
-      if (!own) return
-      if (!deepEqual(own.loot, decision)) return deepEqual(own.loot, was) ? undefined : undoKept(0, 1)
-      const back = () => editPlan(month, (p) => ({ ...p, loot: was }))
-      // Gone, as it came – only when nothing changed it since, to the last field (as `topUpHull`, przegląd 2 N3). Its
-      // deletion refused (said by `deleteOrSay`): the decision taken back in the plan that stays (T550). The screen's draft
-      // back only once the decision is gone.
-      const untouched = asWritten(month, wrote)
-      if (untouched)
-        return void deleteOrSay('months', untouched.id).then((gone) => {
-          if (gone || back()) onUndo?.()
-        })
-      if (back()) onUndo?.()
+      const state = written.state()
+      if (state === 'changed') undoKept(0, 1)
+      else if (state === 'left') written.back(onUndo)
     }
   })
   return true
@@ -248,16 +321,17 @@ export function decideLoot(month: string, loot: number, choice: { nextMonth: num
 /**
  * „Pokryj z koperty…” (F28, D73): `amount` of this month's limit moved from the envelope `from` to the overrun `to` –
  * two changes of the plan at once, in the watch's log; the game rates the day by the limits before it. „Cofnij” takes
- * the cover back.
+ * the cover back. false = nothing written (`editPlan` says why).
  */
-export function coverEnvelope(month: string, from: string, to: string, amount: number, names: { from: string; to: string }): void {
-  if (!canWrite() || amount <= 0 || from === to) return
+export function coverEnvelope(month: string, from: string, to: string, amount: number, names: { from: string; to: string }): boolean {
+  if (!canWrite() || amount <= 0 || from === to) return false
   const id = newId()
-  editPlan(month, (p) => ({ ...p, envelopeCovers: [...(p.envelopeCovers ?? []), { id, from, to, amount, at: new Date().toISOString() }] }))
+  if (!editPlan(month, (p) => ({ ...p, envelopeCovers: [...(p.envelopeCovers ?? []), { id, from, to, amount, at: new Date().toISOString() }] }))) return false
   toast(`Koperta ${names.to} pokryta z ${names.from}: ${plnText(amount)} zł limitu.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => editPlan(month, (p) => ({ ...p, envelopeCovers: (p.envelopeCovers ?? []).filter((c) => c.id !== id) }))
   })
+  return true
 }
 
 /**

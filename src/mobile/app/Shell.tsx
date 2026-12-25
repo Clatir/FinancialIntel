@@ -31,6 +31,7 @@ import { IconBars, IconBox, IconChevronRight, IconEnvelope, IconGrid, IconImage,
 import { CompactTitle } from '@renderer/components/PageHeader'
 import { api } from '@renderer/lib/api'
 import { useInboxCount } from '@renderer/store/inboxCount'
+import { openScreenFile, useScreen } from '@renderer/features/import/screen'
 import { plural } from '@shared/format'
 import { signIn, usePhone } from '../phone'
 import { phoneHost } from '../hostRef'
@@ -40,7 +41,8 @@ import { PhoneSettings } from './PhoneSettings'
 import { PhoneOperations } from './PhoneOperations'
 import { PhoneInbox, PhoneInboxWatcher } from './PhoneInbox'
 import { PhoneDuplicates } from './PhoneDuplicates'
-import { PhoneScreenshot } from './PhoneScreenshot'
+import { PhoneScreenshot, showEarlier } from './PhoneScreenshot'
+import { useImagePick } from './useImagePick'
 import { MonthPage } from '@renderer/features/month/MonthPage'
 import { RadarPage } from '@renderer/features/radar/RadarPage'
 import { CargoPage } from '@renderer/features/cargo/CargoPage'
@@ -50,7 +52,10 @@ import { NoticePlanner, installPlannedDue } from './notices'
 import { PhoneBackground } from './PhoneBackground'
 import { PHONE_TABS, currentTab, type PhoneTab, type PhoneTabId } from './tabs'
 
-/** `focus` – the part of „Telefon” a link opened it for (ICTTJ's folder: the docking's, the star map's). */
+/**
+ * `focus` – the part of „Telefon” a link opened it for (ICTTJ's folder: the docking's, the star map's); of the screenshot's
+ * screen: 'earlier' – its list met instead of another image (T3).
+ */
 export const usePhoneTab = create<{ tab: PhoneTab; focus: string | null }>(() => ({ tab: 'main', focus: null }))
 
 /** The screens the phone has (the rest says it is on a computer). */
@@ -197,7 +202,7 @@ function openTab(id: PhoneTabId): void {
 }
 
 function BottomNav({ tab, page }: { tab: PhoneTab; page: string }) {
-  // The count Pulpit reads (X-4, T694) – published by `PhoneInboxWatcher`; on „Więcej”, whose row Powiadomienia is (T765).
+  // The count Pulpit reads (X-4, T694) – published by `PhoneInboxWatcher`; on „Więcej”, whose row „Do zrobienia” is (T765).
   const reports = useInboxCount()
   const current = currentTab(tab, page)
   return (
@@ -236,9 +241,9 @@ const ROW_ICON = 20
 const rowIcon = (Icon: typeof IconBox): ReactNode => <Icon size={ROW_ICON} strokeWidth={line(ROW_ICON)} />
 
 /**
- * „Więcej” (T765): the screens without a tab of their own – the fixed costs, the coming 90 days, the analyses and the
- * notifications (their count, as on the tab) – then the budget's settings and this phone's (no Dowództwo – B3, T728).
- * Plan miesiąca and Cele are tabs. Under the notifications: the operations of a screenshot (D118 (7), T800).
+ * „Więcej” (T765): the screens without a tab of their own – the fixed costs, the coming 90 days, the analyses and what is
+ * to do (its count, as on the tab) – then the budget's settings and this phone's (no Dowództwo – B3, T728). Plan miesiąca
+ * and Cele are tabs. Under „Do zrobienia”: the operations of a screenshot (D118 (7), T800).
  */
 function MoreScreen() {
   const reports = useInboxCount()
@@ -248,12 +253,12 @@ function MoreScreen() {
         <MoreItem onClick={() => goPage('cargo')} label="Stałe koszty" sub="stałe opłaty, limit stałych kosztów, odkładki" glyph={rowIcon(IconBox)} testId="phone-more-cargo" />
         <MoreItem onClick={() => goPage('radar')} label="Nadchodzące" sub="90 dni, pożyczki, pozycje planowane, salda kont" glyph={rowIcon(IconRadar)} testId="phone-more-radar" />
         <MoreItem onClick={() => goPage('intel')} label="Analizy" sub="krzywa majątku, wydatki, prognozy" glyph={rowIcon(IconBars)} testId="phone-more-intel" />
-        <MoreItem onClick={() => goPage('inbox')} label="Powiadomienia" sub="do rozpatrzenia" glyph={rowIcon(IconInbox)} badge={reports} testId="phone-nav-inbox" />
+        <MoreItem onClick={() => goPage('inbox')} label="Do zrobienia" sub="sprawy czekające na decyzję" glyph={rowIcon(IconInbox)} badge={reports} testId="phone-nav-inbox" />
         <MoreItem onClick={() => setPhoneTab('screenshot')} label="Dodaj ze zrzutu ekranu" sub="operacje z XTB albo banku" glyph={rowIcon(IconImage)} testId="phone-more-screenshot" />
       </RowsCard>
       <RowsCard>
         <MoreItem onClick={() => goPage('settings')} label="Ustawienia" sub="nazwa, konta, kategorie, rezerwy i limity, domownicy" glyph={rowIcon(IconSliders)} testId="phone-more-budget-settings" />
-        <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, konto, powiadomienia" glyph={<PhoneGlyph size={ROW_ICON} />} testId="phone-nav-settings" />
+        <MoreItem onClick={() => setPhoneTab('settings')} label="Telefon" sub="synchronizacja, powiadomienia, skrót do wpisu, podpis" glyph={<PhoneGlyph size={ROW_ICON} />} testId="phone-nav-settings" />
       </RowsCard>
     </div>
   )
@@ -265,7 +270,7 @@ const COMPUTER_ONLY: ReadonlySet<string> = new Set(['import', 'reports', 'sync']
 /** A screen of the computers the phone does not have (yet, or for good – `COMPUTER_ONLY`): said, with the way back. */
 function NotOnPhone({ page }: { page: string }) {
   const def = PAGES.find((p) => p.page === page)
-  const name = def?.label ?? (page === 'inbox' ? 'Powiadomienia' : page === 'sync' ? 'Synchronizacja' : page === 'settings' ? 'Ustawienia' : page)
+  const name = def?.label ?? (page === 'inbox' ? 'Do zrobienia' : page === 'sync' ? 'Synchronizacja' : page === 'settings' ? 'Ustawienia' : page)
   return (
     <div className="flex flex-col" data-testid="phone-not-here" data-page={page}>
       <CompactTitle title={name} />
@@ -284,7 +289,7 @@ function NotOnPhone({ page }: { page: string }) {
 /**
  * The large title the window draws over a screen scrolled by the window (T764): „Więcej”, „Telefon” and the computers'
  * screens without a head of their own on the phone. Null – the screen draws its own (Pulpit with the day, Operacje and Plan
- * miesiąca inside their scroll, Powiadomienia with the count, Ustawienia with its note, the notes of a computer's screen).
+ * miesiąca inside their scroll, „Do zrobienia” with the count, Ustawienia with its note, the notes of a computer's screen).
  */
 function windowTitle(tab: PhoneTab, page: string): string | null {
   if (tab === 'more') return 'Więcej'
@@ -296,16 +301,49 @@ function windowTitle(tab: PhoneTab, page: string): string | null {
 /**
  * The quick entry: the computers' window as a sheet over everything (one window – `host.ts`). It ends on the keyboard's top edge
  * (`--kb-inset`, T577): the amount and „Zapisz” stay above the keyboard, the form scrolls between them.
+ *
+ * Opened from outside the app (T2) it may meet a dialog open (at the page's end, the same layer): it goes over it then, and the
+ * dialog waits under it as it was. „Ze zrzutu ekranu” (T3): the photos over the sheet – closed without a choice, the entry is
+ * still there; an image chosen is read on its screen, the entry's draft waits. Until the image comes (iOS closes the photos
+ * first, a big one takes a moment, one of iCloud minutes) the sheet says so and takes no entry – it would vanish with the
+ * sheet; closed, it waits for the image no more.
  */
 function QuickSheet() {
   const [open, setOpen] = useState(false)
-  useEffect(() => phoneHost().quickSheet.on(setOpen), [])
+  const [over, setOver] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const shot = useImagePick((f) => {
+    // The draft waits with the value of the field typed in.
+    commitActiveField()
+    void api.quickClose()
+    setPhoneTab('screenshot')
+    void openScreenFile(f)
+  }, 'quick-screenshot-input')
+  const { drop } = shot
+  useEffect(
+    () =>
+      phoneHost().quickSheet.on((on) => {
+        // Closed while the image is still coming: it is given up, and the sheet opened again takes an entry.
+        if (!on) drop()
+        setOpen(on)
+        setOver(on && document.querySelector('.phone-sheet [aria-modal]') != null)
+      }),
+    [drop]
+  )
+  const fromScreenshot = () => {
+    // A list read before and not added yet (or one being read) is not lost to another image: it is shown first.
+    const { phase } = useScreen.getState().session
+    if (phase !== 'review' && phase !== 'reading') return shot.pick()
+    void api.quickClose()
+    commitActiveField()
+    usePhoneTab.setState({ tab: 'screenshot', focus: phase === 'review' ? 'earlier' : null })
+    if (phase === 'review') showEarlier()
+  }
   // U-7 (T693): open, a dialog for a screen reader with the focus kept inside; closed, nothing of it (it stays mounted – T582).
   return (
     <div
       ref={box}
-      className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] z-50 bg-bg', !open && 'hidden')}
+      className={cx('phone-sheet fixed inset-x-0 top-0 bottom-[var(--kb-inset,0px)] bg-bg', over ? 'z-[55]' : 'z-50', !open && 'hidden')}
       role={open ? 'dialog' : undefined}
       aria-modal={open || undefined}
       aria-label={open ? 'Szybki wpis' : undefined}
@@ -313,7 +351,8 @@ function QuickSheet() {
       data-open={open ? '1' : undefined}
     >
       {open && <SheetTrap box={box} />}
-      <QuickApp />
+      <QuickApp onScreenshot={fromScreenshot} reading={shot.picking} />
+      {shot.field}
     </div>
   )
 }
@@ -323,6 +362,9 @@ function SheetTrap({ box }: { box: RefObject<HTMLDivElement | null> }) {
   useFocusTrap(box)
   return null
 }
+
+/** The list of an earlier image added or discarded: the note about it goes with it. */
+const earlierDone = () => usePhoneTab.setState({ focus: null })
 
 export function Shell() {
   const phase = useData((s) => s.phase)
@@ -370,7 +412,7 @@ export function Shell() {
     ) : tab === 'more' ? (
       <MoreScreen />
     ) : tab === 'screenshot' ? (
-      <PhoneScreenshot onOpen={goPage} />
+      <PhoneScreenshot onOpen={goPage} earlier={focus === 'earlier'} onEarlierDone={earlierDone} />
     ) : route.page === 'bridge' ? (
       <PhoneBridge />
     ) : route.page === 'operations' ? (

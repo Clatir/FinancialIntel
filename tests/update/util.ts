@@ -32,6 +32,11 @@ export function appProcessPaths(): string[] {
   return out ? out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : []
 }
 
+/** How many processes of the app show a window now (`MainWindowHandle` – 0 for one hidden in the tray). */
+export function shownWindows(): number {
+  return Number(powershell(`@(Get-Process -Name '${PRODUCT}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count`) || NaN)
+}
+
 /** Close the app like the user would (window close → save → quit), force after a while. Never throws. */
 export async function stopApp(): Promise<void> {
   spawnSync('taskkill', ['/IM', APP_EXE], { stdio: 'ignore' })

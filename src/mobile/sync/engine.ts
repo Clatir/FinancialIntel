@@ -79,6 +79,12 @@ const baseOf = (rel: string, bytes: Uint8Array): string | null => (isDataFile(re
  */
 export const MAX_SENT = 8
 
+/**
+ * A removal made here on its way, among the uploads not confirmed (p1): its answer lost and the file written here again
+ * („Cofnij” of a payment, then another click – the same id), the file gone there was removed by this phone (`dropRemote`).
+ */
+const REMOVAL = 'removal'
+
 /** The uploads of a file not confirmed (a single hash of a build before the list – as a list of it). */
 function sentOf(e: StoredEntry | undefined): readonly string[] {
   const sent = e?.sent as readonly string[] | string | null | undefined
@@ -548,8 +554,10 @@ export class SyncEngine {
       if (e.meta) await memoryFirst(this.d.vfs.setMeta(abs, null))
       return
     }
-    if (e.dirty > 0 && e.data && !isDataFile(rel)) {
+    // The phone's own file, or a record it removed there itself (`REMOVAL`) and has again: it goes up as a new one.
+    if (e.dirty > 0 && e.data && (!isDataFile(rel) || sentOf(e).includes(REMOVAL))) {
       if (e.meta) this.byId.delete(e.meta.id)
+      this.markRemoval(rel, false)
       return memoryFirst(this.d.vfs.setMeta(abs, null))
     }
     if (e.dirty > 0 && e.data && sha1Hex(e.data) !== e.base) {
@@ -719,6 +727,8 @@ export class SyncEngine {
         const rel = relOf(e.path)
         if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) gone.add(rel)
       }
+
+    await this.settleRemovals(gone)
 
     // The files OneDrive refused to give before: asked for again (the delta brings them only when they change).
     const retryBefore = (await this.d.state.get<RetryDownload[]>(RETRY_KEY)) ?? []
@@ -951,6 +961,8 @@ export class SyncEngine {
         // A folder of the path missing there (a new year of operations): made, then the upload again (known before it goes).
         const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
         if (dir) await this.d.graph.ensureFolders(this.rootId, dir)
+        // Taken back meanwhile: nothing of it landed, nothing to send (its tombstone, if any, goes with the removals).
+        if (!this.d.vfs.get(abs)?.data) return
         sending()
         res = await this.d.graph.upload(this.rootId, rel, e.data!, opts)
       }
@@ -960,18 +972,12 @@ export class SyncEngine {
     }
     if (res.ok) {
       const meta = metaOf(res.item)
+      // Removed here while it went up, with no tombstone left (the phone's own file – presence): removed there too.
+      if (!this.d.vfs.get(abs)) return void (await this.removeThere(rel, meta))
       this.byId.set(meta.id, rel)
-      const now = this.d.vfs.get(abs)
-      if (!now?.data) {
-        // Removed here while it went up: removed there too (a record made here keeps a tombstone – its upload's answer may be
-        // lost, T572); changed there meanwhile – the tombstone learns this version, the next push decides.
-        const r = await this.d.graph.remove(meta.id, meta.eTag)
-        const gone = r === 'ok' || r === 'gone'
-        if (gone) this.byId.delete(meta.id)
-        if (now) void memoryFirst(gone ? this.d.vfs.markSynced(abs, now.dirty, null) : this.d.vfs.setMeta(abs, meta)).catch(() => undefined)
-        return
-      }
-      // The mark in memory at once; its IndexedDB write is never waited for here (T570): the push's end says a failure.
+      // The mark in memory at once; its IndexedDB write is never waited for here (T570): the push's end says a failure. Removed
+      // here while it went up – its tombstone learns this version (a record leaves one: its upload is in `sent`), the removals of
+      // this push take it there (`removeThere`).
       void memoryFirst(this.d.vfs.markSynced(abs, e.dirty, meta, hash)).catch(() => undefined)
       return
     }
@@ -1007,7 +1013,8 @@ export class SyncEngine {
       }
       if (now?.meta && isDataFile(rel)) {
         // Removed there since it was taken here (a computer removed it, the pull has not said so yet – the push goes first when
-        // the app leaves): as the pull takes a removal (D112 Q1, T641) – a change made here kept as a copy beside it.
+        // the app leaves): as the pull takes a removal (D112 Q1, T641) – a change made here kept as a copy beside it; removed by
+        // this phone (`REMOVAL`) – it stays and goes up as a new file.
         const before = copies.length
         await this.write([rel], () => this.dropRemote(rel, copies))
         if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
@@ -1030,6 +1037,51 @@ export class SyncEngine {
     }
   }
 
+  /** The mark of a removal on its way (`REMOVAL`) put on the file as it is now, or taken off. */
+  private markRemoval(rel: string, on: boolean): void {
+    const now = sentOf(this.d.vfs.get(absOf(rel)))
+    const rest = now.filter((h) => h !== REMOVAL)
+    if (on || rest.length < now.length) void memoryFirst(this.d.vfs.setSent(absOf(rel), on ? [...rest, REMOVAL] : rest)).catch(() => undefined)
+  }
+
+  /**
+   * Every removal from OneDrive goes here: one version of a file; false – changed there since (the file is there: no removal of it
+   * landed). A record's is marked before it goes, as an upload is (its answer may be lost); refused by OneDrive, it never landed –
+   * its mark comes off (one left by an earlier removal stays: that one may have landed).
+   */
+  private async removeThere(rel: string, meta: RemoteMeta): Promise<boolean> {
+    const added = isDataFile(rel) && !sentOf(this.d.vfs.get(absOf(rel))).includes(REMOVAL)
+    if (added) this.markRemoval(rel, true)
+    let gone = false
+    try {
+      gone = (await this.d.graph.remove(meta.id, meta.eTag || null)) !== 'changed'
+    } catch (err) {
+      if (added && isItemError(err)) this.markRemoval(rel, false)
+      throw err
+    }
+    if (!gone) this.markRemoval(rel, false)
+    return gone
+  }
+
+  /**
+   * The phone's own removals with no answer (`REMOVAL`), settled by the next pull – asked for by the item's id, the delta may say
+   * nothing of a file made and removed between two pulls. Still there: it never landed, a removal seen later is another
+   * device's – the mark comes off. Gone: the file written here again goes up as a new one in this run (`dropRemote`).
+   */
+  private async settleRemovals(gone: Set<string>): Promise<void> {
+    for (const e of this.d.vfs.dirtyEntries()) {
+      const rel = relOf(e.path)
+      if (rel == null || !e.meta || gone.has(rel) || !sentOf(e).includes(REMOVAL)) continue
+      try {
+        if (await this.d.graph.item(e.meta.id)) this.markRemoval(rel, false)
+        else gone.add(rel)
+      } catch (err) {
+        // OneDrive would not say: asked again in the next pull.
+        if (!isItemError(err)) throw err
+      }
+    }
+  }
+
   /**
    * A removal made here sent to OneDrive – only the version it was made on. Changed there since: that version comes back
    * (nothing a computer wrote is removed unseen) – unless it is this phone's own (`base`, `sent` – T572): removed over it.
@@ -1043,8 +1095,7 @@ export class SyncEngine {
     }
     let remote: DriveItem | null
     if (e.meta) {
-      const r = await this.d.graph.remove(e.meta.id, e.meta.eTag || null)
-      if (r === 'ok' || r === 'gone') return removed(e.meta.id)
+      if (await this.removeThere(rel, e.meta)) return removed(e.meta.id)
       remote = await this.d.graph.itemUnder(this.rootId, rel)
       if (!remote) return removed(e.meta.id)
     } else {
@@ -1056,9 +1107,12 @@ export class SyncEngine {
     }
     const read = await this.d.graph.read(remote)
     const meta = metaOf(read.item)
-    if (ownVersion(rel, e, meta, read.bytes)) {
-      const again = await this.d.graph.remove(meta.id, meta.eTag || null)
-      if (again === 'ok' || again === 'gone') return removed(meta.id)
+    const own = ownVersion(rel, e, meta, read.bytes)
+    if (own) {
+      // Its item learned first, as a pull learns it (`layRemote`): the answer to this removal may be lost too.
+      this.byId.set(meta.id, rel)
+      void memoryFirst(this.d.vfs.rebase(abs, meta, own)).catch(() => undefined)
+      if (await this.removeThere(rel, meta)) return removed(meta.id)
     }
     // Looked at again in the data store's turn: the file written here again while OneDrive was asked is a change made here
     // over that version (`takeRemote` – a record's kept as a copy beside it), never laid over unseen.

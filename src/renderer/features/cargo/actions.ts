@@ -1,12 +1,13 @@
 import { addDays, monthOf, warsawNow } from '@shared/calc/dates'
+import { paymentsIndex } from '@shared/calc/cargoStatus'
 import { pastAfterChange } from '@shared/calc/cargoWatch'
 import { linkFromOf, unlinkedPayments, type RecurringPayment } from '@shared/calc/plan'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { containerSchema, MBANK_ACCOUNT_ID, SCHEMA_VERSION, transactionSchema, type Container, type Transaction } from '@shared/schema'
-import { addRecord, canWrite, deleteOrSay, listOf, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
-import { toast, undoKept } from '../../store/ui'
-import { asLeft, leftNow, undoable } from '../../store/undo'
+import { addRecord, addRecords, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, replaceRecords, updateRecord, updateSettings, useData } from '../../store/data'
+import { toast } from '../../store/ui'
+import { asLeft, keptConfirmed, leftNow, undoable } from '../../store/undo'
 import { plnText } from '../../components/fields'
 import { countLabel, monthGenLabel, plDate } from '../../lib/format'
 import { deleteWithUndo } from '../history/actions'
@@ -70,49 +71,59 @@ export function containerRecord(draft: ContainerDraft, id = newId(), now = new D
 }
 
 /**
- * A container added with its payments linked. One container (the form of the hold) says the link with its own „Cofnij”
- * (E2-5, T660) – it takes back the link only, the container stays; `addProposals` (`withUndo` false) has one „Cofnij” for all.
+ * A fee added by its form – with its payments linked, one toast and one „Cofnij” for both (D167; before, the toast spoke
+ * only of the link and took back only it). `note` – a sentence more in the toast (from which month it counts).
  */
-export function addContainer(draft: ContainerDraft, withUndo = true): string | null {
+export function addContainer(draft: ContainerDraft, note = ''): string | null {
   if (!canWrite()) return null
-  const record = containerRecord(draft)
-  addRecord('containers', record)
-  linkPayments(record.id, record.counterparty, true, withUndo)
-  return record.id
+  const { added, linked } = addFees([draft])
+  sayAdded(added, linked, note)
+  return added[0]?.id ?? null
 }
 
 /**
- * The history's proposals added together (UX-81): each by `addContainer` as „Do ładowni” does (its payments linked); one
- * toast with „Cofnij” – it takes back the containers still as they were added (with their links) and says about those
- * changed since (`undoKept`). Returns the ids added.
+ * The history's proposals added – one („Dodaj”) or the ticked ones together (UX-81), each with its payments linked; one
+ * toast with „Cofnij”. Returns the ids added.
  */
 export function addProposals(list: readonly RecurringPayment[]): string[] {
   if (!canWrite() || !list.length) return []
+  const { added, linked } = addFees(list.map(draftFromPayment))
+  sayAdded(added, linked)
+  return added.map((c) => c.id)
+}
+
+function addFees(drafts: readonly ContainerDraft[]): { added: Container[]; linked: number } {
   const added: Container[] = []
-  for (const p of list) {
-    const draft = draftFromPayment(p)
-    const id = addContainer({ ...draft, name: draft.name.trim() }, false)
-    const record = id ? useData.getState().records.containers[id]?.record : undefined
-    if (record) added.push(record)
+  let linked = 0
+  for (const draft of drafts) {
+    const record = containerRecord({ ...draft, name: draft.name.trim() })
+    if (!addRecord('containers', record)) continue
+    linked += linkFound(record.id, record.counterparty)?.found.length ?? 0
+    added.push(leftNow('containers', record.id) ?? record)
   }
-  if (!added.length) return []
-  toast(`Dodano stałe opłaty: ${countLabel(added.length, 'stała opłata', 'stałe opłaty', 'stałych opłat')}.`, 'success', 8000, {
+  return { added, linked }
+}
+
+/**
+ * What was added, with „Cofnij”: it takes back the fees still as they were added – with their links, their payments are
+ * ordinary expenses again (B58) – and says about those changed since (`undoKept`).
+ */
+function sayAdded(added: readonly Container[], linked: number, note = ''): void {
+  if (!added.length) return
+  const what =
+    added.length === 1 ? `Dodano stałą opłatę: ${added[0]!.name} ${plnText(added[0]!.amount)} zł.` : `Dodano stałe opłaty: ${countLabel(added.length, 'stała opłata', 'stałe opłaty', 'stałych opłat')}.`
+  toast([what, linked ? `Połączone płatności: ${linked}.` : '', note].filter(Boolean).join(' '), 'success', 8000, {
     label: 'Cofnij',
     run: () => {
-      let back = 0
-      for (const record of added) {
-        const cur = useData.getState().records.containers[record.id]?.record
-        if (!cur || !sameContentAs(cur, record)) continue
-        // Their payments are ordinary expenses again, as after deleting a container (B58).
-        const still = listOf(useData.getState().records.transactions).filter((t) => t.containerId === record.id)
-        if (still.length) replaceRecords('transactions', still.map((t) => ({ ...t, containerId: null })))
-        deleteOrSay('containers', record.id)
-        back++
-      }
-      undoKept(back, added.length - back, 'stałe opłaty')
+      if (!canWrite()) return
+      // Its payments let go only once it is gone (as `deleteContainer`): one the disk refused (said) keeps them.
+      for (const record of undoable(added, (r) => asLeft('containers', r.id, r), 'stałe opłaty'))
+        void deleteOrSay('containers', record.id).then((gone) => {
+          const still = gone ? listOf(useData.getState().records.transactions).filter((t) => t.containerId === record.id) : []
+          if (still.length) replaceRecords('transactions', still.map((t) => ({ ...t, containerId: null })))
+        })
     }
   })
-  return added.map((c) => c.id)
 }
 
 /** Where linking starts (T379): the month before the budget's first month (`linkFromOf`); null = no budget yet. */
@@ -126,28 +137,35 @@ export function paymentsToLink(counterparty: string, txs: readonly Transaction[]
   return from ? unlinkedPayments(txs, counterparty, from, containerIds).length : 0
 }
 
-/**
- * Link the counterparty's payments to the container: the cargo's (a periodic fee from its tank), no envelope's – the
- * engine counts what is linked. The import links new ones by itself. „Połącz płatności” (not `quiet`) changes many
- * operations at once – its toast has „Cofnij” (E2-5, T660); so has linking with one container added (`quiet`, `withUndo`:
- * it takes back the link only). Linking with containers added together (`addProposals`: one „Cofnij” for all of them,
- * links too) and the start wizard (nothing to take back yet) is said only.
- */
-export function linkPayments(containerId: string, counterparty: string, quiet = false, withUndo = !quiet): number {
+/** The counterparty's payments linked to the container now; null – none to link (or no budget yet). */
+function linkFound(containerId: string, counterparty: string): { found: Transaction[]; linked: Transaction[]; from: string } | null {
   const from = linkFrom()
-  if (!from || !canWrite()) return 0
+  if (!from || !canWrite()) return null
   const records = useData.getState().records
   // A payment of a container deleted (B58) is not linked: it may join this one.
   const found = unlinkedPayments(listOf(records.transactions), counterparty, from, new Set(Object.keys(records.containers)))
-  if (!found.length) {
-    if (!quiet) toast('Brak płatności do połączenia.', 'info', 3500)
-    return 0
-  }
+  if (!found.length) return null
   const linked = found.map((t) => ({ ...t, containerId }))
   replaceRecords('transactions', linked)
+  return { found, linked, from }
+}
+
+/**
+ * Link the counterparty's payments to the container: the cargo's (a periodic fee from its tank), no envelope's – the
+ * engine counts what is linked. The import links new ones by itself. „Połącz płatności” changes many operations at once –
+ * its toast has „Cofnij” (E2-5, T660); `quiet` – the start wizard's (nothing to take back yet) is said only. A fee added
+ * says its links in its own toast (`addContainer`, `addProposals`).
+ */
+export function linkPayments(containerId: string, counterparty: string, quiet = false): number {
+  const done = linkFound(containerId, counterparty)
+  if (!done) {
+    if (!quiet && canWrite() && linkFrom()) toast('Brak płatności do połączenia.', 'info', 3500)
+    return 0
+  }
+  const { found, linked, from } = done
   const text = `Połączono ze stałą opłatą: ${countLabel(found.length, 'płatność', 'płatności', 'płatności')} od ${plDate(from)}.`
-  if (withUndo) toast(text, 'info', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
-  else toast(text, 'info', 3500)
+  if (quiet) toast(text, 'info', 3500)
+  else toast(text, 'info', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
   return found.length
 }
 
@@ -358,18 +376,28 @@ export async function deleteContainer(c: Container): Promise<boolean> {
 }
 
 /**
- * A fixed fee paid where no file of the bank shows it (cash, Portfel XTB) – or before its import (F1): its operation
- * today, linked to the container, with its amount, account and category; „Cofnij” takes it back. An operation of an
- * imported account is matched with the bank's row by the next import (a hand-typed entry).
+ * The ids of today's payments of these dues, the oldest first: each its due's own on every device (`answerId` – the fee
+ * and the month of the due, whatever day it shows there). The payments of one day pay the dues in their ids' order
+ * (`byPaymentDay`), and these grow with the dues – the oldest gets its own amount. They come before what is typed today,
+ * though: another amount of today, or one of them in the folder already – new ids, the last of the day.
  */
-export function payContainer(c: Container, amount: number = c.amount): string | null {
-  if (!canWrite()) return null
+function paymentIds(c: Container, dues: ReadonlyArray<{ due: string; amount: number }>): string[] {
+  const { transactions } = useData.getState().records
+  const today = warsawNow().date
+  const ids = dues.map((d) => answerId(`fee:${c.id}`, `${monthOf(d.due)}-01`, {}))
+  const others = (paymentsIndex(listOf(transactions)).byContainer.get(c.id) ?? []).filter((p) => p.date === today && p.id > ids[0]!)
+  const own = ids.every((id) => !transactions[id]) && others.every((p) => dues.every((d) => d.amount === p.amount))
+  return own ? ids : dues.map(() => newId()).sort()
+}
+
+/** The payment of a fee made today: its operation, linked to the container, with its account, category and payee. */
+function paymentOf(c: Container, amount: number, id: string): Transaction {
   const accounts = useData.getState().fi?.settings.accounts ?? []
   const accountId = accounts.some((a) => a.id === c.accountId && !a.archived) ? c.accountId! : MBANK_ACCOUNT_ID
   const now = new Date().toISOString()
-  const record = transactionSchema.parse({
+  return transactionSchema.parse({
     schemaVersion: SCHEMA_VERSION,
-    id: newId(),
+    id,
     createdAt: now,
     updatedAt: now,
     date: warsawNow().date,
@@ -380,16 +408,72 @@ export function payContainer(c: Container, amount: number = c.amount): string | 
     counterparty: c.counterparty.trim() || c.name,
     containerId: c.id
   })
+}
+
+/**
+ * A fixed fee paid where no file of the bank shows it (cash, Portfel XTB) – or before its import (F1): its operation
+ * today, linked to the container, with its amount, account and category; „Cofnij” takes it back. An operation of an
+ * imported account is matched with the bank's row by the next import (a hand-typed entry). `due` – the one it pays.
+ */
+export function payContainer(c: Container, amount: number = c.amount, due?: string): string | null {
+  if (!canWrite()) return null
+  const record = paymentOf(c, amount, due ? paymentIds(c, [{ due, amount }])[0]! : newId())
   addRecord('transactions', record)
   toast(`Zapisano płatność: ${c.name} ${plnText(amount)} zł (dziś).`, 'success', 6000, {
     label: 'Cofnij',
     run: () => {
       const cur = useData.getState().records.transactions[record.id]?.record
       if (!cur || !sameContentAs(cur, record)) return undoChanged()
-      void deleteOrSay('transactions', record.id)
+      if (!keptConfirmed([record])) void deleteOrSay('transactions', record.id)
     }
   })
   return record.id
+}
+
+/**
+ * „Zapłacone dziś” of the list of matters: every overdue due of the fee (`feesToPay`, the oldest first) paid today, an
+ * operation each – one toast and one „Cofnij”.
+ */
+export function payDues(c: Container, dues: ReadonlyArray<{ due: string; amount: number }>): boolean {
+  if (dues.length < 2) return dues.length === 1 && payContainer(c, dues[0]!.amount, dues[0]!.due) != null
+  if (!canWrite()) return false
+  const ids = paymentIds(c, dues)
+  const records = dues.map((d, i) => paymentOf(c, d.amount, ids[i]!))
+  if (!addRecords('transactions', records)) return false
+  toast(`Zapisano ${countLabel(records.length, 'płatność', 'płatności', 'płatności')}: ${c.name}, razem ${plnText(records.reduce((a, r) => a - r.amount, 0))} zł (dziś).`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => {
+      const left = records.filter((r) => asLeft('transactions', r.id, r))
+      if (!canWrite() || keptConfirmed(left)) return
+      for (const r of undoable(records, (x) => left.includes(x), 'płatności')) void deleteOrSay('transactions', r.id)
+    }
+  })
+  return true
+}
+
+/**
+ * „Połącz” of the list of matters: expenses already in the budget under another name (`FeeToPay.found`) become the fee's
+ * payments, as „Połącz” in Stałe koszty – nothing is added; „Cofnij” gives them back what they were linked to.
+ */
+export function linkFoundPayments(c: Container, ids: readonly string[]): boolean {
+  if (!canWrite()) return false
+  const { transactions, containers } = useData.getState().records
+  const found = ids.map((id) => transactions[id]?.record).filter((t): t is Transaction => !!t && !(t.containerId && containers[t.containerId]))
+  if (!found.length || found.length !== ids.length) {
+    toast('Ten wydatek zmienił się przed chwilą – nic nie połączono.', 'info', 6000)
+    return false
+  }
+  const linked = found.map((t) => ({ ...t, containerId: c.id }))
+  replaceRecords('transactions', linked)
+  // A newer version's operation is not written (B67): nothing of it to say or to take back.
+  const wrote = linked.filter((t) => leftNow('transactions', t.id) === t)
+  if (!wrote.length) {
+    toast(NEWER_RECORD_MESSAGE, 'error', 8000)
+    return false
+  }
+  const what = wrote.length === 1 ? `wydatek ${plnText(-wrote[0]!.amount)} zł z ${plDate(wrote[0]!.date)}` : countLabel(wrote.length, 'wydatek', 'wydatki', 'wydatków')
+  toast(`Połączono z opłatą ${c.name}: ${what}.`, 'success', 8000, { label: 'Cofnij', run: unlinkUndo(found, linked) })
+  return true
 }
 
 /**

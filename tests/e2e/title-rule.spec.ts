@@ -6,7 +6,7 @@ import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
-import { pickCategory } from './forms'
+import { pickCategory, ROW_DATE } from './forms'
 
 const MBANK = '01KDEFACC00000000000000001'
 const GROCERIES = '01KDEFCAT00000000000000101'
@@ -55,7 +55,7 @@ test('reguła dla tytułu: błąd przy polu, historia przez podgląd zmian zbior
     await expect(page.getByTestId('page-operations')).toBeVisible()
     await page.getByTestId('operations-period-menu').click()
     await page.getByTestId('operations-period-all').click()
-    await page.locator(`[data-testid="operation-row"][data-key="${OPEN}"]`).click()
+    await page.locator(`[data-testid="operation-row"][data-key="${OPEN}"]`).click({ position: ROW_DATE })
     await page.getByTestId('operation-title-rule').click()
     const panel = page.getByTestId('operation-title-rule-panel')
     await expect(panel).toBeVisible()

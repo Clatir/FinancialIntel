@@ -1,5 +1,5 @@
 // The phone's log and course (iC, IP11–IP14): Operacje – ticking and the change of the ticked, a saved view, the export
-// given to iOS's sharing; Meldunki – pairs of transfers joined, duplicates merged; Plan miesiąca and Radar edited, sent
+// given to iOS's sharing; „Do zrobienia” – pairs of transfers joined, duplicates merged; Plan miesiąca and Radar edited, sent
 // to OneDrive.
 import type { Page } from '@playwright/test'
 import { expect, test } from './page-errors'
@@ -118,7 +118,7 @@ test('Operacje: zaznaczone dostają kategorię, widok zapisany, eksport CSV do u
   ])
 })
 
-test('Meldunki: pary przelewów połączone, duplikat scalony', async ({ page }) => {
+test('„Do zrobienia”: pary przelewów połączone, duplikat scalony w wierszu', async ({ page }) => {
   await connect(page)
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
@@ -132,13 +132,21 @@ test('Meldunki: pary przelewów połączone, duplikat scalony', async ({ page })
     .poll(() => driveRecords('transactions').filter((t) => t.kind === 'transfer').map((t) => [t.accountId, t.amount, t.bothSides, t.counterAccountId]), { timeout: 20_000 })
     .toEqual([[MBANK, -zl(200), true, WALLET]])
 
-  // The duplicate (counted a moment after the folder opened): its panel – merged, one Lidl left.
+  // The duplicate (counted a moment after the folder opened): the row says both operations; „…” leads to their screen.
   const dup = page.locator('[data-testid="inbox-item"][data-kind="duplicates"]')
   await expect(dup).toBeVisible({ timeout: 20_000 })
-  await dup.getByTestId('inbox-open').click()
+  await expect(dup).toContainText('Możliwy duplikat: Lidl')
+  await expect(dup).toContainText('wpis ręczny')
+  await expect(dup.getByTestId('inbox-item-also')).toContainText(/LIDL 63,55\szł, \d\d\.\d\d, z banku/)
+  await dup.getByTestId('inbox-more').click()
+  await page.getByRole('menuitem', { name: 'Wszystkie możliwe duplikaty' }).click()
   await expect(page.getByTestId('page-duplicates')).toBeVisible()
   await expect(page.getByTestId('duplicate-group')).toHaveCount(1)
-  await page.getByTestId('duplicates-merge').click()
+  // „Ta sama, scal” in the row itself: one Lidl left, the row gone.
+  await page.getByTestId('phone-nav-more').click()
+  await page.getByTestId('phone-nav-inbox').click()
+  await dup.getByTestId('inbox-merge').click()
+  await expect(dup).toHaveCount(0)
   await expect.poll(() => driveRecords('transactions').filter((t) => String(t.counterparty).toLowerCase() === 'lidl').length, { timeout: 20_000 }).toBe(1)
 })
 
@@ -178,7 +186,7 @@ test('Plan miesiąca i Radar – zmiany z telefonu idą na OneDrive', async ({ p
   await buoy.getByTestId('buoy-date').press('Enter')
   await buoy.getByTestId('buoy-amount').click()
   await buoy.getByTestId('buoy-amount').fill('250')
+  // Enter in the last field saves the form (A4, D167).
   await buoy.getByTestId('buoy-amount').press('Enter')
-  await buoy.getByTestId('buoy-save').click()
   await expect.poll(() => driveRecords('scheduled').map((b) => [b.name, b.amount]), { timeout: 20_000 }).toEqual([['Przegląd auta', -zl(250)]])
 })

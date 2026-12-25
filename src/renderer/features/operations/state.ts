@@ -5,6 +5,7 @@ import { pendingPairsOf } from '@shared/calc/dock'
 import { budgetStartOf, computeFleet } from '@shared/calc/fleet'
 import { kindUndone, unlinkedBy, withKind } from '@shared/calc/kinds'
 import { entryAccount } from '@shared/calc/quick'
+import { followShop, noFill, shopHint, shopKey, type ShopFill, type ShopKnowledge } from '@shared/calc/shops'
 import { confirmedChanges } from '@shared/calc/balances'
 import { newId } from '@shared/ids'
 import { brandKeyOf, emptyFilter, filterOf, inPeriod, LIST_KEYS, narrows, noNarrowing, OPERATION_MARKS, refundablesFilter, showsView, viewFilter, type OperationsFilter, type PeriodFilter } from '@shared/operationsView'
@@ -14,12 +15,14 @@ import { stripDeletedCovers } from '@shared/calc/repayments'
 import { deepEqual, sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, TX_KIND_LABEL, TX_KINDS, transactionSchema, type OperationView, type Share, type Transaction, type TxKind } from '@shared/schema'
 import { addRecord, canWrite, deleteRecords, discardDraft, listOf, replaceRecords, updateRecord, updateSettings, useData, type RecordMaps } from '../../store/data'
-import { askGuard } from '../../store/guard'
+import { askGuard, dropAsks } from '../../store/guard'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { deliveriesFor, deliveriesOfLists } from '../../store/deliveries'
 import { useIctj } from '../../store/ictj'
+import { shopKnowledge, shopsNow } from '../../store/shops'
 import { plural } from '../../lib/format'
 import { commitActiveField, navigate, toast } from '../../store/ui'
+import { closedNow } from '../../lib/afterClose'
 import { deleteManyWithUndo, deleteWithUndo, restoreDeleted } from '../history/actions'
 import { rememberBrands, saveKeywordRule, undoRules } from '../import/rules'
 import { clickTick, extendTick, pruneTicked, tickAll, type Modifiers } from './rangeSelect'
@@ -73,6 +76,11 @@ interface OperationsUi {
    * new entry not hidden by it once written. Another filter lets it go.
    */
   keptId: string | null
+  /**
+   * The new entry in the editor (D1): who filled its category and account – its shop or the user –, the shops as they were
+   * when it began (its own record is no history of its shop). null – another operation is shown.
+   */
+  entryFill: { id: string; fill: ShopFill; shops: Pick<ShopKnowledge, 'lastByBrand' | 'accounts'> } | null
 }
 
 /** The month the list's default period was last set to (B81): the app lives in the tray for weeks. */
@@ -87,7 +95,8 @@ export const useOperationsUi = create<OperationsUi>(() => ({
   ticked: {},
   tickAnchor: null,
   shown: false,
-  keptId: null
+  keptId: null,
+  entryFill: null
 }))
 
 export function setFilter(patch: Partial<OperationsFilter>): void {
@@ -183,10 +192,10 @@ export function clickTickRow(order: readonly string[], id: string, mods: Modifie
   useOperationsUi.setState({ ticked: next.ticked as Record<string, true>, tickAnchor: next.anchor })
 }
 
-/** Shift+arrow: the cursor (the selected row) moves one row and the rows it left and reached are ticked; returns the new cursor. */
-export function extendTickFromCursor(order: readonly string[], dir: 1 | -1): string | null {
-  const { ticked, tickAnchor, selectedId } = useOperationsUi.getState()
-  const next = extendTick({ ticked, anchor: tickAnchor }, order, selectedId, dir)
+/** Shift+arrow: the cursor (the selected row, the queue's own) moves one row and the rows it left and reached are ticked; returns the new cursor. */
+export function extendTickFromCursor(order: readonly string[], dir: 1 | -1, from = useOperationsUi.getState().selectedId): string | null {
+  const { ticked, tickAnchor } = useOperationsUi.getState()
+  const next = extendTick({ ticked, anchor: tickAnchor }, order, from, dir)
   useOperationsUi.setState({ ticked: next.ticked as Record<string, true>, tickAnchor: next.anchor })
   return next.cursor
 }
@@ -361,7 +370,7 @@ export function selectOperation(id: string | null): void {
   commitActiveField()
   const prev = useOperationsUi.getState().selectedId
   if (prev && prev !== id && useData.getState().drafts[prev]) discardDraft('transactions', prev)
-  useOperationsUi.setState({ selectedId: id })
+  useOperationsUi.setState((s) => ({ selectedId: id, entryFill: s.entryFill?.id === id ? s.entryFill : null }))
 }
 
 const lastAccount = (): string | null => {
@@ -382,9 +391,10 @@ export function rememberAccount(id: string): void {
 
 /**
  * A new operation as a draft (written on the first change – leaving it untouched drops it): an expense now, on the
- * account used last in the folder (AP-20 – the other computer's entries too), else on this computer.
+ * account used last in the folder (AP-20 – the other computer's entries too), else on this computer. `fill` – who filled the
+ * category and the account of an entry brought from the quick entry („Pełny formularz”).
  */
-export function newOperation(over: Partial<Transaction> = {}): string {
+export function newOperation(over: Partial<Transaction> = {}, fill?: ShopFill): string {
   const state = useData.getState()
   const fi = state.fi
   const accounts = fi?.settings.accounts.filter((a) => !a.archived) ?? []
@@ -396,6 +406,7 @@ export function newOperation(over: Partial<Transaction> = {}): string {
   const quiet = fi?.settings.orders.quietHours
   const time = quiet && inClockWindow(clock, quiet.from, quiet.to) ? null : clock
   const record = transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: now, updatedAt: now, date, time, accountId: account, amount: 0, ...over })
+  const { lastByBrand, accounts: shopAccounts } = shopsNow()
   addRecord('transactions', record, { draft: true })
   navigate({ page: 'operations' })
   // A new entry is always visible: its month when the period does not hold its day (B77 – a range too), without filters
@@ -406,7 +417,57 @@ export function newOperation(over: Partial<Transaction> = {}): string {
   if (narrows(f)) showFilter({ ...noNarrowing(), query: f.query })
   useOperationsUi.setState({ keptId: record.id })
   selectOperation(record.id)
+  // What the entry was opened with is as chosen by hand (the shop never changes it).
+  useOperationsUi.setState({
+    entryFill: {
+      id: record.id,
+      fill: fill ?? { ...noFill(record.accountId), ...(over.categoryId !== undefined ? { category: 'hand' as const } : {}), ...(over.accountId ? { account: 'hand' as const } : {}) },
+      shops: { lastByBrand, accounts: shopAccounts }
+    }
+  })
   return record.id
+}
+
+/** The category or the account of the new entry chosen by the user ('hand' – the shop leaves it from now on) or taken from a hint. */
+export function markEntry(id: string, by: Partial<Pick<ShopFill, 'category' | 'account'>>): void {
+  useOperationsUi.setState((s) => (s.entryFill?.id === id ? { entryFill: { ...s.entryFill, fill: { ...s.entryFill.fill, ...by } } } : s))
+}
+
+/**
+ * An edit of what a shop is known by (the name, the title, the amount) in the editor (D1): a new entry's category and
+ * account follow the shop in the same write (`followShop`), one of a rule „także dla wpisów ręcznych” too; any other
+ * operation – the edit alone (`updateOperation`). `lastCategory` – the category last used with a name taken from the
+ * list, when the shop says none. An account whose balance is confirmed is never changed unasked: it stays.
+ */
+export function updateShopOf(id: string, fn: (r: Transaction) => Transaction, direct: boolean, lastCategory?: string | null): boolean {
+  const entry = useOperationsUi.getState().entryFill
+  if (entry?.id !== id) return updateOperation(id, fn, direct)
+  const know = shopKnowledge(entry.shops)
+  let filled = entry.fill
+  const follow = (t: Transaction): Transaction => {
+    const r = fn(t)
+    // Another kind has no shop: the account a shop gave goes back to the one the entry began on.
+    if (r.kind !== 'expense' || r.bank) {
+      if (entry.fill.account !== 'history') return r
+      filled = { ...entry.fill, account: null }
+      return { ...r, accountId: entry.fill.baseAccount }
+    }
+    const share = shareOf(r)
+    const byHand = entry.fill.account === 'hand'
+    const shop = shopKey(r.counterparty, know.aliases)
+    let hint = shopHint({ counterparty: r.counterparty, title: r.title, amount: r.amount, accountId: byHand ? r.accountId : entry.fill.baseAccount, accountByHand: byHand, direction: r.amount > 0 ? 'in' : 'out' }, know)
+    const remembered = !hint.category && !!lastCategory && know.usable(lastCategory)
+    if (remembered) hint = { ...hint, category: { id: lastCategory!, source: 'history' } }
+    let next = followShop(r, entry.fill, hint, shop)
+    if (!direct && next.accountId !== r.accountId && confirmedChanges([[r, { ...r, accountId: next.accountId }]], listOf(useData.getState().records.balances ?? {})).length)
+      next = { ...next, accountId: r.accountId, fill: { ...next.fill, account: entry.fill.account } }
+    filled = remembered ? { ...next.fill, given: shop } : next.fill
+    // A receipt's lines have their own categories; a shared purchase's take the operation's.
+    if (r.splits.length && !share) return { ...r, accountId: next.accountId }
+    const made = { ...r, categoryId: next.categoryId, accountId: next.accountId }
+    return share ? withShare(made, share) : made
+  }
+  return updateOperation(id, follow, direct, () => useOperationsUi.setState((s) => (s.entryFill?.id === id ? { entryFill: { ...s.entryFill, fill: filled } } : s)))
 }
 
 /**
@@ -492,7 +553,11 @@ export function changeKind(id: string, kind: TxKind, direct: boolean): boolean {
 }
 
 export async function deleteOperation(t: Transaction, label: string): Promise<void> {
-  if (useOperationsUi.getState().selectedId === t.id) useOperationsUi.setState({ selectedId: null })
+  if (useOperationsUi.getState().selectedId === t.id) {
+    // The list comes in the editor's place, under the click that deleted it.
+    closedNow()
+    useOperationsUi.setState({ selectedId: null })
+  }
   const state = useData.getState()
   // Its dockings go with it (B15): the ICTTJ payout docked on it docks again – with another operation, or Portfel XTB;
   // „Cofnij” brings them back too, along with any `covers` links from repayments (N-PC-14).
@@ -502,9 +567,13 @@ export async function deleteOperation(t: Transaction, label: string): Promise<vo
     .map((d) => d.id)
   const stripped = stripDeletedCovers(listOf(state.records.transactions), new Set([t.id]))
   const undoMore =
-    dockings.length || stripped.length
+    dockings.length || stripped.length || t.covers.length
       ? async () => {
           if (dockings.length) await restoreDeleted('dockings', dockings)
+          // A purchase it paid back deleted since: not named by the payment that came back (T642).
+          const came = useData.getState().records.transactions
+          const cur = came[t.id]?.record
+          if (cur?.covers.some((c) => !came[c])) replaceRecords('transactions', [{ ...cur, covers: cur.covers.filter((c) => came[c]) }])
           if (stripped.length) {
             const now = useData.getState().records.transactions
             const back = stripped.flatMap(({ before, after }) => {
@@ -520,6 +589,52 @@ export async function deleteOperation(t: Transaction, label: string): Promise<vo
     if (dockings.length) await deleteRecords('dockings', dockings)
     if (stripped.length) replaceRecords('transactions', stripped.map((s) => s.after))
   }
+}
+
+/**
+ * One operation deleted at once (P5, T1042): the editor's bin, the key Delete, the menu of one – „Cofnij” takes it back.
+ * Asked first only when it changes a confirmed balance: the same question as an edit of the amount (F12). `label` – its name,
+ * or how to write it: the editor's field typed in gives its value first.
+ */
+export function removeOperation(id: string, label: string | ((t: Transaction) => string)): void {
+  if (!canWrite()) return
+  // The phone's bin takes no focus from the field: left under the question, it would put its own over it.
+  commitActiveField()
+  const { records } = useData.getState()
+  const t = records.transactions[id]?.record
+  if (!t) return
+  const run = () => {
+    // As it is at the answer: a sync may have changed or taken it meanwhile.
+    const cur = useData.getState().records.transactions[id]?.record
+    if (!cur) return
+    // Not ticked when „Cofnij” brings it back.
+    tickOperations([id], false)
+    dropAsks(id)
+    void deleteOperation(cur, typeof label === 'string' ? label : label(cur))
+  }
+  const changes = confirmedChanges([[t, null]], listOf(records.balances ?? {}))
+  if (changes.length) askGuard({ id, run, changes, bankAmount: null, deletes: true })
+  else run()
+}
+
+/**
+ * A change of the menu for one operation (P5, T1042): written at once, with the bulk change's „Cofnij” – no preview; the
+ * question when it changes a confirmed balance. false – it does not fit the operation (the preview says why).
+ */
+export function changeOne(id: string, change: BulkChange, what: string, label: string): boolean {
+  if (!canWrite()) return true
+  const plan = bulkPlanOf([id], change)
+  const [before] = plan.before
+  if (!before) return false
+  if (change.kind === 'delete') {
+    removeOperation(id, label)
+    return true
+  }
+  const changes = confirmedChanges([[before, plan.after[0] ?? null]], listOf(useData.getState().records.balances ?? {}))
+  const run = () => void applyBulk(plan, what)
+  if (changes.length) askGuard({ id, run, changes, bankAmount: null })
+  else run()
+  return true
 }
 
 /** One operation open in Operacje: its month, no filters hiding it (the bank's balances – F5, the rules – F22). */
@@ -635,7 +750,7 @@ export function bulkPlan(visibleIds: readonly string[], change: BulkChange): Bul
 
 /**
  * A change of these operations (no drafts), ticked or not – „Ustaw regułę dla tytułu” takes the ones its title fits
- * (T535); the same plan, preview and „Cofnij” as of the ticked ones.
+ * (T535), „Ustaw też w N innych” the ones of the shop (T998); the same plan, preview and „Cofnij” as of the ticked ones.
  */
 export function bulkPlanOf(ids: readonly string[], change: BulkChange): BulkPlan {
   const data = useData.getState()
@@ -721,6 +836,7 @@ const BULK_LABEL: Record<BulkChange['kind'], string> = {
   tagsClear: 'Wyczyszczono tagi',
   impulse: 'Oznaczono jako impuls',
   explained: 'Oznaczono korekty jako wyjaśnione',
+  category: 'Ustawiono kategorię',
   container: 'Przypisano do stałej opłaty',
   goal: 'Rozliczono z celu',
   loan: 'Przypisano do pożyczki',
@@ -741,7 +857,7 @@ function bulkLabel(c: BulkChange): string {
 export interface BulkApplyOptions {
   /**
    * The ticked operations stay ticked: the menu's toggles, which stay open on the same ones (D105), and a change of
-   * operations not ticked (the title rule – T535); a deletion clears them anyway.
+   * operations not ticked (the title rule – T535, the shop's others – T998); a deletion clears them anyway.
    */
   keepTicked?: boolean
   /** Words of the toast after the count (the title rule: its rule remembered). */

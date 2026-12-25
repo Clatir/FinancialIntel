@@ -41,11 +41,11 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 const iconLines = (nav: Locator) =>
   nav.locator('svg').evaluateAll((svgs) => svgs.map((s) => (Number(s.getAttribute('stroke-width')) * s.getBoundingClientRect().width) / 16))
 
-test('pasek zakładek 6a: Pulpit, Operacje, Plan, Cele, Więcej – ikony 1,5 px, cele dotyku 44 pt, Powiadomienia w „Więcej” z licznikiem', async ({ page }) => {
+test('pasek zakładek 6a: Pulpit, Operacje, Plan, Cele, Więcej – ikony 1,5 px, cele dotyku 44 pt, „Do zrobienia” w „Więcej” z licznikiem', async ({ page }) => {
   await connect(page)
   const nav = page.getByTestId('phone-nav')
   const tabs = nav.locator(':scope > button')
-  // „Więcej” carries the count of Powiadomienia (a badge of its own).
+  // „Więcej” carries the count of „Do zrobienia” (a badge of its own).
   await expect(tabs).toHaveText(['Pulpit', 'Operacje', 'Plan', 'Cele', /^Więcej\d*$/])
   for (const b of await tabs.all()) {
     const r = await box(b)
@@ -54,7 +54,7 @@ test('pasek zakładek 6a: Pulpit, Operacje, Plan, Cele, Więcej – ikony 1,5 px
   }
   for (const w of await iconLines(nav)) expect(w).toBeCloseTo(1.5, 1)
   await expect(page.getByTestId('phone-nav-bridge')).toHaveAttribute('aria-current', 'page')
-  // No tab of its own for Powiadomienia: the count is on „Więcej”, the screen is a row of it.
+  // No tab of its own for „Do zrobienia”: the count is on „Więcej”, the screen is a row of it.
   await expect(nav.getByTestId('phone-nav-inbox')).toHaveCount(0)
   const badge = await page.getByTestId('phone-nav-more').getAttribute('data-badge')
   await page.getByTestId('phone-nav-more').click()
@@ -66,7 +66,7 @@ test('pasek zakładek 6a: Pulpit, Operacje, Plan, Cele, Więcej – ikony 1,5 px
   await expect(page.getByTestId('phone-more-starmap')).toHaveCount(0)
   await inbox.click()
   await expect(page.getByTestId('page-inbox')).toBeVisible()
-  await expect(page.getByTestId('page-title')).toHaveText('Powiadomienia')
+  await expect(page.getByTestId('page-title')).toHaveText('Do zrobienia')
   await expect(page.getByTestId('phone-nav-more')).toHaveAttribute('aria-current', 'page')
 
   await page.getByTestId('phone-nav-month').click()

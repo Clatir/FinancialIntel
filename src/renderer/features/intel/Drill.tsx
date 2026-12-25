@@ -1,7 +1,7 @@
 /**
  * Analizy to the detail (1.10.0, F20): the spending table opening its subcategories, each cell its operations in Operacje;
  * „Namierzone cele” – the brands one spends at; a month against its averages and the year before (colour only for the
- * overruns); the counterparty's year in the operation's editor („Rozpoznanie celu”).
+ * overruns); the counterparty's year in the operation's editor („U tego kontrahenta w …”).
  */
 import { Fragment, useContext, useMemo, useState } from 'react'
 import { brandStats, brandYearOf, brandYears, isOver, monthComparison, type BrandStat, type BrandYears } from '@shared/calc/drill'
@@ -196,7 +196,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
             <div className="grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px] gap-x-2 pb-0.5 text-[12px] text-dim">
               <span>Kontrahent · kategoria</span>
               <span className="text-right">razem</span>
-              <span className="text-right">kontakty</span>
+              <span className="text-right">zakupy</span>
               <span className="text-right">średnio</span>
               <span className="text-right">trend</span>
             </div>
@@ -210,7 +210,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
                 compact ? 'grid grid-cols-[minmax(0,1fr)_auto_auto] gap-y-0.5 py-1.5' : 'grid grid-cols-[minmax(0,1fr)_88px_56px_64px_58px]'
               )}
               onClick={() => showBrandKey(b.key)}
-              title={compact ? undefined : `Rozpoznanie celu – ${b.name}, ${b.count} ${plural(b.count, 'kontakt', 'kontakty', 'kontaktów')}, ${zl(b.total)}. Ostatnio ${plDate(b.last)}. Pokaż w Operacjach.`}
+              title={compact ? undefined : `${b.name}: ${b.count} ${plural(b.count, 'zakup', 'zakupy', 'zakupów')}, razem ${zl(b.total)}. Ostatnio ${plDate(b.last)}. Pokaż w Operacjach.`}
               data-testid="intel-target"
               data-name={b.name}
             >
@@ -226,7 +226,7 @@ export function TargetsPanel({ from, to, aliases }: { from: string; to: string; 
                 {compact && <span className="text-dim">razem </span>}
                 {plnText(b.total)}
               </span>
-              <span className={cx('num', compact ? 'text-dim' : 'text-right')}>{compact ? `${b.count} ${plural(b.count, 'kontakt', 'kontakty', 'kontaktów')} · śr. ${plnText(b.average)}` : b.count}</span>
+              <span className={cx('num', compact ? 'text-dim' : 'text-right')}>{compact ? `${b.count} ${plural(b.count, 'zakup', 'zakupy', 'zakupów')} · śr. ${plnText(b.average)}` : b.count}</span>
               {!compact && <span className="num text-right">{plnText(b.average)}</span>}
               <span className={cx('num text-right', b.trend != null && b.trend > 10 ? 'text-warn' : 'text-muted')}>{b.trend == null ? 'nowy' : pct(b.trend)}</span>
             </button>
@@ -379,7 +379,7 @@ export function ComparisonPanel({ month, start, covered, today }: { month: strin
 
 const yearsMemo = new WeakMap<readonly Transaction[], { aliases: BrandAliases | undefined; index: BrandYears }>()
 
-/** „u tego kontrahenta w 2026: 34 operacje, 1 240 zł, średnio 36 zł” – its brand's purchases of the operation's year. */
+/** „U tego kontrahenta w 2026: 7 zakupów, razem 1 240,00 zł, średnio 177,14 zł” – its brand's purchases of the operation's year. */
 export function BrandYearLine({ t }: { t: Transaction }) {
   const map = useData((s) => s.records.transactions)
   const aliases = useData((s) => s.fi?.settings.import.aliases)
@@ -391,7 +391,7 @@ export function BrandYearLine({ t }: { t: Transaction }) {
   if (!y) return null
   return (
     <span className="text-[12px] text-dim" data-testid="operation-brand-year">
-      Rozpoznanie celu: u tego kontrahenta w {y.year} – {y.count} {plural(y.count, 'zakup', 'zakupy', 'zakupów')}, {zl(y.total)}, średnio {zl(y.average)}
+      U tego kontrahenta w {y.year}: {y.count} {plural(y.count, 'zakup', 'zakupy', 'zakupów')}, razem {zl(y.total)}, średnio {zl(y.average)}
     </span>
   )
 }

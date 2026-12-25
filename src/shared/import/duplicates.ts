@@ -4,7 +4,8 @@
  *   synced – the newer version stays (as „Zaakceptuj nowsze”), unless the other has more of the user's own data; also
  *   one row on two accounts (B35: a file imported onto the wrong account and then the right one);
  * - an operation typed by hand and its copy from the bank the import did not join (typed after the import, another
- *   name, an amount off by grosze): the hand-typed one stays and takes the bank's date, amount and row;
+ *   name, an amount off by grosze): the hand-typed one stays and takes the bank's date, amount and row; a fixed fee's
+ *   payment – with the bank's of the same due, whatever days apart (T994, `fees.ts`);
  * - one row of the bank from both formats of the file (the list of operations and the account history describe it in
  *   other words – B5, imported before 1.4.2 knew it): the same amount within ±3 days, a similar name; one stays and
  *   keeps the other's key (`bank.altKeys`). So too a screenshot's operation and its bank's file's on the same account
@@ -12,9 +13,11 @@
  * The kept one gets what only the copies had. A copy whose own decision (kind, category, container…) differs from the
  * kept one's is a conflict – shown, not ticked by default; both docked = blocked (one docking to undo by hand).
  */
+import { paymentsIndex } from '../calc/cargoStatus'
 import { addDays } from '../calc/dates'
 import type { Docking, Transaction } from '../schema/records'
 import { conflicting, userContent, type DuplicateKind } from './copies'
+import { feePairs, feeTyped, type BankPayment, type FeeMatch, type Fees } from './fees'
 import { keyKindOf, keyOccurrence, keyOnAccount, rowIdentity } from './mbank'
 import { alikeNames, formatsOf, joinable, looseMatch, looseSure, MATCH_DAYS, type LooseMatch } from './reconcile'
 
@@ -44,6 +47,8 @@ export interface DuplicateGroup {
    * `ask` (not ticked by default).
    */
   accountUnsure?: boolean
+  /** The fixed fee and the due both payments are of (T994) – maybe weeks apart. */
+  fee?: FeeMatch
 }
 
 /** The key of a hand-typed operation and its copy (the two ids, sorted). */
@@ -55,10 +60,11 @@ export const rowKey = (accountId: string, bankKey: string): string => `row:${acc
  * The other reports' „zostaw” kept in the same map (`settings.import.notDuplicates` – przegląd N1 5), each under its own
  * prefix: a correction said to be no repeat (`correction:<id>` – B129), a transfer left as it is (`transfer:<keep>:<drop>`,
  * `transfer-lone:<id>` – F10), an operation back after its deletion and one brought back on purpose (`back:<id>` – T324), a rule and a member's
- * money kept as an advance for the future (`advanceRule:<id>`, `advanceKept:<tx>:<member>` – AP-4, T352).
+ * money kept as an advance for the future (`advanceRule:<id>`, `advanceKept:<tx>:<member>` – AP-4, T352), a payee said to
+ * be none of a fixed fee's (`feePayee:<container>:<payee's key>` – `feePayeeKey`, D167).
  * A new report's key takes a prefix registered here (`tests/unit/n2-review-misc.test.ts` checks the builders).
  */
-export const REPORT_KEY_PREFIXES = ['correction:', 'transfer:', 'transfer-lone:', 'back:', 'advanceRule:', 'advanceKept:'] as const
+export const REPORT_KEY_PREFIXES = ['correction:', 'transfer:', 'transfer-lone:', 'back:', 'advanceRule:', 'advanceKept:', 'feePayee:'] as const
 
 /** The panel's key of a hand-typed operation and its copy (`duplicateKey`): two ids or more – nothing else. */
 const ID_PAIR = /^[^:|]+(?:\|[^:|]+)+$/
@@ -80,7 +86,9 @@ export function findDuplicates(
   dockings: readonly Docking[],
   dismissed: Readonly<Record<string, unknown>> = {},
   /** The bank's account numbers of the accounts (F4): the same payment on two bank accounts is two operations. */
-  accountNumbers?: Readonly<Record<string, string>>
+  accountNumbers?: Readonly<Record<string, string>>,
+  /** The fixed fees (T994); none – hand-typed payments by ±3 days only. */
+  fees?: Fees
 ): DuplicateGroup[] {
   const docked = new Set(dockings.map((d) => d.transactionId))
   const out: DuplicateGroup[] = []
@@ -193,6 +201,54 @@ export function findDuplicates(
       // The same amount under a similar name is the import's sure join; else as the import asks.
       ...(c.exact && c.similar ? {} : looseSure(c, c.copy.bank!.operation) ? {} : { ask: true })
     })
+  }
+
+  // A fixed fee's payment typed by hand and the bank's of the same due (T994, `feePairs`) – as the import joins them, the
+  // ones already in the budget: the bank's all linked to the fee, or linked to none.
+  const typed = fees ? manual.filter((t) => feeTyped(t) && !used.has(t.id)) : []
+  if (fees && typed.length) {
+    const byId = new Map(txs.map((t) => [t.id, t]))
+    const bank: BankPayment[] = []
+    const paymentOf = (t: Transaction, containerId: string | null = null): BankPayment => ({ id: t.id, date: t.date, amount: t.amount, accountId: t.accountId, name: t.bank!.counterparty || t.title, containerId })
+    const add = (t: Transaction, containerId: string | null) => {
+      if (!used.has(t.id) && !inRowGroups.has(t.id)) bank.push(paymentOf(t, containerId))
+    }
+    const index = paymentsIndex(txs).byContainer
+    for (const id of new Set(typed.map((t) => feeTyped(t)!)))
+      for (const p of index.get(id) ?? []) {
+        const t = byId.get(p.id)!
+        if (t.bank && p.amount === -t.amount) add(t, id)
+      }
+    for (const t of txs) if (t.bank && t.kind === 'expense' && t.amount < 0 && !t.containerId && !t.splits.length && !t.refundable) add(t, null)
+    const pairs = feePairs({
+      fees,
+      transactions: txs,
+      typed,
+      bank,
+      joined: out.filter((g) => g.kind === 'manual').map((g) => ({ tx: byId.get(g.keep)!, bank: paymentOf(byId.get(g.remove[0]!)!) })),
+      known: (id, own) => !byId.get(id)?.bank || byId.get(id)!.createdAt < own.createdAt,
+      unnamed: (b, c) => {
+        const { categoryId } = byId.get(b.id)!
+        return !categoryId || categoryId === c.categoryId
+      },
+      dismissed: (own, b) => !!dismissed[duplicateKey([own.id, b.id])]
+    })
+    for (const { tx: own, bank: b, fee } of pairs) {
+      const copy = byId.get(b.id)!
+      used.add(own.id)
+      used.add(copy.id)
+      out.push({
+        key: duplicateKey([own.id, copy.id]),
+        kind: 'manual',
+        keep: own.id,
+        remove: [copy.id],
+        conflict: conflicting(own, [copy]),
+        blocked: blockedOf(own, [copy]),
+        differs: copy.amount !== own.amount ? 'amount' : fee.doubt === 'name' ? 'name' : '',
+        ...(fee.doubt ? { ask: true } : {}),
+        fee
+      })
+    }
   }
 
   // One row from both formats of the file (B5): bank operations of one account, the other format, the same amount

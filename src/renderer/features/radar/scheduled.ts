@@ -4,12 +4,14 @@
  * the bank's operation the radar matched (and „to nie ta” when it is not).
  */
 import { warsawNow } from '@shared/calc/dates'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { sameContentAs } from '@shared/merge'
 import { MBANK_ACCOUNT_ID, scheduledSchema, SCHEMA_VERSION, transactionSchema, type Scheduled, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
+import { asLeft, keptConfirmed, leftNow } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
+import { plnText } from '../../components/fields'
 import { deleteWithUndo } from '../history/actions'
 import { openOperation } from '../operations/state'
 
@@ -68,6 +70,24 @@ export function patchScheduled(id: string, patch: Partial<Scheduled>): void {
   updateRecord('scheduled', id, (s) => ({ ...s, ...patch, updatedAt: new Date().toISOString() }))
 }
 
+/** A buoy changed in its form: said with „Cofnij” – what it was before back while it is still as the form left it. */
+export function changeScheduled(s: Scheduled, patch: Partial<Scheduled>): void {
+  if (!canWrite()) return
+  const before = leftNow('scheduled', s.id)
+  if (!before) return
+  patchScheduled(s.id, patch)
+  const after = leftNow('scheduled', s.id)
+  if (!after || sameContentAs(after, before)) return
+  toast(`Pozycja planowana „${after.name}” zmieniona.`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => {
+      if (!canWrite()) return
+      if (!asLeft('scheduled', s.id, after)) return undoChanged()
+      updateRecord('scheduled', s.id, () => ({ ...before, updatedAt: new Date().toISOString() }))
+    }
+  })
+}
+
 export function deleteScheduled(s: Scheduled): Promise<boolean> {
   return deleteWithUndo('scheduled', s.id, `pozycja planowana „${s.name}”`, `Pozycja planowana „${s.name}” usunięta.`)
 }
@@ -96,9 +116,10 @@ export function notThis(s: Scheduled, txId: string): void {
 
 /**
  * „Wykonaj teraz”: the operation of the day written now – its amount, category, account and payee, today (the editor
- * changes what differs) – saved, opened in Operacje, and the day done by it. „Cofnij” takes both back.
+ * changes what differs) – saved, opened in Operacje, and the day done by it. „Cofnij” takes both back. `stay` – the list
+ * of matters: written in place, the toast says the amount instead of the editor.
  */
-export function executeDay(s: Scheduled, date: string): Transaction | undefined {
+export function executeDay(s: Scheduled, date: string, stay = false): Transaction | undefined {
   if (!canWrite() || s.amount == null) return undefined
   const fi = useData.getState().fi
   const accounts = fi?.settings.accounts.filter((a) => !a.archived) ?? []
@@ -106,7 +127,7 @@ export function executeDay(s: Scheduled, date: string): Transaction | undefined 
   const now = new Date().toISOString()
   const t = transactionSchema.parse({
     schemaVersion: SCHEMA_VERSION,
-    id: newId(),
+    id: answerId(`planned:${s.id}`, date, useData.getState().records.transactions),
     createdAt: now,
     updatedAt: now,
     date: warsawNow().date,
@@ -123,15 +144,19 @@ export function executeDay(s: Scheduled, date: string): Transaction | undefined 
   patchScheduled(s.id, { done: { ...s.done, [date]: t.id } })
   const afterSched = useData.getState().records.scheduled[s.id]?.record
   playSound('entry')
-  openOperation(t)
-  toast(`Operacja z boi „${s.name}” zapisana.`, 'success', 6000, {
+  if (!stay) openOperation(t)
+  toast(stay ? `Zapisano operację: ${s.name} ${plnText(Math.abs(s.amount))} zł (dziś).` : `Zapisano operację: ${s.name}.`, 'success', 6000, {
     label: 'Cofnij',
     run: () => {
       const curTx = useData.getState().records.transactions[t.id]?.record
       const curSched = useData.getState().records.scheduled[s.id]?.record
       if (!curTx || !sameContentAs(curTx, t) || !curSched || !afterSched || !sameContentAs(curSched, afterSched)) return undoChanged()
-      void deleteOrSay('transactions', t.id)
-      patchScheduled(s.id, { done: before })
+      if (keptConfirmed([t])) return
+      // Its day stays done by the operation the disk refused to delete (said), and as another click left it before the
+      // disk's answer: executed again (the same id) or ticked off.
+      void deleteOrSay('transactions', t.id).then((gone) => {
+        if (gone && !leftNow('transactions', t.id) && asLeft('scheduled', s.id, afterSched)) patchScheduled(s.id, { done: before })
+      })
     }
   })
   return t

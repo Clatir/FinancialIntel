@@ -220,6 +220,6 @@ export function samePageLayout(a: PageLayout, b: PageLayout): boolean {
 export const PAGE_LABELS: Record<string, string> = {
   settings: 'Ustawienia',
   sync: 'Synchronizacja',
-  inbox: 'Powiadomienia',
+  inbox: 'Do zrobienia',
   wizard: 'Kreator startu'
 }

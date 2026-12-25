@@ -4,14 +4,14 @@
  * CSV and Excel (operations, months), PDF (debriefing, year's review), the whole data as a ZIP. The files carry the real
  * amounts (the hidden amounts are the screen's).
  */
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addDays, addMonths, monthOf, monthRange, warsawNow, weekdayOf } from '@shared/calc/dates'
 import { defaultWatchMonday, goalsReachedIn, killzoneGrid, logAccuracy, nextWeekEnvelopes, weekCovers, weekNumbers, yearNumbers, yearSpan, yearWealth } from '@shared/calc/intel'
-import { debriefMonthOf, readExportPeriod, setDebriefMonth, setReportTab, setWatchMonday, storeExportPeriod, useReportsUi, watchMondayOf, type ReportTab } from './state'
+import { debriefMonthOf, monthPdfName, readExportPeriod, setDebriefMonth, setReportTab, setWatchMonday, storeExportPeriod, useReportsUi, watchMondayOf, yearPdfName, type ReportTab } from './state'
 import { debriefing, lootApplied, lootChange, monthToDate, planFor } from '@shared/calc/plan'
 import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { memberName } from '@shared/calc/household'
-import { arrangeBriefing, BIAS_LABEL, dailyBias } from '@shared/calc/briefing'
+import { BIAS_LABEL, dailyBias } from '@shared/calc/briefing'
 import { categoryIndex, sum } from '@shared/calc/operations'
 import { fuelSummary, rateText, savingsRate } from '@shared/calc/fuel'
 import { netAdjustments } from '@shared/calc/netWorth'
@@ -20,15 +20,18 @@ import { formatPln, rangeText } from '@shared/format'
 import { useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
+import { useUnusual } from '../../store/shops'
 import { toast } from '../../store/ui'
-import { api, errorMessage } from '../../lib/api'
+import { api } from '../../lib/api'
+import { runExport } from '../../lib/exportFile'
 import { orderRange, swappedText } from '../../lib/guards'
 import { DateField, plnText } from '../../components/fields'
 import { Columns } from '../../components/layout'
 import { Empty, Panel, Segmented, cx } from '../../components/ui'
 import { countLabel, dayLabel, monthLabel, plDate, WEEKDAY_PL } from '../../lib/format'
 import { useCategories } from '../operations/pickers'
-import { useBriefingItems } from '../bridge/BridgePage'
+import { useMatters } from '../inbox/state'
+import { SplitMenu } from '../operations/SplitMenu'
 import { cushionSection, useCushion } from '../intel/Cushion'
 import { MonthSankey, sankeyPdfSvg, type SankeyView } from './MonthSankey'
 
@@ -45,14 +48,9 @@ const TABS: Array<{ value: Tab; label: string }> = [
   { value: 'export', label: 'Eksport' }
 ]
 
-/** A file saved (UX-85): where, and the way to it – „Pokaż w folderze” opens the file manager on the file. */
-const saved = (path: string | null) => {
-  if (path) toast(`Zapisano: ${path}`, 'success', 6000, { label: 'Pokaż w folderze', run: () => void api.showPath(path).catch((e: unknown) => toast(errorMessage(e), 'error')) })
-}
 const NO_OPERATIONS = 'Brak operacji w okresie.'
 const NO_MONTHS = 'Brak miesięcy w okresie.'
 const NO_DATA = 'Brak operacji i miesięcy w okresie.'
-const failed = (e: unknown) => toast(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error', 8000)
 
 /** The costs linked to the cargo's containers (N72): one name in every report – monthly and periodic fees alike. */
 const CARGO_LABEL = 'Stałe koszty (stałe opłaty i opłaty okresowe)'
@@ -98,12 +96,11 @@ function Line({ label, value, strong, testId }: { label: ReactNode; value: React
 
 function BriefingReport() {
   const fleet = useFleet()
-  const items = useBriefingItems(fleet)
+  const list = useMatters()
   if (!fleet) return null
   const bias = dailyBias(fleet)
-  // The whole briefing in the bridge's order (AP-16): alarms, the day's matters, the rest – one line per matter.
-  const view = arrangeBriefing(items, fleet.today)
-  const rows = [...view.shown, ...view.rest]
+  // The whole of „Do zrobienia” in its order, what is only announced after it (W1) – a sentence per matter.
+  const rows = [...list.rows, ...list.info]
   return (
     <Columns id="reports-briefing" tracks={['minmax(420px,1fr)']} className="grid items-start">
       <Panel title={`Podsumowanie dnia – ${dayLabel(fleet.today)}`} name="Podsumowanie dnia" testId="reports-briefing">
@@ -112,9 +109,9 @@ function BriefingReport() {
           {/* The briefing's first element (spec, N26) – as on the bridge. */}
           {bias && <Line label="Ocena dnia" value={`${bias === 'bullish' ? '▲' : bias === 'bearish' ? '▼' : '◆'} ${BIAS_LABEL[bias]}`} testId="reports-briefing-bias" />}
           {!rows.length && <span className="text-muted">Bez ostrzeżeń – budżet stabilny.</span>}
-          {rows.map((i) => (
-            <span key={i.key} className={cx('py-0.5', i.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-tier={i.tier}>
-              {[i.text, ...i.also].join(' ')}
+          {rows.map((m) => (
+            <span key={m.key} className={cx('py-0.5', m.level === 'red' ? 'text-down' : 'text-fg')} data-testid="reports-briefing-item" data-group={m.group}>
+              {m.said}
             </span>
           ))}
         </div>
@@ -232,9 +229,10 @@ function useDebrief(month: string) {
   const plans = useRecordList('months')
   const containers = useRecordList('containers')
   const loans = useRecordList('loans')
+  const unusual = useUnusual()
   return useMemo(() => {
     const brief = debriefing(month, { transactions, categories: settings.categories, plans, log: fleet.log, alarms: fleet.alarms, containers, today: fleet.today })
-    const log = logAccuracy(transactions, settings.orders, [month], fleet.today)[0]!
+    const log = logAccuracy(transactions, settings.orders, [month], fleet.today, unusual)[0]!
     const fuel = fuelSummary(transactions, fleet.incomeContext, month, fleet.historyMonths, fleet.today)
     // AP-46 (T490): the month's flows from these numbers – the operations the debriefing reads (up to the budget's day).
     const ops = monthToDate(transactions, month, fleet.today)
@@ -247,7 +245,7 @@ function useDebrief(month: string) {
       flows: { money, energy: energyFlows(brief) },
       plan: planFor(plans, month)
     }
-  }, [month, fleet, settings, transactions, plans, containers])
+  }, [month, fleet, settings, transactions, plans, containers, unusual])
 }
 
 function DebriefReport() {
@@ -320,7 +318,7 @@ function DebriefReport() {
       lines: [
         ['Plan', `${d.log.plan.count} · ${money(d.log.plan.amount)}`],
         ['Impuls', `${d.log.impulse.count} · ${money(d.log.impulse.amount)}`],
-        ['Bez oznaczenia (od progu)', String(d.log.unmarked)],
+        ['Bez oznaczenia (nietypowe od progu)', String(d.log.unmarked)],
         // As the Wywiad counts it (N26): planned among the marked.
         ['Trafność (plan wśród oznaczonych)', d.log.plan.count + d.log.impulse.count ? `${Math.round((d.log.plan.count / (d.log.plan.count + d.log.impulse.count)) * 100)}%` : '—']
       ]
@@ -347,11 +345,10 @@ function DebriefReport() {
     ...(d.flows.money.links.length ? [{ title: 'Skąd i dokąd – przychód i koszty', svg: sankeyPdfSvg(d.flows.money, fileZl) }] : []),
     ...(d.flows.energy?.links.length ? [{ title: 'Skąd i dokąd – pensja i budżet miesiąca', svg: sankeyPdfSvg(d.flows.energy, fileZl) }] : [])
   ]
-  const pdf = () => {
+  const pdf = (as?: boolean) => {
     const [result, ...rest] = sections(fileZl, cats.label)
-    return api
-      .savePdf(`debriefing_${month}.pdf`, reportHtml(`Podsumowanie miesiąca – ${monthLabel(month)}`, `Financial Intel · ${plDate(fleet.today)}`, [result!, ...flowSections(), ...rest]))
-      .then(saved, failed)
+    const html = () => reportHtml(`Podsumowanie miesiąca – ${monthLabel(month)}`, `Financial Intel · ${plDate(fleet.today)}`, [result!, ...flowSections(), ...rest])
+    return runExport(monthPdfName(month), () => api.savePdf(monthPdfName(month), html(), as))
   }
   return (
     <Columns id="reports-debrief" tracks={['minmax(460px,1fr)']} className="grid items-start">
@@ -359,11 +356,7 @@ function DebriefReport() {
         title={`Podsumowanie miesiąca – ${monthLabel(month)}`}
         name="Podsumowanie miesiąca"
         testId="reports-debrief"
-        actions={
-          <button className="btn" onClick={pdf} data-testid="reports-debrief-pdf">
-            PDF
-          </button>
-        }
+        actions={<PdfButtons save={pdf} testId="reports-debrief-pdf" />}
       >
         <div className="flex flex-col gap-2 text-[12px]">
           <div className="flex flex-wrap items-center gap-2">
@@ -397,6 +390,20 @@ function DebriefReport() {
         </div>
       </Panel>
     </Columns>
+  )
+}
+
+/** A report's PDF (O4): at once in the remembered folder, or „Zapisz jako…” – another place, remembered from then on. */
+function PdfButtons({ save, testId }: { save: (as?: boolean) => void; testId: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <button className="btn" onClick={() => save()} title="Zapisz PDF w zapamiętanym folderze (pierwszy raz – wybierasz miejsce)" data-testid={testId}>
+        PDF
+      </button>
+      <button className="btn btn-ghost" onClick={() => save(true)} title="Wybierz miejsce i nazwę – ten folder zostanie zapamiętany" data-testid={`${testId}-as`}>
+        Zapisz jako…
+      </button>
+    </span>
   )
 }
 
@@ -509,18 +516,15 @@ function YearReport() {
     { title: 'PIT-38', text: `Rozliczenie za ${year}: termin 30 kwietnia ${Number(year) + 1}. Kwotę liczy ICT Trade Journal (rezerwa podatkowa).` }
   ]
   const years = [...new Set([...transactions.map((t) => t.date.slice(0, 4)), thisYear])].sort().reverse()
-  const pdf = () => api.savePdf(`przeglad_${year}.pdf`, reportHtml(`Przegląd roczny ${year}`, `Financial Intel · ${plDate(fleet.today)}`, sections(fileZl))).then(saved, failed)
+  const pdf = (as?: boolean) =>
+    runExport(yearPdfName(year), () => api.savePdf(yearPdfName(year), reportHtml(`Przegląd roczny ${year}`, `Financial Intel · ${plDate(fleet.today)}`, sections(fileZl)), as))
   return (
     <Columns id="reports-year" tracks={['minmax(460px,1fr)']} className="grid items-start">
       <Panel
         title={`Przegląd roczny ${year}`}
         name="Przegląd roczny"
         testId="reports-year"
-        actions={
-          <button className="btn" onClick={pdf} data-testid="reports-year-pdf">
-            PDF
-          </button>
-        }
+        actions={<PdfButtons save={pdf} testId="reports-year-pdf" />}
       >
         <div className="flex flex-col gap-2 text-[12px]">
           <select className="input self-start" value={year} onChange={(e) => setYear(e.currentTarget.value)} aria-label="Rok przeglądu" data-testid="reports-year-select">
@@ -549,6 +553,10 @@ function ExportPanel() {
   // The period as last chosen on this computer (AP-29): another tab, a restart keep it.
   const [period, setPeriod] = useState(() => readExportPeriod(fleet.today))
   const { from, to } = period
+  // Where the files go without a dialog (O4) – this computer's; read again after each one saved.
+  const [dir, setDir] = useState<string | null>(null)
+  const readDir = () => void api.getConfig().then((c) => setDir(c.exportDir ?? null), () => undefined)
+  useEffect(readDir, [])
   const choose = (next: { from: string; to: string }) => {
     setPeriod(next)
     storeExportPeriod(next.from, next.to, fleet.today)
@@ -566,10 +574,22 @@ function ExportPanel() {
     choose({ from: r.from!, to: r.to! })
     if (r.swapped) toast(swappedText('daty', plDate(r.from!), plDate(r.to!)), 'info', 6000)
   }
-  // Nothing in the period: said, no empty file (RE sp. 5). The rows counted once – the same ones written.
-  const save = <R,>(rows: R | null, none: string, write: (rows: R) => Promise<string | null>) => (rows == null ? toast(none, 'info', 5000) : write(rows).then(saved, failed))
   const some = <R,>(rows: readonly R[]) => (rows.length ? rows : null)
   const csv = { name: 'CSV', extensions: ['csv'] }
+  // Nothing in the period: said, no empty file (RE sp. 5). The rows counted once – the same ones written.
+  const save = <R,>(key: string, rows: R | null, none: string, write: (rows: R) => Promise<string | null>) =>
+    rows == null ? toast(none, 'info', 5000) : void runExport(`${key} ${from} ${to}`, () => write(rows)).then(readDir)
+  const files: Array<{ key: string; label: string; hint?: string; run: (as?: boolean) => void }> = [
+    { key: 'operations-csv', label: 'Operacje – CSV', run: (as) => save('operations-csv', some(ops()), NO_OPERATIONS, (rows) => api.saveTextFile(name('operacje', 'csv'), operationsCsv(rows), csv, as)) },
+    {
+      key: 'parts-csv',
+      label: 'Części – CSV',
+      hint: 'Każda część paragonu i wspólnego zakupu osobno, z kwotą i kategorią – operacja bez części jako jeden wiersz',
+      run: (as) => save('parts-csv', some(parts()), NO_OPERATIONS, (rows) => api.saveTextFile(name('czesci', 'csv'), partsCsv(rows), csv, as))
+    },
+    { key: 'months-csv', label: 'Miesiące – CSV', run: (as) => save('months-csv', some(months()), NO_MONTHS, (rows) => api.saveTextFile(name('miesiace', 'csv'), monthsCsv(rows), csv, as)) },
+    { key: 'xlsx', label: 'Excel (operacje + części + miesiące)', run: (as) => save('xlsx', budgetWorkbook(ops(), months(), parts()), NO_DATA, (sheets) => api.saveXlsx(name('budzet', 'xlsx'), sheets, as)) }
+  ]
   return (
     <Columns id="reports-export" tracks={['minmax(420px,1fr)']} className="grid items-start">
       <Panel title="Eksport" testId="reports-export">
@@ -581,32 +601,35 @@ function ExportPanel() {
             <DateField className="w-[100px]" value={to} onChange={(d) => setEnds(from, d)} aria-label="Do" data-testid="export-to" />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="btn" onClick={() => save(some(ops()), NO_OPERATIONS, (rows) => api.saveTextFile(name('operacje', 'csv'), operationsCsv(rows), csv))} data-testid="export-operations-csv">
-              Operacje – CSV
-            </button>
+            {files.map((f) => (
+              <button key={f.key} className="btn" onClick={() => f.run()} title={f.hint} data-testid={`export-${f.key}`}>
+                {f.label}
+              </button>
+            ))}
+            <SplitMenu
+              label="Zapisz jako…"
+              title="Wybierz miejsce i nazwę pliku – ten folder zostanie zapamiętany"
+              items={files.map((f) => ({ label: f.key === 'xlsx' ? 'Excel – wszystko w jednym' : f.label, hint: f.hint ?? '', testId: `export-as-${f.key}`, run: () => f.run(true) }))}
+              testId="export-as"
+            />
             <button
               className="btn"
-              onClick={() => save(some(parts()), NO_OPERATIONS, (rows) => api.saveTextFile(name('czesci', 'csv'), partsCsv(rows), csv))}
-              title="Każda część paragonu i wspólnego zakupu osobno, z kwotą i kategorią – operacja bez części jako jeden wiersz"
-              data-testid="export-parts-csv"
-            >
-              Części – CSV
-            </button>
-            <button className="btn" onClick={() => save(some(months()), NO_MONTHS, (rows) => api.saveTextFile(name('miesiace', 'csv'), monthsCsv(rows), csv))} data-testid="export-months-csv">
-              Miesiące – CSV
-            </button>
-            <button className="btn" onClick={() => save(budgetWorkbook(ops(), months(), parts()), NO_DATA, (sheets) => api.saveXlsx(name('budzet', 'xlsx'), sheets))} data-testid="export-xlsx">
-              Excel (operacje + części + miesiące)
-            </button>
-            <button
-              className="btn"
-              onClick={() => api.exportZip().then(saved, failed)}
+              onClick={() => void runExport('zip', () => api.exportZip(), { opens: false })}
               title="Cały folder danych (wszystkie lata i historia zmian) – okres powyżej nie dotyczy kopii"
               data-testid="export-zip"
             >
               Pełna kopia danych – ZIP
             </button>
           </div>
+          <span className="text-[12px] text-muted" data-testid="export-dir" data-state={dir ? 'set' : 'none'}>
+            {dir ? (
+              <>
+                CSV, Excel i PDF zapisują się od razu w folderze: <span className="break-all text-fg">{dir}</span>. Istniejący plik zostaje, nowy dostaje dopisek (2).
+              </>
+            ) : (
+              'Przy pierwszym pliku wybierasz folder – następne CSV, Excel i PDF zapiszą się w nim od razu.'
+            )}
+          </span>
           <span className="text-[12px] text-dim">
             Pliki zawsze z prawdziwymi kwotami – ukrycie kwot (Ctrl+$) dotyczy tylko ekranu. CSV dla polskiego Excela (średnik, przecinek dziesiętny). „Części” – wiersz na
             każdą część paragonu (suma części = kwota operacji), do sumowania kategorii. Okres zapamiętany na tym komputerze. Podsumowanie miesiąca i przegląd roczny jako PDF – w

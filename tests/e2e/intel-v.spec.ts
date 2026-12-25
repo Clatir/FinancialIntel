@@ -6,6 +6,7 @@ import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { formatPln, plural } from '../../src/shared/format'
 import { GLOSSARY } from '../../src/shared/glossary'
 import { launch, openIntel, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -106,6 +107,7 @@ test('tagi i wyprawy (1.10.0, F17): karta wyprawy z celem, „Pokaż w Operacjac
 
     // The quick entry: the tag of the last days in one click, a „#słowo” in the name – the name without it.
     const quick = await quickWindow(app, page)
+    await moreFields(quick)
     await expect(quick.getByTestId('quick-tag-last')).toHaveText('+ #Chorwacja')
     await quick.getByTestId('quick-tag-last').click()
     await expect(quick.getByTestId('quick-tags-chip')).toContainText('#Chorwacja')
@@ -219,7 +221,7 @@ test('Wywiad do szczegółu (1.10.0, F20, F24, F25): podkategorie i komórka →
     await page.locator(`[data-testid="intel-comparison-row"][data-id="${FOOD}"]`).getByTestId('intel-comparison-open').click()
     await expect(page.getByTestId('page-operations')).toBeVisible()
 
-    // The counterparty's year in the editor („Rozpoznanie celu”).
+    // The counterparty's year in the editor.
     await page.keyboard.press('Control+k')
     await page.getByTestId('palette-input').fill('BIEDRONKA')
     // The operations are searched after the typing settles: Enter only once they are listed.
@@ -231,7 +233,7 @@ test('Wywiad do szczegółu (1.10.0, F20, F24, F25): podkategorie i komórka →
     const ofYear = transactions.filter((t) => t.counterparty === 'BIEDRONKA' && String(t.date).startsWith(year))
     const total = -ofYear.reduce((s, t) => s + Number(t.amount), 0)
     await expect(page.getByTestId('operation-brand-year')).toHaveText(
-      `Rozpoznanie celu: u tego kontrahenta w ${year} – ${ofYear.length} ${plural(ofYear.length, 'zakup', 'zakupy', 'zakupów')}, ${zlText(total)}, średnio ${zlText(Math.round(total / ofYear.length))}`
+      `U tego kontrahenta w ${year}: ${ofYear.length} ${plural(ofYear.length, 'zakup', 'zakupy', 'zakupów')}, razem ${zlText(total)}, średnio ${zlText(Math.round(total / ofYear.length))}`
     )
 
     // The debriefing of last month: its fuel balance and savings rate.

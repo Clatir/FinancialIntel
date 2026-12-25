@@ -1,7 +1,6 @@
 /**
  * The evening reminder after midnight in the window (D142, POW-1): with its hour after midnight (this computer's hour, the
- * folder's quiet hours) the evening's answers up to 05:00 are about the day that ended – „Dziś bez wydatków”, the snooze,
- * „Wznów” and the report the notifier and the phone's plan read (`eveningNow`); from 05:00 – today's, as before.
+ * folder's quiet hours) the evening's answers up to 05:00 are about the day that ended – the snooze, „Wznów” and the report the notifier and the phone's plan read (`eveningNow`); from 05:00 – today's, as before.
  */
 import * as React from 'react'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -27,6 +26,7 @@ const api = {
   onQuickRequest: vi.fn((_cb: () => void) => () => undefined),
   onQuickVisible: vi.fn((_cb: (on: boolean) => void) => () => undefined),
   onQuickAdd: vi.fn((_cb: (raw: unknown) => void) => () => undefined),
+  onQuickAct: vi.fn((_cb: (action: unknown) => void) => () => undefined),
   onQuickData: vi.fn(() => () => undefined),
   onQuickResult: vi.fn(() => () => undefined),
   onQuickUpdate: vi.fn(() => () => undefined),
@@ -65,24 +65,28 @@ function open(eveningTime: string): void {
   storage.clear()
 }
 const noSpend = () => data.useData.getState().fi!.settings.game.noSpend
+/** A day confirmed without expenses by an earlier version (another computer may still run it). */
+const confirmedBefore = (day: string) => data.useData.setState((s) => ({ fi: { ...s.fi!, settings: { ...s.fi!.settings, game: { ...s.fi!.settings.game, noSpend: { [day]: AT } } } } }))
 
 describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który się skończył', () => {
-  it('00:40 przy przypomnieniu o 00:30: „Dziś bez wydatków”, odłożenie i „Wznów” – dzień poprzedni', () => {
+  it('00:40 przy przypomnieniu o 00:30: dzień potwierdzony, odłożenie i „Wznów” – dzień poprzedni', () => {
     // 14.10.2026, 00:40 Warsaw (CEST).
     vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))
     open('00:30')
     expect(evening.eveningDayNow()).toBe('2026-10-13')
-    expect(evening.eveningNow()).toEqual({ written: 0, done: false, snooze: null })
+    expect(evening.eveningNow()).toEqual({ done: false, snooze: null })
 
-    expect(evening.confirmNoSpend()).toBe(true)
-    expect(Object.keys(noSpend())).toEqual(['2026-10-13'])
-    expect(evening.eveningNow()?.done).toBe(true)
-    expect(evening.reopenEvening()).toBe(true)
-    expect(noSpend()).toEqual({})
-
-    // Put off for 30 minutes: under the evening's day – the report the notifier reads has it.
+    // Put off for 30 minutes: under the evening's day – the report the notifier reads has it; „Wznów” takes it back.
     expect(evening.snoozeEvening()).toBe('01:10')
     expect(evening.eveningNow()?.snooze).toEqual({ until: '01:10', n: 1 })
+    evening.reopenEvening()
+    expect(evening.eveningNow()).toEqual({ done: false, snooze: null })
+
+    // Confirmed by an earlier version: the evening stays closed; nothing here takes the day away (1.29.0, D167).
+    confirmedBefore('2026-10-13')
+    expect(evening.eveningNow()?.done).toBe(true)
+    evening.reopenEvening()
+    expect(Object.keys(noSpend())).toEqual(['2026-10-13'])
   })
 
   it('od 05:00 i przy zwykłej godzinie – dzień dzisiejszy, jak dotąd', () => {
@@ -90,8 +94,8 @@ describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który s
     vi.setSystemTime(new Date('2026-10-14T08:00:00.000Z'))
     open('00:30')
     expect(evening.eveningDayNow()).toBe('2026-10-14')
-    expect(evening.confirmNoSpend()).toBe(true)
-    expect(Object.keys(noSpend())).toEqual(['2026-10-14'])
+    confirmedBefore('2026-10-14')
+    expect(evening.eveningNow()?.done).toBe(true)
 
     // 00:40 with the reminder at 21:00: the new day's.
     vi.setSystemTime(new Date('2026-10-13T22:40:00.000Z'))
@@ -170,5 +174,24 @@ describe('POW-1 (D142): odpowiedzi wieczoru po północy dotyczą dnia, który s
     expect(keptDay(opened, { ...data, draftDay: null })?.draftDay).toBeNull()
     expect(keptDay(opened, null)).toBeNull()
     // Both places of new data of the same opening keep it: `evening-late-sources.test.ts`.
+  })
+
+  it('szybki wpis w ciszy nocnej ma pustą godzinę; „Dopisz” i dzień – jak dotąd (1.29.0, D167 P1)', () => {
+    open('21:00')
+    const data = { ...quick.quickData()!, quietHours: { from: '23:00', to: '05:00' } }
+    // 23:30 Warsaw: today, without an hour – nothing to ask about.
+    vi.setSystemTime(new Date('2026-10-14T21:30:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-14', time: null })
+    vi.setSystemTime(new Date('2026-10-15T02:59:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-15', time: null })
+    // 05:00 and the evening before 23:00 – now, as before; no window before the folder is read.
+    vi.setSystemTime(new Date('2026-10-15T03:00:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-15', time: '05:00' })
+    vi.setSystemTime(new Date('2026-10-14T20:59:00.000Z'))
+    expect(blank(data)).toMatchObject({ date: '2026-10-14', time: '22:59' })
+    expect(blank({ ...data, draftDay: '2026-10-13' })).toMatchObject({ date: '2026-10-13', time: null })
+    // No quiet hours set (00:00–00:00): the hour, whatever it is.
+    vi.setSystemTime(new Date('2026-10-14T21:30:00.000Z'))
+    expect(blank({ ...data, quietHours: { from: '00:00', to: '00:00' } })).toMatchObject({ time: '23:30' })
   })
 })

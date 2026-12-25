@@ -6,6 +6,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { warsawNow } from '../../src/shared/calc/dates'
 import { defaultCategoryId, MBANK_ACCOUNT_ID } from '../../src/shared/schema/budget'
 import { launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -74,6 +75,7 @@ test('AP-48: kwota w walucie – edytor, lista, wyszukiwanie, eksport CSV, szybk
     const quick = await quickWindow(app, page)
     await quick.getByTestId('quick-amount').fill('20')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-foreign-open').click()
     await expect(quick.getByTestId('quick-foreign-currency')).toHaveValue('GBP')
     await quick.getByTestId('quick-foreign-amount').click()

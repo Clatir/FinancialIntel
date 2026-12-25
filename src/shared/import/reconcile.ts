@@ -4,8 +4,9 @@
  *   pending row now settled only loses the mark;
  * - a pending row that came back changed (another amount after the currency conversion, another date) updates its
  *   operation;
- * - a row matching an operation typed by hand (amount, date ±3 days, counterparty) is merged: the operation keeps the
- *   user's category and time and takes the bank's data;
+ * - a row matching an operation typed by hand (amount, date ±3 days, counterparty – a fixed fee's payment: one due of the
+ *   fee, `fees.ts`) is merged: the operation keeps the user's category and time and takes the bank's data – and the
+ *   category the file recognizes, when it has none (T995);
  * - a row of the other side of a transfer between two accounts of the budget (F10) joins its operation – one operation
  *   for both sides (a one-sided transfer of before 1.7.0 becomes one too);
  * - a row of an operation the user deleted stays out (unless they bring it back) – also a row of the other format of
@@ -21,12 +22,14 @@ import { shareAmounts, shareSplits, withBankAmount } from '../calc/share'
 import { fold } from '../fold'
 import { plural } from '../format'
 import { deepEqual } from '../merge'
-import { queryAmount } from '../operationsView'
+import { isUncategorized, queryAmount } from '../operationsView'
 import { HOUSE_MEMBER_ID, type ImportRule } from '../schema/budget'
-import { transactionSchema, type BankRow, type Share, type Split, type Transaction } from '../schema/records'
+import { transactionSchema, type BankRow, type Container, type Share, type Split, type Transaction } from '../schema/records'
 import { SCHEMA_VERSION } from '../schema/common'
 import { classifyRow, counterpartyKey, isAtmOperation, isCashExpenseRule, isFeeOperation, isOwnTransferRow, PER_OPERATION_KINDS, upsertRules, type ClassifyContext, type Classified, type DecisionSource, type Direction, type ImportDecision, type LearnedRule, type RuleTarget } from './classify'
 import { conflicting, coversOtherwise, dropsCovers, takeUserData } from './copies'
+import type { FeeLink } from './feePayee'
+import { feePairs, feeTyped, type BankPayment, type FeeMatch, type FeePair } from './fees'
 import { accountNumberOf, keyKindOf, keyKindOfFile, keyOccurrence, keyOnAccount, otherBankAccount, PROGRESS_EVERY, rowIdentity, rowKeys, type MbankFile, type MbankRow, type Progress } from './mbank'
 import { brandOf, isCityWord, isGenericWord, isKeywordWord, isKindWord } from './brands'
 
@@ -346,6 +349,8 @@ export type RowPlan =
        * becomes one operation for both sides.
        */
       side?: 'other' | 'legacy'
+      /** A fixed fee's payment typed by hand and the bank's of one due, more than ±3 days apart too (T994); its `doubt` – asked (`ask`). */
+      fee?: FeeMatch
       planned: Planned
     }
   | ({ status: 'new' } & PlannedRow)
@@ -928,6 +933,15 @@ export function planImport(
     }
     return near
   }
+  const feesTyped = ctx.fees ? existing.filter((t) => feeTyped(t) && !locked(t)) : []
+  const joined: Array<Pick<FeePair, 'tx' | 'bank'>> = []
+  const bankPayment = (i: number): BankPayment => {
+    const row = file.rows[i]!
+    return { id: String(i), date: row.date, amount: row.amount, accountId, name: row.counterparty || row.title }
+  }
+  // The cash is another account than the file's (AP-33): never a transfer onto itself. The file's account: a rule's
+  // condition of it (AP-45).
+  const classifyCtx: ClassifyContext = { ...ctx, accountId, ...(ctx.cash && ctx.cash.id === accountId ? { cash: null } : {}) }
   type Joined = Omit<Extract<RowPlan, { status: 'merge' }>, 'status' | 'row' | 'key' | 'planned'>
   /**
    * The rows `open` lets in joined to the operations waiting for them (`side` – to a transfer's other side) – `take` gets
@@ -938,6 +952,9 @@ export function planImport(
    *   transfer in one operation before a one-sided one; each side and row once;
    * - a hand-typed operation: the same amount within ±3 days, a similar counterparty – the closest dates first, a named
    *   counterparty before an empty one; each side at most once;
+   * - a fixed fee's payment typed by hand and the bank's of the same due (T994, `feePairs`), whatever days apart: joined
+   *   when surely one, else only asked about – after the possible duplicates surely the same, before the ones asked about
+   *   under another name; a row whose name tells no fee – the last;
    * - possible duplicates (D77): a hand-typed operation left over, the same amount under another name or a close amount
    *   under a similar name – the same amount first, then the closest date; each side once. Joined by default when surely
    *   the same (a similar name; or a card purchase a day apart at most), else only when ticked (ICTTJ: a possible
@@ -975,7 +992,25 @@ export function planImport(
     for (const c of candidates) {
       if (!open(c.i, false) || used.has(c.tx.id)) continue
       used.add(c.tx.id)
+      joined.push({ tx: c.tx, bank: bankPayment(c.i) })
       take(c.i, { tx: c.tx })
+    }
+    const feeRows = (): BankPayment[] => file.rows.flatMap((row, i) => (row.amount < 0 && open(i, false) ? [bankPayment(i)] : []))
+    const pairsOfFees = (unnamed?: (b: BankPayment, c: Container) => boolean): FeePair[] => {
+      const typed = feesTyped.filter((t) => !used.has(t.id))
+      return ctx.fees && typed.length ? feePairs({ fees: ctx.fees, transactions: existing, typed, bank: feeRows(), joined, unnamed }) : []
+    }
+    const takeFee = (x: FeePair) => {
+      const i = Number(x.bank.id)
+      if (!open(i, false) || used.has(x.tx.id)) return
+      used.add(x.tx.id)
+      joined.push(x)
+      take(i, { tx: x.tx, fee: x.fee, ...(x.fee.doubt ? { ask: true } : {}) })
+    }
+    const feeAsked = new Map<string, FeePair>()
+    for (const x of pairsOfFees()) {
+      if (!x.fee.doubt) takeFee(x)
+      else if (asked) feeAsked.set(x.tx.id, x)
     }
     const loose: Array<{ i: number; tx: Transaction } & LooseMatch> = []
     file.rows.forEach((row, i) => {
@@ -992,9 +1027,19 @@ export function planImport(
       if (!open(c.i, false) || used.has(c.tx.id)) continue
       const ask = !looseSure(c, file.rows[c.i]!.operation)
       if (ask && !asked) continue
+      const ofFee = ask ? feeAsked.get(c.tx.id) : undefined
+      if (ofFee && open(Number(ofFee.bank.id), false)) continue
       used.add(c.tx.id)
+      joined.push({ tx: c.tx, bank: bankPayment(c.i) })
       take(c.i, { tx: c.tx, loose: c.exact ? 'name' : 'amount', ...(asked ? { ask } : {}) })
     }
+    if (!asked) return
+    // Of the rows left now. The bank's name tells no fee („JANINA NOWAK” for the rent, „BLIK 77112”): asked, when nothing else is recognized in the row.
+    for (const x of pairsOfFees((b, c) => {
+      const d = classifyRow(file.rows[Number(b.id)]!, classifyCtx).decision
+      return d.kind === 'expense' && !d.refundable && !d.share && !d.containerId && (!d.categoryId || d.categoryId === c.categoryId)
+    }))
+      takeFee(x)
   }
   // The rows of no operation yet first (a transfer's side never with a row of an operation the user deleted)…
   joinWaiting(
@@ -1013,10 +1058,7 @@ export function planImport(
       false
     )
 
-  // The new rows – and the matched hand-typed ones (B36: imported apart, each is decided as the file's row is). The cash
-  // is another account than the file's (AP-33): never a transfer onto itself.
-  // The file's account: a rule's condition of it (AP-45).
-  const classifyCtx: ClassifyContext = { ...ctx, accountId, ...(ctx.cash && ctx.cash.id === accountId ? { cash: null } : {}) }
+  // The new rows – and the matched hand-typed ones (B36: imported apart, each is decided as the file's row is).
   const classified = file.rows.map((row, i) => {
     if (progress && i % PROGRESS_EVERY === 0) progress(i, file.rows.length)
     const p = plans[i]
@@ -1171,7 +1213,7 @@ function kindWords(operation: string): string {
 const byProposal = (source: DecisionSource, d: Pick<ImportDecision, 'household'>): boolean => source !== 'none' || d.household
 
 /** The user's own rules are the surest; nothing is the weakest – a group is as sure as its least sure row. */
-const SURENESS: Record<DecisionSource, number> = { none: 0, keyword: 1, brand: 2, builtin: 3, rule: 4 }
+const SURENESS: Record<DecisionSource, number> = { none: 0, keyword: 1, brand: 2, history: 3, builtin: 4, rule: 5 }
 
 export interface ImportGroup {
   group: string
@@ -1187,7 +1229,7 @@ export interface ImportGroup {
   sum: number
   from: string
   to: string
-  /** The decision as proposed (a rule, the app's recognition, a chain, a keyword, or nothing). */
+  /** The decision as proposed (a rule, the app's recognition, the last choice, a chain, a keyword, or nothing). */
   proposed: Choice
   containerId: string | null
   /** The least sure source of its rows. */
@@ -1452,6 +1494,8 @@ export interface ImportChoices {
    * answer of the user – the theme still asks, the person's „zaliczka / przychód” is not remembered from it.
    */
   implicit?: Record<string, true>
+  /** „To stała opłata …?” answered (A4, D167 – `PayeeAsk.id`): true = the payment is the fee's, false = an ordinary expense. */
+  fees?: Record<string, boolean>
 }
 
 /** Is an operation imported onto another account moved here (B35)? */
@@ -1607,7 +1651,7 @@ export const maybeJoins = (p: RowPlan, choices: Pick<ImportChoices, 'restoreDele
 export const takenBack = (p: Pick<RowPlan, 'status'>): boolean => p.status === 'deleted' || p.status === 'maybe'
 
 /** A row's decision: its own, its group's (`from` `g:<group>`), its theme's (`t:<theme>`), else the proposal. */
-function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): { c: Choice; from: string | null; own: boolean; group: string; theme: string | undefined } {
+export function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): { c: Choice; from: string | null; own: boolean; group: string; theme: string | undefined } {
   const planned = p.status === 'merge' ? p.planned : (p as PlannedRow)
   const group = planned.group
   const theme = themeOf.get(group)
@@ -1618,6 +1662,18 @@ function rowDecision(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<st
   const byTheme = theme ? choices.themes[theme] : undefined
   if (byTheme) return { c: byTheme, from: `t:${theme}`, own: false, group, theme }
   return { c: choiceOf(planned.decision), from: null, own: false, group, theme }
+}
+
+/**
+ * The category the hand-typed expense a row joins takes from the file (T995): the row's decision, when it is an expense of
+ * my own; null – the file gives it none and it stays without one; undefined – nothing to fill in: the row joins no typed
+ * entry, or the entry has a category, its receipt's lines, another payer, its fixed fee or goal.
+ */
+export function categoryOfJoined(p: RowPlan, choices: ImportChoices, themeOf: ReadonlyMap<string, string>): string | null | undefined {
+  const t = p.status === 'merge' && joins(p, choices) && !p.side ? p.tx : maybeJoins(p, choices) && !p.join.side ? p.join.tx : null
+  if (!t || !isUncategorized(t) || t.splits.length || t.share || t.memberId) return undefined
+  const { c } = rowDecision(p, choices, themeOf)
+  return c.kind === 'expense' && !c.refundable && !c.share ? c.categoryId : null
 }
 
 /**
@@ -1915,11 +1971,15 @@ export function buildImport(
     accounts?: readonly string[]
     /** What each household member owes with the file's purchases (AF-27): a group's „w tym za” never beyond it. */
     owed?: ReadonlyMap<string, number>
+    /** The rows' parts counted already (`rowShares` of the whole file, when `plan` is some rows of it – T996). */
+    spread?: SharesSpread
+    /** The rows said to be a fixed fee's payment (A4, D167 – `feeLinks`), by their key. */
+    fees?: ReadonlyMap<string, FeeLink>
   }
 ): ImportResult {
   const groups = importGroups(plan, choices.restoreDeleted)
   const themeOf = new Map(groups.map((g) => [g.group, g.theme]))
-  const spread = rowShares(plan, choices, opts.owed)
+  const spread = opts.spread ?? rowShares(plan, choices, opts.owed)
   const shares = spread.parts
   const ruleById = new Map(opts.rules.map((r) => [r.id, r]))
   const bankOf = (p: RowPlan): BankRow => ({
@@ -1944,8 +2004,9 @@ export function buildImport(
     ...t,
     bank: { ...t.bank!, key, altKeys: [...(t.bank!.altKeys ?? []), t.bank!.key].slice(-20), pending: settled ? false : t.bank!.pending }
   })
-  // A row joined to a typed entry (it takes the bank's data, keeps the user's category, time and notes) or to a transfer's
-  // other side waiting for it (F10: only its row and day change, on the operation itself).
+  // A row joined to a typed entry (it takes the bank's data, keeps the user's category, time and notes; one without a
+  // category – the file's, T995) or to a transfer's other side waiting for it (F10: only its row and day change, on the
+  // operation itself).
   const join = (p: RowPlan, to: { tx: Transaction; side?: 'other' | 'legacy' }): void => {
     if (to.side) {
       counts.sides++
@@ -1953,7 +2014,9 @@ export function buildImport(
       return
     }
     counts.merged++
-    update.push(withBankAmount({ ...to.tx, date: p.row.date, counterparty: to.tx.counterparty || p.row.counterparty, title: to.tx.title || p.row.title, bank: bankOf(p) }, p.row.amount))
+    // The account is the bank's: a fee marked paid on another one joins its row here (T994).
+    const categoryId = to.tx.categoryId ?? categoryOfJoined(p, choices, themeOf) ?? null
+    update.push(withBankAmount({ ...to.tx, date: p.row.date, accountId: plan.accountId, categoryId, counterparty: to.tx.counterparty || p.row.counterparty, title: to.tx.title || p.row.title, bank: bankOf(p) }, p.row.amount))
   }
   // A settled row's operation keeps its pending row's key (AF-28): an older file still showing it pending knows it.
   const settledBank = (p: Extract<RowPlan, { status: 'settle' }>): BankRow => ({ ...bankOf(p), altKeys: withKeys(p.tx.bank?.altKeys, [p.tx.bank?.key]) })
@@ -2047,8 +2110,13 @@ export function buildImport(
     const theme = themeOf.get(group)
     const base: Choice = choiceOf(planned.decision)
     // The row's own decision, else its group's, else its theme's, else the proposal.
-    const c = choices.rows[p.key] ?? (group ? choices.groups[group] : undefined) ?? (theme ? choices.themes[theme] : undefined) ?? base
+    const decided = choices.rows[p.key] ?? (group ? choices.groups[group] : undefined) ?? (theme ? choices.themes[theme] : undefined)
+    const c = decided ?? base
     const out = p.row.amount < 0
+    // Said to be a fixed fee's payment: as one of a payee the fee knows (`classifyRow`) – the fee's category, but never
+    // over the user's own decision or rule.
+    const fee = c.kind === 'expense' && out ? opts.fees?.get(p.key) : undefined
+    const categoryId = fee && !c.refundable && !(c.categoryId && (decided || planned.decision.source === 'rule')) ? (fee.categoryId ?? c.categoryId) : c.categoryId
     // A member's purchase – and its product return, their money (B40); a shared purchase's lines (D83).
     const refundable = c.kind === 'expense' && c.refundable
     const household = c.kind === 'income' && !out && c.household
@@ -2079,21 +2147,21 @@ export function buildImport(
         accountId: plan.accountId,
         kind: c.kind,
         amount: p.row.amount,
-        categoryId: c.kind === 'expense' ? c.categoryId : null,
+        categoryId: c.kind === 'expense' ? categoryId : null,
         refundable,
         // A household member's purchase or money (D80): whose; their money beyond their debt is their advance or income.
         memberId: refundable || household ? (c.memberId ?? HOUSE_MEMBER_ID) : null,
         advance: household && c.advance,
         ...(household && c.inflowKind ? { inflowKind: c.inflowKind } : {}),
         ...(refundable && c.gift ? { gift: true } : {}),
-        ...(share ? { share, splits: shareSplits({ amount: p.row.amount, categoryId: c.categoryId }, share) } : incomeSplits.length ? { splits: incomeSplits } : {}),
+        ...(share ? { share, splits: shareSplits({ amount: p.row.amount, categoryId }, share) } : incomeSplits.length ? { splits: incomeSplits } : {}),
         counterparty: p.row.counterparty,
         title: p.row.title,
         counterAccountId: c.kind === 'transfer' ? c.counterAccountId : null,
         // An own transfer to another account of the budget (F10, D87): one operation for both sides.
         ...(c.kind === 'transfer' && c.counterAccountId && c.counterAccountId !== plan.accountId && (!opts.accounts || opts.accounts.includes(c.counterAccountId)) ? { bothSides: true } : {}),
         loanId: c.kind === 'loan' ? (c.loanId ?? null) : null,
-        containerId: c.kind === 'expense' && out ? planned.decision.containerId : null,
+        containerId: c.kind === 'expense' && out ? (fee?.containerId ?? planned.decision.containerId) : null,
         ...(ruleTags?.length ? { tags: [...ruleTags] } : {}),
         bank: bankOf(p)
       })

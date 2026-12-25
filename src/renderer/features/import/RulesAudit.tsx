@@ -168,7 +168,7 @@ function RuleDetails({ rule, audit, label }: { rule: ImportRule; audit: RuleAudi
           {/* AP-4 (AF-8): „reszta jako zaliczka” of 1.15.3–1.15.5 learned such rules – the debt never went down. */}
           <span className="text-warn" data-testid="import-rule-review-note">
             Zaliczka na przyszłość: wpłaty tej osoby idą w całości do depozytu i nie spłacają tego, co ma oddać. Dawniej tak zapisywał się też wybór „reszta jako zaliczka”. Spłata – wpłata najpierw
-            wyrówna dług, a reszta pójdzie jak w ustawieniu osoby (Ustawienia → Domownicy); zapisane już wpłaty zgłaszają Powiadomienia.
+            wyrówna dług, a reszta pójdzie jak w ustawieniu osoby (Ustawienia → Domownicy); zapisane już wpłaty zgłasza lista „Do zrobienia”.
           </span>
           <span className="flex gap-2">
             <button type="button" className="btn" disabled={readOnly} onClick={() => repayingRule(rule)} data-testid="import-rule-review-repay">
@@ -285,7 +285,7 @@ export function RulesPanel({ audit, progress }: { audit: RuleAudit | null; progr
   return (
     <Panel title="Reguły importu">
       <p className="mb-2 text-[12px] text-muted">
-        Powstają z Twoich decyzji przy imporcie z mBanku („zapamiętaj”, „Przyjmij pewne”) i z przycisku „Zapamiętaj” w Operacjach – dla marki: sieć w każdym
+        Powstają z Twoich decyzji przy imporcie z mBanku (kategoria wybrana sklepowi, „zapamiętaj”) i z przycisku „Zapamiętaj” w Operacjach – dla marki: sieć w każdym
         mieście to jedna reguła. Kategoria mBanku nie tworzy reguł – jest tylko podpowiedzią. Liczba przy regule to operacje z banku, które łapie dziś. Własną regułę z kilkoma
         warunkami (kontrahent, tytuł, kwota, konto – wszystkie albo którykolwiek) dodasz przyciskiem „Nowa reguła z warunkami”.
       </p>

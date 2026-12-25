@@ -59,3 +59,9 @@ export function clipText(text: string, max: number): string {
   if (/[\uD800-\uDBFF]$/u.test(cut)) cut = cut.slice(0, -1)
   return `${cut}…`
 }
+
+/**
+ * Does the click of a notice bring the computer's main window up? The evening reminder's (`eveningTag`) opens the quick entry
+ * alone, as its shortcut does (1.29.0, T2) – only with a folder open to write to: without one the window says why.
+ */
+export const noticeShowsWindow = (tag: string, folderOpen: boolean): boolean => !folderOpen || !/^evening(:\d{4}-\d{2}-\d{2})?$/.test(tag)

@@ -80,7 +80,10 @@ const BANNED: Word[] = [
   word('wachta', 'wacht(?:a|y|ę|ą|ie|om|ach)'),
   stem('dokowanie', '(?:za|od|wy)?dokowa(?:ni|ć|n|ł|ły)|(?:za|od)?doku(?:j|je|jesz|jmy)'),
   word('asteroida', 'asteroid(?:a|y|ę|ą|zie|om|ach|ami)'),
-  word('boja', 'boj(?:a|e|ę|ą|om|ach|ami)'),
+  word('boja', 'boj(?:a|e|ę|ą|om|ach|ami)|boi'),
+  // The hold's words left in Stałe koszty (D167): a new price is „wyższa / niższa cena”, over the line – „ponad limit”.
+  stem('cięższy / lżejszy', 'cięższ|lżejsz'),
+  word('ponad linię', 'ponad lini(?:ę|ą)'),
   word('łupy', 'łup(?:y|ów|ach|ami|om|em|u)?'),
   // „paliwo” alone is also the fuel category (Orlen); the game's income is „bilans paliwa”.
   word('Bilans paliwa', 'bilans(?:u|em)? paliw\\p{L}*'),
@@ -91,6 +94,9 @@ const BANNED: Word[] = [
   word('Misja', 'misj(?:a|e|i|ę|ą)'),
   stem('osiągnięcie', 'osiągnięci'),
   word('Plan kampanii', 'kampanii'),
+  // Left after D113 in the hints of the entries (D167).
+  word('oficer', 'oficer(?:a|owi|em|ze|ów|owie)?'),
+  word('Rozpoznanie celu', 'rozpoznani(?:e|a|u|em) celu'),
   word('Alarm żółty/czerwony', 'alarm(?:u|em|y|ów|ie)? (?:żółt|czerwon)\\p{L}*'),
   // The ICT language (D117).
   word('Daily Bias', 'daily bias'),
@@ -349,6 +355,14 @@ describe('B5 (D113, D117): w tekstach interfejsu nie ma metafor gry ani języka 
       }
     }
     expect(found).toEqual([])
+  })
+
+  it('„oficer: {kategoria}” i „Rozpoznanie celu: …” – także w tekście JSX z wstawką, którego skaner słów nie czyta (D167)', () => {
+    const left = /(?<!\p{L})(?:oficer|rozpoznani[eau]m? celu)/iu
+    const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/[^\n]*/g, ' ')
+    expect(left.test(code('<button>\n  oficer: {label}\n</button>'))).toBe(true)
+    expect(left.test(code('// the officer: „oficer”\n<b>podpowiedź: {label}</b>'))).toBe(false)
+    expect(scanned().filter((f) => left.test(code(readFileSync(join(ROOT, f), 'utf8'))))).toEqual([])
   })
 
   it('lista plików w toku nie trzyma plików, które już są czyste', () => {

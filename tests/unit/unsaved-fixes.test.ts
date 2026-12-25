@@ -21,6 +21,7 @@ const api = {
   onQuickRequest: vi.fn((_cb: () => void) => () => undefined),
   onQuickVisible: vi.fn((_cb: (on: boolean) => void) => () => undefined),
   onQuickAdd: vi.fn((_cb: (raw: unknown) => void) => () => undefined),
+  onQuickAct: vi.fn((_cb: (action: unknown) => void) => () => undefined),
   quickData: vi.fn(async (_d: QuickData | null) => undefined),
   quickUpdate: vi.fn(async (_d: QuickData | null) => undefined),
   trayPrefs: vi.fn(async () => ({ closeToTray: false, launchAtLogin: false, autostartAsked: true, notified: false, loginSupported: false }))
@@ -146,7 +147,7 @@ describe('folder danych niedostępny w oknie (AP-1)', () => {
     expect(api.quickResult.mock.calls.at(-1)![0]).toMatchObject({ pending: true })
     api.saveRecord.mockImplementation(async (_c: string, rec: unknown) => saved(rec))
     await quickAdd(draft)
-    expect(api.quickResult.mock.calls.at(-1)![0]).toMatchObject({ ok: true, message: 'Zapisano.' })
+    expect(api.quickResult.mock.calls.at(-1)![0]).toMatchObject({ ok: true, message: 'Zapisano: W1 wpis bez folderu 7,00 zł.' })
     expect(api.quickResult.mock.calls.at(-1)![0].pending).toBeUndefined()
   })
 
@@ -202,12 +203,11 @@ describe('folder danych niedostępny w oknie (AP-1)', () => {
       duplicates: 0,
       members: [],
       memberName: () => '',
-      confirmations: [],
       loot: { month: null, amount: 0 },
       ghosts: [{ dir: 'C:\\Users\\X\\OneDrive\\FinancialIntel', files: 3 }]
     })
     expect(items).toEqual([
-      expect.objectContaining({ kind: 'folder', key: 'ghost:C:\\Users\\X\\OneDrive\\FinancialIntel', ref: 'C:\\Users\\X\\OneDrive\\FinancialIntel', action: 'Pokaż folder' })
+      expect.objectContaining({ kind: 'folder', key: 'ghost:C:\\Users\\X\\OneDrive\\FinancialIntel', ref: 'C:\\Users\\X\\OneDrive\\FinancialIntel', name: 'Folder-widmo', detail: '3 pliki wpisów poza budżetem: C:\\Users\\X\\OneDrive\\FinancialIntel' })
     ])
     expect(items[0]!.text).toMatch(/Folder-widmo .*: 3 pliki wpisów bez fi\.json/)
   })
@@ -241,6 +241,32 @@ describe('zmiana czekająca na „Zmień mimo to” i odpowiedzi kreatora (AP-8)
     guard.askGuard({ id: ID, changes: [], bankAmount: null, run })
     load()
     expect(guard.guardsWaiting()).toBe(0)
+  })
+
+  it('pytanie o usunięcie i pytanie o zmianę tej samej operacji nie zastępują się: usunięcie stoi pierwsze, potwierdzone zabiera zmianę', () => {
+    load()
+    const [change, remove] = [vi.fn(), vi.fn()]
+    const asks = () => guard.useGuard.getState().asks.map((a) => !!a.deletes)
+    const ask = (id: string, deletes: boolean) => guard.askGuard({ id, changes: [], bankAmount: null, run: deletes ? remove : change, ...(deletes ? { deletes } : {}) })
+    const answer = (yes: boolean) => guard.answerGuard(guard.useGuard.getState().asks[0]!.seq, yes)
+    // The bin with an amount half typed (the phone): the question under the finger stays the one that was read.
+    ask(ID, true)
+    ask(ID, false)
+    expect(asks()).toEqual([true, false])
+    answer(true)
+    expect(asks()).toEqual([])
+    expect([remove.mock.calls.length, change.mock.calls.length]).toEqual([1, 0])
+    // The change first: the bin pressed after it is what is asked; not deleted – the change still waits.
+    ask(ID, false)
+    ask(ID, true)
+    expect(asks()).toEqual([true, false])
+    answer(false)
+    expect(asks()).toEqual([false])
+    // Its newest typing is what was meant; another operation's question waits its turn.
+    ask('01KTESTTXN0000000000000009', true)
+    ask(ID, false)
+    expect(guard.useGuard.getState().asks.map((a) => a.id)).toEqual(['01KTESTTXN0000000000000009', ID])
+    guard.clearGuards()
   })
 
   it('kreator: powrót banerem albo paletą zachowuje odpowiedzi; po restarcie wraca z nimi; przerwany – szkic znika (AF-11)', () => {

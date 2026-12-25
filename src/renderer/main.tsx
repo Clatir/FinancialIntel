@@ -9,6 +9,8 @@ import './styles/index.css'
 import { App } from './app/App'
 import { DetachedApp } from './features/detach/DetachedApp'
 import { QuickApp } from './features/quick/QuickApp'
+import { installClickEcho } from './lib/clickEcho'
+import { installHeldEnter } from './lib/heldEnter'
 import { installActivityReport } from './store/presence'
 import { installLook, installZoomKeys, loadMachinePrefs } from './store/machine'
 
@@ -20,6 +22,8 @@ installActivityReport()
 // This computer's look in every window (F30): the quick entry and the detached panels too.
 installLook()
 installZoomKeys()
+installHeldEnter()
+installClickEcho()
 void loadMachinePrefs()
 
 createRoot(document.getElementById('root') as HTMLElement).render(<StrictMode>{root}</StrictMode>)

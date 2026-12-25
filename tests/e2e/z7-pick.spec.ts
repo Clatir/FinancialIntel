@@ -54,11 +54,21 @@ test('edytor: kategoria z szukaniem i „Ostatnie”, kontrahent z historii, „
     await expect(counterparty).toHaveValue('Biedronka')
     await expect(category).toHaveAttribute('data-value', GROCERIES)
 
-    // A category already there stays when another name is picked.
+    // The shop's category changes with the shop (D167 D1).
     await counterparty.fill('orl')
     await counterparty.press('ArrowDown')
     await counterparty.press('Enter')
     await expect(counterparty).toHaveValue('Orlen')
+    await expect(category).toHaveAttribute('data-value', FUEL)
+    // One chosen by hand stays when another name is picked.
+    await category.fill('spozywcz')
+    await category.press('Enter')
+    await expect(category).toHaveAttribute('data-value', GROCERIES)
+    await counterparty.fill('biedr')
+    await counterparty.press('Enter')
+    await counterparty.fill('orl')
+    await counterparty.press('ArrowDown')
+    await counterparty.press('Enter')
     await expect(category).toHaveAttribute('data-value', GROCERIES)
 
     // UX-70: „Ostatnie” – the categories of the newest operations, the newest first; the search ignores Polish marks.

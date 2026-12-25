@@ -151,7 +151,7 @@ describe('DO sp. 12 (T438): dopłata wykryta tylko z mBanku – meldunek do potw
     const due = topUpsToConfirm(s.alarms, ds, () => false, s.today)
     expect(due).toEqual([{ txId: topUp.id, date: '2026-10-15', amount: zl(200) }])
     const items = inboxItems(inboxInput({ topUps: due, today: s.today }))
-    expect(items.map((i) => [i.kind, i.ref, i.action])).toEqual([['firewall', topUp.id, 'Potwierdź']])
+    expect(items.map((i) => [i.kind, i.ref, i.detail])).toEqual([['firewall', topUp.id, '15.10, wbrew regule firewall, do potwierdzenia']])
     // Before the wizard's start (N5 integration – AP-25, ME sp. 3): the budget's reports wait, the firewall's too.
     expect(inboxItems(inboxInput({ topUps: due, today: s.today, started: inboxStarted(true, null) }))).toEqual([])
     // Confirmed: a docking of the operation without an entry – the money, the alarm and the game's violation as they were.
@@ -247,7 +247,6 @@ function inboxInput(over: Partial<InboxInput>): InboxInput {
     duplicates: 0,
     members: [],
     memberName: () => 'X',
-    confirmations: [],
     loot: { month: null, amount: 0 },
     money,
     ...over

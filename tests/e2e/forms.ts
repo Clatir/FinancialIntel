@@ -33,6 +33,14 @@ export async function pickCategory(scope: Scope, testId: string, nameOrId: strin
   await list.waitFor({ state: 'detached' })
 }
 
+// The bar of the ticked operations (T1043): one line with the category; the rest – the account, kind, date and deletion, who
+// finances, the category remembered for the import – in the panel of „Zmień inne…” (open until a click outside or Esc).
+export async function openBulkMore(page: Page): Promise<void> {
+  if (await page.getByTestId('operations-bulk-panel').isVisible()) return
+  await page.getByTestId('operations-bulk-more').click()
+  await page.getByTestId('operations-bulk-panel').waitFor()
+}
+
 // Z7 (UX-37): „Podziel…” is one button with a menu – „Na kategorie” (`operation-split`, a receipt's lines) and „Na osoby”
 // (`operation-share-start`, a shared purchase); the menu is opened and its item clicked.
 export async function splitOperation(page: Page, how: 'categories' | 'people'): Promise<void> {
@@ -44,6 +52,13 @@ export async function splitOperation(page: Page, how: 'categories' | 'people'): 
 export async function splitQuick(quick: Pick<Page, 'getByTestId'>, how: 'categories' | 'people'): Promise<void> {
   await quick.getByTestId('quick-split-menu').click()
   await quick.getByTestId(how === 'categories' ? 'quick-split' : 'quick-joint-start').click()
+}
+
+// W2: the quick entry's rarer fields (a day and an hour, a note, tags, a loan, a currency) are behind „Więcej pól” – open
+// from then on (this computer remembers it), so a second call changes nothing.
+export async function moreFields(quick: Pick<Page, 'getByTestId'>): Promise<void> {
+  const more = quick.getByTestId('quick-more')
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
 }
 
 /**

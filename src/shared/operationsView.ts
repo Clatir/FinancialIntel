@@ -7,8 +7,9 @@ import { TX_KINDS, type Transaction, type TxKind } from './schema/records'
 import { amountOn, asksImpulse, costOf, financedOf, isNight, isTwoSided, notesOf, partsOf, touchesAccount, type CategoryIndex, type Part } from './calc/operations'
 import { incomeShares } from './calc/household'
 import { loanIdsOf } from './calc/loans'
+import { shareOf } from './calc/share'
 import type { BrandAliases } from './import/aliases'
-import { ruleTargetOf } from './import/classify'
+import { ruleTargetOf, tellsWho } from './import/classify'
 import { fold } from './fold'
 import { hasTag, tagKey, tagsOf } from './calc/tags'
 
@@ -97,8 +98,8 @@ export function marksOf(t: Transaction, orders: Pick<Orders, 'quietHours'>, flag
   return out
 }
 
-/** The captain's log still waits for an answer: a purchase from the threshold without „plan / impuls”. */
-export const needsLog = (t: Transaction, orders: Pick<Orders, 'impulseThreshold'>) => asksImpulse(t, orders) && !t.impulse
+/** The captain's log still waits for an answer: an unusual purchase from the threshold (`asksImpulse`) without „plan / impuls”. */
+export const needsLog = (t: Transaction, orders: Pick<Orders, 'impulseThreshold'>, unusual: (t: Transaction) => boolean) => !t.impulse && asksImpulse(t, orders, unusual)
 
 export type PeriodFilter = { kind: 'month'; month: string } | { kind: 'all' } | { kind: 'range'; from: string | null; to: string | null }
 
@@ -267,6 +268,37 @@ export const brandTargetOf = (t: Transaction, aliases?: BrandAliases) =>
 
 /** The counterparty's brand – the key the import remembers it by. */
 export const brandKeyOf = (t: Transaction, aliases?: BrandAliases): string => brandTargetOf(t, aliases).brand.key
+
+/** An expense with one category: no receipt of lines (each has its own); a shared purchase's lines follow the operation's (D83). */
+export const hasOneCategory = (t: Transaction): boolean => t.kind === 'expense' && (!t.splits.length || !!shareOf(t))
+
+const waitingMemo = new WeakMap<readonly Transaction[], { aliases: BrandAliases | undefined; byShop: ReadonlyMap<string, readonly Transaction[]> }>()
+
+/** The expenses to categorize that take one category, by their brand – once per list and merged names. */
+function waitingByShop(transactions: readonly Transaction[], aliases?: BrandAliases): ReadonlyMap<string, readonly Transaction[]> {
+  const memo = waitingMemo.get(transactions)
+  if (memo && memo.aliases === aliases) return memo.byShop
+  const byShop = new Map<string, Transaction[]>()
+  for (const t of transactions) {
+    if (t.categoryId || !hasOneCategory(t) || !isUncategorized(t)) continue
+    const key = brandKeyOf(t, aliases)
+    const of = byShop.get(key)
+    if (of) of.push(t)
+    else byShop.set(key, [t])
+  }
+  waitingMemo.set(transactions, { aliases, byShop })
+  return byShop
+}
+
+/**
+ * The other expenses of the operation's shop (its brand, the whole history) still without a category – what „Ustaw też
+ * w N innych” gives one to (T998); none when the name is of many shops („BLIK 48501” – `tellsWho`).
+ */
+export function sameShopWaiting(t: Transaction, transactions: readonly Transaction[], aliases?: BrandAliases): readonly Transaction[] {
+  const { brand } = brandTargetOf(t, aliases)
+  if (!tellsWho({ counterparty: t.bank ? t.bank.counterparty : t.counterparty, operation: t.bank?.operation }, brand)) return []
+  return (waitingByShop(transactions, aliases).get(brand.key) ?? []).filter((x) => x.id !== t.id)
+}
 
 /** The accounts of the budget a transfer goes to or comes from (F18: „konto przelewu”); '' – one outside the budget. */
 function transferAccountsOf(t: Transaction): string[] {

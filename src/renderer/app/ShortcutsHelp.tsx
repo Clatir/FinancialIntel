@@ -19,13 +19,13 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       [KEYS.palette, 'paleta komend'],
       [KEYS.save, 'zapisz teraz (zapis i tak jest automatyczny)'],
-      [KEYS.newOperation, 'nowa operacja'],
+      [KEYS.newOperation, 'nowa operacja: szybki wpis, a w Operacjach pełny formularz'],
       [QUICK_ROW, 'szybki wpis – w całym systemie (zmiana: Ustawienia → Zasobnik i start)'],
       [KEYS.hideAmounts, 'ukryj / pokaż kwoty'],
       ['Ctrl+Plus / Ctrl+Minus', 'większy / mniejszy interfejs (90–150 %)'],
       ['Ctrl+Shift+0', 'interfejs 100 %'],
       ['Alt+← / Alt+→', 'wstecz / dalej po ekranach (też przyciski myszy)'],
-      ['Esc', 'wstecz z Ustawień, Synchronizacji i Powiadomień'],
+      ['Esc', 'wstecz z Ustawień, Synchronizacji i „Do zrobienia”'],
       [KEYS.help, 'ta ściąga']
     ]
   },
@@ -34,7 +34,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       ...PAGES.map((p): [string, string] => [pageKeys(p.key), p.label.toLowerCase()]),
       [KEYS.sync, 'synchronizacja i problemy'],
-      [KEYS.inbox, 'powiadomienia do rozpatrzenia'],
+      [KEYS.inbox, 'do zrobienia'],
       [KEYS.settings, 'ustawienia']
     ]
   },
@@ -57,6 +57,8 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
     items: [
       ['Enter', 'zapisz i zamknij okno'],
       ['Ctrl+Enter', 'zapisz i zostaw okno na kolejny wpis'],
+      ['Alt+1 do Alt+5', 'wybierz sklep z kafla'],
+      ['trzy litery sklepu', 'dopełnij nazwę – Enter ją przyjmuje i zapisuje'],
       ['Esc', 'zamknij okno (wpisane zostaje)'],
       ['Alt+P / Alt+I', 'plan / impuls (pole „Plan czy impuls”)']
     ]

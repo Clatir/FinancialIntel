@@ -13,6 +13,7 @@ import type {
   MachineConfig,
   OpenFolderResult,
   QuickData,
+  QuickAction,
   QuickResult,
   Snapshot,
   TrayPrefs
@@ -23,6 +24,7 @@ import { DEFAULT_UPDATE_PREFS, NO_UPDATE_TOKEN, type UpdateState } from '@shared
 import type { Collection } from '@shared/paths'
 import { ConflictCopyError, DataStore, RemovedOutsideError, SettingsFileError } from '../../main/datastore/store'
 import { plainError } from '@shared/plainError'
+import { eveningTagDay } from '@shared/notify'
 import { IN_USE_MS, readOtherMachines, writePresence } from '../../main/datastore/presence'
 import { MIRROR } from '../sync/engine'
 import { xlsxParts, type XlsxSheet } from '@shared/export/xlsx'
@@ -96,19 +98,22 @@ class Emitter<A extends unknown[]> {
 }
 
 /**
- * The notifications' screens the phone has (iB: Mostek, Operacje – the evening's, a sensor's operation –, Plan miesiąca,
- * Radar, Meldunki – a balance to confirm; 1.24.0: a delivery's docking window on Mostek – IP15); a tap on any other leads to
- * Mostek, whose briefing lists it.
+ * The notifications' screens the phone has (iB: Pulpit, Operacje – a sensor's operation –, Plan miesiąca, Nadchodzące;
+ * 1.24.0: a delivery's docking window on Pulpit – IP15; 1.29.0: the evening's – the quick entry on its day); a tap on any
+ * other – the balances to check, the week – leads to Pulpit, whose briefing lists it.
  */
 const PHONE_TAGS: ReadonlySet<string> = new Set(['briefing', 'evening', 'low', 'overrun', 'debriefing', 'radar', 'dock'])
 const PHONE_TAG_PREFIXES = ['anomaly:', 'return:', 'dock:']
-/** A computer's screen of the notice has the phone's place elsewhere: the balances (Ustawienia → Konta) – Meldunki. */
-const PHONE_TAG_PLACE: Readonly<Record<string, string>> = { balances: 'inbox' }
 
 export function phoneTapTag(tag: string): string {
-  if (PHONE_TAG_PLACE[tag]) return PHONE_TAG_PLACE[tag]
-  return PHONE_TAGS.has(tag) || PHONE_TAG_PREFIXES.some((p) => tag.startsWith(p)) ? tag : 'briefing'
+  return PHONE_TAGS.has(tag) || eveningTagDay(tag) || PHONE_TAG_PREFIXES.some((p) => tag.startsWith(p)) ? tag : 'briefing'
 }
+
+/** What opens the quick entry (T2): the address – the notifier's `openTag('quick')` – and the evening reminder. */
+const ENTRY_TAG = 'quick'
+const opensEntry = (tag: string): boolean => tag === ENTRY_TAG || tag === 'evening' || eveningTagDay(tag) != null
+/** One asked for before the window listens waits this long: after a sign-in or a choice of the folder it would come out of nowhere. */
+const ENTRY_WAIT_MS = 60_000
 
 /** The notifier's notices shown in the app (key → day): the plan for iOS leaves them out. */
 const SHOWN_KEY = 'fi.phone.shown'
@@ -168,8 +173,8 @@ export class PhoneHost {
   private revealTimer: ReturnType<typeof setTimeout> | null = null
   private flusher: (() => Promise<FlushResult>) | null = null
   private quickVisible = false
-  /** A notification tapped before the window listened (the app started by the tap). */
-  private pendingTap: string | null = null
+  /** A notification tapped (or the entry's address opened) before the window listened – the app started by it. */
+  private pendingTap: { tag: string; at: number } | null = null
   private shown: Record<string, number> = {}
   /** Signed out (H-4, T681 – review R2 of G5): the window's notifier shows nothing more before the reload. */
   private silenced = false
@@ -197,6 +202,7 @@ export class PhoneHost {
   readonly quickUpdateOut = new Emitter<[QuickData | null]>()
   readonly quickAddIn = new Emitter<[unknown]>()
   readonly quickResultOut = new Emitter<[QuickResult]>()
+  readonly quickActIn = new Emitter<[QuickAction]>()
   /** The shell: the quick entry's sheet shown or hidden. */
   readonly quickSheet = new Emitter<[boolean]>()
   /** The phone's ICTTJ snapshot changed (`onIctj`). */
@@ -210,11 +216,7 @@ export class PhoneHost {
 
   constructor(private readonly d: HostDeps) {
     this.now = d.now ?? Date.now
-    d.notifications.onTap((tag) => {
-      const target = phoneTapTag(tag)
-      if (this.taps.size) this.taps.emit(target)
-      else this.pendingTap = target
-    })
+    d.notifications.onTap((tag) => this.tapped(phoneTapTag(tag)))
     this.api = this.buildApi()
   }
 
@@ -487,6 +489,17 @@ export class PhoneHost {
     return this.savePrefs({ ...this.prefs, hideAmounts: false })
   }
 
+  /** To the window – or kept for it while it does not listen yet. */
+  private tapped(tag: string): void {
+    if (this.taps.size) this.taps.emit(tag)
+    else this.pendingTap = { tag, at: this.now() }
+  }
+
+  /** The app opened by the quick entry's address (`openUrl.ts`): the entry over whatever is on screen – nothing else, nothing saved. */
+  openEntry(): void {
+    this.tapped(ENTRY_TAG)
+  }
+
   // ------------------------------------------------------------------ the quick entry (one window: a sheet)
 
   openQuick(): void {
@@ -511,7 +524,7 @@ export class PhoneHost {
       recentDirs: [],
       backupDirOverride: null,
       window: null,
-      updates: { prefs: DEFAULT_UPDATE_PREFS, pending: null, lastRunVersion: this.d.version, token: null, tokenEncrypted: false },
+      updates: { prefs: DEFAULT_UPDATE_PREFS, pending: null, lastRunVersion: this.d.version, token: null, tokenEncrypted: false, quietTried: null, quietReturn: false },
       tray: this.tray(),
       prefs: this.prefs,
       ictj: { dir: null, exe: null },
@@ -612,6 +625,7 @@ export class PhoneHost {
       historyList: call('historyList', (kind, id) => store().historyList(kind, id)),
       historyRead: call('historyRead', (kind, id, file) => store().historyRead(kind, id, file)),
       historyDeleted: call('historyDeleted', (collection) => store().historyDeleted(collection)),
+      historyRecentDeleted: call('historyRecentDeleted', (limit) => store().historyRecentDeleted(limit)),
       historyKeep: call('historyKeep', async (kind, record, reason) => {
         await store().historyKeep(kind, record, reason)
       }),
@@ -636,6 +650,7 @@ export class PhoneHost {
       mergeConflict: pcOnly('mergeConflict'),
       resolveConflicts: pcOnly('resolveConflicts'),
       discardConflictCopy: pcOnly('discardConflictCopy'),
+      discardSameCopies: pcOnly('discardSameCopies'),
       trashProblemFile: pcOnly('trashProblemFile'),
       showInFolder: call('showInFolder', () => undefined),
       // The phone keeps one folder, the mirror of OneDrive's: no other folders to look at.
@@ -663,6 +678,7 @@ export class PhoneHost {
         return null
       }),
       savePdf: pcOnly('savePdf'),
+      openSaved: pcOnly('openSaved'),
       listBackups: pcOnly('listBackups'),
       backupNow: pcOnly('backupNow'),
       importBackup: pcOnly('importBackup'),
@@ -725,6 +741,7 @@ export class PhoneHost {
       }),
       onQuickAdd: (cb) => this.quickAddIn.on(cb),
       quickResult: call('quickResult', (r: QuickResult) => this.quickResultOut.emit(r)),
+      onQuickAct: (cb) => this.quickActIn.on(cb),
       onQuickData: (cb) => this.quickDataOut.on(cb),
       onQuickUpdate: (cb) => this.quickUpdateOut.on(cb),
       quickAdd: call('quickAdd', (draft: unknown) => this.quickAddIn.emit(draft)),
@@ -732,6 +749,9 @@ export class PhoneHost {
         if (self.quickVisible) this.quickRequest.emit()
       }),
       onQuickResult: (cb) => this.quickResultOut.on(cb),
+      quickAct: call('quickAct', (action: QuickAction) => this.quickActIn.emit(action)),
+      // The phone's sheet is as high as its screen.
+      quickFit: call('quickFit', () => undefined),
       quickClose: call('quickClose', () => this.closeQuick()),
       setTrayStatus: call('setTrayStatus', () => undefined),
       notify: call('notify', async (n: { title: string; body: string; tag: string; silent?: boolean; key?: string }) => {
@@ -742,13 +762,13 @@ export class PhoneHost {
       onNotificationClick: (cb) => {
         let listening = true
         const off = this.taps.on(cb)
-        const tag = this.pendingTap
+        const kept = this.pendingTap
         this.pendingTap = null
-        if (tag)
+        if (kept && !(opensEntry(kept.tag) && this.now() - kept.at > ENTRY_WAIT_MS))
           queueMicrotask(() => {
-            if (listening) cb(tag)
-            else if (this.taps.size) this.taps.emit(tag)
-            else this.pendingTap = tag
+            if (listening) cb(kept.tag)
+            else if (this.taps.size) this.taps.emit(kept.tag)
+            else this.pendingTap = kept
           })
         return () => {
           listening = false

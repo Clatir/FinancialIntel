@@ -10,7 +10,10 @@ const native = vi.hoisted(() => ({
   reject: null as string | null,
   registered: [] as string[],
   /** iOS's delivered notifications removed (review R1 of G5 – signing out). */
-  clearedDelivered: 0
+  clearedDelivered: 0,
+  /** The app's `appUrlOpen` listeners, and the address it was started by (1.29.0, T2). */
+  urlOpen: [] as Array<(e: { url: string }) => void>,
+  launchUrl: undefined as { url: string } | undefined
 }))
 
 vi.mock('@capacitor/core', () => ({
@@ -32,7 +35,15 @@ vi.mock('@capacitor/core', () => ({
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: { addListener: async () => ({ remove: async () => undefined }), removeAllDeliveredNotifications: async () => void native.clearedDelivered++ }
 }))
-vi.mock('@capacitor/app', () => ({ App: { addListener: async () => ({ remove: async () => undefined }) } }))
+vi.mock('@capacitor/app', () => ({
+  App: {
+    addListener: async (event: string, cb: (e: { url: string }) => void) => {
+      if (event === 'appUrlOpen') native.urlOpen.push(cb)
+      return { remove: async () => undefined }
+    },
+    getLaunchUrl: async () => native.launchUrl
+  }
+}))
 vi.mock('@capacitor/browser', () => ({ Browser: { open: async () => undefined, close: async () => undefined, addListener: async () => ({ remove: async () => undefined }) } }))
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Filesystem: {} }))
 vi.mock('@capacitor/share', () => ({ Share: {} }))
@@ -46,6 +57,8 @@ beforeEach(() => {
   native.reject = null
   native.registered = []
   native.clearedDelivered = 0
+  native.urlOpen = []
+  native.launchUrl = undefined
   vi.stubGlobal('window', { __FI_PHONE_TEST__: { version: '1.22.0' }, addEventListener: () => undefined })
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
   vi.stubGlobal('document', { addEventListener: () => undefined })
@@ -98,5 +111,20 @@ describe('powiadomienia dostarczone (przegląd R1 G5 – wylogowanie)', () => {
     const p = await platform()
     await expect(p.notifications.clearDelivered()).resolves.toBeUndefined()
     expect(native.clearedDelivered).toBe(0)
+  })
+})
+
+describe('adresy otwarcia aplikacji (T2)', () => {
+  it('iPhone: adres startu i każdy następny; powrót z logowania dostaje i logowanie, i ten nasłuch', async () => {
+    native.launchUrl = { url: 'financialintel://wpis' }
+    const p = await platform()
+    const urls: string[] = []
+    p.onOpenUrl((u) => urls.push(u))
+    await vi.waitFor(() => expect(urls).toEqual(['financialintel://wpis']))
+    const back = p.signIn('https://login.example')
+    const redirect = 'financialintel://auth?code=c&state=s'
+    for (const cb of native.urlOpen) cb({ url: redirect })
+    await expect(back).resolves.toBe(redirect)
+    expect(urls).toEqual(['financialintel://wpis', redirect])
   })
 })

@@ -94,6 +94,6 @@ describe('teksty (1.6.6, N31, N33, N61, N72)', () => {
 
   it('menu „Układ”: strony po polsku – także kreator i meldunki', () => {
     expect(PAGE_LABELS.wizard).toBe('Kreator startu')
-    expect(PAGE_LABELS.inbox).toBe('Powiadomienia')
+    expect(PAGE_LABELS.inbox).toBe('Do zrobienia')
   })
 })

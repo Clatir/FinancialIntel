@@ -93,6 +93,12 @@ describe('window.fi na telefonie', () => {
     expect(drafts).toEqual([{ amount: -1250 }])
     await h.api.quickResult({ ok: true } as never)
     expect(results).toEqual([{ ok: true }])
+    // „Popraw” and „Cofnij” of the saved entry (P5) – the same window answers; the sheet has its own height.
+    const acts: unknown[] = []
+    h.api.onQuickAct((a) => acts.push(a))
+    await h.api.quickAct({ do: 'undo', id: 'X' })
+    await h.api.quickFit(300)
+    expect(acts).toEqual([{ do: 'undo', id: 'X' }])
     await h.api.quickClose()
     await h.api.quickClose()
     expect(sheet).toEqual([true, false])
@@ -111,8 +117,8 @@ describe('window.fi na telefonie', () => {
     expect(taps).toEqual(['briefing', 'radar'])
     // The phone's screens (iB): Operacje (today, the evening, a sensor's operation), Plan miesiąca, Radar.
     for (const tag of ['evening', 'low', 'overrun', 'debriefing', 'anomaly:k1', 'return:t1']) expect(phoneTapTag(tag)).toBe(tag)
-    // The balances' notice: Meldunki (the balance confirmed in its report), not a computer's settings.
-    expect(phoneTapTag('balances')).toBe('inbox')
+    // Sunday's summary (1.29.0, D167): Pulpit, with the balances to check in „Do zrobienia” – no Raporty on the phone.
+    expect([phoneTapTag('balances'), phoneTapTag('reports')]).toEqual(['briefing', 'briefing'])
     // A delivery to dock (1.24.0, IP15): its docking window on Mostek – the phone docks from ICTTJ's folder on OneDrive.
     expect(phoneTapTag('dock:abc')).toBe('dock:abc')
     expect(phoneTapTag('dock')).toBe('dock')

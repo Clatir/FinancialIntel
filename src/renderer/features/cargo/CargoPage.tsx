@@ -5,7 +5,7 @@ import { nextDueOf, paymentsIndex } from '@shared/calc/cargoStatus'
 import { cycleText, deadText, priceText, SHORT_MONTHS, type DeadContainer, type PriceChange } from '@shared/calc/cargoWatch'
 import { amountIn, cyclePosition, monthlyWeight, scheduleOf, sinkingInstallment, sinkingSchedule, type FleetState } from '@shared/calc/fleet'
 import { sum } from '@shared/calc/operations'
-import { monthlyShare, simulateCargo, sinkingOf, tankRate, type CargoSimulation } from '@shared/calc/plan'
+import { monthlyShare, simulateCargo, sinkingOf, tankRate, type CargoSimulation, type RecurringPayment } from '@shared/calc/plan'
 import { dm, rangeText } from '@shared/format'
 import { CONTAINER_TYPES, type Container, type ContainerType } from '@shared/schema'
 import { listOf, useData, useEntryNewer, useFolderLocked } from '../../store/data'
@@ -15,18 +15,22 @@ import { useDraft } from '../../store/drafts'
 import { useFleet } from '../../store/fleet'
 import { useRecordList } from '../../store/records'
 import { AmountField, DateField, MonthField, plnText } from '../../components/fields'
+import { EnterHint } from '../../components/EnterHint'
 import { Meter } from '../../components/meters'
 import { Modal } from '../../components/Modal'
 import { CompactContext } from '../../components/compact'
-import { useArmEcho, useTapGuard, useTapOnce } from '../../lib/useTapGuard'
+import { useOneClick } from '../../lib/oneClick'
+import { useTapGuard, useTapOnce } from '../../lib/useTapGuard'
+import { useEnterSave } from '../../lib/enterSave'
+import { revealField } from '../../lib/reveal'
 import { Columns } from '../../components/layout'
 import { Empty, Field, NameInput, NumberField, Panel, Segmented, TextArea, TextField, Toggle, cx } from '../../components/ui'
 import { toast } from '../../store/ui'
-import { IconPlus } from '../../components/icons'
+import { IconChevronRight, IconPlus } from '../../components/icons'
 import { DeleteButton } from '../history/DeleteButton'
 import { HistoryButton } from '../history/HistoryDialog'
 import { AccountSelect, CategorySelect } from '../operations/pickers'
-import { monthGenLabel, monthLabel, plMonth } from '../../lib/format'
+import { monthGenLabel, monthLabel, plDate, plMonth } from '../../lib/format'
 import {
   addContainer,
   addProposals,
@@ -48,6 +52,7 @@ import {
   updatePrice,
   type ContainerDraft
 } from './actions'
+import { cycleDayText, feeToSave, firstPayment, lessSure, namesOf, payeeNamed } from './newFee'
 import { useCargoDays, useCargoPlanned, useCargoStatuses, useCargoWatch } from './status'
 import type { CargoStatus } from '@shared/calc/cargoStatus'
 
@@ -100,8 +105,8 @@ export function CargoPage() {
   // The phone (iD): cards instead of the table, the form and the editor in sheets, a payment or an add written once.
   const compact = useContext(CompactContext)
   const once = useTapGuard()
-  // The „mimo przekroczenia…” question takes the button's place: a double tap's second tap is not its answer.
-  const { arm, echo } = useArmEcho()
+  // A proposal added leaves its list, the next one comes under the pointer: a double click adds one.
+  const onceInRow = useOneClick('cargo-proposals')
   const fleet = useFleet()
   const containers = useRecordList('containers')
   const transactions = useRecordList('transactions')
@@ -120,14 +125,13 @@ export function CargoPage() {
   const openDraft = (d: ContainerDraft) => {
     setFormShown(true)
     setForm((f) => ({ draft: d, key: f.key + 1 }))
+    revealField('container-name')
   }
   const [showArchived, setShowArchived] = useState(false)
   // The history's proposals ticked for „Dodaj zaznaczone” (UX-81): a draft like the forms – another screen and back keeps
   // the ticks (the folder's change drops them); a proposal gone from the list drops out of `pickedList`.
   const [pickedDraft, setPickedDraft, clearPicked] = useDraft<{ keys: string[] }>('cargo:picked', () => ({ keys: [] }))
   const picked = useMemo<ReadonlySet<string>>(() => new Set(pickedDraft.keys), [pickedDraft])
-  // The over-the-line question answered „yes” for this very set of ticks – another tick asks again.
-  const [overOk, setOverOk] = useState('')
   // Opened from the palette (F19): selected, the archive shown for an archived one.
   useFocusRecord('container', (id) => {
     setSelected(id)
@@ -138,6 +142,10 @@ export function CargoPage() {
   // The history's proposals (D70, F23) and the hold's watch (F9): shared with the bridge and the inbox.
   const watch = useCargoWatch()
   const proposals = watch.proposals
+  const categories = useData((s) => s.fi?.settings.categories)
+  // The surely fixed fees first, the shops and the fuel folded below (A4).
+  const sure = useMemo(() => proposals.filter((p) => !lessSure(p, categories ?? [])), [proposals, categories])
+  const unsure = useMemo(() => proposals.filter((p) => !sure.includes(p)), [proposals, sure])
   const ignored = useData((s) => s.fi?.settings.cargo.ignored.length ?? 0)
   // A tick of a proposal that has left the list (added, hidden) goes with it – it never comes back ticked.
   useEffect(() => {
@@ -146,12 +154,15 @@ export function CargoPage() {
     if (pickedDraft.keys.some((k) => !live.has(k))) setPickedDraft({ keys: pickedDraft.keys.filter((k) => live.has(k)) })
   }, [fleet, proposals, pickedDraft, setPickedDraft])
   if (!fleet) return <Empty>Wczytywanie…</Empty>
-  const sim = (change: Parameters<typeof simulateCargo>[1]) =>
-    simulateCargo({ shields: fleet.shields.amount, hull: fleet.hull.amount, costs: fleet.costs.average, salary: fleet.plan?.salary ?? null, limitPct: fleet.cargo.limitPct, month, containers, debt: fleet.debt }, change)
+  const sim = (change: Parameters<typeof simulateCargo>[1], at = month) =>
+    simulateCargo({ shields: fleet.shields.amount, hull: fleet.hull.amount, costs: fleet.costs.average, salary: fleet.plan?.salary ?? null, limitPct: fleet.cargo.limitPct, month: at, containers, debt: fleet.debt }, change)
+  // What a new fee adds to: the fees beginning next month (`feeToSave`) counted already – several added in a row never
+  // pass the limit unseen.
+  const addMonth = containers.some((c) => !c.archived && c.from === addMonths(month, 1)) ? addMonths(month, 1) : month
+  const addSim = (add: Pick<ContainerDraft, 'amount' | 'cycleMonths' | 'schedule'>, from: string | null = null) => sim(add.amount > 0 ? { add } : {}, from && from > addMonth ? from : addMonth)
   const pickedList = proposals.filter((p) => picked.has(p.key))
-  const pickedKey = pickedList.map((p) => p.key).join('|')
   // All the ticked ones as one cost: the load line and the range after adding them together.
-  const pickedSim = pickedList.length ? sim({ add: { amount: sum(pickedList.map((p) => monthlyShare({ amount: p.amount, cycleMonths: p.cycleMonths, schedule: p.schedule }))), cycleMonths: 1 } }) : null
+  const pickedSim = pickedList.length ? addSim({ amount: sum(pickedList.map((p) => monthlyShare({ amount: p.amount, cycleMonths: p.cycleMonths, schedule: p.schedule }))), cycleMonths: 1, schedule: [] }) : null
   const pickedOver = !!pickedSim?.after.over
   const tick = (key: string, on: boolean) => setPickedDraft((d) => ({ keys: on ? [...d.keys.filter((k) => k !== key), key] : d.keys.filter((k) => k !== key) }))
   const priceOf = new Map(watch.prices.map((p) => [p.containerId, p]))
@@ -164,6 +175,22 @@ export function CargoPage() {
   for (const x of cargo) if (x.carried) lateOf.set(x.containerId, [...(lateOf.get(x.containerId) ?? []), x])
   const tankById = new Map(fleet.tanks.map((t) => [t.containerId, t]))
   const sinkingTaken = sinkingOf(fleet.log, month)
+  const proposalRow = (p: RecurringPayment) => {
+    const after = addSim(p).after
+    return (
+      <ProposalRow
+        key={p.key}
+        p={p}
+        picked={picked.has(p.key)}
+        overLimit={after.over ? `ponad limit: ${fmtPct(after.pct)}` : null}
+        readOnly={readOnly}
+        onPick={(on) => tick(p.key, on)}
+        onAdd={(e) => onceInRow(e, () => addProposals([p]).length > 0)}
+        onEdit={() => openDraft(draftFromPayment(p))}
+        onIgnore={(e) => onceInRow(e, () => ignoreProposal(p))}
+      />
+    )
+  }
 
   return (
     // The phone (6a, T766): the screen scrolls with the window – its large title leaves with it.
@@ -232,7 +259,7 @@ export function CargoPage() {
                         <span className="min-w-0 truncate text-fg-strong">{c.name}</span>
                         {priceOf.has(c.id) && (
                           <span className="shrink-0 text-[12px] text-warn" title={priceText(priceOf.get(c.id)!, c, zl)} data-testid="cargo-row-price">
-                            {priceOf.get(c.id)!.to > c.amount ? 'cięższy' : 'lżejszy'}
+                            {priceOf.get(c.id)!.to > c.amount ? 'wyższa cena' : 'niższa cena'}
                           </span>
                         )}
                         {deadOf.has(c.id) && (
@@ -279,7 +306,8 @@ export function CargoPage() {
                 key={draftKey}
                 draft={draft}
                 setDraft={setDraft}
-                sim={sim(draft.amount > 0 ? { add: draft } : {})}
+                sim={(d) => addSim(d, d.from)}
+                sure={sure}
                 limitPct={fleet.cargo.limitPct}
                 // The phone keeps the list in view: the new container is not opened over it.
                 onAdded={(id) => !compact && setSelected(id)}
@@ -313,59 +341,34 @@ export function CargoPage() {
                   <p className="mb-1 text-[12px] text-dim">
                     Ten sam kontrahent co miesiąc, co 2, 3 albo 6 miesięcy, co rok albo w stałych miesiącach roku; rachunek o zmiennej kwocie – z kwotą z roku (75. percentyl). Każdą propozycję trzeba potwierdzić.
                   </p>
-                  <label className="mb-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-                    <input
-                      type="checkbox"
-                      checked={pickedList.length === proposals.length}
-                      disabled={readOnly}
-                      onChange={(e) => setPickedDraft({ keys: e.currentTarget.checked ? proposals.map((p) => p.key) : [] })}
-                      data-testid="cargo-proposals-pick-all"
-                    />{' '}
-                    zaznacz wszystkie ({proposals.length})
-                  </label>
-                  {proposals.map((p) => compact ? (
-                    <div key={p.key} className="flex flex-col gap-0.5 border-b border-line/70 py-1 last:border-b-0" data-testid="cargo-proposal" data-name={p.label} data-cycle={p.cycleMonths}>
-                      <div className="flex items-center gap-2">
-                        <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
-                          <input type="checkbox" checked={picked.has(p.key)} disabled={readOnly} onChange={(e) => tick(p.key, e.currentTarget.checked)} aria-label={`Zaznacz: ${p.label}`} data-testid="cargo-proposal-pick" />
-                          <span className="min-w-0 truncate">{p.label}</span>
-                          {p.fresh && <span className="shrink-0 text-[12px] text-accent">nowa</span>}
-                        </label>
-                        <span className="num shrink-0 text-[13px]">{zl(p.amount)}</span>
-                      </div>
-                      <span className="pl-[30px] text-[12px] text-muted" data-testid="cargo-proposal-cycle">
-                        {cycleText(p)}
-                        {p.variable ? ' · zmienna' : ''}
-                      </span>
-                      <div className="flex flex-wrap gap-2 pl-[30px]">
-                        <button className="btn" disabled={readOnly} onClick={() => openDraft(draftFromPayment(p))} data-testid="cargo-proposal-add">
-                          Do stałych kosztów
-                        </button>
-                        <button className="btn btn-ghost text-[12px]" disabled={readOnly} onClick={() => ignoreProposal(p)} data-testid="cargo-proposal-ignore">
-                          Nie proponuj
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={p.key} className="flex items-center gap-2 border-b border-line/70 py-1 last:border-b-0" data-testid="cargo-proposal" data-name={p.label} data-cycle={p.cycleMonths}>
-                      <input type="checkbox" checked={picked.has(p.key)} disabled={readOnly} onChange={(e) => tick(p.key, e.currentTarget.checked)} aria-label={`Zaznacz: ${p.label}`} data-testid="cargo-proposal-pick" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {p.label}
-                        {p.fresh && <span className="ml-1.5 text-[12px] text-accent">nowa</span>}
-                      </span>
-                      <span className="max-w-[170px] truncate text-[12px] text-muted" title={cycleText(p)} data-testid="cargo-proposal-cycle">
-                        {cycleText(p)}
-                        {p.variable ? ' · zmienna' : ''}
-                      </span>
-                      <span className="num w-[90px] text-right">{zl(p.amount)}</span>
-                      <button className="btn" disabled={readOnly} onClick={() => openDraft(draftFromPayment(p))} data-testid="cargo-proposal-add">
-                        Do stałych kosztów
-                      </button>
-                      <button className="btn btn-ghost px-1.5 text-[12px]" disabled={readOnly} onClick={() => ignoreProposal(p)} title="Ta płatność nie jest stałą opłatą – nie proponuj jej więcej" data-testid="cargo-proposal-ignore">
-                        Nie proponuj
-                      </button>
-                    </div>
-                  ))}
+                  {sure.length > 1 && (
+                    <label className="mb-0.5 flex items-center gap-1.5 text-[12px] text-muted">
+                      <input
+                        type="checkbox"
+                        checked={sure.every((p) => picked.has(p.key))}
+                        disabled={readOnly}
+                        onChange={(e) => {
+                          const keys = sure.map((p) => p.key)
+                          const on = e.currentTarget.checked
+                          setPickedDraft((d) => ({ keys: [...d.keys.filter((k) => !keys.includes(k)), ...(on ? keys : [])] }))
+                        }}
+                        data-testid="cargo-proposals-pick-all"
+                      />{' '}
+                      zaznacz wszystkie ({sure.length})
+                    </label>
+                  )}
+                  {sure.map(proposalRow)}
+                  {unsure.length > 0 && (
+                    <details className={cx('group', sure.length > 0 && 'border-t border-line/70')} data-testid="cargo-proposals-less">
+                      <summary className={cx('flex list-none items-center gap-2 py-2 hover:text-fg-strong', compact && 'min-h-11')}>
+                        <IconChevronRight size={12} className="shrink-0 text-muted transition-transform group-open:rotate-90" />
+                        <span className="shrink-0 text-[13px] font-semibold">Mniej pewne ({unsure.length})</span>
+                        <span className="min-w-0 truncate text-[13px] text-muted">{namesOf(unsure)}</span>
+                      </summary>
+                      <p className="pb-1 text-[12px] text-dim">Sklepy, jedzenie i paliwo: płacisz tam co miesiąc, ale to raczej zakupy niż stała opłata.</p>
+                      {unsure.map(proposalRow)}
+                    </details>
+                  )}
                   {pickedSim && (
                     <div className={cx('mt-1.5 flex flex-col gap-1 border-l-2 pl-2', pickedOver ? 'border-down' : 'border-line-strong')} data-testid="cargo-proposals-sim">
                       {pickedOver && (
@@ -373,34 +376,25 @@ export function CargoPage() {
                           Ponad limit stałych kosztów: {fmtPct(pickedSim.after.pct)} pensji, limit {fleet.cargo.limitPct}%.
                         </div>
                       )}
-                      <SimulationLine sim={pickedSim} verb="po dodaniu" />
+                      <SimulationLine sim={pickedSim} verb="po dodaniu" limitPct={fleet.cargo.limitPct} />
                     </div>
                   )}
-                  {pickedList.length > 0 &&
-                    (pickedOver && overOk !== pickedKey ? (
-                      <button className="btn btn-accent mt-1.5 self-start" disabled={readOnly} onClick={() => {
-                          arm()
-                          setOverOk(pickedKey)
-                        }}
-                        data-testid="cargo-proposals-add-over">
-                        Dodaj zaznaczone mimo przekroczenia ({pickedList.length})…
-                      </button>
-                    ) : (
-                      <button
-                        className="btn btn-accent mt-1.5 self-start"
-                        disabled={readOnly}
-                        onClick={() => {
-                          if (pickedOver && echo()) return
-                          once(() => {
-                            addProposals(pickedList)
-                            clearPicked()
-                          })
-                        }}
-                        data-testid="cargo-proposals-add-picked"
-                      >
-                        {pickedOver ? `Tak, dodaj ponad linię (${pickedList.length})` : `Dodaj zaznaczone (${pickedList.length})`}
-                      </button>
-                    ))}
+                  {/* Over the limit – said above the button, never a second question (A4). */}
+                  {pickedList.length > 0 && (
+                    <button
+                      className="btn btn-accent mt-1.5 self-start"
+                      disabled={readOnly}
+                      onClick={() =>
+                        once(() => {
+                          if (!addProposals(pickedList).length) return false
+                          clearPicked()
+                        })
+                      }
+                      data-testid="cargo-proposals-add-picked"
+                    >
+                      Dodaj zaznaczone ({pickedList.length})
+                    </button>
+                  )}
                 </div>
               )}
               {ignored > 0 && (
@@ -422,7 +416,28 @@ export function CargoPage() {
   )
 }
 
-function SimulationLine({ sim, verb, note }: { sim: CargoSimulation; verb: string; note?: string }) {
+/** `limitPct` – a new fee's (the limit beside its share, A4); without it – the amounts a month before and after. */
+function SimulationLine({ sim, verb, note, limitPct }: { sim: CargoSimulation; verb: string; note?: string; limitPct?: number }) {
+  if (limitPct != null)
+    return (
+      <div className="flex flex-col gap-0.5 text-[13px]" data-testid="cargo-sim">
+        <div>
+          {sim.after.pct == null ? (
+            <>
+              Stałe koszty: z <span className="num">{zl(sim.before.monthly)}</span> do <span className="num font-semibold">{zl(sim.after.monthly)}</span> miesięcznie
+            </>
+          ) : (
+            <>
+              Udział stałych kosztów: z <span className="num">{fmtPct(sim.before.pct)}</span> do <span className={cx('num font-semibold', sim.after.over && 'text-down')}>{fmtPct(sim.after.pct)}</span> pensji, limit{' '}
+              <span className="num">{limitPct}%</span>
+            </>
+          )}
+        </div>
+        <div className="text-muted">
+          Zasięg {verb}: <span className="num">{fmtRange(sim.rangeAfter)}</span> zamiast <span className="num">{fmtRange(sim.rangeBefore)}</span>
+        </div>
+      </div>
+    )
   return (
     <div className="flex flex-col gap-0.5 text-[12px]" data-testid="cargo-sim">
       <div>
@@ -431,7 +446,79 @@ function SimulationLine({ sim, verb, note }: { sim: CargoSimulation; verb: strin
       </div>
       <div className="text-muted">
         Zasięg {verb}: <span className="num">{fmtRange(sim.rangeBefore)}</span> → <span className="num">{fmtRange(sim.rangeAfter)}</span>
-        <span className="text-dim"> ({note ?? `jeśli to ${verb === 'po dodaniu' ? 'nowy koszt' : 'koszt, który znika'}`})</span>
+        <span className="text-dim"> ({note ?? 'jeśli to koszt, który znika'})</span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A proposal of the history: its name and amount, under them the cycle with its day and the buttons – the name is never
+ * squeezed out by them (on a computer it was 0 px wide). „Dodaj” saves at once with „Cofnij”, „Popraw…” opens the form.
+ */
+function ProposalRow({
+  p,
+  picked,
+  overLimit,
+  readOnly,
+  onPick,
+  onAdd,
+  onEdit,
+  onIgnore
+}: {
+  p: RecurringPayment
+  picked: boolean
+  /** Adding it passes the limit – said in the row (null – it does not). */
+  overLimit: string | null
+  readOnly: boolean
+  onPick: (on: boolean) => void
+  onAdd: (e: { detail: number }) => void
+  onEdit: () => void
+  onIgnore: (e: { detail: number }) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-line/70 py-2 last:border-b-0" data-testid="cargo-proposal" data-name={p.label} data-cycle={p.cycleMonths}>
+      <div className="flex items-center gap-2 text-[14px]">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <input type="checkbox" checked={picked} disabled={readOnly} onChange={(e) => onPick(e.currentTarget.checked)} aria-label={`Zaznacz: ${p.label}`} data-testid="cargo-proposal-pick" />
+          <span className="min-w-0 truncate font-semibold text-fg-strong" title={p.label} data-testid="cargo-proposal-name">
+            {p.label}
+          </span>
+          {p.fresh && <span className="shrink-0 text-[12px] text-accent">nowa</span>}
+        </label>
+        <span className="num shrink-0 font-semibold">{zl(p.amount)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 pl-6">
+        <span className="min-w-[120px] flex-1 text-[13px] text-muted">
+          <span data-testid="cargo-proposal-cycle">
+            {cycleDayText(p)}
+            {p.variable ? ' · zmienna' : ''}
+          </span>
+          {overLimit && (
+            <span className="block text-warn" data-testid="cargo-proposal-over">
+              {overLimit}
+            </span>
+          )}
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn border-accent/60 font-semibold text-accent" disabled={readOnly} onClick={onAdd} aria-label={`Dodaj: ${p.label}`} data-testid="cargo-proposal-add">
+            Dodaj
+          </button>
+          <button type="button" className="btn" disabled={readOnly} onClick={onEdit} aria-label={`Popraw: ${p.label}`} data-testid="cargo-proposal-edit">
+            Popraw…
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost px-1.5 text-muted"
+            disabled={readOnly}
+            onClick={onIgnore}
+            title="Ta płatność nie jest stałą opłatą – nie proponuj jej więcej"
+            aria-label={`Nie proponuj: ${p.label}`}
+            data-testid="cargo-proposal-ignore"
+          >
+            Nie proponuj
+          </button>
+        </span>
       </div>
     </div>
   )
@@ -444,6 +531,10 @@ interface DueOf {
   dayFrom: 'history' | 'set'
 }
 
+/**
+ * The fields of a fee: a saved one's – all of them (the editor); without `saved` – those under „Więcej pól” of the new
+ * fee's form (its name, amount and day are over them; the whole date only for a cycle other than a month).
+ */
 function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; set: (p: Partial<ContainerDraft>) => void; saved?: boolean; catchUp: number | null; due?: DueOf }) {
   // „inny…” chosen stays chosen while its number is typed (B1): the mode is the field's, not read from the value; so is
   // „harmonogram…” while its months are picked (F23).
@@ -463,22 +554,22 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
       : `Co miesiąc, ${dayText}`
   return (
     <div className="flex flex-col gap-2 text-[12px]">
-      <Field label="Nazwa">
-        {saved ? (
+      {saved && (
+        <Field label="Nazwa">
           <NameInput value={c.name} onChange={(name) => set({ name })} emptyMessage="Stała opłata musi mieć nazwę – zostaje poprzednia." maxLength={80} aria-label="Nazwa stałej opłaty" data-testid="container-name" />
-        ) : (
-          <TextField value={c.name} onChange={(name) => set({ name })} maxLength={80} placeholder="np. Czynsz, Netflix, OC" data-testid="container-name" />
-        )}
-      </Field>
+        </Field>
+      )}
       <Field label="Rodzaj">
         <Segmented size="sm" value={c.type as ContainerType} onChange={(type) => set({ type })} options={CONTAINER_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} aria-label="Rodzaj stałej opłaty" />
       </Field>
-      <Field label="Kwota płatności">
-        <div className="flex items-center gap-2">
-          <AmountField className="w-[120px]" value={c.amount} onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota" data-testid="container-amount" />
-          <span className="text-muted">zł</span>
-        </div>
-      </Field>
+      {saved && (
+        <Field label="Kwota płatności">
+          <div className="flex items-center gap-2">
+            <AmountField className="w-[120px]" value={c.amount} onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota" data-testid="container-amount" />
+            <span className="text-muted">zł</span>
+          </div>
+        </Field>
+      )}
       <Field label="Cykl" hint={c.cycleMonths > 1 ? `Opłata okresowa: co miesiąc z budżetu idzie rata do odkładki (${installmentText(c, catchUp)} – odkładka).` : undefined}>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
@@ -541,15 +632,17 @@ function ContainerFields({ c, set, saved, catchUp, due }: { c: ContainerDraft; s
       <Field label="Kwota zmienna" hint={c.variable ? 'Rachunek o zmiennej kwocie (prąd, woda): kwota stałej opłaty = 75. percentyl płatności z roku; Stałe koszty zaproponują nową, gdy rok się zmieni o ponad 10%.' : undefined}>
         <Toggle checked={c.variable} onChange={(variable) => set({ variable })} label="rachunek – kwota z historii płatności" data-testid="container-variable" />
       </Field>
-      <Field label="Płatność" hint={payHint}>
-        <DateField
-          className="w-[110px]"
-          value={value}
-          onChange={(d) => d && set({ dueMonth: d.slice(0, 7), dueDay: Number(d.slice(8, 10)) })}
-          aria-label="Data płatności"
-          data-testid="container-due"
-        />
-      </Field>
+      {(saved || c.cycleMonths > 1) && (
+        <Field label="Płatność" hint={payHint}>
+          <DateField
+            className="w-[110px]"
+            value={value}
+            onChange={(d) => d && set({ dueMonth: d.slice(0, 7), dueDay: Number(d.slice(8, 10)) })}
+            aria-label="Data płatności"
+            data-testid="container-due"
+          />
+        </Field>
+      )}
       <Field label="Konto">
         <AccountSelect className="w-[200px]" value={c.accountId} onChange={(accountId) => set({ accountId })} none="dowolne" />
       </Field>
@@ -591,35 +684,71 @@ function PanelOrSheet({ title, name, testId, actions, onClose, footer, children 
   )
 }
 
+/** A draft with something set beyond the name, the amount and the day (a proposal corrected): its fields shown at once. */
+const hasMore = (d: ContainerDraft): boolean => {
+  const { name: _name, amount: _amount, dueMonth: _month, dueDay: _day, ...rest } = d
+  const { name: _n, amount: _a, dueMonth: _m, dueDay: _d, ...blank } = emptyDraft()
+  return JSON.stringify(rest) !== JSON.stringify(blank)
+}
+
+/**
+ * „Nowa stała opłata” (A4, D167): the name, the amount and the day of the month, Enter saves; the rest under „Więcej
+ * pól”. What it does to the limit is said above the button – no second question.
+ */
 function NewContainer({
   draft,
   setDraft,
-  sim,
+  sim: simOf,
+  sure,
   limitPct,
   onAdded,
   onHide
 }: {
   draft: ContainerDraft
   setDraft: (d: ContainerDraft | null) => void
-  sim: CargoSimulation
+  /** The simulation of adding a fee as it will be saved. */
+  sim: (d: ContainerDraft) => CargoSimulation
+  /** The history's surely fixed fees: a name of one of them links its payments. */
+  sure: readonly RecurringPayment[]
   limitPct: number
   onAdded: (id: string) => void
   /** The phone: „×” of the sheet – closed, the draft kept. */
   onHide: () => void
 }) {
-  const [confirmOver, setConfirmOver] = useState(false)
+  const compact = useContext(CompactContext)
   const once = useTapGuard()
-  const { arm, echo } = useArmEcho()
+  const today = warsawNow().date
+  const transactions = useRecordList('transactions')
+  const containers = useRecordList('containers')
+  const start = useData((s) => s.fi?.settings.budget.start ?? null)
+  const [open] = useState(() => hasMore(draft))
+  const [dayTyped, setDayTyped] = useState<number | null>(null)
+  // The payee recognised by the name, unless said „nie łącz” for this very name or typed in „Odbiorca w banku”.
+  const [apart, setApart] = useState('')
+  const payee = draft.counterparty.trim() || apart === draft.name ? null : payeeNamed(draft.name, sure)
+  const counterparty = draft.counterparty.trim() ? draft.counterparty : (payee?.label ?? '')
+  const payments = useMemo(() => (counterparty.trim() ? paymentsToLink(counterparty, transactions, start, new Set(containers.map((c) => c.id))) : 0), [counterparty, transactions, containers, start])
+  const set = (p: Partial<ContainerDraft>) => setDraft({ ...draft, ...p })
+  const ready = feeToSave({ ...draft, counterparty }, { today, payments })
+  const sim = simOf(ready)
   const over = draft.amount > 0 && sim.after.over
-  const add = () =>
+  const off = !draft.name.trim() || draft.amount <= 0
+  const save = () =>
     once(() => {
-      const id = addContainer({ ...draft, name: draft.name.trim() })
+      const id = off ? null : addContainer(ready, ready.from && !draft.from ? `Liczy się od ${monthGenLabel(ready.from)}.` : '')
       // Nothing written (read-only folder): not a tap to swallow the next one.
       if (!id) return false
       setDraft(null)
       onAdded(id)
     })
-  const off = !draft.name.trim() || draft.amount <= 0
+  const enter = useEnterSave({ save, missing: () => (!draft.name.trim() ? 'container-name' : draft.amount <= 0 ? 'container-amount' : null) })
+  const day = dayTyped ?? draft.dueDay
+  const when =
+    draft.cycleMonths > 1
+      ? `${cycleText(draft)}, najbliższa ${plDate(nextDueOf({ ...draft, dueDay: day }, today, {}))}`
+      : payments
+        ? `co miesiąc, ${day}. dnia`
+        : `co miesiąc, pierwsza ${plDate(firstPayment(day, today, draft.from))}`
   return (
     <PanelOrSheet
       title="Nowa stała opłata"
@@ -627,42 +756,73 @@ function NewContainer({
       onClose={onHide}
       footer={
         <>
-          {over && !confirmOver ? (
-            <button className="btn btn-accent" disabled={off} onClick={() => {
-                arm()
-                setConfirmOver(true)
-              }}
-              data-testid="cargo-new-save"
-            >
-              Dodaj mimo przekroczenia…
-            </button>
-          ) : (
-            <button className="btn btn-accent" disabled={off}
-              onClick={() => {
-                if (over && echo()) return
-                add()
-              }}
-              data-testid={over ? 'cargo-new-confirm' : 'cargo-new-save'}
-            >
-              {over ? 'Tak, dodaj ponad limit' : 'Dodaj do stałych kosztów'}
-            </button>
-          )}
+          <button className="btn btn-accent" disabled={off} onClick={save} data-testid="cargo-new-save">
+            Dodaj do stałych kosztów
+          </button>
           <button className="btn" onClick={() => setDraft(null)} data-testid="cargo-new-cancel">
             Anuluj
           </button>
+          <EnterHint />
         </>
       }
     >
-      {/* Not in the hold yet: its tank empty – a fee added within its cycle catches up to its due (T29). */}
-      <ContainerFields c={draft} set={(p) => setDraft({ ...draft, ...p })} catchUp={catchUpOf(draft, warsawNow().month)} />
+      <div className="flex flex-col gap-2 text-[12px]" {...enter}>
+        <Field label="Nazwa">
+          <TextField value={draft.name} onChange={(name) => set({ name })} maxLength={80} placeholder="np. Czynsz, Netflix, OC" aria-label="Nazwa stałej opłaty" data-testid="container-name" />
+        </Field>
+        <Field label="Kwota">
+          <div className="flex items-center gap-2">
+            <AmountField className="w-[120px]" value={draft.amount || null} allowEmpty onChange={(v) => set({ amount: v ?? 0 })} aria-label="Kwota" data-testid="container-amount" />
+            <span className="text-muted">zł</span>
+          </div>
+        </Field>
+        <Field label="Dzień płatności">
+          <div className="flex items-center gap-2">
+            <NumberField
+              className="w-[56px] shrink-0"
+              value={draft.dueDay}
+              decimals={0}
+              commitOnBlur
+              range={[1, 31]}
+              isValid={(v) => v != null && Number.isInteger(v) && v >= 1 && v <= 31}
+              onDraft={setDayTyped}
+              onChange={(v) => v != null && set({ dueDay: v })}
+              aria-label="Dzień miesiąca, w którym płacisz"
+              data-testid="container-day"
+            />
+            <span className="min-w-0 text-[13px] text-muted" data-testid="cargo-new-first">
+              {when}
+            </span>
+          </div>
+        </Field>
+        {payee && (
+          <p className="text-[13px] text-muted" data-testid="cargo-new-payee">
+            {payments ? `Płatności „${payee.label}” z historii (${payments}) i następne z importu połączą się z tą opłatą.` : `Płatności „${payee.label}” z importu połączą się z tą opłatą.`}{' '}
+            <button type="button" className="text-accent hover:underline" onClick={() => setApart(draft.name)} data-testid="cargo-new-payee-off">
+              nie łącz
+            </button>
+          </p>
+        )}
+        <details className="group" open={open} data-testid="cargo-new-more">
+          <summary className={cx('flex list-none items-center gap-2 py-1 hover:text-fg-strong', compact && 'min-h-11')}>
+            <IconChevronRight size={12} className="shrink-0 text-accent transition-transform group-open:rotate-90" />
+            <span className="shrink-0 text-[13px] font-semibold text-accent">Więcej pól</span>
+            <span className="min-w-0 truncate text-[13px] text-muted">rodzaj, cykl, konto, kategoria, odbiorca w banku…</span>
+          </summary>
+          {/* Not in the hold yet: its tank empty – a fee added within its cycle catches up to its due (T29). */}
+          <div className="pt-2">
+            <ContainerFields c={draft} set={set} catchUp={catchUpOf(draft, warsawNow().month)} />
+          </div>
+        </details>
+      </div>
       {draft.amount > 0 && (
         <div className={cx('mt-2 border-l-2 pl-2', over ? 'border-down' : 'border-line-strong')}>
           {over && (
-            <div className="text-[12px] text-down" data-testid="cargo-over-warning">
+            <div className="text-[13px] text-down" data-testid="cargo-over-warning">
               Ponad limit stałych kosztów: {fmtPct(sim.after.pct)} pensji, limit {limitPct}%.
             </div>
           )}
-          <SimulationLine sim={sim} verb="po dodaniu" />
+          <SimulationLine sim={sim} verb="po dodaniu" limitPct={limitPct} />
         </div>
       )}
       {/* The button is off: said why (AP-15, AF-79). */}
@@ -875,7 +1035,7 @@ function CargoCard({
         <span className="min-w-0 flex-1 truncate text-[14px] text-fg-strong">{c.name}</span>
         {price && (
           <span className="shrink-0 text-[12px] text-warn" data-testid="cargo-row-price">
-            {price.to > c.amount ? 'cięższy' : 'lżejszy'}
+            {price.to > c.amount ? 'wyższa cena' : 'niższa cena'}
           </span>
         )}
         {dead && (
@@ -960,7 +1120,7 @@ function LateDues({ c, late }: { c: Container; late: readonly CargoStatus[] }) {
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {s.payToday && (
-              <button type="button" className="btn" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount) !== null)} data-testid="container-late-paid">
+              <button type="button" className="btn" onClick={() => tap(`late-paid:${c.id}:${s.due}`, () => payContainer(c, s.amount, s.due) !== null)} data-testid="container-late-paid">
                 Zapłacone ({zl(s.amount)}, dziś)
               </button>
             )}
@@ -1023,7 +1183,7 @@ function ThisMonth({ c, s, late }: { c: Container; s: CargoStatus; late: readonl
         // Paid today counts for this due only from its window on – earlier it is the previous due's; before this due's
         // day the oldest one still unpaid takes it first (T375, T393). One written ahead pays it already (T398).
         (s.payToday ? (
-          <button type="button" className="btn self-start" onClick={() => once(() => payContainer(c, s.amount) !== null)} data-testid="container-paid">
+          <button type="button" className="btn self-start" onClick={() => once(() => payContainer(c, s.amount, s.due) !== null)} data-testid="container-paid">
             Zapłacone ({zl(s.amount)}, dziś)
           </button>
         ) : (

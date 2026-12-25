@@ -1,4 +1,7 @@
 // adapted from ICTTJ tests/unit/update.test.ts @ 84a8339
+import { mkdtempSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   APP_TITLE,
@@ -16,7 +19,7 @@ import {
   pickAsset,
   validUpdateToken
 } from '@shared/update'
-import { encodePowerShell, helperBootstrap, installerArgs, portableSwapScript, psLiteral, restartWatchScript } from '../../src/main/update/apply'
+import { encodePowerShell, folderWritable, helperBootstrap, installerArgs, portableSwapScript, psLiteral, quietWatchScript, restartWatchScript } from '../../src/main/update/apply'
 
 const HASH_A = 'a'.repeat(64)
 const HASH_B = 'b'.repeat(64)
@@ -171,6 +174,38 @@ describe('applying updates', () => {
     expect(watch).toContain('Instaluję wersję 1.6.2')
     expect(watch).toContain('$q.MainWindowHandle -ne 0')
     expect(watch).not.toContain('Start-Process')
+  })
+
+  it('quiet, at the start with Windows (O1): the portable helper shows no window, waits for none and starts the new version hidden', () => {
+    const p = { target: 'C:\\Moje programy\\a.exe', staged: 'C:\\Moje programy\\a.exe.update', waitPids: [7], restart: true, logFile: 'l', version: '1.6.2', appProcess: 'Financial Intel' }
+    const quiet = portableSwapScript({ ...p, quiet: true })
+    expect(quiet).not.toContain('System.Windows.Forms.Form')
+    expect(quiet).not.toContain('MainWindowHandle')
+    expect(quiet).toContain("Start-Process -FilePath $target -ArgumentList '--hidden' -WorkingDirectory (Split-Path -Parent $target) -PassThru -ErrorAction Stop")
+    expect(quiet).toContain('quiet')
+    // The swap itself – with the old exe restored when the new one cannot be moved in – is the proven one, line for line.
+    const swap = (s: string) => s.slice(s.indexOf('foreach ($id in'), s.indexOf('if (Test-Path -LiteralPath $target) {\n'))
+    expect(swap(quiet)).toBe(swap(portableSwapScript(p)))
+    expect(swap(quiet)).toContain('Move-Item -LiteralPath $backup -Destination $target')
+    // The restart asked for by the user: as before, never hidden.
+    expect(portableSwapScript(p)).not.toContain('--hidden')
+  })
+
+  it('quiet, the installed app (O1): the watcher has no window, waits for the installer and starts the app hidden only when it is not there', () => {
+    const watch = quietWatchScript({ version: '1.6.2', appProcess: 'Financial Intel', logFile: 'l', exe: "C:\\Users\\O'Neil\\Financial Intel.exe", installerPid: 4242 })
+    expect(watch).not.toContain('System.Windows.Forms.Form')
+    expect(watch).not.toContain('MainWindowHandle')
+    expect(watch).toContain('Get-Process -Id 4242')
+    expect(watch).toContain('$q.StartTime -gt $started')
+    expect(watch).toContain("$exe = 'C:\\Users\\O''Neil\\Financial Intel.exe'")
+    expect(watch).toMatch(/if \(\$running\) \{[\s\S]*\} elseif \(Test-Path -LiteralPath \$exe\) \{[\s\S]*Start-Process -FilePath \$exe -ArgumentList '--hidden'/)
+  })
+
+  it('quiet, the installed app: only where installing needs no administrator (no consent window at the start with Windows)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fi-inst-'))
+    expect(folderWritable(dir)).toBe(true)
+    expect(readdirSync(dir)).toEqual([])
+    expect(folderWritable(join(dir, 'nie-ma'))).toBe(false)
   })
 
   it('starts a helper with a short loader of its script file (the command line has a 32k limit)', () => {

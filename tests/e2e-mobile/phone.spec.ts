@@ -72,18 +72,7 @@ async function quickExpense(page: Page, amount: string, counterparty: string): P
   await sheet.getByTestId('quick-amount').fill(amount)
   await sheet.getByTestId('quick-counterparty').fill(counterparty)
   await sheet.getByTestId('quick-save').click()
-  // In the quiet hours (23:00–05:00) the entry asks first: confirm the night's purchase and say why (the note is
-  // required, like `bridge.spec.ts`). Wait until the sheet either closes or asks – a single isVisible() right after the
-  // click races the question's render, and without the note the save is refused (CI at night failed, 04.11.2026).
-  const night = sheet.getByTestId('quick-night-ok')
-  await expect
-    .poll(async () => (await night.isVisible().catch(() => false)) || (await sheet.getAttribute('data-open')) !== '1')
-    .toBe(true)
-  if (await night.isVisible().catch(() => false)) {
-    await sheet.getByTestId('quick-log-note').fill('test nocny')
-    await night.check()
-    await sheet.getByTestId('quick-save').click()
-  }
+  // At night too (D167 P1): the entry has no hour then, nothing is asked.
   await expect(sheet).not.toHaveAttribute('data-open', '1')
 }
 
@@ -158,6 +147,13 @@ test('powiadomienia na najbliższe dni zaplanowane przy otwarciu; dotknięcie pr
   await openSettings(page)
   await page.getByTestId('phone-notify-evening').click()
   await expect.poll(() => page.evaluate(() => window.__FI_NOTICES__!.planned.some((n) => n.key.startsWith('evening:')))).toBe(false)
+  // Sunday's summary has its switch here too, and the budget's days of the import's reminder – sent to the folder (D167).
+  const week = page.getByTestId('phone-notify-week')
+  await expect(week).toHaveAttribute('aria-checked', 'true')
+  await week.click()
+  await expect(week).toHaveAttribute('aria-checked', 'false')
+  await page.getByTestId('phone-import-days').getByRole('radio', { name: '14', exact: true }).click()
+  await expect.poll(() => (JSON.parse(srv.drive.read(`${FOLDER}/fi.json`)!) as { settings: { import: { remindDays: number } } }).settings.import.remindDays, { timeout: 20_000 }).toBe(14)
   // A radar day's notice tapped: the Radar (its preview), also from the phone's settings; a screen the phone has not –
   // Mostek.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fi:notice-tap', { detail: 'radar' })))

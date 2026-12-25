@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { json } from './files'
-import { pickCategory } from './forms'
+import { pickCategory, ROW_DATE } from './forms'
 import { seedFolder, zl } from './seed'
 
 const MBANK = '01KDEFACC00000000000000001'
@@ -29,7 +29,7 @@ test('reguła dla tytułu: wybór kategorii myszą zostawia okno otwarte, Esc pr
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+2')
-    await page.getByTestId('operation-row').filter({ hasText: 'Piotr Testowy' }).first().click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Piotr Testowy' }).first().click({ position: ROW_DATE })
     await page.getByTestId('operation-title-rule').click()
     const panel = page.getByTestId('operation-title-rule-panel')
     await panel.getByRole('radio', { name: 'Zwrot / kategoria' }).click()
@@ -86,21 +86,22 @@ test('powiadomienia: „Wyłącz wszystkie” i „włącz wszystkie” grupy ma
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-notify').click()
     const count = page.getByTestId('notify-count')
-    await expect(count).toHaveText('włączone 20 z 20')
-    const enabled = async () => Object.entries((await json(join(userData, 'config.json'))).prefs?.notify ?? {}).filter(([, v]) => v === true).length
+    await expect(count).toHaveText('włączone 19 z 19')
+    // Without the two of Sunday before 1.29.0, kept in the file for an older version (D167).
+    const enabled = async () => Object.entries((await json(join(userData, 'config.json'))).prefs?.notify ?? {}).filter(([k, v]) => v === true && !['balances', 'watch'].includes(k)).length
 
     await page.getByTestId('notify-all-off').click()
-    await expect(count).toHaveText('włączone 0 z 20')
-    const toast = page.getByRole('status').filter({ hasText: 'Powiadomienia wyłączone: 20 przełączników' })
+    await expect(count).toHaveText('włączone 0 z 19')
+    const toast = page.getByRole('status').filter({ hasText: 'Powiadomienia wyłączone: 19 przełączników' })
     await toast.getByRole('button', { name: 'Cofnij' }).click()
-    await expect(count).toHaveText('włączone 20 z 20')
-    await expect.poll(enabled).toBe(20)
+    await expect(count).toHaveText('włączone 19 z 19')
+    await expect.poll(enabled).toBe(19)
 
     // A group: only its switches come back.
     await page.getByTestId('notify-group-toggle-sensors').click()
-    await expect(count).toHaveText('włączone 18 z 20')
+    await expect(count).toHaveText('włączone 17 z 19')
     await page.getByRole('status').filter({ hasText: 'Powiadomienia wyłączone: 2 przełączniki' }).getByRole('button', { name: 'Cofnij' }).click()
-    await expect(count).toHaveText('włączone 20 z 20')
+    await expect(count).toHaveText('włączone 19 z 19')
     expect(errors).toEqual([])
   } finally {
     await app.close()

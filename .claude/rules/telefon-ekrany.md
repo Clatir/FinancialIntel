@@ -12,7 +12,7 @@ paths:
 # iPhone – ekrany i dotyk
 
 - Ekrany telefonu: `app/` (`PhoneApp`, `Shell`, `Connect`, `PhoneBridge`, `PhoneOperations`, `PhoneInbox`,
-  `PhoneDuplicates`, `PhoneSettings`, `PhoneScreenshot`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
+  `PhoneDuplicates`, `PhoneSettings`, `PhoneGuides`, `PhoneScreenshot`, `notices.ts`); ekrany komputera dostosowują się przez `CompactContext`
   (`components/compact.ts`) – renderer komputera bez zmian. Ekran tylko telefonu (bez trasy w menu komputera – `PAGE_IDS`)
   to wartość `PhoneTab` (`app/tabs.ts`: `settings` = „Telefon”, `screenshot` = „Dodaj ze zrzutu ekranu”, T800).
 
@@ -47,7 +47,7 @@ paths:
 ## Testy ekranów
 - E2E `tests/e2e-mobile/*`: Chromium na Linuksie (job `e2e-mobile`), WebKit w jobie `ios`; bez ponowień – niestabilny
   test telefonu to błąd do naprawy, nie do powtórzenia.
-- Ustalony zegar (godzina, dzień tygodnia), nie „jutro” z kalendarza; w ciszy nocnej szybki wpis pyta (`testy.md`).
+- Ustalony zegar (godzina, dzień tygodnia), nie „jutro” z kalendarza; w ciszy nocnej nowy wpis nie ma godziny (`testy.md`).
 - Wzorce RD przy nowych ekranach: `phone-screens.test.ts` (jsdom), `touch.ts` (`touchHeight`), `przegladPhone.ts`
   (bogate dane, `viewport`, `insets`, `hour`), zrzuty 390×844 i 375×667.
 - Ekrany komputera na telefonie (iD, iE; T580–T595, T585): reguły dotyku są **jedne dla całego okna** – `html[data-phone]`
@@ -58,7 +58,7 @@ paths:
   `Field` na telefonie zawsze z etykietą nad polem; dotknięcie elementu z `title` pokazuje podpowiedź (`PhoneTip` w
   `Shell`); szkic formularza w arkuszu: „×” zostawia go, „Anuluj” kasuje; akcja piszące pieniądze (płatność,
   przeniesienie, nowy rekord) – `useTapGuard`, a lista przycisków pod jednym hookiem – `useTapOnce(klucz)` (oba z
-  `lib/useTapGuard.ts` nad `lib/tapGuard.ts`, jeden czas 900 ms), nie goły `onClick`; bez słów o klawiszach i
+  `lib/useTapGuard.ts` nad `lib/tapGuard.ts`, jeden czas 900 ms; lista, z której wiersz znika – `useOneClick`), nie goły `onClick`; bez słów o klawiszach i
   przeciąganiu (`NO_KEYS` w E2E). Zrzuty dla użytkownika: `FI_PHONE_SHOTS=1` + `phone-*-shots.spec.ts` (poza repo).
 - **Komponent zamontowany na stałe pod `Shell` (arkusz szybkiego wpisu – U-1, T620):** nasłuch na `window` (klawisze,
   toasty) działa tylko przy widocznym widoku – `QuickApp` pyta `quickHidden(document)` (`features/quick/sheet.ts`).
@@ -73,7 +73,9 @@ paths:
   szybkiego wpisu bez skrótów (`NO_KEYS` z `Alt+`), seria – przycisk „Zapisz i następny” (T691–T693).
 - Wiersz listy komputera z częściami o stałej szerokości (data, kwota, odznaki, stan) na telefonie ucina nazwę do zera –
   w `compact` dwie linie: nazwa i kwota, pod nimi dzień, stan i odznaki z zawijaniem (wzór `DeliveryRow` w
-  `DockPanel`, 1.24.0); sprawdź zrzutem 390×844, nie tylko `smallTargets` i `fitsWidth`.
+  `DockPanel`, 1.24.0); sprawdź zrzutem 390×844, nie tylko `smallTargets` i `fitsWidth`. **Pułapka:** `min-width: 44px`
+  każdego `button` w `phone.css` (poza warstwami – wygrywa z klasami) pozwala mu w `flex` zwęzić się poniżej własnych
+  słów: tekst wychodzi za ramkę. Kilka przycisków obok siebie – `style={{ minWidth: 'fit-content' }}` i zawijanie.
 - **Start i ekrany łączenia (1.24.5, T680, T683, T684):** `main.tsx` montuje ekrany obok `startPhone` (`mount(started)`); okno
   (`Shell`) czeka na koniec startu i ustawienia telefonu (`windowReady` w `PhoneApp`) – nie wołaj `window.fi` przed końcem
   startu. „Inny folder” → „Wróć” (`folderBack`, `backFromFolder`), także bez sieci. Przycisk, który pyta (jak
@@ -81,7 +83,8 @@ paths:
   `phone-start-folder.spec.ts` (dwa dotknięcia `page.mouse.click` w to samo miejsce). Przycisk wyłączony na czas (przerwa
   OneDrive) – powód z godziną obok (`aria-describedby`), sam wraca (`useUntil` nad `whenPassed` – zegar przed
   czasem uzbrajany znowu); E2E z `page.clock` (`fastForward`), oczekiwany czas z `Date.now()` strony w chwili porażki.
-- Czytelność (G5-4, T694–T699): jedna liczba meldunków – telefon publikuje do `store/inboxCount` tylko swoje (`isPhoneKind`);
+- Czytelność (G5-4, T694–T699): jedna liczba spraw – lista i licznik z `useMatters`; co rozstrzyga tylko
+  komputer (`ON_COMPUTER`), stoi w „Do wiadomości” z „na komputerze”, bez przycisku i licznika;
   przygaszony tekst – kolory „Wyższego kontrastu” w `html[data-phone]` (test `phone-contrast.test.ts`); mała kontrolka
   paska – `data-dense` + `.phone-hit` (`::after` do 44 pt); tekst SVG liczy się z rysunkiem (rozmiar × skala `viewBox`) –
   w `compact` ≥ 11 px; tabela z miesiącami w kolumnach – `data-scroll-end` (otwiera się przy najnowszym, `tableEdges.ts`);
@@ -90,8 +93,13 @@ paths:
 - **Wygląd 6a (W5, T764–T769):** pasek u góry 44 pt (nazwa budżetu, synchronizacja, „zł”, „+” = szybki wpis,
   `phone-nav-quick`); duży tytuł `CompactTitle` (`components/PageHeader.tsx`, 28 px) przewija się z ekranem – ekran z własnym
   przewijaniem (Operacje, Plan) rysuje go w nim, sticky zostaje tylko szukanie / ‹ miesiąc ›. Zakładki: `app/tabs.ts`
-  (Pulpit, Operacje, Plan, Cele, Więcej; ikony 24 px z linią 1,5 px – `strokeWidth = 1.5 × 16 / rozmiar`); Powiadomienia
-  to wiersz „Więcej” (`phone-nav-inbox`), licznik na `phone-nav-more`. Karta (`[data-panel]`) 16 px od krawędzi, kreska
+  (Pulpit, Operacje, Plan, Cele, Więcej; ikony 24 px z linią 1,5 px – `strokeWidth = 1.5 × 16 / rozmiar`); „Do
+  zrobienia” to wiersz „Więcej” (`phone-nav-inbox`), licznik na `phone-nav-more`. Karta (`[data-panel]`) 16 px od krawędzi, kreska
   1 px, promień 8 px (`phone.css`) – treść karty ma 324 px przy 390 pt (300 przy 375): stała szerokość SVG / siatki
   (Killzones, Forecast) liczy się z tego, test X-9. Operacje: dni z `app/opsDays.ts` – nagłówek dnia w pierwszym
   wierszu (wirtualizer liczy operacje, nie dni). Zrzuty: `phone-6a-shots.spec.ts`; E2E `phone-6a.spec.ts`.
+- **Od 1.29.0 (T2, T3):** główny przycisk długiego ekranu – `.phone-pinned` (przyklejony do dołu, przy klawiaturze na końcu
+  treści); pytania i powody nad przyciskiem, żeby nie uciekał spod palca. Wybór zdjęcia – `useImagePick` (systemowe Zdjęcia,
+  bez metody w powłoce pole pliku kliknięte w tym samym dotknięciu). Szybki wpis otwarty nad oknem `Modal` dostaje wyższą
+  warstwę (`QuickSheet`). Przycisk z samą ikoną: `phone.css` centruje `.btn` i ikonę zwykłego przycisku, własny
+  `flex items-center` potrzebuje `justify-center` – pilnuje `phone-wejscie.spec.ts`.

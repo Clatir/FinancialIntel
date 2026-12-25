@@ -45,10 +45,11 @@ export function Popover({
   const ref = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   // The panel kept on the screen (the phone, a narrow window – T311): moved by what sticks out, before it is painted, and
-  // again when the window changes (a phone turned). Measured from the layout – the button's box and the panel's width –,
-  // never from the panel's box, which the pop-in scales and the shift moves.
+  // again when the window changes (a phone turned) or anything is drawn anew – a longer word in the bar moves the button.
+  // Measured from the layout – the button's box and the panel's width –, never from the panel's box, which the pop-in
+  // scales and the shift moves.
   const [shift, setShift] = useState(0)
-  const [resized, setResized] = useState(0)
+  const [, setResized] = useState(0)
   useEffect(() => {
     if (!open) return
     const onResize = () => setResized((n) => n + 1)
@@ -69,7 +70,7 @@ export function Popover({
     let move = left + width > room - EDGE ? room - EDGE - (left + width) : 0
     if (left + move < EDGE) move = EDGE - left
     setShift(move)
-  }, [open, align, resized])
+  })
   useEffect(() => {
     if (!open) return
     // The list of a field in the panel (a combobox's options, a menu) is in a portal at the page's end – outside the box,

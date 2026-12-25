@@ -14,6 +14,9 @@
  *   config.json's write (`config.ts` `changeTray`), so a refused write never leaves the entry behind the setting.
  */
 
+/** Argument of the login start: the window stays hidden (in the tray). */
+export const HIDDEN_ARG = '--hidden'
+
 /**
  * An entry of the Run key as Electron gives it (`getLoginItemSettings({ path, args }).launchItems` – of this exe; asked
  * with the path in quotes, `loginReadPath`).

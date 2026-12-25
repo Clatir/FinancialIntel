@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { importDone, launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { CSV_NUMBER, listaCsv } from './mbank-csv'
 import { seedFolder, zl } from './seed'
@@ -103,6 +104,7 @@ test('D102: szybki wpis – „W tym za” przy przelewie Taty za siebie i Mamę
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('400')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-payer').selectOption({ label: 'Tata' })

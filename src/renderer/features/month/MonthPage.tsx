@@ -1,9 +1,10 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addMonths, warsawNow } from '@shared/calc/dates'
+import { coverSources } from '@shared/calc/cover'
 import { glossaryOf } from '@shared/glossary'
-import { energyAfterLimit, type FleetState } from '@shared/calc/fleet'
+import type { FleetState } from '@shared/calc/fleet'
 import { capNote } from '@shared/calc/why'
-import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeEnvelopes, proposeSalary, ratesOf, ratesShortOf, ratesShortText, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
+import { debriefing, envelopeExtraOf, lootApplied, lootChange, lootDeadline, lootExtraOf, monthAhead, monthToDate, planFor, proposeSalary, ratesOf, ratesShortOf, ratesShortText, salarySplit, sinkingOf, type Debriefing } from '@shared/calc/plan'
 import { memberName } from '@shared/calc/household'
 import { fuelSummary, rateText } from '@shared/calc/fuel'
 import { categoryIndex } from '@shared/calc/operations'
@@ -11,7 +12,7 @@ import { energyFlows, monthFlows, outsideMoney } from '@shared/calc/sankey'
 import { useMembers } from '../household/actions'
 import { MonthSankey, type SankeyView } from '../reports/MonthSankey'
 import { envelopeKind, type EnvelopeKind, type MonthPlan } from '@shared/schema'
-import { tooNewMonths, useData, useFolderLocked } from '../../store/data'
+import { useData, useFolderLocked } from '../../store/data'
 import { NewerNote } from '../../components/NewerNote'
 import { clearDraft, useDraft } from '../../store/drafts'
 import { useFleet } from '../../store/fleet'
@@ -21,14 +22,18 @@ import { AmountField, amountsHidden, plnText, signedPln } from '../../components
 import { Meter } from '../../components/meters'
 import { Columns } from '../../components/layout'
 import { Badge, CompactContext, Empty, Panel, cx } from '../../components/ui'
-import { Modal } from '../../components/Modal'
 import { IconBack, IconCheck, IconNext } from '../../components/icons'
 import { CompactTitle } from '../../components/PageHeader'
 import { useHeaderMonth } from '../../store/pageHeader'
 import { dayLabel, monthGenLabel, monthLabel, plDate } from '../../lib/format'
+import { revealField } from '../../lib/reveal'
 import { openFirstDocking, useDeliveries } from '../dock/state'
 import { useCategories } from '../operations/pickers'
-import { coverEnvelope, decideLoot, lootSplitText, setEnvelope, setProposedEnvelopes, setSalary, usePlans } from './actions'
+import { decideLoot, setEnvelope, setProposedEnvelopes, setProposedSalary, setSalary, usePlanNewer, usePlans } from './actions'
+import { averageEnvelopes } from './averages'
+import { CoverDialog } from './CoverDialog'
+import { LootChoice, useLootOptions } from './LootChoice'
+import { LootForm, lootDraftKey, lootOtherKey, useLootDraft } from './LootForm'
 import { YearPlanPanel } from './YearPlan'
 import { EnvelopeBars, monthElapsed } from './EnvelopeBars'
 import { IncomePanel } from './IncomePanel'
@@ -68,8 +73,7 @@ export function MonthPage() {
   const containers = useRecordList('containers')
   const categories = useData((s) => s.fi?.settings.categories)
   const folderLocked = useFolderLocked()
-  // The month's own plan a newer version of the app wrote – or its file, unreadable here (B67): looked at, not changed.
-  const planNewer = useData((s) => Object.values(s.records.months ?? {}).some((e) => e.record.month === month && e.readOnly) || tooNewMonths(s.problems, 'months').has(month))
+  const planNewer = usePlanNewer(month)
   const readOnly = folderLocked || planNewer
   const plan = planFor(plans, month)
   const own = plans.find((p) => p.month === month) ?? null
@@ -149,7 +153,7 @@ export function MonthPage() {
         Ten miesiąc korzysta z planu {monthGenLabel(plan.month)} – zmiana pensji albo koperty utworzy własny plan tego miesiąca.
       </div>
     ) : null
-  // 6a's hint over the plan: a planned envelope over its limit and the one with the most left – the dialog „Pokryj…” is the
+  // 6a's hint over the plan: a planned envelope over its limit and the one to cover it from – the dialog „Pokryj…” is the
   // same as the envelope's own button (F28), this month only.
   const overrun = month === current && !readOnly ? coverHint(fleet, (id) => cats.label(id)) : null
   const salaryPanel = <SalaryPanel month={month} plan={plan} fleet={fleet} current={current} readOnly={readOnly} transactions={transactions} />
@@ -182,7 +186,7 @@ export function MonthPage() {
         <span className="font-semibold">
           {overrun.name} ponad plan o <span className="num text-down">{zl(overrun.over)}</span>.
         </span>
-        {overrun.source ? ` Największy zapas: ${overrun.source.name}, zostało ${zl(overrun.source.left)}.` : ' Żadna koperta nie ma zapasu.'}
+        {overrun.source ? ` Zapas ma koperta ${overrun.source.name}: zostało ${zl(overrun.source.left)}.` : ' Żadna koperta nie ma zapasu.'}
       </span>
       {overrun.source && (
         <button type="button" className={cx('btn font-semibold text-accent', compact && 'justify-center')} onClick={() => setCovering(overrun.id)} data-testid="month-cover-hint-open">
@@ -272,15 +276,10 @@ export function MonthPage() {
   )
 
   function applyProposals(m: string) {
-    // The engine's history months (B23): a month ahead never averages the current one.
-    const p = proposeEnvelopes(transactions, categories!, m, containers, fleet?.historyMonths)
-    const limits = Object.fromEntries(p.envelopes.filter((e) => e.limit > 0).map((e) => [e.categoryId, e.limit]))
-    if (!Object.keys(limits).length) {
-      toast(p.months.length ? 'Brak wydatków w kategoriach z kopertą w pełnych miesiącach historii – nic do zaproponowania.' : 'Za mało historii: koperty ze średnich po pierwszym pełnym miesiącu z danymi.', 'info', 5000)
-      return
-    }
+    const { limits, nothing, text } = averageEnvelopes(transactions, categories!, m, containers, fleet?.historyMonths)
+    if (nothing) toast(nothing, 'info', 5000)
     // „Cofnij” sets the limits from before back (UX-7) – hand-set ones are never lost by a click.
-    setProposedEnvelopes(m, limits, `Koperty ze średnich z ${p.months.length} mies. (${p.months.map((x) => monthLabel(x)).join(', ')}).`)
+    else setProposedEnvelopes(m, limits, text)
   }
 }
 
@@ -345,7 +344,7 @@ function SalaryPanel({ month, plan, fleet, current, readOnly, transactions }: { 
               {proposal.amount !== plan?.salary ? ' ·' : ` – pensja równa propozycji (${zl(proposal.amount)})`}
             </span>
             {proposal.amount !== plan?.salary && (
-              <button className="text-accent hover:underline" onClick={() => setSalary(month, proposal.amount)} disabled={readOnly} data-testid="month-salary-propose">
+              <button className="text-accent hover:underline" onClick={() => setProposedSalary(month, proposal.amount)} disabled={readOnly} data-testid="month-salary-propose">
                 przyjmij {zl(proposal.amount)}
               </button>
             )}
@@ -591,102 +590,14 @@ function EnvelopesPanel({ month, current, fleet, brief, readOnly, covering, onCo
 }
 
 /**
- * The hint over the plan (6a): the first planned envelope over its limit and the envelope with the most left; null when
- * none is over (or nothing is left to cover it from – the hint then still names the overrun).
+ * The hint over the plan (6a): the first planned envelope over its limit and the envelope to cover it from
+ * (`coverSources`); null when none is over (nothing left to cover it from – the hint still names the overrun).
  */
 function coverHint(fleet: FleetState, label: (id: string) => string): { id: string; name: string; over: number; source: { name: string; left: number } | null } | null {
   const over = fleet.envelopes.find((e) => e.kind === 'planned' && e.spent > e.limit)
   if (!over) return null
-  const from = fleet.envelopes.filter((e) => e.categoryId !== over.categoryId && e.left > 0).sort((a, b) => b.left - a.left)[0]
+  const from = coverSources(fleet.envelopes, over.categoryId)[0]
   return { id: over.categoryId, name: label(over.categoryId), over: over.spent - over.limit, source: from ? { name: label(from.categoryId), left: from.left } : null }
-}
-
-/**
- * „Pokryj z koperty…” (F28): the overrun of a planned envelope covered from one with a reserve – its limit moved (two
- * changes of the plan, „Cofnij”); the game rates the day by the limits before it (D73). A daily envelope's limit is the
- * daily pool's: the dialog says what the cover does to today's energy (AP-13, PM sp. 6).
- */
-function CoverDialog({ month, to, fleet, onClose }: { month: string; to: string; fleet: FleetState; onClose: () => void }) {
-  const cats = useCategories()
-  const rows = fleet.envelopes
-  const target = rows.find((e) => e.categoryId === to)
-  const sources = rows.filter((e) => e.categoryId !== to && e.left > 0).sort((a, b) => b.left - a.left)
-  const [from, setFrom] = useState(sources[0]?.categoryId ?? '')
-  const source = sources.find((e) => e.categoryId === from)
-  const over = target ? Math.max(0, target.spent - target.limit) : 0
-  const [amount, setAmount] = useState<number | null>(Math.min(over, source?.left ?? 0) || null)
-  const max = source?.left ?? 0
-  const ok = !!source && amount != null && amount > 0 && amount <= max
-  const energy = source && amount != null && amount > 0 ? energyAfterLimit(fleet, (source.kind === 'daily' ? -amount : 0) + (target?.kind === 'daily' ? amount : 0)) : null
-  return (
-    <Modal
-      title={`Pokryj przekroczenie: ${cats.label(to)}`}
-      width={420}
-      onClose={onClose}
-      testId="cover-dialog"
-      footer={
-        <>
-          <span className="flex-1" />
-          <button className="btn" onClick={onClose}>
-            Anuluj
-          </button>
-          <button
-            className="btn btn-accent"
-            disabled={!ok}
-            onClick={() => {
-              coverEnvelope(month, from, to, amount!, { from: cats.label(from), to: cats.label(to) })
-              onClose()
-            }}
-            data-testid="cover-confirm"
-          >
-            Pokryj
-          </button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-2 text-[12px]">
-        <p className="text-muted">
-          Ponad limit: <span className="num text-fg-strong">{zl(over)}</span>. Limit tej koperty rośnie, wybranej maleje – razem z planem miesiąca.
-        </p>
-        {!sources.length ? (
-          <p className="text-warn">Żadna koperta nie ma zapasu w tym miesiącu.</p>
-        ) : (
-          <>
-            <label className="flex items-center gap-2">
-              <span className="w-[90px] text-muted">z koperty</span>
-              <select className="input flex-1" value={from} onChange={(e) => setFrom(e.currentTarget.value)} data-testid="cover-from">
-                {sources.map((e) => (
-                  <option key={e.categoryId} value={e.categoryId}>
-                    {cats.label(e.categoryId)} – zapas {zl(e.left)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              <span className="w-[90px] text-muted">kwota</span>
-              <AmountField className="w-[120px]" value={amount} allowEmpty onChange={setAmount} aria-label="Kwota pokrycia" data-testid="cover-amount" />
-              <span className="text-[12px] text-dim">najwyżej {zl(max)}</span>
-            </label>
-            {energy && (
-              <p className="text-[13px] text-muted" data-testid="cover-energy">
-                {energy.after === energy.before ? (
-                  <>
-                    Na dziś bez zmian: <span className="num text-fg-strong">{zl(energy.before)}</span>
-                    {source?.kind !== 'daily' ? ' – koperta planowa nie należy do puli dziennej.' : fleet.daily?.cap ? ' – ogranicza ją budżet miesiąca.' : ' – kwota za mała na grosz przydziału dnia.'}
-                  </>
-                ) : (
-                  <>
-                    Na dziś: <span className="num">{zl(energy.before)}</span> → <span className={cx('num', energy.after < 0 ? 'text-down' : 'text-fg-strong')}>{zl(energy.after)}</span> – koperta codzienna
-                    oddaje limit puli dziennej, kolejne dni też dostaną mniej.
-                  </>
-                )}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-    </Modal>
-  )
 }
 
 /** The spending of categories without an envelope that month (N25, N101): their sum and names – no limit, no red. */
@@ -737,31 +648,21 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
   const [editingLoot, setEditingLoot] = useState(false)
   const canEditLoot = !readOnly && brief.loot != null && brief.loot > 0 && brief.month === addMonths(fleet.month, -1)
   const lootAmount = pending ? fleet.loot.amount : (brief.loot ?? 0)
-  // The split typed is kept while another screen is looked at (N36) – until a decision of the month (here or from the
-  // other computer).
-  const lootKey = `month:loot:${brief.month}`
-  const [loot, setLoot] = useDraft<{ next: number; goals: Record<string, number>; envelopes?: Record<string, number> }>(lootKey, () => ({ next: 0, goals: {}, envelopes: {} }))
-  const { next, goals } = loot
-  const kept = loot.envelopes ?? {}
-  const setNext = (v: number) => setLoot((x) => ({ ...x, next: v }))
-  const setGoals = (v: Record<string, number>) => setLoot((x) => ({ ...x, goals: v }))
-  const setKept = (v: Record<string, number>) => setLoot((x) => ({ ...x, envelopes: v }))
+  // The split typed and its form open are kept while another screen is looked at (N36) – until a decision of the month
+  // (here or from the other computer).
+  const [typed, setTyped] = useLootDraft(brief.month)
+  const otherKey = lootOtherKey(brief.month)
+  const [other, setOther] = useDraft<boolean>(otherKey, () => false)
+  const options = useLootOptions(brief)
   useEffect(() => {
-    if (decision && !editingLoot) clearDraft(lootKey)
-  }, [decision, editingLoot, lootKey])
-  // Only the goals that take money today (B13): an archived one, or one added later, never.
-  const offered = useMemo(() => fleet.goals.filter((g) => g.takes).sort((a, b) => a.priority - b.priority), [fleet.goals])
-  const chosen = Object.fromEntries(offered.filter((g) => (goals[g.id] ?? 0) > 0).map((g) => [g.id, goals[g.id]!]))
-  const goalsTotal = Object.values(chosen).reduce((a, b) => a + b, 0)
-  // The planned envelopes with a reserve left (F28): kept in them for the next month – at most what each did not spend.
-  const spare = brief.envelopes.filter((e) => e.kind === 'planned' && e.gap > 0)
-  const keptChosen = Object.fromEntries(spare.filter((e) => (kept[e.categoryId] ?? 0) > 0).map((e) => [e.categoryId, Math.min(e.gap, kept[e.categoryId]!)]))
-  const keptTotal = Object.values(keptChosen).reduce((a, b) => a + b, 0)
-  const toShields = Math.max(0, lootAmount - next - goalsTotal - keptTotal)
-  const overLoot = next + goalsTotal + keptTotal > lootAmount
+    if (decision && !editingLoot) {
+      clearDraft(lootDraftKey(brief.month))
+      clearDraft(otherKey)
+    }
+  }, [decision, editingLoot, brief.month, otherKey])
   usePlusFanfare(brief)
   return (
-    <Panel title={`Podsumowanie miesiąca – ${monthLabel(brief.month)}${brief.month !== shown ? ' (ostatni zamknięty miesiąc)' : ''}`} testId="month-debrief">
+    <Panel title={`Podsumowanie miesiąca – ${monthLabel(brief.month)}${brief.month !== shown ? ' (ostatni zamknięty miesiąc)' : ''}`} name="Podsumowanie miesiąca" testId="month-debrief">
       <div className="flex flex-col gap-2 text-[12px]">
         {/* The month shown is another one (AP-24, PM sp. 4): this month's or a month ahead's plan beside the last month closed. */}
         {brief.month !== shown && (
@@ -847,7 +748,7 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
                   type="button"
                   className="self-start text-[13px] text-accent hover:underline"
                   onClick={() => {
-                    setLoot({ next: decision.nextMonth, goals: { ...decision.goals }, envelopes: { ...(decision.envelopes ?? {}) } })
+                    setTyped({ next: decision.nextMonth, goals: { ...decision.goals }, envelopes: { ...(decision.envelopes ?? {}) } })
                     setEditingLoot(true)
                   }}
                   data-testid="debriefing-edit-loot"
@@ -857,56 +758,43 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
               )}
             </div>
           ) : pending || editingLoot ? (
-            <div className="mt-1 flex flex-col gap-1.5">
+            <div className="mt-1 flex flex-col gap-3">
               <div className="text-[13px] text-muted">
                 Do podziału: <span className="num text-fg-strong">{zl(lootAmount)}</span>
-                {pending ? ` – decyzja do ${dayLabel(deadline)}, potem trafi do bufora.` : ' – zmiana podziału nadwyżki.'}
+                {pending ? `. Decyzja do ${dayLabel(deadline)}, potem trafi do bufora.` : ' – zmiana podziału nadwyżki.'}
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-[150px] text-muted">na następny miesiąc</span>
-                <AmountField className="w-[110px]" value={next} onChange={(v) => setNext(Math.min(lootAmount, v ?? 0))} aria-label="Na następny miesiąc" data-testid="loot-next" />
-              </div>
-              {offered.map((g) => (
-                <div key={g.id} className="flex items-center gap-2">
-                  <span className="w-[150px] truncate text-muted">cel: {g.name}</span>
-                  <AmountField className="w-[110px]" value={goals[g.id] ?? 0} onChange={(v) => setGoals({ ...goals, [g.id]: v ?? 0 })} aria-label={`Cel ${g.name}`} />
-                </div>
-              ))}
-              {spare.map((e) => (
-                <div key={e.categoryId} className="flex items-center gap-2" data-testid="loot-envelope" data-name={cats.label(e.categoryId)}>
-                  <span className="w-[150px] truncate text-muted" title={`Zostaje w kopercie na ${monthLabel(addMonths(brief.month, 1))} – jej limit wzrośnie (zapas ${zl(e.gap)})`}>
-                    zapas: {cats.label(e.categoryId)}
-                  </span>
-                  <AmountField className="w-[110px]" value={kept[e.categoryId] ?? 0} onChange={(v) => setKept({ ...kept, [e.categoryId]: Math.min(e.gap, v ?? 0) })} aria-label={`Zapas koperty ${cats.label(e.categoryId)}`} data-testid="loot-envelope-input" />
-                  <span className="text-[12px] text-dim">do {zl(e.gap)}</span>
-                </div>
-              ))}
-              <Row label="do bufora (reszta)" value={zl(toShields)} />
-              {/* What the confirmation does, in one line (UX-8) – or why it cannot (the button off says it beside it). */}
-              <p className={cx('text-[13px]', overLoot ? 'text-down' : 'text-muted')} data-testid="loot-summary" data-state={overLoot ? 'over' : 'ok'}>
-                {overLoot
-                  ? `Podział przekracza nadwyżkę o ${zl(next + goalsTotal + keptTotal - lootAmount)} – zmniejsz kwoty.`
-                  : `Po zatwierdzeniu: ${lootSplitText({ goals: goalsTotal, envelopes: keptTotal, nextMonth: next, shields: toShields })}.`}
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  className="btn btn-accent"
-                  disabled={readOnly || overLoot}
-                  onClick={() => {
-                    // „Cofnij” in the toast gives the split typed back to the form (the draft a decision clears).
-                    const typed = loot
-                    if (decideLoot(brief.month, lootAmount, { nextMonth: next, goals: chosen, envelopes: keptChosen }, () => setLoot(typed))) setEditingLoot(false)
+              {options && pending && !editingLoot && !other ? (
+                <LootChoice
+                  options={options}
+                  readOnly={readOnly}
+                  onOther={() => {
+                    setOther(true)
+                    revealField('loot-next')
                   }}
-                  data-testid="loot-confirm"
-                >
-                  Zatwierdź podział nadwyżki
-                </button>
-                {editingLoot && (
-                  <button type="button" className="btn" onClick={() => setEditingLoot(false)}>
-                    Anuluj
-                  </button>
-                )}
-              </div>
+                  onUndo={() => setTyped(typed)}
+                />
+              ) : (
+                <LootForm
+                  month={brief.month}
+                  loot={lootAmount}
+                  goals={fleet.goals}
+                  envelopes={brief.envelopes}
+                  readOnly={readOnly}
+                  onSave={(choice, typedBack) => {
+                    // „Cofnij” in the toast gives the split typed back to the form (the draft a decision clears).
+                    const back = () => {
+                      typedBack()
+                      setOther(true)
+                    }
+                    if (decideLoot(brief.month, lootAmount, choice, back)) setEditingLoot(false)
+                  }}
+                  onCancel={() => {
+                    setEditingLoot(false)
+                    clearDraft(lootDraftKey(brief.month))
+                    clearDraft(otherKey)
+                  }}
+                />
+              )}
             </div>
           ) : brief.loot > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -926,7 +814,11 @@ function DebriefPanel({ brief, shown, fleet, today, plans, readOnly }: { brief: 
             <p className="text-[13px] text-dim">Budżet wydany do końca – bez nadwyżki.</p>
           )}
         </div>
-        {decision && <Badge tone="accent">zamknięty</Badge>}
+        {decision && (
+          <div>
+            <Badge tone="accent">zamknięty</Badge>
+          </div>
+        )}
       </div>
     </Panel>
   )

@@ -54,12 +54,14 @@ paths:
   paragon) – dlatego `withBankAmount` przebudowuje tylko wspólne zakupy.
 - Nowe pole kwoty w groszach dopisz do `AMOUNT_FIELDS` (`shared/merge.ts`) – inaczej historia, konflikty i zmiany z
   drugiego komputera pokażą surowe grosze i zignorują ukrycie kwot.
-- Rekordy pochodne ze stałym id (`fixedId`, `derivedId`, `monthPlanId`, `gameMonthId`).
+- Rekordy pochodne ze stałym id (`fixedId`, `derivedId`, `monthPlanId`, `gameMonthId`, `answerId` – `dane.md`).
+  **Pułapka:** płatności opłaty z jednego dnia płacą terminy w kolejności id (`byPaymentDay`) – id płatności `paymentIds`
+  rosną z terminem i stoją przed losowymi z dziś; przy innej kwocie tej opłaty wpisanej dziś – id zwykłe.
 - Gra wyłączona (1.25.0, D113, T715, T729): okno i telefon nie oceniają ani nie zamrażają dni, nie piszą `game/*.json`
   ani `settings.game.start` (`store/game.ts` usunięty); pliki gry zostają w folderze – czytane, synchronizowane, w kopiach.
   `calc/game.ts` z testami zostaje (silnik); ekrany biorą z niego tylko `WEEKDAY_NAME`, `costOn`, `killzoneNote`.
   Z `settings.game` czytane są tylko `seriousEnvelopePct` (próg alertu koperty – silnik, powiadomienia, Ustawienia)
-  i `noSpend` (wieczorne „Dziś bez wydatków”). Strażnik: `tests/unit/b3-game-hidden-sources.test.ts`.
+  i `noSpend` (dni potwierdzone do 1.28.0 – zamykają wieczór; nic ich nie dopisuje). Strażnik: `tests/unit/b3-game-hidden-sources.test.ts`.
 - Kurs i symulator (1.15.7, T385–T387): osłony w kursie nigdy poniżej zera – czego brak, to `short`, pensja bez
   pieniędzy `partial`; „teraz” symulatora = stan silnika (`rangeNow` z `courseInputOf`), boje i spłaty reszty miesiąca
   tylko w `rangeRest` (dług po ratach resztki – `debtAt`, KRE-1); warstwa pełna teraz – data tego miesiąca. Resztka miesiąca płaci plan z energii miesiąca
@@ -108,7 +110,9 @@ paths:
   `dueWindow` (`calc/cargoStatus.ts` – stan, Radar, odprawa, straż ładowni, silnik, kreator); terminy budżetu od dnia
   startu; „Zapłacone (dziś)” (`payToday`) – płatność dziś policzona tą regułą; niezapłacony termin wcześniejszego
   miesiąca zostaje (`CargoStatus.carried`) do zapłaty – konsument mapujący stan po kontenerze filtruje `!carried`.
-  Zaległe po kontenerze (T540: odprawa jedną linią, meldunek „Zaległe opłaty”; T548: wiersz listy Radaru –
+  Zaległe po kontenerze (T540: jeden wiersz „Do zrobienia”, z pytaniem „anulowana?”; „Zapłacone dziś” wszystkich terminów
+  i połączenie wydatku o innej nazwie – `feesToPay`, sprawdza tą samą regułą – połączenie razem z dniem płatności, który
+  zmienią same połączone (`closedOnceLinked`); T548: wiersz listy Radaru –
   `radar/rows.ts`, kalendarz bez zmian; „osłony po” – bieżąca suma według linii osłon, T551) – `lateFees` / `lateFeeText` / `lateFeeSpan` nad tym stanem, nigdy własna
   reguła; powiadomienia dalej raz na termin.
   Terminy naprzód na dniu z historii (`cargoDays` → `payDays`, `nextDueOf`), nigdy wprost z `dueDay`; `dueAt` – dzień
@@ -166,17 +170,19 @@ paths:
 
 ## Mapa `calc/`
 `fleet.ts` (warstwy, dokowanie, pensja, koperty, przydział, odkładki, zasięg, klasa), `plan.ts` / `start.ts` (plan
-miesiąca, debriefing, łupy, kreator), `briefing.ts` (odprawa, Daily Bias), `dock.ts` (dostawy z ICTTJ), `goals.ts`
+miesiąca, debriefing, łupy, kreator), `lootAgain.ts` (nadwyżka „jak ostatnio” – udziały ostatniej decyzji), `cover.ts`
+(skąd pokryć kopertę), `briefing.ts` (alarmy i przypomnienia, Daily Bias), `dock.ts` (dostawy z ICTTJ), `goals.ts`
 (cele, ETA, tempo), `loans.ts` (pożyczki), `payoff.ts` (plan spłaty pożyczek), `household.ts` (rozliczenia
 z domownikami), `repayments.ts` (zwroty przypisane do zakupów), `share.ts` (wspólne finansowanie), `income.ts`
 (przychody), `history.ts` (zakres historii do średnich), `balances.ts` (salda otwarcia, potwierdzenia), `operations.ts`
 (części operacji, koszt, przelewy dwustronne),
 `transfers.ts`, `kinds.ts`, `radar.ts` (radar 90 dni), `scheduled.ts` (boje), `ahead.ts` (salda kont naprzód),
 `course.ts` (kurs i manewry), `forecast.ts` (prognoza wieloletnia), `cushion.ts` (osłony + kadłub i zasięg na koniec
-miesięcy), `yearPlan.ts` (plan roczny), `cargoStatus.ts` / `cargoWatch.ts` (opłaty, ceny, ciche kontenery), `anomalies.ts`, `returns.ts` (zwroty
+miesięcy), `yearPlan.ts` (plan roczny), `cargoStatus.ts` / `cargoWatch.ts` (opłaty, ceny, ciche kontenery), `anomalies.ts` (na listę spraw – `signalsOf`), `returns.ts` (zwroty
 w drodze), `tags.ts` (tagi i wyprawy), `drill.ts`, `fuel.ts` (bilans paliwa), `netWorth.ts`, `inflation.ts`, `why.ts`
-(„skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje – w oknie wyłączone, T729), `intel.ts` (analizy ICT), `inbox.ts` (meldunki), `quick.ts`
-(szablony szybkiego wpisu), `effect.ts` (skutek zmiany zbiorczej), `sankey.ts` (Sankey miesiąca – tylko liczby
+(„skąd ta liczba?”), `game.ts` (oceny dni, stopnie, misje – w oknie wyłączone, T729), `intel.ts` (analizy ICT), `inbox.ts` (sprawy z danych),
+`matters.ts` (z obu jedna lista „Do zrobienia”), `quick.ts`
+(kafle szybkiego wpisu, reszta podziału), `shops.ts` (sklep: zwykła kwota, ostatnie konto i kategoria wpisu – D167), `effect.ts` (skutek zmiany zbiorczej), `sankey.ts` (Sankey miesiąca – tylko liczby
 debriefingu, Bilansu paliwa i części operacji, każdy węzeł zbilansowany – T490; nowy przepływ z liczby, którą już mają).
 
 Szczegóły funkcji i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (Grep po nazwie funkcji), `docs/decyzje.md` (D) i

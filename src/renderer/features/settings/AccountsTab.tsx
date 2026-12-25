@@ -5,12 +5,11 @@ import { newId } from '@shared/ids'
 import { ACCOUNT_KINDS, readCsvMapping, type Account, type AccountKind, type Balance } from '@shared/schema'
 import { updateSettings, useData } from '../../store/data'
 import { useFleet } from '../../store/fleet'
-import { useDraft } from '../../store/drafts'
 import { AmountField, DateField, plnText } from '../../components/fields'
 import { IconPlus } from '../../components/icons'
 import { CompactContext, NameInput, Panel, Toggle, cx } from '../../components/ui'
 import { setOpening } from '../balances/actions'
-import { ConfirmTodayAsk, useConfirmToday } from '../balances/ConfirmToday'
+import { BalanceCheck } from '../balances/BalanceCheck'
 import { toast } from '../../store/ui'
 import { plDate } from '../../lib/format'
 import { useTapOnce } from '../../lib/useTapGuard'
@@ -101,11 +100,7 @@ function ImportFormatSelect({ account: a }: { account: Account }) {
 }
 
 function AccountRow({ account: a, opening, confirmed, balance, taken }: { account: Account; opening: Balance | null; confirmed: Balance | null; balance: number; taken: Set<string> }) {
-  // The balance typed from the bank (AP-8, SA.4): a draft – another screen and back, it is still there until confirmed.
-  const [bank, setBank, clearBank] = useDraft<number | null>(`account-bank:${a.id}`, () => null)
   const today = warsawNow().date
-  // A difference asks whether today's operations are written first (B83).
-  const check = useConfirmToday(a.id, a.name, clearBank)
   const compact = useContext(CompactContext)
   const tap = useTapOnce()
   return (
@@ -131,12 +126,15 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
         </select>
         <ImportFormatSelect account={a} />
         <span className={compact ? 'hidden' : 'flex-1'} />
-        <span className={cx('text-[12px] text-muted', compact && 'basis-full')}>
-          saldo teraz{' '}
-          <span className={cx('num text-[13px]', balance < 0 ? 'text-down' : 'text-fg-strong')} data-testid="account-balance">
-            {plnText(balance)} zł
+        {/* With an opening balance the row compared with the bank says it. */}
+        {!opening && (
+          <span className={cx('text-[12px] text-muted', compact && 'basis-full')}>
+            saldo teraz{' '}
+            <span className={cx('num text-[13px]', balance < 0 ? 'text-down' : 'text-fg-strong')} data-testid="account-balance">
+              {plnText(balance)} zł
+            </span>
           </span>
-        </span>
+        )}
         <Toggle checked={a.archived} onChange={(archived) => tap(`account-archive:${a.id}`, () => patchAccount(a.id, { archived }))} label={<span className="text-[12px] text-muted">archiwum</span>} />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
@@ -165,39 +163,12 @@ function AccountRow({ account: a, opening, confirmed, balance, taken }: { accoun
         <span className={cx('text-dim', compact && 'basis-full')}>– operacje od tego dnia są doliczane</span>
         {opening && <HistoryButton kind="balances" id={opening.id} current={opening} variant="link" />}
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-        <span>Saldo w banku teraz</span>
-        <AmountField
-          className="w-[120px]"
-          value={bank}
-          allowNegative
-          allowEmpty
-          placeholder="z banku"
-          onChange={(v) => {
-            setBank(v)
-            // The question was about the balance typed before.
-            check.later()
-          }}
-          aria-label="Saldo w banku"
-          data-testid="account-confirm-amount"
-        />
-        <button
-          type="button"
-          className="btn"
-          disabled={bank == null}
-          onClick={() => bank != null && tap(`account-confirm:${a.id}`, () => check.confirm(bank))}
-          data-testid="account-confirm"
-          title={opening ? 'Porównaj z operacjami: różnica = korekta do wyjaśnienia' : 'Brak salda otwarcia: zostanie wyliczone z tego salda i operacji'}
-        >
-          {opening ? 'Potwierdź saldo' : 'Ustaw z salda w banku'}
-        </button>
-        {confirmed && (
-          <span className="text-dim">
-            ostatnio potwierdzone {plDate(confirmed.date)} ({plnText(confirmed.amount)} zł)
-          </span>
-        )}
-        <ConfirmTodayAsk c={check} />
-      </div>
+      <BalanceCheck accountId={a.id} testId="account-bank" bare />
+      {confirmed && (
+        <span className="text-[12px] text-dim">
+          ostatnio potwierdzone {plDate(confirmed.date)} ({plnText(confirmed.amount)} zł)
+        </span>
+      )}
     </div>
   )
 }

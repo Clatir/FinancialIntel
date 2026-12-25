@@ -6,14 +6,14 @@
  * installer – then starts the new version. Each step has its own deadline; on failure the logs of the
  * app and of the swap helper are printed into the CI log.
  */
-import { createReadStream, existsSync, mkdtempSync, promises as fs, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, mkdtempSync, promises as fs, readFileSync, realpathSync, statSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from '@playwright/test'
-import { APP_EXE, PORTABLE, PRODUCT, SETUP, appProcessPaths, dump, powershell, readText, runEntry, sha256, shots, sleep, stopApp } from './util'
+import { APP_EXE, PORTABLE, PRODUCT, SETUP, appProcessPaths, dump, powershell, readText, runEntry, sha256, shots, shownWindows, sleep, stopApp } from './util'
 
 const FROM = resolve(process.env.FI_UPDATE_FROM ?? 'release')
 const TO = resolve(process.env.FI_UPDATE_TO ?? 'release-next')
@@ -341,5 +341,105 @@ test('zainstalowana: Uruchamiaj z systemem – przełącznik pokazuje prawdziwy 
     // Closing quits through the usual flush; a close that hangs is ended by force.
     await Promise.race([app.close().catch(() => undefined), sleep(40_000)])
     await stopApp()
+  }
+})
+
+/**
+ * A start with Windows (T1027): what a finished download of the evening before leaves in config.json, then the app started
+ * as the Run entry starts it. The checks for newer versions are off – this version came from the disk, not from the server.
+ */
+async function downloadedBefore(userData: string, file: string, from: string, mode: 'portable' | 'installer'): Promise<void> {
+  await fs.mkdir(dirname(file), { recursive: true })
+  await fs.copyFile(from, file)
+  const updates = { prefs: { autoCheck: false, autoDownload: true }, lastRunVersion: CURRENT, pending: { version: NEXT, notes: '', file, sha256: await sha256(file), mode } }
+  await fs.mkdir(userData, { recursive: true })
+  await fs.writeFile(join(userData, 'config.json'), JSON.stringify({ updates }))
+}
+
+/** The new version came back by itself to the tray: its first start, no window shown, the try noted and the mark used up. */
+async function backInTray(userData: string): Promise<void> {
+  const mainLog = join(userData, 'logs', 'main.log')
+  await expect.poll(() => readText(mainLog), { timeout: 240_000, intervals: [1000] }).toContain(`updated ${CURRENT} -> ${NEXT}`)
+  await expect
+    .poll(async () => (await readText(mainLog)).split(`updated ${CURRENT} -> ${NEXT}`)[1] ?? '', { timeout: 60_000, intervals: [1000] })
+    .toContain('start w zasobniku (uruchomienie z systemem)')
+  expect(appProcessPaths().length).toBeGreaterThan(0)
+  for (let i = 0; i < 5; i++) {
+    expect(shownWindows()).toBe(0)
+    await sleep(1000)
+  }
+  const { updates } = JSON.parse(await readText(join(userData, 'config.json'))) as { updates: { quietTried: string; quietReturn: boolean; pending: unknown } }
+  expect(updates).toMatchObject({ quietTried: NEXT, quietReturn: false, pending: null })
+}
+
+test('portable, start z Windows: gotowa wersja podmienia plik od razu, bez okien, i wraca schowana przy zegarze', async () => {
+  test.setTimeout(10 * 60_000)
+  // The long path (the runner's TEMP is an 8.3 one): the waiting file must be the one of the exe as the launcher names it.
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'fi-quiet-')))
+  const dir = join(root, 'Moje programy')
+  await fs.mkdir(dir, { recursive: true })
+  const exe = join(dir, PORTABLE)
+  await fs.copyFile(join(FROM, PORTABLE), exe)
+  const userData = join(root, 'userData')
+  const helperLog = join(userData, 'logs', 'update.log')
+  await downloadedBefore(userData, `${exe}.update`, join(TO, PORTABLE), 'portable')
+  let step = 'start z --hidden i podmiana'
+  try {
+    spawn(exe, ['--hidden'], { env: appEnv(root), stdio: 'ignore' }).on('error', (e) => console.error('launcher', e))
+    await expect.poll(() => readText(join(userData, 'logs', 'main.log')), { timeout: 120_000, intervals: [500] }).toContain(`installing update ${NEXT} at the start with Windows (portable, quiet)`)
+    await expect.poll(() => sha256(exe).catch(() => ''), { timeout: 180_000, intervals: [1000] }).toBe(await sha256(join(TO, PORTABLE)))
+    step = 'powrót do zasobnika'
+    await backInTray(userData)
+    await expect.poll(() => readText(helperLog), { timeout: 30_000, intervals: [500] }).toContain('restarted')
+    expect(await readText(helperLog)).toContain('quiet')
+    expect(await readText(helperLog)).not.toContain('new window')
+    expect(existsSync(`${exe}.update`)).toBe(false)
+    await dump('portable, start z Windows: OK', userData, [dir])
+  } catch (e) {
+    await dump(`portable, start z Windows: ${step}`, userData, [dir])
+    throw e
+  } finally {
+    await stopApp()
+  }
+})
+
+test('zainstalowana, start z Windows: instalator bez okien, nowa wersja wraca schowana przy zegarze', async () => {
+  // The installer starts the new version through the shell, without this test's variables: only the app's own profile
+  // tells it to come back hidden – so on CI only, like the start with the system above.
+  test.skip(!process.env.CI, 'CI only: uses the app’s own profile of this Windows user')
+  test.setTimeout(12 * 60_000)
+  const root = mkdtempSync(join(tmpdir(), 'fi-quiet-inst-'))
+  const userData = join(process.env.APPDATA ?? root, PRODUCT)
+  const updateLog = join(userData, 'logs', 'update.log')
+  let step = 'instalacja bieżącej wersji (Setup /S)'
+  try {
+    expect(spawnSync(join(FROM, SETUP), ['/S'], { stdio: 'ignore', timeout: 600_000 }).status).toBe(0)
+    await expect.poll(() => installed()?.version, { timeout: 120_000, intervals: [1000] }).toBe(CURRENT)
+    const { dir } = installed()!
+    const exe = join(dir, APP_EXE)
+    await fs.rm(join(userData, 'logs'), { recursive: true, force: true })
+    await downloadedBefore(userData, join(userData, 'updates', SETUP), join(TO, SETUP), 'installer')
+
+    step = 'start z --hidden i instalator'
+    const env = appEnv(root)
+    delete env.FI_USER_DATA
+    spawn(exe, ['--hidden'], { env, stdio: 'ignore' }).on('error', (e) => console.error('app', e))
+    await expect.poll(() => readText(join(userData, 'logs', 'main.log')), { timeout: 120_000, intervals: [500] }).toContain(`installing update ${NEXT} at the start with Windows (installer, quiet)`)
+    await expect.poll(() => installed()?.version, { timeout: 300_000, intervals: [2000] }).toBe(NEXT)
+    await expect.poll(() => asarVersion(join(dir, 'resources', 'app.asar')).catch(() => ''), { timeout: 120_000, intervals: [2000] }).toBe(NEXT)
+
+    step = 'powrót do zasobnika'
+    await backInTray(userData)
+    // The safety net saw the app run again and started nothing itself.
+    await expect.poll(() => readText(updateLog), { timeout: 60_000, intervals: [1000] }).toContain('the app runs again')
+    expect(await readText(updateLog)).not.toMatch(/started hidden|new window/)
+    await dump('zainstalowana, start z Windows: OK', userData, [dir, join(userData, 'updates')])
+  } catch (e) {
+    await dump(`zainstalowana, start z Windows: ${step}`, userData, [installed()?.dir ?? root, join(userData, 'updates')])
+    throw e
+  } finally {
+    await stopApp()
+    await fs.rm(join(userData, 'config.json'), { force: true })
+    await fs.rm(join(userData, 'updates'), { recursive: true, force: true })
   }
 })

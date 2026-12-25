@@ -59,8 +59,9 @@ Zostaje najwyżej 40 wersji jednego rekordu. Historia nie jest stanem – bież�
 
 Gdy dwa komputery zmienią ten sam plik, OneDrive zostawia obok kopię z dopiskiem w nazwie (np.
 `fi-KOMPUTER.json`, `2026-11-05_01K…-KOMPUTER.json`). Taka kopia **nie jest rekordem** – nazwa nie pasuje do układu
-wyżej. Aplikacja wykrywa ją i scala zmiany (pole po polu) albo pyta, co zostawić. Narzędzie czytające powinno brać tylko
-pliki o kanonicznej nazwie, inaczej policzy rekord dwa razy.
+wyżej. Aplikacja wykrywa ją i scala zmiany (pole po polu) albo pyta, co zostawić; kopię o tej samej treści (różne tylko
+`updatedAt` / `updatedBy`) sama odkłada do Kosza, z wersją w `.history/`. Narzędzie czytające powinno brać tylko pliki
+o kanonicznej nazwie, inaczej policzy rekord dwa razy.
 
 ## Pola rekordów
 
@@ -153,6 +154,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.budget.initial.goals` | mapa: ULID → grosze (liczba całkowita) | domyślnie pusty obiekt | Cele na starcie: identyfikator celu → kwota. |
 | `settings.budget.initial.tanks` | mapa: ULID → grosze (liczba całkowita) | opcjonalne | Zbiorniki opłat okresowych na starcie: identyfikator kontenera → kwota. |
 | `settings.budget.cashStart` | tekst z listy (nowsza wersja może dodać wartość) | opcjonalne | Salda kont na start: `wizard` – ustawione przez kreator startu (zapisywane razem z `start`), `set` – ustawione 0 zł z jednorazowej propozycji „saldo na start: 0 zł” (budżet uruchomiony bez sald otwarcia niektórych kont, np. Gotówki albo konta zarchiwizowanego), `kept` – propozycja odrzucona; brak – budżet uruchomiony wcześniej, bez odpowiedzi. Jedna odpowiedź dla wszystkich tych kont; każda wartość – propozycja się nie pokazuje. |
+| `settings.budget.monthApproved` | miesiąc RRRR-MM | opcjonalne | Ostatni miesiąc zatwierdzony w karcie „Nowy miesiąc” (`RRRR-MM`) – w tym miesiącu karta nie pokazuje się na żadnym urządzeniu; brak – żadnego jeszcze nie zatwierdzono. Samych pieniędzy to pole nie zmienia: podział nadwyżki jest w `months/`, podział wpływu w `dockings/`. |
 | `settings.import` | obiekt | domyślnie pusty obiekt | Import z banku. |
 | `settings.import.ownNames` | lista: tekst | domyślnie pusta lista | Moje nazwy, jak pisze je bank – przelewy do i od nich to przelewy własne. |
 | `settings.import.rules` | lista: obiekt | domyślnie pusta lista | Reguły importu: operacja tego kontrahenta staje się… |
@@ -189,9 +191,10 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.import.rules[].updatedAt` | chwila ISO 8601 (UTC) | wymagane | Kiedy regułę zmieniono. |
 | `settings.import.lastImport` | mapa: ULID → chwila ISO 8601 (UTC) | domyślnie pusty obiekt | Ostatni import konta: identyfikator konta → chwila. |
 | `settings.import.coveredTo` | mapa: ULID → data RRRR-MM-DD | domyślnie pusty obiekt | Ostatni dzień, który pokrywają zaimportowane pliki konta. |
+| `settings.import.remindDays` | liczba całkowita | domyślnie `7` | Po ilu dniach bez importu przypomnieć o nim (3, 7 albo 14 w Ustawieniach). |
 | `settings.import.log` | mapa: chwila ISO 8601 (UTC) → ULID | domyślnie pusty obiekt | Importy (ostatnie 100): chwila → konto. |
 | `settings.import.accountNumbers` | mapa: tekst → tekst | domyślnie pusty obiekt | Numer rachunku w banku z plików konta: identyfikator konta → numer (tekst). |
-| `settings.import.notDuplicates` | mapa: tekst → tekst | domyślnie pusty obiekt | Grupy operacji, o których powiedziano „to nie duplikaty”: klucz → chwila (tekst). |
+| `settings.import.notDuplicates` | mapa: tekst → tekst | domyślnie pusty obiekt | Grupy operacji, o których powiedziano „to nie duplikaty”: klucz → chwila (tekst); pod kluczami `feePayee:…` – pary stałej opłaty i odbiorcy z odpowiedzią „Nie”. |
 | `settings.import.aliases` | mapa: tekst → obiekt | domyślnie pusty obiekt | Nazwy połączone w jedną: klucz marki → obiekt z polami `to` (klucz, z którym jest jednym), `label`, `toLabel`, `at`. |
 | `settings.import.notSimilar` | mapa: tekst → tekst | domyślnie pusty obiekt | Pary nazw, o których powiedziano „to nie to samo”: klucz pary → chwila (tekst). |
 | `settings.household` | obiekt | domyślnie pusty obiekt | Domownicy i rozliczenia z nimi. |
@@ -219,7 +222,7 @@ Jeden plik w korzeniu folderu. Wszystkie ustawienia budżetu wspólne dla komput
 | `settings.game.seriousEnvelopePct` | liczba całkowita | domyślnie `20` | Koperta ponad limit o więcej niż tyle procent to poważne naruszenie. |
 | `settings.game.demoteSerious` | liczba całkowita | domyślnie `3` | Tyle poważnych naruszeń w miesiącu degraduje. |
 | `settings.game.missionDays` | liczba całkowita | domyślnie `3` | Wykonana misja liczy się za tyle dni zgodnych. |
-| `settings.game.noSpend` | mapa: data RRRR-MM-DD → chwila ISO 8601 (UTC) | domyślnie pusty obiekt | Dni potwierdzone w raporcie wieczornym jako bez wydatków: dzień → chwila. |
+| `settings.game.noSpend` | mapa: data RRRR-MM-DD → chwila ISO 8601 (UTC) | domyślnie pusty obiekt | Dni potwierdzone dawniej wieczorem jako bez wydatków: dzień → chwila (od 1.29.0 nic ich nie dopisuje; nadal zamykają swój wieczór). |
 | `settings.seeded` | lista: tekst | domyślnie pusta lista | Pozycje startowe dodane już do folderu (żeby usunięta nie wróciła). |
 | `settings.operationViews` | lista: obiekt | domyślnie pusta lista | Zapisane widoki Operacji. |
 | `settings.operationViews[].id` | tekst | wymagane | Identyfikator widoku. |
@@ -521,6 +524,11 @@ Jeden import pliku z banku – co utworzył, zmienił i usunął – żeby „Co
 | `after` | obiekt – zob. „Ustawienia importu przed i po” | domyślnie pusty obiekt | Ustawienia konta po imporcie. |
 | `ownName` | tekst | domyślnie `null`, może być `null` | Moja nazwa (`#Klient`), którą dodał do `settings.import.ownNames`. |
 | `confirmations` | lista: ULID | domyślnie pusta lista | Potwierdzenia salda z pliku. |
+| `feePayees` | lista: obiekt | domyślnie pusta lista | Stałe opłaty, którym import wpisał odbiorcę („To stała opłata …?” – „Tak”); „Cofnij import” go zdejmuje. |
+| `feePayees[].id` | ULID | wymagane | Identyfikator stałej opłaty. |
+| `feePayees[].before` | tekst | wymagane | Odbiorca przed importem (pusty). |
+| `feePayees[].after` | tekst | wymagane | Odbiorca wpisany przez import. |
+| `feeRefusals` | lista: tekst | domyślnie pusta lista | Pary opłaty i odbiorcy z odpowiedzią „Nie” – ich klucze w `settings.import.notDuplicates`. |
 | `undoneAt` | chwila ISO 8601 (UTC) | domyślnie `null`, może być `null` | Kiedy cofnięty; `null` – obowiązuje. |
 | `createdHashes` | mapa: tekst → tekst | domyślnie pusty obiekt | Odcisk treści każdej utworzonej operacji – inna treść teraz to zmiana użytkownika. |
 

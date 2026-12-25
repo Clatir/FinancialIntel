@@ -1,6 +1,6 @@
 // adapted from ICTTJ src/preload/index.ts @ 84a8339
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BankFile, ChangeSet, DetachEvent, DetachPayload, FiApi, FlushResult, OpenProgress, QuickData, QuickResult } from '@shared/api'
+import type { BankFile, ChangeSet, DetachEvent, DetachPayload, FiApi, FlushResult, OpenProgress, QuickAction, QuickData, QuickResult } from '@shared/api'
 import type { MachinePrefs } from '@shared/machine'
 import type { IctjSnapshot } from '@shared/ictj'
 import type { UpdateState } from '@shared/update'
@@ -31,6 +31,7 @@ const api: FiApi = {
   historyList: (kind, id) => invoke('historyList', kind, id),
   historyRead: (kind, id, file) => invoke('historyRead', kind, id, file),
   historyDeleted: (collection) => invoke('historyDeleted', collection),
+  historyRecentDeleted: (limit) => invoke('historyRecentDeleted', limit),
   historyRestore: (kind, id, file) => invoke('historyRestore', kind, id, file),
   historyKeep: (kind, record, reason) => invoke('historyKeep', kind, record, reason),
   saveSettings: (fi) => invoke('saveSettings', fi),
@@ -39,6 +40,7 @@ const api: FiApi = {
   resolveConflicts: (items) => invoke('resolveConflicts', items),
   mergeConflict: (id, merged, seen) => invoke('mergeConflict', id, merged, seen),
   discardConflictCopy: (id, seen) => invoke('discardConflictCopy', id, seen),
+  discardSameCopies: () => invoke('discardSameCopies'),
   trashProblemFile: (rel) => invoke('trashProblemFile', rel),
   showInFolder: (rel) => invoke('showInFolder', rel),
   ghostFolders: () => invoke('ghostFolders'),
@@ -51,9 +53,10 @@ const api: FiApi = {
   rescan: () => invoke('rescan'),
   unlockReadOnlyFiles: () => invoke('unlockReadOnlyFiles'),
   exportZip: () => invoke('exportZip'),
-  saveTextFile: (name, content, filter) => invoke('saveTextFile', name, content, filter),
-  saveXlsx: (name, sheets) => invoke('saveXlsx', name, sheets),
-  savePdf: (name, html) => invoke('savePdf', name, html),
+  saveTextFile: (name, content, filter, as) => invoke('saveTextFile', name, content, filter, as),
+  saveXlsx: (name, sheets, as) => invoke('saveXlsx', name, sheets, as),
+  savePdf: (name, html, as) => invoke('savePdf', name, html, as),
+  openSaved: (path) => invoke('openSaved', path),
   listBackups: () => invoke('listBackups'),
   backupNow: () => invoke('backupNow'),
   importBackup: () => invoke('importBackup'),
@@ -116,6 +119,7 @@ const api: FiApi = {
   quickData: (data) => invoke('quickData', data),
   onQuickAdd: (cb) => listen<[unknown]>('quickAdd', cb),
   quickResult: (result) => invoke('quickResult', result),
+  onQuickAct: (cb) => listen<[QuickAction]>('quickAct', cb),
   onQuickData: (cb) => listen<[QuickData | null]>('quickData', cb),
   onQuickUpdate: (cb) => listen<[QuickData | null]>('quickUpdate', cb),
   onQuickVisible: (cb) => listen<[boolean]>('quickVisible', cb),
@@ -123,6 +127,8 @@ const api: FiApi = {
   quickAdd: (draft) => invoke('quickAdd', draft),
   quickRefresh: () => invoke('quickRefresh'),
   onQuickResult: (cb) => listen<[QuickResult]>('quickResult', cb),
+  quickAct: (action) => invoke('quickAct', action),
+  quickFit: (height) => invoke('quickFit', height),
   quickClose: () => invoke('quickClose'),
   setTrayStatus: (text) => invoke('setTrayStatus', text),
   notify: (n) => invoke('notify', n),

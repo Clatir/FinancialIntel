@@ -13,11 +13,16 @@
  *
  * With a restart, a small status window (from the helper) covers the time until the new version's window appears
  * and says so when it does not; every step goes to logs/update.log.
+ *
+ * Quiet (T1027 – a start with Windows): the same swap / installer with no window at all; the new version comes back
+ * hidden in the tray – the portable one started with `--hidden`, the installed one by the installer (`--updated`) and the
+ * mark in config.json (`quietReturn`).
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { HIDDEN_ARG } from '../loginItem'
 
 /**
  * Single-quoted PowerShell literal (no expansion; a quote is escaped by doubling it). PowerShell reads the typographic
@@ -45,6 +50,8 @@ export interface PortableSwapParams {
   version?: string
   /** Process name of the app ("Financial Intel"): its new window ends the status window. */
   appProcess?: string
+  /** With a restart: no status window, and the new version starts hidden in the tray. */
+  quiet?: boolean
 }
 
 /** How long a restart may take before the status window says so (unpacking + antivirus scan of ~100 MB). */
@@ -136,11 +143,11 @@ if ($shown) {
 
 export function portableSwapScript(p: PortableSwapParams): string {
   const pids = p.waitPids.filter((n) => Number.isInteger(n) && n > 0).join(', ')
-  const title = p.restart ? `Aktualizacja${p.version ? ` do wersji ${p.version}` : ''}… aplikacja zaraz uruchomi się ponownie.` : null
+  const title = p.restart && !p.quiet ? `Aktualizacja${p.version ? ` do wersji ${p.version}` : ''}… aplikacja zaraz uruchomi się ponownie.` : null
   return `${helperPreamble(p.logFile, title)}$target = ${psLiteral(p.target)}
 $staged = ${psLiteral(p.staged)}
 $backup = $target + '.old'
-Log ('start' + ${p.version ? psLiteral(` (version ${p.version}, restart=${p.restart})`) : psLiteral(` (restart=${p.restart})`)})
+Log ('start' + ${p.version ? psLiteral(` (version ${p.version}, restart=${p.restart}${p.quiet ? ', quiet' : ''})`) : psLiteral(` (restart=${p.restart})`)})
 foreach ($id in @(${pids})) {
   $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
   if ($proc) {
@@ -178,10 +185,10 @@ ${
   p.restart
     ? `if (Test-Path -LiteralPath $target) {
   try {
-    $child = Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) -PassThru -ErrorAction Stop
+    $child = Start-Process -FilePath $target${p.quiet ? ` -ArgumentList ${psLiteral(HIDDEN_ARG)}` : ''} -WorkingDirectory (Split-Path -Parent $target) -PassThru -ErrorAction Stop
     Log ('restarted (pid ' + $child.Id + ')')
     Status 'Uruchamiam nową wersję…'
-${p.appProcess ? waitForWindow(p.appProcess, WINDOW_TIMEOUT_S).replace(/^/gm, '    ') : ''}
+${p.appProcess && !p.quiet ? waitForWindow(p.appProcess, WINDOW_TIMEOUT_S).replace(/^/gm, '    ') : ''}
   } catch {
     Log ('restart failed: ' + $_.Exception.Message)
     Status 'Nie udało się uruchomić aplikacji – uruchom ją ręcznie.'
@@ -204,6 +211,47 @@ export interface RestartWatchParams {
 export function restartWatchScript(p: RestartWatchParams): string {
   return `${helperPreamble(p.logFile, `Instaluję wersję ${p.version}… aplikacja zaraz uruchomi się ponownie.`)}Log ${psLiteral(`installer started (version ${p.version}), waiting for the new window`)}
 ${waitForWindow(p.appProcess, WINDOW_TIMEOUT_S + 120)}Close-Status
+`
+}
+
+export interface QuietWatchParams extends RestartWatchParams {
+  /** The installed exe, started hidden when the installer did not start it. */
+  exe: string
+  installerPid: number
+}
+
+/**
+ * Installer mode, quiet: a safety net with no window. The installer starts the new version itself (--force-run); when it
+ * ended without that (stopped by an antivirus, refused), the app – whichever version is there – comes back to the tray.
+ */
+export function quietWatchScript(p: QuietWatchParams): string {
+  return `${helperPreamble(p.logFile, null)}$exe = ${psLiteral(p.exe)}
+$appName = ${psLiteral(p.appProcess)}
+Log ${psLiteral(`installer started (version ${p.version}, quiet), waiting for it to end`)}
+$proc = Get-Process -Id ${p.installerPid} -ErrorAction SilentlyContinue
+if ($proc) {
+  $until = (Get-Date).AddSeconds(600)
+  while (-not $proc.HasExited -and (Get-Date) -lt $until) { Pump 500 }
+}
+Log ('installer ended at ' + (Seconds) + ' s')
+$running = $false
+$deadline = (Get-Date).AddSeconds(60)
+while (-not $running -and (Get-Date) -lt $deadline) {
+  foreach ($q in @(Get-Process -Name $appName -ErrorAction SilentlyContinue)) {
+    try { if ($q.StartTime -gt $started) { $running = $true } } catch { }
+  }
+  if (-not $running) { Pump 500 }
+}
+if ($running) {
+  Log ('the app runs again at ' + (Seconds) + ' s')
+} elseif (Test-Path -LiteralPath $exe) {
+  try {
+    $child = Start-Process -FilePath $exe -ArgumentList ${psLiteral(HIDDEN_ARG)} -WorkingDirectory (Split-Path -Parent $exe) -PassThru -ErrorAction Stop
+    Log ('the installer did not start the app - started hidden (pid ' + $child.Id + ')')
+  } catch { Log ('restart failed: ' + $_.Exception.Message) }
+} else {
+  Log 'the installer did not start the app and its exe is missing'
+}
 `
 }
 
@@ -266,5 +314,36 @@ export function startSilentInstaller(setupPath: string, restart: boolean, watch?
     } catch {
       // Only the status window is missing; the installer runs and starts the new version.
     }
+  }
+}
+
+/** Whether files can be written there – an installation for all users (Program Files) needs the administrator's consent. */
+export function folderWritable(dir: string): boolean {
+  const probe = join(dir, `.fi-${process.pid}-${Date.now()}.tmp`)
+  try {
+    writeFileSync(probe, '')
+    rmSync(probe, { force: true })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The silent installer of a start with Windows (T1027): no status window, the new version started by the installer.
+ * Resolves once the installer runs (the app may quit), rejects when it did not start (the app goes on). The watcher that
+ * would bring the app back is only a safety net: without it the installer still does its work.
+ */
+export async function startQuietInstaller(setupPath: string, exe: string, watch: RestartWatchParams): Promise<void> {
+  const child = spawn(setupPath, installerArgs(true), { cwd: dirname(setupPath), detached: true, stdio: 'ignore' })
+  await new Promise<void>((resolve, reject) => {
+    child.once('spawn', resolve)
+    child.once('error', reject)
+  })
+  child.unref()
+  try {
+    if (child.pid) startHelper(quietWatchScript({ ...watch, exe, installerPid: child.pid }))
+  } catch {
+    // Only the safety net is missing.
   }
 }

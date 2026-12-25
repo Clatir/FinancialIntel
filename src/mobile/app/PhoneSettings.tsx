@@ -1,8 +1,9 @@
 /**
  * The phone's own settings (T307): the account and the folder, the sync (what waits, when it last went, a run now), the
  * ICT Trade Journal's folder on OneDrive (1.24.0, IP15 – found by the phone, read only; another chosen here), this phone's
- * name for the computers, the hidden amounts and the notifications planned ahead (IP0.4). The sign-in expired: the banner
- * „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a second button here.
+ * name for the computers, the hidden amounts and the notifications planned ahead (IP0.4), what is set once outside the app
+ * (`PhoneGuides`, 1.29.0). The sign-in expired: the banner „Zaloguj ponownie” of the window (`ReloginBanner`, T576) – never a
+ * second button here.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData } from '@renderer/store/data'
@@ -10,12 +11,14 @@ import { useIctj } from '@renderer/store/ictj'
 import { setMachinePrefs, useMachine } from '@renderer/store/machine'
 import { toast } from '@renderer/store/ui'
 import { Panel, Segmented, cx } from '@renderer/components/ui'
+import { ImportRemindDays } from '@renderer/features/settings/ImportRemind'
 import { countLabel } from '@renderer/lib/format'
 import type { NotifyPrefs } from '@shared/machine'
 import { changeFolder, phoneIctj, phoneVersion, syncNow, syncNowText, usePhone } from '../phone'
 import { usePhoneIctj } from '../ictj/phoneIctj'
 import { phoneHost } from '../hostRef'
 import { SignOutButton } from './SignOut'
+import { EntryGuide, SignatureGuide } from './PhoneGuides'
 import { setTextSize, TEXT_SIZES, textSizeOf, useTextSize } from '../textSize'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -321,10 +324,19 @@ export function PhoneSettings({ focus = null }: { focus?: string | null } = {}) 
         <Row label="Przekroczenia i koniec przydziału na dziś">
           <Toggle on={prefs.notify.overrun} onChange={(v) => notify({ overrun: v, low: v })} label="Przekroczenia i koniec przydziału na dziś" testId="phone-notify-overrun" />
         </Row>
+        <Row label="Podsumowanie tygodnia (w niedzielę od 18:00: wydatki tygodnia i salda do sprawdzenia)">
+          <Toggle on={prefs.notify.week} onChange={(v) => notify({ week: v })} label="Podsumowanie tygodnia" testId="phone-notify-week" />
+        </Row>
+        {/* The budget's, not this phone's (D167, P4): the reminder's days and the line in „Do zrobienia”. */}
+        <Row label="Przypomnij o imporcie z mBanku po tylu dniach (wspólne dla budżetu)">
+          <ImportRemindDays className="[&>button]:min-h-[44px] [&>button]:min-w-[44px]" testId="phone-import-days" />
+        </Row>
         <p className="pt-2 text-[12px] leading-snug text-muted">
           iPhone nie uruchamia aplikacji w tle: powiadomienia na najbliższy tydzień są planowane przy każdym otwarciu (dni z Nadchodzących o 9:00), reszta przychodzi, gdy aplikacja jest otwarta. W ciszy nocnej nic.
         </p>
       </Panel>
+      <EntryGuide />
+      <SignatureGuide />
       <div className="px-3 py-4 text-[12px] text-muted" data-testid="phone-version">
         Financial Intel {phoneVersion()} na telefonie · nowe wersje instaluje AltStore
       </div>

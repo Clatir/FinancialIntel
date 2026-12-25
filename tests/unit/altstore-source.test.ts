@@ -59,7 +59,7 @@ describe('źródło AltStore wydania', () => {
     expect(s.subtitle).toBe('Osobisty budżet – na telefonie')
     expect(s.apps[0]!.subtitle).toBe('Ten sam budżet co na komputerze (OneDrive)')
     expect(s.apps[0]!.localizedDescription).toBe(
-      'Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele, Nadchodzące i Powiadomienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.'
+      'Osobisty budżet: Pulpit, szybki wpis, Operacje, Plan miesiąca, Cele, Nadchodzące i Do zrobienia. Czyta i zapisuje ten sam folder danych na OneDrive co aplikacja na Windows.'
     )
     for (const t of [s.subtitle, s.apps[0]!.subtitle, s.apps[0]!.localizedDescription]) expect(t).not.toMatch(/okręt|kapitan|mostek|radar|meldun/iu)
   })

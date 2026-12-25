@@ -1,5 +1,5 @@
 // N5 (1.15.9), AP-19: the quick entry asks a member „pytaj” for the rest of their money (SW sp. 3), never asks „plan czy
-// impuls?” of a member's purchase (AF-22) nor names a member nobody chose (SW.12); „Pokaż zakupy” in Meldunki shows that
+// impuls?” of a member's purchase (AF-22) nor names a member nobody chose (SW.12); „Pokaż zakupy” in „Do zrobienia” shows that
 // member's purchases still to be paid back (AF-58); Alt+P of AP-20 marks nothing on a member's purchase.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -17,7 +18,8 @@ const TATA = '01KMEMTATA0000000000000002'
 
 test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „plan czy impuls?”, „Pokaż zakupy” jednej osoby', async () => {
   const { month } = warsawNow()
-  const start = `${addMonths(month, -1)}-01`
+  // Two months back: a debt is a matter from the 31st day on (P6).
+  const start = `${addMonths(month, -2)}-01`
   const person = (id: string, name: string, inflow: string) => ({ id, name, bankNames: [], inflow, archived: false, via: null, opening: { owed: 0, deposit: 0 } })
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-n5-household-')), 'FinancialIntel')
   seedFolder(dataDir, {
@@ -40,6 +42,7 @@ test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „pla
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('100')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-payer').selectOption({ label: 'Mama' })
@@ -55,30 +58,30 @@ test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „pla
     // The answer is remembered for her (D80 b).
     await expect.poll(async () => (await json(join(dir, 'fi.json'))).settings.household.members.find((m: { id: string }) => m.id === MAMA)?.inflow).toBe('advance')
 
-    // A purchase for a member of 250 zł (the log's threshold 200 zł): not mine – no „plan czy impuls?”; none chosen – no name.
+    // A purchase for a member of 250 zł (the log's threshold 200 zł): not mine – no „plan czy impuls?”.
     quick = await quickWindow(app, page)
-    await quick.getByRole('radio', { name: 'Za domownika' }).click()
+    await quick.getByRole('radio', { name: 'Za: Tata' }).click()
     await quick.getByTestId('quick-amount').fill('250')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
-    await quick.getByTestId('quick-financer').selectOption({ label: 'Tata' })
     await expect(quick.getByTestId('quick-preview-financed')).toContainText('Kupione dla: Tata (250,00 zł)')
     await expect(quick.getByTestId('quick-log')).toHaveCount(0)
-    await quick.getByTestId('quick-financer').selectOption({ value: '' })
-    await expect(quick.getByTestId('quick-preview-financed')).toHaveText('Za domownika: wybierz, kto finansuje zakup.')
     // My own purchase of the same amount is asked.
     await quick.getByRole('radio', { name: 'Wydatek' }).click()
     await expect(quick.getByTestId('quick-log')).toContainText('Plan czy impuls?')
     await quick.getByTestId('quick-close').click()
 
-    // Meldunki: „Tata: do oddania” – „Pokaż zakupy” shows his purchase only (not Mama's paid one).
+    // „Do zrobienia”: Tata's debt – „Pokaż zakupy” shows his purchase only (not Mama's paid one).
     await page.keyboard.press('Control+Shift+M')
     await expect(page.getByTestId('page-inbox')).toBeVisible()
     const refunds = page.locator('[data-testid="inbox-item"][data-kind="refunds"]')
     await expect(refunds).toHaveCount(1)
-    await expect(refunds).toContainText('Tata: do oddania 30,00 zł')
-    await refunds.getByTestId('inbox-open').click()
+    await expect(refunds).toContainText('Tata 30,00 zł')
+    await expect(refunds).toContainText('do oddania')
+    await refunds.getByTestId('inbox-more').click()
+    await page.getByRole('menuitem', { name: 'Pokaż zakupy' }).click()
     await expect(page.getByTestId('page-operations')).toBeVisible()
     await expect(page.getByTestId('operation-row')).toHaveCount(1)
     await expect(page.getByTestId('operation-row')).toContainText('Kiosk Taty')
@@ -86,12 +89,12 @@ test('AP-19: domownik „pytaj” wybiera resztę, zakup za domownika bez „pla
     // N5 integration (AP-19 × AP-20): Alt+P on a member's purchase above the threshold – the log asks of my own part only,
     // so nothing is marked when it is saved.
     quick = await quickWindow(app, page)
-    await quick.getByRole('radio', { name: 'Za domownika' }).click()
+    await quick.getByRole('radio', { name: 'Za: Tata' }).click()
     await quick.getByTestId('quick-amount').fill('250')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
-    await quick.getByTestId('quick-financer').selectOption({ label: 'Tata' })
     await quick.getByTestId('quick-counterparty').fill('Księgarnia Taty')
     await quick.keyboard.press('Alt+KeyP')
     await quick.getByTestId('quick-save').click()
@@ -126,6 +129,7 @@ test('AP-19 × D100: domownik „pytaj” spłaca całą wpłatą pożyczkę –
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('100')
     await quick.getByTestId('quick-amount').press('Tab')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-payer').selectOption({ label: 'Mama' })

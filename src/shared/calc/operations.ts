@@ -295,10 +295,18 @@ export function impulseAmount(parts: readonly Pick<Part, 'amount' | 'refundable'
   return Math.max(0, out)
 }
 
+/** A purchase from the threshold (D41) by my own unplanned part (`impulseAmount`, AP-19); 0 – none is (N32). */
+const fromThreshold = (own: number, orders: Pick<Orders, 'impulseThreshold'>): boolean => orders.impulseThreshold > 0 && own >= orders.impulseThreshold
+
+/** Its details offer „plan / impuls” (D41): from the threshold, whether the log asks about it or not. */
+export function offersImpulse(t: PartsSource & Pick<Transaction, 'kind'>, orders: Pick<Orders, 'impulseThreshold'>): boolean {
+  return t.kind === 'expense' && t.amount < 0 && fromThreshold(impulseAmount(partsOf(t)), orders)
+}
+
 /**
- * From the threshold the captain's log asks „plan czy impuls?” (D41) – of my own unplanned part of a purchase
- * (`impulseAmount`, AP-19); 0 = the log never asks (N32 – everywhere alike).
+ * The captain's log asks „plan czy impuls?” (D167 P3): from the threshold, of an unusual purchase only – `unusual`: at a
+ * shop not known yet or well above the usual there (`unusualIn`, `calc/shops.ts`) –, never of a goal's money.
  */
-export function asksImpulse(t: PartsSource & Pick<Transaction, 'kind'>, orders: Pick<Orders, 'impulseThreshold'>): boolean {
-  return orders.impulseThreshold > 0 && t.kind === 'expense' && t.amount < 0 && impulseAmount(partsOf(t)) >= orders.impulseThreshold
+export function asksImpulse<T extends PartsSource & Pick<Transaction, 'kind'>>(t: T, orders: Pick<Orders, 'impulseThreshold'>, unusual: (t: T) => boolean): boolean {
+  return t.kind === 'expense' && t.amount < 0 && fromThreshold(impulseAmount(partsOf(t).filter((p) => !p.goalId)), orders) && unusual(t)
 }

@@ -1,7 +1,10 @@
 import type { NotifyPrefs } from '@shared/machine'
 
-/** The switches of the notifications (UX-45): the `NotifyPrefs` keys that hold on / off (not the hours). */
-export type NotifyKey = Exclude<keyof NotifyPrefs, 'briefingTime' | 'eveningTime'>
+/**
+ * The switches of the notifications (UX-45): the `NotifyPrefs` keys that hold on / off – not the hours, nor the two of
+ * Sunday that „Podsumowanie tygodnia” replaced (kept in the file for an older version).
+ */
+export type NotifyKey = Exclude<keyof NotifyPrefs, 'briefingTime' | 'eveningTime' | 'balances' | 'watch'>
 
 export interface NotifyGroup {
   id: string
@@ -16,11 +19,11 @@ export const NOTIFY_GROUPS: readonly NotifyGroup[] = [
     label: 'Dzień i miesiąc',
     rows: [
       ['briefing', 'Poranne podsumowanie dnia – przed innymi powiadomieniami'],
-      ['evening', 'Wieczorne dopisanie wydatków'],
+      ['evening', 'Wieczorne dopisanie – tylko w dniu bez żadnego wydatku'],
       ['low', 'Na dziś poniżej 20% przydziału albo koperta powyżej 80%'],
       ['overrun', 'Przekroczenie przydziału albo koperty'],
       ['debriefing', 'Podsumowanie miesiąca – 1. dnia miesiąca'],
-      ['watch', 'Raport tygodnia – w niedzielę od 18:00'],
+      ['week', 'Podsumowanie tygodnia – w niedzielę od 18:00: wydatki tygodnia i salda do sprawdzenia'],
       ['yearReview', 'Przegląd roczny – w styczniu, za rok zamknięty']
     ]
   },
@@ -40,8 +43,7 @@ export const NOTIFY_GROUPS: readonly NotifyGroup[] = [
     id: 'data',
     label: 'Dane i rozliczenia',
     rows: [
-      ['importOverdue', 'Zaległy import z mBanku – po 3 dniach'],
-      ['balances', 'Potwierdzenie sald – w niedzielę'],
+      ['importOverdue', 'Zaległy import z mBanku – jedno przypomnienie'],
       ['house', 'Domownik nie oddał za zakupy – po 30 dniach od najstarszego'],
       ['returns', 'Zwrot pieniędzy, który nie dotarł w terminie'],
       ['ictj', 'Nowa wypłata w ICTTJ do podziału']

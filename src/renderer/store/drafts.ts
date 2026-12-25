@@ -40,6 +40,11 @@ export function useDraft<T>(key: string, blank: () => T): [T, SetDraft<T>, () =>
   return [stored ?? (shown.current as T), set, clear]
 }
 
+/** A form's draft set from outside it (Ctrl+K opens the operation's „kwota w walucie”, the list of matters – the form of the surplus). */
+export function setDraft(key: string, value: unknown): void {
+  useDrafts.setState({ [key]: value })
+}
+
 /** Drop a form's draft (its blank form shows next). */
 export function clearDraft(key: string): void {
   useDrafts.setState((s) => {
@@ -48,6 +53,17 @@ export function clearDraft(key: string): void {
     delete rest[key]
     return rest
   }, true)
+}
+
+/**
+ * Drops these drafts and gives the way back („Cofnij” of the action that used them up): each as it was, unless its form was
+ * typed in anew since.
+ */
+export function takeDrafts(keys: readonly string[]): () => void {
+  const now = useDrafts.getState()
+  const kept = Object.fromEntries(keys.filter((k) => k in now).map((k) => [k, now[k]]))
+  for (const k of keys) clearDraft(k)
+  return () => useDrafts.setState((s) => ({ ...kept, ...s }))
 }
 
 /** Another folder (its accounts, goals, months): the drafts of the previous one go. */

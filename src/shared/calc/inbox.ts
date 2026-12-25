@@ -1,9 +1,9 @@
 /**
- * „Meldunki do rozpatrzenia” (F6, D86): one inbox of what waits for the captain's decision – the deliveries from XTB to
- * dock, the top-ups of XTB against the firewall to confirm, the data folder's conflicts and files with errors, the expenses without a category, the possible duplicates, the
- * bank's operations come back after their deletion (AF-1), the refunds still owed, the balances unconfirmed for over 30 days, the loot undecided,
- * the fees overdue (UX-31). Pure; no notifications of its own –
- * the side menu counts the reports, the inbox lists them.
+ * What the data itself asks a decision about (F6, D86) – the deliveries from XTB to dock, the top-ups of XTB against the
+ * firewall to confirm, the data folder's conflicts and files with errors, the expenses without a category, the possible
+ * duplicates, the bank's operations come back after their deletion (AF-1), the refunds owed for over 30 days, the loot
+ * undecided, the fees overdue (UX-31). Pure; one half of the list of matters (`matters.ts` – the briefing's lines are the
+ * other), no notifications of its own.
  */
 import { formatPln, plDate, plural } from '../format'
 import { derivedId } from '../ids'
@@ -11,54 +11,33 @@ import { isUncategorized, uncategorizedAmount } from '../operationsView'
 import { SCHEMA_VERSION } from '../schema/common'
 import { dockingSchema, type Container, type Docking, type Transaction } from '../schema/records'
 import { daysBetween, warsawNow } from './dates'
-import { againstFirewall, deliveryItem, dm, lateFeeText, lateFees, type AccountConfirmation } from './briefing'
+import { againstFirewall, deadWords, debtWords, deliveryItem, dm, lateFeeDetail, lateFeeText, lateFees, lootWords, priceWords, returnWords, signalWords, type MatterWords } from './briefing'
 import type { CargoStatus } from './cargoStatus'
 import type { Delivery } from './dock'
 import type { Alarm } from './fleet'
 import { isOpeningItem, openText, type MemberBalance } from './household'
+import { HOUSE_DAYS } from './loans'
 import type { TransferIssue } from './transfers'
 import { deadText, priceText, type DeadContainer, type PriceChange } from './cargoWatch'
-import { anomalyText, type Anomaly } from './anomalies'
+import { anomalyText, type Signal } from './anomalies'
 import { lateReturnText, type AwaitedReturn } from './returns'
 
-export type InboxKind = 'dock' | 'firewall' | 'loot' | 'fees' | 'folder' | 'uncategorized' | 'duplicates' | 'returned' | 'transfers' | 'corrections' | 'anomalies' | 'repayments' | 'advances' | 'refunds' | 'returns' | 'cargo' | 'balances'
+export type InboxKind = 'dock' | 'firewall' | 'loot' | 'fees' | 'folder' | 'uncategorized' | 'duplicates' | 'returned' | 'transfers' | 'corrections' | 'anomalies' | 'repayments' | 'advances' | 'refunds' | 'returns' | 'cargo'
 
-/** The inbox's sections in their order: a deadline first, the data's health, then what can wait a day. */
-export const INBOX_KINDS: readonly InboxKind[] = ['dock', 'firewall', 'loot', 'fees', 'folder', 'uncategorized', 'duplicates', 'returned', 'transfers', 'corrections', 'anomalies', 'repayments', 'advances', 'refunds', 'returns', 'cargo', 'balances']
-
-export const INBOX_TITLE: Record<InboxKind, string> = {
-  dock: 'Podział wpływu',
-  firewall: 'Firewall',
-  loot: 'Nadwyżka miesiąca',
-  fees: 'Zaległe opłaty',
-  folder: 'Folder danych',
-  uncategorized: 'Bez kategorii',
-  duplicates: 'Możliwe duplikaty',
-  returned: 'Wróciły po usunięciu',
-  transfers: 'Przelewy między kontami',
-  corrections: 'Podwójne korekty',
-  anomalies: 'Nietypowe operacje',
-  repayments: 'Zwroty do przypisania',
-  advances: 'Zaliczki przy długu',
-  refunds: 'Do zwrotu',
-  returns: 'Zwroty w drodze',
-  cargo: 'Stałe koszty',
-  balances: 'Salda kont'
-}
-
-/** A report: one line of the inbox, one in the menu's counter. */
-export interface InboxItem {
+/** A report: one row of the list, one in its counter. */
+export interface InboxItem extends MatterWords {
   kind: InboxKind
-  /** Unique in the inbox. */
+  /** Unique in the list. */
   key: string
+  /** The whole sentence: the row's tooltip, the reports, the spoken briefing. */
   text: string
-  /** Its button. */
-  action: string
+  /** More lines under the row: the other operation of a possible duplicate, the signals told with this one. */
+  also?: string[]
   /**
-   * The delivery's key ('dock'), the member's id ('refunds', 'advances'), the account's id ('balances'), the operation's
-   * ('corrections', the member's money waiting to be assigned – 'repayments', one come back after its deletion –
-   * 'returned'), the container's ('fees', 'cargo'); a transfer's report – its key (`transferKey`, none for all the pairs
-   * together).
+   * The delivery's key ('dock'), the member's id ('refunds', 'advances'), the operation's ('firewall', 'returns',
+   * 'corrections', the member's money waiting to be assigned – 'repayments', one come back after its deletion –
+   * 'returned'), the container's ('fees', 'cargo'), the pair's key ('duplicates'), the signal's ('anomalies'), the ghost
+   * folder; a transfer's report – its key (`transferKey`, none for all the pairs together).
    */
   ref?: string
   /**
@@ -66,10 +45,29 @@ export interface InboxItem {
    * ones before it (Ładownia's `settleDue`); none – this month's due only, paid in the budget (T375: never settled so).
    */
   due?: string
+  /** A fee overdue the hold's watch asks about too („anulowana?”, F9): its answers are in this row, never a second one. */
+  quiet?: boolean
+  /** A fee's new price ('cargo'); none – a fee gone quiet. */
+  price?: number
+  /** 'duplicates': to look at on the Import screen before anything is merged (`DuplicatePair.check`). */
+  check?: boolean
 }
 
-/** A balance not confirmed for longer is a report (D86). */
-export const INBOX_BALANCE_DAYS = 30
+/** A possible duplicate for its row: the operation typed by hand first, then the others. */
+export interface DuplicatePair {
+  /** The group's key („Dwie różne” remembers it). */
+  key: string
+  operations: ReadonlyArray<{ name: string; amount: number; date: string; bank: boolean }>
+  /**
+   * The panel does not tick it either, for a reason one row cannot show: a pair only asked about (another name or amount,
+   * a fee's other due), another decision in a copy, one bank row on two accounts, a record of a newer version. The row
+   * leads to the panel and merges nothing.
+   */
+  check?: boolean
+}
+
+/** More possible duplicates than this are one row leading to the Import screen. */
+export const DUPLICATES_LISTED = 3
 
 /** A top-up of XTB against the firewall waits this long for its confirmation (DO sp. 12, T438) – an older one is history. */
 export const TOPUP_CONFIRM_DAYS = 30
@@ -163,11 +161,11 @@ export interface InboxInput {
   conflicts: number
   problems: number
   uncategorized: Uncategorized
+  /** How many possible duplicates there are – and, when they are few, each (`DUPLICATES_LISTED`). */
   duplicates: number
+  pairs?: readonly DuplicatePair[]
   members: readonly MemberBalance[]
   memberName: (id: string) => string
-  /** Each account's last confirmed balance, and its opening balance's day (an account without either keeps no balance). */
-  confirmations: ReadonlyArray<AccountConfirmation & { opened: string | null }>
   loot: { month: string | null; amount: number }
   /** A balance confirmed twice on two computers (B129 – `doubleCorrections`): the later correction of each pair. */
   corrections?: ReadonlyArray<{ later: Pick<Transaction, 'id' | 'date' | 'amount' | 'accountId'>; earlier: Pick<Transaction, 'date' | 'updatedBy'> }>
@@ -175,8 +173,8 @@ export interface InboxInput {
   money?: (grosze: number) => string
   /** Transfers of before 1.7.0 (F10, `calc/transfers.ts`) with the key each is said „zostaw tak” under. */
   transfers?: ReadonlyArray<{ issue: TransferIssue; key: string }>
-  /** The radar of anomalies (F31): unusual expenses, a possible double charge – until said „w porządku”. */
-  anomalies?: readonly Anomaly[]
+  /** The unusual expenses, a possible double charge (F31, P6 – `signalsOf`): until said „w porządku”. */
+  signals?: readonly Signal[]
   /** The purchases awaiting a return (F34): a late one is a report. */
   returns?: readonly AwaitedReturn[]
   /** The bank's operations come back after their deletion (AF-1): each one a report – „Usuń” or „zostaw”. */
@@ -218,7 +216,7 @@ export function inboxItems(o: InboxInput): InboxItem[] {
     for (const d of o.deliveries) {
       if (d.state !== 'pending') continue
       const line = deliveryItem(d, o.today, zl, againstFirewall(o.alarms ?? [], d))
-      if (line) out.push({ kind: 'dock', key: `dock:${d.key}`, ref: d.key, text: line.text, action: 'Podziel' })
+      if (line) out.push({ kind: 'dock', key: `dock:${d.key}`, ref: d.key, name: line.name, amount: line.amount, detail: line.detail, text: line.text })
     }
   // A top-up of XTB against the firewall found only in the bank (DO sp. 12): confirmed here – the violation stays.
   if (o.started)
@@ -227,31 +225,48 @@ export function inboxItems(o: InboxInput): InboxItem[] {
         kind: 'firewall',
         key: `firewall:${t.txId}`,
         ref: t.txId,
-        text: `Dopłata do XTB ${zl(t.amount)} z ${dm(t.date)} wbrew regule firewall (bufor albo fundusz awaryjny niepełne) – potwierdź, że to Twoja decyzja.`,
-        action: 'Potwierdź'
+        name: 'Dopłata do XTB',
+        amount: t.amount,
+        detail: `${dm(t.date)}, wbrew regule firewall, do potwierdzenia`,
+        text: `Dopłata do XTB ${zl(t.amount)} z ${dm(t.date)} wbrew regule firewall (bufor albo fundusz awaryjny niepełne) – potwierdź, że to Twoja decyzja.`
       })
   if (o.started && o.loot.month && o.loot.amount > 0)
-    out.push({ kind: 'loot', key: `loot:${o.loot.month}`, text: `Nadwyżka z poprzedniego miesiąca: ${zl(o.loot.amount)} – podział do 7. dnia, potem trafi do bufora płynności.`, action: 'Plan miesiąca' })
-  // The fees overdue (UX-31, D106 pkt 5): one report a container – its dues of the fees' state, never a rule of their own.
+    out.push({ kind: 'loot', key: `loot:${o.loot.month}`, ...lootWords(o.loot.amount), text: `Nadwyżka z poprzedniego miesiąca: ${zl(o.loot.amount)} – podział do 7. dnia, potem trafi do bufora płynności.` })
+  // The fees overdue (UX-31, D106 pkt 5): one report a container – its dues of the fees' state, never a rule of their own;
+  // the watch's „anulowana?” of the same fee is a question of this row (k10).
+  const late = lateFees(o.fees ?? [])
+  const quiet = new Set((o.cargo?.dead ?? []).map((d) => d.containerId))
   if (o.started)
-    for (const f of lateFees(o.fees ?? [])) {
+    for (const f of late) {
       const settle = f.dues.filter((s) => s.carried).at(-1)?.due
-      out.push({ kind: 'fees', key: `fees:${f.containerId}`, ref: f.containerId, text: lateFeeText(f, zl, o.today), action: 'Pokaż w Stałych kosztach', ...(settle ? { due: settle } : {}) })
+      out.push({
+        kind: 'fees',
+        key: `fees:${f.containerId}`,
+        ref: f.containerId,
+        name: f.name,
+        amount: f.amount,
+        detail: lateFeeDetail(f, o.today),
+        text: lateFeeText(f, zl, o.today),
+        ...(settle ? { due: settle } : {}),
+        ...(quiet.has(f.containerId) ? { quiet: true } : {})
+      })
     }
   if (o.conflicts || o.problems) {
     const parts = [
       o.conflicts ? `${o.conflicts} ${plural(o.conflicts, 'konflikt kopii', 'konflikty kopii', 'konfliktów kopii')}` : '',
       o.problems ? `${o.problems} ${plural(o.problems, 'plik z błędem', 'pliki z błędem', 'plików z błędem')}` : ''
     ].filter(Boolean)
-    out.push({ kind: 'folder', key: 'folder', text: `${parts.join(', ')} – do rozstrzygnięcia w Synchronizacji.`, action: 'Synchronizacja' })
+    out.push({ kind: 'folder', key: 'folder', name: parts.join(', '), amount: null, detail: 'folder danych, do rozstrzygnięcia w Synchronizacji', text: `${parts.join(', ')} – do rozstrzygnięcia w Synchronizacji.` })
   }
   for (const g of o.ghosts ?? [])
     out.push({
       kind: 'folder',
       key: `ghost:${g.dir}`,
       ref: g.dir,
-      text: `Folder-widmo ${g.dir}: ${g.files} ${plural(g.files, 'plik wpisu', 'pliki wpisów', 'plików wpisów')} bez fi.json – zapisane przez starszą wersję aplikacji, gdy folder danych był niedostępny, nie ma ich w budżecie. Przenieś je do folderu danych (te same podfoldery) – aplikacja wczyta je sama; potem usuń ten folder.`,
-      action: 'Pokaż folder'
+      name: 'Folder-widmo',
+      amount: null,
+      detail: `${g.files} ${plural(g.files, 'plik wpisu', 'pliki wpisów', 'plików wpisów')} poza budżetem: ${g.dir}`,
+      text: `Folder-widmo ${g.dir}: ${g.files} ${plural(g.files, 'plik wpisu', 'pliki wpisów', 'plików wpisów')} bez fi.json – zapisane przez starszą wersję aplikacji, gdy folder danych był niedostępny, nie ma ich w budżecie. Przenieś je do folderu danych (te same podfoldery) – aplikacja wczyta je sama; potem usuń ten folder.`
     })
   if (!o.started) return out
   const u = o.uncategorized
@@ -259,19 +274,43 @@ export function inboxItems(o: InboxInput): InboxItem[] {
     out.push({
       kind: 'uncategorized',
       key: 'uncategorized',
-      text: `${u.count} ${plural(u.count, 'wydatek', 'wydatki', 'wydatków')} bez kategorii${u.from ? ` od ${dmy(u.from)}` : ''} – razem ${zl(u.amount)}.`,
-      action: 'Pokaż w Operacjach'
+      name: `${u.count} ${plural(u.count, 'wydatek', 'wydatki', 'wydatków')} bez kategorii`,
+      amount: u.amount,
+      detail: u.from ? `od ${dmy(u.from)}` : 'z całej historii',
+      text: `${u.count} ${plural(u.count, 'wydatek', 'wydatki', 'wydatków')} bez kategorii${u.from ? ` od ${dmy(u.from)}` : ''} – razem ${zl(u.amount)}.`
     })
-  if (o.duplicates)
-    out.push({ kind: 'duplicates', key: 'duplicates', text: `${o.duplicates} ${plural(o.duplicates, 'możliwy duplikat', 'możliwe duplikaty', 'możliwych duplikatów')} – ta sama operacja dwa razy.`, action: 'Scal na ekranie Import' })
+  // A few possible duplicates: a row each, answered in it – more of them are looked through on the Import screen.
+  if (o.duplicates && o.pairs?.length === o.duplicates && o.duplicates <= DUPLICATES_LISTED)
+    for (const p of o.pairs) {
+      const line = (x: DuplicatePair['operations'][number]) => `${dm(x.date)}, ${x.bank ? 'z banku' : 'wpis ręczny'}`
+      const [first, ...copies] = p.operations
+      if (!first) continue
+      out.push({
+        kind: 'duplicates',
+        key: `duplicates:${p.key}`,
+        ref: p.key,
+        name: `Możliwy duplikat: ${first.name}`,
+        amount: Math.abs(first.amount),
+        detail: line(first),
+        also: copies.map((x) => `${x.name} ${zl(Math.abs(x.amount))}, ${line(x)}`),
+        text: `Możliwy duplikat: ${first.name} ${zl(Math.abs(first.amount))} (${line(first)}) i ${copies.map((x) => `${x.name} ${zl(Math.abs(x.amount))} (${line(x)})`).join(', ')}.`,
+        ...(p.check ? { check: true } : {})
+      })
+    }
+  else if (o.duplicates) {
+    const what = `${o.duplicates} ${plural(o.duplicates, 'możliwy duplikat', 'możliwe duplikaty', 'możliwych duplikatów')}`
+    out.push({ kind: 'duplicates', key: 'duplicates', name: what, amount: null, detail: 'ta sama operacja dwa razy', text: `${what} – ta sama operacja dwa razy.` })
+  }
   // An operation the user deleted back with the other format of the file (AF-1): it counts in the balance again.
   for (const r of o.returned ?? [])
     out.push({
       kind: 'returned',
       key: `returned:${r.id}`,
       ref: r.id,
-      text: `${o.accountName?.(r.accountId) ?? 'Konto'}: „${r.name || 'bez nazwy'}” z ${dmy(r.date)}, ${zl(Math.abs(r.amount))} – usunięta przez Ciebie ${dmy(warsawNow(r.deletedAt).date)}, wróciła z importem ${CAME_WITH_TEXT[r.cameWith] ?? CAME_WITH_TEXT.lista} i znowu liczy się w saldzie.`,
-      action: 'Usuń'
+      name: `Wróciła po usunięciu: ${r.name || 'bez nazwy'}`,
+      amount: Math.abs(r.amount),
+      detail: `${o.accountName?.(r.accountId) ?? 'Konto'}, ${dm(r.date)}, znowu liczy się w saldzie`,
+      text: `${o.accountName?.(r.accountId) ?? 'Konto'}: „${r.name || 'bez nazwy'}” z ${dmy(r.date)}, ${zl(Math.abs(r.amount))} – usunięta przez Ciebie ${dmy(warsawNow(r.deletedAt).date)}, wróciła z importem ${CAME_WITH_TEXT[r.cameWith] ?? CAME_WITH_TEXT.lista} i znowu liczy się w saldzie.`
     })
   // Transfers of before 1.7.0 (F10): the pairs together – joining them changes no balance –, each of the others apart.
   const transfers = o.transfers ?? []
@@ -281,9 +320,10 @@ export function inboxItems(o: InboxInput): InboxItem[] {
     out.push({
       kind: 'transfers',
       key: 'transfers:pairs',
-      text: `${pairs} ${plural(pairs, 'przelew', 'przelewy', 'przelewów')} między kontami ${pairs === 1 ? 'zapisany' : 'zapisane'} dawniej jako dwie osobne operacje – połączenie w jedną operację nie zmienia żadnego salda.`,
-      // The list of the pairs first (the S review): a pair by the amount and the day only is checked.
-      action: 'Połącz…'
+      name: `${pairs} ${plural(pairs, 'przelew zapisany', 'przelewy zapisane', 'przelewów zapisanych')} jako dwie operacje`,
+      amount: null,
+      detail: 'połączenie nie zmienia żadnego salda',
+      text: `${pairs} ${plural(pairs, 'przelew', 'przelewy', 'przelewów')} między kontami ${pairs === 1 ? 'zapisany' : 'zapisane'} dawniej jako dwie osobne operacje – połączenie w jedną operację nie zmienia żadnego salda.`
     })
   for (const { issue, key } of transfers) {
     if (issue.kind === 'double') {
@@ -292,8 +332,10 @@ export function inboxItems(o: InboxInput): InboxItem[] {
         kind: 'transfers',
         key: `transfers:${key}`,
         ref: key,
-        text: `${name(t.accountId)} → ${name(t.counterAccountId)} ${dm(t.date)}, ${zl(Math.abs(t.amount))}: strona konta ${name(t.counterAccountId)} zapisana też osobno (${dm(issue.drop.date)}) – liczy się dwa razy.`,
-        action: 'Połącz'
+        name: 'Przelew policzony dwa razy',
+        amount: Math.abs(t.amount),
+        detail: `${name(t.accountId)} → ${name(t.counterAccountId)}, ${dm(t.date)}`,
+        text: `${name(t.accountId)} → ${name(t.counterAccountId)} ${dm(t.date)}, ${zl(Math.abs(t.amount))}: strona konta ${name(t.counterAccountId)} zapisana też osobno (${dm(issue.drop.date)}) – liczy się dwa razy.`
       })
     } else if (issue.kind === 'lone') {
       const t = issue.tx
@@ -302,8 +344,10 @@ export function inboxItems(o: InboxInput): InboxItem[] {
         kind: 'transfers',
         key: `transfers:${key}`,
         ref: key,
-        text: `${name(from)} → ${name(to)} ${dm(t.date)}, ${zl(Math.abs(t.amount))}: zapisany tylko na koncie ${name(t.accountId)} – saldo konta ${name(t.counterAccountId)} go nie ma.`,
-        action: 'Dopisz drugą stronę'
+        name: 'Przelew bez drugiej strony',
+        amount: Math.abs(t.amount),
+        detail: `${name(from)} → ${name(to)}, ${dm(t.date)}, saldo konta ${name(t.counterAccountId)} go nie ma`,
+        text: `${name(from)} → ${name(to)} ${dm(t.date)}, ${zl(Math.abs(t.amount))}: zapisany tylko na koncie ${name(t.accountId)} – saldo konta ${name(t.counterAccountId)} go nie ma.`
       })
     }
   }
@@ -312,11 +356,14 @@ export function inboxItems(o: InboxInput): InboxItem[] {
       kind: 'corrections',
       key: `corrections:${c.later.id}`,
       ref: c.later.id,
-      text: `${o.accountName?.(c.later.accountId) ?? 'Konto'}: korekta salda ${zl(c.later.amount)} z ${dm(c.later.date)} wygląda na powtórzoną – taka sama z ${dm(c.earlier.date)}${c.earlier.updatedBy ? ` (${c.earlier.updatedBy})` : ''}; saldo potwierdzone dwa razy, zanim OneDrive przyniósł pierwszą.`,
-      action: 'Pokaż korektę'
+      name: 'Powtórzona korekta salda',
+      amount: c.later.amount,
+      detail: `${o.accountName?.(c.later.accountId) ?? 'Konto'}, ${dm(c.later.date)}, taka sama z ${dm(c.earlier.date)}`,
+      text: `${o.accountName?.(c.later.accountId) ?? 'Konto'}: korekta salda ${zl(c.later.amount)} z ${dm(c.later.date)} wygląda na powtórzoną – taka sama z ${dm(c.earlier.date)}${c.earlier.updatedBy ? ` (${c.earlier.updatedBy})` : ''}; saldo potwierdzone dwa razy, zanim OneDrive przyniósł pierwszą.`
     })
-  // The radar of anomalies (F31): each until „w porządku” – its operation to look at (a category: its month in Operacje).
-  for (const a of o.anomalies ?? []) out.push({ kind: 'anomalies', key: `anomalies:${a.key}`, ref: a.key, text: anomalyText(a, zl), action: a.txIds.length ? 'Pokaż operację' : 'Pokaż w Operacjach' })
+  // The unusual expenses (F31, P6): each until „w porządku” – with the signals that say the same.
+  for (const a of o.signals ?? [])
+    out.push({ kind: 'anomalies', key: `anomalies:${a.key}`, ref: a.key, ...signalWords(a, zl), also: a.also.map((x) => anomalyText(x, zl).replace(/\.$/, '')), text: [a, ...a.also].map((x) => anomalyText(x, zl)).join(' ') })
   // A member's money repaid but not assigned to a purchase (D91): which purchases it pays back – its operation's editor.
   // The balance at the settlements' start is no purchase (SW sp. 9): said apart; a member whose debt the money paid off
   // is said settled – as the bridge and the radar have it.
@@ -327,11 +374,13 @@ export function inboxItems(o: InboxInput): InboxItem[] {
         kind: 'repayments',
         key: `repayments:${u.txId}:${m.memberId}`,
         ref: u.txId,
+        name: `${o.memberName(m.memberId)}: zwrot`,
+        amount: u.amount,
+        detail: `${dm(u.date)}, wskaż, co spłaca`,
         text:
           m.owed > 0
             ? `${o.memberName(m.memberId)}: zwrot ${zl(u.amount)} z ${dm(u.date)} – wskaż, co spłaca${open ? ` (do oddania: ${open})` : ''}.`
-            : `${o.memberName(m.memberId)}: zwrot ${zl(u.amount)} z ${dm(u.date)} wyrównał dług – wskaż, co spłaca${open ? `: ${open}` : ''}.`,
-        action: 'Przypisz'
+            : `${o.memberName(m.memberId)}: zwrot ${zl(u.amount)} z ${dm(u.date)} wyrównał dług – wskaż, co spłaca${open ? `: ${open}` : ''}.`
       })
     }
   // A member's advances for the future that left their debt unpaid (AP-4): repay it now, or keep them as they are.
@@ -345,38 +394,30 @@ export function inboxItems(o: InboxInput): InboxItem[] {
       kind: 'advances',
       key: `advances:${a.memberId}`,
       ref: a.memberId,
-      text: `${o.memberName(a.memberId)}: ${n === 1 ? 'wpłata' : `${n} ${plural(n, 'wpłata', 'wpłaty', 'wpłat')}`} jako zaliczka na przyszłość nie ${n === 1 ? 'spłaciła' : plural(n, 'spłaciła', 'spłaciły', 'spłaciło')} długu (${list}) – ma oddać ${zl(a.owed)}${partly ? `; ${n === 1 ? 'ta wpłata spłaci' : 'te wpłaty spłacą'} z tego ${zl(a.repays!)}` : ''}. Spłacić?`,
-      action: 'Spłać'
+      name: `${o.memberName(a.memberId)}: zaliczka mimo długu`,
+      amount: a.repays ?? Math.min(a.owed, a.items.reduce((s, x) => s + x.amount, 0)),
+      detail: `${n === 1 ? `wpłata z ${dm(a.items[0]!.date)}` : `${n} ${plural(n, 'wpłata', 'wpłaty', 'wpłat')}`} nie ${n === 1 ? 'spłaciła' : plural(n, 'spłaciła', 'spłaciły', 'spłaciło')} długu ${zl(a.owed)}`,
+      text: `${o.memberName(a.memberId)}: ${n === 1 ? 'wpłata' : `${n} ${plural(n, 'wpłata', 'wpłaty', 'wpłat')}`} jako zaliczka na przyszłość nie ${n === 1 ? 'spłaciła' : plural(n, 'spłaciła', 'spłaciły', 'spłaciło')} długu (${list}) – ma oddać ${zl(a.owed)}${partly ? `; ${n === 1 ? 'ta wpłata spłaci' : 'te wpłaty spłacą'} z tego ${zl(a.repays!)}` : ''}. Spłacić?`
     })
   }
+  // What a member owes (P6): from the 31st day on, as the briefing says it – Pulpit's settlements show it all the time.
   for (const m of o.members) {
     if (m.owed <= 0) continue
     const days = m.since ? Math.max(0, daysBetween(m.since, o.today)) : null
+    if (days != null && days <= HOUSE_DAYS) continue
     // The oldest still owed: a purchase, or the balance at the settlements' start (D81).
     const oldest = m.open[0] && isOpeningItem(m.open[0].txId) ? 'saldo na start rozliczeń' : 'najstarszy zakup'
     const since = m.since && days != null ? ` – ${oldest} z ${dm(m.since)} (${days} ${plural(days, 'dzień', 'dni', 'dni')})` : ''
-    out.push({ kind: 'refunds', key: `refunds:${m.memberId}`, ref: m.memberId, text: `${o.memberName(m.memberId)}: do oddania ${zl(m.owed)}${since}.`, action: 'Pokaż zakupy' })
+    out.push({ kind: 'refunds', key: `refunds:${m.memberId}`, ref: m.memberId, ...debtWords(m, o.memberName(m.memberId), o.today), text: `${o.memberName(m.memberId)}: do oddania ${zl(m.owed)}${since}.` })
   }
   // A return not come by its day (F34): its purchase – the money came another way, or it will not.
-  for (const r of o.returns ?? []) if (r.state === 'late') out.push({ kind: 'returns', key: `returns:${r.tx.id}`, ref: r.tx.id, text: lateReturnText(r, zl), action: 'Pokaż zakup' })
+  for (const r of o.returns ?? []) if (r.state === 'late') out.push({ kind: 'returns', key: `returns:${r.tx.id}`, ref: r.tx.id, ...returnWords(r), text: lateReturnText(r, zl) })
   // The cargo hold's watch (F9): a new price to take or refuse, a container to drop or keep.
   for (const p of o.cargo?.prices ?? []) {
     const c = o.cargo!.containers.find((x) => x.id === p.containerId)
-    if (c) out.push({ kind: 'cargo', key: p.key, ref: p.containerId, text: `Stała opłata ${p.to > p.from ? 'wyższa' : 'niższa'} niż zapisana – ${priceText(p, c, zl)}.`, action: 'Zaktualizuj w Stałych kosztach' })
+    if (c) out.push({ kind: 'cargo', key: p.key, ref: p.containerId, price: p.to, ...priceWords(p, zl), text: `Stała opłata ${p.to > p.from ? 'wyższa' : 'niższa'} niż zapisana – ${priceText(p, c, zl)}.` })
   }
-  for (const d of o.cargo?.dead ?? []) out.push({ kind: 'cargo', key: d.key, ref: d.containerId, text: deadText(d), action: 'Pokaż w Stałych kosztach' })
-  for (const a of o.confirmations) {
-    const since = a.last ?? a.opened
-    if (!since) continue
-    const days = daysBetween(since, o.today)
-    if (days <= INBOX_BALANCE_DAYS) continue
-    out.push({
-      kind: 'balances',
-      key: `balances:${a.accountId}`,
-      ref: a.accountId,
-      text: a.last ? `${a.name}: saldo potwierdzone ${days} dni temu – sprawdź z bankiem.` : `${a.name}: saldo bez potwierdzenia od salda otwarcia z ${dmy(since)} (${days} dni) – sprawdź z bankiem.`,
-      action: 'Potwierdź saldo'
-    })
-  }
+  const overdue = new Set(late.map((f) => f.containerId))
+  for (const d of o.cargo?.dead ?? []) if (!overdue.has(d.containerId)) out.push({ kind: 'cargo', key: d.key, ref: d.containerId, ...deadWords(d), text: deadText(d) })
   return out
 }

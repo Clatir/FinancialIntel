@@ -48,7 +48,10 @@ backups/  .history/  .presence/          kopie ZIP, poprzednie wersje, obecnoś�
   zrobiłoby nowe wpisy tylko do odczytu na komputerze ze starszą wersją). Zmiana nieaddytywna: podbij `SCHEMA_VERSION`,
   krok migracji + test. Wartości enumów nowszej wersji zachowane (`openEnum`); wpis nowszej wersji jest tylko do odczytu
   (`NewerFileError`), nigdy nadpisywany.
-- Rekordy pochodne mają stałe id (`fixedId`, `derivedId`) – dwa komputery nie tworzą duplikatów.
+- Rekordy pochodne mają stałe id (`fixedId`, `derivedId`) – dwa komputery nie tworzą duplikatów. Operacja zapisana jednym
+  kliknięciem w odpowiedzi na sprawę (opłata, rata, pozycja planowana, pieniądze oddane gotówką) – `answerId`: id z tego,
+  na co odpowiada, nie z chwili; zajęte w folderze – zwykłe `newId()` (druga prawdziwa wpłata), po „Cofnij” znowu wolne.
+  Nowe takie działanie – też przez `answerId`, nigdy `newId()`: telefon i komputer przed synchronizacją to dwie płatności.
 - Zapisy w tle (cele ICTTJ, salda na start; gra – do 1.24.x) tylko na komputerze „w użyciu” i nie w trakcie zapisu
   wszystkiego (`writesInBackground`); od 1.24.0 także telefon (cele ICTTJ, po pełnej synchronizacji – `telefon-sync.md`,
   „Folder ICTTJ i zapisy w tle”).

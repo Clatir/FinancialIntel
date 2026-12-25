@@ -65,10 +65,17 @@ export async function setTrayPrefs(patch: Parameters<typeof api.setTrayPrefs>[0]
 
 /**
  * When a downloaded update gets installed (N98): closing the window to the tray quits nothing – only „Zakończ” in the
- * icon's menu or „Uruchom ponownie teraz” do.
+ * icon's menu or „Uruchom ponownie teraz” do. `atStart` – also at the next start with Windows (T1027).
  */
-export const installWhen = (closeToTray: boolean | undefined): string =>
-  closeToTray === false ? 'po zamknięciu aplikacji' : 'po „Zakończ” w menu ikony przy zegarze albo po „Uruchom ponownie teraz”'
+export function installWhen(closeToTray: boolean | undefined, atStart = false): string {
+  const start = 'przy najbliższym starcie Windows'
+  if (closeToTray === false) return atStart ? `${start} albo po zamknięciu aplikacji` : 'po zamknięciu aplikacji'
+  return `${atStart ? `${start}, ` : ''}po „Zakończ” w menu ikony przy zegarze albo po „Uruchom ponownie teraz”`
+}
+
+/** `installWhen` of this computer: the start with Windows is named only where the app starts with it. */
+export const useInstallWhen = (atStart: boolean | undefined): string =>
+  useTray((x) => installWhen(x.prefs?.closeToTray, !!atStart && !!x.prefs && autostartOf(x.prefs).on))
 
 /**
  * The start with Windows asked once on a computer that never chose it (N100, D64): the start wizard asks on the first

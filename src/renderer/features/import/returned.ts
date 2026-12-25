@@ -136,15 +136,12 @@ export function checkedWithImport(before: string): void {
 }
 
 /**
- * The operations that came back after their deletion (AF-1): the deleted ones read a while after the folder opens when
- * there may be some (`firstAfterMs`, `deletedReadDue`; at once on the inbox's screen and with an import –
- * `readDeletedBank`), against the operations now.
+ * The deleted ones read once, a while after the folder opens, when an operation may have come back (`firstAfterMs`,
+ * `deletedReadDue`) – by the host of the matters' counter alone: every screen shows the list, one reads the history.
  */
-export function useReturned(firstAfterMs = 10_000): Returned[] {
+export function useFirstDeletedRead(firstAfterMs = 10_000): void {
   const known = useDeletedBank()
   const dir = useData((s) => s.status?.dataDir ?? null)
-  const transactions = useData((s) => s.records.transactions)
-  const dismissed = useData((s) => s.fi?.settings.import.notDuplicates) ?? NO_DISMISSED
   const imports = useData((s) => importsMark(s.fi))
   const fresh = !!known && known.dir === dir
   useEffect(() => {
@@ -152,14 +149,27 @@ export function useReturned(firstAfterMs = 10_000): Returned[] {
     const t = setTimeout(() => void readDeletedBank(), firstAfterMs)
     return () => clearTimeout(t)
   }, [fresh, dir, imports, firstAfterMs])
+}
+
+const NONE_BACK: Returned[] = []
+
+/**
+ * The operations that came back after their deletion (AF-1): the deleted ones as last read (`useFirstDeletedRead`; at once
+ * on the list's screen and with an import – `readDeletedBank`) against the operations now.
+ */
+export function useReturned(): Returned[] {
+  const known = useDeletedBank()
+  const dir = useData((s) => s.status?.dataDir ?? null)
+  const transactions = useData((s) => s.records.transactions)
+  const dismissed = useData((s) => s.fi?.settings.import.notDuplicates) ?? NO_DISMISSED
   return useMemo(() => {
-    if (!fresh || !known.rows.length) return []
+    if (!known || known.dir !== dir || !known.rows.length) return NONE_BACK
     const inputs = [transactions, known.rows, dismissed] as const
     if (last && last.inputs.every((x, i) => x === inputs[i])) return last.out
     const out = returnedOf(listOf(transactions), known.rows, dismissed)
     last = { inputs, out }
     return out
-  }, [fresh, known, transactions, dismissed])
+  }, [known, dir, transactions, dismissed])
 }
 
 /** „zostaw”: the operation stays – never reported again (with „Cofnij”). */

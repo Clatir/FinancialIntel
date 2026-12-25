@@ -80,12 +80,16 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
     await expect(day('Przegląd auta')).toContainText('co roku')
     await expect(day('Przegląd auta').getByTestId('buoy-execute')).toHaveCount(0)
 
-    // The briefing: both buoys and the account short of money.
+    // „Do zrobienia”: the account short of money; both planned items only announced – „Do wiadomości”.
     await page.keyboard.press('Control+1')
     const brief = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('Pozycja planowana: Wesele Kasi za 10 dni – 3 000,00 zł (wydatek).')
-    await expect(brief('plan').filter({ hasText: 'Przegląd auta' })).toContainText('Termin: Przegląd auta za 5 dni.')
-    await expect(brief('account')).toContainText('Na koncie mBank zabraknie 1 000,00 zł')
+    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('Wesele Kasi za 10 dni')
+    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toContainText('3 000,00 zł')
+    await expect(brief('plan').filter({ hasText: 'Wesele Kasi' })).toHaveAttribute('data-group', 'info')
+    await expect(brief('plan').filter({ hasText: 'Przegląd auta' })).toContainText('Przegląd auta za 5 dni')
+    await expect(brief('account')).toContainText('mBank')
+    await expect(brief('account')).toContainText('1 000,00 zł')
+    await expect(brief('account').getByTestId('briefing-transfer')).toHaveText('Zaplanuj przelew')
 
     // „Zaplanuj przelew własny”: one operation of both accounts, today – the short is gone.
     await page.keyboard.press('Control+7')
@@ -105,7 +109,7 @@ test('1.8.0 Radar: boje (dopasowana operacja z banku, „to nie ta”, odhacz, w
       .toEqual([[today, MBANK, -zl(3000), 'expense']])
     await page.keyboard.press('Control+7')
     await expect(day('Wesele Kasi')).toHaveCount(0)
-    await expect(page.locator('[data-testid="buoy-done"][data-name="Wesele Kasi"]')).toContainText('operacja z boi')
+    await expect(page.locator('[data-testid="buoy-done"][data-name="Wesele Kasi"]')).toContainText('operacja z planu')
     await page.screenshot({ path: join('test-results', 'screens', '30-buoys.png') })
     expect(errors).toEqual([])
   } finally {

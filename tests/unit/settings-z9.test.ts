@@ -110,29 +110,30 @@ describe('UX-78: pamięć ostatniej zakładki Ustawień', () => {
 })
 
 describe('UX-45: powiadomienia w grupach', () => {
+  // The two of Sunday before 1.29.0 stay in the file for an older version, without a switch (D167).
   const switches = Object.entries(DEFAULT_MACHINE_PREFS.notify)
-    .filter(([, v]) => typeof v === 'boolean')
+    .filter(([k, v]) => typeof v === 'boolean' && !['balances', 'watch'].includes(k))
     .map(([k]) => k)
 
-  it('każdy przełącznik z NotifyPrefs jest w jednej grupie, dokładnie raz (20)', () => {
-    expect(notify.NOTIFY_KEYS).toHaveLength(20)
+  it('każdy przełącznik z NotifyPrefs jest w jednej grupie, dokładnie raz (19)', () => {
+    expect(notify.NOTIFY_KEYS).toHaveLength(19)
     expect([...notify.NOTIFY_KEYS].sort()).toEqual([...switches].sort())
   })
 
-  it('liczy włączone: domyślnie wszystkie; po wyłączeniu jednego – 19 z 20', () => {
-    expect(notify.notifyCount(DEFAULT_MACHINE_PREFS.notify)).toEqual({ on: 20, all: 20 })
-    expect(notify.notifyCount({ ...DEFAULT_MACHINE_PREFS.notify, loans: false })).toEqual({ on: 19, all: 20 })
+  it('liczy włączone: domyślnie wszystkie; po wyłączeniu jednego – 18 z 19', () => {
+    expect(notify.notifyCount(DEFAULT_MACHINE_PREFS.notify)).toEqual({ on: 19, all: 19 })
+    expect(notify.notifyCount({ ...DEFAULT_MACHINE_PREFS.notify, loans: false })).toEqual({ on: 18, all: 19 })
   })
 
   it('„wyłącz wszystkie” i „włącz wszystkie” zostawiają godziny, grupa rusza tylko swoje', () => {
     const n = { ...DEFAULT_MACHINE_PREFS.notify, briefingTime: '07:30', eveningTime: '20:15' }
     const off = notify.notifySetAll(n, notify.NOTIFY_KEYS, false)
-    expect(notify.notifyCount(off)).toEqual({ on: 0, all: 20 })
+    expect(notify.notifyCount(off)).toEqual({ on: 0, all: 19 })
     expect(off.briefingTime).toBe('07:30')
     expect(off.eveningTime).toBe('20:15')
     const keys = notify.NOTIFY_GROUPS[1]!.rows.map(([k]) => k)
     const some = notify.notifySetAll(off, keys, true)
-    expect(notify.notifyCount(some)).toEqual({ on: keys.length, all: 20 })
+    expect(notify.notifyCount(some)).toEqual({ on: keys.length, all: 19 })
     expect(notify.notifyCount(some, keys)).toEqual({ on: keys.length, all: keys.length })
   })
 })

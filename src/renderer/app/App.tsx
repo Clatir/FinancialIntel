@@ -10,12 +10,12 @@ import { FolderSetup } from '../features/setup/FolderSetup'
 import { OpenProgressPanel, useOpenProgress } from '../features/setup/OpenProgress'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { SyncPage } from '../features/sync/SyncPage'
+import { useSameCopiesGone } from '../features/sync/sameCopies'
 import { RemoteChangesDialog } from '../features/sync/RemoteChangesDialog'
 import { GuardDialog } from '../features/operations/OperationEditor'
 import { CommandPalette } from '../features/palette/CommandPalette'
 import { PAGES } from '../features/screens/pages'
 import { OperationsPage } from '../features/operations/OperationsPage'
-import { newOperation } from '../features/operations/state'
 import { ImportPage } from '../features/import/ImportPage'
 import { MonthPage } from '../features/month/MonthPage'
 import { CargoPage } from '../features/cargo/CargoPage'
@@ -33,13 +33,14 @@ import { useInboxCountHost } from '../features/inbox/state'
 import { DockingDialog } from '../features/dock/DockingDialog'
 import { initIctj, openIctj } from '../store/ictj'
 import { noticeReplacedShortcut, toggleHideAmounts, useMachine } from '../store/machine'
-import { initQuickHost } from '../store/quickHost'
+import { initQuickHost, newEntry } from '../store/quickHost'
 import { initNotifier } from '../store/notifier'
 import { useFleet } from '../store/fleet'
 import { api, errorMessage } from '../lib/api'
 import { plnText, setAmountsHidden } from '../components/fields'
 import { capNote } from '@shared/calc/why'
 import { shortcutLabel } from '@shared/machine'
+import { useFocusPlace } from '../components/focus'
 import { Toasts } from '../components/Toasts'
 import { IconChevronDown, IconExternal, IconInbox, IconSliders, IconSync } from '../components/icons'
 import { Kbd, cx } from '../components/ui'
@@ -119,10 +120,11 @@ function useGlobalHotkeys(): void {
         e.preventDefault()
         navigate({ page: def.page })
       } else if (k === 'n' && !e.shiftKey) {
-        // A new operation from every screen (B64) – not over the palette or a dialog.
+        // A new operation from every screen (B64) – the quick entry over it, in Operacje the editor (D6); not over the
+        // palette or a dialog.
         if (useUi.getState().paletteOpen || document.querySelector('[role="dialog"]')) return
         e.preventDefault()
-        newOperation()
+        newEntry()
       } else if (k === 'y' && e.shiftKey) {
         e.preventDefault()
         navigate({ page: 'sync' })
@@ -264,7 +266,7 @@ function FootMenu() {
 
 /**
  * The side menu (6a, decisions D44, D116): 224 px on the `side` ground; the app's name and the budget's at the top, the
- * screens in order, a line, then Import and the side trips (Powiadomienia, Synchronizacja, Ustawienia, ICTTJ); the
+ * screens in order, a line, then Import and the side trips (Do zrobienia, Synchronizacja, Ustawienia, ICTTJ); the
  * save state and the foot menu at the bottom. Rows of 32 px, no subtitles (they are the tooltips), the shortcuts only
  * in the tooltips too.
  */
@@ -291,8 +293,8 @@ function SideMenu({ route }: { route: Route }) {
           active={route.page === 'inbox'}
           onClick={() => navigate({ page: 'inbox' })}
           icon={<IconInbox size={16} />}
-          label="Powiadomienia"
-          sub="do rozpatrzenia"
+          label="Do zrobienia"
+          sub="sprawy czekające na decyzję"
           hint={KEYS.inbox}
           badge={reports}
           testId="nav-inbox"
@@ -354,12 +356,14 @@ function TrayStatus() {
 }
 
 /**
- * The work in the background (the ICTTJ goals, the household's start): its own component – a change of the records
- * renders it, never the whole window (W5). The game freezes no day any more (B3, T715, T729): its files stay as they are.
+ * The work in the background (the ICTTJ goals, the household's start, identical conflict copies): its own component – a
+ * change of the records renders it, never the whole window (W5). The game freezes no day any more (B3, T715, T729): its
+ * files stay as they are.
  */
 function Background() {
   useIctjGoalSync()
   useHouseholdSinceSeed()
+  useSameCopiesGone()
   return null
 }
 
@@ -404,6 +408,7 @@ function SetupPhase() {
 function Window({ route, hideAmounts }: { route: Route; hideAmounts: boolean }) {
   // The window is up: a shortcut the start replaced (AltGr – B29) is told once.
   useEffect(noticeReplacedShortcut, [])
+  useFocusPlace()
   return (
     <div className="flex h-full" data-amounts={hideAmounts ? 'hidden' : 'shown'}>
       <SideMenu route={route} />

@@ -24,6 +24,8 @@ const tx = (date: string, amount: number, over: Partial<Transaction> = {}): Tran
   transactionSchema.parse({ schemaVersion: SCHEMA_VERSION, id: nextId(), createdAt: AT, updatedAt: AT, date, accountId: MBANK_ACCOUNT_ID, kind: 'expense', amount, ...over })
 const settings = createDefaultSettings(AT).settings
 const orders = settings.orders
+/** Every purchase as an unusual one (P3): these are of whose money it is, not of the shop. */
+const anyShop = () => true
 const FOOD = defaultCategoryId(1, 1)
 const RENT = defaultCategoryId(2, 1)
 const ANNA = `01KMEM${'0'.repeat(19)}1`
@@ -34,9 +36,9 @@ const money = (g: number) => `${(g / 100).toFixed(2).replace('.', ',')} zł`
 describe('AF-22, OP sp. 1: „plan czy impuls?” od mojego udziału, bez czynszu, raty, bankomatu i kontenera', () => {
   it('zakup finansowany przez domownika 250 zł (próg 200 zł) – bez pytania; mój zakup 250 zł – pyta', () => {
     const forAnna = tx('2026-10-10', -zl(250), { categoryId: FOOD, refundable: true, memberId: ANNA })
-    expect(asksImpulse(forAnna, orders)).toBe(false)
-    expect(needsLog(forAnna, orders)).toBe(false)
-    expect(asksImpulse(tx('2026-10-10', -zl(250), { categoryId: FOOD }), orders)).toBe(true)
+    expect(asksImpulse(forAnna, orders, anyShop)).toBe(false)
+    expect(needsLog(forAnna, orders, anyShop)).toBe(false)
+    expect(asksImpulse(tx('2026-10-10', -zl(250), { categoryId: FOOD }), orders, anyShop)).toBe(true)
   })
 
   it('paragon: 300 zł, w tym 200 zł Anny – moje 100 zł pod progiem; wspólnie 400 zł po połowie – moje 200 zł pyta', () => {
@@ -48,7 +50,7 @@ describe('AF-22, OP sp. 1: „plan czy impuls?” od mojego udziału, bez czynsz
       ]
     })
     expect(impulseAmount(partsOf(receipt))).toBe(zl(100))
-    expect(asksImpulse(receipt, orders)).toBe(false)
+    expect(asksImpulse(receipt, orders, anyShop)).toBe(false)
     const shared = tx('2026-10-10', -zl(400), {
       categoryId: FOOD,
       splits: [
@@ -56,15 +58,15 @@ describe('AF-22, OP sp. 1: „plan czy impuls?” od mojego udziału, bez czynsz
         { id: nextId(), amount: -zl(200), categoryId: FOOD, refundable: true, memberId: MAREK, advance: false, note: '' }
       ]
     })
-    expect(asksImpulse(shared, orders)).toBe(true)
+    expect(asksImpulse(shared, orders, anyShop)).toBe(true)
   })
 
   it('czynsz i rata z ładowni (kontener), wypłata z bankomatu – z definicji zaplanowane: bez pytania', () => {
-    expect(asksImpulse(tx('2026-10-10', -zl(1450), { categoryId: RENT, containerId: RENT_BOX, counterparty: 'WSPÓLNOTA MIESZKANIOWA' }), orders)).toBe(false)
-    expect(asksImpulse(tx('2026-10-28', -zl(500), { containerId: RENT_BOX, counterparty: 'ROBERT TESTOWY' }), orders)).toBe(false)
-    expect(asksImpulse(tx('2026-10-12', -zl(200), { categoryId: CASH_CATEGORY_ID, counterparty: 'BANKOMAT' }), orders)).toBe(false)
+    expect(asksImpulse(tx('2026-10-10', -zl(1450), { categoryId: RENT, containerId: RENT_BOX, counterparty: 'WSPÓLNOTA MIESZKANIOWA' }), orders, anyShop)).toBe(false)
+    expect(asksImpulse(tx('2026-10-28', -zl(500), { containerId: RENT_BOX, counterparty: 'ROBERT TESTOWY' }), orders, anyShop)).toBe(false)
+    expect(asksImpulse(tx('2026-10-12', -zl(200), { categoryId: CASH_CATEGORY_ID, counterparty: 'BANKOMAT' }), orders, anyShop)).toBe(false)
     // The same rent without its container: an ordinary purchase – asked.
-    expect(asksImpulse(tx('2026-10-10', -zl(1450), { categoryId: RENT }), orders)).toBe(true)
+    expect(asksImpulse(tx('2026-10-10', -zl(1450), { categoryId: RENT }), orders, anyShop)).toBe(true)
   })
 })
 
@@ -81,7 +83,7 @@ describe('R-17: dziennik zakupów z kwotą własną', () => {
     const memberImpulse = tx('2026-10-06', -zl(250), { categoryId: FOOD, refundable: true, memberId: ANNA, impulse: 'impulse' })
     const memberUnmarked = tx('2026-10-07', -zl(400), { categoryId: FOOD, refundable: true, memberId: ANNA })
     const mine = tx('2026-10-08', -zl(220), { categoryId: FOOD, impulse: 'impulse' })
-    const [m] = logAccuracy([plan, memberImpulse, memberUnmarked, mine], orders, ['2026-10'], '2026-10-31')
+    const [m] = logAccuracy([plan, memberImpulse, memberUnmarked, mine], orders, ['2026-10'], '2026-10-31', anyShop)
     expect(m).toEqual({ month: '2026-10', plan: { count: 1, amount: zl(760.98) }, impulse: { count: 1, amount: zl(220) }, unmarked: 0 })
   })
 })
@@ -149,7 +151,6 @@ describe('SW sp. 9: spłata salda na start – Mostek, Radar i Meldunki mówią 
     duplicates: 0,
     members,
     memberName: () => 'Tata',
-    confirmations: [],
     loot: { month: null, amount: 0 },
     money
   })

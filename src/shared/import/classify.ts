@@ -2,19 +2,21 @@
  * What an imported row is for the budget (spec: „Import z mBanku”, steps 3–4): the rules learned from the user's
  * decisions first – except a rule of another kind on the name of a borrower, a household member or XTB (AP-6,
  * `ruleGivesWay`) –, then what the app recognizes by itself (a loan of the Radar, own transfers, members, XTB, ATM,
- * product returns, bank fees), then a chain of the dictionary and a keyword of the name or the title (1.2.1, D75); the
- * bank's category is only a hint, never applied by itself (D68).
+ * product returns, bank fees), then the user's last decision for the brand (D3, `BrandHistory`), then a chain of the
+ * dictionary and a keyword of the name or the title (1.2.1, D75); the bank's category is only a hint, never applied by
+ * itself (D68).
  */
 import { fold } from '../fold'
 import { cleanBankName, counterpartyKey } from './names'
 import { resolveBrand, type BrandAliases } from './aliases'
-import { brandById, brandOf, keywordIn, keywordMatcher, keywordMatches, tokens, withoutProcessor, words, type BrandMatch, type CategoryPlace } from './brands'
-import type { Category, HouseholdMember, ImportRule } from '../schema/budget'
+import { brandById, brandOf, isGenericWord, keywordIn, keywordMatcher, keywordMatches, tokens, withoutProcessor, words, type BrandMatch, type CategoryPlace } from './brands'
+import type { Account, Category, HouseholdMember, ImportRule } from '../schema/budget'
 import type { Container, Loan, Share } from '../schema/records'
 import { CASH_CATEGORY_ID, defaultCategoryId, HOUSE_MEMBER_ID, inflowOf } from '../schema/budget'
 import { TX_KINDS, type TxKind } from '../schema/records'
 import type { CategoryIndex } from '../calc/operations'
 import { memberOf, nameIn } from '../calc/household'
+import type { Fees } from './fees'
 import type { MbankRow } from './mbank'
 import { byTitleOf, compiledOf, goesFirst, holds, patternText, unreadableRule, type CompiledRule, type RuleFacts } from './conditions'
 
@@ -362,7 +364,10 @@ function usable(id: string, categories: CategoryIndex): string | null {
 /** A place of the starting tree → the category, while it exists and is not archived. */
 const placed = (at: CategoryPlace, categories: CategoryIndex) => usable(defaultCategoryId(at[0], at[1]), categories)
 
-export type DecisionSource = 'rule' | 'builtin' | 'brand' | 'keyword' | 'none'
+/** A category in use: there, neither archived itself nor under an archived main one. */
+export const inUse = (id: string | null, categories: CategoryIndex): id is string => !!id && !!usable(id, categories) && !categories.mainOf(id)?.archived
+
+export type DecisionSource = 'rule' | 'builtin' | 'history' | 'brand' | 'keyword' | 'none'
 
 export interface ImportDecision {
   kind: TxKind
@@ -399,8 +404,9 @@ export interface ImportDecision {
   /** A payment of a container of the cargo (its counterparty): the cargo's, not an envelope's spending. */
   containerId: string | null
   /**
-   * Where the decision came from: a rule of the user, the app's own recognition (XTB, own transfer, ATM…), a chain of
-   * the dictionary, a keyword of the name or the title, or nothing yet (the user decides).
+   * Where the decision came from: a rule of the user, the app's own recognition (XTB, own transfer, ATM…), the user's
+   * last decision for the brand (D3), a chain of the dictionary, a keyword of the name or the title, or nothing yet (the
+   * user decides).
    */
   source: DecisionSource
   ruleId: string | null
@@ -439,6 +445,108 @@ export interface ClassifyContext {
    * own transfer onto it. None – an expense „Gotówka”, as the spec.
    */
   cash?: { id: string; name: string } | null
+  /** What the budget's operations say of each brand (D3, `brandHistory`); none – the history decides nothing. */
+  history?: BrandHistory
+  /** The budget's accounts: an own transfer „jak ostatnio” only with one in use (D3). */
+  accounts?: ReadonlyArray<Pick<Account, 'id' | 'archived'>>
+  /** The fixed fees with their dues (T994): a payment typed by hand joins the bank's row of its due; none – by ±3 days only. */
+  fees?: Fees
+}
+
+/** Money out of the budget's history, as the import reads a brand's category from it (D3, T991). */
+export interface CategoryUse {
+  /** Its category; null – money out of another kind (a loan, an own transfer…). */
+  categoryId: string | null
+  /** The user's choice for the brand – not what the dictionary gives this operation by itself. */
+  own: boolean
+  /** The category a word of its title gives by itself („CZYNSZ” of a transfer); null – none. */
+  word: string | null
+}
+
+/** Money in from a sender, as the import reads the kind of their next inflow from it (D3, T992). */
+export interface InflowUse {
+  /** null – never decided from the history: a member's money, a loan, XTB, a tax, an inflow with others' parts. */
+  kind: 'income' | 'transfer' | 'expense' | null
+  categoryId: string | null
+  counterAccountId: string | null
+  /** Surely decided: a plain income an import made may be one the user left undecided. */
+  decided: boolean
+}
+
+/** What the budget's operations say of each brand, by its key and the name's (`officer.ts` `brandHistory`), the newest first. */
+export interface BrandHistory {
+  /** At most the two newest of each category (and title's word): one archived since does not count, the ones before it do. */
+  out: ReadonlyMap<string, readonly CategoryUse[]>
+  /** The two newest. */
+  in: ReadonlyMap<string, readonly InflowUse[]>
+}
+
+/**
+ * Does a name tell whose operation it is (D3)? „BLIK 48501”, „SKLEP”, a payment operator alone or no name are of many
+ * shops: a category chosen at one says nothing of the next. A bank's fee has no name – its type of operation tells.
+ */
+export function tellsWho(o: { counterparty: string; operation?: string }, brand: BrandMatch): boolean {
+  if (!o.counterparty.trim()) return isFeeOperation(o.operation ?? '')
+  if (brand.brand) return true
+  if (PROCESSOR_ONLY.test(withoutProcessor(o.counterparty))) return false
+  // „4F”, „H M” – short words only: a name of its own.
+  return brand.words.some((w) => !isGenericWord(w)) || (brand.words.length > 0 && brand.words.every((w) => w.replace(/[^a-z?]/g, '').length < 3))
+}
+
+/** The category the dictionary by itself gives money out: a chain's, else a keyword's – of the title when the name has none. */
+export function dictionaryPlace(target: Pick<RuleTarget, 'name' | 'title'>, brand: BrandMatch): { place: CategoryPlace; byTitle: boolean } | null {
+  if (brand.brand?.category) return { place: brand.brand.category, byTitle: false }
+  const inName = keywordIn(target.name)
+  const word = inName ?? keywordIn(target.title)
+  return word ? { place: word.keyword.category, byTitle: !inName } : null
+}
+
+/** A keyword as written in the name or the title it was found in („kręgle”). */
+export const keywordText = (text: string, found: { at: number; length: number }): string =>
+  tokens(text)
+    .slice(found.at, found.at + found.length)
+    .map((t) => t.text)
+    .join(' ')
+
+/** What the history says under the brand's key, else the name's (as `officerHint`), of the uses `counts` takes. */
+export function usesOf<U>(of: ReadonlyMap<string, readonly U[]> | undefined, target: Pick<RuleTarget, 'brand' | 'key'>, counts: (u: U) => boolean): U[] {
+  for (const k of [target.brand, target.key]) {
+    const found = k ? (of?.get(k) ?? []).filter(counts) : []
+    if (found.length) return found
+  }
+  return []
+}
+
+/**
+ * The category of money out „jak ostatnio” (D3, T991): what the user chose last for the brand – never what the
+ * dictionary by itself gave both times (it decides again, null). The two last of a brand differ (a gift bought once
+ * where groceries are – also when one of them is the dictionary's): nothing is guessed, both are named. One of them of
+ * another kind (a loan to a friend) – null, asked as before. `word` – the category a word of the transfer's title gives
+ * („KOLACJA” to a friend is about this payment): only the uses at the same word count then.
+ */
+function pastCategory(row: MbankRow, target: RuleTarget, brand: BrandMatch, ctx: ClassifyContext, word: string | null = null): { categoryId: string | null; reason: string } | null {
+  if (!ctx.history || !tellsWho(row, brand)) return null
+  const last = usesOf(ctx.history.out, target, (u) => (!word || u.word === word) && (u.categoryId === null || inUse(u.categoryId, ctx.categories))).slice(0, 2)
+  const [a, b] = last
+  if (!a?.categoryId || b?.categoryId === null || !last.some((u) => u.own)) return null
+  if (b && b.categoryId !== a.categoryId) return { categoryId: null, reason: `ostatnio raz „${ctx.categories.label(a.categoryId)}”, raz „${ctx.categories.label(b.categoryId)}” – wybierz` }
+  return { categoryId: a.categoryId, reason: 'kategoria wybrana ostatnio' }
+}
+
+/**
+ * The kind of a sender's money „jak ostatnio” (D3, T992): an income, an own transfer (from an account still in use, or
+ * outside the budget), a return of costs with its category – when their two last inflows are alike; null – asked as
+ * before. Never the money of a household member or a borrower, whatever type of operation the bank calls it.
+ */
+function pastInflow(row: MbankRow, target: RuleTarget, brand: BrandMatch, ctx: ClassifyContext): ImportDecision | null {
+  if (!ctx.history || !tellsWho(row, brand) || memberOf(row.counterparty, ctx.members) || loanFor(row.counterparty, ctx.loans, row.date)) return null
+  const [a, b] = usesOf(ctx.history.in, target, () => true)
+  if (!a?.kind || (b ? a.kind !== b.kind || a.categoryId !== b.categoryId || a.counterAccountId !== b.counterAccountId : !a.decided)) return null
+  if (a.kind === 'income') return decision('income', 'wpływ jak ostatnio od tego nadawcy', { source: 'history' })
+  if (a.kind === 'expense') return inUse(a.categoryId, ctx.categories) ? decision('expense', 'zwrot kosztów jak ostatnio od tego nadawcy', { source: 'history', categoryId: a.categoryId }) : null
+  const from = a.counterAccountId
+  const there = from === null || (from !== ctx.accountId && ctx.accounts?.some((x) => x.id === from && !x.archived))
+  return there ? decision('transfer', 'przelew własny jak ostatnio', { source: 'history', counterAccountId: from }) : null
 }
 
 /**
@@ -708,11 +816,11 @@ function decideRow(row: MbankRow, ctx: ClassifyContext): Classified {
     const counterAccountId = numbered(row.accountNo) ?? numbered(row.description)
     return out(decision('transfer', 'przelew własny', counterAccountId ? { counterAccountId } : {}))
   }
-  // A member's money: asked once what the rest beyond their debt is (D80 b).
+  // A member's money: asked once what the rest beyond their debt is (D80 b) – when there is any (`rests.ts`, T996).
   if (member) {
     const inflow = inflowOf(member)
     return out(
-      decision('income', inflow === 'ask' ? `od domownika: ${member.name} – zaliczka czy przychód?` : `od domownika: ${member.name}`, {
+      decision('income', `od domownika: ${member.name}`, {
         household: true,
         memberId: member.id,
         inflowKind: 'repay',
@@ -748,24 +856,28 @@ function decideRow(row: MbankRow, ctx: ClassifyContext): Classified {
         })
       )
     }
+    const past = pastCategory(row, target, brand, ctx)
+    if (past) return out(decision('expense', `zwrot towaru – ${past.reason}`, { categoryId: past.categoryId, source: past.categoryId ? 'history' : 'none' }))
     const chain = brand.brand?.category ? placed(brand.brand.category, ctx.categories) : null
     if (chain) return out(decision('expense', `zwrot towaru – sieć ${brand.brand!.label}`, { categoryId: chain, source: 'brand' }))
     return out(decision('expense', 'zwrot towaru'))
   }
-  if (/^(PROWIZJA|OPŁATA|OPLATA|ODSETKI|PODATEK OD ODSETEK)/.test(op) && direction === 'out') return out(decision('expense', 'opłata banku', { source: 'none' }))
-  if (direction === 'in') return out(decision('income', /^(PRZELEW|BLIK P2P|WPŁATA|WPLATA|UZNANIE)/.test(op) ? 'wpływ – przychód, zwrot od domownika albo przelew własny?' : 'wpływ', { source: 'none' }))
-  // Money out: a chain of the dictionary, then a keyword of the name or the title.
+  if (direction === 'in') {
+    const past = pastInflow(row, target, brand, ctx)
+    if (past) return out(past)
+    return out(decision('income', /^(PRZELEW|BLIK P2P|WPŁATA|WPLATA|UZNANIE)/.test(op) ? 'wpływ – przychód, zwrot od domownika albo przelew własny?' : 'wpływ', { source: 'none' }))
+  }
+  // Money out: the user's last choice for the brand (D3), then a chain of the dictionary, a keyword of the name or the
+  // title.
   const chain = brand.brand?.category ? placed(brand.brand.category, ctx.categories) : null
-  if (chain) return out(decision('expense', `sieć ${brand.brand!.label}`, { categoryId: chain, source: 'brand' }))
   const inName = keywordIn(target.name)
   const kw = inName ?? keywordIn(target.title)
   const byWord = kw ? placed(kw.keyword.category, ctx.categories) : null
-  if (kw && byWord) {
-    const found = tokens(inName ? row.counterparty : row.title)
-      .slice(kw.at, kw.at + kw.length)
-      .map((t) => t.text)
-      .join(' ')
-    return out(decision('expense', `słowo „${found}”${inName ? '' : ' w tytule'}`, { categoryId: byWord, source: 'keyword', byTitle: !inName }))
-  }
+  const titleWord = chain || inName ? null : byWord
+  const past = pastCategory(row, target, brand, ctx, titleWord)
+  if (past) return out(decision('expense', past.reason, past.categoryId ? { categoryId: past.categoryId, source: 'history', byTitle: !!titleWord } : { source: 'none' }))
+  if (/^(PROWIZJA|OPŁATA|OPLATA|ODSETKI|PODATEK OD ODSETEK)/.test(op)) return out(decision('expense', 'opłata banku', { source: 'none' }))
+  if (chain) return out(decision('expense', `sieć ${brand.brand!.label}`, { categoryId: chain, source: 'brand' }))
+  if (kw && byWord) return out(decision('expense', `słowo „${keywordText(inName ? row.counterparty : row.title, kw)}”${inName ? '' : ' w tytule'}`, { categoryId: byWord, source: 'keyword', byTitle: !inName }))
   return out(decision('expense', /^(PRZELEW|BLIK P2P|ZLECENIE|POLECENIE)/.test(op) ? 'przelew wychodzący – wydatek, za domownika albo przelew własny?' : 'zakup', { source: 'none' }))
 }

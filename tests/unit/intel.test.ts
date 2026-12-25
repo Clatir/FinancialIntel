@@ -90,8 +90,10 @@ describe('analizy wywiadu', () => {
   })
 
   it('dziennik zakupów: plan, impuls, bez oznaczenia od progu', () => {
-    const l = logAccuracy([tx('2026-10-02', -zl(250), { impulse: 'plan' }), tx('2026-10-03', -zl(90), { impulse: 'impulse' }), tx('2026-10-04', -zl(300)), tx('2026-10-05', -zl(50))], { impulseThreshold: zl(200) }, ['2026-10'], '2026-10-31')
+    const l = logAccuracy([tx('2026-10-02', -zl(250), { impulse: 'plan' }), tx('2026-10-03', -zl(90), { impulse: 'impulse' }), tx('2026-10-04', -zl(300)), tx('2026-10-05', -zl(50))], { impulseThreshold: zl(200) }, ['2026-10'], '2026-10-31', () => true)
     expect(l).toEqual([{ month: '2026-10', plan: { count: 1, amount: zl(250) }, impulse: { count: 1, amount: zl(90) }, unmarked: 1 }])
+    // Only what the log asks about (P3): a usual purchase without a mark is no gap in it.
+    expect(logAccuracy([tx('2026-10-04', -zl(300))], { impulseThreshold: zl(200) }, ['2026-10'], '2026-10-31', () => false)[0]!.unmarked).toBe(0)
   })
 
   it('raport wachty: tydzień w liczbach, koperty na następny tydzień; rok w liczbach', () => {

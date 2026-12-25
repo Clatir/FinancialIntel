@@ -6,15 +6,16 @@ import { useVfs } from '../../src/mobile/node/fs'
 import { MemoryPersistence, Vfs } from '../../src/mobile/vfs/vfs'
 import { MemorySyncPersistence } from '../../src/mobile/sync/state'
 import { GraphClient } from '../../src/mobile/sync/graph'
-import { NetworkError } from '../../src/mobile/sync/http'
+import { NetworkError, type Http } from '../../src/mobile/sync/http'
 import { MIRROR, RootGoneError, SETTINGS_GONE_MS, SettingsGoneError, SyncEngine, mirrored, settingsWaitingIn } from '../../src/mobile/sync/engine'
 import { SyncScheduler } from '../../src/mobile/sync/scheduler'
 import type { ChangeSet } from '@shared/api'
+import { dockingIdOf, walletOperationId } from '@shared/calc/undock'
 import { createDefaultSettings } from '@shared/defaults'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { detectConflictName, recordRelPath } from '@shared/paths'
 import { serializeRecord } from '@shared/records'
-import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, goalSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, dockingSchema, goalSchema, monthPlanSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
 import { FakeDrive } from './fakeGraph'
 
 const CREATED = '2026-01-01T00:00:00.000Z'
@@ -844,6 +845,21 @@ describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na ko
     expect(settingsWaitingIn(s.vfs)).toBe(false)
   })
 
+  it('obecność telefonu usunięta tu w trakcie pierwszego wysyłania: na OneDrive też jej nie ma', async () => {
+    const file = '.presence/iPhone.json'
+    await s.vfs.mkdir(`${MIRROR}/.presence`, { recursive: true })
+    await s.vfs.writeFile(`${MIRROR}/${file}`, '{"machine":"iPhone"}')
+    const http: Http = async (req) => {
+      const res = await s.drive.http(req)
+      if (req.method === 'PUT') await s.vfs.rm(`${MIRROR}/${file}`)
+      return res
+    }
+    const sending = await engineFor({ ...s, drive: Object.assign(Object.create(s.drive) as FakeDrive, { http }) })
+    await sending.push()
+    expect(s.drive.read(`${FOLDER}/${file}`)).toBeNull()
+    expect(s.vfs.get(`${MIRROR}/${file}`)).toBeUndefined()
+  })
+
   it('kontrola: obecność telefonu (jego własny plik) usunięta na OneDrive – wraca, bez kopii', async () => {
     await s.vfs.mkdir(`${MIRROR}/.presence`, { recursive: true })
     await s.vfs.writeFile(`${MIRROR}/.presence/iPhone.json`, '{"machine":"iPhone"}')
@@ -854,5 +870,427 @@ describe('D112 Q1 (przegląd 1.24.0 Z-1, jak RegulatedDay D885): usunięty na ko
     expect(pulled.copies).toEqual([])
     await engine.push()
     expect(s.drive.read(`${FOLDER}/.presence/iPhone.json`)).toBe('{"machine":"iPhone","n":2}')
+  })
+})
+
+// p1: what one click writes in answer to something has one id, whatever the device and the moment (`answerId`): „Cofnij” and
+// another click write a file of the same name again, two devices write one file.
+describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana na dwóch urządzeniach', () => {
+  const [T1, T2, T3] = ['2026-10-21T10:00:00.000Z', '2026-10-21T10:00:20.000Z', '2026-10-21T10:00:40.000Z']
+  const ID = answerId('fee:01K9P1FEE00000000000000001', '2026-10-01', {})
+  const payment = (at: string, over: Partial<Transaction> = {}): Transaction => tx({ id: ID, createdAt: at, updatedAt: at, date: '2026-10-21', ...over })
+  const rel = recordRelPath('transactions', payment(T1))
+  const FILE = `${FOLDER}/${rel}`
+  let store: DataStore
+  let engine: SyncEngine
+
+  const phone = (http: Http = s.drive.http) => engineFor({ ...s, drive: Object.assign(Object.create(s.drive) as FakeDrive, { http }) }, async (rels, write) => void (await store.applyExternal(rels, write)))
+  const pay = (at: string) => store.saveRecord('transactions', payment(at))
+  const takeBack = () => store.deleteRecord('transactions', ID)
+  /** The payment's own file, not its versions in the history (a removal names the item alone). */
+  const ofPayment = (url: string) => !url.includes('.history')
+  /** Done there, but the answer of that request never comes back; the next runs are ordinary ones. */
+  const answerLost = async (method: 'PUT' | 'DELETE'): Promise<void> => {
+    const lossy = await phone(async (req) => {
+      const res = await s.drive.http(req)
+      if (req.method === method && res.status < 300 && ofPayment(req.url)) throw new NetworkError('odpowiedź zginęła')
+      return res
+    })
+    await expect(lossy.push()).rejects.toBeInstanceOf(NetworkError)
+    engine = await phone()
+  }
+  /** No connection: that request never reaches OneDrive. */
+  const neverSent = async (method: 'PUT' | 'DELETE'): Promise<void> => {
+    const offline = await phone(async (req) => {
+      if (req.method === method) throw new NetworkError('brak połączenia')
+      return s.drive.http(req)
+    })
+    await expect(offline.push()).rejects.toBeInstanceOf(NetworkError)
+    engine = await phone()
+  }
+  /** The payment deleted on a computer: its version in the history there first, then the file. */
+  const TRACE = `${FOLDER}/.history/transactions/${ID}/20261021T101200Z_delete_c0.json`
+  const deletedThere = (): void => {
+    s.drive.put(TRACE, '{"reason":"delete"}')
+    s.drive.remove(FILE)
+  }
+  /** The window's payments of this id and the conflicts it lists – by the moment of their click. */
+  const shown = async () => {
+    const snap = await store.snapshot()
+    return { paid: snap.records.transactions.filter((e) => e.record.id === ID).map((e) => e.record.createdAt), conflicts: snap.conflicts.map((c) => [c.type, (c.copy.record as Transaction | null)?.createdAt]) }
+  }
+
+  beforeEach(async () => {
+    await s.engine.pull()
+    store = new DataStore(MIRROR, { machineName: 'iPhone' })
+    await store.open()
+    engine = await phone()
+  })
+
+  /** Taken back: OneDrive removed the file, the phone never learned it; then clicked again. (An edit of a computer's is in its history.) */
+  const removalAnswerLost = async (): Promise<void> => {
+    await pay(T1)
+    await engine.push()
+    s.drive.put(TRACE.replace('_delete_', '_edit_'), '{"reason":"edit"}')
+    await takeBack()
+    await answerLost('DELETE')
+    expect(s.drive.read(FILE)).toBeNull()
+    await pay(T2)
+  }
+
+  /** Taken back while its upload ran: removed there at once, the phone never learned it; then clicked again (the same app). */
+  const removedWhileSent = async (): Promise<void> => {
+    let lost = 0
+    engine = await phone(async (req) => {
+      const res = await s.drive.http(req)
+      if (lost) return res
+      if (req.method === 'PUT' && ofPayment(req.url)) await takeBack()
+      if (req.method === 'DELETE' && ++lost) throw new NetworkError('odpowiedź zginęła')
+      return res
+    })
+    await pay(T1)
+    await expect(engine.push()).rejects.toBeInstanceOf(NetworkError)
+    expect(s.drive.read(FILE)).toBeNull()
+    await pay(T2)
+  }
+  /** Made and removed between two pulls: OneDrive's delta need not say a word of it. */
+  const forgotten = (): void => {
+    for (const [id, it] of s.drive.items) if (it.deleted) s.drive.items.delete(id)
+  }
+
+  const ways: Array<[string, () => Promise<unknown>]> = [
+    ['wysłane po każdym kroku', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await engine.push()
+      await pay(T2)
+      await engine.push()
+    }],
+    ['pobranie między cofnięciem a drugim zapisem', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await engine.push()
+      await engine.pull()
+      await pay(T2)
+    }],
+    ['nic nie wysłane pomiędzy', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await pay(T2)
+    }],
+    ['oba w trakcie wysyłania pierwszej', async () => {
+      let once = true
+      const busy = await phone(async (req) => {
+        const res = await s.drive.http(req)
+        if (once && req.method === 'PUT') {
+          once = false
+          await takeBack()
+          await pay(T2)
+        }
+        return res
+      })
+      await pay(T1)
+      await busy.push()
+      engine = busy
+    }],
+    ['odpowiedź na pierwsze wysłanie zginęła', async () => {
+      await pay(T1)
+      await answerLost('PUT')
+      await takeBack()
+      await pay(T2)
+    }],
+    ['cofnięta w trakcie wysyłania, odpowiedź na usunięcie zginęła', removedWhileSent],
+    ['cofnięta w trakcie wysyłania, odpowiedź na usunięcie zginęła, najpierw wysłanie', async () => {
+      await removedWhileSent()
+      await engine.push()
+    }],
+    ['cofnięta w trakcie wysyłania, delta o tym pliku milczy', async () => {
+      await removedWhileSent()
+      forgotten()
+    }],
+    ['cofnięta w trakcie wysyłania, delta o tym pliku milczy, najpierw wysłanie', async () => {
+      await removedWhileSent()
+      forgotten()
+      await engine.push()
+    }],
+    ['usunięcie powtórzone na wersji telefonu, odpowiedź zginęła', async () => {
+      await pay(T1)
+      await engine.push()
+      await store.saveRecord('transactions', payment(T1, { note: 'poprawka' }))
+      await answerLost('PUT')
+      await takeBack()
+      await answerLost('DELETE')
+      expect(s.drive.read(FILE)).toBeNull()
+      await pay(T2)
+    }],
+    ['usunięcie doszło bez odpowiedzi, powtórzonego OneDrive odmówił', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await answerLost('DELETE')
+      s.drive.failWhen(/^DELETE /, 403)
+      expect((await engine.push()).failed).toHaveLength(1)
+      await pay(T2)
+    }],
+    ['odpowiedź na usunięcie zginęła, najpierw pobranie', removalAnswerLost],
+    ['odpowiedź na usunięcie zginęła, najpierw wysłanie', async () => {
+      await removalAnswerLost()
+      await engine.push()
+    }]
+  ]
+  it.each(ways)('cofnięta i zapisana znowu (%s): jedna, ta ostatnia, bez kopii', async (_name, run) => {
+    await run()
+    await engine.pull()
+    await engine.push()
+    expect((await engine.pull()).changed).toEqual([])
+    expect(s.drive.files(FOLDER).filter((f) => f.startsWith('transactions/') && f.includes(ID))).toEqual([rel])
+    for (const text of [s.drive.read(FILE), local(rel)]) expect(JSON.parse(text!)).toMatchObject({ createdAt: T2 })
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('po zgubionej odpowiedzi na usunięcie: zmieniona potem na telefonie, a usunięta na komputerze znika jak zawsze, zmiana zostaje kopią', async () => {
+    await removalAnswerLost()
+    await engine.pull()
+    await engine.push()
+    await pay(T3)
+    s.drive.remove(FILE)
+    const pulled = await engine.pull()
+    await engine.push()
+    expect(pulled.copies).toHaveLength(1)
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [['copy', T3]] })
+  })
+
+  // The second review (p1b): the mark of the phone's own removal says it only when the file is gone by the phone's hand – a
+  // payment deleted on the computer never comes back to the budget by it, the phone's version waits in Synchronizacja.
+  const orders = [
+    ['najpierw pobranie', ['pull', 'push']],
+    ['najpierw wysłanie', ['push', 'pull', 'push']]
+  ] as const
+  const deletedStays = async (at = T2): Promise<void> => {
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [['copy', at]] })
+    expect(engine.pending()).toBe(0)
+  }
+  it.each(orders.flatMap(([order, runs]) => [423, 403, 409].map((status) => [status, order, runs] as const)))('OneDrive odmówił usunięcia (%i), zapisana znowu, potem usunięta na komputerze (%s): nie wraca', async (status, _order, runs) => {
+    await pay(T1)
+    await engine.push()
+    await takeBack()
+    s.drive.failWhen(/^DELETE /, status)
+    expect((await engine.push()).failed).toHaveLength(1)
+    await pay(T2)
+    s.drive.remove(FILE)
+    for (const run of runs) await engine[run]()
+    await deletedStays()
+  })
+
+  it.each(orders)('usunięcie nie doszło (brak połączenia), zapisana znowu; po następnym połączeniu usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
+    await pay(T1)
+    await engine.push()
+    await takeBack()
+    await neverSent('DELETE')
+    await pay(T2)
+    // The file is still there: the removal never landed – known from now on, though the new payment is refused for now.
+    s.drive.failWhen(/^PUT /, 423)
+    await engine.pull()
+    expect((await engine.push()).failed).toHaveLength(1)
+    s.drive.remove(FILE)
+    for (const run of runs) await engine[run]()
+    await deletedStays()
+  })
+
+  it.each(orders)('usunięcia OneDrive nie przyjął, bo zmienił ją komputer, a odczyt się urwał; zapisana znowu, potem usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
+    await pay(T1)
+    await engine.push()
+    s.drive.put(FILE, serializeRecord('transactions', payment(T1, { note: 'z komputera', updatedBy: 'DOM-PC' })))
+    await takeBack()
+    let refused = false
+    engine = await phone(async (req) => {
+      if (refused) throw new NetworkError('brak połączenia')
+      const res = await s.drive.http(req)
+      refused = res.status === 412
+      return res
+    })
+    await expect(engine.push()).rejects.toBeInstanceOf(NetworkError)
+    expect(refused).toBe(true)
+    engine = await phone()
+    await pay(T2)
+    s.drive.remove(FILE)
+    for (const run of runs) await engine[run]()
+    await deletedStays()
+  })
+
+  it.each(orders.flatMap(([order, runs]) => [true, false].map((landed) => [landed ? 'doszło bez odpowiedzi' : 'jeszcze nie poszło', order, landed, runs] as const)))(
+    'na komputerze zapłacona i cofnięta, na telefonie zapłacona: wysłanie %s (%s) – zostaje ta z telefonu',
+    async (_sent, _order, landed, runs) => {
+      s.drive.put(TRACE.replace('_delete_', '_undo_'), '{"reason":"undo"}')
+      await pay(T1)
+      if (landed) await answerLost('PUT')
+      for (const run of runs) await engine[run]()
+      expect(await shown()).toEqual({ paid: [T1], conflicts: [] })
+      expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T1 })
+      expect(engine.pending()).toBe(0)
+    }
+  )
+
+  it('kopia do wyboru, której wysłanie nie doszło, idzie na OneDrive raz i pod swoją nazwą', async () => {
+    await pay(T1)
+    await engine.push()
+    await store.saveRecord('transactions', payment(T2))
+    deletedThere()
+    await engine.push()
+    await neverSent('PUT')
+    await engine.push()
+    expect(s.drive.files(FOLDER).filter((f) => f.startsWith('transactions/') && f.includes(ID))).toEqual([rel.replace('.json', '-telefon-20261021T101500Z.json')])
+    await engine.pull()
+    await deletedStays()
+  })
+
+  it.each(orders)('usunięta i na telefonie (bez odpowiedzi), i na komputerze, zapisana znowu na telefonie (%s): zostaje ta z telefonu, raz', async (_order, runs) => {
+    await removalAnswerLost()
+    s.drive.put(TRACE, '{"reason":"delete"}')
+    for (const run of runs) await engine[run]()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T2 })
+  })
+
+  it('cofnięta, gdy pierwszego wysłania OneDrive nie przyjął z braku folderu roku, a telefon go robi: nic z niej tam nie zostaje', async () => {
+    let step: 'send' | 'folder' | 'done' = 'send'
+    engine = await phone(async (req) => {
+      if (step === 'folder') {
+        step = 'done'
+        await takeBack()
+      }
+      if (req.method === 'PUT' && step === 'send') step = 'folder'
+      return s.drive.http(req)
+    })
+    s.drive.failWhen(/^PUT /, 404)
+    await pay(T1)
+    await engine.push()
+    expect(step).toBe('done')
+    await engine.pull()
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [] })
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('cofnięta w trakcie wysyłania, a innego pliku OneDrive w tym przebiegu nie przyjął: usunięcie czeka jak każde i idzie w następnym', async () => {
+    const other = tx()
+    engine = await phone(async (req) => {
+      const res = await s.drive.http(req)
+      if (req.method === 'PUT' && req.url.includes(ID) && ofPayment(req.url)) await takeBack()
+      return res
+    })
+    await pay(T1)
+    await store.saveRecord('transactions', other)
+    s.drive.failWhen(new RegExp(`^PUT .*${other.id}`), 423)
+    expect(await engine.push()).toMatchObject({ failed: [{ message: 'plik zablokowany na OneDrive' }], held: 1 })
+    expect(await engine.push()).toMatchObject({ failed: [], held: 0 })
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(engine.pending()).toBe(0)
+  })
+
+  it('zapisana znowu i cofnięta, zanim nowa poszła na OneDrive: nie ma czego wysyłać ani usuwać', async () => {
+    await removalAnswerLost()
+    await engine.pull()
+    await takeBack()
+    expect(engine.pending()).toBe(0)
+    await engine.push()
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [] })
+  })
+
+  it('OneDrive nie mówi, czy usunięty plik jeszcze jest: nic nie przesądzone, rozstrzyga następne pobranie', async () => {
+    await removalAnswerLost()
+    const id = s.vfs.get(`${MIRROR}/${rel}`)!.meta!.id
+    forgotten()
+    s.drive.failWhen(new RegExp(`^GET .*/items/${id}$`, 'i'), 423)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(s.vfs.get(`${MIRROR}/${rel}`)!.meta!.id).toBe(id)
+    await engine.pull()
+    await engine.push()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T2 })
+  })
+
+  it.each(orders)('podział wypłaty i jego operacja cofnięte, odpowiedź na pierwsze usunięcie zginęła, podzielone znowu (%s): po jednym, bez kopii', async (_order, runs) => {
+    const entry = '01K9P1ENTRY000000000000001'
+    const operation = (at: string) => payment(at, { id: walletOperationId(entry), amount: 70000 })
+    const docking = (at: string) => dockingSchema.parse({ schemaVersion: SCHEMA_VERSION, id: dockingIdOf(entry), createdAt: at, updatedAt: at, date: '2026-10-21', transactionId: walletOperationId(entry), ictjEntryId: entry })
+    const split = async (at: string) => {
+      await store.saveRecord('transactions', operation(at))
+      await store.saveRecord('dockings', docking(at))
+    }
+    await split(T1)
+    await engine.push()
+    await store.deleteRecord('dockings', dockingIdOf(entry))
+    await store.deleteRecord('transactions', walletOperationId(entry))
+    await answerLost('DELETE')
+    await split(T2)
+    for (const run of runs) await engine[run]()
+    const snap = await store.snapshot()
+    expect(snap.records.dockings.map((e) => e.record.createdAt)).toEqual([T2])
+    expect(snap.records.transactions.filter((e) => e.record.id === walletOperationId(entry)).map((e) => e.record.createdAt)).toEqual([T2])
+    expect(snap.conflicts).toEqual([])
+    for (const [collection, record] of [['dockings', docking(T2)], ['transactions', operation(T2)]] as const) expect(JSON.parse(s.drive.read(`${FOLDER}/${recordRelPath(collection, record)}`)!)).toMatchObject({ createdAt: T2 })
+  })
+
+  it.each(orders)('plan miesiąca usunięty, odpowiedź zginęła, „Cofnij” (%s): plan zostaje', async (_order, runs) => {
+    const plan = monthPlanSchema.parse({ schemaVersion: SCHEMA_VERSION, id: newId(), createdAt: T1, updatedAt: T1, month: '2026-11', salary: 420000 })
+    const there = `${FOLDER}/${recordRelPath('months', plan)}`
+    await store.saveRecord('months', plan)
+    await engine.push()
+    await store.deleteRecord('months', plan.id)
+    await answerLost('DELETE')
+    expect(s.drive.read(there)).toBeNull()
+    await store.saveRecord('months', plan)
+    for (const run of runs) await engine[run]()
+    expect(JSON.parse(s.drive.read(there)!)).toMatchObject({ id: plan.id, salary: 420000 })
+    const snap = await store.snapshot()
+    expect(snap.records.months.map((e) => e.record.id)).toEqual([plan.id])
+    expect(snap.conflicts).toEqual([])
+  })
+
+  it.each([
+    ['najpierw pobranie', ['pull', 'push']],
+    ['najpierw wysłanie', ['push', 'pull']]
+  ] as const)('zapisana na komputerze i na telefonie (%s): w budżecie jedna, druga czeka w Synchronizacji', async (_name, runs) => {
+    s.drive.put(FILE, serializeRecord('transactions', payment(T1)))
+    await pay(T2)
+    for (const run of [...runs, ...runs]) await engine[run]()
+    expect(await shown()).toEqual({ paid: [T1], conflicts: [['copy', T2]] })
+    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T1 })
+  })
+
+  it('zapisana w różne dni: też jedna w budżecie i wybór w Synchronizacji', async () => {
+    const other = payment(T1, { date: '2026-10-20' })
+    s.drive.put(`${FOLDER}/${recordRelPath('transactions', other)}`, serializeRecord('transactions', other))
+    await pay(T2)
+    await engine.pull()
+    await engine.push()
+    const now = await shown()
+    expect(now.paid).toHaveLength(1)
+    expect(now.conflicts.map(([type]) => type)).toEqual(['duplicate'])
+  })
+
+  it('cofnięta i zapisana znowu na komputerze: telefon idzie za nim', async () => {
+    const computer = (at: string) => s.drive.put(FILE, serializeRecord('transactions', payment(at)))
+    computer(T1)
+    await engine.pull()
+    s.drive.remove(FILE)
+    computer(T2)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    s.drive.remove(FILE)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [] })
+    computer(T3)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [T3], conflicts: [] })
   })
 })

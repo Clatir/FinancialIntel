@@ -6,7 +6,7 @@
  * backup, „Cofnij”). The store is the computers' (`features/import/screen.ts`); the screen is the phone's own – the
  * computers' panel is a table of fields that does not fit 324 pt.
  */
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { AmountField, DateField } from '@renderer/components/fields'
 import { Modal } from '@renderer/components/Modal'
 import { TextField, cx } from '@renderer/components/ui'
@@ -40,6 +40,7 @@ import { AccountSelect } from '@renderer/features/operations/pickers'
 import { commitActiveField } from '@renderer/store/ui'
 import { useData, useLockedReason } from '@renderer/store/data'
 import { usePhone } from '../phone'
+import { useImagePick } from './useImagePick'
 
 const operations = (n: number) => countLabel(n, 'operacja', 'operacje', 'operacji')
 /** „Dodaj 1 operację / 4 operacje / 5 operacji”. */
@@ -52,22 +53,39 @@ const PLAN_AFTER_MS = 300
 const FATE: Partial<Record<ScreenFate, string>> = {
   known: 'Już w budżecie',
   merged: 'Już w budżecie – wpis ręczny, uzupełni się danymi ze zrzutu',
-  apart: 'Podobna operacja jest już w budżecie – ta wejdzie osobno (ewentualny duplikat scalisz w Powiadomieniach)',
+  apart: 'Podobna operacja jest już w budżecie – ta wejdzie osobno (ewentualny duplikat scalisz na liście „Do zrobienia”)',
   deleted: 'Usunięta wcześniej przez Ciebie – nie wróci',
   maybe: 'Może już jest w budżecie – ten sam dzień, nazwa i kwota z wcześniej dodanego zrzutu; nie zostanie dodana',
   maybeAdded: 'Może już jest w budżecie – dodasz ją jako nową',
   maybeMerged: 'Może już jest w budżecie – połączy się z Twoim wpisem ręcznym i uzupełni go danymi ze zrzutu'
 }
 
+/** The note of the earlier list in sight, wherever the list was scrolled to. */
+export function showEarlier(): void {
+  requestAnimationFrame(() => document.querySelector('[data-testid="phone-screenshot-earlier"]')?.scrollIntoView({ block: 'nearest' }))
+}
+
 /** Where the phone opens a screen of the budget (the shell's `goPage` – given, not imported: the shell imports this screen). */
 export type OpenPage = (page: 'inbox' | 'operations') => void
 
-export function PhoneScreenshot({ onOpen }: { onOpen: OpenPage }) {
+/**
+ * `earlier` – „Ze zrzutu ekranu” of the quick entry met this list, not added yet (T3): said over it, until the list is added or
+ * discarded (`onEarlierDone` – the next image's list is not „the earlier one”).
+ */
+export function PhoneScreenshot({ onOpen, earlier = false, onEarlierDone }: { onOpen: OpenPage; earlier?: boolean; onEarlierDone?: () => void }) {
   const phase = useScreen((s) => s.session.phase)
   const added = useScreen((s) => s.added)
+  useEffect(() => {
+    if (earlier && phase !== 'review') onEarlierDone?.()
+  }, [earlier, phase, onEarlierDone])
   return (
-    <div className="flex min-w-0 flex-col gap-3 pb-4" data-testid="phone-screenshot" data-phase={phase}>
+    <div className={cx('flex min-w-0 flex-col gap-3', phase !== 'review' && 'pb-4')} data-testid="phone-screenshot" data-phase={phase}>
       {added && <AddedNote added={added} onOpen={onOpen} />}
+      {earlier && phase === 'review' && (
+        <p className="mx-4 scroll-mt-3 rounded-lg border border-line bg-tint px-3 py-2 text-[14px] leading-snug text-fg" role="status" data-testid="phone-screenshot-earlier">
+          Ta lista z poprzedniego zrzutu nie jest jeszcze dodana. Dodaj ją albo odrzuć – potem wybierzesz nowy zrzut.
+        </p>
+      )}
       {phase === 'review' ? <Review /> : <Pick />}
     </div>
   )
@@ -77,28 +95,16 @@ export function PhoneScreenshot({ onOpen }: { onOpen: OpenPage }) {
 function Pick() {
   const session = useScreen((s) => s.session)
   const busy = useImport((s) => s.busy)
-  const input = useRef<HTMLInputElement>(null)
   const reading = session.phase === 'reading'
+  const shot = useImagePick((f) => void openScreenFile(f), 'phone-screenshot-input')
   return (
     <div className="mx-4 flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4" data-testid="phone-screenshot-pick">
       <p className="text-[14px] leading-snug text-fg">Zrób zrzut ekranu listy operacji w aplikacji XTB albo banku i wybierz go tutaj. Telefon odczyta daty, nazwy i kwoty – przed dodaniem sprawdzisz je na liście.</p>
       <p className="text-[13px] leading-snug text-muted">Tekst rozpoznaje sam telefon – obraz nigdzie nie jest wysyłany.</p>
-      <button type="button" className="btn btn-accent h-[44px] justify-center text-[15px]" disabled={reading || busy} onClick={() => input.current?.click()} data-testid="phone-screenshot-choose">
+      <button type="button" className="btn btn-accent h-[44px] justify-center text-[15px]" disabled={reading || busy || shot.picking} onClick={shot.pick} data-testid="phone-screenshot-choose">
         Wybierz zrzut ekranu
       </button>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.currentTarget.files?.[0]
-          // The same image chosen again later is a change too.
-          e.currentTarget.value = ''
-          if (f) void openScreenFile(f)
-        }}
-        data-testid="phone-screenshot-input"
-      />
+      {shot.field}
       {session.phase === 'reading' && <Progress name={session.name} progress={session.progress} />}
       {session.phase === 'error' && <ReadError name={session.name} message={session.message} />}
     </div>
@@ -158,14 +164,14 @@ function AddedNote({ added, onOpen }: { added: ScreenAdded; onOpen: OpenPage }) 
         )}
         {!undone && n > 0 && (
           <span className="text-muted" data-testid="phone-screenshot-added-hint">
-            {n} {plural(n, 'wydatek', 'wydatki', 'wydatków')} bez kategorii – {started ? `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Powiadomieniach („Bez kategorii”).` : `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Operacjach (dotknij operacji i wybierz kategorię).`}
+            {n} {plural(n, 'wydatek', 'wydatki', 'wydatków')} bez kategorii – {started ? `${n === 1 ? 'opiszesz go' : 'opiszesz je'} na liście „Do zrobienia”.` : `${n === 1 ? 'opiszesz go' : 'opiszesz je'} w Operacjach (dotknij operacji i wybierz kategorię).`}
           </span>
         )}
         {!undone && (
           <div className="flex flex-wrap gap-2">
             {n > 0 && (
               <button type="button" className="btn h-[44px] px-4 text-[14px]" onClick={() => onOpen(started ? 'inbox' : 'operations')} data-testid="phone-screenshot-added-open">
-                {started ? 'Powiadomienia' : 'Operacje'}
+                {started ? 'Do zrobienia' : 'Operacje'}
               </button>
             )}
             {exists && (
@@ -290,7 +296,13 @@ function Review() {
         </fieldset>
       )}
       {rows.length > 0 && <p className="px-4 text-[13px] leading-snug text-muted">Wydatek ma minus przed kwotą. Poprawki dotyczą tylko tej listy.</p>}
-      <div className="mx-4 flex min-w-0 flex-col gap-2" data-testid="phone-screenshot-plan">
+      <button type="button" className="btn mx-4 h-[44px] justify-center text-[14px]" disabled={busy} onClick={discardScreenImport} data-testid="screen-discard">
+        Odrzuć
+      </button>
+      {/* At the screen's bottom whatever the list's length (T3), with the keyboard up at the list's end (`phone.css`). The bar grows
+          upwards: the button stays under the finger, what is asked or said stands over it. */}
+      <div className="phone-pinned flex min-w-0 flex-col gap-2 border-t border-line bg-bg px-4 py-2" data-testid="phone-screenshot-plan">
+        {asking && ask && <ReimportAsk suspect={ask.doubt.suspect} total={ask.doubt.total} />}
         {counts.taken > 0 && !problems.length && (
           <p className="text-[14px] text-fg" role="status" data-testid="phone-screenshot-summary" data-created={view?.created} data-known={view?.known} data-maybe={view?.maybe}>
             {view ? (
@@ -311,17 +323,13 @@ function Review() {
             Telefon nie ma świeżej kopii budżetu z OneDrive – „już w budżecie” sprawdza kopię z ostatniej synchronizacji.
           </p>
         )}
-        <button type="button" className="btn btn-accent h-[48px] justify-center text-[15px]" disabled={!canAdd} onClick={() => once(add)} data-testid="phone-screenshot-add">
-          {busy ? 'Dodawanie…' : view && view.created + view.joined > 0 ? `Dodaj ${toAdd(view.created + view.joined)}` : 'Dodaj'}
-        </button>
-        {asking && ask && <ReimportAsk suspect={ask.doubt.suspect} total={ask.doubt.total} />}
         {why && (
           <span className="min-w-0 text-[13px] leading-snug text-warn" data-testid="phone-screenshot-why">
             {why}
           </span>
         )}
-        <button type="button" className="btn h-[44px] justify-center text-[14px]" disabled={busy} onClick={discardScreenImport} data-testid="screen-discard">
-          Odrzuć
+        <button type="button" className="btn btn-accent h-[48px] justify-center text-[15px]" disabled={!canAdd} onClick={() => once(add)} data-testid="phone-screenshot-add">
+          {busy ? 'Dodawanie…' : view && view.created + view.joined > 0 ? `Dodaj ${toAdd(view.created + view.joined)}` : 'Dodaj'}
         </button>
       </div>
       {zoom && (
@@ -334,8 +342,8 @@ function Review() {
 }
 
 /**
- * Most rows look added already under other names (the same day and amount on the account – I1-3): asked under „Dodaj”, which
- * stays where it was (off) – nothing grows under the finger.
+ * Most rows look added already under other names (the same day and amount on the account – I1-3): asked over „Dodaj”, which
+ * stays where it was (off) – nothing comes under the finger.
  */
 function ReimportAsk({ suspect, total }: { suspect: number; total: number }) {
   const busy = useImport((s) => s.busy)
@@ -376,7 +384,8 @@ const PhoneRow = memo(function PhoneRow({ row, problem, fate }: { row: ReviewRow
       </label>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <TextField className={cx('w-full min-w-0', dim)} value={row.name} onChange={(name) => editScreenRow(row.id, { name })} placeholder="Nazwa" aria-label="Nazwa" data-testid="screen-row-name" />
-        <div className="flex min-w-0 gap-2">
+        {/* Bigger text on a small phone: the amount under the day, never out of the card. */}
+        <div className="flex min-w-0 flex-wrap gap-2">
           <DateField allowEmpty className={cx('w-0 min-w-0 flex-1', dim)} value={row.date} onChange={(date) => editScreenRow(row.id, { date })} aria-label="Data" data-testid="screen-row-date" />
           <AmountField allowNegative allowEmpty className={cx('w-0 min-w-0 flex-1 text-right', dim)} value={row.amount} onChange={(amount) => editScreenRow(row.id, { amount })} aria-label="Kwota (wydatek z minusem)" data-testid="screen-row-amount" />
         </div>

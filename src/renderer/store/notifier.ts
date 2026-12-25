@@ -3,11 +3,12 @@
  * once (remembered in localStorage), clicking leads to its screen. Only the main window runs it.
  */
 import { openWatchReport, openYearReview } from '../features/reports/state'
-import { warsawNow } from '@shared/calc/dates'
+import { mondayOf, warsawNow } from '@shared/calc/dates'
+import { weekNumbers } from '@shared/calc/intel'
 import { categoryIndex } from '@shared/calc/operations'
-import { bundleNotices, dueNotices, morningTouch, type Notice } from '@shared/notify'
+import { bundleNotices, dueNotices, eveningTagDay, heldKeys, morningTouch, noticeSent, type Notice } from '@shared/notify'
 import { noNarrowing } from '@shared/operationsView'
-import { confirmationsOf } from '@shared/calc/briefing'
+import { confirmationsOf, importsOf } from '@shared/calc/briefing'
 import { api } from '../lib/api'
 import { playSound } from '../lib/sounds'
 import { plnText } from '../components/fields'
@@ -24,7 +25,8 @@ import { futureNow } from '../features/radar/future'
 import { newBankFilesNow, openBankFile } from './bankFiles'
 import { openSensor } from '../features/sensors/open'
 import { anomaliesNow, returnsNow } from '../features/sensors/state'
-import { confirmNoSpend, eveningDayNow, eveningNow, noSpendWarning, snoozeEvening } from '../features/evening/state'
+import { eveningEntryDay, eveningNow, snoozeFromTray } from '../features/evening/state'
+import { quickOpenOn, quickOpenOutside } from './quickHost'
 
 const SENT_KEY = 'fi.notify.sent'
 
@@ -53,36 +55,36 @@ function remember(keys: string[], today: string): void {
 let clickedAt = 0
 const CLICK_KEEPS_MS = 5000
 
-/** Where a notification's click (or the tray's „Raport wachty dnia” – 'today') leads. */
+/** Where a notification's click (the tray's „Raport wachty dnia” – 'today', the phone's address – 'quick') leads. */
 export function openTag(tag: string): void {
-  // The evening report's answers from the tray's menu (F13): done here, the window stays where it is.
-  if (tag === 'evening:nospend' || tag === 'evening:snooze') {
-    const ok = tag === 'evening:nospend' ? confirmNoSpend() : (snoozeEvening(), true)
+  // „Przypomnij za 30 min” from the tray's menu (F13): done here, the window stays where it is.
+  if (tag === 'evening:snooze') {
+    const said = snoozeFromTray()
     // The window hidden: the answer as a notification (its toast is not seen).
-    if (document.visibilityState !== 'visible')
-      void api.notify({ title: 'Wieczorne dopisanie', body: !ok ? 'Nie zapisano – otwórz okno aplikacji.' : tag === 'evening:nospend' ? (noSpendWarning() ?? 'Dziś bez wydatków – zapisane.') : 'Przypomnę za 30 minut.', tag: 'evening', silent: true })
+    if (document.visibilityState !== 'visible') void api.notify({ title: 'Wieczorne dopisanie', body: said, tag: 'evening', silent: true })
     return
   }
   clickedAt = Date.now()
-  // The evening reminder's day (D142: after midnight the day that ended).
-  const today = tag === 'evening' ? eveningDayNow() : warsawNow().date
-  if (tag === 'today' || tag === 'evening') {
+  // The quick entry over whatever is on screen (T2): the phone's address; the evening reminder – on the day of its evening.
+  if (tag === 'quick') return quickOpenOutside(() => quickOpenOn(null))
+  const evening = eveningTagDay(tag)
+  if (evening || tag === 'evening') return quickOpenOutside(() => quickOpenOn(eveningEntryDay(evening), true))
+  if (tag === 'today') {
+    const today = warsawNow().date
     showFilter({ period: { kind: 'range', from: today, to: today }, ...noNarrowing() })
     navigate({ page: 'operations' })
   } else if (tag === 'asteroid' || tag === 'cargo') navigate({ page: 'cargo' })
   else if (tag.startsWith('bankfile:')) void openBankFile(tag.slice('bankfile:'.length))
   else if (tag.startsWith('anomaly:') || tag.startsWith('return:')) openSensor(tag)
   else if (tag === 'import') navigate({ page: 'import' })
-  else if (tag === 'balances') navigate({ page: 'settings', tab: 'accounts' })
   else if (tag === 'backups') navigate({ page: 'settings', tab: 'folder' })
   else if (tag === 'update') navigate({ page: 'settings', tab: 'updates' })
   else if (tag === 'debriefing' || tag === 'low' || tag === 'overrun') navigate({ page: 'month' })
   else if (tag === 'radar') navigate({ page: 'radar' })
-  // The phone (T310): a balance to confirm in its report.
-  else if (tag === 'inbox') navigate({ page: 'inbox' })
   else if (tag === 'reports') openWatchReport()
   else if (tag === 'year') openYearReview()
   else {
+    // Also 'balances' (D167, P4): Sunday's summary with balances to check – their lines in „Do zrobienia”.
     navigate({ page: 'bridge' })
     if (tag === 'dock' || tag.startsWith('dock:')) openDockingTag(tag)
   }
@@ -103,7 +105,7 @@ function check(opened: boolean, toBridge = false): void {
   const notices = dueNotices({
     fleet,
     containers,
-    imports: fi.settings.accounts.filter((a) => !a.archived && a.importFormat === 'mbank').map((a) => ({ name: a.name, last: fi.settings.import.lastImport[a.id] ?? null })),
+    ...importsOf(fi.settings),
     confirmations: confirmationsOf(fi.settings.accounts, listOf(s.records.balances)),
     label: (id) => containers.find((c) => c.id === id)?.name ?? cats.label(id),
     prefs: prefs.notify,
@@ -128,16 +130,15 @@ function check(opened: boolean, toBridge = false): void {
     anomalies: anomaliesNow(),
     returns: returnsNow(),
     evening: eveningNow(),
+    week: () => weekNumbers(listOf(s.records.transactions), fi.settings.categories, mondayOf(fleet.today), fleet.incomeContext),
     seriousPct: fi.settings.game.seriousEnvelopePct,
     // The day's other notices wait for its briefing (AP-16, RY sp. 4).
     briefingShown: !!already[`briefing:${fleet.today}`]
   })
-  const fresh: Notice[] = notices.filter((n) => !already[n.key])
+  const fresh: Notice[] = notices.filter((n) => !noticeSent(n.key, already))
+  const keys = [...fresh.map((n) => n.key), ...heldKeys(notices, already, fleet.today)]
+  if (keys.length) remember(keys, fleet.today)
   if (!fresh.length) return
-  remember(
-    fresh.map((n) => n.key),
-    fleet.today
-  )
   // Another computer in use, this one not (D86): the notices are that one's – kept here as shown, never twice. The
   // window opened or touched just now is in use whatever main said a moment ago.
   const elsewhere = (s.status?.otherMachines ?? []).some((m) => m.inUse)

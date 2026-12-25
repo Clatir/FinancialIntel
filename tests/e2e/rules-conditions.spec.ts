@@ -75,38 +75,47 @@ test('AP-45: reguła z warunkami (kontrahent i kwota) – edytor, import, audyt,
     await page.getByTestId('settings-tab-import').click()
     await expect(rule.getByTestId('import-rule-hits')).toHaveText(`${small.length} op.`)
 
-    // The operation's editor: typed by hand – no hint above 10 zł; up to it, the rule's decision to accept.
+    // The operation's editor: typed by hand – no rule above 10 zł (the category as the shop had it last, said beside it);
+    // up to it, the rule's category comes by itself (D167 D1), with nothing left to accept: who pays is me already.
     await page.keyboard.press('Control+2')
     await page.keyboard.press('Control+n')
     await page.getByTestId('operation-amount').fill('50')
     await page.getByTestId('operation-amount').press('Enter')
     await page.getByTestId('operation-counterparty').fill('Bolt')
     await page.getByTestId('operation-counterparty').press('Enter')
-    await expect(page.getByTestId('operation-category')).toBeVisible()
+    await expect(page.getByTestId('operation-category-source')).toHaveText('jak ostatnio')
     await expect(page.getByTestId('operation-rule-hint')).toHaveCount(0)
-    // Without the rule's hint the officer guesses (the chain of the dictionary).
-    await expect(page.getByTestId('operation-officer')).toBeVisible()
     await page.getByTestId('operation-amount').click()
     await page.getByTestId('operation-amount').fill('5')
     await page.getByTestId('operation-amount').press('Enter')
-    await expect(page.getByTestId('operation-rule-hint')).toHaveText('z reguły „Bolt drobne”: Rozrywka i hobby · wyjścia · płacę ja')
-    // One hint at a time – the rule's; never taken by itself.
+    await expect(page.getByTestId('operation-category')).toHaveAttribute('data-value', OUTINGS)
+    await expect(page.getByTestId('operation-category-source')).toHaveText('z reguły importu')
+    await expect(page.getByTestId('operation-rule-hint')).toHaveCount(0)
     await expect(page.getByTestId('operation-officer')).toHaveCount(0)
-    await expect(page.getByTestId('operation-category')).not.toHaveAttribute('data-value', OUTINGS)
+    // Another category chosen by hand stays – the rule's decision is a click away again.
+    await page.getByTestId('operation-category').fill('na miescie')
+    await page.getByTestId('operation-category').press('Enter')
+    await expect(page.getByTestId('operation-category-source')).toHaveCount(0)
+    await expect(page.getByTestId('operation-rule-hint')).toHaveText('z reguły „Bolt drobne”: Rozrywka i hobby · wyjścia · płacę ja')
+    await expect(page.getByTestId('operation-officer')).toHaveCount(0)
     await page.getByTestId('operation-rule-hint').click()
     await expect(page.getByTestId('operation-category')).toHaveAttribute('data-value', OUTINGS)
     await expect(page.getByTestId('operation-rule-hint')).toHaveCount(0)
 
-    // The quick entry: the same hint once the name is typed.
+    // The quick entry: the same once the name is typed.
     const quick = await quickWindow(app, page)
     await quick.getByTestId('quick-amount').click()
     await quick.getByTestId('quick-amount').fill('4')
     await quick.getByTestId('quick-amount').press('Tab')
     await quick.getByTestId('quick-counterparty').fill('Bolt')
-    await expect(quick.getByTestId('quick-rule-hint')).toHaveText('z reguły „Bolt drobne”: Rozrywka i hobby · wyjścia · płacę ja')
-    // The officer fills in no guess of its own beside it.
-    await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', '')
+    await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', OUTINGS)
+    await expect(quick.getByTestId('quick-category-source')).toHaveText('z reguły')
+    await expect(quick.getByTestId('quick-rule-hint')).toHaveCount(0)
     await expect(quick.getByTestId('quick-officer')).toHaveCount(0)
+    // Another one by hand: the rule's is a click away.
+    await quick.getByTestId('quick-category').fill('na miescie')
+    await quick.getByTestId('quick-category').press('Enter')
+    await expect(quick.getByTestId('quick-rule-hint')).toHaveText('z reguły „Bolt drobne”: Rozrywka i hobby · wyjścia · płacę ja')
     await quick.getByTestId('quick-rule-hint').click()
     await expect(quick.getByTestId('quick-rule-hint')).toHaveCount(0)
     await expect(quick.getByTestId('quick-category')).toHaveAttribute('data-value', OUTINGS)
@@ -142,21 +151,19 @@ test('AP-45: „także dla wpisów ręcznych” w edytorze reguły marki i na li
     await expect.poll(() => manualOf(netflix.id)).toBe(true)
     await expect(rule.getByTestId('import-rule-manual-mark')).toBeVisible()
 
-    // Typed by hand: the brand's rule proposes its category, the keyword of the name its own.
+    // Typed by hand: the brand's rule gives its category, the keyword of the name its own (D167 D1).
     await page.keyboard.press('Control+2')
     await page.keyboard.press('Control+n')
     await page.getByTestId('operation-amount').fill('43')
     await page.getByTestId('operation-amount').press('Enter')
     await page.getByTestId('operation-counterparty').fill('Netflix')
     await page.getByTestId('operation-counterparty').press('Enter')
-    await expect(page.getByTestId('operation-rule-hint')).toContainText('z reguły „Netflix”: ')
-    await page.getByTestId('operation-rule-hint').click()
     await expect(page.getByTestId('operation-category')).toHaveAttribute('data-value', FUN)
+    await expect(page.getByTestId('operation-category-source')).toHaveText('z reguły importu')
     await page.getByTestId('operation-counterparty').fill('Kawiarnia Pod Lipą')
     await page.getByTestId('operation-counterparty').press('Enter')
-    await expect(page.getByTestId('operation-rule-hint')).toContainText('z reguły „kawiarnia”: ')
-    await page.getByTestId('operation-rule-hint').click()
     await expect(page.getByTestId('operation-category')).toHaveAttribute('data-value', COFFEE)
+    await expect(page.getByTestId('operation-rule-hint')).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await app.close()

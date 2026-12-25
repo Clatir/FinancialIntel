@@ -36,6 +36,7 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
 - Powiadomienia planowane na 7 dni (`shared/notifyPlan.ts`, `PLANNED_MAX` 60). Wieczorne przypomnienie o godzinie
   00:00–04:59 (`lateEvening`, D142) to wieczór dnia poprzedniego – planowane następnego dnia pod kluczem swojego dnia
   (`eveningDay`), jak w `dueNotices` na komputerze i w `features/evening/state.ts` (`eveningDayNow`).
+  Wieczorne „Przypomnij za 30 min” planuje się od razu (`useSnoozes` w `app/notices.ts`) – telefon zaraz idzie do kieszeni.
 - Błąd OneDrive na ekranie i w linii synchronizacji (także odczyt folderu ICTTJ) – tylko `graphErrorText` (`sync/graph.ts`, wzór RD:
   polskie zdanie według statusu i kodu; pełny dysk – „Brak miejsca na OneDrive…”); angielski tekst Graph (`GraphError.message`)
   tylko do konsoli (`warnGraphError`), nigdy `OneDrive: ${e.message}`. Błąd jednego pliku w linii – `fileErrorText` (`engine.ts`).
@@ -55,11 +56,15 @@ Pułapki oznaczone „RD …” pochodzą z przeglądu telefonu RegulatedDay (3.
   `FI_PHONE_BOOT_OK` z `app/PhoneApp.tsx` – nie usuwaj); `.ipa` i `altstore.json` publikuje `verdict` razem z `.exe` (T701); kroki z
   `xcodebuild … | tail` tylko z `shell: bash` (pipefail – inaczej błąd budowy znika w potoku, RD P-43). Plan grup iA–iE
   i pozycje IP… w `docs/plan.md`.
-- **AltStore i wersje (RD D861, D810, P-44) – w FI jeszcze nie ma (sprawdzone w `src/`):** „Podpis ważny do …”
-  i powiadomienia dzień przed wygaśnięciem podpisu (AltStore odnawia go sam, gdy komputer z AltServerem jest w sieci),
-  ostrzeżenia „na komputerze nowsza wersja” (RD `PHONE_SUPPORT_FROM`), `minNative`; ani w kolejce, ani w planie. Gdy
-  wejdą, opisz je tu jako istniejące. Instrukcja bez „Sideload .ipa” (brak odnowień) – `docs/iphone.md`. Własna
-  aktualizacja ekranów bez AltStore (RD D833) – później.
+- **Podpis AltStore (T4, 1.29.0):** tylko instrukcja (`app/PhoneGuides.tsx`, te same kroki w `docs/iphone.md` – zmieniaj
+  razem): odnawianie w Skrótach, powiadomienia AltStore, warunki. Aplikacja nie zna daty końca podpisu – nie pokazuj „ważny
+  do …” ani własnego ostrzeżenia. Nazwy iOS bierz z polskiego wsparcia Apple; czego nie potwierdzisz, opisz ogólnie.
+- **Czego w FI nie ma (RD D810, D833, P-44):** ostrzeżenia „na komputerze nowsza wersja” (RD `PHONE_SUPPORT_FROM`),
+  `minNative`, własnej aktualizacji ekranów bez AltStore. Gdy wejdą, opisz je tu. Ekrany nowsze od powłoki pytają o metodę
+  `FiNative` przed wywołaniem (`hasNative` w `native.ts`) i mają zastępstwo. Instrukcja bez „Sideload .ipa”.
+- **Adres `financialintel://wpis` (T2, `openUrl.ts`):** otwiera szybki wpis i nic więcej – bez parametrów; `auth` należy do
+  logowania. iOS powtarza `getLaunchUrl` przez cały przebieg aplikacji (także po przeładowaniu strony) – `listenUrls` bierze
+  go raz. W teście: zdarzenie `fi:open-url`, `launchUrl` w `__FI_PHONE_TEST__`.
 - Przed wydaniem dużej grupy telefonu – przegląd całości (skill `etap`).
 
 Szczegóły i powody zmian: `docs/archiwum/claude-md-do-1.15.4.md` (sekcje „iA”–„iC”) i rejestry decyzji (D92, D93 w `docs/decyzje.md`, T305–T311 w `docs/decyzje-techniczne*.md`).

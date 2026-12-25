@@ -84,15 +84,6 @@ test('AP-33: wypłata z bankomatu – przelew mBank → Gotówka; zakupy gotówk
     await pickCategory(quick, 'quick-category', FOOD)
     await quick.getByTestId('quick-account').selectOption({ label: 'Gotówka' })
     await quick.getByTestId('quick-save').click()
-    // In the quiet hours (23:00–05:00) a note and a confirmation first (testy.md).
-    const night = quick.getByTestId('quick-night-ok')
-    const saved = async () => ((await records(dir, 'transactions')) as unknown as Tx[]).some((t) => t.counterparty === 'Piekarnia')
-    await expect.poll(async () => (await night.isVisible().catch(() => false)) || (await saved())).toBe(true)
-    if (await night.isVisible().catch(() => false)) {
-      await quick.getByTestId('quick-log-note').fill('test nocny')
-      await night.check()
-      await quick.getByTestId('quick-save').click()
-    }
     await expect
       .poll(async () => ((await records(dir, 'transactions')) as unknown as Tx[]).filter((t) => t.counterparty === 'Piekarnia').map((t) => [t.kind, t.accountId, t.amount, t.categoryId]))
       .toEqual([['expense', CASH_ACCOUNT_ID, -5536, FOOD]])
@@ -112,7 +103,8 @@ test('AP-33: wypłata z bankomatu – przelew mBank → Gotówka; zakupy gotówk
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-accounts').click()
     await expect(page.locator('[data-testid="account-row"][data-name="Gotówka"]').getByTestId('account-balance')).toHaveText('124,64 zł')
-    await expect(page.locator('[data-testid="account-row"][data-name="mBank"]').getByTestId('account-balance')).toHaveText('4 800,00 zł')
+    // With an opening balance: in the row compared with the bank (1.29.0).
+    await expect(page.locator('[data-testid="account-row"][data-name="mBank"]').getByTestId('account-bank-now')).toHaveText('4 800,00 zł')
     expect(errors).toEqual([])
   } finally {
     await app.close()

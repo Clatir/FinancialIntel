@@ -3,26 +3,36 @@
  * (categories, accounts, today's energy, the officer's hints) and saves the operations typed there – the main window
  * owns the data folder's records.
  */
-import type { QuickData, QuickResult } from '@shared/api'
+import type { QuickAction, QuickData, QuickLast, QuickResult } from '@shared/api'
 import { entryAccount, quickTemplates } from '@shared/calc/quick'
 import { hashTags, withoutHashTags, withTags } from '@shared/calc/tags'
 import { knownTagsOf, lastTagOf } from '../features/tags/state'
 import { daysInMonth, warsawNow } from '@shared/calc/dates'
 import { loanChoices } from '@shared/calc/loans'
 import { categoryIndex } from '@shared/calc/operations'
+import { cashDebtOf } from '@shared/calc/repayments'
+import type { ShopFill } from '@shared/calc/shops'
 import { newId } from '@shared/ids'
+import { sameContentAs } from '@shared/merge'
 import { foreignOf, lastCurrencyOf } from '@shared/foreign'
 import { shareSplits } from '@shared/calc/share'
 import { envelopeKind, inflowOf, SCHEMA_VERSION, shareSchema, transactionSchema, ulidSchema, type Share, type Transaction } from '@shared/schema'
 import { rememberInflows, sureCoversOf } from '../features/household/actions'
+import { plnText } from '../components/fields'
 import { api } from '../lib/api'
+import { plDate } from '../lib/format'
 import { playSound } from '../lib/sounds'
-import { addRecord, listOf, unsavedOf, useData, writeNow } from './data'
+import { addRecord, canWrite, listOf, unsavedOf, updateRecord, useData, writeNow } from './data'
 import { recentCategoryIds } from '../features/operations/pick'
-import { officerNow } from './officer'
-import { fleetNow } from './fleet'
+import { deleteOperation, dockedIn, newOperation } from '../features/operations/state'
+import { draftOf, lastOf } from '../features/quick/draftOf'
+import { hintIndexNow, officerNow } from './officer'
+import { fleetNow, fleetWithout } from './fleet'
+import { shopsNow } from './shops'
 import { useMachine } from './machine'
-import { toast } from './ui'
+import { eveningDayNow, eveningNow, snoozeFromEntry } from '../features/evening/state'
+import { closeToast, toast, useUi } from './ui'
+import { asLeft, leftNow, movesConfirmed } from './undo'
 
 const ACCOUNT_KEY = 'fi.operations.account'
 
@@ -46,8 +56,14 @@ export function quickData(): QuickData | null {
       return { id: c.id, label: cats.label(c.id), mainId: main?.id ?? c.id, envelope: main ? envelopeKind(main) : null }
     })
   const accounts = fi.settings.accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name }))
-  const fleet = fleetNow()
-  const { lastByBrand, counterparties } = officerNow()
+  // An entry being corrected: the debts and today's amount as if it were not there – its new content is counted over them.
+  const corrected = editing ? s.records.transactions[editing]?.record : undefined
+  const fleet = corrected ? fleetWithout(corrected.id) : fleetNow()
+  const today = warsawNow().date
+  const { counterparties } = officerNow()
+  const shops = shopsNow()
+  // The evening its reminder may still be put off for (T2): the reminder on, no expense of the day yet.
+  const eveningOpen = useMachine.getState().prefs.notify.evening && eveningNow()?.done === false
   return {
     categories,
     accounts,
@@ -70,16 +86,20 @@ export function quickData(): QuickData | null {
       : null,
     quietHours: fi.settings.orders.quietHours,
     impulseThreshold: fi.settings.orders.impulseThreshold,
-    lastByBrand,
+    lastByBrand: shops.lastByBrand,
     counterparties,
+    shopAccounts: shops.accounts,
+    usual: shops.usual,
     recentCategories: recentCategoryIds(listOf(s.records.transactions)).slice(0, 20),
+    frequentCategories: hintIndexNow().frequent.out.slice(0, 20),
     rules: fi.settings.import.rules,
     aliases: fi.settings.import.aliases,
     members: fi.settings.household.members
       .filter((m) => !m.archived)
       .map((m) => {
         const b = fleet?.receivables.members.find((x) => x.memberId === m.id)
-        return { id: m.id, name: m.name, owed: b?.owed ?? 0, deposit: b?.deposit ?? 0, inflow: inflowOf(m), via: m.via ?? null }
+        const back = fleet ? (cashDebtOf(fleet.household, m.id, fi.settings.import.notDuplicates)?.amount ?? null) : null
+        return { id: m.id, name: m.name, owed: b?.owed ?? 0, deposit: b?.deposit ?? 0, inflow: inflowOf(m), via: m.via ?? null, back }
       }),
     // The open loans given (D100): any inflow may repay one.
     loans: loanChoices(listOf(s.records.loans), fleet?.loans).map((l) => ({ id: l.id, name: l.name, open: l.open })),
@@ -89,10 +109,13 @@ export function quickData(): QuickData | null {
     readOnlyReason: s.switching ? QUICK_SWITCHING : (s.status?.readOnlyReason ?? null),
     // The folder the lists are of (AF-75): a draft made with another folder's lists is not saved into this one.
     folder: s.status?.dataDir ?? null,
-    ...quickTemplates(listOf(s.records.transactions)),
+    ...quickTemplates(listOf(s.records.transactions), today, fi.settings.import.aliases, shops.index),
     knownTags: knownTagsOf(listOf(s.records.transactions)),
-    lastTag: lastTagOf(listOf(s.records.transactions), warsawNow().date),
-    lastCurrency: lastCurrencyOf(listOf(s.records.transactions))
+    lastTag: lastTagOf(listOf(s.records.transactions), today),
+    lastCurrency: lastCurrencyOf(listOf(s.records.transactions)),
+    evening: eveningOpen ? eveningDayNow() : null,
+    lastEntry: lastSaved && asSaved(lastSaved) ? lastOf(s.records.transactions[lastSaved]!.record, fi.settings.household.members, today) : null,
+    editing: corrected ? { ...lastOf(corrected, fi.settings.household.members, today), draft: draftOf(corrected) } : null
   }
 }
 
@@ -100,6 +123,8 @@ export function quickData(): QuickData | null {
 export interface QuickDraft {
   /** The operation's id, given in the quick window (B51): a draft that comes twice is saved once. */
   id?: string
+  /** The saved entry this draft corrects (P5, „Popraw”): the same record changed, never a second one. */
+  editOf?: string
   /** The data folder of the lists it was typed with (`QuickData.folder`, AF-75). */
   folder?: string | null
   kind: 'expense' | 'income' | 'refundable'
@@ -142,9 +167,9 @@ export interface QuickDraft {
   foreign?: { amount: number; currency: string } | null
 }
 
-/** The operation of a quick draft (or why not). */
-export function quickTransaction(d: QuickDraft, now = new Date().toISOString()): Transaction | string {
-  if (!Number.isInteger(d.amount) || d.amount <= 0) return 'Wpisz kwotę.'
+/** The operation of a quick draft (or why not); `partial` – without its amount yet („Pełny formularz” takes it as it is). */
+export function quickTransaction(d: QuickDraft, now = new Date().toISOString(), partial = false): Transaction | string {
+  if (!Number.isInteger(d.amount) || (partial ? d.amount < 0 : d.amount <= 0)) return 'Wpisz kwotę.'
   if (!d.accountId) return 'Wybierz konto.'
   const income = d.kind === 'income'
   const sign = income ? 1 : -1
@@ -222,24 +247,225 @@ export function quickTransaction(d: QuickDraft, now = new Date().toISOString()):
 
 let started = false
 
-/** The day of the next opening's fresh draft (`QuickData.draftDay`, `quickOpenOn`); null – today and now. */
-let nextDay: string | null = null
+/** The day of the next opening's fresh draft (`QuickData.draftDay`, `quickOpenOn`) and whether the evening asked for it; null – today and now. */
+let nextDay: { day: string; evening: boolean } | null = null
 
 /**
- * Open the quick entry with a fresh draft for `day`, without an hour (D142 – the evening report's „Dopisz” after midnight:
- * the day that ended); null – today and now, as `api.quickOpen`. The next request of the quick window takes it.
+ * An entry saved here (P5), for „Cofnij” and „Popraw” until the app closes: as the store held it then (`left`) and, after
+ * a correction, what it was before it.
  */
-export function quickOpenOn(day: string | null): void {
-  nextDay = day
+interface SavedEntry {
+  left: Transaction
+  before: Transaction | null
+}
+const savedEntries = new Map<string, SavedEntry>()
+/** The entry saved last – the window's „Ostatnio: …”. */
+let lastSaved: string | null = null
+/** The entry being corrected in the quick window; `editNow` – the next opening starts with it (the phone's toast). */
+let editing: string | null = null
+let editNow = false
+
+/**
+ * Whose entry a toast says („Zapisano: Lidl 86,40 zł” – one toast for two purchases alike: the later one's). It goes once it
+ * is no longer so: the entry corrected or taken back in the quick window.
+ */
+const said = new Map<string, string>()
+function unsay(id: string): void {
+  for (const [text, of] of said) {
+    if (of !== id) continue
+    said.delete(text)
+    for (const t of useUi.getState().toasts) if (t.text === text) closeToast(t.id)
+  }
+}
+
+/** Still as it was saved here: only then it is taken back or corrected (`store/undo.ts`). */
+const asSaved = (id: string): boolean => asLeft('transactions', id, savedEntries.get(id)?.left)
+
+const CHANGED = 'Ten wpis zmienił się od zapisu i zostaje, jak jest – znajdziesz go w Operacjach.'
+const GONE = 'Tego wpisu już nie ma.'
+
+/** „Lidl 86,40 zł”, „Lidl 86,40 zł (22.12.2026)”. */
+function entryLabel(t: Transaction): string {
+  const e: QuickLast = lastOf(t, useData.getState().fi?.settings.household.members ?? [], warsawNow().date)
+  return `${e.name} ${plnText(e.amount)} zł${e.day ? ` (${plDate(e.day)})` : ''}`
+}
+
+/** Why nothing is taken now: no folder, another one opening (AF-75), a read-only one. */
+function folderRefusal(): string | null {
+  const s = useData.getState()
+  if (!s.fi || s.phase !== 'ready') return 'Najpierw otwórz folder danych.'
+  if (s.switching) return QUICK_SWITCHING
+  return s.status?.readOnly ? (s.status.readOnlyReason ?? 'Folder jest tylko do odczytu.') : null
+}
+
+const CONFIRMED = 'Saldo konta z tego dnia jest już potwierdzone – popraw ten wpis w Operacjach.'
+
+/** Why an entry cannot be corrected here: changed since it was saved, or a payout divided on it meanwhile. */
+function correctionRefusal(id: string): string | null {
+  const why = folderRefusal()
+  if (why) return why
+  if (!useData.getState().records.transactions[id]) return GONE
+  if (!asSaved(id)) return CHANGED
+  return dockedIn(useData.getState().records.dockings, id) ? 'Ten wpływ jest już podzielony – popraw go w Operacjach.' : null
+}
+
+/**
+ * Open the quick entry with a fresh draft for `day`, without an hour – `evening`: from the evening's reminder or its bar's
+ * „Dopisz” (T2; after midnight the day that ended – D142); null – today and now, as `api.quickOpen`. The next request of
+ * the quick window takes it.
+ */
+export function quickOpenOn(day: string | null, evening = false): void {
+  nextDay = day ? { day, evening } : null
   void api.quickOpen()
+}
+
+/** An opening asked for before the folder is read waits for it at most this long – later it would come out of nowhere. */
+const OUTSIDE_WAIT_MS = 60_000
+/** Gives up the opening that waits. */
+let forget: (() => void) | null = null
+
+/**
+ * The quick entry opened from outside the app (T2): the evening reminder's tap, the phone's address – also at a cold start,
+ * when the folder is still being read: it waits, the last one asked for. A folder that does not open – nothing: the screen
+ * says why. It only opens the window; a draft kept there stays.
+ */
+export function quickOpenOutside(open: () => void): void {
+  forget?.()
+  const { phase } = useData.getState()
+  if (phase === 'ready') return open()
+  if (phase !== 'boot') return
+  const asked = Date.now()
+  const stop = useData.subscribe((s) => {
+    if (s.phase === 'boot') return
+    forget?.()
+    if (s.phase === 'ready' && Date.now() - asked <= OUTSIDE_WAIT_MS) open()
+  })
+  forget = () => {
+    stop()
+    forget = null
+  }
+}
+
+/**
+ * „Nowa operacja” (D6 – the page bar, Ctrl+N, the palette): the quick entry over the screen shown; in Operacje itself – a
+ * new entry in the editor.
+ */
+export function newEntry(): void {
+  if (useUi.getState().route.page === 'operations') newOperation()
+  else if (canWrite()) void api.quickOpen()
 }
 
 /** What the quick window asked for: the data, with the day of an opening for another day (`quickOpenOn`) – once. */
 function requested(): QuickData | null {
   const data = quickData()
   const day = nextDay
+  const now = editNow
   nextDay = null
-  return data && day ? { ...data, draftDay: day } : data
+  editNow = false
+  return data && { ...data, ...(day ? { draftDay: day.day, ...(day.evening ? { fromEvening: true } : {}) } : {}), ...(now && data.editing ? { editNow: true } : {}) }
+}
+
+/** „Popraw” of a saved entry from outside the quick window (the phone's toast): it opens with the entry. */
+function correct(id: string): void {
+  const why = correctionRefusal(id)
+  if (why) return toast(why, 'info', 7000)
+  editing = id
+  editNow = true
+  void api.quickOpen()
+}
+
+/** The entries whose „Cofnij” has not answered yet. */
+const undoing = new Set<string>()
+
+/**
+ * „Cofnij” once per answer: asked for again before it (a double click) it would take back what stands under it – after the
+ * correction the entry itself, unseen. null – nothing done, the first one answers.
+ */
+async function undoOnce(id: string): Promise<QuickResult | null> {
+  if (undoing.has(id)) return null
+  undoing.add(id)
+  try {
+    return await undoEntry(id)
+  } finally {
+    undoing.delete(id)
+  }
+}
+
+/**
+ * „Cofnij” of an entry saved here (P5): its correction taken back – the entry as it was before it –, else the entry goes
+ * (its own „Cofnij” brings it back). Only while it is still as it was saved: a change made since stays.
+ */
+async function undoEntry(id: string): Promise<QuickResult> {
+  const why = folderRefusal()
+  if (why) return { ok: false, message: why }
+  const e = savedEntries.get(id)
+  const t = useData.getState().records.transactions[id]?.record
+  if (!e || !t || !asSaved(id)) return { ok: false, message: t ? CHANGED : GONE }
+  const label = entryLabel(t)
+  if (e.before) {
+    const before = e.before
+    if (movesConfirmed(t, before)) return { ok: false, message: CONFIRMED }
+    if (!updateRecord('transactions', id, () => before)) return { ok: false, message: CHANGED }
+    savedEntries.set(id, { left: leftNow('transactions', id)!, before: null })
+    unsay(id)
+    await writeNow('transactions', id)
+    return { ok: true, message: `Cofnięto poprawkę: ${entryLabel(before)}.` }
+  }
+  if (movesConfirmed(t, null)) return { ok: false, message: CONFIRMED }
+  if (editing === id) editing = null
+  unsay(id)
+  await deleteOperation(t, label)
+  // Refused by the disk: the entry is back, and so is what is known of it.
+  if (useData.getState().records.transactions[id]) return { ok: false, message: 'Nie udało się cofnąć wpisu – został zapisany.' }
+  savedEntries.delete(id)
+  if (lastSaved === id) lastSaved = null
+  return { ok: true, message: `Cofnięto: ${label}.` }
+}
+
+/** The toast's „Cofnij”: a deletion says itself (with its own „Cofnij”), the rest is said here. */
+async function undoSaid(id: string): Promise<void> {
+  const correction = !!savedEntries.get(id)?.before
+  const r = await undoOnce(id)
+  if (r && (!r.ok || correction)) toast(r.message, r.ok ? 'success' : 'info', 7000)
+}
+
+/** Something else than a save asked for in the quick window (`QuickAction`). */
+async function quickAct(action: QuickAction): Promise<void> {
+  const answer = (r: QuickResult) => void api.quickResult({ ...r, act: action.do, data: quickData() })
+  if (action.do === 'undo') {
+    const r = await undoOnce(action.id)
+    return r ? answer(r) : undefined
+  }
+  if (action.do === 'keep') {
+    editing = null
+    return answer({ ok: true, message: '' })
+  }
+  if (action.do === 'snooze') return answer({ ok: true, message: snoozeFromEntry(action.day) })
+  if (action.do === 'edit') {
+    const why = correctionRefusal(action.id)
+    if (!why) editing = action.id
+    return answer(why ? { ok: false, message: why } : { ok: true, message: '' })
+  }
+  const why = toFullForm(action.draft as QuickDraft, action.fill as ShopFill)
+  answer(why ? { ok: false, message: why } : { ok: true, message: '' })
+}
+
+/**
+ * „Pełny formularz” (D6): the draft goes on in the editor of Operacje, with who filled its category and account. With
+ * something typed it is an operation at once, as anything typed in the editor – leaving the screen never drops it. Returns
+ * why not.
+ */
+function toFullForm(draft: QuickDraft, fill: ShopFill): string | null {
+  const why = folderRefusal()
+  if (why) return why
+  const t = quickTransaction(draft, undefined, true)
+  if (typeof t === 'string') return t
+  const gone = listsChanged(draft, t)
+  if (gone) return gone
+  const typed = t.amount !== 0 || !!t.counterparty || !!t.note || !!t.logNote || !!t.tags?.length || t.splits.length > 0 || !!t.foreign
+  const id = newOperation(t, fill)
+  if (typed) updateRecord('transactions', id, (r) => ({ ...r, ...sureCoversOf(r) }))
+  return null
 }
 
 /** Listen to the quick window (once, in the main window). */
@@ -269,17 +495,19 @@ export function initQuickHost(): void {
     if (s.prefs !== p.prefs) push()
   })
   api.onQuickAdd((raw) => void quickAdd(raw as QuickDraft))
+  api.onQuickAct((action) => void quickAct(action))
 }
 
 /** Said by the quick entry while another folder opens (AF-75). */
 const QUICK_SWITCHING = 'Trwa otwieranie innego folderu – spróbuj za chwilę.'
 
 /**
- * „Zapisano.” only once the operation is on the disk (AP-1, AF-2): a write that did not go (the data folder gone) says so –
- * the operation waits in the main window and is written by itself once the folder is back.
+ * „Zapisano: Lidl 86,40 zł.” only once the operation is on the disk (AP-1, AF-2): a write that did not go (the data folder
+ * gone) says so – the operation waits in the main window and is written by itself once the folder is back.
  */
-function savedAnswer(id: string, saved: boolean): QuickResult {
-  if (saved) return { ok: true, message: 'Zapisano.' }
+function savedAnswer(id: string, saved: boolean, word = 'Zapisano'): QuickResult {
+  const t = useData.getState().records.transactions[id]?.record
+  if (saved) return { ok: true, message: t ? `${word}: ${entryLabel(t)}.` : `${word}.` }
   const why = unsavedOf('transactions', id)
   return {
     ok: true,
@@ -288,37 +516,75 @@ function savedAnswer(id: string, saved: boolean): QuickResult {
   }
 }
 
-/** An operation from the quick window (`QuickDraft`): checked against the folder now, saved, answered once on the disk. */
-export async function quickAdd(draft: QuickDraft): Promise<void> {
-  const answer = (r: QuickResult) => void api.quickResult(r)
+/** The lists of the window may be older than the folder's (B125, AF-75): what the draft names that is gone; null – all there. */
+function listsChanged(draft: QuickDraft, t: Transaction): string | null {
   const s = useData.getState()
-  if (!s.fi || s.phase !== 'ready') return answer({ ok: false, message: 'Najpierw otwórz folder danych.' })
-  if (s.switching) return answer({ ok: false, message: QUICK_SWITCHING })
-  if (s.status?.readOnly) return answer({ ok: false, message: s.status.readOnlyReason ?? 'Folder jest tylko do odczytu.' })
   // Typed with the lists of another folder (opened meanwhile – AF-75): never saved into this one unseen.
   if (draft.folder && s.status && draft.folder !== s.status.dataDir)
-    return answer({ ok: false, message: 'W międzyczasie otwarto inny folder danych – sprawdź wpis (listy i budżet są już z tego folderu) i zapisz ponownie.' })
-  // Sent again (a second Enter before the answer came, B51): it is there already – said as it is on the disk.
-  if (draft.id && s.records.transactions[draft.id]) return answer(savedAnswer(draft.id, await writeNow('transactions', draft.id)))
-  const t = quickTransaction(draft)
-  if (typeof t === 'string') return answer({ ok: false, message: t })
-  // The lists of the window may be older than the folder's (B125): an account, a category or a household member it
-  // no longer has is refused – an archived one is still the folder's.
-  const settings = s.fi.settings
-  if (!settings.accounts.some((a) => a.id === t.accountId)) return answer({ ok: false, message: 'Lista kont się zmieniła – wybierz konto ponownie.' })
+    return 'W międzyczasie otwarto inny folder danych – sprawdź wpis (listy i budżet są już z tego folderu) i zapisz ponownie.'
+  // An account, a category or a household member the folder no longer has is refused – an archived one is still its.
+  const settings = s.fi!.settings
+  if (!settings.accounts.some((a) => a.id === t.accountId)) return 'Lista kont się zmieniła – wybierz konto ponownie.'
   const known = new Set(settings.categories.map((c) => c.id))
-  if ([t.categoryId, ...t.splits.map((x) => x.categoryId)].some((id) => id && !known.has(id))) return answer({ ok: false, message: 'Lista kategorii się zmieniła – wybierz kategorię ponownie.' })
+  if ([t.categoryId, ...t.splits.map((x) => x.categoryId)].some((id) => id && !known.has(id))) return 'Lista kategorii się zmieniła – wybierz kategorię ponownie.'
   const members = new Set(settings.household.members.map((m) => m.id))
   if ([t.memberId, ...t.splits.map((x) => x.memberId), ...(t.share?.lines.map((l) => l.memberId) ?? [])].some((id) => id && !members.has(id)))
-    return answer({ ok: false, message: 'Lista domowników się zmieniła – wybierz domownika ponownie.' })
+    return 'Lista domowników się zmieniła – wybierz domownika ponownie.'
   // A part's loan (D100): a loan given of the Radar, still open – closed or gone meanwhile, the part would be income.
   const usable = (id: string) => {
     const l = s.records.loans[id]?.record
     return !!l && l.direction === 'given' && l.closedAt == null
   }
-  if (t.splits.some((x) => x.loanId && !usable(x.loanId))) return answer({ ok: false, message: 'Lista pożyczek się zmieniła – wybierz pożyczkę ponownie.' })
-  // A member's money paying back one purchase of theirs surely (D91): named now, else it waits to be assigned.
-  if (!addRecord('transactions', { ...t, ...sureCoversOf(t) })) return answer({ ok: false, message: 'Folder jest tylko do odczytu.' })
+  return t.splits.some((x) => x.loanId && !usable(x.loanId)) ? 'Lista pożyczek się zmieniła – wybierz pożyczkę ponownie.' : null
+}
+
+/**
+ * The entry `id` corrected (P5): the same record with what the draft holds – its purchases paid back matched again, its
+ * lines' ids kept. Returns why not; null – changed (or nothing to change).
+ */
+function correctEntry(id: string, t: Transaction): string | null {
+  const why = correctionRefusal(id)
+  if (why) return why
+  const s = useData.getState()
+  const was = s.records.transactions[id]!.record
+  const bare: Transaction = { ...t, id, createdAt: was.createdAt, splits: t.splits.map((x, i) => ({ ...x, id: was.splits[i]?.id ?? x.id })) }
+  const next: Transaction = { ...bare, ...sureCoversOf(bare) }
+  // Sent twice (B51) or nothing changed: what „Cofnij” takes back stays as it was.
+  if (sameContentAs(next, was)) return null
+  if (movesConfirmed(was, next)) return CONFIRMED
+  if (!updateRecord('transactions', id, () => next)) return CHANGED
+  savedEntries.set(id, { left: leftNow('transactions', id)!, before: was })
+  return null
+}
+
+/** How long „Zapisano: …” with its „Cofnij” stays (P5): 12 s on the phone after its sheet closes. */
+const SAVED_TOAST_MS = 13_000
+
+/** An operation from the quick window (`QuickDraft`): checked against the folder now, saved, answered once on the disk. */
+export async function quickAdd(draft: QuickDraft): Promise<void> {
+  const answer = (r: QuickResult) => void api.quickResult(r)
+  const why = folderRefusal()
+  if (why) return answer({ ok: false, message: why })
+  const s = useData.getState()
+  const editOf = typeof draft.editOf === 'string' ? draft.editOf : null
+  // Sent again (a second Enter before the answer came, B51): it is there already – said as it is on the disk.
+  if (!editOf && draft.id && s.records.transactions[draft.id] && (!draft.folder || !s.status || draft.folder === s.status.dataDir))
+    return answer(savedAnswer(draft.id, await writeNow('transactions', draft.id)))
+  const t = quickTransaction(draft)
+  if (typeof t === 'string') return answer({ ok: false, message: t })
+  const gone = listsChanged(draft, t)
+  if (gone) return answer({ ok: false, message: gone })
+  const id = editOf ?? t.id
+  if (editOf) {
+    const refused = correctEntry(editOf, t)
+    if (refused) return answer({ ok: false, message: refused })
+  } else {
+    // A member's money paying back one purchase of theirs surely (D91): named now, else it waits to be assigned.
+    if (!addRecord('transactions', { ...t, ...sureCoversOf(t) })) return answer({ ok: false, message: 'Folder jest tylko do odczytu.' })
+    savedEntries.set(id, { left: leftNow('transactions', id)!, before: null })
+  }
+  lastSaved = id
+  editing = null
   // A household member's money with the rest chosen here – by the user (N39): asked once, remembered for them (D80 b).
   if (t.kind === 'income' && t.memberId && draft.advanceChosen) rememberInflows([t])
   if (t.kind === 'income' && draft.shares) {
@@ -331,10 +597,20 @@ export async function quickAdd(draft: QuickDraft): Promise<void> {
     /* ignore */
   }
   playSound('entry')
-  const saved = await writeNow('transactions', t.id)
-  const today = warsawNow().date
-  const label = `Szybki wpis: ${t.counterparty || (t.kind === 'income' ? 'wpływ' : 'wydatek')}${t.date !== today ? ` (${t.date})` : ''}`
-  toast(saved ? `${label}.` : `${label} – czeka na zapis.`, saved ? 'success' : 'info', saved ? 2500 : 6000)
+  const saved = await writeNow('transactions', id)
+  // „Popraw” with nothing changed: saved as it was – its „Cofnij” is the entry's.
+  const word = savedEntries.get(id)?.before ? 'Poprawiono' : 'Zapisano'
+  unsay(id)
+  const text = saved ? `${word}: ${entryLabel(t)}` : `Czeka na zapis: ${entryLabel(t)}`
+  said.set(text, id)
+  toast(
+    text,
+    saved ? 'success' : 'info',
+    SAVED_TOAST_MS,
+    { label: 'Cofnij', run: () => void undoSaid(id) },
+    // On a computer „Popraw” is in the quick window itself („Ostatnio: …”), next to the entry.
+    useData.getState().appInfo?.platform === 'ios' ? { label: 'Popraw', run: () => correct(id) } : undefined
+  )
   // The data as it is after it (F7): a series goes on with today's energy as it is now.
-  answer({ ...savedAnswer(t.id, saved), data: quickData() })
+  answer({ ...savedAnswer(id, saved, word), data: quickData() })
 }

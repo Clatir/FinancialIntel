@@ -5,9 +5,9 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { HistoryEntry } from '@shared/api'
-import { changeLog, changeLogMachines, CHANGELOG_KIND_LABEL, CHANGELOG_KINDS, type ChangeLogEntry, type ChangeLogKind } from '@shared/changeLog'
+import { changeLog, changeLogMachines, CHANGELOG_KIND_LABEL, CHANGELOG_KINDS, withSameCopies, type ChangeLogEntry, type ChangeLogKind } from '@shared/changeLog'
 import { warsawNow, warsawStartOf } from '@shared/calc/dates'
-import { diffRecords } from '@shared/merge'
+import { diffRecords, sameContentAs } from '@shared/merge'
 import type { Transaction } from '@shared/schema'
 import { Badge, Panel, ShowMore } from '../../components/ui'
 import { api } from '../../lib/api'
@@ -19,6 +19,7 @@ import { focusRecord, navigate } from '../../store/ui'
 import { ChangeList } from '../history/HistoryDialog'
 import { restoreVersion } from '../history/actions'
 import { openOperation } from '../operations/state'
+import { sameCopyRows, useSameCopyRev } from './sameCopies'
 
 type Period = 'today' | 'week' | 'month'
 const PERIOD_LABEL: Record<Period, string> = { today: 'dziś', week: '7 dni', month: '30 dni' }
@@ -41,7 +42,9 @@ export function ChangeLogPanel() {
     () => (period === 'today' ? warsawStartOf(warsawNow(new Date(minute)).date).toISOString() : new Date(minute - (period === 'week' ? 7 : 30) * 86_400_000).toISOString()),
     [period, minute]
   )
-  const all = useMemo(
+  const dir = useData((s) => s.status?.dataDir)
+  const copies = useSameCopyRev()
+  const changed = useMemo(
     () =>
       changeLog(
         {
@@ -57,6 +60,10 @@ export function ChangeLogPanel() {
         { since, machine: null, kind: null }
       ),
     [records, fi, since, savedAt]
+  )
+  const all = useMemo(
+    () => withSameCopies(changed, dir ? sameCopyRows(dir) : [], since, (k, id) => (k === 'fi' ? fi : (records[k] as Record<string, { record: unknown } | undefined>)[id]?.record)),
+    [changed, dir, copies, since, records, fi]
   )
   const machines = useMemo(() => changeLogMachines(all), [all])
   const shown = all.filter((e) => (!machine || e.by === machine) && (!kind || e.kind === kind))
@@ -99,7 +106,7 @@ export function ChangeLogPanel() {
       ) : (
         <div className="flex flex-col" data-testid="changelog-list">
           {shown.slice(0, limit).map((e) => (
-            <ChangeRow key={`${e.kind}:${e.id}`} entry={e} />
+            <ChangeRow key={`${e.kind}:${e.id}${e.sameCopy ? `:${e.at}` : ''}`} entry={e} />
           ))}
           <ShowMore shown={Math.min(limit, shown.length)} total={shown.length} page={PAGE} onMore={() => setLimit((n) => n + PAGE)} testId="changelog-more" />
         </div>
@@ -112,6 +119,8 @@ export function ChangeLogPanel() {
   )
 }
 
+const SAME_COPY_TEXT = 'druga kopia o tej samej treści odłożona do Kosza, wpis bez zmian'
+
 function ChangeRow({ entry }: { entry: ChangeLogEntry }) {
   const [open, setOpen] = useState(false)
   return (
@@ -123,11 +132,16 @@ function ChangeRow({ entry }: { entry: ChangeLogEntry }) {
         </span>
         <Badge>{CHANGELOG_KIND_LABEL[entry.kind]}</Badge>
         {entry.created && <Badge tone="accent">nowy</Badge>}
-        <span className="min-w-0 flex-1 truncate">{recordTitle(entry.kind, entry.record)}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {recordTitle(entry.kind, entry.record)}
+          {entry.sameCopy && <span className="text-muted"> – {SAME_COPY_TEXT}</span>}
+        </span>
         <OpenRecord entry={entry} />
-        <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="changelog-changes">
-          {open ? 'Zwiń' : 'Zmiany'}
-        </button>
+        {!entry.sameCopy && (
+          <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="changelog-changes">
+            {open ? 'Zwiń' : 'Zmiany'}
+          </button>
+        )}
       </div>
       {open && <Changes entry={entry} />}
     </div>
@@ -162,9 +176,14 @@ function Changes({ entry }: { entry: ChangeLogEntry }) {
     let alive = true
     void (async () => {
       try {
-        const last = (await api.historyList(entry.kind, entry.id))[0]
-        const record = last ? await api.historyRead(entry.kind, entry.id, last.file) : null
-        if (alive) setBefore(last && record ? { entry: last, record } : null)
+        for (const last of await api.historyList(entry.kind, entry.id)) {
+          const record = await api.historyRead(entry.kind, entry.id, last.file)
+          // A conflict copy with the content of now (O2) is no version before the change: the one under it is.
+          if (record && last.reason === 'discarded' && sameContentAs(record, entry.record)) continue
+          if (alive) setBefore(record ? { entry: last, record } : null)
+          return
+        }
+        if (alive) setBefore(null)
       } catch {
         if (alive) setBefore(null)
       }

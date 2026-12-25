@@ -1,7 +1,7 @@
 /**
  * Drilling down the intelligence (1.10.0, F20): the brands one spends at („Namierzone cele” – the money, the visits, the
  * average receipt, the trend, the share of its category, the last visit), a month against its averages and the year
- * before, and a counterparty's year in the operation's editor („Rozpoznanie celu”). Pure.
+ * before, and a counterparty's year in the operation's editor („U tego kontrahenta w …”). Pure.
  */
 import type { BrandAliases } from '../import/aliases'
 import type { Category } from '../schema/budget'

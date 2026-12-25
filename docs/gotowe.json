@@ -1,11 +1,89 @@
 {
-  "etap": "1.28.0 – paczka „Odpowiedzi 22.12” (D138–D149)",
+  "etap": "1.29.0 – „Mniej kliknięć” (D167)",
   "items": [
-    { "id": "P-w1", "opis": "Domownicy DOM-1…5 i P1: przeniesione testy zielone", "test": null, "passes": true },
-    { "id": "P-w2", "opis": "Silnik drobne P2, P3, P4, D143: testy zielone", "test": null, "passes": true },
-    { "id": "P-w3", "opis": "Import i kopie IMR-1…3, IMP-1, IMP-2, TEL-1, POW-1: przeniesione testy zielone", "test": null, "passes": true },
-    { "id": "P-w4", "opis": "Synchronizacja D148: testy zielone", "test": null, "passes": true },
-    { "id": "P-w5", "opis": "Odbiór maszynowy D149: testy zielone", "test": null, "passes": true },
-    { "id": "P-cale", "opis": "typecheck, lint, npm test, build, E2E komputera i telefonu, check-context zielone", "test": null, "passes": true }
+    {
+      "id": "k1",
+      "opis": "D3 (kategoria jak ostatnio w imporcie), wspólne trzy podpowiedzi kategorii, usterki importu: testy zielone, na starym kodzie padają",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k2",
+      "opis": "P2, P4, próg importu 3 / 7 / 14, jeden dymek w niedzielę, usterki powiadomień: testy zielone",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k3",
+      "opis": "Szybki wpis – logika: D1, D2, P1, P3, pole kwoty, kafle, usterki wpisu: testy zielone",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k4",
+      "opis": "A1 (same przyciski), A4, pensja z „Cofnij”, „Pokryj z koperty”, dawne nazwy: testy zielone",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k5",
+      "opis": "W8 (BalanceCheck z „Cofnij”), A5 (panel i lista): testy zielone",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k6",
+      "opis": "O1 (cicha instalacja przy starcie z Windows), O2 (identyczne kopie znikają): testy zielone, test aktualizacji na Windows CI zielony",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k7",
+      "opis": "Szybki wpis – ekran: W2 krótki, D6, „oddaje…”: testy i zrzuty zgodne z makietą",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k8",
+      "opis": "Operacje: W4, P5, „?” przy nietypowych, usterki listy: testy i zrzuty zgodne z makietą",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k9",
+      "opis": "Ekran importu: W3, D5: testy i zrzuty zgodne z makietą",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k10",
+      "opis": "Jedna lista spraw: W1, P6, A2, jedno zgłoszenie opłaty: testy i zrzuty zgodne z makietą",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k11",
+      "opis": "Ctrl+K (O3), Analizy i zapis plików (O4): testy zielone",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k12",
+      "opis": "Karta „Nowy miesiąc” (W6): testy i zrzuty zgodne z makietą",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "k13",
+      "opis": "iPhone: T2, T3, T4, usterki telefonu, instrukcja: testy telefonu zielone",
+      "test": null,
+      "passes": true
+    },
+    {
+      "id": "calosc",
+      "opis": "typecheck, npm test, build, E2E komputera i telefonu, wyrocznia, check-context zielone",
+      "test": null,
+      "passes": true
+    }
   ]
 }

@@ -29,7 +29,8 @@ paths:
 - Para do zadokowania liczy się od razu według puli wpisu (T341, od 1.15.6): `pendingPairsOf` → `FleetInput.pendingPairs`;
   ekrany mówią o niej osobno („Do zadokowania” – `FleetState.toDock`, T342). Bez odczytu ICTTJ na komputerze – zwykła
   kolejność do dokowania. „Zadokuj” na parze zapisuje `countedFrom` (chwila jej operacji – T363): bez zmienionego
-  podziału warstwy się nie zmieniają; potwierdzenie dopłaty z meldunku „Firewall” – tak samo (`topUpConfirmation`, T438).
+  podziału warstwy się nie zmieniają; potwierdzenie dopłaty z „Do zrobienia” – tak samo (`topUpConfirmation`, T438).
+  Podział od razu z listy spraw (A2, od 1.29.0) – tylko `surePair`; kwoty wiersza i okna z `splitOf` (ruchy logu silnika).
 - Dopasowanie: wypłata z ICTTJ bez pary w CSV z mBanku przez 3 dni robocze (D72) → Portfel XTB (potwierdzenie przy
   dokowaniu); wpływ z XTB w mBanku bez wpisu w ICTTJ → dokuje normalnie + przypomnienie o wpisie w ICTTJ.
 - Przycisk „Otwórz ICTTJ” w menu bocznym FI; w ICTTJ nic się nie zmienia.
@@ -78,7 +79,7 @@ paths:
   logowania albo limit OneDrive) albo wpisany / wybrany w „Telefon”; odczyt z przebiegiem synchronizacji co
   2 min i po powrocie do przodu, plik pobierany tylko po zmianie `cTag`. Tylko brak folderu albo pliku = pusto; inny
   błąd – ostatnia dobra migawka z powodem (także folder usunięty). Bez odczytu: „Dokowanie na komputerze” (Mostek,
-  okno tylko do odczytu, meldunek „na komputerze”, link do „Telefon”). Testy granicy: `tests/mobile/ictj-*.test.ts`
+  okno tylko do odczytu, sprawa w „Do wiadomości” z „na komputerze”, link do „Telefon”). Testy granicy: `tests/mobile/ictj-*.test.ts`
   (`FakeDrive.guard` / `writesInto`), E2E `phone-dok.spec.ts`.
 - **Telefon – przegląd całości (T618):** trafienie wyszukiwania tylko z czytelnym folderem (błąd inny niż sieć, logowanie,
   limit – pominięte, `asked`) i z `journal.json` wciąż w nim (`itemUnder` – indeks opóźniony; `FakeDrive.searchStale`).

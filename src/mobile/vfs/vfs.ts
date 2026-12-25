@@ -38,7 +38,8 @@ export interface StoredEntry {
   /**
    * The SHA-1s of the contents whose uploads went out unconfirmed, the oldest first (each answer may be lost – T572): every one
    * may have landed – a version there with any of them is this phone's own. Cleared once an upload or OneDrive's version is
-   * confirmed (`markSynced`, `rebase`, `applyRemote`).
+   * confirmed (`markSynced`, `rebase`, `applyRemote`). Among them the mark of this phone's own removal on its way (`removal` –
+   * `sync/engine.ts`).
    */
   sent?: readonly string[] | null
 }

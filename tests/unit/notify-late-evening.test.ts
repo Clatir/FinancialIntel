@@ -51,7 +51,7 @@ describe('POW-1 (D142): wieczorne przypomnienie po północy to wieczór poprzed
         opened: true,
         quietHours: { from: '00:30', to: '07:00' },
         prefs: { ...DEFAULT_MACHINE_PREFS.notify, eveningTime: '01:00' },
-        evening: { written: 0, done: false, snooze: null }
+        evening: { done: false, snooze: null }
       })
     )
     expect(notices.map((n) => n.tag)).toContain('briefing')
@@ -64,7 +64,7 @@ describe('POW-1 (D142): wieczorne przypomnienie po północy to wieczór poprzed
       input(f, '10:00', {
         quietHours: { from: '01:00', to: '07:00' },
         prefs: { ...DEFAULT_MACHINE_PREFS.notify, eveningTime: '00:30' },
-        evening: { written: 0, done: false, snooze: null },
+        evening: { done: false, snooze: null },
         briefingShown: true
       })
     )
@@ -78,14 +78,14 @@ describe('POW-1 (D142): wieczorne przypomnienie po północy to wieczór poprzed
     const prefs = { ...DEFAULT_MACHINE_PREFS.notify, eveningTime: '00:30' }
     const quietHours = { from: '01:00', to: '07:00' }
     // Today's briefing not shown yet (it waits for the window's opening): the day's other notices wait – not this one.
-    const notices = dueNotices(input(f, '00:40', { prefs, quietHours, evening: { written: 1, done: false, snooze: null } }))
+    const notices = dueNotices(input(f, '00:40', { prefs, quietHours, evening: { done: false, snooze: null } }))
     expect(notices.map((n) => [n.key, n.tag])).toEqual([['evening:2026-10-13', 'evening']])
     // Put off: again from its time, under that day's key; the day done – none.
-    expect(dueNotices(input(f, '00:40', { prefs, quietHours, evening: { written: 1, done: false, snooze: { until: '00:50', n: 1 } } }))).toEqual([])
-    expect(dueNotices(input(f, '00:55', { prefs, quietHours, evening: { written: 1, done: false, snooze: { until: '00:50', n: 1 } } })).map((n) => n.key)).toEqual(['evening:2026-10-13:1'])
-    expect(dueNotices(input(f, '00:40', { prefs, quietHours, evening: { written: 1, done: true, snooze: null } }))).toEqual([])
+    expect(dueNotices(input(f, '00:40', { prefs, quietHours, evening: { done: false, snooze: { until: '00:50', n: 1 } } }))).toEqual([])
+    expect(dueNotices(input(f, '00:55', { prefs, quietHours, evening: { done: false, snooze: { until: '00:50', n: 1 } } })).map((n) => n.key)).toEqual(['evening:2026-10-13:1'])
+    expect(dueNotices(input(f, '00:40', { prefs, quietHours, evening: { done: true, snooze: null } }))).toEqual([])
     // Before its hour – nothing yet.
-    expect(dueNotices(input(f, '00:20', { prefs, quietHours, evening: { written: 0, done: false, snooze: null } }))).toEqual([])
+    expect(dueNotices(input(f, '00:20', { prefs, quietHours, evening: { done: false, snooze: null } }))).toEqual([])
   })
 
   it('dzień wieczoru: po północy do 05:00 poprzedni, potem dzisiejszy; zwykła godzina – zawsze dzisiejszy', () => {
@@ -101,12 +101,14 @@ describe('POW-1 (D142): wieczorne przypomnienie po północy to wieczór poprzed
     expect([eveningDue('20:59', '21:00'), eveningDue('21:00', '21:00'), eveningDue('23:59', '21:00')]).toEqual([false, true, true])
   })
 
-  it('raport dnia: wydatek tego dnia wpisany po północy (do 05:00) to jeszcze jego wieczór', () => {
-    const typed = (createdAt: string) => transactionSchema.parse({ ...base(), createdAt, date: '2026-10-13', accountId: MBANK_ACCOUNT_ID, amount: -1500, time: null })
+  it('raport dnia: wydatek tego dnia wpisany po północy zamyka jego wieczór; wydatek dnia, który się zaczął – nie', () => {
+    const typed = (createdAt: string, date = '2026-10-13') => transactionSchema.parse({ ...base(), createdAt, date, accountId: MBANK_ACCOUNT_ID, amount: -1500, time: null })
     // 14.10, 00:15 Warsaw = 13.10 22:15 UTC (CEST).
     expect(eveningState([typed('2026-10-13T22:15:00.000Z')], '2026-10-13', {}).done).toBe(true)
-    // 14.10, 06:00 Warsaw – the next morning's, not the evening's.
-    expect(eveningState([typed('2026-10-14T04:00:00.000Z')], '2026-10-13', {}).done).toBe(false)
+    // Written the next morning: an expense of that day all the same (1.29.0, D167 – the hour of writing says nothing).
+    expect(eveningState([typed('2026-10-14T04:00:00.000Z')], '2026-10-13', {}).done).toBe(true)
+    // 00:15 dated 14.10: the new day's, the evening of 13.10 stays open.
+    expect(eveningState([typed('2026-10-13T22:15:00.000Z', '2026-10-14')], '2026-10-13', {}).done).toBe(false)
   })
 
   it('POW-1: plan telefonu – przypomnienie dnia D nie jest planowane na początek dnia D (00:29)', () => {
@@ -142,7 +144,7 @@ describe('POW-1 (D142): wieczorne przypomnienie po północy to wieczór poprzed
         quietHours: { from: '01:00', to: '07:00' },
         items: [],
         money: (g) => `${g}`,
-        evening: done ? { written: 0, done: true, snooze: null } : null,
+        evening: done ? { done: true, snooze: null } : null,
         started: true
       }).map((n) => [n.key, n.at])
     expect(plan('00:10', false)).toEqual([

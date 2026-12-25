@@ -18,10 +18,12 @@ export async function cutFields(page: Page): Promise<string[]> {
         if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} (${kind} „${el.value}” ${el.scrollWidth}>${el.clientWidth})`)
       }
       if (el.value) check('wartość')
-      // A field wider than its grid track spills under the next column (split lines): no sibling may cover it.
+      // A field wider than its grid track spills under the next column (split lines): no sibling may cover it. A field in a
+      // box of its own (`data-field-box` – „reszta” stands in the room its padding leaves) is one with the box.
       const box = el.getBoundingClientRect()
-      for (const sib of el.parentElement?.children ?? []) {
-        if (sib === el || !sib.getClientRects().length) continue
+      const cell = el.closest('[data-field-box]') ?? el
+      for (const sib of cell.parentElement?.children ?? []) {
+        if (sib === cell || !sib.getClientRects().length) continue
         const r = sib.getBoundingClientRect()
         const across = Math.min(box.right, r.right) - Math.max(box.left, r.left)
         const down = Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top)

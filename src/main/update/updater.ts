@@ -51,6 +51,14 @@ export interface UpdaterDeps {
   waitPids: number[]
   /** Process name of the app ("Financial Intel"): the helper waits for its new window after a restart. */
   appProcess?: string
+  /** The version a start with Windows already tried to install by itself (T1027): once a version. */
+  quietTried?: () => string | null
+  /** Notes the try before it starts; rejects when it is not on the disk – then nothing is tried. */
+  saveQuietTry?: (version: string) => Promise<void>
+  /** Installer mode: the silent installer with no status window; rejects when it did not start. */
+  applyInstallerQuietly?: (setupPath: string, watch: RestartWatchParams) => Promise<void>
+  /** False = installing would ask for the administrator's consent: never at a start with Windows. */
+  quietAllowed?: () => boolean
   log: (level: 'info' | 'warn' | 'error', message: string, detail?: unknown) => void
   onState: (state: UpdateState) => void
   now?: () => Date
@@ -95,6 +103,8 @@ export class Updater {
    * that one goes back to this, and quitting while it downloads installs this.
    */
   private staged: PendingUpdate | null = null
+  /** The installer / swap helper of the start with Windows runs: quitting starts no other. */
+  private applied = false
 
   constructor(private readonly deps: UpdaterDeps) {
     this.state = {
@@ -113,7 +123,14 @@ export class Updater {
   }
 
   getState(): UpdateState {
-    return { ...this.state, prefs: this.deps.prefs(), token: this.deps.tokenState?.() ?? NO_UPDATE_TOKEN }
+    return { ...this.state, prefs: this.deps.prefs(), token: this.deps.tokenState?.() ?? NO_UPDATE_TOKEN, atStart: this.atStart }
+  }
+
+  /** A downloaded version installs by itself at the next start with Windows: the automat on, the one waiting not tried yet. */
+  private get atStart(): boolean {
+    const { mode, prefs, saveQuietTry, quietTried, quietAllowed } = this.deps
+    if (!saveQuietTry || mode === 'manual' || !prefs().autoDownload || (this.staged && quietTried?.() === this.staged.version)) return false
+    return quietAllowed?.() ?? true
   }
 
   private get token(): string | null {
@@ -329,7 +346,7 @@ export class Updater {
           phase: 'ready',
           progress: null,
           release: { version: staged.version, notes: staged.notes, publishedAt: null, htmlUrl: `${RELEASES_PAGE}/tag/v${staged.version}` },
-          error: `Nie udało się pobrać wersji ${release.version} (${error}) – po zamknięciu zainstaluje się pobrana wcześniej ${staged.version}.`
+          error: `Nie udało się pobrać wersji ${release.version} (${error}) – na razie zainstaluje się pobrana wcześniej ${staged.version}.`
         })
         return
       }
@@ -347,8 +364,9 @@ export class Updater {
     return this.getState()
   }
 
+  /** „Zaktualizowano do wersji…” was shown: not said again (a window loaded anew); the version before stays known. */
   dismissNotice(): UpdateState {
-    this.set({ justUpdated: null })
+    if (this.state.justUpdated) this.set({ justUpdated: { ...this.state.justUpdated, said: true } })
     return this.getState()
   }
 
@@ -382,11 +400,47 @@ export class Updater {
   }
 
   /**
+   * A start with Windows (hidden in the tray) with a checked version waiting (T1027, D84 C6): installs it at once – called
+   * before anything is opened, so there are no unsaved changes and no quick entry – and the new version comes back hidden.
+   * True = the installer / swap helper runs and waits for this process: the app must quit now. One try a version, noted
+   * before it starts: a version that will not install stays ready with the ordinary banner instead of a loop of starts.
+   */
+  async installAtStart(): Promise<boolean> {
+    const pending = this.staged
+    if (!pending || !this.atStart || !this.deps.saveQuietTry || !existsSync(pending.file)) return false
+    const { mode, portableFile, appProcess } = this.deps
+    try {
+      await this.deps.saveQuietTry(pending.version)
+      if (mode === 'portable' && portableFile) this.deps.applyPortable({ ...this.swapParams(pending, portableFile), restart: true, quiet: true })
+      else if (mode === 'installer' && this.deps.applyInstallerQuietly && appProcess)
+        await this.deps.applyInstallerQuietly(pending.file, { version: pending.version, appProcess, logFile: this.updateLog })
+      else return false
+      this.applied = true
+      this.stopAuto()
+      this.deps.log('info', `installing update ${pending.version} at the start with Windows (${mode}, quiet)`)
+      return true
+    } catch (e) {
+      this.deps.log('warn', `the update ${pending.version} was not installed at the start with Windows`, e instanceof Error ? e.message : e)
+      this.deps.onState(this.getState())
+      return false
+    }
+  }
+
+  private get updateLog(): string {
+    return join(this.deps.userDataDir, 'logs', 'update.log')
+  }
+
+  private swapParams(pending: PendingUpdate, target: string): PortableSwapParams {
+    return { target, staged: pending.file, waitPids: this.deps.waitPids, restart: this.restartAfterQuit, logFile: this.updateLog, version: pending.version, appProcess: this.deps.appProcess }
+  }
+
+  /**
    * Called once while the app quits (after data was flushed and the folder closed). Starts the
    * installer / swap helper, which finish after this process has exited. Synchronous on purpose.
    */
   applyOnQuit(): boolean {
     this.stopAuto()
+    if (this.applied) return false
     // Ready – or a newer one downloading, with the one downloaded before still there (B122).
     if (this.state.phase !== 'ready' && !(this.staged && existsSync(this.staged.file))) return false
     if (this.installPostponed) {
@@ -395,23 +449,14 @@ export class Updater {
     }
     const pending = this.state.phase === 'ready' ? this.deps.pending() : this.staged
     if (!pending || !existsSync(pending.file)) return false
-    const logFile = join(this.deps.userDataDir, 'logs', 'update.log')
     try {
       if (this.deps.mode === 'portable' && this.deps.portableFile) {
-        this.deps.applyPortable({
-          target: this.deps.portableFile,
-          staged: pending.file,
-          waitPids: this.deps.waitPids,
-          restart: this.restartAfterQuit,
-          logFile,
-          version: pending.version,
-          appProcess: this.deps.appProcess
-        })
+        this.deps.applyPortable(this.swapParams(pending, this.deps.portableFile))
       } else if (this.deps.mode === 'installer') {
         this.deps.applyInstaller(
           pending.file,
           this.restartAfterQuit,
-          this.deps.appProcess ? { version: pending.version, appProcess: this.deps.appProcess, logFile } : undefined
+          this.deps.appProcess ? { version: pending.version, appProcess: this.deps.appProcess, logFile: this.updateLog } : undefined
         )
       } else {
         return false

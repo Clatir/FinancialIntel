@@ -158,6 +158,60 @@ export function dockedText(d: Pick<Delivery, 'state' | 'amount'>, tx: Pick<Trans
   return `Podzielono ${money(amount)}${onWallet ? ' na Portfelu XTB' : ''}.`
 }
 
+/** How a delivery's money goes into the layers (grosze, positive). */
+export interface DockSplit {
+  shields: number
+  hull: number
+  /** By the goal's id, in the docking order; only those that get something. */
+  goals: Record<string, number>
+  taxHold: number
+}
+
+/**
+ * The split the engine made of an operation (its moves in the log), the rest of the money to the shields: what the docking
+ * window proposes and „Podziel” in the list of matters confirms (A2) – one reading of it, nothing counted again.
+ */
+export function splitOf(moves: Moves, amount: number): DockSplit {
+  const goals = Object.fromEntries(Object.entries(moves.goals ?? {}).filter(([, v]) => v > 0))
+  const hull = Math.max(0, moves.hull ?? 0)
+  const taxHold = Math.max(0, moves.taxHold ?? 0)
+  return { shields: amount - hull - taxHold - Object.values(goals).reduce((a, b) => a + b, 0), hull, goals, taxHold }
+}
+
+/** „320,00 zł do bufora, 2 180,00 zł na Wakacje” – each part of a split that takes something. */
+export function splitText(s: DockSplit, goalName: (id: string) => string, money: (grosze: number) => string): string {
+  const parts: Array<[number, string]> = [
+    [s.shields, 'do bufora'],
+    [s.hull, 'do funduszu awaryjnego'],
+    ...Object.entries(s.goals).map(([id, v]): [number, string] => [v, `na ${goalName(id)}`]),
+    [s.taxHold, 'na podatek (PIT-38)']
+  ]
+  return parts.filter(([v]) => v > 0).map(([v, where]) => `${money(v)} ${where}`).join(', ')
+}
+
+/**
+ * A payout to split without a question (A2): an ICTTJ withdrawal and the bank's inflow of the same amount, in the days of
+ * the pair, docked by nothing yet – the engine counts it as the docking will, so nothing about it is left to look at in the
+ * window. An inflow without its entry, one of nearly the amount, Portfel XTB, a top-up or a docking to put right (the
+ * engine still counts the old one) are the window's.
+ */
+export const surePair = (d: Delivery): boolean =>
+  d.state === 'pending' &&
+  d.direction === 'in' &&
+  !!d.entry &&
+  !!d.transaction &&
+  d.transaction.accountId !== XTB_WALLET_ACCOUNT_ID &&
+  !d.docking &&
+  !d.wallet &&
+  !d.near &&
+  !d.mismatch &&
+  !d.walletTyped &&
+  !d.entryGone &&
+  !d.missingEntry &&
+  !d.poolChanged &&
+  !d.extra.length &&
+  !d.orphans.length
+
 /**
  * What a delivery waiting for the bank waits for (DO sp. 3, T436): the import until the window's last day – or, past it,
  * a newer file than the one imported (never „czeka na import do” a day gone by).

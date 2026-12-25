@@ -189,7 +189,18 @@ describe('AP-17: podgląd zmiany celów warstw i komunikat przy wyłączonym fir
     const top = toXtb('2026-11-03', zl(500), '2026-11-03T10:00:00.000Z')
     const s = ship({ ...ROK, hull: zl(38400), firewall: false, transactions: [top] })
     const items = briefing({ fleet: s, containers: [], imports: [], label: () => '', firewallOff: true }).filter((i) => i.key.startsWith('alarm:firewall'))
-    expect(items).toEqual([{ level: 'info', kind: 'alarm', key: `alarm:firewall:off:${top.id}:2026-11`, text: 'Firewall wyłączony: dopłata do XTB 500,00 zł bez sprawdzania bufora płynności i funduszu awaryjnego.' }])
+    expect(items).toEqual([
+      {
+        level: 'info',
+        kind: 'alarm',
+        key: `alarm:firewall:off:${top.id}:2026-11`,
+        ref: top.id,
+        name: 'Dopłata do XTB',
+        amount: zl(500),
+        detail: 'dziś, firewall wyłączony, bez sprawdzania',
+        text: 'Firewall wyłączony: dopłata do XTB 500,00 zł bez sprawdzania bufora płynności i funduszu awaryjnego.'
+      }
+    ])
     // The order on: the alarm's line, no note; yesterday's top-up – no note today.
     expect(briefing({ fleet: s, containers: [], imports: [], label: () => '' }).filter((i) => i.key.startsWith('alarm:firewall'))).toEqual([])
     const yesterday = ship({ ...ROK, hull: zl(38400), firewall: false, transactions: [top], now: '2026-11-04T12:00:00+01:00' })

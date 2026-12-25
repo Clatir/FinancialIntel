@@ -50,9 +50,9 @@ async function openMore(page: Page, item: string): Promise<void> {
   await expect(page.getByTestId(`page-${item}`)).toBeVisible()
 }
 
-test('Meldunki: Mostek, menu i ekran; pasek u góry', async ({ page }) => {
+test('„Do zrobienia”: Pulpit i ekran; pasek u góry', async ({ page }) => {
   await connect(page)
-  await expect(page.getByTestId('briefing-reports')).toBeVisible()
+  await expect(page.getByTestId('bridge-briefing')).toBeVisible()
   await shot(page, 'meldunki-mostek')
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()

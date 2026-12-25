@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { importDone, launch } from './app'
 import { records } from './files'
-import { pickCategory, ROW_DATE } from './forms'
+import { openBulkMore, pickCategory, ROW_DATE } from './forms'
 
 const FIXTURE = resolve('tests', 'fixtures', 'mbank', 'lista_operacji.csv')
 
@@ -81,15 +81,21 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByTestId('import-group-new-member')).toHaveCount(0)
     // The rest beyond his debt is still a question (N85) – answered by the user: „przychód”.
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')).toBeVisible()
+    // Its amount is said (T996) and hides with Ctrl+$, though the rows are memoized.
+    const rest = brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')
+    await expect(rest).toHaveText(/^reszta \d[\d\s]*,\d{2} zł/)
+    await page.keyboard.press('Control+Shift+Digit4')
+    await expect(rest).toHaveText('reszta ••• zł – zaliczka czy przychód?')
+    await page.keyboard.press('Control+Shift+Digit4')
+    await expect(rest).toHaveText(/^reszta \d[\d\s]*,\d{2} zł/)
     const tomaszKind = brandGroup(page, 'tomaszxxx', 'in').getByTestId('import-group-kind')
     await tomaszKind.selectOption(await tomaszKind.inputValue())
     await expect(brandGroup(page, 'tomaszxxx', 'in').getByText('zaliczka czy przychód?')).toHaveCount(0)
     await search.fill('')
 
-    // The bank's hints for whole themes – no decision of the user, not remembered (D68); then the sure ones in one click.
+    // The bank's hints for whole themes – no decision of the user, not remembered (D68). „Przyjmij pewne” is gone (W3).
     await page.getByTestId('import-accept-hints').click()
-    await page.getByTestId('import-accept-sure').click()
-    await expect(page.getByTestId('import-section-check')).toHaveCount(0)
+    await expect(page.getByTestId('import-accept-sure')).toHaveCount(0)
     await search.fill('allegro')
     await expect(group(page, 'Allegro').getByTestId('import-group-category')).toHaveValue('01KDEFCAT00000000000000800')
     await expect(page.locator('[data-testid="import-theme"]').filter({ has: group(page, 'Allegro') }).getByTestId('import-theme-remember')).not.toBeChecked()
@@ -128,9 +134,10 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await expect(bar.getByTestId('import-run')).toHaveText(/^Importuj \(\d+\)$/)
     const undecided = Number(await bar.getAttribute('data-undecided'))
     expect(undecided).toBeGreaterThan(0)
-    await expect(bar.getByTestId('import-bar-undecided')).toContainText(`bez decyzji: ${undecided}`)
-    await expect(bar.getByTestId('import-bar-warning')).toContainText('bez kategorii')
+    await expect(bar.getByTestId('import-bar-undecided')).toContainText('Sklepy bez decyzji wejdą bez kategorii')
+    await expect(bar.getByTestId('import-bar-undecided')).toContainText(`(${undecided} `)
     await bar.getByTestId('import-bar-show').click()
+    await expect(page.getByTestId('import-todo-item').first()).toBeVisible()
     await expect(page.getByTestId('import-section-todo')).toBeVisible()
 
     await page.getByTestId('import-run').click()
@@ -152,9 +159,9 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     expect(ops.filter((t) => t.kind === 'trading')).toHaveLength(26)
     const fi = JSON.parse(await fs.readFile(join(dataDir, 'fi.json'), 'utf8'))
     const matches = fi.settings.import.rules.map((r: { match: string }) => r.match)
-    // The user's decisions and the accepted chains are rules (by brand); the bank's hints are not.
-    expect(matches).toEqual(expect.arrayContaining(['bolt', 'tomaszxxx', 'lidl', 'biedronka', 'automat']))
-    expect(matches).not.toContain('allegro')
+    // The user's decisions are rules (by brand); the bank's hints and the chains recognized without a decision are not.
+    expect(matches).toEqual(expect.arrayContaining(['bolt', 'tomaszxxx', 'automat']))
+    for (const name of ['allegro', 'lidl', 'biedronka']) expect(matches).not.toContain(name)
     expect(fi.settings.import.rules.find((r: { match: string }) => r.match === 'automat')).toMatchObject({ mode: 'keyword', direction: 'out', categoryId: '01KDEFCAT00000000000000103' })
     expect(fi.settings.import.rules.find((r: { match: string; mode: string }) => r.match === 'chess' && r.mode === 'keyword')).toMatchObject({ direction: 'out', categoryId: '01KDEFCAT00000000000000602' })
     expect(fi.settings.import.ownNames).toEqual(['JAN KAPITAN'])
@@ -175,7 +182,6 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.getByTestId('operations-search').fill('sklep remontowy')
     await page.getByTestId('operation-row').first().click({ position: ROW_DATE })
     await page.getByTestId('operation-delete').click()
-    await page.getByTestId('operation-delete-confirm').click()
     await expect.poll(async () => (await operations(dataDir)).length).toBe(265)
     await page.getByTestId('operations-search').fill('')
 
@@ -189,12 +195,11 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
 
     // The balance from the bank: a difference becomes a correction to explain.
     const row = page.locator('[data-testid="balance-row"][data-name="mBank"]')
-    await row.getByTestId('balance-input').fill('1000')
-    await row.getByTestId('balance-input').press('Enter')
-    await row.getByTestId('balance-confirm').click()
+    await row.getByTestId('balance-amount').fill('1000')
+    await row.getByTestId('balance-amount').press('Enter')
     await expect.poll(async () => (await fs.readdir(join(dataDir, 'balances'), { recursive: true })).filter((f) => String(f).endsWith('.json')).length).toBe(1)
-    await row.getByTestId('balance-input').fill('900')
-    await row.getByTestId('balance-input').press('Enter')
+    await row.getByTestId('balance-other').click()
+    await row.getByTestId('balance-amount').fill('900')
     await row.getByTestId('balance-confirm').click()
     // Asked first whether today's operations are written (B83).
     await row.getByTestId('confirm-ask-yes').click()
@@ -222,6 +227,7 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.getByTestId('operations-tick-all').check()
     await expect(page.getByTestId('operations-bulk-count')).toContainText('9 operacji')
     await pickCategory(page, 'operations-bulk-category', 'Osobiste · ubrania')
+    await openBulkMore(page)
     await page.getByTestId('operations-bulk-remember').selectOption('brands')
     await page.getByTestId('operations-bulk-apply').click()
     const allegro = async () => new Set((await operations(dataDir)).filter((t) => /allegro/i.test(t.counterparty as string)).map((t) => t.categoryId))
@@ -242,9 +248,10 @@ test('Import CSV z mBanku: dopasowanie wpisu ręcznego, kategoryzacja grupami, r
     await page.keyboard.press('Control+,')
     await page.getByTestId('settings-tab-import').click()
     await expect(page.getByTestId('own-name')).toHaveText([/JAN KAPITAN/])
-    // The rules of brands (the user's keyword apart); one deleted.
+    // The rules of brands (the user's keyword apart): Bolt, Tomasz, KOLEO – what the user decided (W3: the chains recognized
+    // without a decision teach nothing); one deleted.
     const ruleCount = await page.getByTestId('import-rule').count()
-    expect(ruleCount).toBeGreaterThan(5)
+    expect(ruleCount).toBe(3)
     await expect(page.getByTestId('keyword-rule')).toHaveText([/chess/, /automat/])
     await page.getByTestId('import-rule').first().getByTestId('import-rule-delete').click()
     await expect(page.getByTestId('import-rule')).toHaveCount(ruleCount - 1)

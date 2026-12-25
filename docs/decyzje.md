@@ -749,3 +749,78 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
   krótki powód), a bez podstaw do zgadywania – puste. Odpowiedź przewidziana, z nurtu i ręczna wyglądają inaczej. Raport
   działa także na telefonie. Wdrożenie dopiero, gdy użytkownik zatwierdzi wybory. Forma zwykłych pytań (kwestionariusz w
   czacie, `profil-decyzji` rozdz. 5) bez zmian. Obowiązuje od raportu „Mniej kliknięć” (23.12.2026).
+- **D167** (24.12.2026, użytkownik – raport „Mniej kliknięć”, „Gotowe” i „gotowe”) Zatwierdzony nurt „Najpierw Twoja zgoda”:
+  aplikacja przygotowuje odpowiedź, w budżecie zapisuje ją dopiero po kliknięciu. Wszystko w jednym wydaniu (1.29.0).
+  **Tak (29):**
+  - **W1** Jedna lista „Do zrobienia” zamiast „Do zrobienia” i „Powiadomień”: ta sama na Pulpicie (8 na komputerze, 5 na
+    iPhonie, „Pokaż wszystkie (N)”) i na pełnym ekranie (pozycja menu „Do zrobienia”); przyciski w wierszu zamykają sprawę
+    na miejscu z „Cofnij”; zapowiedzi niżej, poza liczbą; sprawy starsze niż 30 dni też na Pulpicie (zmienia D106 pkt 5,
+    D99 AP-16).
+  - **W2** Krótki szybki wpis: kwota, pięć najczęstszych sklepów z 60 dni (sieć raz, także z importu) i sklep na wierzchu,
+    kategoria, konto i data w wąskim wierszu, reszta pod „Więcej pól”; na iPhonie dotknięcie kafla po kwocie zapisuje;
+    na komputerze trzy litery albo Alt+cyfra i Enter; „Za: Ola”, „Za: Tata” zamiast listy (zmienia D86).
+  - **W3** (najpierw lista, potem zapis) Import otwiera krótką listę nieznanych sklepów z trzema kategoriami i „Inna…”
+    oraz możliwe duplikaty („To samo”, „Zostaw obie”); zapis dopiero po „Importuj (N)”; tematy, marki i zaznaczanie –
+    w „Szczegółach pliku” i przy pliku dużym, z innego rachunku albo wczytanym drugi raz; bez „Przyjmij pewne” (zmienia D75).
+  - **W4** „Do uzupełnienia”: trzy kategorie i „Inna…” przy każdej operacji, „Cofnij” w wierszu, klawisze 1–3.
+  - **W6** Od 1. do 7. dnia na górze Pulpitu karta „Nowy miesiąc”: nadwyżka, wpływ z XTB, pensja i koperty z propozycją
+    i „Zmień”; „Zatwierdź miesiąc” zapisuje całość, „Cofnij” odwraca; wiersze nadwyżki i wpływu nie powtarzają się na liście.
+  - **W8** Salda: „Zgadza się” (potwierdza pokazaną kwotę) i „Inna kwota” osobno przy każdym koncie, z „Cofnij”.
+  - **P1** Po 23:00 godzina pusta, zapis bez pytania; pytanie i powód tylko przy wpisanej godzinie 23:00–5:00 (zmienia D40).
+  - **P2** Każdy wydatek dnia zamyka wieczór; w dniu bez wpisu jedno przypomnienie; bez „Dziś bez wydatków” (zmienia D84, D86;
+    D142 bez zmian).
+  - **P3** „Plan czy impuls” tylko od progu 200 zł w nowym sklepie albo przy kwocie wyraźnie wyższej niż zwykle; nie przy
+    zakupie z celu; bez notatki „Krótko: skąd ten zakup?”; oznaczenie w szczegółach zostaje (zmienia D41).
+  - **P4** Rano zostaje kwota na dziś; o imporcie jedno przypomnienie po 7 dniach (do wyboru 3, 7, 14); w niedzielę o 18:00
+    jedno powiadomienie z kwotą tygodnia i saldami (zmienia D26, D99 (7)).
+  - **P5** Kosz usuwa od razu z „Cofnij”; po szybkim wpisie „Popraw” i „Cofnij”; pytanie zostaje przy wielu operacjach
+    i przy potwierdzonym saldzie (zmienia D105 dla jednej operacji).
+  - **P6** Dług domownika na liście po 30 dniach; kategoria w kopercie nie jest zgłaszana, przekroczona raz; duży zakup –
+    jedno zgłoszenie, na liście 14 dni; każda korekta salda nadal prosi o wyjaśnienie (zmienia D86, D87).
+  - **D1** (pozycja raportu) Konto i kategoria dobierają się do sklepu, ręczny wybór zostaje.
+  - **D2** (pozycja raportu) Podział paragonu: kursor w drugiej części, pierwsza to „reszta”.
+  - **D3** (pozycja raportu, tylko historia) Import używa ostatniej kategorii sklepu („jak ostatnio”); dwie różne ostatnie –
+    do wyboru; wpis bez kategorii dostaje ją z pliku; kategoria mBanku zostaje podpowiedzią (D68 bez zmian).
+  - **D5** (pozycja raportu) „Przenieś plik do Kosza” bez drugiego pytania.
+  - **D6** (pozycja raportu) „Nowa operacja” i Ctrl+N otwierają szybki wpis wszędzie poza Operacjami; „Pełny formularz”
+    przenosi wpis do Operacji.
+  - **A1** (same przyciski) Nadwyżka: „Do bufora”, „Jak ostatnio”, „Inaczej…”; decyzja co miesiąc zostaje (D18).
+  - **A2** (przycisk w wierszu) Wpływ z XTB: kwoty podziału i „Podziel” w wierszu, okno po „Inaczej…” (D72 bez automatu).
+  - **A4** Stała opłata: nazwa, kwota, dzień i Enter, reszta pod „Więcej pól”; z historii „Dodaj” od razu; ponad limitem
+    ostrzeżenie bez drugiego pytania; Enter także przy celu, pożyczce i pozycji planowanej.
+  - **A5** „Oddał(a) X zł gotówką” i „Inna kwota…” przy osobie, w szybkim wpisie „Tata oddaje X zł”; pewny zakup wiąże się sam.
+  - **T2** Szybki wpis ze skrótu iPhone'a i prosto z wieczornego powiadomienia; „Przypomnij za 30 min” u góry wpisu.
+  - **T3** (zrzut pod „+”) „Ze zrzutu ekranu” pod „+”, systemowy wybór zdjęcia bez menu, „Dodaj” zawsze na dole.
+  - **T4** (sam podpis) Instrukcja odnawiania podpisu w ustawieniach telefonu; nowe wersje dalej przez AltStore (D92).
+  - **O1** (przy starcie Windows) Pobrana wersja instaluje się przy starcie z Windows (D84 C6 zaczyna działać).
+  - **O2** (tylko identyczne) Kopia o tej samej treści znika sama; przy różnicy pasek mówi, czym się różnią, z „Zaakceptuj nowszą”.
+  - **O3** Ctrl+K: hasła ustawień i list, przełączniki tego komputera wprost z listy, z „Cofnij”.
+  - **O4** (bez ekranu na iPhonie) Analizy pamiętają okres, PDF i Excel zapisują się w zapamiętanym folderze, ostatnio usunięte
+    od razu, „Do uzupełnienia (N, wcześniej M)”, „Pokaż tylko: kategoria”.
+  - **U1** Naprawa 29 usterek z przeglądu, każda z testem.
+  **Nie (8), zostaje jak dziś:** W5 przegląd tygodnia, W7 „wszystkie albo tylko ważne”, A3 nowa cena sama, A6 mniej wpisów
+  ręcznych, T1 zapis płatności telefonem, T5 operacje prosto z banku, O5 jedno pytanie na nowym komputerze, O6 karta po przerwie.
+- **D168** (24.12.2026, wg profilu R2 (FI D76, D105), R7 (AP-17), R8 (RD D946), R17 (RD D441) – do przejrzenia) Szybki wpis po D167: „Powtórz ostatni”
+  tylko wypełnia formularz; „Popraw” w komunikacie tylko na telefonie (na komputerze w oknie wpisu); poprawka po potwierdzeniu salda odsyła do
+  Operacji; szkic przy innym sklepie zostaje, a to, co należało do poprzedniego, znika ze słowem; „Ze zrzutu ekranu” to przycisk w pasku wpisu;
+  wieczorne powiadomienie na komputerze otwiera samo okno szybkiego wpisu; nazwa z historii zapisuje się pisownią historii.
+- **D169** (24.12.2026, wg profilu R1 (FI D17), R9 (D77, D112 Q5), R20 (D106 (4)–(8)) – do przejrzenia) Import i Operacje po D167: pełny podgląd od
+  razu od 150 operacji do zapisania; po jednej poprawce kategorii w sieci sklepów następny import raz pyta; „sport?” w „Wszystkie” otwiera listę
+  zamiast zapisywać; po uzupełnieniu w otwartym edytorze przejście do następnej operacji; na telefonie widok „Do uzupełnienia” bez zaznaczania.
+- **D170** (24.12.2026, wg profilu R4 (D84 C7, D102 (6)), R8 (RD D946, ICTTJ KC28), R12 (D89 c) – do przejrzenia) „Do zrobienia” po D167: tekst wiersza
+  prowadzi do pełnego ekranu; „Do wiadomości” bez licznika obejmuje też wypłatę czekającą na bank, „Firewall wyłączony”, koniec opłaty i PIT-38;
+  konflikty folderu na telefonie są tylko do wiadomości; więcej niż 3 możliwe duplikaty to jeden wiersz; opis w AltStore mówi „Nadchodzące i Do
+  zrobienia” (zmienia nazwę przytoczoną w D124).
+- **D171** (24.12.2026, wg profilu R7 (AP-17), R10 (D84 C7), R2 – do przejrzenia) Karta „Nowy miesiąc”: lewa kolumna nad „Ten miesiąc”; gdy kwoty zmieniły
+  się od pokazania, nic się nie zapisuje i karta pokazuje nowe; „Później” mówi, gdzie są sprawy, z „Cofnij”; „×” także na telefonie; „do X zł” pod
+  nazwą koperty także w Planie miesiąca na telefonie.
+- **D172** (24.12.2026, wg profilu R2, R8, R10, R15 (D113) – do przejrzenia) Plan, opłaty, powiadomienia: „Jak ostatnio” ukryte, gdy ostatnio wszystko
+  poszło do bufora; opłata z dniem, który już minął, liczy się od następnego miesiąca; „Cofnij” po spłacie 8 s; pod kwotą dnia „mBank: wczytano do …”;
+  odłożony wieczór zostaje na pasku jako „odłożone do …” z „Wznów”.
+- **D173** (24.12.2026, wg profilu R12 (D114), R19 (D70, D105), R23 (D71) – do przejrzenia) Komputer: instalacja dla wszystkich użytkowników nie instaluje
+  się sama przy starcie (Windows pytałby o zgodę); tryb jasny / ciemny / systemowy w Ctrl+K to wybór, nie przełącznik; dźwięki tylko w ustawieniach;
+  kilka kopii jednego wpisu to jeden konflikt.
+- **D174** (25.12.2026, wg profilu R1 (FI D17, D112 Q3), R2 (D76, D105 (3)), R13 (RD D885, FI D112 Q1) – do przejrzenia) „Cofnij” i dwa urządzenia po
+  D167: „Cofnij” płatności, raty, przelewu, podziału albo salda policzonego w saldzie potwierdzonym później niczego nie usuwa i mówi, gdzie wpis
+  poprawić; ta sama opłata, rata albo oddana gotówka zapisana na dwóch urządzeniach to jedna operacja, druga wersja czeka w Synchronizacji; możliwy
+  duplikat bez pewności ma na liście „Sprawdź” zamiast „scal”; przytrzymany Enter działa raz w całym oknie.

@@ -8,7 +8,6 @@ import { formatPln } from '../../src/shared/format'
 import { launch } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
-import { eveningDueNow } from './evening'
 
 const ACC = '01KDEFACC00000000000000001'
 const FOOD = '01KDEFCAT00000000000000100'
@@ -18,28 +17,27 @@ const PRESENTS = '01KDEFCAT00000000000000901'
 const RENT = '01K9Z6000000000000000000C1'
 
 /**
- * Z6 (1.21.0, D106 pkt 2, 4, 5): Mostek – the rent unpaid three months in one line of the briefing (UX-30) and one report
- * of Meldunki with „Zapłacone poza budżetem” (UX-31), „N meldunków ›” on the briefing; the month's bar over it (UX-32)
+ * Z6 (1.21.0, D106 pkt 2, 4, 5): Pulpit – the rent unpaid three months in one row of „Do zrobienia” (UX-30), the same one
+ * on its whole screen, with „Zapłacone poza budżetem” (UX-31; W1 – one list); the month's bar over it (UX-32)
  * and the envelopes leading to their operations, the label only over the pace (UX-34); „Energia miesiąca” (UX-33); the
- * wealth curve's base said (UX-66); no empty panels (UX-76); the evening report over the briefing (UX-5).
+ * wealth curve's base said (UX-66); no empty panels (UX-76). The evening report over the briefing (UX-5): `series.spec.ts`.
  */
-test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pasek miesiąca, koperty do operacji, puste panele schowane', async () => {
+test('Pulpit i „Do zrobienia”: zaległe opłaty jednym wierszem w obu miejscach, pasek miesiąca, koperty do operacji, puste panele schowane', async () => {
   const { date: today, month } = warsawNow()
   const start = `${addMonths(month, -3)}-01`
-  // The rent's life ended last month: its three dues unpaid – all of earlier months, whatever day the test runs.
-  const first = `${addMonths(month, -3)}-10`
-  const last = `${addMonths(month, -1)}-10`
+  // The rent's life ended last month: its three dues unpaid – all of earlier months, whatever day the test runs. Due on
+  // the 1st: up to a fee's day a payment is still the last month's late one, so with the 10th days 1–9 offer „Zapłacone dziś”.
+  const first = `${addMonths(month, -3)}-01`
+  const last = `${addMonths(month, -1)}-01`
   const years = first.slice(0, 4) !== last.slice(0, 4) || last.slice(0, 4) !== today.slice(0, 4)
   const mon = (d: string) => `${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]}${years ? ` ${d.slice(0, 4)}` : ''}`
-  const rentText = `Czynsz: 3 terminy bez płatności (${mon(first)}–${mon(last)}), razem 6 000,00 zł.`
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-bridge-z6-')), 'FinancialIntel')
   seedFolder(dataDir, {
-    // The quiet hours of one minute before midnight: the evening's hour from midnight is not moved before them (N104).
-    settings: (s) => ({ ...s, budget: { ...s.budget, start }, orders: { ...s.orders, quietHours: { from: '23:59', to: '00:00' } } }),
+    settings: (s) => ({ ...s, budget: { ...s.budget, start } }),
     records: {
       balances: [{ date: start, accountId: ACC, kind: 'opening', amount: zl(20000) }],
       months: [{ month: start.slice(0, 7), salary: zl(6000), envelopes: { [FOOD]: zl(1500), [GIFTS]: zl(100) } }],
-      containers: [{ id: RENT, name: 'Czynsz', amount: zl(2000), cycleMonths: 1, dueMonth: start.slice(0, 7), dueDay: 10, until: addMonths(month, -1), accountId: ACC, counterparty: 'Spółdzielnia' }],
+      containers: [{ id: RENT, name: 'Czynsz', amount: zl(2000), cycleMonths: 1, dueMonth: start.slice(0, 7), dueDay: 1, until: addMonths(month, -1), accountId: ACC, counterparty: 'Spółdzielnia' }],
       transactions: [
         ...[3, 2, 1].map((k) => ({ date: `${addMonths(month, -k)}-01`, accountId: ACC, kind: 'income', amount: zl(6000), categoryId: null, counterparty: 'Pracodawca' })),
         { date: today, accountId: ACC, amount: -zl(35), categoryId: GROCERIES, counterparty: 'Biedronka' },
@@ -52,10 +50,10 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
 
-    // UX-30: the three dues in one line (the notifications keep each due – unit tests).
-    const rent = page.locator('[data-testid="briefing-item"][data-kind="cargo"]')
+    // UX-30: the three dues in one row (the notifications keep each due – unit tests).
+    const rent = page.locator('[data-testid="briefing-item"][data-kind="fees"]')
     await expect(rent).toHaveCount(1)
-    await expect(rent).toHaveText(`Stała opłata niezapłacona – ${rentText}`)
+    await expect(rent.getByTestId('briefing-lead')).toHaveText(`Czynsz6 000,00 zł3 terminy bez płatności (${mon(first)}–${mon(last)})`)
 
     // UX-32: the month's bar over the briefing – the daily envelopes, the day, today against its allowance.
     await expect(page.getByTestId('bridge-month-spent')).toHaveText('35,00 zł')
@@ -90,41 +88,37 @@ test('Mostek i Meldunki: zaległe opłaty jedną linią i jednym meldunkiem, pas
     await expect(page.getByTestId('page-operations')).toBeVisible()
     await expect(page.getByTestId('operation-row')).toHaveCount(3)
 
-    // UX-31: „N meldunków ›” on the briefing – the side menu's count – leads to Meldunki.
+    // W1: the side menu's number is the card's and the whole screen's – one list, the rent in it once.
     await page.keyboard.press('Control+1')
-    const reports = page.getByTestId('briefing-reports')
     const badge = await page.getByTestId('nav-inbox').getAttribute('data-badge')
     expect(Number(badge)).toBeGreaterThan(1)
-    await expect(reports).toHaveAttribute('data-count', badge!)
-    await reports.click()
+    await expect(page.getByTestId('bridge-briefing')).toContainText(`Do zrobienia (${badge})`)
+    await page.getByTestId('nav-inbox').click()
     await expect(page.getByTestId('page-inbox')).toBeVisible()
+    await expect(page.locator('[data-testid="inbox-item"][data-group="todo"]')).toHaveCount(Number(badge))
     const fees = page.locator('[data-testid="inbox-item"][data-kind="fees"]')
     await expect(fees).toHaveCount(1)
-    await expect(page.getByTestId('inbox-fees')).toContainText('Zaległe opłaty')
-    await expect(fees).toContainText(rentText)
+    await expect(fees).toContainText('Czynsz 6 000,00 zł')
+    await expect(fees).toContainText(`3 terminy bez płatności (${mon(first)}–${mon(last)})`)
     // „Zapłacone poza budżetem” – Ładownia's own action: the dues up to the last one settled, „Cofnij” brings them back.
+    // In the row itself: a payment of today is past the days of a fee that ended last month – „Zapłacone dziś” is not offered.
+    await expect(fees.getByTestId('inbox-pay')).toHaveCount(0)
     await fees.getByTestId('inbox-fees-settle').click()
     await expect(fees).toHaveCount(0)
     await expect.poll(async () => (await records(dir, 'containers')).find((c) => c.id === RENT)?.aliveAt).toBe(addDays(last, 1))
     await page.getByRole('button', { name: 'Cofnij', exact: true }).click()
     await expect(fees).toHaveCount(1)
     await expect.poll(async () => (await records(dir, 'containers')).find((c) => c.id === RENT)?.aliveAt ?? null).toBeNull()
-    // „Pokaż w Ładowni”: the container with its late dues.
-    await fees.getByTestId('inbox-open').click()
+    // The row's text: the container with its late dues.
+    await fees.getByTestId('inbox-lead').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.getByTestId('container-late-due')).toHaveCount(3)
 
-    // The briefing's line leads to the same container.
+    // The same row on Pulpit leads to the same container.
     await page.keyboard.press('Control+1')
-    await rent.click()
+    await rent.getByTestId('briefing-lead').click()
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     await expect(page.getByTestId('container-late-due')).toHaveCount(3)
-
-    // UX-5: the evening report over the briefing too (its hour due now on this computer, at any hour of the run – D142).
-    await page.keyboard.press('Control+1')
-    const { eveningTime } = await eveningDueNow()
-    await page.evaluate((t) => (globalThis as unknown as { fi: { setMachinePrefs(p: unknown): Promise<unknown> } }).fi.setMachinePrefs({ notify: { eveningTime: t } }), eveningTime)
-    await expect(page.getByTestId('page-bridge').getByTestId('evening-report')).toBeVisible()
     expect(errors).toEqual([])
   } finally {
     await app.close()

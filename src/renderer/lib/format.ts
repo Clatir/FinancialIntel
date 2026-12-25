@@ -156,6 +156,14 @@ export function monthLabel(month: string): string {
   return `${MONTH_PL[Number(month.slice(5, 7)) - 1] ?? month} ${month.slice(0, 4)}`
 }
 
+/** '2027-01' → „styczeń” – where the year is said beside it (the month's plan on the screen). */
+export const monthName = (month: string): string => MONTH_PL[Number(month.slice(5, 7)) - 1] ?? month
+
+/** '2026-12' → „grudnia” (after „z”: „nadwyżka z grudnia”) – where the year is plain. */
+export const monthGenName = (month: string): string => MONTH_PL_GEN[Number(month.slice(5, 7)) - 1] ?? month
+/** '2026-12' → „grudniu” (after „w”: „jak w grudniu”). */
+export const monthLocName = (month: string): string => MONTH_PL_LOC[Number(month.slice(5, 7)) - 1] ?? month
+
 /** The period of the Operations list (AP-23): a month, the whole history, or a range with its days as dd.mm.rrrr. */
 export function periodLabel(p: PeriodFilter): string {
   if (p.kind === 'month') return monthLabel(p.month)

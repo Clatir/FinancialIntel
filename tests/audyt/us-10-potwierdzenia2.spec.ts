@@ -90,9 +90,8 @@ test('IN.19 kilka banerów naraz', async () => {
       const m = document.querySelector('main')?.getBoundingClientRect()
       return { banery: b ? [Math.round(b.top), Math.round(b.bottom)] : null, main: m ? [Math.round(m.top), Math.round(m.bottom)] : null }
     }))
-    await r1.page.getByTestId('banner-updated').getByRole('button').last().click()
-    await r1.page.waitForTimeout(600)
-    say('IN.19 po „×” na jednym banerze', await r1.page.locator('[data-testid^="banner-"]').count())
+    // „Zaktualizowano…” is a toast now (T1028): nothing to close, it goes by itself.
+    say('IN.19 „Zaktualizowano” jako baner', await r1.page.getByTestId('banner-updated').count())
   } finally {
     await r1.app.close()
   }

@@ -4,7 +4,7 @@
  * every folder and on every computer – so a folder created from an older fi.json gets them on read.
  */
 import { z } from 'zod'
-import { clockTime, grosze, isoDate, isoDateTime, tagListSchema, ulidSchema } from './common'
+import { clockTime, grosze, isoDate, isoDateTime, isoMonth, tagListSchema, ulidSchema } from './common'
 import { shareSchema, TX_KINDS } from './records'
 
 /** Fixed id of a default item: a valid ULID `01KDEF<kind><number>`. */
@@ -264,7 +264,9 @@ export const budgetStartSchema = z.looseObject({
    * `start` since 1.28.0 – never proposed); absent – a budget started before, not answered. Any value – never proposed
    * again (a newer version's value too).
    */
-  cashStart: openEnum(CASH_START_ANSWERS).optional().catch(undefined)
+  cashStart: openEnum(CASH_START_ANSWERS).optional().catch(undefined),
+  /** The last month approved in the card „Nowy miesiąc” (1.29.0, W6): on every device the card stays away in it. Absent – none yet. */
+  monthApproved: isoMonth.optional().catch(undefined)
 })
 export type BudgetStart = z.infer<typeof budgetStartSchema>
 
@@ -487,6 +489,10 @@ const notDuplicatesRecord = () => {
     .transform((r) => Object.fromEntries(Object.entries(r).filter((e): e is [string, string] => e[0].length <= 300 && typeof e[1] === 'string')))
 }
 
+/** The days without an import after which it is recalled – the choices of Ustawienia → Powiadomienia (D167, P4). */
+export const IMPORT_REMIND_CHOICES = [3, 7, 14] as const
+export const IMPORT_REMIND_DEFAULT = 7
+
 export const importSettingsSchema = z.looseObject({
   /** The account holder's names as the bank writes them: transfers to / from them are own transfers. */
   ownNames: z.array(z.string().trim().min(1).max(120)).catch([]).default([]),
@@ -498,6 +504,8 @@ export const importSettingsSchema = z.looseObject({
    * up to it is in the budget (the docking's „Portfel XTB?” waits for it, not for the moment of the import).
    */
   coveredTo: z.record(ulidSchema, isoDate).catch({}).default({}),
+  /** An import is recalled from this day without one (1.29.0, P4) – the notice and the line of „Do zrobienia” alike. */
+  remindDays: z.number().int().min(1).max(366).catch(IMPORT_REMIND_DEFAULT).default(IMPORT_REMIND_DEFAULT),
   /**
    * The imports (E7: the mission „Łączność z bazą”): time → account, the last 100. A record, so two computers' imports
    * merge key by key (an array would be one conflicting field).
@@ -627,7 +635,7 @@ export const gameSettingsSchema = z.looseObject({
   demoteSerious: z.number().int().min(1).max(31).catch(3).default(3),
   /** A mission done counts as this many compliant days. */
   missionDays: z.number().int().min(0).max(30).catch(3).default(3),
-  /** Days confirmed without expenses in the evening report (F13): day → when; the watch log marks them. */
+  /** Days confirmed without expenses in the evening report (F13): day → when. Written until 1.29.0 only (D167); they still close their evening. */
   noSpend: z.record(isoDate, isoDateTime).catch({}).default({})
 })
 export type GameSettings = z.infer<typeof gameSettingsSchema>

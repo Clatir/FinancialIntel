@@ -1,7 +1,14 @@
 /** The quick entry's templates (F7): what „Powtórz ostatni” and the template buttons fill. Pure. */
 import type { QuickTemplate } from '../api'
-import { counterpartyKey } from '../import/names'
+import type { BrandAliases } from '../import/aliases'
+import { isAtmOperation, isFeeOperation, isTransferOperation, ruleTargetOf } from '../import/classify'
+import { operationName, readableName } from '../import/names'
+import { brandTargetOf } from '../operationsView'
+import { CASH_CATEGORY_ID } from '../schema/budget'
 import type { Scheduled, Transaction } from '../schema/records'
+import { addDays } from './dates'
+import { partsOf } from './operations'
+import { shopIndex, type ShopIndex } from './shops'
 import { CASH_REPAY_TITLE, memberPartLines, type MemberPartLine, type SurplusAs, type SurplusInput } from './household'
 
 /**
@@ -73,11 +80,25 @@ export function quickPartLines(through: readonly QuickMember[], shares: Readonly
   return through.flatMap((m) => memberPartLines(shares[m.id] ?? 0, m.owed, quickShareAs(m, chosen)).map((l) => ({ memberId: m.id, ...l, advanceChosen: !!chosen[m.id]?.chosen })))
 }
 
-/** The templates a pair keeps (F7): the latest ones, newest first. */
+/**
+ * A receipt's parts with the first one taking what the others leave of `total` (D2): the part marked `rest` – until its
+ * amount is typed by hand. Grosze ≥ 0: parts over the receipt leave it 0 (the window says how much is over).
+ */
+export function withRest<L extends { amount: number; rest?: boolean }>(lines: readonly L[], total: number): readonly L[] {
+  const at = lines.findIndex((l) => l.rest)
+  if (at < 0) return lines
+  const amount = Math.max(0, total - lines.reduce((a, l, i) => a + (i === at ? 0 : l.amount), 0))
+  return lines[at]!.amount === amount ? lines : lines.map((l, i) => (i === at ? { ...l, amount } : l))
+}
+
+/** The shops offered with one tap (D167 W2): the most frequent of the last days, a chain once. */
 export const QUICK_TEMPLATES = 5
+export const QUICK_TEMPLATE_DAYS = 60
+
+const NO_ALIASES: BrandAliases = {}
 
 type Templates = { last: QuickTemplate | null; templates: QuickTemplate[] }
-const recentMemo = new WeakMap<readonly Transaction[], Templates>()
+const recentMemo = new WeakMap<readonly Transaction[], { today: string; aliases: BrandAliases; found: Templates }>()
 
 /** Typed later (the id breaks a tie). */
 const newer = (a: Transaction, b: Transaction) => a.createdAt > b.createdAt || (a.createdAt === b.createdAt && a.id > b.id)
@@ -144,29 +165,90 @@ export function lastAccountOf(transactions: readonly Transaction[], scheduled: r
 }
 
 /**
- * The operations typed by hand (F7): the last one („Powtórz ostatni”) and the latest counterparty + category pairs of
- * purchases (the templates), newest first. One line only – a split receipt or a shared purchase is no template. One pass
- * over the list, without sorting the history (150 tys. operacji): the newest of each pair, then the pairs sorted.
+ * A purchase of mine at a shop (W2) – typed or imported: no fixed fee (`containerId`), no member's whole purchase, no cash
+ * withdrawal, no bank's fee. A transfer of the bank („PRZELEW”, „BLIK P2P”) is no shop, unless the entry it joined was
+ * named by the user („Korepetycje” – their name, not the bank's).
  */
-export function quickTemplates(transactions: readonly Transaction[]): Templates {
-  let found = recentMemo.get(transactions)
-  if (found) return found
+function shopPurchase(t: Transaction, aliases: BrandAliases): boolean {
+  if (t.kind !== 'expense' || t.amount >= 0 || t.categoryId === CASH_CATEGORY_ID) return false
+  const parts = partsOf(t)
+  if (parts.some((p) => p.containerId) || parts.every((p) => p.refundable)) return false
+  const op = t.bank?.operation ?? ''
+  if (isAtmOperation(op) || isFeeOperation(op)) return false
+  return !isTransferOperation(op, 'out') || namedByUser(t, aliases)
+}
+
+/** An operation of the bank under the user's own name: its brand is not the one the bank's name gives. */
+const namedByUser = (t: Transaction, aliases: BrandAliases): boolean =>
+  !!t.counterparty.trim() && ruleTargetOf({ counterparty: t.counterparty, title: t.title, operation: t.bank?.operation }, aliases).brand.key !== brandTargetOf(t, aliases).brand.key
+
+/** My category of the purchase: its own, a receipt's – of the most money (no member's part). */
+function ownCategory(t: Transaction): string | null {
+  const by = new Map<string, number>()
+  for (const p of partsOf(t)) if (!p.refundable && p.categoryId) by.set(p.categoryId, (by.get(p.categoryId) ?? 0) - p.amount)
+  return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+}
+
+/** The most frequent of `newestFirst`; as many of two – the newer one. */
+function mostOf(newestFirst: ReadonlyArray<string | null>): string | null {
+  const n = new Map<string, number>()
+  for (const x of newestFirst) if (x) n.set(x, (n.get(x) ?? 0) + 1)
+  return [...n].reduce<[string, number] | null>((best, x) => (!best || x[1] > best[1] ? x : best), null)?.[0] ?? null
+}
+
+/**
+ * The shops I buy at most often (W2): up to 5 brands of the last 60 days, the most purchases first (as many – the latest);
+ * typed and imported alike. Named as the chain, else as the user typed it, else as the bank writes it; the category and the
+ * account – the most frequent there of these days, the amount – of the latest purchase.
+ */
+function shopTemplates(transactions: readonly Transaction[], today: string, aliases: BrandAliases, typed: ShopIndex['typed']): QuickTemplate[] {
+  const from = addDays(today, -QUICK_TEMPLATE_DAYS)
+  const shops = new Map<string, Transaction[]>()
+  for (const t of transactions) {
+    if (t.date < from || t.date > today || !shopPurchase(t, aliases)) continue
+    const own = brandTargetOf(t, aliases).brand.key
+    if (!own) continue
+    const key = typed.get(own) ?? own
+    const list = shops.get(key)
+    if (list) list.push(t)
+    else shops.set(key, [t])
+  }
+  const later = (a: Transaction, b: Transaction) => (a.date !== b.date ? (a.date > b.date ? -1 : 1) : newer(a, b) ? -1 : 1)
+  return [...shops.values()]
+    .map((list) => list.sort(later))
+    .sort((a, b) => b.length - a.length || later(a[0]!, b[0]!))
+    .slice(0, QUICK_TEMPLATES)
+    .map((list) => {
+      const last = list[0]!
+      const byHand = list.find((t) => t.counterparty.trim() && (!t.bank || namedByUser(t, aliases)))
+      return {
+        kind: 'expense',
+        amount: -last.amount,
+        counterparty: brandTargetOf(last, aliases).brand.brand?.label ?? (byHand?.counterparty.trim() || readableName(operationName(last))),
+        categoryId: mostOf(list.map(ownCategory)),
+        accountId: mostOf(list.map((t) => t.accountId))!,
+        memberId: null,
+        gift: false,
+        advance: false
+      }
+    })
+}
+
+/**
+ * What the quick entry offers with one tap (F7): the operation typed by hand last („Powtórz ostatni” – one line: a split
+ * receipt or a shared purchase is no template) and the shops bought at most often (`shopTemplates`). Once per list, day and
+ * merged names; `index` – the shops' index of the same operations counted already.
+ */
+export function quickTemplates(transactions: readonly Transaction[], today: string, aliases: BrandAliases = NO_ALIASES, index?: ShopIndex): Templates {
+  const hit = recentMemo.get(transactions)
+  if (hit?.today === today && hit.aliases === aliases) return hit.found
   let last: Transaction | null = null
-  const pairs = new Map<string, Transaction>()
   for (const t of transactions) {
     if (t.bank || t.splits.length || (t.kind !== 'expense' && t.kind !== 'income') || t.amount === 0) continue
     if (!last || newer(t, last)) last = t
-    if (t.kind !== 'expense' || t.refundable || !t.categoryId || !t.counterparty.trim()) continue
-    const key = `${counterpartyKey(t.counterparty)}|${t.categoryId}`
-    const was = pairs.get(key)
-    if (!was || newer(t, was)) pairs.set(key, t)
   }
-  const templates = [...pairs.values()]
-    .sort((a, b) => (newer(a, b) ? -1 : 1))
-    .slice(0, QUICK_TEMPLATES)
-    .map(templateOf)
-  found = { last: last ? templateOf(last) : null, templates }
-  recentMemo.set(transactions, found)
+  const found: Templates = { last: last ? templateOf(last) : null, templates: shopTemplates(transactions, today, aliases, (index ?? shopIndex(transactions, aliases)).typed) }
+  recentMemo.set(transactions, { today, aliases, found })
   return found
 }
 

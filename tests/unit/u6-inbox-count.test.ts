@@ -1,4 +1,5 @@
-// U6 (T555): the inbox's count is computed once and only read elsewhere; the settlement rows are memoized.
+// U6 (T555), W1 (k10): the list of matters is counted once for every screen that shows it, its number published by one
+// host; the settlement rows are memoized.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { publishInboxCount, stageInboxCount, useInboxCountStore } from '../../src/renderer/store/inboxCount'
@@ -20,25 +21,30 @@ describe('inbox count store', () => {
   })
 })
 
-describe('where the inbox is computed', () => {
-  it('only the host computes it: Mostek and the side menu badge read the stored count', () => {
-    const bridge = src('renderer/features/bridge/BridgePage.tsx')
-    expect(bridge).not.toMatch(/useInbox\(|useInboxCountHost\(/)
-    expect(bridge).toMatch(/store\/inboxCount'/)
+describe('where the list of matters is computed', () => {
+  it('one list for every place: nobody but `useMatters` calls the pure function', () => {
     const state = src('renderer/features/inbox/state.ts')
-    // The hook computing the whole list for the count exists once, called once (the side menu).
-    expect(state.match(/export function useInboxCountHost\(/g)).toHaveLength(1)
+    // `matters(` of calc in one place, behind the memo every screen shares.
+    expect(state.match(/\breturn matters\(/g)).toHaveLength(1)
+    for (const place of ['renderer/features/bridge/BridgePage.tsx', 'renderer/features/reports/ReportsPage.tsx', 'renderer/features/inbox/InboxPage.tsx']) {
+      expect(src(place), place).toMatch(/useMatters\(\)/)
+      // The first counts of the slow parts (duplicates, deleted operations) are the host's alone.
+      expect(src(place), place).not.toMatch(/useInboxCountHost\(|\bbriefing\(|\binboxItems\(|[^.]\bmatters\(/)
+    }
+  })
+
+  it('the counter has one host on a computer: the side menu', () => {
+    expect(src('renderer/features/inbox/state.ts').match(/export function useInboxCountHost\(/g)).toHaveLength(1)
     expect(src('renderer/app/App.tsx').match(/useInboxCountHost\(/g)).toHaveLength(1)
     expect(src('renderer/app/App.tsx')).not.toMatch(/useInboxCount\(/)
   })
 
-  it('the phone watcher publishes the count it already has – the reports the phone decides (X-4, T694)', () => {
-    expect(src('mobile/app/PhoneInbox.tsx')).toMatch(/stageInboxCount\(here\)/)
-    expect(src('mobile/app/PhoneInbox.tsx')).toMatch(/publishInboxCount\(here\)/)
-    // The menu's badge reads the same stored count as Mostek (one source).
+  it('and one on the phone: the watcher; the bar and „Więcej” read the number it published', () => {
+    expect(src('mobile/app/PhoneInbox.tsx').match(/useInboxCountHost\(\)/g)).toHaveLength(1)
     expect(src('mobile/app/Shell.tsx')).toMatch(/const reports = useInboxCount\(\)/)
+    expect(src('mobile/app/Shell.tsx')).not.toMatch(/useMatters\(|useInboxCountHost\(/)
     expect(src('renderer/features/inbox/state.ts')).toMatch(/stageInboxCount\(count\)/)
-    // On the phone, PhoneInboxWatcher renders before <main> so Mostek reads the staged count on its first render (T560).
+    // On the phone, PhoneInboxWatcher renders before <main>: the page reads the staged count on its first render (T560).
     const shell = src('mobile/app/Shell.tsx')
     expect(shell.indexOf('<PhoneInboxWatcher')).toBeLessThan(shell.indexOf('<main'))
   })

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { importDone, launch, quickWindow } from './app'
+import { moreFields } from './forms'
 import { json, records } from './files'
 import { seedFolder, zl } from './seed'
 
@@ -83,18 +84,29 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const item = (kind: string) => page.locator(`[data-testid="briefing-item"][data-kind="${kind}"]`)
-    await expect(item('price')).toContainText('Stała opłata wyższa niż zapisana – Netflix: 43,00 zł → 49,00 zł co miesiąc (+14%, +72,00 zł rocznie). Zaktualizować?')
-    await expect(item('dead')).toContainText(`Siłownia: brak płatności od ${dm(day(4, 5))}`)
-    await expect(item('recurring')).toContainText('Nowa opłata w historii: WODOCIĄGI co 2 miesiące – 90,00 zł')
+    const price = item('cargo')
+    await expect(price).toContainText('Netflix: nowa cena')
+    await expect(price).toContainText('43,00 zł na 49,00 zł')
+    await expect(price.getByTestId('briefing-price')).toHaveText('Zaktualizuj do 49,00 zł')
+    // The gym: overdue and gone quiet – one row with the answers of both questions (1.29.0; two rows before).
+    const gym = item('fees').filter({ hasText: 'Siłownia' })
+    await expect(gym).toHaveCount(1)
+    await expect(gym.getByTestId('briefing-pay')).toHaveText('Zapłacone dziś')
+    await expect(gym.getByTestId('briefing-drop')).toHaveText('Zrezygnowano')
+    // The fee found in the history: what can wait comes after the deadlines – on the whole list, past the card's 8 rows.
+    await page.keyboard.press('Control+Shift+M')
+    await expect(page.locator('[data-testid="inbox-item"][data-kind="recurring"]').filter({ hasText: 'WODOCIĄGI' })).toContainText('90,00 zł')
 
     await page.keyboard.press('Control+5')
     await expect(page.getByTestId('page-cargo')).toBeVisible()
     // The history's proposals: the water every 2 months, the electricity – a variable bill.
     const proposal = (name: string) => page.locator(`[data-testid="cargo-proposal"][data-name="${name}"]`)
     await expect(proposal('WODOCIĄGI')).toHaveAttribute('data-cycle', '2')
-    await expect(proposal('WODOCIĄGI').getByTestId('cargo-proposal-cycle')).toHaveText('co 2 miesiące')
-    await expect(proposal('ENERGA').getByTestId('cargo-proposal-cycle')).toHaveText('co miesiąc · zmienna')
+    await expect(proposal('WODOCIĄGI').getByTestId('cargo-proposal-cycle')).toHaveText(/^co 2 miesiące, \d+\. dnia$/)
+    await expect(proposal('ENERGA').getByTestId('cargo-proposal-cycle')).toHaveText(/^co miesiąc, \d+\. dnia · zmienna$/)
     await expect(proposal('ENERGA')).toContainText('230,00 zł')
+    // The payee's name whole, in a line of its own over the buttons (D167: it was 0 px wide).
+    for (const name of ['WODOCIĄGI', 'ENERGA']) expect(await proposal(name).getByTestId('cargo-proposal-name').evaluate((e) => [e.clientWidth > 40, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
     // „Nie proponuj” – gone until „proponuj znowu”; a tick it had does not come back with it.
     await proposal('WODOCIĄGI').getByTestId('cargo-proposal-pick').check()
     await proposal('WODOCIĄGI').getByTestId('cargo-proposal-ignore').click()
@@ -104,14 +116,22 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
     await page.getByTestId('cargo-proposals-unignore').click()
     await expect(proposal('WODOCIĄGI')).toHaveCount(1)
     await expect(proposal('WODOCIĄGI').getByTestId('cargo-proposal-pick')).not.toBeChecked()
-    // The variable bill to the hold.
-    await proposal('ENERGA').getByTestId('cargo-proposal-add').click()
+    // The variable bill to the hold – its form first („Popraw…”).
+    await proposal('ENERGA').getByTestId('cargo-proposal-edit').click()
     await expect(page.getByTestId('container-variable')).toBeChecked()
     await page.getByTestId('cargo-new-save').click()
     await expect(proposal('ENERGA')).toHaveCount(0)
     await expect
       .poll(async () => (await records(dir, 'containers')).filter((c) => c.name === 'ENERGA').map((c) => [c.amount, c.cycleMonths, c.variable]))
       .toEqual([[zl(230), 1, true]])
+
+    // „Dodaj” saves at once, with „Cofnij” (A4, D167).
+    await proposal('WODOCIĄGI').getByTestId('cargo-proposal-add').click()
+    await expect(page.locator('[data-testid="cargo-row"][data-name="WODOCIĄGI"]')).toHaveCount(1)
+    await expect(page.getByTestId('cargo-new')).toHaveCount(0)
+    await page.getByRole('status').filter({ hasText: 'Dodano stałą opłatę: WODOCIĄGI 90,00 zł.' }).getByTestId('toast-action').click()
+    await expect(proposal('WODOCIĄGI')).toHaveCount(1)
+    await expect.poll(async () => (await records(dir, 'containers')).filter((c) => c.name === 'WODOCIĄGI').length).toBe(0)
 
     // The ticked proposals together (Z10, UX-81): „Dodaj zaznaczone (1)”, then „Cofnij” takes the container back.
     await proposal('WODOCIĄGI').getByTestId('cargo-proposal-pick').check()
@@ -132,7 +152,7 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
 
     // The new price: the simulation, „Zaktualizuj” from this month on – the months before keep the old amount.
     const row = (name: string) => page.locator(`[data-testid="cargo-row"][data-name="${name}"]`)
-    await expect(row('Netflix').getByTestId('cargo-row-price')).toHaveText('cięższy')
+    await expect(row('Netflix').getByTestId('cargo-row-price')).toHaveText('wyższa cena')
     await row('Netflix').click()
     await expect(page.getByTestId('container-price')).toContainText('Netflix: 43,00 zł → 49,00 zł co miesiąc (+14%, +72,00 zł rocznie)')
     await expect(page.getByTestId('container-price').getByTestId('cargo-sim')).toBeVisible()
@@ -154,8 +174,8 @@ test('ładownia pilnuje cen i opłat (1.9.0, F9, F23): nowa cena z „Zaktualizu
     // The briefing: both answered.
     await page.keyboard.press('Control+1')
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    await expect(item('price')).toHaveCount(0)
-    await expect(item('dead')).toHaveCount(0)
+    await expect(price).toHaveCount(0)
+    await expect(gym).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await app.close()
@@ -184,9 +204,11 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     const news = page.locator('[data-testid="briefing-item"][data-kind="import"]').filter({ hasText: 'Nowy plik z mBanku' })
     await expect(news).toHaveCount(1)
-    await expect(news).toContainText(`Nowy plik z mBanku (${dm(addDays(today, -3))}–${dm(addDays(today, -1))}): historia.csv w folderze Pobrane – importuj.`)
+    await expect(news).toContainText(`${dm(addDays(today, -3))}–${dm(addDays(today, -1))}, 3 operacje`)
+    await expect(news).toContainText('historia.csv w folderze Pobrane')
     // One click: the file opened in Import.
-    await news.click()
+    await expect(news.getByTestId('briefing-open')).toHaveText('Otwórz plik')
+    await news.getByTestId('briefing-open').click()
     await expect(page.getByTestId('page-import')).toBeVisible()
     await expect(page.getByTestId('import-file')).toBeVisible()
     await expect(page.getByTestId('import-count-new')).toHaveText('3')
@@ -199,15 +221,10 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
         ;(globalThis as { trashed?: string[] }).trashed!.push(path)
       }) as typeof shell.trashItem
     })
+    // One click (D5): nothing asked, the message says where the file is.
     await page.getByTestId('import-trash-file').click()
-    // The Recycle Bin from the app is asked about first (AP-22); Esc withdraws it, nothing moved.
-    await expect(page.getByTestId('import-trash-file-confirm')).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId('import-trash-file')).toBeVisible()
-    expect(await app.evaluate(() => (globalThis as { trashed?: string[] }).trashed)).toEqual([])
-    await page.getByTestId('import-trash-file').click()
-    await page.getByTestId('import-trash-file-confirm').click()
     await expect(page.getByTestId('import-trash')).toHaveCount(0)
+    await expect(page.getByTestId('toast').filter({ hasText: 'historia.csv' })).toContainText('Koszu')
     expect(await app.evaluate(() => (globalThis as { trashed?: string[] }).trashed)).toEqual([first])
 
     // Imported: not announced again; the next file of the bank – noticed while the app runs.
@@ -216,7 +233,7 @@ test('plik z mBanku w Pobranych (1.9.0, F14): meldunek w odprawie, import jednym
     await expect(news).toHaveCount(0)
     historia(downloads, 'historia (1).csv', [{ date: today, shop: 'KWIACIARNIA ROZA', amount: -35 }])
     await expect(news).toHaveCount(1)
-    await expect(news).toContainText('historia (1).csv w folderze Pobrane')
+    await expect(news).toContainText('historia (1).csv')
     await page.keyboard.press('Control+3')
     await expect(page.getByTestId('import-bank-file')).toHaveAttribute('data-name', 'historia (1).csv')
     expect(errors).toEqual([])
@@ -251,12 +268,14 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
   const { app, page, dataDir: dir, errors } = await launch({ dataDir })
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
-    const signals = page.locator('[data-testid="briefing-item"][data-kind="anomaly"]')
+    const signals = page.locator('[data-testid="briefing-item"][data-kind="anomalies"]')
     await expect(signals).toHaveCount(2)
-    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText(`Nietypowa operacja – KWIACIARNIA RÓŻA 200,00 zł (${dm(addDays(today, -2))}) – zwykle do 30,00 zł.`)
-    await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('Dwa obciążenia z banku: MEDIA EXPERT 129,99 zł – możliwe podwójne pobranie')
+    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText(`${dm(addDays(today, -2))}, zwykle do 30,00 zł`)
+    await expect(signals.filter({ hasText: 'KWIACIARNIA RÓŻA' })).toContainText('200,00 zł')
+    await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('129,99 zł')
+    await expect(signals.filter({ hasText: 'MEDIA EXPERT' })).toContainText('Możliwe podwójne pobranie: MEDIA EXPERT')
 
-    // Meldunki: „to w porządku” – remembered, never reported again.
+    // „To w porządku” on the whole list – remembered, never reported again, there or on Pulpit.
     await page.keyboard.press('Control+Shift+M')
     await expect(page.getByTestId('page-inbox')).toBeVisible()
     const reports = page.locator('[data-testid="inbox-item"][data-kind="anomalies"]')
@@ -283,7 +302,8 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
       .poll(async () => (await records(dir, 'transactions')).filter((t) => t.counterparty === 'ZALANDO').map((t) => t.awaitReturn))
       .toEqual([{ amount: zl(149), until: addDays(today, -6), closedAt: null }])
     await page.keyboard.press('Control+1')
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="return"]')).toContainText('ZALANDO: 149,00 zł zwrotu nie dotarło od 6 dni')
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="returns"]')).toContainText('Zwrot: ZALANDO')
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="returns"]')).toContainText('6 dni po terminie')
     await page.keyboard.press('Control+7')
     const onTheWay = page.getByTestId('radar-return')
     await expect(onTheWay).toHaveAttribute('data-state', 'late')
@@ -297,6 +317,7 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
     await quick.getByRole('radio', { name: 'Wpływ' }).click()
     await quick.getByTestId('quick-amount').fill('149')
     await quick.getByTestId('quick-counterparty').fill('ZALANDO')
+    await moreFields(quick)
     await quick.getByTestId('quick-time').fill('12:00')
     await quick.getByTestId('quick-time').press('Tab')
     await quick.getByTestId('quick-save').click()
@@ -305,7 +326,7 @@ test('radar anomalii i zwroty w drodze (1.9.0, F31, F34): nietypowy zakup i podw
     await page.keyboard.press('Control+7')
     await expect(page.getByTestId('radar-returns')).toContainText('Brak zwrotów w drodze')
     await page.keyboard.press('Control+1')
-    await expect(page.locator('[data-testid="briefing-item"][data-kind="return"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid="briefing-item"][data-kind="returns"]')).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await app.close()

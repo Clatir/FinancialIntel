@@ -245,7 +245,7 @@ export const IconBox = base(
   </>
 )
 /** Star map: a star. */
-/** An inbox tray: „Meldunki do rozpatrzenia” (F6). */
+/** An inbox tray: „Do zrobienia” (F6, W1). */
 export const IconInbox = base(
   <>
     <path d="M2 9.5 3.8 3.5h8.4L14 9.5v3H2z" />

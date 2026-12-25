@@ -136,20 +136,22 @@ describe('E2-5: „Połącz płatności” z „Cofnij” (T660)', () => {
     expect([linkedTo(stale), linkedTo(november)]).toEqual([GONE, null])
   })
 
-  it('próba z przeglądu R1: dodanie jednego kontenera łączy płatności z „Cofnij” – cofa samo połączenie, kontener zostaje', () => {
+  it('dodanie jednej opłaty łączy jej płatności – jeden komunikat, „Cofnij” usuwa opłatę i rozłącza je (D167)', async () => {
     open([september, october])
     const draft = { ...cargo.emptyDraft(), name: 'Nowy Play', amount: 5000, counterparty: 'PLAY' }
     const id = cargo.addContainer(draft)!
     expect([september, october].map(linkedTo)).toEqual([id, id])
-    const shown = toastOf('Połączono ze stałą opłatą: 2 płatności od 01.09.2026.')
+    expect(texts()).toEqual([expect.stringMatching(/^Dodano stałą opłatę: Nowy Play 50,00 zł\. Połączone płatności: 2\.$/)])
+    const shown = toastOf('Dodano stałą opłatę')
     expect(shown?.action?.label).toBe('Cofnij')
     shown!.action!.run()
+    await new Promise((done) => setTimeout(done, 0))
     expect([september, october].map(linkedTo)).toEqual([null, null])
-    expect(data.useData.getState().records.containers[id]).toBeDefined()
+    expect(data.useData.getState().records.containers[id]).toBeUndefined()
     expect(texts().some((t) => t.includes('od tego czasu'))).toBe(false)
   })
 
-  it('łączenie przy dodaniu wielu kontenerów (propozycje – własne „Cofnij” zbiorcze) i brak płatności – bez „Cofnij”', () => {
+  it('ciche łączenie (kreator startu) i brak płatności – bez „Cofnij”', () => {
     open([september])
     expect(cargo.linkPayments(PLAY, 'PLAY', true)).toBe(1)
     expect(toastOf('Połączono ze stałą opłatą: 1 płatność od 01.09.2026.')?.action).toBeUndefined()

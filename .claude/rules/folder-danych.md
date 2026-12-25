@@ -84,6 +84,11 @@ paths:
   w Koszu): odmowa – decyzja zostaje, `ConflictBinError` niesie zmianę
   (`change`, `settingsWritten`) – `conflictDecision` w main wysyła ją do okna (log raz). Ponowna próba bez nowych migawek
   (`newestIs`) i bez ponownego zapisu, gdy oryginał ma już wybraną treść (`sameContentAs`) – tylko Kosz.
+- **Kopia o treści oryginału (T1030)** znika sama: okno prosi raz na kopię (`features/sync/sameCopies.ts` – komputer w użyciu,
+  `writesInBackground`), main czyta oba pliki od nowa (`discardSameCopies`: `freshConflict` → historia → Kosz, oryginał
+  nietknięty); po odmowie zostaje zwykłym konfliktem. Każda różnica poza stemplami zapisu – do decyzji.
+- Pasek konfliktu (T1031): tekst tylko z `conflictNotice` (kwoty przez podaną funkcję – ukryte), „nowsza” tylko z
+  `newestPair` / `newestOnShown` (ta sama reguła co karta), „Cofnij” – `putVersions` starszej, gdy wpis jest `asLeft`.
 - Kanały historii (okno i telefon) wołają `DataStore.history*` – rodzaj tylko kolekcja albo `fi`, id i powód zwykłe
   (`historyKindOf` / `historyIdOf` / `historyReasonOf`, `HistoryRequestError`, T705); `RecordHistory.dir()` odmawia też.
 - **Dysk przed pamięcią (T630–T632):** zapis, usunięcie i przywrócenie wersji najpierw `onDisk` (`stat`, przy różnicy odczyt

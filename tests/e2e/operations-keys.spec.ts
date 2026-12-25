@@ -67,10 +67,10 @@ test('klawiatura listy: fokus na wierszu, strzałki, Enter do kwoty, Ctrl+Enter 
     await rows(page).nth(1).click({ position: ROW_DATE })
     await expect(rows(page)).toHaveCount(3)
 
-    // Delete: the menu's delete (its preview), then „Cofnij”.
+    // Delete: this one operation at once (P5) – no preview, the focus on the next row; then „Cofnij”.
     await rows(page).nth(2).focus()
     await page.keyboard.press('Delete')
-    await page.getByTestId('operations-bulk-confirm').click()
+    await expect(page.getByTestId('operations-bulk-dialog')).toHaveCount(0)
     await expect(rows(page)).toHaveCount(2)
     await page.getByRole('button', { name: 'Cofnij', exact: true }).last().click()
     await expect(rows(page)).toHaveCount(3)
@@ -148,6 +148,52 @@ test('„bez kategorii”: po nadaniu kategorii wybór idzie na następny wiersz
     await pickCategory(page, 'operation-category', GROCERIES)
     await expect(rows(page)).toHaveCount(0)
     await expect(page.getByTestId('operation-editor')).toHaveCount(0)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+// T998 (D3): a category chosen in the editor – the shop's other operations without one take it at one click, with „Cofnij”; in the
+// queue „bez kategorii” the editor goes on to the next operation, so the toast offers it.
+test('„Ustaw też w N innych: <sklep>”: w edytorze i w kolejce „bez kategorii”, z „Cofnij”', async () => {
+  const { date: today, month } = warsawNow()
+  const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-ops-shop-')), 'FinancialIntel')
+  seedFolder(dataDir, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start: `${month}-01` } }),
+    records: {
+      balances: [{ date: `${month}-01`, accountId: MBANK, kind: 'opening', amount: zl(20000) }],
+      transactions: ['Sklep Alfa', 'Sklep Alfa', 'Sklep Alfa', 'Sklep Alfa', 'Sklep Beta'].map((counterparty, i) => ({ date: today, accountId: MBANK, amount: -zl(10 * (i + 1)), counterparty }))
+    }
+  })
+  const { app, page, errors } = await launch({ dataDir })
+  const alfa = rows(page).filter({ hasText: 'Sklep Alfa' })
+  const same = page.getByTestId('operation-same-shop')
+  const toast = (text: string) => page.getByTestId('toast').filter({ hasText: text })
+  try {
+    await openList(page, 5)
+    await alfa.first().click({ position: ROW_DATE })
+    await expect(page.getByTestId('operation-counterparty')).toHaveValue('Sklep Alfa')
+    await expect(same).toHaveCount(0)
+    await pickCategory(page, 'operation-category', GROCERIES)
+    await expect(same).toHaveText('Ustaw też w 3 innych: Sklep Alfa')
+    await same.click()
+    await expect(same).toHaveCount(0)
+    const done = toast('Ustawiono kategorię „Jedzenie · zakupy spożywcze”: 3 operacje.')
+    await done.getByTestId('toast-action').click()
+    await expect(same).toHaveText('Ustaw też w 3 innych: Sklep Alfa')
+
+    await page.getByTestId('operations-categories').click()
+    await page.getByTestId('operations-categories-none').click()
+    await page.keyboard.press('Escape')
+    await expect(rows(page)).toHaveCount(4)
+    await alfa.first().click({ position: ROW_DATE })
+    await expect(page.getByTestId('operation-counterparty')).toHaveValue('Sklep Alfa')
+    await pickCategory(page, 'operation-category', GROCERIES)
+    await expect(rows(page)).toHaveCount(3)
+    await toast('Zostało do skategoryzowania: 3.').getByRole('button', { name: 'Ustaw też w 2 innych: Sklep Alfa' }).click()
+    await expect(rows(page)).toHaveCount(1)
+    await expect(rows(page).first()).toContainText('Sklep Beta')
     expect(errors).toEqual([])
   } finally {
     await app.close()

@@ -10,7 +10,7 @@
  * Pure.
  */
 import type { Container, Transaction } from '../schema/records'
-import { addDays, addMonths, dayOfMonth, daysInMonth, firstDayOf, monthOf, warsawNow } from './dates'
+import { addDays, addMonths, dayOfMonth, daysBetween, daysInMonth, firstDayOf, monthOf, warsawNow } from './dates'
 // The engine reads its paid cycles from here (T393) and this module the calendar from it – a cycle of functions only.
 import { activeIn, amountIn, cyclePosition, followedFrom, nextPaymentOf, nextUnpaidOf, type AmountOf, type CycleOf, type FeeOf } from './fleet'
 import { OVERDUE_DAYS } from './loans'
@@ -415,27 +415,52 @@ function feeToday(c: FeeDuesOf & Pick<Container, 'dueDay'>, all: readonly Linked
   return { ...state, all, linked, day, dayFrom, follow, view, planned: plannedIn(state.dues, feeDuesOf(c, all, day, view).dues, today) }
 }
 
+/** The dues closed (their months): paid by the payments up to today, or planned. */
+const closedOf = (dues: readonly FeeDue[], planned: ReadonlyMap<string, unknown>): Set<string> => new Set([...dues.slice(0, -1).filter((d) => d.payments.length).map((d) => d.month), ...planned.keys()])
+
 /**
- * The due a payment on `today` of the fee's amount closes (T375 – „Zapłacone (kwota, dziś)”; T398): the oldest one neither
- * paid nor planned that it leaves paid or planned – the payments written ahead counted in, after it (przegląd 3 N3: the
- * due it really closes beside them); null – none.
+ * The dues neither paid nor planned that more payments of the fee – each up to today – leave paid or planned (T375, T398):
+ * the payments written ahead counted in, after them (przegląd 3 N3: the dues they really close beside them), by month.
  */
-function paidToday(c: FeeDuesOf, f: FeeToday, today: string): string | null {
-  const payment: Linked = { id: '', date: today, amount: amountIn(c, f.follow.month), accountId: '' }
-  const closed = (dues: readonly FeeDue[], planned: ReadonlyMap<string, unknown>) => new Set([...dues.slice(0, -1).filter((d) => d.payments.length).map((d) => d.month), ...planned.keys()])
-  const before = closed(f.dues, f.planned)
+function closedBy(c: FeeDuesOf, f: FeeToday, payments: readonly Linked[], today: string): string[] {
+  const before = closedOf(f.dues, f.planned)
   const ahead = f.all.slice(f.linked.length)
-  const stateAfter = feeDuesOf(c, [...f.linked, payment], f.day, f.follow).dues
+  // In their days' order, the ones of today after those there already (`byPaymentDay` – the new ones come last).
+  const upToToday = [...f.linked, ...payments].map((p, n) => ({ p, n })).sort((a, b) => (a.p.date < b.p.date ? -1 : a.p.date > b.p.date ? 1 : a.n - b.n)).map((x) => x.p)
+  const stateAfter = feeDuesOf(c, upToToday, f.day, f.follow).dues
   const plannedAfter = new Map<string, CargoPayment>()
   if (ahead.length) {
-    for (const d of feeDuesOf(c, [...f.linked, payment, ...ahead], f.day, f.view).dues.slice(0, -1)) {
+    for (const d of feeDuesOf(c, [...upToToday, ...ahead], f.day, f.view).dues.slice(0, -1)) {
       const p = d.payments.find((x) => x.date > today)
       if (p) plannedAfter.set(d.month, strip(p))
     }
   }
-  const after = closed(stateAfter, plannedAfter)
-  return f.dues.slice(0, -1).find((d) => !before.has(d.month) && after.has(d.month))?.month ?? null
+  const after = closedOf(stateAfter, plannedAfter)
+  return f.dues.slice(0, -1).filter((d) => !before.has(d.month) && after.has(d.month)).map((d) => d.month)
 }
+
+/**
+ * The dues `payments`, not the fee's yet, close once they are linked to it – by month, each with its day then; null – they
+ * would leave a due paid before unpaid. Counted anew with them: linked, they are the history the payment day comes from
+ * (`paymentDay`), so an expense of the 3rd moves the windows of a fee of the 25th – it may leave the due it was found for
+ * unpaid and a later one paid, which nobody paid. (Payments of this month move nothing: `closedBy` says as much of them.)
+ */
+export function closedOnceLinked(c: FeeDuesOf & Pick<Container, 'dueDay'>, all: readonly Linked[], payments: readonly Linked[], o: Pick<CargoInput, 'today' | 'start'>): Map<string, string> | null {
+  const start = o.start && o.start <= o.today ? o.start : null
+  const was = feeToday(c, all, o.today, start)
+  const now = feeToday(c, [...all, ...payments].sort(byPaymentDay), o.today, start)
+  const before = closedOf(was.dues, was.planned)
+  const after = closedOf(now.dues, now.planned)
+  if (was.dues.some((d) => d.payments.length && !after.has(d.month))) return null
+  return new Map(now.dues.flatMap((d) => (after.has(d.month) && !before.has(d.month) ? [[d.month, d.date] as const] : [])))
+}
+
+/**
+ * The due a payment on `today` of the fee's amount closes (T375 – „Zapłacone (kwota, dziś)”; T398): the oldest one neither
+ * paid nor planned that it leaves paid or planned; null – none.
+ */
+const paidToday = (c: FeeDuesOf, f: FeeToday, today: string): string | null =>
+  closedBy(c, f, [{ id: '', date: today, amount: amountIn(c, f.follow.month), accountId: '' }], today)[0] ?? null
 
 /**
  * The dues ahead of each fee no longer to pay, by the state's own rule (`feeDuesOf`): the ones a payment written ahead
@@ -516,6 +541,113 @@ export function cargoStatuses(o: CargoInput): CargoStatus[] {
     }
   }
   return out.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.name.localeCompare(b.name)))
+}
+
+/** An expense of a fee's amount linked to nothing, which pays one of its dues once linked. */
+export interface FeeFound {
+  /** The due it closes. */
+  due: string
+  id: string
+  date: string
+  accountId: string
+  /** Who was paid: the counterparty, else the title. */
+  name: string
+}
+
+/** How the overdue dues of a fee can be closed. */
+export interface FeeToPay {
+  /**
+   * The payments of today that close them all: each due's own amount, the oldest due first. null – they would pay another
+   * due (this month's, its day gone by, still waiting for the bank's file): only „Zapłacone poza budżetem” settles those.
+   */
+  today: Array<{ due: string; amount: number }> | null
+  /** The expenses already in the budget to link instead of a second payment (another name than the import knows). */
+  found: FeeFound[]
+}
+
+/** The expenses tried for a due at most – the closest to it. */
+const FOUND_TRIED = 12
+
+/** An expense that would pay the due of `month`. */
+interface Payer {
+  t: Transaction
+  due: string
+  month: string
+  payment: Linked
+}
+
+/**
+ * How the fees' overdue dues can be closed from the list of matters, by container: „Zapłacone dziś” for all of a fee's
+ * dues at once, and the expenses of exactly the due's amount linked to no fee – in its window, by the state's own rule
+ * (`closedBy`): what is linked is what the due then shows paid, the fee's payment day counted with it too
+ * (`closedOnceLinked`). A receipt's lines and a household member's purchase are left alone. `late` – the dues overdue
+ * (`lateFees`), of fees not archived; `refused` – a payee said not to be the fee's (the import's „Nie”): its expenses are
+ * not proposed.
+ */
+export function feesToPay(
+  late: ReadonlyArray<{ containerId: string; dues: ReadonlyArray<Pick<CargoStatus, 'due' | 'amount'>> }>,
+  o: Pick<CargoInput, 'containers' | 'transactions' | 'today' | 'start'> & { refused?: (containerId: string, payee: string) => boolean }
+): Map<string, FeeToPay> {
+  const out = new Map<string, FeeToPay>()
+  if (!late.length) return out
+  const start = o.start && o.start <= o.today ? o.start : null
+  const index = paymentsIndex(o.transactions)
+  const byId = new Map(o.containers.map((c) => [c.id, c]))
+  // One pass over the budget's operations, whatever the number of fees.
+  const amounts = new Set(late.flatMap((x) => x.dues.flatMap((d) => (d.amount > 0 ? [-d.amount] : []))))
+  const free = new Map<number, Transaction[]>()
+  for (const t of o.transactions) {
+    if (t.kind !== 'expense' || !amounts.has(t.amount) || t.date > o.today || t.splits.length || t.refundable) continue
+    // A payment of a fee deleted since is linked to none (B58).
+    if (t.containerId && byId.has(t.containerId)) continue
+    const list = free.get(t.amount)
+    if (list) list.push(t)
+    else free.set(t.amount, [t])
+  }
+  const taken = new Set<string>()
+  for (const { containerId, dues } of late) {
+    const c = byId.get(containerId)
+    if (!c || !dues.length) continue
+    const f = feeToday(c, index.byContainer.get(c.id) ?? [], o.today, start)
+    const months = dues.map((d) => monthOf(d.due))
+    const today = dues.map((d) => ({ due: d.due, amount: d.amount }))
+    const closed = closedBy(c, f, today.map((p) => ({ id: '', date: o.today, amount: p.amount, accountId: '' })), o.today)
+    /** An expense for each due: the first one `closes` says yes to, beside the ones found for the dues before (it is the last). */
+    const pick = (closes: (found: readonly Payer[]) => boolean): Payer[] => {
+      const found: Payer[] = []
+      for (const [i, d] of dues.entries()) {
+        const month = months[i]!
+        const from = f.dues.find((x) => x.month === month)?.from
+        if (!from) continue
+        // Its own category or none first, then the closest day.
+        const strange = (t: Transaction) => Number(!!t.categoryId && t.categoryId !== c.categoryId)
+        const apart = (t: Transaction) => Math.abs(daysBetween(d.due, t.date))
+        const refused = (t: Transaction) => !!o.refused && [t.bank?.counterparty, t.counterparty, t.title].some((name) => !!name && o.refused!(c.id, name))
+        const payer = (free.get(-d.amount) ?? [])
+          .filter((t) => t.date >= from && !taken.has(t.id) && !found.some((x) => x.t === t) && !refused(t))
+          .sort((a, b) => strange(a) - strange(b) || apart(a) - apart(b) || byPaymentDay(a, b))
+          .slice(0, FOUND_TRIED)
+          .map((t): Payer => ({ t, due: d.due, month, payment: { id: t.id, date: t.date, amount: -t.amount, accountId: t.accountId } }))
+          .find((x) => closes([...found, x]))
+        if (payer) found.push(payer)
+      }
+      return found
+    }
+    const stay = (found: readonly Payer[]) => {
+      const closes = closedOnceLinked(c, f.all, found.map((x) => x.payment), o)
+      return !!closes && found.every((x) => closes.has(x.month))
+    }
+    // By the windows as they stand; when linking them all would move those and leave a due shown unpaid – anew, each only
+    // while the dues of all of them stay paid.
+    let found = pick((xs) => closedBy(c, f, xs.map((x) => x.payment), o.today).includes(xs.at(-1)!.month))
+    if (!stay(found)) found = pick(stay)
+    for (const x of found) taken.add(x.t.id)
+    out.set(containerId, {
+      today: months.every((m) => closed.includes(m)) ? today : null,
+      found: found.map(({ t, due }) => ({ due, id: t.id, date: t.date, accountId: t.accountId, name: t.counterparty.trim() || t.title.trim() || 'wydatek bez nazwy' }))
+    })
+  }
+  return out
 }
 
 /** Each container's payment day as its state counts it (T208, T376): the dues ahead on the Radar and in the briefing too. */

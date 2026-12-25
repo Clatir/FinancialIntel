@@ -7,10 +7,11 @@ import { warsawNow } from '@shared/calc/dates'
 import { installmentAmounts, monthlySchedule, type LoanState } from '@shared/calc/loans'
 import { sameContentAs } from '@shared/merge'
 import { percentText } from '@shared/format'
-import { newId } from '@shared/ids'
+import { answerId, newId } from '@shared/ids'
 import { containerSchema, loanSchema, SCHEMA_VERSION, transactionSchema, type Container, type Loan, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, deleteRecord, updateRecord, useData } from '../../store/data'
 import { toast } from '../../store/ui'
+import { asLeft, keptConfirmed } from '../../store/undo'
 import { playSound } from '../../lib/sounds'
 import { plnText } from '../../components/fields'
 import { countLabel } from '../../lib/format'
@@ -88,10 +89,8 @@ export function addLoan(o: NewLoan): Loan {
     ...(rate != null ? { rate } : {})
   })
   addRecord('loans', loan)
-  if (o.withOperation)
-    addRecord(
-      'transactions',
-      transactionSchema.parse({
+  const operation = o.withOperation
+    ? transactionSchema.parse({
         ...stamp(),
         id: newId(),
         date: o.date,
@@ -102,15 +101,14 @@ export function addLoan(o: NewLoan): Loan {
         title: o.direction === 'given' ? `Pożyczka: ${loan.name}` : `Pożyczka otrzymana: ${loan.name}`,
         loanId: loan.id
       })
-    )
+    : null
+  if (operation) addRecord('transactions', operation)
   // Own installments are a container of the cargo hold for the time of the repayment (spec, D72; optional in N-PC-17).
-  if (o.direction === 'taken' && (o.withContainer ?? true)) {
-    const first = loan.schedule[0]
-    const last = loan.schedule.at(-1)
-    if (first && last)
-      addRecord(
-        'containers',
-        containerSchema.parse({
+  const first = loan.schedule[0]
+  const last = loan.schedule.at(-1)
+  const container =
+    o.direction === 'taken' && (o.withContainer ?? true) && first && last
+      ? containerSchema.parse({
           ...stamp(),
           id: newId(),
           name: `Rata: ${loan.name}`.slice(0, 80),
@@ -126,11 +124,37 @@ export function addLoan(o: NewLoan): Loan {
           until: last.date.slice(0, 7),
           loanId: loan.id
         })
-      )
-  }
+      : null
+  if (container) addRecord('containers', container)
   playSound('entry')
-  toast(`Pożyczka „${loan.name}” zapisana – ${countLabel(loan.schedule.length, 'rata', 'raty', 'rat')} w Nadchodzących.`, 'success')
+  toast(`Pożyczka „${loan.name}” zapisana – ${countLabel(loan.schedule.length, 'rata', 'raty', 'rat')} w Nadchodzących.`, 'success', 8000, {
+    label: 'Cofnij',
+    run: () => void takeBackLoan(loan, operation, container)
+  })
   return loan
+}
+
+/**
+ * „Cofnij” of a new loan: the loan, its operation and its fee together, while each is still as it was written and nothing
+ * else points to them (a repayment since) – otherwise all stay, said.
+ */
+async function takeBackLoan(loan: Loan, operation: Transaction | null, container: Container | null): Promise<void> {
+  if (!canWrite()) return
+  const others = Object.values(useData.getState().records.transactions).some(
+    ({ record: t }) => t.id !== operation?.id && (t.loanId === loan.id || t.splits.some((x) => x.loanId === loan.id) || (container != null && t.containerId === container.id))
+  )
+  const still = asLeft('loans', loan.id, loan) && (!operation || asLeft('transactions', operation.id, operation)) && (!container || asLeft('containers', container.id, container))
+  if (others || !still) return undoChanged()
+  if (operation && keptConfirmed([operation])) return
+  // The loan last: a file the disk refused (said) leaves it whole – what went before it comes back.
+  if (operation && !(await deleteOrSay('transactions', operation.id))) return
+  if (container && !(await deleteOrSay('containers', container.id))) {
+    if (operation) addRecord('transactions', operation)
+    return
+  }
+  if (await deleteOrSay('loans', loan.id)) return
+  if (operation) addRecord('transactions', operation)
+  if (container) addRecord('containers', container)
 }
 
 const undoChanged = () => toast('Nie cofnięto – wpis został w międzyczasie zmieniony.', 'info', 6000)
@@ -201,9 +225,12 @@ export function recordPayment(s: LoanState, amount: number, date: string, opts: 
   const accountId = loan.accountId ?? fi.fi?.settings.accounts[0]?.id
   if (!accountId) return null
   const taken = loan.direction === 'taken'
+  // What is due (the installment, all that are late, the whole rest) is paid once, whatever day and device; another
+  // amount is a payment of its own: two parts of one installment are two.
+  const due = amount === (s.next?.amount ?? s.open) || amount === s.overdue?.amount
   const t = transactionSchema.parse({
     ...stamp(),
-    id: newId(),
+    id: answerId(`installment:${loan.id}${due ? '' : `:${date}:${amount}`}`, s.next?.date ?? loan.date, fi.records.transactions),
     date,
     accountId,
     kind: taken && container ? 'expense' : 'loan',
@@ -216,12 +243,12 @@ export function recordPayment(s: LoanState, amount: number, date: string, opts: 
   })
   addRecord('transactions', t)
   playSound('entry')
-  toast(`${taken ? 'Rata' : 'Spłata'} ${plnText(amount)} zł zapisana.`, 'success', 5000, {
+  toast(`${taken ? 'Rata' : 'Spłata'} ${plnText(amount)} zł zapisana.`, 'success', 8000, {
     label: 'Cofnij',
     run: () => {
       const cur = useData.getState().records.transactions[t.id]?.record
       if (!cur || !sameContentAs(cur, t)) return undoChanged()
-      void deleteOrSay('transactions', t.id)
+      if (!keptConfirmed([t])) void deleteOrSay('transactions', t.id)
     }
   })
   return t
@@ -328,7 +355,7 @@ export function planTransfer(a: AccountAhead): void {
     run: () => {
       const cur = useData.getState().records.transactions[t.id]?.record
       if (!cur || !sameContentAs(cur, t)) return undoChanged()
-      void deleteOrSay('transactions', t.id)
+      if (!keptConfirmed([t])) void deleteOrSay('transactions', t.id)
     }
   })
 }

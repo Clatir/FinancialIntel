@@ -13,7 +13,8 @@ paths:
 - Każda poprawka i każde znalezisko przeglądu ma test, który bez poprawki pada (mutacja); zbiorcze poprawki grupy
   w `*-fixes.test.ts`. Serie mutacji (> 5 prób) w subagencie.
 - W trakcie zmiany uruchamiaj tylko powiązany plik (`npx vitest run <plik> --reporter=dot`); pełny zestaw i E2E raz przed
-  commitem, E2E w tle.
+  commitem, E2E w tle. Zmiana ekranu komputera – także w oknie Windows CI: `xvfb-run -a -s "-screen 0 1024x768x24"` (24.12.2026:
+  duże okno było zielone, a edytor zasłaniał pasek zaznaczonych).
 - E2E: `launch()` (`tests/e2e/app.ts`; zamknięcie z limitem 40 s – `guardClose`), folder czytany przez
   `tests/e2e/files.ts` (pomija pliki znikające i tymczasowe), folder z rekordami `tests/e2e/seed.ts`; czekanie na
   podsumowanie importu `importDone` w limicie kroków masowych (`MASS`, 30 s); okno zapisu podstawiane przez
@@ -24,7 +25,8 @@ paths:
   strony oblewa test, T688), nigdy z `@playwright/test` – pilnuje `tests/unit/e2e-mobile-errors.test.ts`.
 - Pole kategorii (`operation-category`, `quick-category`, `operations-bulk-category`, `title-rule-category`) to combobox:
   wybór `pickCategory(scope, testId, nazwa | id)` z `tests/e2e/forms.ts` (lista jest w portalu – szukana na stronie),
-  odczyt `toHaveAttribute('data-value', id)`; „Podziel…” – `splitOperation` (szybki wpis: `splitQuick`).
+  odczyt `toHaveAttribute('data-value', id)`; „Podziel…” – `splitOperation` (szybki wpis: `splitQuick`, rzadsze pola
+  `moreFields`); pola paska zaznaczonych poza kategorią – najpierw `openBulkMore(page)`.
 - Zmienne testowe: `FI_USER_DATA`, `FI_DATA_DIR`, `FI_MACHINE_NAME`, `FI_DEFAULT_DATA_DIR`, `FI_UPDATE_URL`,
   `FI_UPDATE_CHECK_DELAY_MS`, `FI_UPDATE_TOKEN`, `FI_E2E_EXECUTABLE`, `FI_ICTJ_DIR` / `FI_ICTJ_APPDATA` /
   `FI_ICTJ_LAUNCH` / `FI_ICTJ_INSTALLED` (zainstalowany ICTTJ: ścieżka programu albo `none`; `launch()` daje `none` –
@@ -44,10 +46,17 @@ paths:
   `tsconfig.node.json`, ale poza typecheck CI – ich typy sprawdza `npm run typecheck:audyt`.
 - **Pułapka (01.12.2026):** daty względne też bywają bombą – przy końcu i początku miesiąca. `addDays(today, 3)` bywa
   w następnym miesiącu (energia „ahead” jest tylko w bieżącym – `radar-calendar.spec.ts`), a „1. poprzedniego miesiąca”
-  to czasem tylko 28–30 dni temu (meldunek salda > 30 dni – `phone-ib.spec.ts`). Przy progach dni licz datę od progu.
-- **Pułapka (04.11.2026):** w ciszy nocnej (23:00–05:00) szybki wpis wymaga notatki (`quick-log-note`) i potwierdzenia
-  (`quick-night-ok`) – pomocnik E2E zapisujący szybki wpis musi to obsłużyć i poczekać na pytanie (`quickExpense`
-  w `tests/e2e-mobile/phone.spec.ts`), inaczej CI w nocy pada.
+  to czasem tylko 28–30 dni temu (dług domownika na liście dopiero po 30 dniach – `z13-settlements.spec.ts`). Przy progach dni licz datę od progu.
+  W dniach 1–7 karta „Nowy miesiąc” zabiera z „Do zrobienia” nadwyżkę i pewny wpływ z XTB: test wiersza listy z taką
+  parą ustawia `settings.budget.monthApproved` na bieżący miesiąc, test karty – zegar (`k12-fixture.ts`).
+  W tych dniach też: `addDays(today, -3)` jest w zeszłym miesiącu, a korekta salda pyta o wyjaśnienie tylko w swoim (T57);
+  opłata z dniem np. 10. przed tym dniem przyjmuje płatność jako spóźnioną za zeszły miesiąc („Zapłacone dziś” jest).
+  Próba na innym dniu przesuwa zegar testu, main i okna razem – samo okno daje fałszywe porażki (`conflicts-d167`).
+- **Dwa dotknięcia w jednym miejscu** (`tap()`, < 500 ms) różnych elementów: drugie przepada (T1090) – np. „×”, potem „+”,
+  albo strona przewinięta pod ten sam punkt; w teście odczekaj 500 ms albo coś wpisz pomiędzy.
+- **Pułapka (od 1.29.0):** w ciszy nocnej (23:00–05:00) nowy wpis ma pustą godzinę i zapisuje się bez pytania – test,
+  który liczy na godzinę „teraz”, ustawia zegar okna (`page.clock`); notatki (`quick-log-note`) i potwierdzenia
+  (`quick-night-ok`) wymaga tylko godzina nocna wpisana ręcznie.
 - **Lokalnie na komputerze użytkownika:** `folder-speed` ZIP64 (ok. 20 s) przekracza 60 s, gdy obok idą E2E – powtórz osobno.
   Systemowy Node 20 nie przejdzie `check-node.mjs` – testy i build z `.tools\node-v24.21.0-win-x64` na początku `PATH`.
 - **Pułapka (05.11.2026):** Windows CI ma ekran 1024×768 – długie etykiety (np. Sankey) są tam ucięte „…”, choć lokalnie
@@ -71,7 +80,7 @@ paths:
   chował zgubione pierwsze najechanie – T852): najpierw stan, w którym akcja ma sens (`settledBox` w `u5-fields.spec.ts`),
   potem jedna akcja i oczekiwanie na skutek.
 - **Wieczorne dopisanie w E2E (D142):** godzina przypomnienia 00:00–04:59 to wieczór dnia poprzedniego – żadna stała
-  godzina nie jest należna o każdej porze; godzina i dzień odpowiedzi z `eveningDueNow` (`tests/e2e/evening.ts`), nigdy `'00:00'`.
+  godzina nie jest należna o każdej porze; godzina i dzień wieczoru z `eveningDueNow` (`tests/e2e/evening.ts`), nigdy `'00:00'`.
 - **Ustalony zegar w E2E (RD T4831 – test padał w piątek po 04:00):** test zależny od godziny albo dnia tygodnia ustawia
   zegar (`page.clock.install({ time })` / `setFixedTime`, w telefonie wzór RD `przegladPhone.ts` z `hour`), nie liczy
   „jutra” z kalendarza; daty względne – pułapki wyżej.

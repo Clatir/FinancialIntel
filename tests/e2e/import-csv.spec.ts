@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
-import { importDone, launch, MASS } from './app'
+import { importDetails, importDone, launch, MASS } from './app'
 import { bankCsv } from './bank-csv'
 import { json, records } from './files'
 import { listaCsv, type CsvBuy } from './mbank-csv'
@@ -95,6 +95,7 @@ test('AP-43: CSV innego banku – kreator kolumn, nowe konto, import jak z mBank
       ])
     )
     await pick(app, page, next)
+    await importDetails(page)
     await expect(page.getByTestId('import-file')).toBeVisible(MASS)
     await expect(wizard).toHaveCount(0)
     await expect(page.getByTestId('import-account')).toHaveValue(String(bankB.id))
@@ -116,7 +117,7 @@ test('AP-43: CSV innego banku – kreator kolumn, nowe konto, import jak z mBank
     await page.getByTestId('import-csv-save').click()
     await expect(page.getByTestId('import-csv-save-ask')).toContainText('Konto „Bank B” ma już kolumny innego pliku')
     await page.getByTestId('import-csv-save-confirm').click()
-    await expect(page.getByTestId('import-file')).toContainText('inny_uklad.csv', MASS)
+    await expect(page.getByTestId('import-details-toggle')).toContainText('inny_uklad.csv', MASS)
     await expect.poll(async () => ((await json(join(dataDir, 'fi.json'))).settings.accounts as Array<{ id: string; csvMapping?: { headers: string[] } }>).find((a) => a.id === bankB.id)?.csvMapping?.headers).toEqual(['Data', 'Opis', 'Kwota'])
     expect(errors).toEqual([])
   } finally {

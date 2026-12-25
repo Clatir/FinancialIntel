@@ -8,7 +8,7 @@ import { DateTime } from 'luxon'
 import { addDays, inClockWindow, WARSAW } from './calc/dates'
 import type { RadarItem } from './calc/radar'
 import type { NotifyPrefs } from './machine'
-import { eveningAt, eveningDay, eveningText, lateEvening, type EveningState } from './notify'
+import { EVENING_AHEAD_TEXT, eveningAt, eveningDay, eveningKey, eveningTag, lateEvening, type EveningState } from './notify'
 
 export interface PlannedNotice {
   key: string
@@ -107,12 +107,23 @@ export function plannedNotices(o: PlanInput): PlannedNotice[] {
     if (p.briefing) add({ key: `briefing:${d}`, date: d, time: briefingAt, tag: 'briefing', title: 'Podsumowanie dnia', body: 'Budżet na dziś, ostrzeżenia i podsumowanie dnia – Pulpit.' })
   if (p.evening) {
     // Each day's evening – after midnight (D142) on the next day, under its own day's key; the day of the evening now done
-    // (`evening`) – none.
+    // (`evening`) – none. That one put off for 30 minutes (T2): again at its time, under the key the open app would show it by –
+    // the app closed, only iOS brings it.
     const at = eveningAt(p.eveningTime, quiet)
     const late = lateEvening(at)
     const now = eveningDay(o.today, o.time, at)
-    for (let d = now; (late ? addDays(d, 1) : d) <= last; d = addDays(d, 1))
-      if (!(d === now && o.evening?.done)) add({ key: `evening:${d}`, date: late ? addDays(d, 1) : d, time: at, tag: 'evening', title: 'Wieczorne dopisanie', body: eveningText(null) })
+    for (let d = now; (late ? addDays(d, 1) : d) <= last; d = addDays(d, 1)) {
+      if (d === now && o.evening?.done) continue
+      const snooze = d === now ? (o.evening?.snooze ?? null) : null
+      add({
+        key: eveningKey(d, snooze),
+        date: late ? addDays(d, 1) : d,
+        time: snooze && snooze.until > at ? snooze.until : at,
+        tag: eveningTag(d),
+        title: 'Wieczorne dopisanie',
+        body: EVENING_AHEAD_TEXT
+      })
+    }
   }
   const morning = morningAt(quiet, RADAR_FROM)
   for (const it of o.items) {

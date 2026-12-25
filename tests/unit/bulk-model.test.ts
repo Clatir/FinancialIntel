@@ -166,6 +166,31 @@ describe('ładownia i cel (wykluczają się)', () => {
   })
 })
 
+// D3 (T998): „Ustaw też w N innych: <sklep>” – the category as the editor sets it.
+describe('kategoria', () => {
+  const c: BulkChange = { kind: 'category', categoryId: FUN }
+
+  it('wydatek w obie strony (zakup i zwrot towaru); ta sama kategoria – ten sam obiekt', () => {
+    const a = tx({ categoryId: null })
+    expect(changedBy(a, c)).toEqual({ ...a, categoryId: FUN })
+    const back = tx({ amount: 700, categoryId: null })
+    expect(changedBy(back, c)).toEqual({ ...back, categoryId: FUN })
+    const b = tx({ categoryId: FUN })
+    expect(changedBy(b, c)).toBe(b)
+  })
+
+  it('wspólny zakup: linie idą z kategorią, podział na osoby zostaje', () => {
+    const s = shared({ categoryId: null })
+    const next = changedBy(s, c)!
+    expect(next).toEqual({ ...s, categoryId: FUN, splits: s.splits.map((x) => ({ ...x, categoryId: FUN })) })
+    expect(shareOf(next)).toEqual(shareOf(s))
+  })
+
+  it('nie pasuje: paragon z liniami (kategorie mówią linie), wpływ, przelew, pożyczka, korekta', () => {
+    for (const t of [receipt(), tx({ kind: 'income', amount: 500, categoryId: null }), tx({ kind: 'transfer', categoryId: null }), tx({ kind: 'loan', categoryId: null }), tx({ kind: 'correction', categoryId: null })]) expect(changedBy(t, c), t.kind).toBeNull()
+  })
+})
+
 describe('pożyczka', () => {
   it('tylko operacje rodzaju „pożyczka”; ta sama – ten sam obiekt; bez pożyczki – null', () => {
     const l = tx({ kind: 'loan', amount: 50000, categoryId: null })

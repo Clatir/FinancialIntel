@@ -99,7 +99,10 @@ test('Ładownia: karty zamiast tabeli, nowy kontener i zmiana kwoty w arkuszach,
   await sheet.getByTestId('container-name').fill('Basen')
   await sheet.getByTestId('container-amount').click()
   await sheet.getByTestId('container-amount').fill('95')
-  await sheet.getByTestId('container-amount').press('Enter')
+  await sheet.getByTestId('container-amount').blur()
+  // Three fields, the rest folded (D167).
+  await expect(sheet.getByTestId('container-day')).toBeVisible()
+  await expect(sheet.getByTestId('container-cycle')).toBeHidden()
   expect(await smallTargets(page, '[data-testid="cargo-new"]')).toEqual([])
   expect(await sheet.innerText()).not.toMatch(NO_KEYS)
   await fitsWidth(page)
@@ -145,7 +148,7 @@ test('Ładownia: nowa cena zaktualizowana raz, propozycja z historii jako karta'
   const proposal = page.locator('[data-testid="cargo-proposal"][data-name="WODOCIĄGI"]')
   await expect(proposal).toBeVisible()
   expect(await smallTargets(page, '[data-testid="cargo-proposals"]')).toEqual([])
-  await proposal.getByTestId('cargo-proposal-add').click()
+  await proposal.getByTestId('cargo-proposal-edit').click()
   const sheet = page.getByTestId('cargo-new')
   await expect(sheet).toBeVisible()
   await expect(sheet.getByTestId('container-name')).toHaveValue('WODOCIĄGI')
@@ -165,30 +168,34 @@ test('Ładownia: nowa cena zaktualizowana raz, propozycja z historii jako karta'
   expect((record('containers', NETFLIX)?.past as unknown[]).length).toBe(1)
 })
 
-test('Meldunki: „Ładownia” rozpatrywana na telefonie – nowa cena i kontener bez płatności', async ({ page }) => {
+test('„Do zrobienia”: stałe koszty załatwiane na telefonie w wierszu – nowa cena i opłata bez płatności', async ({ page }) => {
   await connect(page)
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
-  const items = page.locator('[data-testid="inbox-item"][data-kind="cargo"]')
-  await expect(items).toHaveCount(2)
-  await expect(page.getByTestId('inbox-cargo')).toBeVisible()
-  // Not sent to a computer any more.
-  await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)
-  expect(await smallTargets(page, '[data-testid="inbox-cargo"]')).toEqual([])
-  // The price: its button leads to the container's sheet; „Zaktualizuj” settles the report.
-  await items.filter({ hasText: 'Netflix' }).getByTestId('inbox-open').click()
-  await expect(page.getByTestId('page-cargo')).toBeVisible()
-  await expect(page.getByTestId('cargo-editor')).toContainText('Netflix')
-  await page.getByTestId('container-price-update').click()
+  const price = page.locator('[data-testid="inbox-item"][data-kind="cargo"]')
+  await expect(price).toHaveCount(1)
+  await expect(price).toContainText('Netflix: nowa cena')
+  // The gym overdue and gone quiet: one row with the answers of both (it was two).
+  const gym = page.locator('[data-testid="inbox-item"][data-kind="fees"]').filter({ hasText: 'Siłownia' })
+  await expect(gym).toHaveCount(1)
+  await expect(page.getByTestId('page-inbox')).not.toContainText('na komputerze')
+  expect(await smallTargets(page, '[data-testid="page-inbox"]')).toEqual([])
+  // The new price: one tap in the row – a double tap writes it once.
+  await price.getByTestId('inbox-price').evaluate((el: HTMLElement) => {
+    el.click()
+    el.click()
+  })
+  await expect(price).toHaveCount(0)
   await expect.poll(() => record('containers', NETFLIX)?.amount, { timeout: 20_000 }).toBe(zl(49))
+  expect((record('containers', NETFLIX)?.past as unknown[]).length).toBe(1)
+  // „Zrezygnowano”: the fee leaves the fixed costs; the row's text leads to its editor.
+  await gym.getByTestId('inbox-lead').click()
+  await expect(page.getByTestId('cargo-editor')).toContainText('Siłownia')
   await page.getByTestId('cargo-editor-close').click()
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
-  await expect(items).toHaveCount(1)
-  // The quiet container: dropped from the hold from its report.
-  await items.getByTestId('inbox-open').click()
-  await expect(page.getByTestId('cargo-editor')).toContainText('Siłownia')
-  await page.getByTestId('container-dead-drop').click()
+  await gym.getByTestId('inbox-drop').click()
+  await expect(gym).toHaveCount(0)
   await expect.poll(() => record('containers', GYM)?.archived, { timeout: 20_000 }).toBe(true)
 })
 
@@ -224,7 +231,7 @@ test('Mapa gwiezdna: kolejność przyciskami ↑ ↓, nowy cel w arkuszu, archiw
   await expect(sheet.getByTestId('starmap-new-name')).toHaveValue('Aparat')
   await sheet.getByTestId('starmap-new-target').click()
   await sheet.getByTestId('starmap-new-target').fill('2500')
-  await sheet.getByTestId('starmap-new-target').press('Enter')
+  await sheet.getByTestId('starmap-new-target').blur()
   expect(await smallTargets(page, '[data-testid="starmap-new"]')).toEqual([])
   expect(await sheet.innerText()).not.toMatch(NO_KEYS)
   await sheet.getByTestId('starmap-new-add').click()
@@ -254,22 +261,29 @@ test('Mapa gwiezdna: kolejność przyciskami ↑ ↓, nowy cel w arkuszu, archiw
   await expect(goal('Laptop').getByTestId('starmap-amount')).toHaveText('2 500,00 zł')
 })
 
-test('Meldunki: zaległe opłaty rozpatrywane na telefonie – prowadzą do Ładowni', async ({ page }) => {
+test('„Do zrobienia” na telefonie: zaległa opłata z „Zapłacone poza budżetem” i „Płacę dalej” pod „…”, jak na komputerze', async ({ page }) => {
   await connect(page)
   await page.getByTestId('phone-nav-more').click()
   await page.getByTestId('phone-nav-inbox').click()
-  const items = page.locator('[data-testid="inbox-item"][data-kind="fees"]')
-  await expect(items.first()).toBeVisible()
-  await expect(page.getByTestId('inbox-fees')).toBeVisible()
-  // Not sent to a computer any more.
-  await expect(page.getByTestId('inbox-elsewhere')).toHaveCount(0)
-  expect(await smallTargets(page, '[data-testid="inbox-fees"]')).toEqual([])
-  await items.filter({ hasText: 'Czynsz' }).getByTestId('inbox-open').click()
-  await expect(page.getByTestId('page-cargo')).toBeVisible()
-  await expect(page.getByTestId('cargo-editor')).toContainText('Czynsz')
+  const gym = page.locator('[data-testid="inbox-item"][data-kind="fees"]').filter({ hasText: 'Siłownia' })
+  await expect(gym.getByTestId('inbox-pay')).toHaveText('Zapłacone dziś')
+  await gym.getByTestId('inbox-more').click()
+  const menu = page.getByTestId('inbox-more-list')
+  await expect(menu.getByRole('menuitem')).toHaveText(['Zapłacone poza budżetem', 'Płacę dalej', 'Pokaż w Stałych kosztach'])
+  expect(await smallTargets(page, '[data-testid="inbox-more-list"]')).toEqual([])
+  // The earlier months' dues settled, nothing written as paid; „Cofnij” brings them back.
+  await menu.getByRole('menuitem', { name: 'Zapłacone poza budżetem' }).click()
+  await expect.poll(() => record('containers', GYM)?.aliveAt ?? null, { timeout: 20_000 }).not.toBeNull()
+  expect(driveRecords('transactions').filter((t) => t.containerId === GYM)).toHaveLength(4)
+  await page.getByTestId('toast').filter({ hasText: 'Siłownia' }).getByTestId('toast-action').click()
+  await expect.poll(() => record('containers', GYM)?.aliveAt ?? null, { timeout: 20_000 }).toBeNull()
+  await expect(gym).toContainText('terminy bez płatności')
+  await gym.getByTestId('inbox-more').click()
+  await page.getByRole('menuitem', { name: 'Pokaż w Stałych kosztach' }).click()
+  await expect(page.getByTestId('cargo-editor')).toContainText('Siłownia')
 })
 
-test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie – kosz i „Dodaj mimo przekroczenia…”', async ({ page }) => {
+test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie (kosz) i nie dodaje opłaty ponad limit dwa razy', async ({ page }) => {
   await connect(page)
   await openMore(page, 'cargo')
   // The bin: the question takes its place; the second tap of a double tap is not „Usuń na pewno”.
@@ -286,21 +300,22 @@ test('Ładownia: podwójne dotknięcie nie odpowiada na własne pytanie – kosz
   await expect.poll(() => record('containers', RENT), { timeout: 20_000 }).toBeFalsy()
   await expect(editor).toHaveCount(0)
 
-  // A container over the load line: the second tap of the double tap is not „Tak, dodaj ponad linię”.
+  // A fee over the limit: said above the button, no second question – a double tap adds it once (D167).
   await page.getByTestId('cargo-add').click()
   const sheet = page.getByTestId('cargo-new')
   await sheet.getByTestId('container-name').fill('Kredyt')
   await sheet.getByTestId('container-amount').click()
   await sheet.getByTestId('container-amount').fill('5000')
-  await sheet.getByTestId('container-amount').press('Enter')
-  await sheet.getByTestId('cargo-new-save').click()
-  await sheet.getByTestId('cargo-new-confirm').click()
-  await expect(sheet.getByTestId('cargo-new-confirm')).toBeVisible()
-  await page.waitForTimeout(1500)
-  expect(driveRecords('containers').filter((c) => c.name === 'Kredyt')).toHaveLength(0)
-  await sheet.getByTestId('cargo-new-confirm').click()
+  await sheet.getByTestId('container-amount').blur()
+  await expect(sheet.getByTestId('cargo-over-warning')).toContainText('Ponad limit stałych kosztów')
+  await sheet.getByTestId('cargo-new-save').evaluate((el: HTMLElement) => {
+    el.click()
+    el.click()
+  })
   await expect(sheet).toHaveCount(0)
   await expect.poll(() => driveRecords('containers').filter((c) => c.name === 'Kredyt').length, { timeout: 20_000 }).toBe(1)
+  await page.waitForTimeout(1500)
+  expect(driveRecords('containers').filter((c) => c.name === 'Kredyt')).toHaveLength(1)
 })
 
 test('Ładownia: szkic ukryty „×” nie otwiera się sam po powrocie na ekran', async ({ page }) => {

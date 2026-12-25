@@ -4,16 +4,18 @@ import { PAGE_LABELS } from '@shared/panels'
 import { useData } from '../store/data'
 import { useToday } from '../store/fleet'
 import { setPalette, useUi } from '../store/ui'
-import { newOperation, setFilter, useOperationsUi } from '../features/operations/state'
+import { setFilter, useOperationsUi } from '../features/operations/state'
 import { pageDef } from '../features/screens/pages'
 import { dayOfMonthLabel, longDateLabel, monthLabel } from '../lib/format'
 import { usePageHeaderStore, type HeaderMonth } from '../store/pageHeader'
+import { newEntry } from '../store/quickHost'
 import { KEYS } from '../components/shortcuts'
 import { IconPlus, IconSearch } from '../components/icons'
 import { Kbd } from '../components/ui'
 import { PageHeader, type PageHeaderMonth } from '../components/PageHeader'
 import { RemoteChangesChip } from '../features/sync/RemoteChangesDialog'
 import { LayoutMenu } from '../features/layout/LayoutMenu'
+import { MattersCount } from '../features/inbox/InboxPage'
 import { revealAmounts, useMachine } from '../store/machine'
 
 /** The amounts hidden (Ctrl+$, idleness, the start – F40): said, and shown for a while or for the session. */
@@ -68,7 +70,7 @@ export function PageBar() {
   // Ticking (the review after 6a): the date under the title moves on at midnight with the window open.
   const today = useToday()
   return (
-    <PageHeader title={title} subtitle={def ? `${longDateLabel(today)} · ${dayOfMonthLabel(today)}` : undefined} month={month}>
+    <PageHeader title={title} subtitle={def ? `${longDateLabel(today)} · ${dayOfMonthLabel(today)}` : page === 'inbox' ? <MattersCount /> : undefined} month={month}>
       <HiddenAmounts />
       <RemoteChangesChip />
       {!wizard && <LayoutMenu />}
@@ -84,7 +86,7 @@ export function PageBar() {
       </button>
       <button
         className={`btn btn-accent shrink-0${readOnly ? ' opacity-50' : ''}`}
-        onClick={() => newOperation()}
+        onClick={() => newEntry()}
         title={readOnly ? (readOnlyReason ?? 'Folder jest tylko do odczytu – zmiany nie są zapisywane.') : `Nowa operacja (${KEYS.newOperation})`}
         data-testid="header-new-operation"
       >
