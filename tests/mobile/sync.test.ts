@@ -1144,6 +1144,22 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await deletedStays()
   })
 
+  it('cofnięta w trakcie wysyłania, a innego pliku OneDrive w tym przebiegu nie przyjął: usunięcie czeka jak każde i idzie w następnym', async () => {
+    const other = tx()
+    engine = await phone(async (req) => {
+      const res = await s.drive.http(req)
+      if (req.method === 'PUT' && req.url.includes(ID) && ofPayment(req.url)) await takeBack()
+      return res
+    })
+    await pay(T1)
+    await store.saveRecord('transactions', other)
+    s.drive.failWhen(new RegExp(`^PUT .*${other.id}`), 423)
+    expect(await engine.push()).toMatchObject({ failed: [{ message: 'plik zablokowany na OneDrive' }], held: 1 })
+    expect(await engine.push()).toMatchObject({ failed: [], held: 0 })
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(engine.pending()).toBe(0)
+  })
+
   it('zapisana znowu i cofnięta, zanim nowa poszła na OneDrive: nie ma czego wysyłać ani usuwać', async () => {
     await removalAnswerLost()
     await engine.pull()
