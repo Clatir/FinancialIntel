@@ -74,7 +74,8 @@ paths:
   `save` ten sam co przycisk (z „Cofnij”), obok `EnterHint`; pole wielowierszowe, `select` i otwarta lista mają własny Enter.
   **Pułapka:** E2E po wpisaniu ostatniego pola daje `Tab` / `blur()`, nie Enter – Enter już zapisał. Przekroczony limit to
   zdanie nad przyciskiem, nigdy drugie pytanie. Przycisk, po którym pod kursor wchodzi następny – `useOneClick(grupa)`.
-  Przytrzymany Enter działa raz w całym oknie (`lib/heldEnter.ts`, T1085) – przycisk może przenieść fokus na następny.
+  Całe okno: przytrzymany Enter działa raz (`lib/heldEnter.ts`, T1085), drugi klik dwukliku w inny element niż pierwszy
+  przepada (`lib/clickEcho.ts`, T1090) – przycisk zmieniający sens w miejscu ma inny `key`.
 - Szkice formularzy w pamięci okna (`store/drafts.ts` `useDraft`); zmiana folderu je czyści. **Pułapka (AP-8):** wpisana
   wartość w `useState` komponentu ginie przy zmianie ekranu – pole, które coś wpisuje, to szkic; pytanie przed zmianą
   („Zmień mimo to”) nie żyje w komponencie, tylko w sklepie i liczy się jako niezapisane (`store/guard.ts`, T319);

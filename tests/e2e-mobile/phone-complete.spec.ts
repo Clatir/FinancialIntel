@@ -223,3 +223,56 @@ test('kosz przy niezatwierdzonej kwocie: pytanie „Usunąć operację?” zosta
   const kiosks = () => srv.drive.files(FOLDER).filter((f) => f.startsWith('transactions/') && srv.drive.read(`${FOLDER}/${f}`)!.includes('Kiosk Gamma')).length
   await expect.poll(kiosks, { timeout: 20_000 }).toBe(0)
 })
+
+test('dwa dotknięcia „Zapamiętaj…”: „Ustaw też w innych”, które wchodzi w to miejsce, niczego nie zmienia', async ({ page }) => {
+  const { date: today, month } = warsawNow()
+  const bank = { format: 'mbank', key: 'mbank:e2e00000000000c1:0', description: 'SKLEP ALFA', counterparty: 'SKLEP ALFA', operation: '', category: '', pending: false, importedAt: `${addMonths(month, -1)}-20T09:00:00.000Z`, source: 'lista' }
+  seedDrive(srv.drive, FOLDER, {
+    settings: (s) => ({ ...s, budget: { ...s.budget, start: `${addMonths(month, -1)}-01` } }),
+    records: { transactions: [42, 43, 44].map((n) => ({ date: today, accountId: MBANK, amount: -zl(n), counterparty: 'Sklep Alfa', ...(n === 42 ? { bank } : {}) })) }
+  })
+  await openOperations(page)
+  await page.getByTestId('operations-show-complete').click()
+  await card(page, '42,00').getByTestId('operation-row').tap()
+  await page.getByTestId('operation-category').tap()
+  await page.getByTestId('operation-category-list').locator(`[data-id="${FUEL}"]`).first().tap()
+  const [remember, same] = [page.getByTestId('operation-remember'), page.getByTestId('operation-same-shop')]
+  await expect(same).toContainText('Ustaw też w')
+  await remember.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(LOOKED)
+  const at = await box(remember)
+  const [x, y] = [at.x + 20, at.y + Math.min(at.height, 30) / 2]
+  await page.touchscreen.tap(x, y)
+  await expect(remember).toHaveCount(0)
+  expect(await page.evaluate(([a, b]) => document.elementFromPoint(a!, b!)?.closest<HTMLElement>('[data-testid]')?.dataset.testid, [x, y])).toBe('operation-same-shop')
+  await page.touchscreen.tap(x, y)
+  await page.waitForTimeout(LOOKED)
+  expect([categoryOf(43), categoryOf(44)]).toEqual([null, null])
+  await expect(same).toContainText('Ustaw też w')
+})
+
+test('dwa dotknięcia „Anuluj” w „Usunąć operację?”: pytanie o wpisaną kwotę, które wchodzi w to miejsce, zostaje', async ({ page }) => {
+  await openOperations(page)
+  await page.getByTestId('operations-show-earlier').tap()
+  await card(page, 'Kiosk Gamma').getByTestId('operation-row').tap()
+  await page.getByTestId('operation-amount').tap()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('19')
+  await page.getByTestId('operation-delete').evaluate((el: HTMLElement) => el.click())
+  const guard = page.getByTestId('operation-guard')
+  await expect(guard).toContainText('Usunąć operację?')
+  const cancel = guard.getByTestId('operation-guard-cancel')
+  const at = await box(cancel)
+  const point = [at.x + at.width / 2, at.y + at.height / 2] as const
+  await page.waitForTimeout(LOOKED)
+  await page.touchscreen.tap(...point)
+  await expect(guard).toContainText('Zmienić operację?')
+  await page.touchscreen.tap(...point)
+  await page.waitForTimeout(LOOKED)
+  await expect(guard).toContainText('Zmienić operację?')
+  // Read – it does what it says.
+  await guard.getByTestId('operation-guard-confirm').tap()
+  await expect(guard).toHaveCount(0)
+  const kiosk = () => srv.drive.files(FOLDER).filter((f) => f.startsWith('transactions/')).map((f) => JSON.parse(srv.drive.read(`${FOLDER}/${f}`)!) as Record<string, unknown>).find((t) => t.counterparty === 'Kiosk Gamma')?.amount
+  await expect.poll(kiosk, { timeout: 20_000 }).toBe(-zl(19))
+})

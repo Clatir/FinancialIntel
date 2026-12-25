@@ -183,3 +183,7 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   W czasie wczytywania zdjęcia arkusz (`reading`) nie przyjmuje wpisu.
 - **T1087** Pytanie o usunięcie i pytanie o zmianę tej samej operacji to dwa pytania: `askGuard` zastępuje tylko pytanie tego samego rodzaju, usunięcie
   stoi pierwsze, a potwierdzone zabiera resztę (`dropAsks`).
+- **T1090** Drugi klik dwukliku nigdy nie trafia w to, co weszło w miejsce klikniętego elementu: jeden słuchacz okna `installClickEcho`
+  (`lib/clickEcho.ts`, komputer i telefon) odrzuca naciśnięcie i klik, gdy element jest inny niż przy pierwszym. Mysz: licznik systemu (`detail` > 1);
+  palec: 500 ms i 24 px. Ten sam przycisk, przerwa i wpisanie czegoś pomiędzy – działa. Kolejne pytanie `GuardDialog` ma własny `key`. Straże
+  `useOneClick`, `useRowsMoved` i `useEchoGuard` zostają (dłuższy czas, ten sam element).

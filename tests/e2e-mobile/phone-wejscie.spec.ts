@@ -345,6 +345,8 @@ test('T2, T4: instrukcje w „Telefon” – kroki po dotknięciu, adres skopiow
     const head = page.getByTestId(id)
     const steps = page.getByTestId(`${id}-steps`)
     await expect(steps, id).toBeHidden()
+    // The page scrolls the next heading under the last tap: not a double tap's second one (`lib/clickEcho.ts`).
+    await page.waitForTimeout(500)
     await head.tap()
     await expect(steps, id).toBeVisible()
     await expect(head).toHaveAttribute('aria-expanded', 'true')

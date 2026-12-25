@@ -51,6 +51,8 @@ paths:
   W tych dniach też: `addDays(today, -3)` jest w zeszłym miesiącu, a korekta salda pyta o wyjaśnienie tylko w swoim (T57);
   opłata z dniem np. 10. przed tym dniem przyjmuje płatność jako spóźnioną za zeszły miesiąc („Zapłacone dziś” jest).
   Próba na innym dniu przesuwa zegar testu, main i okna razem – samo okno daje fałszywe porażki (`conflicts-d167`).
+- **Dwa dotknięcia w jednym miejscu** (`tap()`, < 500 ms) różnych elementów: drugie przepada (T1090) – np. „×”, potem „+”,
+  albo strona przewinięta pod ten sam punkt; w teście odczekaj 500 ms albo coś wpisz pomiędzy.
 - **Pułapka (od 1.29.0):** w ciszy nocnej (23:00–05:00) nowy wpis ma pustą godzinę i zapisuje się bez pytania – test,
   który liczy na godzinę „teraz”, ustawia zegar okna (`page.clock`); notatki (`quick-log-note`) i potwierdzenia
   (`quick-night-ok`) wymaga tylko godzina nocna wpisana ręcznie.
