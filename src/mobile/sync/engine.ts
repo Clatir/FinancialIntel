@@ -728,6 +728,8 @@ export class SyncEngine {
         if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) gone.add(rel)
       }
 
+    await this.settleRemovals(gone)
+
     // The files OneDrive refused to give before: asked for again (the delta brings them only when they change).
     const retryBefore = (await this.d.state.get<RetryDownload[]>(RETRY_KEY)) ?? []
     const retry = new Map<string, RetryDownload>()
@@ -1059,6 +1061,25 @@ export class SyncEngine {
     }
     if (!gone) this.markRemoval(rel, false)
     return gone
+  }
+
+  /**
+   * The phone's own removals with no answer (`REMOVAL`), settled by the next pull – asked for by the item's id, the delta may say
+   * nothing of a file made and removed between two pulls. Still there: it never landed, a removal seen later is another
+   * device's – the mark comes off. Gone: the file written here again goes up as a new one in this run (`dropRemote`).
+   */
+  private async settleRemovals(gone: Set<string>): Promise<void> {
+    for (const e of this.d.vfs.dirtyEntries()) {
+      const rel = relOf(e.path)
+      if (rel == null || !e.meta || gone.has(rel) || !sentOf(e).includes(REMOVAL)) continue
+      try {
+        if (await this.d.graph.item(e.meta.id)) this.markRemoval(rel, false)
+        else gone.add(rel)
+      } catch (err) {
+        // OneDrive would not say: asked again in the next pull.
+        if (!isItemError(err)) throw err
+      }
+    }
   }
 
   /**

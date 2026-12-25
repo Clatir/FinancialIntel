@@ -1010,10 +1010,6 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     ['cofnięta w trakcie wysyłania, delta o tym pliku milczy', async () => {
       await removedWhileSent()
       forgotten()
-      await engine.pull()
-      // Refused: the file it was to go over is gone – known now, the next one goes as a new file.
-      await engine.push()
-      expect(engine.pending()).toBe(1)
     }],
     ['cofnięta w trakcie wysyłania, delta o tym pliku milczy, najpierw wysłanie', async () => {
       await removedWhileSent()
@@ -1087,6 +1083,21 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     s.drive.failWhen(/^DELETE /, status)
     expect((await engine.push()).failed).toHaveLength(1)
     await pay(T2)
+    s.drive.remove(FILE)
+    for (const run of runs) await engine[run]()
+    await deletedStays()
+  })
+
+  it.each(orders)('usunięcie nie doszło (brak połączenia), zapisana znowu; po następnym połączeniu usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
+    await pay(T1)
+    await engine.push()
+    await takeBack()
+    await neverSent('DELETE')
+    await pay(T2)
+    // The file is still there: the removal never landed – known from now on, though the new payment is refused for now.
+    s.drive.failWhen(/^PUT /, 423)
+    await engine.pull()
+    expect((await engine.push()).failed).toHaveLength(1)
     s.drive.remove(FILE)
     for (const run of runs) await engine[run]()
     await deletedStays()
@@ -1191,6 +1202,20 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await engine.push()
     expect(s.drive.read(FILE)).toBeNull()
     expect(await shown()).toEqual({ paid: [], conflicts: [] })
+  })
+
+  it('OneDrive nie mówi, czy usunięty plik jeszcze jest: nic nie przesądzone, rozstrzyga następne pobranie', async () => {
+    await removalAnswerLost()
+    const id = s.vfs.get(`${MIRROR}/${rel}`)!.meta!.id
+    forgotten()
+    s.drive.failWhen(new RegExp(`^GET .*/items/${id}$`, 'i'), 423)
+    await engine.pull()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(s.vfs.get(`${MIRROR}/${rel}`)!.meta!.id).toBe(id)
+    await engine.pull()
+    await engine.push()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T2 })
   })
 
   it.each(orders)('podział wypłaty i jego operacja cofnięte, odpowiedź na pierwsze usunięcie zginęła, podzielone znowu (%s): po jednym, bez kopii', async (_order, runs) => {

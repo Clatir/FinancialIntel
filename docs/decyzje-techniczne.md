@@ -176,7 +176,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   z dziś: zwykłe `newId()`. Telefon pamięta własne usunięcie w drodze (`REMOVAL` w `sent` – T1088).
 - **T1084** „Cofnij” z dwóch kroków: drugi dopiero po usunięciu pliku na dysku i tylko, gdy następny klik nie zapisał tymczasem tego samego; odmówiony
   plik wraca z resztą. Podział wypłaty: póki jego „Cofnij” czeka na dysk, ta sama wypłata nie dzieli się znowu (`takingBack` – odmowa ze słowem),
-  a operacja zmieniona albo policzona tymczasem w potwierdzonym saldzie zostaje razem z podziałem. Duplikat `ask` ma na liście „Sprawdź”, a sygnał
+  a operacja zmieniona albo policzona tymczasem w potwierdzonym saldzie zostaje razem z podziałem – chyba że nie jest już wypłatą z XTB; podział z drugiego
+  urządzenia (to samo id) zostaje ze swoją operacją; „Zatwierdź miesiąc” czeka na całość (`isTakenBack`). Duplikat `ask` ma na liście „Sprawdź”, a sygnał
   dużego zakupu niesie kategorię główną.
 - **T1085** Przytrzymany Enter działa raz w całym oknie: `installHeldEnter` (`lib/heldEnter.ts`, komputer i telefon) odrzuca powtórzenia klawisza poza
   `textarea`.
@@ -187,8 +188,10 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   stoi pierwsze, a potwierdzone zabiera resztę (`dropAsks`).
 - **T1088** Znacznik własnego usunięcia telefonu (`REMOVAL` w `sent`) staje przed każdym `graph.remove` rekordu (`removeThere`, jedyne miejsce);
   po 412 schodzi zawsze, po innej odmowie też, chyba że stał po wcześniejszym usunięciu bez odpowiedzi. Plik zniknął, a znacznik stoi: wpis zapisany
-  znowu idzie jako nowy plik. Świadomie nie sprawdzamy, czy w tej samej przerwie w połączeniu usunął go też komputer – zostaje wpis z telefonu, raz
-  (dochodzenie po historii na OneDrive zamieniało zwykłe nowe płatności w kopie do wyboru – przegląd R3).
+  znowu idzie jako nowy plik. Bez odpowiedzi – rozstrzyga najbliższe pobranie (`settleRemovals`, pytanie po id pliku): plik jest – znacznik schodzi, nie
+  ma – wpis idzie w tym samym przebiegu. Świadomie nie sprawdzamy, czy w tej samej przerwie w połączeniu usunął go też komputer – zostaje wpis z telefonu,
+  raz (dochodzenie po historii na OneDrive zamieniało zwykłe nowe płatności w kopie do wyboru – przegląd R3); tak samo pierwsze wysłanie bez odpowiedzi,
+  usunięte potem na komputerze (jak przed 1.29.0 – T572).
 - **T1089** Wysłanie, którego wpis cofnięto, zanim OneDrive je przyjął, nie zostawia pliku: bez wpisu nic nie jest wysyłane drugi raz, a przyjęty plik
   bez wpisu i bez nagrobka telefon usuwa od razu.
 - **T1090** Drugi klik dwukliku nigdy nie trafia w to, co weszło w miejsce klikniętego elementu: jeden słuchacz okna `installClickEcho`

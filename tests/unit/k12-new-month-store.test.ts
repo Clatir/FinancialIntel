@@ -451,6 +451,24 @@ describe('jeden zapis i jedno „Cofnij”', () => {
     expect(card()).not.toBeNull()
   })
 
+  it('zatwierdzony znowu, zanim dysk odpowie na „Cofnij” podziału: nic się nie zapisuje, a po odpowiedzi zapisuje się wszystko', async () => {
+    open({ inflows: [XTB] })
+    approve()
+    let answer = () => {}
+    api.deleteRecord.mockImplementationOnce(() => new Promise<void>((done) => (answer = done)))
+    undo()
+    await settle()
+    expect(card()).toMatchObject({ loot: zl(1500), inflows: [{}] })
+    expect(approve().done).toBe('failed')
+    expect(said()).toBe('Cofanie podziału jeszcze trwa – zatwierdź za chwilę. Nic nie zapisano.')
+    expect(records('months').find((p) => p.month === '2026-12')!.loot ?? null).toBeNull()
+    answer()
+    await settle()
+    expect(approve().done).toBe('saved')
+    expect(records('months').find((p) => p.month === '2026-12')!.loot).toBeTruthy()
+    expect(records('dockings')).toHaveLength(1)
+  })
+
   it('wpływu nie dało się zapisać: toast mówi, co zapisano, miesiąc niezatwierdzony; „Cofnij” cofa zapisane', async () => {
     open({ inflows: [XTB] })
     const before = content()

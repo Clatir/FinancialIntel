@@ -765,6 +765,41 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
     expect(money()).toBe(after)
   })
 
+  // Two devices split the same payout: both splits have one id (B17), the other's comes while the disk is still asked.
+  it.each([
+    ['dockings', undefined],
+    ['transactions', undefined],
+    ['transactions', 'Plik jest używany przez inny program.']
+  ])('podział z drugiego urządzenia, zanim dysk odpowie na „Cofnij” (plik z %s, odmowa: %s): zostaje on, ze swoją operacją', async (collection, refusal) => {
+    open({ entries: [WALLET] })
+    dockDelivery(deliveriesNow()[0]!, null)
+    const mine = records('dockings')[0]!
+    const theirs = { ...mine, split: { shields: 0, hull: zl(700), goals: {}, taxHold: 0 } }
+    await beforeTheDisk(collection, () => data.addRecord('dockings', theirs), refusal)
+    expect(records('dockings').map((x) => x.split)).toMatchObject([{ hull: zl(700) }])
+    expect(txOf(theirs.transactionId)).toBeTruthy()
+    expect(said()).toMatch(refusal ? /^Plik jest używany/ : /^Nic nie cofnięto/)
+  })
+
+  it('operacja podziału przestaje być wypłatą z XTB, zanim dysk odpowie na „Cofnij”: podział do niej nie wraca', async () => {
+    open({ entries: [WALLET] })
+    dockDelivery(deliveriesNow()[0]!, null)
+    await beforeTheDisk('dockings', () => data.updateRecord('transactions', walletOperationId(WALLET.id), (t) => ({ ...t, kind: 'income' })))
+    expect(records('dockings')).toEqual([])
+    expect(txOf(walletOperationId(WALLET.id))?.kind).toBe('income')
+    expect(said()).toMatch(/^Nic nie cofnięto/)
+  })
+
+  it('wpływ wpisany ręcznie poprawiony, zanim dysk odpowie na „Cofnij” jego podziału: poprawka zostaje, reszta jak przed podziałem', async () => {
+    const typed = op('2026-12-21', 700, { kind: 'income', accountId: XTB_WALLET_ACCOUNT_ID, counterparty: 'Przelew', categoryId: null })
+    open({ entries: [WALLET], transactions: [typed] })
+    dockDelivery(deliveriesNow()[0]!, null)
+    expect(txOf(typed.id)).toMatchObject({ kind: 'trading' })
+    await beforeTheDisk('dockings', () => data.updateRecord('transactions', typed.id, (t) => ({ ...t, counterparty: 'XTB wypłata' })))
+    expect(txOf(typed.id)).toMatchObject({ kind: 'income', counterparty: 'XTB wypłata' })
+    expect(records('dockings')).toEqual([])
+  })
+
   it('pozycja odhaczona, zanim dysk odpowie na „Cofnij” jej operacji: zostaje odhaczona', async () => {
     open({ scheduled: [plan] })
     click(row('plan'), 'Wykonaj teraz')

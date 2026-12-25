@@ -9,6 +9,7 @@ import { topUpConfirmation } from '@shared/calc/inbox'
 import { dockingIdOf, undockingOf, walletOperationId } from '@shared/calc/undock'
 import { ICTJ_POOL_LABEL } from '@shared/ictj'
 import { newId } from '@shared/ids'
+import { deepEqual } from '@shared/merge'
 import { dockingSchema, SCHEMA_VERSION, transactionSchema, XTB_WALLET_ACCOUNT_ID, type Docking, type Transaction } from '@shared/schema'
 import { addRecord, canWrite, deleteOrSay, listOf, NEWER_RECORD_MESSAGE, updateRecord, updateSettings, useData } from '../../store/data'
 import { toast, undoKept } from '../../store/ui'
@@ -99,6 +100,9 @@ const SPLIT_CONFIRMED = 'Nic nie cofnięto – saldo Portfela XTB z tego dnia je
 /** The splits whose „Cofnij” waits for the disk (their ids): the same payout is not split again until it is done. */
 const takingBack = new Set<string>()
 
+/** Whether the split of this payout is being taken back (`writeDocking` would refuse it). */
+export const isTakenBack = (d: Delivery): boolean => !!d.entry && takingBack.has(dockingIdOf(d.entry.id))
+
 /**
  * A delivery docked, without a word of success (`dockDelivery` says it, the card „Nowy miesiąc” says all it saved at once);
  * null = nothing written (why – said).
@@ -125,7 +129,7 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
   // An inflow typed on Portfel XTB (B69): it becomes the payout – never a second operation for the same money. The
   // record as it is now (an edit since the window opened stays); „Cofnij” gives back only what the docking changed.
   const typed = d.walletTyped && d.transaction ? (records.transactions[d.transaction.id]?.record ?? d.transaction) : null
-  const payout = typed ? { ...asPayout(typed), updatedAt: now } : null
+  const payout: Transaction | null = typed ? { ...asPayout(typed), updatedAt: now } : null
   const tx = payout ?? d.transaction ?? existing ?? created!
   const stored = records.dockings?.[dockingOf(d, tx, split, now).id]?.record
   const docking = dockingOf(stored && !d.docking ? { ...d, docking: stored } : d, tx, split, now)
@@ -154,23 +158,37 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
     back: async (done) => {
       if (takingBack.has(docking.id)) return
       takingBack.add(docking.id)
+      /** Nothing came in its place while the disk was asked: a split of another device has the same id (B17) and stays. */
+      const free = () => (before ? asLeft('dockings', before.id, before) : !leftNow('dockings', docking.id))
       try {
         // Each file after the one before it, so nothing is taken back by halves: a docking the disk refused to delete (said)
         // keeps its operation; an operation the disk refused, changed meanwhile or counted in a balance confirmed meanwhile
-        // gets its docking back.
+        // gets its docking back – not when it is a payout no more (T657).
         if (!(before ? updateRecord('dockings', before.id, () => before) : await deleteOrSay('dockings', docking.id))) return
-        const kept = !created || !leftNow('transactions', created.id) ? null : !asLeft('transactions', created.id, leftCreated) ? 'changed' : movesConfirmed(created, null) ? 'confirmed' : !(await deleteOrSay('transactions', created.id)) ? 'refused' : null
-        if (kept) {
-          if (before) updateRecord('dockings', before.id, () => docking)
-          else addRecord('dockings', docking)
-          if (kept === 'changed') undoKept(0, 1)
-          if (kept === 'confirmed') toast(SPLIT_CONFIRMED, 'info', 7000)
-          return
+        if (!free()) return undoKept(0, 1)
+        const op = created && leftNow('transactions', created.id)
+        if (created && op) {
+          const changed = !asLeft('transactions', created.id, leftCreated)
+          const confirmed = !changed && movesConfirmed(created, null)
+          const deleted = !changed && !confirmed && (await deleteOrSay('transactions', created.id))
+          if (deleted && !free()) addRecord('transactions', op)
+          else if (!deleted && free() && op.kind === created.kind) {
+            if (before) updateRecord('dockings', before.id, () => docking)
+            else addRecord('dockings', docking)
+          }
+          if (changed || (deleted && !free())) undoKept(0, 1)
+          if (confirmed) toast(SPLIT_CONFIRMED, 'info', 7000)
+          if (!deleted || !free()) return
         }
       } finally {
         takingBack.delete(docking.id)
       }
-      if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
+      // What the docking changed in the typed inflow, as it was – a field edited since stays.
+      if (typed && payout)
+        updateRecord('transactions', typed.id, (cur) => {
+          const was = <K extends keyof Transaction>(k: K): Transaction[K] => (deepEqual(cur[k], payout[k]) ? typed[k] : cur[k])
+          return { ...cur, kind: was('kind'), categoryId: was('categoryId'), counterparty: was('counterparty'), repaid: was('repaid') }
+        })
       for (const o of orphans) addRecord('dockings', o)
       done?.()
     }

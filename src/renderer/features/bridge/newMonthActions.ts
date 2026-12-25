@@ -17,7 +17,7 @@ import { takeDrafts } from '../../store/drafts'
 import { fleetInputNow, fleetNow } from '../../store/fleet'
 import { toast } from '../../store/ui'
 import { undoable } from '../../store/undo'
-import { dockingOf, writeDocking } from '../dock/actions'
+import { dockingOf, isTakenBack, writeDocking } from '../dock/actions'
 import { plannedOf, writeLoot } from '../month/actions'
 import { lootDraftKey, lootOtherKey } from '../month/LootForm'
 import { putOffNewMonth } from './newMonthState'
@@ -118,6 +118,11 @@ export function approveMonth({ card, choice, shown, names }: Approval): 'saved' 
   if (!deepEqual(newMonthPreview(card, choice), shown)) {
     toast('Kwoty na karcie zmieniły się przed chwilą – nic nie zapisano. Sprawdź je i zatwierdź jeszcze raz.', 'info', 7000)
     return 'stale'
+  }
+  // The surplus back already, a split of the last approval still waiting for the disk: all of the month or nothing.
+  if (card.inflows.some(isTakenBack)) {
+    toast('Cofanie podziału jeszcze trwa – zatwierdź za chwilę. Nic nie zapisano.', 'info', 5000)
+    return 'failed'
   }
   interface Part {
     said: string
