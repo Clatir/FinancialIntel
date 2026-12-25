@@ -175,9 +175,9 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   planowana i dzień, pożyczka i termin raty (częściowa też dzień i kwota), domownik, dzień, kwota i zakupy. Id zajęte albo inna kwota tej opłaty
   z dziś: zwykłe `newId()`. Telefon pamięta własne usunięcie w drodze (`REMOVAL` w `sent` – T1088).
 - **T1084** „Cofnij” z dwóch kroków: drugi dopiero po usunięciu pliku na dysku i tylko, gdy następny klik nie zapisał tymczasem tego samego; odmówiony
-  plik wraca z resztą. Podział wypłaty (podział, operacja, rodzaj wpływu wpisanego ręcznie) schodzi z pamięci od razu w całości, żeby następny
-  podział miał własną operację; odmowa dysku przy którymkolwiek pliku przywraca całość. Duplikat `ask` ma na liście „Sprawdź”, a sygnał dużego
-  zakupu niesie kategorię główną.
+  plik wraca z resztą. Podział wypłaty: póki jego „Cofnij” czeka na dysk, ta sama wypłata nie dzieli się znowu (`takingBack` – odmowa ze słowem),
+  a operacja zmieniona albo policzona tymczasem w potwierdzonym saldzie zostaje razem z podziałem. Duplikat `ask` ma na liście „Sprawdź”, a sygnał
+  dużego zakupu niesie kategorię główną.
 - **T1085** Przytrzymany Enter działa raz w całym oknie: `installHeldEnter` (`lib/heldEnter.ts`, komputer i telefon) odrzuca powtórzenia klawisza poza
   `textarea`.
 - **T1086** Szybki wpis i komunikaty: przyciski zapisujące i cofające przez `useOneClick`; element wchodzący w miejsce zamkniętego paska przez
@@ -185,14 +185,12 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   W czasie wczytywania zdjęcia arkusz (`reading`) nie przyjmuje wpisu; zamknięcie arkusza porzuca zdjęcie (T1091).
 - **T1087** Pytanie o usunięcie i pytanie o zmianę tej samej operacji to dwa pytania: `askGuard` zastępuje tylko pytanie tego samego rodzaju, usunięcie
   stoi pierwsze, a potwierdzone zabiera resztę (`dropAsks`).
-- **T1088** Znacznik własnego usunięcia telefonu (`REMOVAL`) mówi „to ja” tylko wtedy, gdy OneDrive nie odmówił tego usunięcia (412 zdejmuje
-  znacznik zawsze, inne 4xx – chyba że został po wcześniejszym bez odpowiedzi), przy następnym połączeniu pliku już nie ma, a w historii wpisu na OneDrive
-  nie ma nowego usunięcia z innego urządzenia. Wpis zapisany znowu idzie wtedy jako nowy plik; w każdym innym wypadku czeka jako kopia do wyboru
-  (D112 Q1). Nie do rozstrzygnięcia: komputer usunął wpis, zanim telefon znowu się połączył, a ślad w historii jeszcze nie dotarł (albo usunięto
-  poza aplikacją) – zostaje wpis z telefonu, raz. Taki stan prawie zawsze znaczy własne usunięcie, a kopia do wyboru zabierałaby z budżetu zwykłą
-  nową płatność.
-- **T1089** Ten sam ślad w historii rozstrzyga wpis zrobiony na telefonie, którego pierwsze wysłanie zostało bez odpowiedzi (T572): pliku nie ma, a
-  jest nowe usunięcie z innego urządzenia – wpis czeka jako kopia do wyboru, zamiast wrócić do budżetu jako nowy plik.
+- **T1088** Znacznik własnego usunięcia telefonu (`REMOVAL` w `sent`) staje przed każdym `graph.remove` rekordu (`removeThere`, jedyne miejsce);
+  po 412 schodzi zawsze, po innej odmowie też, chyba że stał po wcześniejszym usunięciu bez odpowiedzi. Plik zniknął, a znacznik stoi: wpis zapisany
+  znowu idzie jako nowy plik. Świadomie nie sprawdzamy, czy w tej samej przerwie w połączeniu usunął go też komputer – zostaje wpis z telefonu, raz
+  (dochodzenie po historii na OneDrive zamieniało zwykłe nowe płatności w kopie do wyboru – przegląd R3).
+- **T1089** Wysłanie, którego wpis cofnięto, zanim OneDrive je przyjął, nie zostawia pliku: bez wpisu nic nie jest wysyłane drugi raz, a przyjęty plik
+  bez wpisu i bez nagrobka telefon usuwa od razu.
 - **T1090** Drugi klik dwukliku nigdy nie trafia w to, co weszło w miejsce klikniętego elementu: jeden słuchacz okna `installClickEcho`
   (`lib/clickEcho.ts`, komputer i telefon) odrzuca naciśnięcie i klik, gdy element jest inny niż przy pierwszym. Mysz: licznik systemu (`detail` > 1);
   palec: 500 ms i 24 px. Ten sam przycisk, przerwa i wpisanie czegoś pomiędzy – działa. Kolejne pytanie `GuardDialog` ma własny `key`. Straże

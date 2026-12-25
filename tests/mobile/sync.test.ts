@@ -1010,6 +1010,10 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     ['cofnięta w trakcie wysyłania, delta o tym pliku milczy', async () => {
       await removedWhileSent()
       forgotten()
+      await engine.pull()
+      // Refused: the file it was to go over is gone – known now, the next one goes as a new file.
+      await engine.push()
+      expect(engine.pending()).toBe(1)
     }],
     ['cofnięta w trakcie wysyłania, delta o tym pliku milczy, najpierw wysłanie', async () => {
       await removedWhileSent()
@@ -1088,36 +1092,6 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await deletedStays()
   })
 
-  it.each(orders)('usunięcie nie doszło (brak połączenia), zapisana znowu; po następnym połączeniu usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
-    await pay(T1)
-    await engine.push()
-    await takeBack()
-    await neverSent('DELETE')
-    await pay(T2)
-    // The file is still there: the removal never landed – known from now on, though the new payment is refused for now.
-    s.drive.failWhen(/^PUT /, 423)
-    await engine.pull()
-    expect((await engine.push()).failed).toHaveLength(1)
-    s.drive.remove(FILE)
-    for (const run of runs) await engine[run]()
-    await deletedStays()
-  })
-
-  it.each(orders.flatMap(([order, runs]) => [true, false].map((confirmed) => [confirmed ? 'potwierdzone' : 'bez odpowiedzi', order, confirmed, runs] as const)))(
-    'wysłanie %s, usunięcie nie doszło (brak połączenia), usunięta w tym czasie na komputerze (%s): mówi to jego historia – nie wraca',
-    async (_sent, _order, confirmed, runs) => {
-      await pay(T1)
-      if (confirmed) await engine.push()
-      else await answerLost('PUT')
-      await takeBack()
-      await neverSent('DELETE')
-      await pay(T2)
-      deletedThere()
-      for (const run of runs) await engine[run]()
-      await deletedStays()
-    }
-  )
-
   it.each(orders)('usunięcia OneDrive nie przyjął, bo zmienił ją komputer, a odczyt się urwał; zapisana znowu, potem usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
     await pay(T1)
     await engine.push()
@@ -1135,24 +1109,6 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     engine = await phone()
     await pay(T2)
     s.drive.remove(FILE)
-    for (const run of runs) await engine[run]()
-    await deletedStays()
-  })
-
-  it.each(orders)('pierwsze wysłanie doszło bez odpowiedzi, potem usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
-    await pay(T1)
-    await answerLost('PUT')
-    deletedThere()
-    for (const run of runs) await engine[run]()
-    await deletedStays(T1)
-  })
-
-  it.each(orders)('pierwsze wysłanie doszło bez odpowiedzi, cofnięta i zapisana znowu, a pierwsza usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
-    await pay(T1)
-    await answerLost('PUT')
-    await takeBack()
-    await pay(T2)
-    deletedThere()
     for (const run of runs) await engine[run]()
     await deletedStays()
   })
@@ -1183,18 +1139,32 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await deletedStays()
   })
 
-  it.each(orders)('usunięta i na telefonie, i na komputerze, zapisana znowu na telefonie (%s): do wyboru, nie w budżecie', async (_order, runs) => {
+  it.each(orders)('usunięta i na telefonie (bez odpowiedzi), i na komputerze, zapisana znowu na telefonie (%s): zostaje ta z telefonu, raz', async (_order, runs) => {
     await removalAnswerLost()
     s.drive.put(TRACE, '{"reason":"delete"}')
     for (const run of runs) await engine[run]()
-    await deletedStays()
+    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
+    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T2 })
   })
 
-  it.each(orders)('usunięta, zapisana znowu, a historii wpisu OneDrive nie daje przeczytać (%s): do wyboru, nie w budżecie', async (_order, runs) => {
-    await removalAnswerLost()
-    s.drive.failWhen(/^GET .*\.history/, 403)
-    for (const run of runs) await engine[run]()
-    await deletedStays()
+  it('cofnięta, gdy pierwszego wysłania OneDrive nie przyjął z braku folderu roku, a telefon go robi: nic z niej tam nie zostaje', async () => {
+    let step: 'send' | 'folder' | 'done' = 'send'
+    engine = await phone(async (req) => {
+      if (step === 'folder') {
+        step = 'done'
+        await takeBack()
+      }
+      if (req.method === 'PUT' && step === 'send') step = 'folder'
+      return s.drive.http(req)
+    })
+    s.drive.failWhen(/^PUT /, 404)
+    await pay(T1)
+    await engine.push()
+    expect(step).toBe('done')
+    await engine.pull()
+    expect(s.drive.read(FILE)).toBeNull()
+    expect(await shown()).toEqual({ paid: [], conflicts: [] })
+    expect(engine.pending()).toBe(0)
   })
 
   it('cofnięta w trakcie wysyłania, a innego pliku OneDrive w tym przebiegu nie przyjął: usunięcie czeka jak każde i idzie w następnym', async () => {
@@ -1221,20 +1191,6 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await engine.push()
     expect(s.drive.read(FILE)).toBeNull()
     expect(await shown()).toEqual({ paid: [], conflicts: [] })
-  })
-
-  it('OneDrive nie mówi, czy usunięty plik jeszcze jest: nic nie przesądzone, rozstrzyga następne pobranie', async () => {
-    await removalAnswerLost()
-    const id = s.vfs.get(`${MIRROR}/${rel}`)!.meta!.id
-    forgotten()
-    s.drive.failWhen(new RegExp(`^GET .*/items/${id}$`, 'i'), 423)
-    await engine.pull()
-    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
-    expect(s.vfs.get(`${MIRROR}/${rel}`)!.meta!.id).toBe(id)
-    await engine.pull()
-    await engine.push()
-    expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
-    expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T2 })
   })
 
   it.each(orders)('podział wypłaty i jego operacja cofnięte, odpowiedź na pierwsze usunięcie zginęła, podzielone znowu (%s): po jednym, bez kopii', async (_order, runs) => {

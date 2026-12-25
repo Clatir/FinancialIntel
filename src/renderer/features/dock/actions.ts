@@ -94,6 +94,11 @@ export interface WrittenDocking {
   back: (done?: () => void) => void
 }
 
+const SPLIT_CONFIRMED = 'Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).'
+
+/** The splits whose „Cofnij” waits for the disk (their ids): the same payout is not split again until it is done. */
+const takingBack = new Set<string>()
+
 /**
  * A delivery docked, without a word of success (`dockDelivery` says it, the card „Nowy miesiąc” says all it saved at once);
  * null = nothing written (why – said).
@@ -124,6 +129,11 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
   const tx = payout ?? d.transaction ?? existing ?? created!
   const stored = records.dockings?.[dockingOf(d, tx, split, now).id]?.record
   const docking = dockingOf(stored && !d.docking ? { ...d, docking: stored } : d, tx, split, now)
+  // Taken back a moment ago, the disk not done with it: the same files – nothing written over a „Cofnij” on its way.
+  if (takingBack.has(docking.id)) {
+    toast('Cofanie tego podziału jeszcze trwa – podziel za chwilę.', 'info', 5000)
+    return null
+  }
   const before = d.docking ?? stored ?? null
   if (created) addRecord('transactions', created)
   if (payout) updateRecord('transactions', payout.id, (cur) => ({ ...asPayout(cur), updatedAt: now }))
@@ -142,22 +152,25 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
       return created && movesConfirmed(created, null) ? 'confirmed' : 'left'
     },
     back: async (done) => {
-      if (before && !updateRecord('dockings', before.id, () => before)) return
-      // All of it out of the memory at once: split again (or the balance confirmed) before the disk's answer – as if this
-      // split had never been, the next one makes its own operation (the same id – B17) and takes it back too.
-      const files = [before ? true : deleteOrSay('dockings', docking.id), created ? deleteOrSay('transactions', created.id) : true]
-      if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
-      const refused = (await Promise.all(files)).includes(false)
-      const undone = before ? asLeft('dockings', before.id, before) : !leftNow('dockings', docking.id)
-      if (refused) {
-        // A file the disk refused to delete (said) is back with the rest of it, unless split again meanwhile.
-        if (undone && before) updateRecord('dockings', before.id, () => docking)
-        else if (undone) addRecord('dockings', docking)
-        if (created && !leftNow('transactions', created.id)) addRecord('transactions', created)
-        if (typed) updateRecord('transactions', typed.id, asPayout)
-        return
+      if (takingBack.has(docking.id)) return
+      takingBack.add(docking.id)
+      try {
+        // Each file after the one before it, so nothing is taken back by halves: a docking the disk refused to delete (said)
+        // keeps its operation; an operation the disk refused, changed meanwhile or counted in a balance confirmed meanwhile
+        // gets its docking back.
+        if (!(before ? updateRecord('dockings', before.id, () => before) : await deleteOrSay('dockings', docking.id))) return
+        const kept = !created || !leftNow('transactions', created.id) ? null : !asLeft('transactions', created.id, leftCreated) ? 'changed' : movesConfirmed(created, null) ? 'confirmed' : !(await deleteOrSay('transactions', created.id)) ? 'refused' : null
+        if (kept) {
+          if (before) updateRecord('dockings', before.id, () => docking)
+          else addRecord('dockings', docking)
+          if (kept === 'changed') undoKept(0, 1)
+          if (kept === 'confirmed') toast(SPLIT_CONFIRMED, 'info', 7000)
+          return
+        }
+      } finally {
+        takingBack.delete(docking.id)
       }
-      if (!undone) return
+      if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
       for (const o of orphans) addRecord('dockings', o)
       done?.()
     }
@@ -174,7 +187,7 @@ export function dockDelivery(d: Delivery, split: SplitDraft | null): boolean {
       if (!canWrite()) return
       const state = written.state()
       if (state === 'changed') return undoKept(0, 1)
-      if (state === 'confirmed') return toast('Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).', 'info', 7000)
+      if (state === 'confirmed') return toast(SPLIT_CONFIRMED, 'info', 7000)
       written.back()
     }
   })

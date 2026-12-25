@@ -436,19 +436,19 @@ describe('jeden zapis i jedno „Cofnij”', () => {
     }
   })
 
-  it('wpływ podzielony znowu z listy, zanim dysk odpowie na „Cofnij”: podział zostaje, karta bez spraw nie wraca', async () => {
+  it('wpływ dzielony znowu z listy, zanim dysk odpowie na „Cofnij”: nic się nie zapisuje, a po odpowiedzi karta wraca', async () => {
     open({ spentAll: true, inflows: [XTB] })
     approve()
     let answer = () => {}
     api.deleteRecord.mockImplementationOnce(() => new Promise<void>((done) => (answer = done)))
     undo()
     await settle()
-    expect(dockDelivery(deliveriesNow().find((d) => d.state === 'pending')!, null)).toBe(true)
+    expect(dockDelivery(deliveriesNow().find((d) => d.state === 'pending')!, null)).toBe(false)
     answer()
     await settle()
-    expect(records('dockings')).toHaveLength(1)
-    expect(approved()).toBe('2027-01')
-    expect(card()).toBeNull()
+    expect(records('dockings')).toHaveLength(0)
+    expect(approved()).toBeUndefined()
+    expect(card()).not.toBeNull()
   })
 
   it('wpływu nie dało się zapisać: toast mówi, co zapisano, miesiąc niezatwierdzony; „Cofnij” cofa zapisane', async () => {

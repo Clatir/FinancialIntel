@@ -693,7 +693,14 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
     days: records('scheduled').map((s) => Object.entries(s.done).flatMap(([date, id]) => (txOf(id) ? [date] : []))),
     splits: records('dockings').map((x) => [x.id, !!txOf(x.transactionId)])
   })
-  it.each(halves)('drugi klik, zanim dysk odpowie na „Cofnij” (%s): zapisane znowu zostaje w całości, a jego „Cofnij” też cofa całość', async (_name, collection, world, act) => {
+  const SPLITS = halves.filter(([name]) => name.startsWith('podział'))
+  const WAITS = 'Cofanie tego podziału jeszcze trwa – podziel za chwilę.'
+  /** Split again before the disk's answer: refused with a word. */
+  const refusedAgain = (act: () => unknown) => () => {
+    expect(act()).toBe(false)
+    expect(said()).toBe(WAITS)
+  }
+  it.each(halves.filter((h) => !SPLITS.includes(h)))('drugi klik, zanim dysk odpowie na „Cofnij” (%s): zapisane znowu zostaje w całości, a jego „Cofnij” też cofa całość', async (_name, collection, world, act) => {
     open(world)
     const before = there()
     act()
@@ -712,22 +719,50 @@ describe('„Cofnij” operacji dodanej jednym kliknięciem, gdy saldo konta pot
     expect(there()).toEqual(before)
   })
 
-  it('saldo Portfela XTB potwierdzone, zanim dysk odpowie na „Cofnij” podziału: zgadza się też potem', async () => {
-    open({ entries: [WALLET] })
-    dockDelivery(deliveriesNow()[0]!, null)
-    await beforeTheDisk('dockings', () => confirm(XTB_WALLET_ACCOUNT_ID))
-    expect(there().splits).toEqual([])
-    const confirmed = records('balances').filter((b) => b.accountId === XTB_WALLET_ACCOUNT_ID && b.date === TODAY)
-    expect(confirmed.map((b) => b.amount)).toEqual([balanceAt(XTB_WALLET_ACCOUNT_ID, TODAY, records('transactions'), records('balances'))])
+  it.each(SPLITS)('dzielone znowu, zanim dysk odpowie na „Cofnij” (%s): dopiero po nim, a „Cofnij” drugiego też cofa całość', async (_name, collection, world, act) => {
+    open(world)
+    const before = there()
+    act()
+    const after = there()
+    await beforeTheDisk(collection, refusedAgain(act))
+    expect(there()).toEqual(before)
+    expect(act()).toBe(true)
+    expect(there()).toEqual(after)
+    toasts().at(-1)!.action!.run()
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    expect(there()).toEqual(before)
   })
 
-  it.each(['dockings', 'transactions'])('podzielone znowu inaczej, zanim dysk odmówi „Cofnij” (plik z %s): zostaje nowy podział ze swoją operacją', async (collection) => {
+  it('saldo Portfela XTB potwierdzone, zanim dysk odpowie na „Cofnij” podziału (albo odmówi): podział zostaje ze słowem, saldo się zgadza', async () => {
+    for (const refusal of [undefined, 'Plik jest używany przez inny program.']) {
+      open({ entries: [WALLET] })
+      dockDelivery(deliveriesNow()[0]!, null)
+      const after = there()
+      await beforeTheDisk('dockings', () => confirm(XTB_WALLET_ACCOUNT_ID), refusal)
+      expect(there()).toEqual(after)
+      expect(said()).toBe(refusal ?? 'Nic nie cofnięto – saldo Portfela XTB z tego dnia jest już potwierdzone. Podział cofniesz w jego oknie („Cofnij podział”).')
+      const confirmed = records('balances').filter((b) => b.accountId === XTB_WALLET_ACCOUNT_ID && b.date === TODAY)
+      expect(confirmed.map((b) => b.amount)).toEqual([balanceAt(XTB_WALLET_ACCOUNT_ID, TODAY, records('transactions'), records('balances'))])
+    }
+  })
+
+  it('operacja podziału poprawiona, zanim dysk odpowie na jego „Cofnij”: zostaje z podziałem, ze słowem', async () => {
     open({ entries: [WALLET] })
     dockDelivery(deliveriesNow()[0]!, null)
+    const after = there()
+    await beforeTheDisk('dockings', () => data.updateRecord('transactions', walletOperationId(WALLET.id), (t) => ({ ...t, note: 'poprawka' })))
+    expect(there()).toEqual(after)
+    expect(txOf(walletOperationId(WALLET.id))?.note).toBe('poprawka')
+    expect(said()).toMatch(/^Nic nie cofnięto/)
+  })
+
+  it.each(['dockings', 'transactions'])('dzielone znowu inaczej, zanim dysk odmówi „Cofnij” (plik z %s): zostaje pierwszy podział ze swoją operacją', async (collection) => {
+    open({ entries: [WALLET] })
+    dockDelivery(deliveriesNow()[0]!, null)
+    const after = money()
     later(1)
-    await beforeTheDisk(collection, () => dockDelivery(deliveriesNow()[0]!, { hull: zl(700), goals: {}, taxHold: 0 }), 'Plik jest używany przez inny program.')
-    const now = new Date().toISOString()
-    expect(records('dockings').map((x) => [x.split?.hull, x.createdAt, txOf(x.transactionId)?.createdAt])).toEqual([[zl(700), now, now]])
+    await beforeTheDisk(collection, refusedAgain(() => dockDelivery(deliveriesNow()[0]!, { hull: zl(700), goals: {}, taxHold: 0 })), 'Plik jest używany przez inny program.')
+    expect(money()).toBe(after)
   })
 
   it('pozycja odhaczona, zanim dysk odpowie na „Cofnij” jej operacji: zostaje odhaczona', async () => {

@@ -162,9 +162,8 @@ paths:
   to, co nadal jest jak zostawiło je działanie – zmienione od tego czasu zostaje ze słowem (`undoKept`, T418); nowy
   „Cofnij” – przez `store/undo.ts` (`asLeft` – rekord jak po działaniu, `undoable` – podział i słowo; T642; operacja
   policzona w saldzie potwierdzonym po niej zostaje ze słowem – dodana `keptConfirmed`, zmieniona `movesConfirmed`); odmowa
-  nigdy nie zostawia połowy: drugi krok „Cofnij” dopiero po usunięciu na dysku (`deleteOrSay(…).then`) albo wszystko naraz
-  i powrót całości (`writeDocking` – kolejny podział ma swoją operację), i tylko, gdy następny klik nie zapisał tego samego
-  (te same id – `leftNow`, `asLeft`). „Cofnij” wielu usunięć (`deleteManyWithUndo`): `saveFirst` (odmowa nie cofa
+  nigdy nie zostawia połowy: drugi krok „Cofnij” dopiero po usunięciu na dysku (`deleteOrSay(…).then`) i tylko, gdy
+  następny klik nie zapisał tego samego (te same id – `leftNow`, `asLeft`; podział czeka na swoje „Cofnij” – `takingBack`). „Cofnij” wielu usunięć (`deleteManyWithUndo`): `saveFirst` (odmowa nie cofa
   niczego), decyzja raz w `onUndo()` (`UndoWith.stay`), przywrócenie (przerwane w połowie – reszta zostaje usunięta, toast
   „Przywrócono k z n”), grupa `UndoWith.together` wraca cała albo jej przywrócone idą znowu, zawsze `UndoWith.back` tylko
   dla id, które wróciły – bez ponownego `asLeft`.
