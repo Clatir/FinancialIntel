@@ -70,8 +70,11 @@ test('Debriefing (AP-46): Sankey miesiąca – przychód i koszty, pensja i ener
     await sankey.locator('[data-testid="reports-sankey-node"][data-id="work"]').hover()
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Przychody z pracy')
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Firma · 5 000,00 zł')
-    await sankey.locator('[data-testid="reports-sankey-link"][data-from="month"][data-to="ship"]').hover()
-    await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Miesiąc → Bilans miesiąca')
+    // Pointed at again when the panels above settle a moment later and move the chart from under a still pointer.
+    await expect(async () => {
+      await sankey.locator('[data-testid="reports-sankey-link"][data-from="month"][data-to="ship"]').hover()
+      await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('Miesiąc → Bilans miesiąca', { timeout: 1500 })
+    }).toPass({ timeout: 10_000 })
     await expect(sankey.getByTestId('reports-sankey-tip')).toContainText('3 950,00 zł · 79,0% wszystkich przepływów na wykresie')
 
     // Ctrl+$: the amounts hidden, the bars as they were.

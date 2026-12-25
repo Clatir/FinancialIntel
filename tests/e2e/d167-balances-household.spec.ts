@@ -267,7 +267,8 @@ test('A5: „Oddał(a) 480,00 zł gotówką” na Pulpicie jednym kliknięciem, 
     const block = (name: string) => page.locator(`[data-testid="radar-member"][data-member="${name}"]`)
     await block('Ola').getByTestId('radar-member-cash').click()
     await expect(block('Ola')).toHaveCount(0)
-    await expect.poll(async () => (await cashOf(dataDir)).map((t) => t.covers)).toEqual([[APTEKA], [BIEDRONKA]])
+    // By the file name – an id made of what was paid back, so of the same day in no particular order.
+    await expect.poll(async () => (await cashOf(dataDir)).map((t) => t.covers[0]).sort()).toEqual([APTEKA, BIEDRONKA].sort())
     expect(errors).toEqual([])
   } finally {
     await app.close()
