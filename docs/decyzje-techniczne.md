@@ -180,10 +180,12 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   `textarea`.
 - **T1086** Szybki wpis i komunikaty: przyciski zapisujące i cofające przez `useOneClick`; element wchodzący w miejsce zamkniętego paska przez
   `closedNow` i `useEchoGuard`; jedno cofnięcie wpisu naraz (`undoOnce`); „kwota ze szkicu” to pole formularza `oldAmount`, znoszone zmianą kwoty.
-  W czasie wczytywania zdjęcia arkusz (`reading`) nie przyjmuje wpisu.
+  W czasie wczytywania zdjęcia arkusz (`reading`) nie przyjmuje wpisu; zamknięcie arkusza porzuca zdjęcie (T1091).
 - **T1087** Pytanie o usunięcie i pytanie o zmianę tej samej operacji to dwa pytania: `askGuard` zastępuje tylko pytanie tego samego rodzaju, usunięcie
   stoi pierwsze, a potwierdzone zabiera resztę (`dropAsks`).
 - **T1090** Drugi klik dwukliku nigdy nie trafia w to, co weszło w miejsce klikniętego elementu: jeden słuchacz okna `installClickEcho`
   (`lib/clickEcho.ts`, komputer i telefon) odrzuca naciśnięcie i klik, gdy element jest inny niż przy pierwszym. Mysz: licznik systemu (`detail` > 1);
   palec: 500 ms i 24 px. Ten sam przycisk, przerwa i wpisanie czegoś pomiędzy – działa. Kolejne pytanie `GuardDialog` ma własny `key`. Straże
   `useOneClick`, `useRowsMoved` i `useEchoGuard` zostają (dłuższy czas, ten sam element).
+- **T1091** Zdjęcie ze szybkiego wpisu czeka tylko przy otwartym arkuszu: zamknięcie woła `drop` z `useImagePick`, spóźniony plik i jego błąd nic nie
+  robią, a `forgetPick` pozwala wybrać następne.

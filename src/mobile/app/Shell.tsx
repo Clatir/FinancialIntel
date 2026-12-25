@@ -305,19 +305,12 @@ function windowTitle(tab: PhoneTab, page: string): string | null {
  * Opened from outside the app (T2) it may meet a dialog open (at the page's end, the same layer): it goes over it then, and the
  * dialog waits under it as it was. „Ze zrzutu ekranu” (T3): the photos over the sheet – closed without a choice, the entry is
  * still there; an image chosen is read on its screen, the entry's draft waits. Until the image comes (iOS closes the photos
- * first, a big one takes a moment) the sheet says so and takes no entry – it would vanish with the sheet.
+ * first, a big one takes a moment, one of iCloud minutes) the sheet says so and takes no entry – it would vanish with the
+ * sheet; closed, it waits for the image no more.
  */
 function QuickSheet() {
   const [open, setOpen] = useState(false)
   const [over, setOver] = useState(false)
-  useEffect(
-    () =>
-      phoneHost().quickSheet.on((on) => {
-        setOpen(on)
-        setOver(on && document.querySelector('.phone-sheet [aria-modal]') != null)
-      }),
-    []
-  )
   const box = useRef<HTMLDivElement>(null)
   const shot = useImagePick((f) => {
     // The draft waits with the value of the field typed in.
@@ -326,6 +319,17 @@ function QuickSheet() {
     setPhoneTab('screenshot')
     void openScreenFile(f)
   }, 'quick-screenshot-input')
+  const { drop } = shot
+  useEffect(
+    () =>
+      phoneHost().quickSheet.on((on) => {
+        // Closed while the image is still coming: it is given up, and the sheet opened again takes an entry.
+        if (!on) drop()
+        setOpen(on)
+        setOver(on && document.querySelector('.phone-sheet [aria-modal]') != null)
+      }),
+    [drop]
+  )
   const fromScreenshot = () => {
     // A list read before and not added yet (or one being read) is not lost to another image: it is shown first.
     const { phase } = useScreen.getState().session

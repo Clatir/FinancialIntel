@@ -15,7 +15,7 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => ({ pickImage: () => (native.calls++, native.pick()) })
 }))
 
-const { canPickNative, pickNative, pickedFile } = await import('../../src/mobile/pickImage')
+const { canPickNative, forgetPick, pickNative, pickedFile } = await import('../../src/mobile/pickImage')
 
 beforeEach(() => {
   native.isNative = true
@@ -58,5 +58,20 @@ describe('wybór zdjęcia', () => {
     await expect(pickNative()).rejects.toThrow()
     native.pick = async () => ({ data: Buffer.from(PNG).toString('base64'), mime: 'image/png' })
     expect((await pickNative())?.name).toBe('Zrzut ekranu.png')
+  })
+
+  it('porzucone zdjęcie (iCloud) nie blokuje nowego; gdy przyjdzie, nie zwalnia okna otwartego po nim', async () => {
+    const answers: Array<(r: unknown) => void> = []
+    native.pick = () => new Promise((r) => answers.push(r))
+    const old = pickNative()
+    forgetPick()
+    const next = pickNative()
+    expect(native.calls).toBe(2)
+    answers[0]!({})
+    await old
+    expect(await pickNative()).toBeNull()
+    expect(native.calls).toBe(2)
+    answers[1]!({ data: Buffer.from(PNG).toString('base64'), mime: 'image/png', name: 'nowy' })
+    expect((await next)?.name).toBe('nowy.png')
   })
 })

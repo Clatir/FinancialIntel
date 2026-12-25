@@ -305,3 +305,36 @@ test('„Ze zrzutu ekranu”: wybrane zdjęcie wczytuje się pod wpisem – arku
   await expect(reading).toHaveCount(0)
   await expect(sheet.getByTestId('quick-save')).toBeEnabled()
 })
+
+test('„×” w trakcie wczytywania zdjęcia porzuca je: arkusz znowu przyjmuje wpis, spóźnione zdjęcie nic nie robi, nowe da się wybrać', async ({ page }) => {
+  test.setTimeout(120_000)
+  const sheet = await openQuick(page)
+  const amount = sheet.getByTestId('quick-amount')
+  await page.keyboard.type('52')
+  const photos = await nativePhotos(page)
+  const reading = sheet.getByTestId('quick-reading')
+  await tap(sheet.getByTestId('quick-screenshot'))
+  await expect(reading).toBeVisible()
+  await sheet.getByTestId('quick-close').tap()
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
+  await page.waitForTimeout(LOOKED)
+
+  await reopen(page)
+  await expect(reading).toHaveCount(0)
+  await expect(amount).toHaveValue('52,00')
+  await expect(sheet.getByTestId('quick-save')).toBeEnabled()
+  // The photo of iCloud comes at last: nobody waits for it any more.
+  await photos.choose(0)
+  await page.waitForTimeout(500)
+  await expect(sheet).toHaveAttribute('data-open', '1')
+  await expect(page.getByTestId('phone-screenshot')).toHaveCount(0)
+
+  // Another one: the photos open again, its image is read.
+  await tap(sheet.getByTestId('quick-screenshot'))
+  await expect(reading).toBeVisible()
+  expect(await photos.opened()).toBe(2)
+  await photos.choose(1)
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
+  await expect(page.getByTestId('phone-screenshot')).toBeVisible()
+  expect(written()).toEqual([])
+})
