@@ -1139,6 +1139,50 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await deletedStays()
   })
 
+  it.each(orders)('pierwsze wysłanie doszło bez odpowiedzi, potem usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
+    await pay(T1)
+    await answerLost('PUT')
+    deletedThere()
+    for (const run of runs) await engine[run]()
+    await deletedStays(T1)
+  })
+
+  it.each(orders)('pierwsze wysłanie doszło bez odpowiedzi, cofnięta i zapisana znowu, a pierwsza usunięta na komputerze (%s): nie wraca', async (_order, runs) => {
+    await pay(T1)
+    await answerLost('PUT')
+    await takeBack()
+    await pay(T2)
+    deletedThere()
+    for (const run of runs) await engine[run]()
+    await deletedStays()
+  })
+
+  it.each(orders.flatMap(([order, runs]) => [true, false].map((landed) => [landed ? 'doszło bez odpowiedzi' : 'jeszcze nie poszło', order, landed, runs] as const)))(
+    'na komputerze zapłacona i cofnięta, na telefonie zapłacona: wysłanie %s (%s) – zostaje ta z telefonu',
+    async (_sent, _order, landed, runs) => {
+      s.drive.put(TRACE.replace('_delete_', '_undo_'), '{"reason":"undo"}')
+      await pay(T1)
+      if (landed) await answerLost('PUT')
+      for (const run of runs) await engine[run]()
+      expect(await shown()).toEqual({ paid: [T1], conflicts: [] })
+      expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T1 })
+      expect(engine.pending()).toBe(0)
+    }
+  )
+
+  it('kopia do wyboru, której wysłanie nie doszło, idzie na OneDrive raz i pod swoją nazwą', async () => {
+    await pay(T1)
+    await engine.push()
+    await store.saveRecord('transactions', payment(T2))
+    deletedThere()
+    await engine.push()
+    await neverSent('PUT')
+    await engine.push()
+    expect(s.drive.files(FOLDER).filter((f) => f.startsWith('transactions/') && f.includes(ID))).toEqual([rel.replace('.json', '-telefon-20261021T101500Z.json')])
+    await engine.pull()
+    await deletedStays()
+  })
+
   it.each(orders)('usunięta i na telefonie, i na komputerze, zapisana znowu na telefonie (%s): do wyboru, nie w budżecie', async (_order, runs) => {
     await removalAnswerLost()
     s.drive.put(TRACE, '{"reason":"delete"}')

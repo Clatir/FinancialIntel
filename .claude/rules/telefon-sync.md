@@ -172,8 +172,8 @@ paths:
   czekającym `fi.json` (`settingsWaitingIn`) – odmowa mówi, że zmiany czekają na `fi.json` komputera (`unsentText`).
   Pułapka: zniknięcie z OneDrive tylko przez `dropRemote(rel, copies)` i kopie podane magazynowi (`write(copies…)`), nigdy
   `setMeta(null)` zmienionego rekordu (wskrzesza go jako nowy plik) – poza usuniętym przez sam telefon i zapisanym znowu: znacznik
-  `REMOVAL` w `sent` daje `removeThere` (jedyne `graph.remove`; odmowa go zdejmuje), a sprawdzają `settleRemovals` i historia
-  wpisu na OneDrive (T1088); `setMeta(null)` po zniknięciu pliku usuwa też stare id z `byId` (inaczej następna delta zabiera nowy).
+  `REMOVAL` w `sent` daje `removeThere` (jedyne `graph.remove`; odmowa go zdejmuje), a sprawdza `settleUnanswered` z historią wpisu
+  na OneDrive (T1088; pierwsze wysłanie bez odpowiedzi – T1089); `setMeta(null)` usuwa też stare id z `byId` (delta zabrałaby nowy).
 
 ## Przerwy po porażkach i `Retry-After` (1.24.5, T686–T687)
 

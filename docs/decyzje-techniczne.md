@@ -190,3 +190,5 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   wtedy jako nowy plik; w każdym innym wypadku czeka jako kopia do wyboru (D112 Q1). Nie do rozstrzygnięcia: komputer usunął wpis, zanim telefon
   znowu się połączył, a ślad w historii jeszcze nie dotarł (albo usunięto poza aplikacją) – zostaje wpis z telefonu, raz. Taki stan prawie zawsze
   znaczy własne usunięcie, a kopia do wyboru zabierałaby z budżetu zwykłą nową płatność.
+- **T1089** Ten sam ślad w historii rozstrzyga wpis zrobiony na telefonie, którego pierwsze wysłanie zostało bez odpowiedzi (T572): pliku nie ma, a
+  jest nowe usunięcie z innego urządzenia – wpis czeka jako kopia do wyboru, zamiast wrócić do budżetu jako nowy plik.

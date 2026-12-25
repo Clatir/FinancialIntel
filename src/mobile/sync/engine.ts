@@ -27,7 +27,7 @@
  * for `SETTINGS_GONE_MS` – the sync stops with an error (review R2 of G2-4); known at the start too, gone no more once a new one is
  * laid here, the error carrying its pull's result and the new file's refusal (review R3 of G2-4).
  */
-import { COLLECTIONS, SETTINGS_FILE, idFromPath, isIgnoredPath, kindOfDir } from '@shared/paths'
+import { COLLECTIONS, SETTINGS_FILE, classifyCanonical, idFromPath, isIgnoredPath, kindOfDir } from '@shared/paths'
 import { sha1Hex } from '../node/crypto'
 import { FsError, type Vfs, type RemoteMeta, type StoredEntry } from '../vfs/vfs'
 import { GraphError, idOf, isItemError, type DriveItem, type GraphClient } from './graph'
@@ -93,7 +93,7 @@ export const MAX_SENT = 8
 /**
  * A removal made here on its way, among the uploads not confirmed (p1): its answer lost and the file written here again
  * („Cofnij” of a payment, then another click – the same id), the file gone there was removed by this phone, no other device
- * (`dropRemote`) – once `settleRemovals` has checked it.
+ * (`dropRemote`) – once `settleUnanswered` has checked it.
  */
 const REMOVAL = 'removal'
 
@@ -740,7 +740,7 @@ export class SyncEngine {
         if (rel && e.meta && mirrored(rel) && !seen.has(e.meta.id)) gone.add(rel)
       }
 
-    await this.settleRemovals(gone)
+    await this.settleUnanswered(gone)
 
     // The files OneDrive refused to give before: asked for again (the delta brings them only when they change).
     const retryBefore = (await this.d.state.get<RetryDownload[]>(RETRY_KEY)) ?? []
@@ -939,6 +939,8 @@ export class SyncEngine {
    */
   private async pushFile(rel: string, e: StoredEntry, copies: string[], again: boolean): Promise<void> {
     const abs = absOf(rel)
+    // Deleted on another device since its unanswered upload: nothing sent, this phone's version waits as a copy (T1089).
+    if (await this.landedThenDeleted(rel, e)) return this.goneThere(rel, copies)
     // Presence: this phone's own file – written over whatever is there.
     const own = !isDataFile(rel)
     const opts = { ifMatch: own ? null : (e.meta?.eTag ?? null), newOnly: !own && !e.meta }
@@ -1024,12 +1026,9 @@ export class SyncEngine {
       if (now?.meta && isDataFile(rel)) {
         // Removed there since it was taken here (a computer removed it, the pull has not said so yet – the push goes first when
         // the app leaves): as the pull takes a removal (D112 Q1, T641) – a change made here kept as a copy beside it; removed by
-        // this phone (`REMOVAL`, checked as in `settleRemovals`) – it stays and goes up as a new file.
+        // this phone (`REMOVAL`, checked as in `settleUnanswered`) – it stays and goes up as a new file.
         if (sentOf(now).includes(REMOVAL) && (await this.deletedElsewhere(rel))) this.markRemoval(rel, false)
-        const before = copies.length
-        await this.write([rel], () => this.dropRemote(rel, copies))
-        if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
-        return
+        return this.goneThere(rel, copies)
       }
       // Never there (made here, gone there meanwhile): this upload never landed – it goes up as a new file next time. An old item's
       // id leads here no more: its removal in the next delta is no removal of the new file.
@@ -1046,6 +1045,13 @@ export class SyncEngine {
       const fresh = this.d.vfs.get(abs)
       if (fresh && fresh.dirty > 0 && fresh.data) await this.pushFile(rel, fresh, copies, true)
     }
+  }
+
+  /** A file a push found gone from OneDrive: taken as the pull takes it, the copy of a change made here read by the store too. */
+  private async goneThere(rel: string, copies: string[]): Promise<void> {
+    const before = copies.length
+    await this.write([rel], () => this.dropRemote(rel, copies))
+    if (copies.length > before && this.d.apply) await this.write(copies.slice(before), async () => undefined)
   }
 
   /** The mark of a removal on its way (`REMOVAL`) put on the file as it is now, or taken off. */
@@ -1075,32 +1081,40 @@ export class SyncEngine {
   }
 
   /**
-   * The removals sent from here whose answers were lost (`REMOVAL`), checked before a pull drops what is gone there. The file
-   * still there (asked for by its id: the delta may lag, or say nothing of a file made and removed between two pulls) – the
-   * removal never landed, a later one is another device's: the mark comes off. Gone, and another device deleted the record too
-   * (`deletedElsewhere`) – off as well.
+   * What this phone sent and got no answer to, checked before a pull drops what is gone there and brings the other devices'
+   * deletions into the mirror. A first upload – `landedThenDeleted`. A removal (`REMOVAL`): the file still there (asked for by its
+   * id – the delta may lag, or say nothing of a file made and removed between two pulls) – it never landed, a later one is another
+   * device's: the mark comes off; gone, and another device deleted the record too (`deletedElsewhere`) – off as well.
    */
-  private async settleRemovals(gone: Set<string>): Promise<void> {
+  private async settleUnanswered(gone: Set<string>): Promise<void> {
     for (const e of this.d.vfs.dirtyEntries()) {
       const rel = relOf(e.path)
-      if (rel == null || !e.meta || !sentOf(e).includes(REMOVAL)) continue
-      let there = false
-      if (!gone.has(rel))
-        try {
-          there = (await this.d.graph.item(e.meta.id)) != null
-        } catch (err) {
-          if (!isItemError(err)) throw err
-          // OneDrive would not say: nothing decided, asked again in the next pull.
-          continue
-        }
-      if (!there) gone.add(rel)
-      if (there || (await this.deletedElsewhere(rel))) this.markRemoval(rel, false)
+      if (rel == null) continue
+      try {
+        if (await this.landedThenDeleted(rel, e)) gone.add(rel)
+        if (!e.meta || !sentOf(e).includes(REMOVAL)) continue
+        const there = !gone.has(rel) && (await this.d.graph.item(e.meta.id)) != null
+        if (!there) gone.add(rel)
+        if (there || (await this.deletedElsewhere(rel))) this.markRemoval(rel, false)
+      } catch (err) {
+        // OneDrive would not say: nothing decided, asked again in the next pull.
+        if (!isItemError(err)) throw err
+      }
     }
   }
 
   /**
-   * Did another device delete this record too? Its deletion is in the record's history there (`deletionKept` – written before the
-   * file goes) and not in this mirror: the change made here is no answer to it and waits as a copy (D112 Q1). A history OneDrive
+   * A record made here, its first upload's answer lost (no item known): it landed and another device deleted it since – never sent
+   * again as a new file, which would bring the deleted record back (D112 Q1). A copy to choose from goes up as any new file.
+   */
+  private async landedThenDeleted(rel: string, e: StoredEntry): Promise<boolean> {
+    if (e.meta || !e.data || !sentOf(e).length || rel === SETTINGS_FILE || !classifyCanonical(rel)) return false
+    return !(await this.d.graph.itemUnder(this.rootId, rel)) && (await this.deletedElsewhere(rel))
+  }
+
+  /**
+   * Did another device delete this record? Its deletion is in the record's history there (`deletionKept` – written before the file
+   * goes) and not in this mirror: the change made here is no answer to it and waits as a copy (D112 Q1). A history OneDrive
    * refuses to list – taken so too. Not to be told: a deletion whose version is not on OneDrive yet, or one made outside the app.
    */
   private async deletedElsewhere(rel: string): Promise<boolean> {
