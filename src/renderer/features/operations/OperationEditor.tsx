@@ -762,6 +762,8 @@ export function GuardDialog() {
   if (!ask) return null
   return (
     <Modal
+      // The next question is another one: its buttons take no second click of the answer before (`lib/clickEcho.ts`).
+      key={ask.seq}
       title={ask.deletes ? 'Usunąć operację?' : 'Zmienić operację?'}
       width={500}
       onClose={() => answerGuard(ask.seq, false)}

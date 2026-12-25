@@ -7,6 +7,7 @@
  * it – a start that takes long (the phone's database slow to open, a first copy broken off going on) shows its phase („Uruchamianie…”,
  * the first copy's progress), not a blank page; the window's own parts wait for the start's end (`mount`).
  */
+import { installClickEcho } from '@renderer/lib/clickEcho'
 import { installHeldEnter } from '@renderer/lib/heldEnter'
 import { createPlatform } from './platform'
 import { isEntryUrl } from './openUrl'
@@ -21,6 +22,7 @@ const platform = createPlatform()
 startKeyboard()
 // A keyboard joined to the phone repeats a held Enter, as a computer's does.
 installHeldEnter()
+installClickEcho()
 const host = new PhoneHost({ version: platform.version, kv: platform.kv, notifications: platform.notifications, openUrl: platform.openUrl, shareFile: platform.shareFile })
 setPhoneHost(host)
 ;(window as unknown as { fi: typeof host.api }).fi = host.api

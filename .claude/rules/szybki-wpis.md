@@ -23,7 +23,7 @@ paths:
   reguła „kto płaci”, kwota ze szkicu – `oldAmount`, dopóki nikt jej nie wpisze); cisza nocna odmawia w `save`. Alt+1…5
   tylko uzupełnia.
 - **Drugie kliknięcie (T1086):** przycisk, po którym formularz się zmienia, idzie przez `useOneClick`; pasek albo podpowiedź,
-  które znikają – `closedNow()`, a to, co wchodzi w ich miejsce – `echo`. Na iPhonie dotknięcie przycisku nie zabiera pola
+  które znikają – `closedNow()`, a to, co wchodzi w ich miejsce – `echo`; resztę łapie okno (`lib/clickEcho.ts`, T1090). Na iPhonie dotknięcie przycisku nie zabiera pola
   fokusu: przed zmianą formularza `settle()`, a część znikająca z wpisywaną kwotą – `dropLines`.
 - **Dopisanie nazwy (T1034):** `completeName` od 3 liter, tylko po pojedynczym `insertText` na końcu pola – `fill()` w E2E
   niczego nie dopisuje. Nazwa z historii wpisana w całości zapisuje się pisownią historii.

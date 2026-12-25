@@ -15,6 +15,7 @@ vi.mock('../../src/mobile/platform', () => ({
 }))
 vi.mock('../../src/mobile/keyboard', () => ({ startKeyboard: () => undefined }))
 vi.mock('../../src/renderer/lib/heldEnter', () => ({ installHeldEnter: () => undefined }))
+vi.mock('../../src/renderer/lib/clickEcho', () => ({ installClickEcho: () => undefined }))
 vi.mock('../../src/mobile/host/host', () => ({
   PhoneHost: class {
     api = {}

@@ -148,6 +148,48 @@ test('po poprawce dwa dotknięcia „Zapisz i następny” nie zapisują odłoż
   await expect.poll(written, { timeout: 20_000 }).toEqual([[-zl(86.4), 'Lidl']])
 })
 
+/** The button at a point of the screen. */
+const under = (page: Page, [x, y]: readonly [number, number]) => page.evaluate(([a, b]) => document.elementFromPoint(a!, b!)?.closest<HTMLElement>('button')?.dataset.testid ?? '', [x, y])
+/** The middle of a control – where the finger taps again, whatever stands there by then. */
+async function middle(l: Locator): Promise<readonly [number, number]> {
+  const box = (await l.boundingBox())!
+  return [box.x + box.width / 2, box.y + box.height / 2]
+}
+
+test('dwa dotknięcia „Popraw” przy „Ostatnio”: wiersz znika, a kafel sklepu, który wchodzi pod palec, nie zapisuje wpisu ze swoim sklepem', async ({ page }) => {
+  // The room over the keyboard: there the tiles come where the row was.
+  await page.setViewportSize({ width: 390, height: 372 })
+  const sheet = await openQuick(page)
+  await savedThen(page, sheet, '7')
+  const at = await middle(sheet.getByTestId('quick-last-edit'))
+  await page.touchscreen.tap(...at)
+  await expect(sheet.getByTestId('quick-editing')).toContainText('Poprawiasz: Lidl 86,40 zł')
+  expect(await under(page, at)).toBe('quick-template')
+  await page.touchscreen.tap(...at)
+  await page.waitForTimeout(LOOKED)
+  await expect(sheet.getByTestId('quick-editing')).toContainText('Poprawiasz: Lidl 86,40 zł')
+  await expect(sheet.getByTestId('quick-counterparty')).toHaveValue('Lidl')
+  await expect.poll(written, { timeout: 20_000 }).toEqual([[-zl(86.4), 'Lidl']])
+})
+
+test('dwa dotknięcia „Cofnij” przy „Ostatnio”: „Powtórz ostatni”, które wchodzi pod palec, niczego nie zapisuje', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 372 })
+  const sheet = await openQuick(page)
+  await savedThen(page, sheet, '7')
+  const box = (await sheet.getByTestId('quick-last-undo').boundingBox())!
+  // The upper part of the button: the lower one ends in the line under the tiles.
+  const at = [box.x + box.width / 2, box.y + 6] as const
+  await page.touchscreen.tap(...at)
+  await expect(sheet.getByTestId('quick-last')).toHaveCount(0)
+  expect(await under(page, at)).toBe('quick-repeat')
+  await page.touchscreen.tap(...at)
+  await page.waitForTimeout(LOOKED)
+  await expect(sheet).toHaveAttribute('data-open', '1')
+  await expect(sheet.getByTestId('quick-amount')).toHaveValue('7,00')
+  await expect(sheet.getByTestId('quick-counterparty')).toHaveValue('')
+  await expect.poll(written, { timeout: 20_000 }).toEqual([])
+})
+
 test('dwa dotknięcia „Anuluj”, „Wyczyść” i podpowiedzi nie wybierają tego, co wchodzi w ich miejsce: rodzaju ani dnia', async ({ page }) => {
   const sheet = await openQuick(page)
   const mine = sheet.getByTestId('quick-kind-expense')
@@ -159,6 +201,8 @@ test('dwa dotknięcia „Anuluj”, „Wyczyść” i podpowiedzi nie wybierają
   await expect(sheet.getByTestId('quick-amount')).toHaveValue('7,00')
   await expect(mine).toHaveAttribute('aria-checked', 'true')
   await sheet.getByTestId('quick-close').tap()
+  // „+” is where „×” was.
+  await page.waitForTimeout(LOOKED)
   await reopen(page)
   await tapTwice(page, sheet.getByTestId('quick-clear'))
   await expect(sheet.getByTestId('quick-restored')).toHaveCount(0)
@@ -212,19 +256,21 @@ test('kwota części wpisana przed „bez podziału” nie wraca w następnym po
   await expect(parts.nth(0)).toHaveValue('100,00')
 })
 
-/** The shell with the system's photos (`FiNative.pickImage`): the choice waits until the test gives the image. */
-async function nativePhotos(page: Page): Promise<{ choose: () => Promise<void> }> {
+/** The shell with the system's photos (`FiNative.pickImage`): each choice waits until the test gives its image. */
+async function nativePhotos(page: Page): Promise<{ choose: (n?: number) => Promise<void>; opened: () => Promise<number> }> {
   await page.evaluate(() => {
     const cap = (window as unknown as { Capacitor: Record<string, unknown> }).Capacitor
+    const calls: Array<(r: unknown) => void> = []
+    ;(window as unknown as { __photos: typeof calls }).__photos = calls
     cap.isNativePlatform = () => true
     cap.PluginHeaders = [{ name: 'FiNative', methods: [{ name: 'pickImage', rtype: 'promise' }] }]
-    cap.nativePromise = () =>
-      new Promise((done) => {
-        ;(window as unknown as { __photo: (r: unknown) => void }).__photo = done
-      })
+    cap.nativePromise = () => new Promise((done) => calls.push(done))
   })
   const data = readFileSync(IMAGE).toString('base64')
-  return { choose: () => page.evaluate((d) => (window as unknown as { __photo: (r: unknown) => void }).__photo({ data: d, mime: 'image/png', name: 'zrzut' }), data) }
+  return {
+    choose: (n = 0) => page.evaluate(([i, d]) => (window as unknown as { __photos: Array<(r: unknown) => void> }).__photos[i as number]!({ data: d, mime: 'image/png', name: 'zrzut' }), [n, data] as const),
+    opened: () => page.evaluate(() => (window as unknown as { __photos: unknown[] }).__photos.length)
+  }
 }
 
 test('„Ze zrzutu ekranu”: wybrane zdjęcie wczytuje się pod wpisem – arkusz to mówi i nie przyjmuje wpisu, który by zniknął; szkic czeka', async ({ page }) => {
@@ -258,4 +304,37 @@ test('„Ze zrzutu ekranu”: wybrane zdjęcie wczytuje się pod wpisem – arku
   await expect(amount).toHaveValue('52,00')
   await expect(reading).toHaveCount(0)
   await expect(sheet.getByTestId('quick-save')).toBeEnabled()
+})
+
+test('„×” w trakcie wczytywania zdjęcia porzuca je: arkusz znowu przyjmuje wpis, spóźnione zdjęcie nic nie robi, nowe da się wybrać', async ({ page }) => {
+  test.setTimeout(120_000)
+  const sheet = await openQuick(page)
+  const amount = sheet.getByTestId('quick-amount')
+  await page.keyboard.type('52')
+  const photos = await nativePhotos(page)
+  const reading = sheet.getByTestId('quick-reading')
+  await tap(sheet.getByTestId('quick-screenshot'))
+  await expect(reading).toBeVisible()
+  await sheet.getByTestId('quick-close').tap()
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
+  await page.waitForTimeout(LOOKED)
+
+  await reopen(page)
+  await expect(reading).toHaveCount(0)
+  await expect(amount).toHaveValue('52,00')
+  await expect(sheet.getByTestId('quick-save')).toBeEnabled()
+  // The photo of iCloud comes at last: nobody waits for it any more.
+  await photos.choose(0)
+  await page.waitForTimeout(500)
+  await expect(sheet).toHaveAttribute('data-open', '1')
+  await expect(page.getByTestId('phone-screenshot')).toHaveCount(0)
+
+  // Another one: the photos open again, its image is read.
+  await tap(sheet.getByTestId('quick-screenshot'))
+  await expect(reading).toBeVisible()
+  expect(await photos.opened()).toBe(2)
+  await photos.choose(1)
+  await expect(sheet).not.toHaveAttribute('data-open', '1')
+  await expect(page.getByTestId('phone-screenshot')).toBeVisible()
+  expect(written()).toEqual([])
 })

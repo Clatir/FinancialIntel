@@ -7,23 +7,40 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import type { Transaction } from '../../src/shared/schema'
+import type { Settings } from '../../src/shared/schema/settings'
 import { launch, quickWindow } from './app'
 import { records } from './files'
 import { seedFolder, zl } from './seed'
 
 const MBANK = '01KDEFACC00000000000000001'
 const GROCERIES = '01KDEFCAT00000000000000101'
+const PRESENTS = '01KDEFCAT00000000000000901'
+const TATA = '01KQC0000000000000000000M1'
 const { date: today, month } = warsawNow()
 const start = `${addMonths(month, -1)}-01`
 
 type Launched = Awaited<ReturnType<typeof launch>>
 
+/** A florist's rule „także dla wpisów ręcznych”: shared equally with Tata. */
+const florist = (s: Settings) => ({
+  household: { ...s.household, since: start, members: [{ id: TATA, name: 'Tata', bankNames: [], inflow: 'advance' as const, archived: false, via: null, opening: { owed: 0, deposit: 0 } }] },
+  import: {
+    ...s.import,
+    rules: [
+      ...s.import.rules,
+      {
+        id: '01KQC0000000000000000000R1', match: 'kwiaciarnia', label: 'Kwiaty', mode: 'conditions', combine: 'all', conditions: [{ field: 'counterparty', value: 'kwiaciarnia' }], manual: true, direction: 'out', kind: 'expense',
+        updatedAt: '2026-01-01T00:00:00.000Z', categoryId: PRESENTS, refundable: false, household: false, memberId: null, share: { mode: 'equal', lines: [{ memberId: null, value: 0, gift: false }, { memberId: TATA, value: 0, gift: false }] }
+      } as unknown as Settings['import']['rules'][number]
+    ]
+  }
+})
 /** Five shops, Lidl and Żabka the first tiles; no quiet hours: the suite may run at night. */
 function seed(): string {
   const dataDir = join(mkdtempSync(join(tmpdir(), 'fi-quick-clicks-')), 'FinancialIntel')
   const shop = (counterparty: string, times: number, amount: number) => Array.from({ length: times }, (_, i) => ({ date: addDays(today, -3 - i), accountId: MBANK, amount: -zl(amount), categoryId: GROCERIES, counterparty }))
   seedFolder(dataDir, {
-    settings: (s) => ({ ...s, budget: { ...s.budget, start }, orders: { ...s.orders, impulseThreshold: zl(200), quietHours: { from: '00:00', to: '00:00' } } }),
+    settings: (s) => ({ ...s, budget: { ...s.budget, start }, orders: { ...s.orders, impulseThreshold: zl(200), quietHours: { from: '00:00', to: '00:00' } }, ...florist(s) }),
     records: { balances: [{ date: start, accountId: MBANK, kind: 'opening', amount: zl(20000) }], transactions: [...shop('Lidl', 6, 90), ...shop('Żabka', 5, 14), ...shop('Orlen', 4, 80), ...shop('Biedronka', 3, 60), ...shop('Rossmann', 2, 40)] }
   })
   return dataDir
@@ -159,6 +176,32 @@ test('dwuklik „Wyczyść” i „Anuluj” nie wybiera rodzaju, który wchodzi
     // A click of its own chooses.
     await quick.getByTestId('quick-kind-income').click()
     await expect(quick.getByTestId('quick-kind-income')).toHaveAttribute('aria-checked', 'true')
+  }))
+
+test('dwuklik podpowiedzi z reguły: „Wspólnie”, które wchodzi w jej miejsce, zostaje takie, jak dała reguła', () =>
+  withApp(async ({ app, page }) => {
+    const quick = await quickWindow(app, page)
+    await quick.keyboard.type('90')
+    await quick.getByTestId('quick-counterparty').fill('Kwiaciarnia')
+    const hint = quick.getByTestId('quick-rule-hint')
+    await expect(hint).toContainText('z reguły „Kwiaty”')
+    const joint = quick.getByTestId('quick-joint')
+    const under = (x: number, y: number) => quick.evaluate<string>(`document.elementFromPoint(${x}, ${y})?.closest('button')?.innerText ?? ''`)
+    // Where a control of „Wspólnie” comes once the hint is taken.
+    const box = (await hint.boundingBox())!
+    await hint.click({ position: { x: 4, y: box.height / 2 } })
+    await expect(joint).toBeVisible()
+    const y = box.y + box.height / 2
+    let x = box.x + 2
+    while (x < box.x + box.width && !['procenty', 'kwoty', 'bez podziału'].includes(await under(x, y))) x += 6
+    expect(['procenty', 'kwoty', 'bez podziału']).toContain(await under(x, y))
+    await joint.getByTestId('quick-joint-clear').click()
+    await expect(hint).toBeVisible()
+    await quick.waitForTimeout(1000)
+    await quick.mouse.dblclick(x, y)
+    await settleDown(quick)
+    await expect(joint).toBeVisible()
+    await expect(joint.getByRole('radio', { name: 'równo' })).toHaveAttribute('aria-checked', 'true')
   }))
 
 test('„Cofnij” w komunikacie okna głównego: dwuklik nie trafia w „Cofnij” następnego komunikatu', () =>

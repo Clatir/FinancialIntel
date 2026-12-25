@@ -17,16 +17,21 @@ export function pickedFile(r: PickedImage): File | null {
 
 export const canPickNative = (): boolean => hasNative('pickImage')
 
-/** The photos open now: a second tap opens nothing over them. */
-let open = false
+/** The choice being made now: a second tap opens nothing over the photos. */
+let open: object | null = null
 
 /** The system's photos: the image chosen; null – closed without one, or open already. Rejected – the photo could not be read. */
 export async function pickNative(): Promise<File | null> {
   if (open) return null
-  open = true
+  const mine = (open = {})
   try {
     return pickedFile(await fiNative().pickImage())
   } finally {
-    open = false
+    if (open === mine) open = null
   }
+}
+
+/** The image is waited for no more (one of iCloud may take minutes): the photos can be opened again. */
+export const forgetPick = (): void => {
+  open = null
 }
