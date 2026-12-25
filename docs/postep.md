@@ -7,10 +7,10 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 
 ## Teraz
 
-- **Wersja:** wydana **1.28.0** (PR #102 / #103); w toku **1.29.0** „Mniej kliknięć” (D167) – sekcja grupy niżej.
+- **Wersja:** wydana **1.29.0** „Mniej kliknięć” (D167, PR #106); wpis grupy – `docs/archiwum/postep-od-1.15.4.md`.
 - **Następne numery:** D175, T1092 (z puli grupy zostały T999, T1018, T1019, T1026, T1041, T1046; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
-- **Dalej:** CI na PR, scalenie, wydanie 1.29.0; potem bez zaplanowanej grupy (D67).
+- **Dalej:** bez zaplanowanej grupy (D67); kandydaci – „Uwagi na później” wpisu 1.29.0 w archiwum.
 - **Czeka na użytkownika:**
   - Odbiór: punkty „zostaje dla Ciebie” po odbiorze maszynowym (`docs/audyt/maszyna.md` i `ty.md`, sekcja 0; raport
     `docs/odbior-maszynowy/raport.md`, „Zostaje dla Ciebie” A–E, ok. 7 h) i nowe punkty po 1.27.0 (`ty.md`, sekcja 3).
@@ -40,53 +40,6 @@ Po 1.29.0 (D168–D174); co zobaczysz · alternatywa. Bez odpowiedzi do startu n
 
 ## Pytania (klasa c)
 Pusto – odpowiedzi 23.12.2026 (D161–D164) zrobione w 1.28.0.
-
-## Grupa 1.29.0 „Mniej kliknięć” (D167)
-
-Zatwierdzone 24.12.2026 w raporcie „Mniej kliknięć”: nurt „Najpierw Twoja zgoda” – 29 × Tak, 8 × Nie (D167). Gałąź
-`claude/project-thread-dlkb9j`, jeden PR, jedno wydanie. Treść każdej pozycji (co ma się stać, wariant) – D167; kontrakty
-kroków z dowodami w kodzie i opisem makiet – wspólny folder projektu, `przeglad-klikniec/wdrozenie/`. Wykonawcy
-w osobnych drzewach (`general-purpose` z effort z tabeli, `.claude/wykonawca.md`), scala sesja główna.
-
-| Krok | Zakres (id pozycji z D167) | Fala | Wykonawca · przegląd | T |
-| --- | --- | --- | --- | --- |
-| k1 | Import – silnik: D3, trzy podpowiedzi kategorii (wspólne), usterki importu (podwójna opłata, wpis z BLIK, zaliczka, historia rachunku) | 1 | opus max · max | T991–T999 |
-| k2 | Powiadomienia: P2, P4, próg importu 3 / 7 / 14, niedziela jednym dymkiem, usterki powiadomień | 1 | opus xhigh · high | T1000–T1005 |
-| k3 | Szybki wpis – logika: D1, D2, P1, P3, pole kwoty, kafle, usterki wpisu | 1 | opus xhigh · high | T1006–T1012 |
-| k4 | Plan miesiąca i stałe koszty: A1, A4, pensja z „Cofnij”, „Pokryj z koperty”, dawne nazwy | 1 | opus xhigh · xhigh | T1013–T1019 |
-| k5 | Salda i domownicy: W8, A5 (panel, lista) | 1 | opus max · max | T1020–T1026 |
-| k6 | Aktualizacja przy starcie Windows (O1), konflikty (O2) | 1 | opus xhigh · xhigh | T1027–T1032 |
-| k7 | Szybki wpis – ekran: W2, P5 (wpis), D6, A5 (wpis) | 2 | opus xhigh · high | T1033–T1039 |
-| k8 | Operacje: W4, P5, „?” z P3, „Do uzupełnienia” z zaległymi i „Pokaż tylko” (O4) | 2 | opus xhigh · high | T1040–T1046 |
-| k9 | Ekran importu: W3, D5 | 2 | opus xhigh · xhigh | T1047–T1052 |
-| k10 | Jedna lista spraw: W1, P6, A2, podwójnie zgłoszona opłata | 2 | opus max · max | T1053–T1062 |
-| k11 | Ctrl+K (O3), Analizy, zapis plików i usunięte wpisy (O4) | 2 | opus high · high | T1063–T1068 |
-| k12 | Karta „Nowy miesiąc”: W6 | 3 | opus xhigh · xhigh | T1069–T1073 |
-| k13 | iPhone: T2, T3, T4, usterki telefonu, instrukcja | 3 | opus xhigh · xhigh | T1074–T1080 |
-
-### Wpis 1.29.0
-- **Zakres:** 29 pozycji i 29 usterek z D167 (k1–k13) zrobione. Decyzje według profilu D168–D174 („Do przejrzenia”), T991–T1091. Po przeglądzie doszły:
-  ten sam wpis z dwóch urządzeń to jeden rekord (stałe id), „Cofnij” sprawdza potwierdzone saldo i nie zostawia połowy, drugi klik dwukliku i przytrzymany
-  Enter niczego nie zapisują, telefon pamięta własne usunięcie bez odpowiedzi.
-- **iPhone:** zmiana części natywnej – skrót (App Intents, ekran blokady, przycisk czynności) i wybór zdjęcia; wymaga aktualizacji w AltStore.
-- **Testy (Linux, Node 22.24):** typecheck, `npm test` 439 plików / 4609 zielonych (3 pominięte), build, pełne E2E komputera 260/260, pełne E2E
-  telefonu 108 + 11 pominiętych (zrzuty), `typecheck:audyt`, `test:wyrocznia` (46/46, 1 pominięty), `check-context`, `check-code` – zielone. Cicha
-  instalacja na Windows, WebKit i kompilacja Swift – CI.
-- **Przegląd:** R1 xhigh (całość `main...HEAD`, potem obszarami): important 23, poprawione 23 · R2 xhigh (poprawki): important 8, poprawione 8 · R3 xhigh
-  (poprawki R2): important 9, poprawione 9 – dochodzenie po historii OneDrive usunięte zamiast łatania · R4 xhigh (poprawki R3; trzecia znalazła important):
-  important 7, poprawione 6, na później 1 (dawne, T1088). Poprawki po R4 bez piątej rundy – z testami i symulacją synchronizacji (8000 losowych przebiegów).
-  CI, runda 1 (jeden push poprawek): fokus nowego formularza gubił pierwsze klawisze, w oknie 1024 px edytor zasłaniał pasek zaznaczonych,
-  a panel „Zmień inne…” wystawał poza okno; remis milisekund w teście.
-  Wniosek: pierwsze R1 na całości dało 2 uwagi, podział na obszary – 21 następnych; duży diff dziel od razu.
-- **Czas:** ok. 13 h (13 kroków równolegle ok. 6 h, przegląd i poprawki ok. 7 h; plan 6 h).
-- **Uwagi na później:** przy 150 tys. operacji zapis notatki 3,2–3,4 s, kwoty 2,2–2,4 s; laboratoria `tests/audyt`, `tests/odbior-maszynowy` częściowo
-  nieaktualne (poza CI); „Wykonaj teraz” z nowym odbiorcą i zakup ponad kopertę planową dają też wiersz „nowy kontrahent”; ukryty dawny panel „Powiadomienia”
-  zostaje w pamięci układu; licznik spraw może wzrosnąć ok. 10 s po starcie; panel „Podział wpływu” na Pulpicie pokazuje też wpływ z karty; `LootForm` po
-  kwocie nie do odczytania zapisuje poprzednią (`useRefusedAmount`); „Zapłacone (kwota, dziś)” po zmianie ceny może zostawić termin zaległy; „Cofnij”
-  w `addOtherSide` bez sprawdzenia salda, w `cashStart`, `undockDelivery`, `removeExtraDockings` przy odmowie jednego pliku – połowa; znaki wpisane w chwili
-  zapisu szybkiego wpisu mogą zginąć; „×” osoby we „Wspólnie” (`ShareEditor`, `key={i}`) – dwuklik; przytrzymany Esc zamyka dwa pytania; „Dodaj ze zrzutu
-  ekranu” opuszczony w trakcie wczytywania blokuje nowy wybór do nadejścia zdjęcia; płatność wysłana z telefonu bez odpowiedzi i zaraz usunięta na
-  komputerze może wrócić (T572, T1088).
 
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
@@ -123,4 +76,4 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | **1.27.0** | Paczka autonomiczna: zależności, testy własności, dryf, silnik, odbiór maszynowy + poprawki (T843–T911) | Opus 5.5 + wykonawcy Opus / Sonnet | high / xhigh | 2 h | 1.27.0 | – | ✅ PR #99 |
 | **1.27.1** | Naprawy po przeglądzie poprawności – grupy 1, 2, 3, 6 (T912–T951, D132–D137) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | high / max | 3 h | 1.27.1 | – | ✅ gałąź `claude/naprawy-przegladu-fi` (PR – orkiestrator) |
 | **1.28.0** | Odpowiedzi 22.12: grupy 4–5 przeglądu, silnik drobne, synchronizacja, odbiór maszynowy (D138–D149, T952–T984) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | max / xhigh / high | 3 h | 1.28.0 | – | ✅ PR #102 / #103 |
-| **1.29.0** | „Mniej kliknięć” (D167): 29 pozycji i 29 usterek w 13 krokach | Opus + wykonawcy | max / xhigh / high | 13 h (plan 6 h) | 1.29.0 | – | PR otwarty |
+| **1.29.0** | „Mniej kliknięć” (D167): 29 pozycji i 29 usterek w 13 krokach | Opus + wykonawcy | max / xhigh / high | 13 h (plan 6 h) | 1.29.0 | – | ✅ PR #106 |
