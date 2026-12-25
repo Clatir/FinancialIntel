@@ -1056,16 +1056,18 @@ export class SyncEngine {
   }
 
   /**
-   * Every removal from OneDrive goes here: one version of a file; false – changed there since. A record's is marked before it
-   * goes, as an upload is (its answer may be lost); refused by OneDrive, it never landed – the mark comes off.
+   * Every removal from OneDrive goes here: one version of a file; false – changed there since (the file is there: no removal of it
+   * landed). A record's is marked before it goes, as an upload is (its answer may be lost); refused by OneDrive, it never landed –
+   * its mark comes off (one left by an earlier removal stays: that one may have landed).
    */
   private async removeThere(rel: string, meta: RemoteMeta): Promise<boolean> {
-    if (isDataFile(rel)) this.markRemoval(rel, true)
+    const added = isDataFile(rel) && !sentOf(this.d.vfs.get(absOf(rel))).includes(REMOVAL)
+    if (added) this.markRemoval(rel, true)
     let gone = false
     try {
       gone = (await this.d.graph.remove(meta.id, meta.eTag || null)) !== 'changed'
     } catch (err) {
-      if (isItemError(err)) this.markRemoval(rel, false)
+      if (added && isItemError(err)) this.markRemoval(rel, false)
       throw err
     }
     if (!gone) this.markRemoval(rel, false)

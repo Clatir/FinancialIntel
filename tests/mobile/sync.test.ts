@@ -1026,6 +1026,15 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
       expect(s.drive.read(FILE)).toBeNull()
       await pay(T2)
     }],
+    ['usunięcie doszło bez odpowiedzi, powtórzonego OneDrive odmówił', async () => {
+      await pay(T1)
+      await engine.push()
+      await takeBack()
+      await answerLost('DELETE')
+      s.drive.failWhen(/^DELETE /, 403)
+      expect((await engine.push()).failed).toHaveLength(1)
+      await pay(T2)
+    }],
     ['odpowiedź na usunięcie zginęła, najpierw pobranie', removalAnswerLost],
     ['odpowiedź na usunięcie zginęła, najpierw wysłanie', async () => {
       await removalAnswerLost()
