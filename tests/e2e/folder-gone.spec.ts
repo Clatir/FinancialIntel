@@ -6,6 +6,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { warsawNow } from '../../src/shared/calc/dates'
 import { launch, withMainLog } from './app'
 import { records } from './files'
+import { ROW_DATE } from './forms'
 import { seedFolder, writeRecords, zl } from './seed'
 import type { Settings } from '../../src/shared/schema/settings'
 
@@ -57,7 +58,7 @@ test('folder danych znika w trakcie pracy: baner „niedostępny”, nic nie pow
   const { app, page, userData } = await launch({ dataDir, env: { FI_FOLDER_CHECK_MS: '400' } })
   try {
     await toOperations(page)
-    await page.getByTestId('operation-row').filter({ hasText: 'Lody Grycan' }).click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Lody Grycan' }).click({ position: ROW_DATE })
     // The change typed just before the folder goes: its write comes after it (the autosave held back a moment).
     await page.evaluate(() => ((globalThis as { __FI_SAVE_DELAY__?: number }).__FI_SAVE_DELAY__ = 2500))
     const amount = page.getByTestId('operation-amount')
@@ -143,7 +144,7 @@ test('„Otwórz inny folder…”, gdy folder zniknął z niezapisaną zmianą 
   const { app, page, errors } = await launch({ userData, usePreset: false, env: { FI_FOLDER_CHECK_MS: '400' } })
   try {
     await toOperations(page)
-    await page.getByTestId('operation-row').filter({ hasText: 'Lody Grycan' }).click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Lody Grycan' }).click({ position: ROW_DATE })
     // The change typed just before the folder goes for good: its write comes after it.
     await page.evaluate(() => ((globalThis as { __FI_SAVE_DELAY__?: number }).__FI_SAVE_DELAY__ = 2500))
     const amount = page.getByTestId('operation-amount')

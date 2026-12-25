@@ -98,7 +98,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
 - **T1042** (P5) Jedna operacja: `removeOperation` i `changeOne` zapisują od razu, z „Cofnij”; pytają tylko o potwierdzone saldo (`GuardAsk.deletes`).
   `closedNow` / `useEchoGuard` pomijają drugi klik po zamknięciu edytora.
 - **T1043** Pasek zaznaczonych (`BulkBar`) jest częścią karty listy: jeden rząd i panel „Zmień inne…”; wybór w panelu przeżywa podgląd. Obszar listy min.
-  260 px (było 200).
+  260 px (było 200). Poniżej 1200 px edytor leży tylko nad listą – pasek i stopka są pod nim. Panel `Popover` liczy swoje miejsce przy każdym
+  rysowaniu: dłuższe słowo w pasku przesuwa przycisk.
 - **T1044** (O4) „wcześniej” = od startu budżetu do dnia przed wybranym miesiącem. „Pokaż tylko” zdejmuje inne filtry, okres zostaje; kategoria to główna
   z podkategoriami, sklep to marka.
 - **T1045** Jeden strażnik kliknięć `useOneClick(grupa)`: komputer – tylko pierwszy klik dwukliku; telefon – 900 ms na grupę.

@@ -141,9 +141,18 @@ test('„Cofnij” po poprawce: dwuklik i przytrzymany Enter cofają samą popra
     await settleDown(quick)
     expect(await written(dataDir)).toEqual([[-zl(86.4), 'Lidl']])
 
-    // The same by the keyboard.
+    // The same by the keyboard – the amount comes with the cursor already in it: a digit typed at once is not lost.
+    await quick.evaluate(`{
+      const field = document.querySelector('[data-testid="quick-amount"]')
+      new MutationObserver((_, watch) => {
+        if (field.value !== '86,40') return
+        watch.disconnect()
+        window.entered = document.activeElement === field
+      }).observe(field, { attributes: true, attributeFilter: ['value'] })
+    }`)
     await quick.getByTestId('quick-last-edit').click()
     await expect(quick.getByTestId('quick-amount')).toHaveValue('86,40')
+    expect(await quick.evaluate('window.entered')).toBe(true)
     await quick.keyboard.type('60')
     await quick.keyboard.press('Control+Enter')
     await expect(quick.getByTestId('quick-last')).toContainText('Ostatnio: Lidl 60,00 zł')

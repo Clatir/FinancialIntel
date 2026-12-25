@@ -49,7 +49,7 @@ paths:
   brak kategorii / wpływ do podziału to przycisk w komórce (`operation-row-categorize`, `operation-row-dock`). „Do uzupełnienia”
   ma własny wiersz (`QueueRow`, 52 px, mierzony; telefon `PhoneQueue`): podpowiedzi stałe na czas widoku, załatwione zostają z „Cofnij”
   (`queue.ts` – widok to obiekt filtra; liczby i eksport tylko z czekających – T1040). Okno < 1200 px
-  (D149): edytor leży nad listą pełnej szerokości – tylko nad jej obszarem (`operations-area`), z otwartym edytorem obszar ma min. 440 px (kolumna przewija dalej), klasy `max-[1200px]:` (v4:
+  (D149): edytor leży nad listą pełnej szerokości – tylko nad jej obszarem (`operations-area`; pasek zaznaczonych i stopka pod nim), z otwartym edytorem min. 440 px (kolumna przewija dalej), klasy `max-[1200px]:` (v4:
   `< 1200`, nigdy 1199) (`operations-details`, „×” `operation-close`, Esc z fokusem w nim albo na
   liście) – E2E (Windows CI 1024 px) klika wiersz w dacie (`ROW_DATE`) i zamyka go przed tym, co pod nim (`closeDetails`,
   `tests/e2e/forms.ts`). Sankey: środkowy węzeł bez miejsca – krótka nazwa i kwota pod nią (`screenLabel`). **Plan miesiąca** –

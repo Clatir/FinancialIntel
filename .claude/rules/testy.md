@@ -13,7 +13,8 @@ paths:
 - Każda poprawka i każde znalezisko przeglądu ma test, który bez poprawki pada (mutacja); zbiorcze poprawki grupy
   w `*-fixes.test.ts`. Serie mutacji (> 5 prób) w subagencie.
 - W trakcie zmiany uruchamiaj tylko powiązany plik (`npx vitest run <plik> --reporter=dot`); pełny zestaw i E2E raz przed
-  commitem, E2E w tle.
+  commitem, E2E w tle. Zmiana ekranu komputera – także w oknie Windows CI: `xvfb-run -a -s "-screen 0 1024x768x24"` (24.12.2026:
+  duże okno było zielone, a edytor zasłaniał pasek zaznaczonych).
 - E2E: `launch()` (`tests/e2e/app.ts`; zamknięcie z limitem 40 s – `guardClose`), folder czytany przez
   `tests/e2e/files.ts` (pomija pliki znikające i tymczasowe), folder z rekordami `tests/e2e/seed.ts`; czekanie na
   podsumowanie importu `importDone` w limicie kroków masowych (`MASS`, 30 s); okno zapisu podstawiane przez

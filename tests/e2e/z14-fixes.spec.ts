@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { addDays, addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
 import { json } from './files'
-import { pickCategory } from './forms'
+import { pickCategory, ROW_DATE } from './forms'
 import { seedFolder, zl } from './seed'
 
 const MBANK = '01KDEFACC00000000000000001'
@@ -29,7 +29,7 @@ test('reguła dla tytułu: wybór kategorii myszą zostawia okno otwarte, Esc pr
   try {
     await expect(page.getByTestId('page-bridge')).toBeVisible()
     await page.keyboard.press('Control+2')
-    await page.getByTestId('operation-row').filter({ hasText: 'Piotr Testowy' }).first().click()
+    await page.getByTestId('operation-row').filter({ hasText: 'Piotr Testowy' }).first().click({ position: ROW_DATE })
     await page.getByTestId('operation-title-rule').click()
     const panel = page.getByTestId('operation-title-rule-panel')
     await panel.getByRole('radio', { name: 'Zwrot / kategoria' }).click()

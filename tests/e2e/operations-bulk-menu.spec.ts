@@ -144,11 +144,11 @@ test('menu pod prawym przyciskiem: tag (✓ / „—”), Esc, ładownia przez p
     await expect(ticked).toHaveCount(4)
     await expect.poll(tagsOf).toEqual({ 'Sklep Alfa': 0, 'Sklep Beta': 0, 'Sklep Gamma': 0, 'Sklep Delta': 0 })
     await page.keyboard.press('Escape')
-    await openBulkMore(page)
-    await expect(page.getByTestId('operations-bulk-change')).toHaveValue('shift')
-    // „Cofnij” of the last change brings the tag back to all four.
+    // „Cofnij” of the last change brings the tag back to all four – first: in a narrow window two toasts stand over the bar.
     await page.getByRole('button', { name: 'Cofnij', exact: true }).last().click()
     await expect.poll(tagsOf).toEqual({ 'Sklep Alfa': 1, 'Sklep Beta': 1, 'Sklep Gamma': 1, 'Sklep Delta': 1 })
+    await openBulkMore(page)
+    await expect(page.getByTestId('operations-bulk-change')).toHaveValue('shift')
 
     // The cargo goes through the preview.
     await menuOn(page, 'Sklep Alfa')

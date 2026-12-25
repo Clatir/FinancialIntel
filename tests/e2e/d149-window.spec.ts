@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMonths, warsawNow } from '../../src/shared/calc/dates'
 import { launch } from './app'
-import { ROW_DATE } from './forms'
+import { openBulkMore, pickCategory, ROW_DATE } from './forms'
 import { seedFolder, zl } from './seed'
 
 // D149 (from the machine acceptance): below 1200 px the editor of Operacje lies over the list (the amount never cut),
@@ -113,6 +113,20 @@ test('okno 1024 px: edytor jako panel nad listą pełnej szerokości; od 1200 px
     const short = await box(page.getByTestId('operations-details'))
     expect(Math.round(short.y)).toBe(Math.round((await box(page.getByTestId('operations-area'))).y))
     for (const id of ['operations-sums', 'operations-period-menu', 'operations-columns']) await page.getByTestId(id).click({ trial: true })
+    // The bar of the ticked and the foot stand under the editor, never covered by it.
+    for (const id of ['operations-bulk-category', 'operations-bulk-more', 'operations-bulk-clear']) await page.getByTestId(id).click({ trial: true })
+    const over = await box(page.getByTestId('operations-details'))
+    expect((await box(page.getByTestId('operations-bulk'))).y).toBeGreaterThanOrEqual(over.y + over.height - 1)
+    // „zapamiętaj” makes the bar's button longer and moves „Zmień inne…” – its open panel stays in the window.
+    await pickCategory(page, 'operations-bulk-category', 'Osobiste · ubrania')
+    await openBulkMore(page)
+    await page.getByTestId('operations-bulk-remember').selectOption('brands')
+    await expect.poll(async () => {
+      const panel = await box(page.getByTestId('operations-bulk-panel'))
+      return panel.x + panel.width
+    }).toBeLessThanOrEqual(1024)
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('operations-bulk-panel')).toHaveCount(0)
     // Its lowest field is reached by scrolling.
     await page.getByTestId('operation-note').scrollIntoViewIfNeeded()
     await expect(page.getByTestId('operation-note')).toBeInViewport()

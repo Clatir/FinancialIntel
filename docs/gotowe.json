@@ -35,7 +35,7 @@
       "id": "k6",
       "opis": "O1 (cicha instalacja przy starcie z Windows), O2 (identyczne kopie znikają): testy zielone, test aktualizacji na Windows CI zielony",
       "test": null,
-      "passes": false
+      "passes": true
     },
     {
       "id": "k7",

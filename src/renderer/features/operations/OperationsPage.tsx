@@ -739,72 +739,86 @@ export function OperationsPage() {
           <OperationsMenu order={order} />
           {/* The one preview of the screen: the bar's, the menu's and the editor's title rule (T535 – nothing ticked) open it. */}
           <BulkPreviewHost />
-          {/* The list's area: below 1200 px the details lie over it, never over the figures and the filters (D149). With the
-              details open it keeps a height the editor can be worked in – in a short window the column scrolls further. */}
-          <div className={cx('flex min-h-[260px] min-w-0 flex-1 flex-col max-[1200px]:relative', showDetails && 'max-[1200px]:min-h-[440px]')} data-testid="operations-area">
-          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-line bg-panel">
-            {queue ? (
-              <div className="shrink-0 rounded-t-lg border-b border-line">
-                <div className={cx('h-9 overflow-hidden text-[13px] text-muted', QUEUE_GRID)} data-testid="operations-header">
-                  <TickAll rows={waiting} />
+          {/* The list with the bar of the ticked and the foot under it. Its area – what the details lie over below 1200 px: never
+              the figures, the filters (D149), the bar or the foot. With the details open it keeps a height the editor can be
+              worked in (440 px) – in a short window the column scrolls further. */}
+          <div className={cx('flex min-h-[260px] min-w-0 flex-1 flex-col rounded-lg border border-line bg-panel', showDetails && 'max-[1200px]:min-h-[490px] max-[1200px]:has-[[data-testid=operations-bulk]]:min-h-[580px]')}>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col max-[1200px]:relative" data-testid="operations-area">
+              <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
+                {queue ? (
+                  <div className="shrink-0 rounded-t-lg border-b border-line">
+                    <div className={cx('h-9 overflow-hidden text-[13px] text-muted', QUEUE_GRID)} data-testid="operations-header">
+                      <TickAll rows={waiting} />
+                      <SortHeader sort={filter.sort} by="date">
+                        Operacja
+                      </SortHeader>
+                      <span className="min-w-0 truncate @max-[756px]:hidden">Kategoria</span>
+                      <SortHeader sort={filter.sort} by="amount" className="justify-end">
+                        Kwota, zł
+                      </SortHeader>
+                    </div>
+                  </div>
+                ) : (
+                <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
+                  <TickAll rows={rows} />
                   <SortHeader sort={filter.sort} by="date">
-                    Operacja
+                    Data
                   </SortHeader>
-                  <span className="min-w-0 truncate @max-[756px]:hidden">Kategoria</span>
+                  {columns.shown('time') && <span>Godzina</span>}
+                  {columns.shown('counterparty') && (
+                    <SortHeader sort={filter.sort} by="counterparty">
+                      Kontrahent
+                    </SortHeader>
+                  )}
+                  {columns.shown('category') && <span className="min-w-0 truncate">Kategoria</span>}
+                  {columns.shown('account') && <span className="min-w-0 truncate">Konto</span>}
+                  {columns.shown('note') && <span className="min-w-0 truncate">Notatka</span>}
+                  {columns.shown('tags') && <span className="min-w-0 truncate">Tagi</span>}
+                  {columns.shown('marks') && <span />}
                   <SortHeader sort={filter.sort} by="amount" className="justify-end">
                     Kwota, zł
                   </SortHeader>
                 </div>
-              </div>
-            ) : (
-            <div className="grid h-9 shrink-0 items-center gap-x-2 overflow-hidden border-b border-line px-3 text-[13px] text-muted" style={{ gridTemplateColumns: columns.template }} data-testid="operations-header">
-              <TickAll rows={rows} />
-              <SortHeader sort={filter.sort} by="date">
-                Data
-              </SortHeader>
-              {columns.shown('time') && <span>Godzina</span>}
-              {columns.shown('counterparty') && (
-                <SortHeader sort={filter.sort} by="counterparty">
-                  Kontrahent
-                </SortHeader>
-              )}
-              {columns.shown('category') && <span className="min-w-0 truncate">Kategoria</span>}
-              {columns.shown('account') && <span className="min-w-0 truncate">Konto</span>}
-              {columns.shown('note') && <span className="min-w-0 truncate">Notatka</span>}
-              {columns.shown('tags') && <span className="min-w-0 truncate">Tagi</span>}
-              {columns.shown('marks') && <span />}
-              <SortHeader sort={filter.sort} by="amount" className="justify-end">
-                Kwota, zł
-              </SortHeader>
-            </div>
-            )}
-            <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="operations-list">
-              {rows.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
-                  {all.length === 0 ? (
-                    <>
-                      <span>Brak operacji.</span>
-                      <span>
-                        <Kbd>Ctrl N</Kbd> dodaje operację; historię z mBanku wczytasz na ekranie Import.
-                      </span>
-                    </>
+                )}
+                <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="operations-list">
+                  {rows.length === 0 ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-muted">
+                      {all.length === 0 ? (
+                        <>
+                          <span>Brak operacji.</span>
+                          <span>
+                            <Kbd>Ctrl N</Kbd> dodaje operację; historię z mBanku wczytasz na ekranie Import.
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{queue ? 'Tu nie ma nic do uzupełnienia.' : 'Brak operacji dla wybranych filtrów.'}</span>
+                          <EmptyChoices filter={filter} />
+                        </>
+                      )}
+                    </div>
                   ) : (
-                    <>
-                      <span>{queue ? 'Tu nie ma nic do uzupełnienia.' : 'Brak operacji dla wybranych filtrów.'}</span>
-                      <EmptyChoices filter={filter} />
-                    </>
+                    <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+                      {virtualizer.getVirtualItems().map((v) => {
+                        const t = rows[v.index] as Transaction
+                        // One Tab stop in the list: the current row, else the first.
+                        const tabbable = cursorIndex >= 0 ? t.id === cursorId : v.index === 0
+                        if (queue && !drafts[t.id])
+                          return <QueueRow key={t.id} t={t} index={v.index} top={v.start} measure={virtualizer.measureElement} current={t.id === cursorId} tabbable={tabbable} view={view} today={today} filter={deferred} onChoose={choose} getOrder={getOrder} />
+                        return <Row key={t.id} t={t} top={v.start} selected={t.id === selectedId} tabbable={tabbable} view={view} filter={deferred} flags={flags} columns={columns} getOrder={getOrder} dock={docks.get(t.id) ?? null} />
+                      })}
+                    </div>
                   )}
                 </div>
-              ) : (
-                <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-                  {virtualizer.getVirtualItems().map((v) => {
-                    const t = rows[v.index] as Transaction
-                    // One Tab stop in the list: the current row, else the first.
-                    const tabbable = cursorIndex >= 0 ? t.id === cursorId : v.index === 0
-                    if (queue && !drafts[t.id])
-                      return <QueueRow key={t.id} t={t} index={v.index} top={v.start} measure={virtualizer.measureElement} current={t.id === cursorId} tabbable={tabbable} view={view} today={today} filter={deferred} onChoose={choose} getOrder={getOrder} />
-                    return <Row key={t.id} t={t} top={v.start} selected={t.id === selectedId} tabbable={tabbable} view={view} filter={deferred} flags={flags} columns={columns} getOrder={getOrder} dock={docks.get(t.id) ?? null} />
-                  })}
+              </div>
+              {showDetails && (
+                // Below 1200 px over the list, from the right. From 1200 px the list's area is not positioned: the same element
+                // stands at the page's right edge, beside the column (its margin) – one editor, a resize never remounts it.
+                <div className="absolute inset-y-0 right-0 z-30 flex max-[1200px]:max-w-[calc(100%-48px)] max-[1200px]:animate-fade-in" data-testid="operations-details">
+                  <PaneEdge pane={details} side="right" />
+                  <aside className="flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line bg-panel max-[1200px]:min-w-0 max-[1200px]:shrink max-[1200px]:rounded-tr-lg max-[1200px]:border max-[1200px]:border-line-strong" style={{ width: details.width }} data-panel={DETAILS_KEY}>
+                    <OperationEditor key={selectedId} id={selectedId} onClose={() => selectOperation(null)} />
+                  </aside>
                 </div>
               )}
             </div>
@@ -833,17 +847,6 @@ export function OperationsPage() {
                 </span>
               ))}
             </div>
-          </div>
-          {showDetails && (
-            // Below 1200 px over the list, from the right. From 1200 px the list's area is not positioned: the same element
-            // stands at the page's right edge, beside the column (its margin) – one editor, a resize never remounts it.
-            <div className="absolute inset-y-0 right-0 z-30 flex max-[1200px]:max-w-[calc(100%-48px)] max-[1200px]:animate-fade-in" data-testid="operations-details">
-              <PaneEdge pane={details} side="right" />
-              <aside className="flex min-h-0 shrink-0 flex-col overflow-y-auto border-l border-line bg-panel max-[1200px]:min-w-0 max-[1200px]:shrink max-[1200px]:rounded-r-lg max-[1200px]:border max-[1200px]:border-line-strong" style={{ width: details.width }} data-panel={DETAILS_KEY}>
-                <OperationEditor key={selectedId} id={selectedId} onClose={() => selectOperation(null)} />
-              </aside>
-            </div>
-          )}
           </div>
         </div>
       </div>

@@ -75,6 +75,8 @@ w osobnych drzewach (`general-purpose` z effort z tabeli, `.claude/wykonawca.md`
 - **Przegląd:** R1 xhigh (całość `main...HEAD`, potem obszarami): important 23, poprawione 23 · R2 xhigh (poprawki): important 8, poprawione 8 · R3 xhigh
   (poprawki R2): important 9, poprawione 9 – dochodzenie po historii OneDrive usunięte zamiast łatania · R4 xhigh (poprawki R3; trzecia znalazła important):
   important 7, poprawione 6, na później 1 (dawne, T1088). Poprawki po R4 bez piątej rundy – z testami i symulacją synchronizacji (8000 losowych przebiegów).
+  CI, runda 1 (jeden push poprawek): fokus nowego formularza gubił pierwsze klawisze, w oknie 1024 px edytor zasłaniał pasek zaznaczonych,
+  a panel „Zmień inne…” wystawał poza okno; remis milisekund w teście.
   Wniosek: pierwsze R1 na całości dało 2 uwagi, podział na obszary – 21 następnych; duży diff dziel od razu.
 - **Czas:** ok. 13 h (13 kroków równolegle ok. 6 h, przegląd i poprawki ok. 7 h; plan 6 h).
 - **Uwagi na później:** przy 150 tys. operacji zapis notatki 3,2–3,4 s, kwoty 2,2–2,4 s; laboratoria `tests/audyt`, `tests/odbior-maszynowy` częściowo

@@ -360,7 +360,8 @@ export function QuickApp({ onScreenshot, reading = false }: { onScreenshot?: () 
   const left = useRef<Form | null>(null)
   // The draft put aside while a saved entry is corrected (P5): back when the correction ends.
   const parked = useRef<Form | null>(null)
-  useEffect(() => {
+  // Drawn and entered at once: a digit typed as soon as the amount is seen goes into it.
+  useLayoutEffect(() => {
     if (opened) amountRef.current?.focus()
   }, [opened])
 
