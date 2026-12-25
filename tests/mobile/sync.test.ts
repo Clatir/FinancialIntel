@@ -10,11 +10,12 @@ import { NetworkError, type Http } from '../../src/mobile/sync/http'
 import { MIRROR, RootGoneError, SETTINGS_GONE_MS, SettingsGoneError, SyncEngine, mirrored, settingsWaitingIn } from '../../src/mobile/sync/engine'
 import { SyncScheduler } from '../../src/mobile/sync/scheduler'
 import type { ChangeSet } from '@shared/api'
+import { dockingIdOf, walletOperationId } from '@shared/calc/undock'
 import { createDefaultSettings } from '@shared/defaults'
 import { answerId, newId } from '@shared/ids'
 import { detectConflictName, recordRelPath } from '@shared/paths'
 import { serializeRecord } from '@shared/records'
-import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, goalSchema, monthPlanSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
+import { MBANK_ACCOUNT_ID, SCHEMA_VERSION, dockingSchema, goalSchema, monthPlanSchema, transactionSchema, type Goal, type Transaction } from '@shared/schema'
 import { FakeDrive } from './fakeGraph'
 
 const CREATED = '2026-01-01T00:00:00.000Z'
@@ -1165,6 +1166,28 @@ describe('p1: płatność o stałym id – cofnięta i zapisana znowu, zapisana 
     await engine.push()
     expect(await shown()).toEqual({ paid: [T2], conflicts: [] })
     expect(JSON.parse(s.drive.read(FILE)!)).toMatchObject({ createdAt: T2 })
+  })
+
+  it.each(orders)('podział wypłaty i jego operacja cofnięte, odpowiedź na pierwsze usunięcie zginęła, podzielone znowu (%s): po jednym, bez kopii', async (_order, runs) => {
+    const entry = '01K9P1ENTRY000000000000001'
+    const operation = (at: string) => payment(at, { id: walletOperationId(entry), amount: 70000 })
+    const docking = (at: string) => dockingSchema.parse({ schemaVersion: SCHEMA_VERSION, id: dockingIdOf(entry), createdAt: at, updatedAt: at, date: '2026-10-21', transactionId: walletOperationId(entry), ictjEntryId: entry })
+    const split = async (at: string) => {
+      await store.saveRecord('transactions', operation(at))
+      await store.saveRecord('dockings', docking(at))
+    }
+    await split(T1)
+    await engine.push()
+    await store.deleteRecord('dockings', dockingIdOf(entry))
+    await store.deleteRecord('transactions', walletOperationId(entry))
+    await answerLost('DELETE')
+    await split(T2)
+    for (const run of runs) await engine[run]()
+    const snap = await store.snapshot()
+    expect(snap.records.dockings.map((e) => e.record.createdAt)).toEqual([T2])
+    expect(snap.records.transactions.filter((e) => e.record.id === walletOperationId(entry)).map((e) => e.record.createdAt)).toEqual([T2])
+    expect(snap.conflicts).toEqual([])
+    for (const [collection, record] of [['dockings', docking(T2)], ['transactions', operation(T2)]] as const) expect(JSON.parse(s.drive.read(`${FOLDER}/${recordRelPath(collection, record)}`)!)).toMatchObject({ createdAt: T2 })
   })
 
   it.each(orders)('plan miesiąca usunięty, odpowiedź zginęła, „Cofnij” (%s): plan zostaje', async (_order, runs) => {
