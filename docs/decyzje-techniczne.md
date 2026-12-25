@@ -185,8 +185,8 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   W czasie wczytywania zdjęcia arkusz (`reading`) nie przyjmuje wpisu.
 - **T1087** Pytanie o usunięcie i pytanie o zmianę tej samej operacji to dwa pytania: `askGuard` zastępuje tylko pytanie tego samego rodzaju, usunięcie
   stoi pierwsze, a potwierdzone zabiera resztę (`dropAsks`).
-- **T1088** Znacznik własnego usunięcia telefonu (`REMOVAL`) mówi „to ja” tylko wtedy, gdy OneDrive nie odmówił tego usunięcia (412 i inne 4xx
-  zdejmują znacznik, chyba że został po wcześniejszym bez odpowiedzi), przy następnym połączeniu pliku już nie ma, a w historii wpisu na OneDrive
+- **T1088** Znacznik własnego usunięcia telefonu (`REMOVAL`) mówi „to ja” tylko wtedy, gdy OneDrive nie odmówił tego usunięcia (412 zdejmuje
+  znacznik zawsze, inne 4xx – chyba że został po wcześniejszym bez odpowiedzi), przy następnym połączeniu pliku już nie ma, a w historii wpisu na OneDrive
   nie ma nowego usunięcia z innego urządzenia. Wpis zapisany znowu idzie wtedy jako nowy plik; w każdym innym wypadku czeka jako kopia do wyboru
   (D112 Q1). Nie do rozstrzygnięcia: komputer usunął wpis, zanim telefon znowu się połączył, a ślad w historii jeszcze nie dotarł (albo usunięto
   poza aplikacją) – zostaje wpis z telefonu, raz. Taki stan prawie zawsze znaczy własne usunięcie, a kopia do wyboru zabierałaby z budżetu zwykłą
