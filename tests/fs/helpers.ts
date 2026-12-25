@@ -27,7 +27,9 @@ export function tempDir(prefix = 'fi-'): string {
 
 export async function freshStore(root = join(tempDir(), 'dane'), machineName = 'TEST-PC'): Promise<DataStore> {
   await DataStore.initialize(root, createDefaultSettings(CREATED))
-  const store = new DataStore(root, { machineName })
+  // No two saves of a test in one millisecond: of a record's two files the later save counts, a tie would pick either.
+  let last = 0
+  const store = new DataStore(root, { machineName, now: () => new Date((last = Math.max(last + 1, Date.now()))).toISOString() })
   await store.open()
   return store
 }
