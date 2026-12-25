@@ -142,18 +142,22 @@ export function writeDocking(d: Delivery, split: SplitDraft | null): WrittenDock
       return created && movesConfirmed(created, null) ? 'confirmed' : 'left'
     },
     back: async (done) => {
-      // Each file after the one before it: a docking the disk refused to delete (said) keeps its operation, and an
-      // operation refused gets its docking back. Split again before the disk's answer (the same ids): that one stays whole.
-      const again = () => !before && !!leftNow('dockings', docking.id)
-      if (!(before ? updateRecord('dockings', before.id, () => before) : await deleteOrSay('dockings', docking.id)) || again()) return
-      const kept = created && !(await deleteOrSay('transactions', created.id))
-      if (again()) return
-      if (kept) {
-        if (before) updateRecord('dockings', before.id, () => docking)
-        else addRecord('dockings', docking)
+      if (before && !updateRecord('dockings', before.id, () => before)) return
+      // All of it out of the memory at once: split again (or the balance confirmed) before the disk's answer – as if this
+      // split had never been, the next one makes its own operation (the same id – B17) and takes it back too.
+      const files = [before ? true : deleteOrSay('dockings', docking.id), created ? deleteOrSay('transactions', created.id) : true]
+      if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
+      const refused = (await Promise.all(files)).includes(false)
+      const undone = before ? asLeft('dockings', before.id, before) : !leftNow('dockings', docking.id)
+      if (refused) {
+        // A file the disk refused to delete (said) is back with the rest of it, unless split again meanwhile.
+        if (undone && before) updateRecord('dockings', before.id, () => docking)
+        else if (undone) addRecord('dockings', docking)
+        if (created && !leftNow('transactions', created.id)) addRecord('transactions', created)
+        if (typed) updateRecord('transactions', typed.id, asPayout)
         return
       }
-      if (typed) updateRecord('transactions', typed.id, (cur) => ({ ...cur, kind: typed.kind, categoryId: typed.categoryId, counterparty: typed.counterparty, repaid: typed.repaid }))
+      if (!undone) return
       for (const o of orphans) addRecord('dockings', o)
       done?.()
     }
