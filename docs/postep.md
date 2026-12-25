@@ -8,15 +8,16 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 ## Teraz
 
 - **Wersja:** wydana **1.28.0** (PR #102 / #103); w toku **1.29.0** „Mniej kliknięć” (D167) – sekcja grupy niżej.
-- **Następne numery:** D175, T1088 (pule grupy – tabela niżej; w puli zostały T999, T1018, T1019, T1026, T1041, T1046; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+- **Następne numery:** D175, T1092 (z puli grupy zostały T999, T1018, T1019, T1026, T1041, T1046; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
-- **Dalej:** fale 1–3, scalenie, testy, `/code-review`, PR, wydanie 1.29.0.
+- **Dalej:** CI na PR, scalenie, wydanie 1.29.0; potem bez zaplanowanej grupy (D67).
 - **Czeka na użytkownika:**
   - Odbiór: punkty „zostaje dla Ciebie” po odbiorze maszynowym (`docs/audyt/maszyna.md` i `ty.md`, sekcja 0; raport
     `docs/odbior-maszynowy/raport.md`, „Zostaje dla Ciebie” A–E, ok. 7 h) i nowe punkty po 1.27.0 (`ty.md`, sekcja 3).
   - iPhone: rozpoznawanie zrzutu przez `capacitor://`, pamięć, HEIC; `journal.json` ICTTJ na OneDrive (Z-2, Q14);
     klawiatura i pęk kluczy; najstarszy iPhone (iOS 16) i tryb ciemny po zmianie minifikacji CSS.
-  - Pytania klasy (c) – sekcja „Pytania” niżej; punkty odbioru 1.28.0 – `docs/audyt/ty.md`, sekcja 4.
+  - Punkty odbioru 1.28.0 i 1.29.0 – `docs/audyt/ty.md`, sekcje 4 i 5; skrót do wpisu i odnawianie podpisu AltStore na iPhonie
+    (Więcej → Telefon).
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
 ## Do przejrzenia (profil decyzji, D121)
@@ -63,6 +64,28 @@ w osobnych drzewach (`general-purpose` z effort z tabeli, `.claude/wykonawca.md`
 | k12 | Karta „Nowy miesiąc”: W6 | 3 | opus xhigh · xhigh | T1069–T1073 |
 | k13 | iPhone: T2, T3, T4, usterki telefonu, instrukcja | 3 | opus xhigh · xhigh | T1074–T1080 |
 
+### Wpis 1.29.0
+- **Zakres:** 29 pozycji i 29 usterek z D167 (k1–k13) zrobione. Decyzje według profilu D168–D174 („Do przejrzenia”), T991–T1091. Po przeglądzie doszły:
+  ten sam wpis z dwóch urządzeń to jeden rekord (stałe id), „Cofnij” sprawdza potwierdzone saldo i nie zostawia połowy, drugi klik dwukliku i przytrzymany
+  Enter niczego nie zapisują, telefon pamięta własne usunięcie bez odpowiedzi.
+- **iPhone:** zmiana części natywnej – skrót (App Intents, ekran blokady, przycisk czynności) i wybór zdjęcia; wymaga aktualizacji w AltStore.
+- **Testy (Linux, Node 22.24):** typecheck, `npm test` 439 plików / 4609 zielonych (3 pominięte), build, pełne E2E komputera 260/260, pełne E2E
+  telefonu 108 + 11 pominiętych (zrzuty), `typecheck:audyt`, `test:wyrocznia` (46/46, 1 pominięty), `check-context`, `check-code` – zielone. Cicha
+  instalacja na Windows, WebKit i kompilacja Swift – CI.
+- **Przegląd:** R1 xhigh (całość `main...HEAD`, potem obszarami): important 23, poprawione 23 · R2 xhigh (poprawki): important 8, poprawione 8 · R3 xhigh
+  (poprawki R2): important 9, poprawione 9 – dochodzenie po historii OneDrive usunięte zamiast łatania · R4 xhigh (poprawki R3; trzecia znalazła important):
+  important 7, poprawione 6, na później 1 (dawne, T1088). Poprawki po R4 bez piątej rundy – z testami i symulacją synchronizacji (8000 losowych przebiegów).
+  Wniosek: pierwsze R1 na całości dało 2 uwagi, podział na obszary – 21 następnych; duży diff dziel od razu.
+- **Czas:** ok. 13 h (13 kroków równolegle ok. 6 h, przegląd i poprawki ok. 7 h; plan 6 h).
+- **Uwagi na później:** przy 150 tys. operacji zapis notatki 3,2–3,4 s, kwoty 2,2–2,4 s; laboratoria `tests/audyt`, `tests/odbior-maszynowy` częściowo
+  nieaktualne (poza CI); „Wykonaj teraz” z nowym odbiorcą i zakup ponad kopertę planową dają też wiersz „nowy kontrahent”; ukryty dawny panel „Powiadomienia”
+  zostaje w pamięci układu; licznik spraw może wzrosnąć ok. 10 s po starcie; panel „Podział wpływu” na Pulpicie pokazuje też wpływ z karty; `LootForm` po
+  kwocie nie do odczytania zapisuje poprzednią (`useRefusedAmount`); „Zapłacone (kwota, dziś)” po zmianie ceny może zostawić termin zaległy; „Cofnij”
+  w `addOtherSide` bez sprawdzenia salda, w `cashStart`, `undockDelivery`, `removeExtraDockings` przy odmowie jednego pliku – połowa; znaki wpisane w chwili
+  zapisu szybkiego wpisu mogą zginąć; „×” osoby we „Wspólnie” (`ShareEditor`, `key={i}`) – dwuklik; przytrzymany Esc zamyka dwa pytania; „Dodaj ze zrzutu
+  ekranu” opuszczony w trakcie wczytywania blokuje nowy wybór do nadejścia zdjęcia; płatność wysłana z telefonu bez odpowiedzi i zaraz usunięta na
+  komputerze może wrócić (T572, T1088).
+
 ## Otwarte
 - **Odbiór zbiorczy 1.15.5–1.19.1:** maszyna wirtualna przez Cowork (48 punktów, `docs/audyt/maszyna.md`, wynik →
   `docs/audyt/raport/maszyna.md`) i sesje „Ty” (`docs/audyt/ty.md`); opisy punktów w `docs/audyt/punkty/`. Warianty
@@ -98,4 +121,4 @@ archiwa dziennika (sekcje „Kolejka prac”). Planowane grupy:
 | **1.27.0** | Paczka autonomiczna: zależności, testy własności, dryf, silnik, odbiór maszynowy + poprawki (T843–T911) | Opus 5.5 + wykonawcy Opus / Sonnet | high / xhigh | 2 h | 1.27.0 | – | ✅ PR #99 |
 | **1.27.1** | Naprawy po przeglądzie poprawności – grupy 1, 2, 3, 6 (T912–T951, D132–D137) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | high / max | 3 h | 1.27.1 | – | ✅ gałąź `claude/naprawy-przegladu-fi` (PR – orkiestrator) |
 | **1.28.0** | Odpowiedzi 22.12: grupy 4–5 przeglądu, silnik drobne, synchronizacja, odbiór maszynowy (D138–D149, T952–T984) | Opus 5.5 + wykonawcy Opus max / xhigh, Sonnet | max / xhigh / high | 3 h | 1.28.0 | – | ✅ PR #102 / #103 |
-| **1.29.0** | „Mniej kliknięć” (D167): 29 pozycji i 29 usterek w 13 krokach | Opus + wykonawcy | max / xhigh / high | 6 h | 1.29.0 | – | w toku |
+| **1.29.0** | „Mniej kliknięć” (D167): 29 pozycji i 29 usterek w 13 krokach | Opus + wykonawcy | max / xhigh / high | 13 h (plan 6 h) | 1.29.0 | – | PR otwarty |
