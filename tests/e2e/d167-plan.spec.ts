@@ -122,8 +122,9 @@ test.describe('3.12.2026', () => {
       await toast(l, 'Dodano stałą opłatę: Siłownia 139,00 zł.').getByTestId('toast-action').click()
       await expect.poll(fees).toEqual([])
 
+      // The name has the focus in the same click: what is typed at once goes there.
+      expect(await page.evaluate(`document.querySelector('[data-testid="cargo-add"]').click(), document.activeElement.dataset.testid`)).toBe('container-name')
       // A wrong day saves nothing: said, the field keeps the focus. A day gone by – from the next month.
-      await page.getByTestId('cargo-add').click()
       await page.keyboard.type('Basen')
       await page.keyboard.press('Tab')
       await page.keyboard.type('4000')
