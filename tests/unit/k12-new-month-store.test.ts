@@ -53,6 +53,8 @@ const { CompactContext } = await import('../../src/renderer/components/ui')
 const { useMatters } = await import('../../src/renderer/features/inbox/state')
 const { useNewMonth, useNewMonthKeys, putOffNewMonth } = await import('../../src/renderer/features/bridge/newMonthState')
 const { approveMonth, dailyBaseWith, inflowRowText, laterNewMonth, lootRowText, newMonthDraftKey, newMonthPreview } = await import('../../src/renderer/features/bridge/newMonthActions')
+const { deliveriesNow } = await import('../../src/renderer/features/dock/state')
+const { dockDelivery } = await import('../../src/renderer/features/dock/actions')
 const { useLootOptions } = await import('../../src/renderer/features/month/LootChoice')
 const { lootDraftKey, lootOtherKey } = await import('../../src/renderer/features/month/LootForm')
 const { setDraft, useDraft } = await import('../../src/renderer/store/drafts')
@@ -432,6 +434,21 @@ describe('jeden zapis i jedno „Cofnij”', () => {
     } finally {
       api.deleteRecord.mockImplementation(async () => undefined)
     }
+  })
+
+  it('wpływ podzielony znowu z listy, zanim dysk odpowie na „Cofnij”: podział zostaje, karta bez spraw nie wraca', async () => {
+    open({ spentAll: true, inflows: [XTB] })
+    approve()
+    let answer = () => {}
+    api.deleteRecord.mockImplementationOnce(() => new Promise<void>((done) => (answer = done)))
+    undo()
+    await settle()
+    expect(dockDelivery(deliveriesNow().find((d) => d.state === 'pending')!, null)).toBe(true)
+    answer()
+    await settle()
+    expect(records('dockings')).toHaveLength(1)
+    expect(approved()).toBe('2027-01')
+    expect(card()).toBeNull()
   })
 
   it('wpływu nie dało się zapisać: toast mówi, co zapisano, miesiąc niezatwierdzony; „Cofnij” cofa zapisane', async () => {
