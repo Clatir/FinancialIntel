@@ -33,6 +33,8 @@ export function installClickEcho(page: EventTarget = window): () => void {
   }
   const onPointer = (e: Event) => {
     finger = (e as PointerEvent).pointerType === 'touch'
+    // A new press: a panel's edge keeps the `mousedown` of its own to itself, its click is not the one dropped before.
+    echo = false
   }
   const onPress = (event: Event) => {
     const e = event as MouseEvent
@@ -51,7 +53,10 @@ export function installClickEcho(page: EventTarget = window): () => void {
     if (echo && event.isTrusted && (event as MouseEvent).detail > 0) drop(event)
   }
   // Something typed between: the hand did something else, the next press is a first one.
-  const onType = () => {
+  const onType = (e: Event) => {
+    // A box ticked is a click's own `input`, not typing.
+    const { type } = (e.target ?? {}) as { type?: unknown }
+    if (e.type === 'input' && (type === 'checkbox' || type === 'radio')) return
     last = null
   }
   const events = [['pointerdown', onPointer], ['keydown', onType], ['input', onType], ['mousedown', onPress], ['click', onClick], ['dblclick', onClick]] as const

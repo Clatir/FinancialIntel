@@ -23,7 +23,7 @@ function page(pointerType: 'mouse' | 'touch') {
   /** One event; true – it reaches the page. */
   const send = (type: string, target: unknown, o: Press) => {
     const stop = vi.fn()
-    const e = { target, pointerType, detail: 1, button: 0, isTrusted: true, timeStamp: o.at ?? 0, clientX: o.x ?? 100, clientY: o.y ?? 100, preventDefault: vi.fn(), stopImmediatePropagation: stop, ...o }
+    const e = { type, target, pointerType, detail: 1, button: 0, isTrusted: true, timeStamp: o.at ?? 0, clientX: o.x ?? 100, clientY: o.y ?? 100, preventDefault: vi.fn(), stopImmediatePropagation: stop, ...o }
     listeners.get(type)?.(e as unknown as Event)
     return !stop.mock.calls.length
   }
@@ -78,5 +78,27 @@ describe('drugi klik dwukliku w to, co weszło pod kursor', () => {
     expect(send('mousedown', next, { detail: 2, button: 2 })).toBe(true)
     off()
     expect(send('click', next, { detail: 2 })).toBe(true)
+  })
+
+  it('pole wyboru: jego własne „input” to nie pisanie – drugi klik w pole, które wjechało pod kursor, pominięty', () => {
+    const [box, next] = [control(), control()]
+    const { click, send } = page('mouse')
+    for (const type of ['checkbox', 'radio']) {
+      expect(click(box)).toBe(true)
+      send('input', { ...box, type }, {})
+      expect(click(next, { detail: 2 })).toBe(false)
+    }
+  })
+
+  it('krawędź panelu (bez własnego mousedown) po pominiętym kliknięciu: jej dwuklik dalej działa', () => {
+    const [bin, cancel, edge] = [control(), control(), control()]
+    const { click, send } = page('mouse')
+    click(bin)
+    expect(click(cancel, { detail: 2 })).toBe(false)
+    for (const detail of [1, 2]) {
+      send('pointerdown', edge, { x: 400 })
+      expect(send('click', edge, { x: 400, detail })).toBe(true)
+    }
+    expect(send('dblclick', edge, { x: 400, detail: 2 })).toBe(true)
   })
 })
