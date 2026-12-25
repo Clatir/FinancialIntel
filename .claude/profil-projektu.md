@@ -38,11 +38,11 @@ Uzupełnia skill `profil-decyzji` (wspólny dla RD, FI i ICTTJ; D121).
 ## Liczniki obszarów (ostatnie 10 decyzji klasy b)
 | Obszar | Decyzje (b) | Zmienione | Stan |
 |---|---|---|---|
-| Operacje, import, rozpoznanie | 1 (D159) | 0 | (b), zmiana zapisanych – strefa FI |
-| Ekrany i nawigacja komputera | 5 (D127, D129, D131, D158, D160) | 0 | (b), warianty – strefa 4 |
+| Operacje, import, rozpoznanie | 2 (D159, D169) | 0 | (b), zmiana zapisanych – strefa FI |
+| Ekrany i nawigacja komputera | 10 (D127, D129, D131, D158, D160, D168, D170–D173) | 0 | (b), warianty – strefa 4 |
 | Telefon | 3 (D124, D130, D152) | 0 | (b) |
 | Wykresy i analizy | 1 (D128) | 0 | (b) |
-| Synchronizacja i folder danych | 5 (D123, D125, D126, D156, D157) | 0 | (b), trudne do cofnięcia – strefa 10 |
+| Synchronizacja i folder danych | 6 (D123, D125, D126, D156, D157, D174) | 0 | (b), trudne do cofnięcia – strefa 10 |
 | Silnik pieniędzy | – (D151, D153–D155 – rekomendacje pod nieobecność, jawna odpowiedź D151, D154) | – | pytaj (strefa FI) |
 
-Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników. Grupa 1: paczka 1.27.0 (22.12.2026); grupa 2: 1.27.1; grupa 3: 1.28.0 (podsumowanie liczników – w raporcie 1.28.0).
+Próba: trzy grupy od pierwszej po 17.12.2026; po trzeciej – podsumowanie liczników. Grupa 1: paczka 1.27.0 (22.12.2026); grupa 2: 1.27.1; grupa 3: 1.28.0 (podsumowanie liczników – w raporcie 1.28.0). Po próbie: 1.29.0 (D168–D174).
