@@ -8,7 +8,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 ## Teraz
 
 - **Wersja:** wydana **1.28.0** (PR #102 / #103); w toku **1.29.0** „Mniej kliknięć” (D167) – sekcja grupy niżej.
-- **Następne numery:** D174, T1088 (pule grupy – tabela niżej; w puli zostały T999, T1018, T1019, T1026, T1041, T1046; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
+- **Następne numery:** D175, T1088 (pule grupy – tabela niżej; w puli zostały T999, T1018, T1019, T1026, T1041, T1046; wolne: T926, T927, T938, T945–T947, T903, T898, T899,
   T887–T889, T854–T869).
 - **Dalej:** fale 1–3, scalenie, testy, `/code-review`, PR, wydanie 1.29.0.
 - **Czeka na użytkownika:**
@@ -20,7 +20,7 @@ Odwołania „`docs/postep.md` „…”” w starszych dokumentach i komentarza
 - **Wznowienie:** Node z `.tools\node-v24.21.0-win-x64` na początku `PATH` (sekcja „Otwarte”).
 
 ## Do przejrzenia (profil decyzji, D121)
-Po 1.29.0 (D168–D173); co zobaczysz · alternatywa. Bez odpowiedzi do startu następnej grupy – „zostaw”. Każdą zmienia jedna stała albo jeden warunek.
+Po 1.29.0 (D168–D174); co zobaczysz · alternatywa. Bez odpowiedzi do startu następnej grupy – „zostaw”. Każdą zmienia jedna stała albo jeden warunek.
 1. Pełny podgląd importu otwiera się sam od 150 operacji · inny próg (D169).
 2. Po jednej poprawce kategorii w sieci sklepów następny import raz pyta · od razu bierze ostatnią (D169).
 3. „sport?” w „Wszystkie” otwiera listę kategorii · zapis od razu (D169).

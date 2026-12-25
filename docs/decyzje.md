@@ -820,3 +820,7 @@ nowe dopisuj na końcu z datą i wskaż, którą zastępują. Decyzje techniczne
 - **D173** (24.12.2026, wg profilu R12 (D114), R19 (D70, D105), R23 (D71) – do przejrzenia) Komputer: instalacja dla wszystkich użytkowników nie instaluje
   się sama przy starcie (Windows pytałby o zgodę); tryb jasny / ciemny / systemowy w Ctrl+K to wybór, nie przełącznik; dźwięki tylko w ustawieniach;
   kilka kopii jednego wpisu to jeden konflikt.
+- **D174** (25.12.2026, wg profilu R1 (FI D17, D112 Q3), R2 (D76, D105 (3)), R13 (RD D885, FI D112 Q1) – do przejrzenia) „Cofnij” i dwa urządzenia po
+  D167: „Cofnij” płatności, raty, przelewu, podziału albo salda policzonego w saldzie potwierdzonym później niczego nie usuwa i mówi, gdzie wpis
+  poprawić; ta sama opłata, rata albo oddana gotówka zapisana na dwóch urządzeniach to jedna operacja, druga wersja czeka w Synchronizacji; możliwy
+  duplikat bez pewności ma na liście „Sprawdź” zamiast „scal”; przytrzymany Enter działa raz w całym oknie.

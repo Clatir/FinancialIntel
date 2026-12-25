@@ -166,3 +166,20 @@ każdy numer T jest w dokładnie jednym pliku, w swoim zakresie.
   zwykłego przycisku. Szybki wpis nad `Modal` ma wyższą warstwę.
 - **T1080** (T4) Podpis AltStore i skrót to tylko instrukcja (`PhoneGuides.tsx` i `docs/iphone.md`, zmieniane razem). Aplikacja nie zna daty końca podpisu
   i jej nie pokazuje.
+- **T1081** „Połącz” zaległej opłaty (`feesToPay`) i pytanie importu o odbiorcę (`payeeAsks`) liczą stan opłaty razem z wydatkami, które mają się nią
+  stać (`closedOnceLinked`): dzień płatności bierze się z historii, więc samo połączenie przesuwa okna terminów. Wydatek, który otworzyłby termin
+  zapłacony wcześniej, nie jest podawany.
+- **T1082** „Cofnij” operacji, korekty albo salda otwarcia policzonych w saldzie potwierdzonym po nich niczego nie usuwa i mówi dlaczego
+  (`movesConfirmed`, `keptConfirmed` w `store/undo.ts`; reguła F12 szybkiego wpisu). Saldo potwierdzone wcześniej nie blokuje.
+- **T1083** Operacja zapisana jednym kliknięciem w odpowiedzi na sprawę ma id z tego, na co odpowiada (`answerId`): opłata i miesiąc terminu, pozycja
+  planowana i dzień, pożyczka i termin raty (częściowa też dzień i kwota), domownik, dzień, kwota i zakupy. Id zajęte albo inna kwota tej opłaty
+  z dziś: zwykłe `newId()`. Telefon pamięta własne usunięcie w drodze (`REMOVAL` w `sent`).
+- **T1084** „Cofnij” z dwóch kroków: drugi dopiero po usunięciu pliku na dysku i tylko, gdy następny klik nie zapisał tymczasem tego samego; odmówiony
+  plik wraca z resztą. Duplikat `ask` ma na liście „Sprawdź”, a sygnał dużego zakupu niesie kategorię główną.
+- **T1085** Przytrzymany Enter działa raz w całym oknie: `installHeldEnter` (`lib/heldEnter.ts`, komputer i telefon) odrzuca powtórzenia klawisza poza
+  `textarea`.
+- **T1086** Szybki wpis i komunikaty: przyciski zapisujące i cofające przez `useOneClick`; element wchodzący w miejsce zamkniętego paska przez
+  `closedNow` i `useEchoGuard`; jedno cofnięcie wpisu naraz (`undoOnce`); „kwota ze szkicu” to pole formularza `oldAmount`, znoszone zmianą kwoty.
+  W czasie wczytywania zdjęcia arkusz (`reading`) nie przyjmuje wpisu.
+- **T1087** Pytanie o usunięcie i pytanie o zmianę tej samej operacji to dwa pytania: `askGuard` zastępuje tylko pytanie tego samego rodzaju, usunięcie
+  stoi pierwsze, a potwierdzone zabiera resztę (`dropAsks`).
